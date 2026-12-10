@@ -251,7 +251,7 @@
   "payoutSent": "Envoyé. TastyLife va le vérifier ; d'ici là, vous êtes payé sur votre compte actuel.",
   "payoutFillAll": "Remplissez tous les champs.",
   "openMenu": "Ouvrir le menu",
-  "mapStraightLine": "La carte montre des lignes droites entre les arrêts, pas les rues. Utilisez Itinéraire pour la route.",
+  "mapStraightLine": "La ligne sur la carte va tout droit jusqu'à l'arrêt ; ce n'est pas la route. Utilisez Itinéraire pour cela.",
   "mapNoPosition": "Votre position n'est pas encore connue.",
   "mapYou": "Vous",
   "navigate": "Itinéraire",

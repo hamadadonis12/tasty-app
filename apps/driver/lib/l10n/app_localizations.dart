@@ -1606,10 +1606,10 @@ abstract class AppLocalizations {
   /// **'Open the menu'**
   String get openMenu;
 
-  /// The map shows straight lines between stops, not streets. Use Navigate for the road route.
+  /// The line on the map goes straight to the stop; it is not the road route. Use Navigate for that.
   ///
   /// In en, this message translates to:
-  /// **'The map shows straight lines between stops, not streets. Use Navigate for the road route.'**
+  /// **'The line on the map goes straight to the stop; it is not the road route. Use Navigate for that.'**
   String get mapStraightLine;
 
   /// Your position is not known yet.

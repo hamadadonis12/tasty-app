@@ -1,0 +1,5 @@
+// Copy to ios/Flutter/Maps.xcconfig (git-ignored) and fill in.
+//
+// Restrict the key to this app's bundle identifier and to the Maps SDK for
+// iOS only.
+GOOGLE_MAPS_API_KEY =

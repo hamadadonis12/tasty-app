@@ -3,19 +3,22 @@ import 'dart:math' as math;
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import 'street_map.dart';
+
 /// The map behind every main screen (map-first layout).
 ///
-/// What it is, plainly: a to-scale plan of where the driver, the restaurant
-/// and the customer are, drawn from their coordinates on a square grid, with
-/// a straight line for the leg the driver is on. It is not a street map.
+/// Two ways of drawing it, behind one small interface (markers, the leg being
+/// driven, the parts covered by the top bar and the sheet):
 ///
-/// Why: the driver app has no map package (none is in pubspec.lock, and a new
-/// one cannot be added from here), and a street map also needs a key and a
-/// tile provider that the owner has not chosen yet. The road route is what
-/// Navigate is for: it hands over to Google Maps or Waze, which know the
-/// streets and the traffic. Everything a screen puts on this map goes
-/// through [DriverMap]'s small interface, so a real street map can replace
-/// the drawing later without the screens changing. See docs/map-first.md.
+/// - **Google street map** ([StreetMap]) when the build has a Maps key
+///   (`--dart-define=GOOGLE_MAPS_CONFIGURED=true` and the key in the native
+///   configuration, as in the customer app). See [StreetMapAvailability].
+/// - **The app's own drawn map** otherwise, and in tests: a to-scale plan on
+///   a square grid with the same markers and line. It is not a street map; a
+///   map view with no key would be a grey rectangle with a watermark.
+///
+/// Either way the line is straight, from the driver to the stop: the road
+/// route is what Navigate is for (Google Maps or Waze). See docs/map-first.md.
 class DriverMap extends StatelessWidget {
   const DriverMap({
     super.key,
@@ -40,6 +43,10 @@ class DriverMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (StreetMapAvailability.enabledOf(context)) {
+      return StreetMap(markers: markers, leg: leg, padding: padding, emptyMessage: emptyMessage);
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
@@ -68,22 +75,7 @@ class DriverMap extends StatelessWidget {
                 Positioned.fill(
                   child: Padding(
                     padding: padding + const EdgeInsets.all(24),
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: TastyColors.surfaceContainerLowest,
-                          borderRadius: TastyRadii.pillRadius,
-                          border: Border.all(color: TastyColors.brandInk, width: 1.5),
-                        ),
-                        child: Text(
-                          emptyMessage!,
-                          key: const Key('driver-map-empty'),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontWeight: FontWeight.w700, color: TastyColors.brandInk),
-                        ),
-                      ),
-                    ),
+                    child: Center(child: MapNote(message: emptyMessage!)),
                   ),
                 ),
             ],
@@ -101,6 +93,47 @@ class DriverMap extends StatelessWidget {
       left: at.dx - box / 2,
       top: at.dy - box / 2,
       child: _MarkerView(marker: marker),
+    );
+  }
+}
+
+/// Whether this build can show a Google street map: it was given a Maps key.
+///
+/// Set once, above the app, from `AppConfig.googleMapsConfigured`. Absent -
+/// as in every widget test - means no, and the drawn map is used.
+class StreetMapAvailability extends InheritedWidget {
+  const StreetMapAvailability({super.key, required this.enabled, required super.child});
+
+  final bool enabled;
+
+  static bool enabledOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<StreetMapAvailability>()?.enabled ?? false;
+
+  @override
+  bool updateShouldNotify(StreetMapAvailability oldWidget) => oldWidget.enabled != enabled;
+}
+
+/// The note under the map, and the empty message, shared by both maps.
+class MapNote extends StatelessWidget {
+  const MapNote({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: TastyColors.surfaceContainerLowest,
+        borderRadius: TastyRadii.pillRadius,
+        border: Border.all(color: TastyColors.brandInk, width: 1.5),
+      ),
+      child: Text(
+        message,
+        key: const Key('driver-map-empty'),
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontWeight: FontWeight.w700, color: TastyColors.brandInk),
+      ),
     );
   }
 }

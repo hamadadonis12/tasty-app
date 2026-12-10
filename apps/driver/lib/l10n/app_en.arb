@@ -1163,9 +1163,9 @@
   "@openMenu": {
     "description": "Open the menu"
   },
-  "mapStraightLine": "The map shows straight lines between stops, not streets. Use Navigate for the road route.",
+  "mapStraightLine": "The line on the map goes straight to the stop; it is not the road route. Use Navigate for that.",
   "@mapStraightLine": {
-    "description": "The map shows straight lines between stops, not streets. Use Navigate for the road route."
+    "description": "The line on the map goes straight to the stop; it is not the road route. Use Navigate for that."
   },
   "mapNoPosition": "Your position is not known yet.",
   "@mapNoPosition": {

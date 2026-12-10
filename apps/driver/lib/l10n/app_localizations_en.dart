@@ -877,7 +877,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openMenu => 'Open the menu';
 
   @override
-  String get mapStraightLine => 'The map shows straight lines between stops, not streets. Use Navigate for the road route.';
+  String get mapStraightLine => 'The line on the map goes straight to the stop; it is not the road route. Use Navigate for that.';
 
   @override
   String get mapNoPosition => 'Your position is not known yet.';

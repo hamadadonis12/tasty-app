@@ -887,7 +887,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get openMenu => 'Ouvrir le menu';
 
   @override
-  String get mapStraightLine => 'La carte montre des lignes droites entre les arrêts, pas les rues. Utilisez Itinéraire pour la route.';
+  String get mapStraightLine => 'La ligne sur la carte va tout droit jusqu\'à l\'arrêt ; ce n\'est pas la route. Utilisez Itinéraire pour cela.';
 
   @override
   String get mapNoPosition => 'Votre position n\'est pas encore connue.';

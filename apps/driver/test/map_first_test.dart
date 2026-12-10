@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:driver/app/app_config.dart';
 import 'package:driver/core/result.dart';
 import 'package:driver/domain/models/delivery_models.dart';
 import 'package:driver/domain/models/driver_models.dart';
@@ -437,6 +440,58 @@ void main() {
       expect(accept.height, greaterThanOrEqualTo(DriverMetrics.largeTouchTarget));
       expect(accept.height, greaterThan(decline.height));
       expect(accept.bottom, lessThanOrEqualTo(844));
+    });
+  });
+
+  group('street map or drawn map', () {
+    test('no Maps key unless the build says so', () {
+      expect(AppConfig.fromEnvironment().googleMapsConfigured, isFalse);
+    });
+
+    testWidgets('without a key the app draws its own map', (tester) async {
+      await tester.pumpWidget(
+        const StreetMapAvailability(
+          enabled: false,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: DriverMap(
+              markers: [
+                DriverMapMarker(kind: DriverMapMarkerKind.driver, point: DriverMapPoint(-4.3167, 15.3), label: 'You'),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byKey(const Key('driver-map')), findsOneWidget);
+      expect(find.byKey(const Key('street-map')), findsNothing);
+      expect(find.byKey(const Key('map-marker-driver')), findsOneWidget);
+    });
+
+    testWidgets('nothing above the screens means no key, as in every other test', (tester) async {
+      late bool enabled;
+      await tester.pumpWidget(
+        Builder(
+          builder: (context) {
+            enabled = StreetMapAvailability.enabledOf(context);
+            return const SizedBox();
+          },
+        ),
+      );
+      expect(enabled, isFalse);
+    });
+
+    test('the key comes from configuration that is not committed', () {
+      final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+      expect(manifest, contains('android:name="com.google.android.geo.API_KEY"'));
+      expect(manifest, contains(r'android:value="${googleMapsApiKey}"'));
+
+      final plist = File('ios/Runner/Info.plist').readAsStringSync();
+      expect(plist, matches(RegExp(r'<key>GoogleMapsApiKey</key>\s*<string>\$\(GOOGLE_MAPS_API_KEY\)</string>')));
+
+      final ignored = File('.gitignore').readAsStringSync();
+      expect(ignored, contains('/android/local.properties'));
+      expect(ignored, contains('/ios/Flutter/Maps.xcconfig'));
     });
   });
 

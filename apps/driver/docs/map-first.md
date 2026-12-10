@@ -8,19 +8,58 @@ the same session state, the same rules (the server decides every stage, the
 customer's address only appears once the order is collected, only the
 customer's code completes a delivery).
 
-## The map, and what it is not
+## The map: Google street map, or the app's own
 
-The driver app has no map package: none is in `pubspec.lock`, and adding one
-(and choosing a map provider and its key) is a decision for the owner, not
-part of this change. So the map is drawn by the app itself
-(`lib/ui/driver_map.dart`): a to-scale plan on a square grid showing the
-driver (blue), the restaurant (black) and the customer (orange), with a dashed
-straight line for the leg being driven and a scale bar ("500 m" per square).
-It does not show streets, and the sheet says so. The road route is what
-**Navigate** is for: it opens Google Maps, or Waze, on the stop.
+`DriverMap` (`lib/ui/driver_map.dart`) is the one map every screen uses. It
+takes a list of markers (driver blue, restaurant, customer orange), the leg
+being driven, and the parts of the screen covered by the top bar and the
+sheet, and draws one of two maps:
 
-Screens only hand the map a list of markers and a leg, so a real street map
-can replace the drawing later without the screens changing.
+- **Google street map** (`lib/ui/street_map.dart`, `google_maps_flutter` at
+  the customer app's version) when the build has a Maps key. The view moves to
+  keep every marker in the uncovered part of the map.
+- **The app's own drawn map** when it has none, and in every test: a to-scale
+  plan on a square grid with the same markers and a scale bar. A map view
+  with no key would be a grey rectangle with a watermark.
+
+On both, the line for the leg is a straight dashed line from the driver to
+the stop, and the sheet says so: a road route needs a routing service the app
+does not call. **Navigate** hands the road route to Google Maps, or Waze.
+
+### Setting up the key (as in the customer app)
+
+The key is never committed.
+
+- **Android**: copy `android/local.properties.example` to
+  `android/local.properties` and set `GOOGLE_MAPS_API_KEY` (or set that
+  environment variable). Gradle puts it in the manifest's
+  `com.google.android.geo.API_KEY`.
+- **iOS**: copy `ios/Flutter/Maps.xcconfig.example` to
+  `ios/Flutter/Maps.xcconfig` and set `GOOGLE_MAPS_API_KEY`. It reaches
+  `Info.plist` as `GoogleMapsApiKey`, and `AppDelegate` passes it to
+  `GMSServices.provideAPIKey` only when it is set.
+- **Dart**: build with `--dart-define=GOOGLE_MAPS_CONFIGURED=true`. Without it
+  the app shows the drawn map even if a key is present.
+
+Restrict each key to the app (package name and signing SHA-1 on Android,
+bundle identifier on iOS) and to the Maps SDK for that platform only.
+
+### For the developer on the Mac (first run after this change)
+
+The package was added on a machine without Flutter: its `pubspec.lock`
+entries were copied from the customer app's lock file, so the versions match,
+but nothing has been compiled yet.
+
+1. `cd apps/driver && flutter pub get` (the lock should not change; if it does,
+   commit what pub writes).
+2. `flutter analyze` and `flutter test`.
+3. Make the screenshots again and look at them:
+   `flutter test test/driver_screens_test.dart --update-goldens`.
+4. iOS: the Google Maps SDK needs iOS 15 or later. The driver app's Xcode
+   project is not in the repository; when it is generated, set the
+   deployment target to 15.0 (the customer app's `Podfile` uses
+   `platform :ios, '15.0'`).
+5. Run once with a key and once without, to see both maps.
 
 ## Screens and their states
 
@@ -116,7 +155,7 @@ the same screen as before.
 swipes, a full and a partial swipe, the screen-reader confirm, Navigate, Call,
 Help and Waze, which markers the map shows before and after pickup, the sheet
 opening and closing, the home switch (including the terms gate), the earnings
-chip, the menu, and the offer card. The screenshots in `test/screens/` were
-taken from the old layout and must be made again on a machine with Flutter:
-
-    flutter test test/driver_screens_test.dart --update-goldens
+chip, the menu, the offer card, and that the drawn map is used without a key
+and the key comes from uncommitted configuration. Tests always use the drawn
+map; the Google map needs a phone or simulator. The screenshots in
+`test/screens/` are from the old layout: see step 3 above.

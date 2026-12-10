@@ -14,6 +14,7 @@ class AppConfig {
     this.developmentIdentifier = '',
     this.developmentPassword = '',
     this.liveUpdates = true,
+    this.googleMapsConfigured = false,
   });
 
   /// Built from the environment.
@@ -40,6 +41,7 @@ class AppConfig {
       developmentIdentifier: String.fromEnvironment('DRIVER_DEV_IDENTIFIER'),
       developmentPassword: String.fromEnvironment('DRIVER_DEV_PASSWORD'),
       liveUpdates: bool.fromEnvironment('LIVE_UPDATES', defaultValue: true),
+      googleMapsConfigured: bool.fromEnvironment('GOOGLE_MAPS_CONFIGURED'),
     );
   }
 
@@ -52,6 +54,19 @@ class AppConfig {
   /// before. --dart-define=LIVE_UPDATES=false turns it off, for a build that
   /// should only ever check.
   final bool liveUpdates;
+
+  /// Whether this build was given a Google Maps key (map-first layout).
+  ///
+  /// The key itself lives in native configuration that is not committed
+  /// (android/local.properties, ios/Flutter/Maps.xcconfig), as in the
+  /// customer app; the Dart side only needs to know whether there is one.
+  /// With a key the screens show a Google street map; without one they show
+  /// the app's own drawn map, because a map view with no key is a grey
+  /// rectangle with a watermark, which looks like a bug.
+  ///
+  /// Passed at build time:
+  ///   --dart-define=GOOGLE_MAPS_CONFIGURED=true
+  final bool googleMapsConfigured;
 
   /// Unlocks the component gallery and other developer-only surfaces.
   ///
