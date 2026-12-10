@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 /**
  * The API's request id and W3C trace context, carried as Kafka headers
  * (audit G-73; docs/events/README.md, "Headers"). This service logs the
@@ -41,4 +43,33 @@ export function traceHeaders(trace: Trace): Record<string, string> {
   if (trace.requestId) headers['x-request-id'] = trace.requestId;
   if (trace.traceparent) headers.traceparent = trace.traceparent;
   return headers;
+}
+
+/**
+ * This service's own step in the trace (tracker G-73): the same trace id,
+ * a new span id, the caller's span as parent. Its traceparent goes on the
+ * messages written for the work, so the API's handling of the results is
+ * linked to this step rather than skipping it. Without a trace from the API,
+ * a new trace starts here.
+ */
+export interface Span {
+  traceId: string;
+  spanId: string;
+  parentSpanId?: string;
+  /** The caller's sampling decision (the W3C "sampled" flag), when it made one. */
+  sampled?: boolean;
+  traceparent: string;
+}
+
+const hex = (bytes: number): string => randomBytes(bytes).toString('hex');
+
+export function childSpan(trace: Trace): Span {
+  const [, traceId, parentSpanId, flags] = trace.traceparent?.split('-') ?? [];
+  const spanId = hex(8);
+  if (traceId && parentSpanId && flags) {
+    const sampled = (parseInt(flags, 16) & 1) === 1;
+    return { traceId, spanId, parentSpanId, sampled, traceparent: `00-${traceId}-${spanId}-${flags}` };
+  }
+  const fresh = hex(16);
+  return { traceId: fresh, spanId, traceparent: `00-${fresh}-${spanId}-01` };
 }

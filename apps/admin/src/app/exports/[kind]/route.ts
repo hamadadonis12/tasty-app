@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { API_BASE_URL, SESSION_COOKIE } from "@/lib/api";
 import { EXPORT_FILTERS, isExportKind } from "@/lib/exports";
+import { traceHeaders } from "@/lib/trace";
 
 /**
  * A list as a spreadsheet file (tracker G-129).
@@ -33,6 +34,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const upstream = await fetch(`${API_BASE_URL}/admin/exports/${kind}?${query}`, {
     headers: {
+      ...(await traceHeaders()),
       Authorization: `Bearer ${token}`,
       Accept: "text/csv, application/json",
       "Accept-Language": request.cookies.get("tastylife_lang")?.value === "en" ? "en" : "fr",

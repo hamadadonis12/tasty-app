@@ -5,7 +5,7 @@ import { deliver } from './deliver.ts';
 import type { Config } from './config.ts';
 import { withContext, type Logger } from './log.ts';
 import { noReporter, type ErrorReporter } from './sentry.ts';
-import { readTrace, traceHeaders } from './trace.ts';
+import { childSpan, readTrace, traceHeaders } from './trace.ts';
 import type { PushService } from './contract.ts';
 import type { Sender } from './senders/types.ts';
 
@@ -58,8 +58,12 @@ export async function startService({ config, senders, log, retryDelaysMs, report
       // The API request behind this notification (audit G-73): on every log
       // line about it, and on every message written for it.
       const trace = readTrace(message.headers as Record<string, unknown> | undefined);
-      const mlog = withContext(log, { request_id: trace.requestId });
-      const headers = traceHeaders(trace);
+      // This service's own step in the trace (G-73): its id goes on the
+      // results, and a sampled one is recorded in Sentry when tracing is on.
+      const span = childSpan(trace);
+      const startMs = Date.now();
+      const mlog = withContext(log, { request_id: trace.requestId, trace_id: span.traceId });
+      const headers = traceHeaders({ ...trace, traceparent: span.traceparent });
 
       let notification;
       try {
@@ -73,6 +77,7 @@ export async function startService({ config, senders, log, retryDelaysMs, report
           messages: [{ key: message.key ?? null, value: message.value ?? null, headers: { ...headers, reason, source_offset: `${partition}:${message.offset}` } }],
         });
         await commit();
+        void reporter.transaction({ name: 'push.notification', op: 'queue.process', span, startMs, endMs: Date.now(), status: 'internal_error', tags: { request_id: trace.requestId } });
         return;
       }
 
@@ -85,6 +90,16 @@ export async function startService({ config, senders, log, retryDelaysMs, report
         });
       }
       await commit();
+
+      void reporter.transaction({
+        name: 'push.notification',
+        op: 'queue.process',
+        span,
+        startMs,
+        endMs: Date.now(),
+        status: 'ok',
+        tags: { request_id: trace.requestId, app: notification.app, notification_id: notification.id },
+      });
 
       const count = (s: string) => results.filter((r) => r.status === s).length;
       mlog.info('notification handled', {

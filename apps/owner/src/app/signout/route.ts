@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { API_BASE_URL, SESSION_COOKIE } from "@/lib/api";
 import { proofMatches } from "@/lib/signout-proof";
+import { traceHeaders } from "@/lib/trace";
 
 /**
  * End this browser's session and go to the sign-in page.
@@ -39,7 +40,7 @@ async function endSession(request: NextRequest, token: string | undefined): Prom
     // Best effort: the token may already be dead.
     await fetch(`${API_BASE_URL}/auth/logout`, {
       method: "POST",
-      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+      headers: { Accept: "application/json", ...(await traceHeaders()), Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(5_000),
     }).catch(() => undefined);
   }

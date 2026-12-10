@@ -99,6 +99,10 @@ x-api-env: &api-env
   # its value is set in deploy/.env; nothing here needs changing.
   SENTRY_LARAVEL_DSN: ${SENTRY_LARAVEL_DSN:-}
   SENTRY_ENVIRONMENT: ${APP_ENV:-production}
+  # Performance tracing (tracker G-73): the share of requests recorded, in
+  # the same trace as the portals and the push service. Nothing is sent
+  # without a DSN; 0 turns tracing off.
+  SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0.1}
   SMS_DRIVER: ${SMS_DRIVER:-log}
   AFRICASTALKING_USERNAME: ${AFRICASTALKING_USERNAME:-}
   AFRICASTALKING_API_KEY: ${AFRICASTALKING_API_KEY:-}
@@ -380,6 +384,7 @@ services:
       # Error reports (audit G-23); off while empty.
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENVIRONMENT: production
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0.1}
       APP_VERSION: ${IMAGE_TAG:-unknown}
     volumes:
       - ./secrets:/run/secrets/tastylife:ro

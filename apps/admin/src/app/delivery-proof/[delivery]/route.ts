@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { API_BASE_URL, SESSION_COOKIE } from "@/lib/api";
+import { traceHeaders } from "@/lib/trace";
 
 /**
  * The driver's photo of a hand-over (feature #41), opened through the console
@@ -22,7 +23,7 @@ export async function GET(
   }
 
   const upstream = await fetch(`${API_BASE_URL}/admin/deliveries/${delivery}/proof-photo`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: "*/*" },
+    headers: { ...(await traceHeaders()), Authorization: `Bearer ${token}`, Accept: "*/*" },
     cache: "no-store",
     signal: AbortSignal.timeout(30_000),
   }).catch(() => null);

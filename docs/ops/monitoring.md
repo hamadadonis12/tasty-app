@@ -93,6 +93,32 @@ External uptime check: see [slo.md](slo.md). Sentry projects for the API
 (`SENTRY_LARAVEL_DSN`) and the phone apps ([mobile-release.md](mobile-release.md))
 are configuration only.
 
+## Following one request end to end (tracker G-73)
+
+Every call from the two portals to the API carries a W3C `traceparent`
+header (`apps/owner/src/lib/trace.ts`, `apps/admin/src/lib/trace.ts`) and
+Caddy's `X-Request-Id`. One portal page or action is one trace; each API
+call in it is a step of its own. The API continues that trace
+(`App\Support\Tracing\Trace`): the trace id is on every log line, goes with
+queued jobs, and is put on Kafka messages, where the push service picks it
+up, adds its own step and puts it on the delivery results the API reads
+back. Search the logs for one `trace_id` to see the whole path.
+
+Sentry performance tracing shows the same trace as a timeline:
+
+| Setting | Where | Default |
+| --- | --- | --- |
+| `SENTRY_TRACES_SAMPLE_RATE` | `deploy/.env` (API and push service) | `0.1` in production: one request in ten recorded. `0` turns it off |
+| `SENTRY_LARAVEL_DSN`, `SENTRY_DSN` | `deploy/.env` | Empty: nothing is sent, whatever the rate |
+
+The API's Sentry transaction takes the portal's trace id (Sentry itself only
+reads its own `sentry-trace` header, so the API applies the W3C one), and the
+push service records one transaction per notification in that trace, only
+when the API's request was recorded - so a trace is either whole or absent.
+The portals have no Sentry of their own; their trace ids appear as the
+caller in the API's transactions. The phone apps do not send `traceparent`
+yet: their requests start a trace at the API.
+
 ## Load testing
 
 `scripts/load/browse-and-poll.js` (k6) exercises guest browsing

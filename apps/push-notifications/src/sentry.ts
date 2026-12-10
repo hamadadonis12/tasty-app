@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
+import type { Span } from './trace.ts';
 
 /**
  * Error reports to Sentry, off unless SENTRY_DSN is set (audit G-23).
@@ -12,10 +13,37 @@ import { hostname } from 'node:os';
  */
 export interface ErrorReporter {
   capture(error: unknown, tags?: Record<string, string | number | undefined>): Promise<void>;
+  /**
+   * Performance tracing (tracker G-73): one transaction per notification
+   * handled, in the API request's trace. Sent only when
+   * SENTRY_TRACES_SAMPLE_RATE is above 0 and the trace is sampled.
+   */
+  transaction(t: Transaction): Promise<void>;
   readonly enabled: boolean;
 }
 
-export const noReporter: ErrorReporter = { enabled: false, async capture() {} };
+export interface Transaction {
+  name: string;
+  op: string;
+  span: Span;
+  startMs: number;
+  endMs: number;
+  status: 'ok' | 'internal_error';
+  tags?: Record<string, string | number | undefined>;
+}
+
+export const noReporter: ErrorReporter = { enabled: false, async capture() {}, async transaction() {} };
+
+/**
+ * Whether this trace is recorded: the API's decision when it made one (the
+ * W3C sampled flag), so a trace is whole or absent; otherwise the rate.
+ * A rate of 0 (the default) records nothing, whatever the caller decided.
+ */
+export function sampled(span: Span, rate: number, random: () => number = Math.random): boolean {
+  if (!(rate > 0)) return false;
+  if (span.sampled !== undefined) return span.sampled;
+  return random() < Math.min(1, rate);
+}
 
 interface ParsedDsn {
   url: string;
@@ -41,6 +69,9 @@ export interface ReporterOptions {
   fetch?: typeof fetch;
   timeoutMs?: number;
   onFailure?: (reason: string) => void;
+  /** SENTRY_TRACES_SAMPLE_RATE: 0 (off) to 1. */
+  tracesSampleRate?: number;
+  random?: () => number;
 }
 
 export function sentryReporter(options: ReporterOptions): ErrorReporter {
@@ -50,8 +81,60 @@ export function sentryReporter(options: ReporterOptions): ErrorReporter {
   const send = options.fetch ?? fetch;
   const server = hostname();
 
+  const post = async (eventId: string, type: 'event' | 'transaction', event: Record<string, unknown>): Promise<void> => {
+    const body = [
+      JSON.stringify({ event_id: eventId, sent_at: new Date().toISOString(), dsn: target.dsn }),
+      JSON.stringify({ type }),
+      JSON.stringify(event),
+    ].join('\n');
+
+    try {
+      const response = await send(target.url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-sentry-envelope',
+          'X-Sentry-Auth': `Sentry sentry_version=7, sentry_client=tastylife-push/1.0, sentry_key=${target.publicKey}`,
+        },
+        body,
+        signal: AbortSignal.timeout(options.timeoutMs ?? 3_000),
+      });
+      if (!response.ok) options.onFailure?.(`Sentry answered ${response.status}.`);
+    } catch (failure) {
+      options.onFailure?.(failure instanceof Error ? failure.message : String(failure));
+    }
+  };
+
+  const tagsOf = (tags: Record<string, string | number | undefined>): Record<string, string> =>
+    Object.fromEntries(Object.entries({ service: 'push-notifications', ...tags }).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]));
+
   return {
     enabled: true,
+    async transaction(t) {
+      if (!sampled(t.span, options.tracesSampleRate ?? 0, options.random)) return;
+      const eventId = randomUUID().replaceAll('-', '');
+      await post(eventId, 'transaction', {
+        event_id: eventId,
+        type: 'transaction',
+        transaction: t.name,
+        start_timestamp: t.startMs / 1000,
+        timestamp: t.endMs / 1000,
+        platform: 'node',
+        server_name: server,
+        release: options.release,
+        environment: options.environment,
+        tags: tagsOf(t.tags ?? {}),
+        contexts: {
+          trace: {
+            trace_id: t.span.traceId,
+            span_id: t.span.spanId,
+            ...(t.span.parentSpanId ? { parent_span_id: t.span.parentSpanId } : {}),
+            op: t.op,
+            status: t.status,
+          },
+        },
+        spans: [],
+      });
+    },
     async capture(error, tags = {}) {
       const e = error instanceof Error ? error : new Error(String(error));
       const eventId = randomUUID().replaceAll('-', '');
@@ -65,29 +148,10 @@ export function sentryReporter(options: ReporterOptions): ErrorReporter {
         server_name: server,
         release: options.release,
         environment: options.environment,
-        tags: Object.fromEntries(Object.entries({ service: 'push-notifications', ...tags }).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])),
+        tags: tagsOf(tags),
         exception: { values: [{ type: e.name, value: e.message, stacktrace: stackOf(e) }] },
       };
-      const body = [
-        JSON.stringify({ event_id: eventId, sent_at: now, dsn: target.dsn }),
-        JSON.stringify({ type: 'event' }),
-        JSON.stringify(event),
-      ].join('\n');
-
-      try {
-        const response = await send(target.url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/x-sentry-envelope',
-            'X-Sentry-Auth': `Sentry sentry_version=7, sentry_client=tastylife-push/1.0, sentry_key=${target.publicKey}`,
-          },
-          body,
-          signal: AbortSignal.timeout(options.timeoutMs ?? 3_000),
-        });
-        if (!response.ok) options.onFailure?.(`Sentry answered ${response.status}.`);
-      } catch (failure) {
-        options.onFailure?.(failure instanceof Error ? failure.message : String(failure));
-      }
+      await post(eventId, 'event', event);
     },
   };
 }
