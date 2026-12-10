@@ -80,6 +80,9 @@ out*.txt
 deploy/.env
 # Provider key files (Firebase service account), mounted into the push service.
 deploy/secrets/
+# Who may use the admin VPN (deploy/vpn/add-user.sh). Public keys only: the
+# VPN's own private key is in the settings file (or its SOPS form).
+deploy/vpn/peers/
 
 # Which release is live on the server (deploy/release.sh)
 deploy/.release-current

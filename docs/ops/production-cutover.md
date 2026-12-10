@@ -41,6 +41,7 @@ decision.
 - [ ] **Admin console**: the addresses allowed to open it, for
       `ADMIN_ALLOWED_IPS` (today it is open to everyone; `release.sh` now refuses
       a production release until it is set, or set to `0.0.0.0/0 ::/0` on purpose).
+      Then the admin VPN and who gets a device on it ([admin-vpn.md](admin-vpn.md)).
 - [ ] **Alerts**: where alerts go (`ALERT_*`), and a `METRICS_TOKEN`.
 - [ ] **Addresses**: keep `*.2-25-17-109.sslip.io`, or move to a real domain
       first (then change `API_HOST`, `ADMIN_HOST`, `RESTAURANT_HOST` and

@@ -640,8 +640,8 @@ jobs:
 
       - name: Shell scripts (bash -n, shellcheck)
         run: |
-          for f in deploy/*.sh deploy/tl deploy/tests/*.sh deploy/monitoring/*.sh scripts/ops/*.sh scripts/*.sh; do bash -n "$f"; done
-          shellcheck -x -S warning deploy/*.sh deploy/tl deploy/tests/*.sh deploy/monitoring/*.sh scripts/*.sh
+          for f in deploy/*.sh deploy/tl deploy/tests/*.sh deploy/monitoring/*.sh deploy/vpn/*.sh scripts/ops/*.sh scripts/*.sh; do bash -n "$f"; done
+          shellcheck -x -S warning deploy/*.sh deploy/tl deploy/tests/*.sh deploy/monitoring/*.sh deploy/vpn/*.sh scripts/*.sh
           shellcheck -S warning -s sh deploy/monitoring/alertmanager/entrypoint.sh
 
       - name: YAML
@@ -677,6 +677,12 @@ jobs:
 
       - name: Caddy edge (validate, headers, block list, limits)
         run: deploy/tests/caddy-test.sh
+
+      - name: Admin VPN (scripts, image)
+        run: |
+          deploy/tests/vpn-test.sh
+          docker build -q -t tastylife-vpn:ci deploy/vpn
+          docker run --rm --entrypoint sh tastylife-vpn:ci -c 'wg --version && qrencode --version && dnsmasq --version | head -1 && iptables-nft --version && iptables-legacy --version && ip -V'
 
       - name: Off-site backup round trip and restore drill
         env:
