@@ -77,6 +77,27 @@ export async function unlockSound(): Promise<void> {
   } catch {}
 }
 
+/**
+ * Whether this browser lets the page play sound yet. Called when the portal
+ * opens: a browser that waits for a first tap says so at once, so the kitchen
+ * taps at the start of the shift instead of missing the first order.
+ */
+export function checkSoundAllowed(): void {
+  const ctx = audio();
+  if (!ctx) return;
+  setBlocked(ctx.state !== "running");
+  ctx.onstatechange = () => setBlocked(ctx.state !== "running");
+}
+
+/**
+ * Whether to ring again: an order still waits to be accepted and the last
+ * ring was at least `everyMs` ago. Restaurant tablets keep ringing until
+ * someone answers, so an order is never missed because one chime was.
+ */
+export function shouldRingAgain(waiting: number, lastRingAt: number, now: number, everyMs: number): boolean {
+  return waiting > 0 && now - lastRingAt >= everyMs;
+}
+
 /** Two rising notes, twice: distinct from anything else in a kitchen. */
 export function chime(): void {
   const ctx = audio();
