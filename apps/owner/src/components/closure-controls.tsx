@@ -14,8 +14,10 @@ const DURATIONS = [30, 60, 120];
  * Shutting the kitchen for a while.
  *
  * A temporary closure is the honest way to stop taking orders when the fryer
- * dies, rather than hiding every item one at a time. It carries a reason,
- * because the customer is told something and "unavailable" is not a reason.
+ * dies, rather than hiding every item one at a time. Customers see the
+ * restaurant as paused and when it opens again (customer UX P0-1); the reason
+ * typed here stays with the restaurant and TastyLife staff, as it may be
+ * internal.
  */
 export function ClosureControls({
   branchId,
