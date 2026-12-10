@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\I18n;
 
-use App\Application\Customers\OtpService;
+use App\Application\Accounts\OtpService;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\SmsSender;
 use App\Models\Branch;

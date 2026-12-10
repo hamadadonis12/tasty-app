@@ -1,6 +1,6 @@
 # Service boundaries
 
-Tracker G-84, G-85, G-182, G-183, G-179, G-180, N-09, G-98, G-99, NF-055, NF-056.
+Tracker G-84, G-85, G-182, G-183, G-179, G-180, N-09, G-98, G-99, NF-055, NF-056, G-181, G-97.
 
 TastyLife is one Laravel application and stays one for now. Splitting it
 into services before the boundaries hold inside one codebase would turn
@@ -22,8 +22,8 @@ data lines and the controllers to these rules: see
 
 | Module | Code (`app/Application/...`) | Owns these tables |
 |---|---|---|
-| **Identity** | `Accounts` | `users`, `personal_access_tokens`, `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, `account_invitation_tokens`, `password_reset_tokens`, `sessions` |
-| **Customers** | `Customers` (except the files below), `Growth` | `customers`, `customer_addresses`, `customer_favourites`, `loyalty_entries`, `otp_codes`, `pending_registrations`, `loyalty_tiers`, `referral_codes`, `referrals`, `discount_codes`, `discount_redemptions` |
+| **Identity** | `Accounts` | `users`, `otp_codes`, `pending_registrations`, `personal_access_tokens`, `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, `account_invitation_tokens`, `password_reset_tokens`, `sessions` |
+| **Customers** | `Customers` (except the files below), `Growth` | `customers`, `customer_addresses`, `customer_favourites`, `loyalty_entries`, `loyalty_tiers`, `referral_codes`, `referrals`, `discount_codes`, `discount_redemptions` |
 | **Catalogue** | `Restaurants`, `Menus`, `Promotions`, `Ratings`, `Customers/CatalogueCache`, `Customers/ServiceabilityService` | `restaurant_cuisines`, `restaurant_tags`, `menu_availability_windows`, `menu_combos`, `menu_combo_items`, `menu_item_photos`, `order_ratings`, `restaurants`, `restaurant_users`, `restaurant_user_branches`, `branches`, `branch_hours`, `branch_closures`, `branch_menu_items`, `menu_categories`, `menu_items`, `menu_item_modifier_groups`, `menu_item_modifiers`, `delivery_zones`, `delivery_zone_cells`, `promotions`, `promotion_events`, `restaurant_applications`, `cuisines`, `tags` |
 | **Ordering** | `Orders`, `Pricing`, `Customers/OrderPlacement`, `Customers/CartValidator`, `Customers/QuoteBook` | `orders`, `order_items`, `order_item_modifiers`, `order_events`, `order_quotes`, `order_adjustments`, `delivery_fee_rules`, `tax_rates`, `busy_fee_rules` |
 | **Payments** | `Payments`, `Settlements` | `payments`, `payment_events`, `commission_rules`, `settlement_statements`, `settlement_lines`, `settlement_adjustments`, `reconciliation_reports`, `reconciliation_mismatches`, `driver_cash_entries` |
@@ -81,28 +81,60 @@ only its own interface, so the boundary holds.
 | Port (owner) | Answered by | What it answers |
 |---|---|---|
 | `Notifications\BroadcastAudience` | `Reporting\BroadcastRecipients` | Who a message to many customers or drivers reaches (G-127, #51): logins that are not suspended, customers who turned offers on, people in a city. When Notifications leaves, this becomes a call to that read model. |
+| `Realtime\StaffBranches` | `Restaurants\RestaurantAccess` | Which branches' realtime feeds a restaurant member may join (G-181). Stays a synchronous read: a subscription needs the answer now. |
 
-## Cross-module calls today, and the plan for each
+## Cross-module calls: none left (G-181)
 
-Each line is a `KNOWN_EXCEPTIONS` entry in the test, written
-"caller → called".
+No direct cross-module calls remain. The eleven that were listed here (and
+in the test's `KNOWN_EXCEPTIONS`, now empty) were removed in tracker G-181
+and G-97, in one of three ways:
 
-| Call | What it does | Plan |
+| Was | What it did | Now |
 |---|---|---|
-| OrderStateMachine → PaymentService | A cancelled order stops its waiting payment or flags it for refund | Payments consumes `order.status_changed` (to `cancelled`) from `tastylife.orders` |
-| DeliveryStateMachine → OrderStateMachine | Picked up / delivered moves the order | Ordering consumes `delivery.stage_changed` (`pickedUp`, `delivered`) |
-| OfferAcceptance → OrderStateMachine | Assignment moves the order to dispatched | Ordering consumes `delivery.assigned` |
-| OfferSweeper → OrderStateMachine | An order nobody would carry is cancelled (`no_driver`) | Fulfilment publishes a `delivery.unassignable` event; Ordering cancels |
-| FailedDeliveries → OrderStateMachine | A delivery the driver could not hand over cancels its order (`delivery_failed`, G-131) | Fulfilment publishes `delivery.stage_changed` (to `cancelled`, reason `delivery_failed`); Ordering cancels, as for `delivery.unassignable` |
-| DeliveryStateMachine → LoyaltyLedger | Points are earned on delivery | Customers consumes `order.status_changed` (to `delivered`); the ledger's unique index already makes it safe to run twice |
-| DeliveryStateMachine → Referrals | A referrer is rewarded after the friend's first delivered order (G-127) | Customers consumes `order.status_changed` (to `delivered`), with the loyalty reward above; the referral row's state makes it safe to run twice |
-| KycService → DeliveryStateMachine | A suspended driver's delivery goes back to dispatch | Fulfilment consumes `driver.kyc_status_changed` (to `suspended` / `rejected`) |
-| DriverSignup → OtpService | Driver sign-up sends its code through the customers' sender | Move OTP issuing to Identity (it is about proving a phone, not about customers) |
-| EventBus → PushNotifier | The realtime feed also triggers pushes | Notifications consumes the domain events and decides what to push |
-| RealtimeAudiences → RestaurantAccess | Who may listen to a restaurant's feed | Stays a synchronous read; RestaurantAccess becomes a small published query of Catalogue |
+| OrderStateMachine → PaymentService | A cancelled order stops its waiting payment or flags it for refund | `OrderCancelled` event; `Payments\PaymentsFollowOrder` |
+| DeliveryStateMachine → OrderStateMachine | Picked up / delivered / cancelled by an admin moves the order | `DeliveryPickedUp`, `DeliveryDelivered`, `DeliveryCancelledByOperations`; `Orders\OrderFollowsDelivery` |
+| OfferAcceptance → OrderStateMachine | Assignment moves the order to dispatched | `DeliveryAssigned`; `Orders\OrderFollowsDelivery` |
+| OfferSweeper → OrderStateMachine | An order nobody would carry is cancelled (`no_driver`) | `DeliveryFoundNoDriver` (sent with the delivery locked and checked still waiting); `Orders\OrderFollowsDelivery` |
+| FailedDeliveries → OrderStateMachine | A resolved failed delivery cancels its order (`delivery_failed`, G-131) | `FailedDeliveryResolved`; `Orders\OrderFollowsDelivery` |
+| DeliveryStateMachine → LoyaltyLedger, Referrals | Points and the referral reward on delivery | Written by Ordering when it moves the order to delivered (`OrderFollowsDelivery::delivered`); Ordering may call Customers |
+| KycService → DeliveryStateMachine | A suspended driver's delivery goes back to dispatch | `DriverRemovedFromDispatch` (offers closed) and `DriverLostApproval` (deliveries reassigned); `Dispatch\DeliveriesFollowDriver` |
+| DriverSignup → OtpService | Driver sign-up sent its code through the customers' sender | Moved: `Accounts\OtpService` belongs to Identity, with `otp_codes` and `pending_registrations` (proving a phone is not about customers) |
+| EventBus → PushNotifier | The realtime feed also triggers pushes | `PushRequested`, `OfferMade`, `OrderStatusShown`; `PushNotifier` listens and decides what to push |
+| RealtimeAudiences → RestaurantAccess | Who may listen to a restaurant's feed | A port: `Realtime\StaffBranches`, answered by `RestaurantAccess` |
 
-Crossings done with an in-process event rather than a call (no exception
-needed, and the shape the future consumers take):
+### Cross-module events (in-process)
+
+The events are in `app/Events` and implement `ModuleEvent`. Every listener
+is listed, in the order it runs, in `App\Providers\ModuleListeners`;
+discovery is off, so nothing else listens. They are the same moves the
+future consumers of the outbox topics will make (strangler step 1 below),
+done in-process today:
+
+- **They run at once, inside the sender's transaction.** A failing listener
+  rolls the sender's change back, exactly as the direct call did
+  (`tests/Feature/Architecture/ModuleEventsTest.php` proves it for a
+  cancellation). Nothing is lost between the two halves, so no follow-up
+  job is needed.
+- **They keep the lock order** of [locking.md](locking.md). Cancelling an
+  order first sends `OrderCancelling`, on which Fulfilment locks the order's
+  live delivery rows, and only then locks the order. Events from Fulfilment
+  are sent while it holds the delivery row, so Ordering's listener takes the
+  order after it.
+- **They carry ids and plain values**, never models: the shape they keep
+  when the listener's module moves out (checked by `ModuleEventsTest`).
+- **Listeners live in the module that reacts**, so the call rules of the
+  boundaries test apply to them like to any other code.
+
+| Event | From → to | Listener (runs in this order) |
+|---|---|---|
+| `OrderCancelling` | Ordering → Fulfilment | `DeliveriesFollowOrder::lockLiveDeliveries` (locks only) |
+| `OrderCancelled` | Ordering → Fulfilment, Payments | `DeliveriesFollowOrder::close` (delivery, offers, drivers freed), then `PaymentsFollowOrder::orderCancelled` |
+| `DeliveryAssigned`, `DeliveryPickedUp`, `DeliveryDelivered` | Fulfilment → Ordering | `OrderFollowsDelivery` moves the order forward; on delivered, loyalty points and the referral reward |
+| `DeliveryCancelledByOperations`, `DeliveryFoundNoDriver`, `FailedDeliveryResolved` | Fulfilment → Ordering | `OrderFollowsDelivery` cancels the order |
+| `DriverRemovedFromDispatch`, `DriverLostApproval` | Drivers → Fulfilment | `DeliveriesFollowDriver` closes offers, reassigns deliveries |
+| `PushRequested`, `OfferMade`, `OrderStatusShown` | Platform → Notifications | `PushNotifier` |
+
+Crossings done with an event held until the commit and then queued:
 
 | Event | From → to | What it does |
 |---|---|---|
@@ -124,10 +156,10 @@ The calls above go through the owner's code. These write another module's
 | Order placement | `branch_menu_items` stock (Catalogue) | **Fixed (NF-055):** through `Menus\BranchStock::take()` |
 | Order placement | `customer_addresses` instructions (Customers) | **Removed (G-174):** checkout instructions stay with the order's address snapshot and no longer overwrite the saved address |
 | Order cancellation | `branch_menu_items` stock back (Catalogue) | **Fixed (NF-055):** through `Menus\BranchStock::giveBack()` |
-| Order cancellation (`OrderStateMachine::closeLiveDeliveries`) | `deliveries`, `delivery_events`, `dispatch_offers` (Fulfilment), `drivers.idle_since` (Drivers) | Fulfilment consumes `order.status_changed` (to `cancelled`) and closes its own delivery. Kept synchronous until then: the driver must stop being offered the order at once, which an event can do once the consumer runs in-process (step 1 below) |
-| Delivery, dispatch and handover | `drivers.idle_since`, `drivers.availability` (Drivers) | Move "who is free for dispatch" to a Fulfilment-owned table fed by driver location and `delivery.*` events; Drivers keeps identity and documents |
+| Order cancellation (was `OrderStateMachine::closeLiveDeliveries`) | `deliveries`, `delivery_events`, `dispatch_offers` (Fulfilment), `drivers.idle_since` (Drivers) | **Fixed (G-97):** Ordering sends `OrderCancelled`; Fulfilment closes its own delivery and offers (`Deliveries\DeliveriesFollowOrder`) inside the same transaction, and frees drivers through Drivers. The lock order is kept by `OrderCancelling` |
+| Delivery, dispatch and handover | `drivers.idle_since`, `drivers.availability` (Drivers) | **Fixed (G-97):** through `Drivers\DriverAvailability` (free from now, free keeping one's place, busy, offline); the boundaries test fails if code outside Drivers writes those columns. Later: "who is free for dispatch" can move to a Fulfilment-owned table fed by driver location and `delivery.*` events |
 | Handover (`HandoverService`) | `orders.cash_collected_*` (Ordering) | Payments records cash on delivery from `delivery.stage_changed` (to `delivered`) |
-| KYC decision (`KycService`) | `dispatch_offers` (Fulfilment) | Same consumer as the reassignment above |
+| KYC decision (`KycService`) and expired documents (`DocumentExpiry`) | `dispatch_offers` (Fulfilment) | **Fixed (G-181):** `DriverRemovedFromDispatch`; Fulfilment closes the offers |
 | Order placement | locks `customers` row (Customers) | A lock, not a write; goes with the loyalty call when Customers moves |
 
 **NF-056, fixed.** `order_events.actor_id` and `delivery_events.actor_id`

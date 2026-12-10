@@ -53,6 +53,9 @@ return Application::configure(basePath: dirname(__DIR__))
         channels: __DIR__.'/../routes/channels.php',
         health: '/up',
     )
+    // Listeners are listed by hand, in the order they run
+    // (App\Providers\ModuleListeners, tracker G-181), not discovered.
+    ->withEvents(discover: false)
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->api(prepend: [
             RecordRequestMetrics::class,

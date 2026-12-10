@@ -230,26 +230,10 @@ final class ModuleBoundariesTest extends TestCase
     /**
      * Today's cross-module calls, "file => imported class". Each one's plan
      * is in docs/architecture/service-boundaries.md under the same name.
+     * Empty since tracker G-181: the last eleven became module events
+     * (App\Providers\ModuleListeners), ports or a move to the right module.
      */
     private const KNOWN_EXCEPTIONS = [
-        // Ordering -> Payments: a cancelled order stops or refunds its payment.
-        'Orders/OrderStateMachine.php => App\Application\Payments\PaymentService',
-        // Fulfilment -> Ordering: delivery stages move the order.
-        'Deliveries/DeliveryStateMachine.php => App\Application\Orders\OrderStateMachine',
-        'Dispatch/OfferAcceptance.php => App\Application\Orders\OrderStateMachine',
-        'Dispatch/OfferSweeper.php => App\Application\Orders\OrderStateMachine',
-        // ...and a failed delivery cancels its order (G-131).
-        'Deliveries/FailedDeliveries.php => App\Application\Orders\OrderStateMachine',
-        // Fulfilment -> Customers: loyalty points and the referral reward on delivery.
-        'Deliveries/DeliveryStateMachine.php => App\Application\Customers\LoyaltyLedger',
-        'Deliveries/DeliveryStateMachine.php => App\Application\Growth\Referrals',
-        // Drivers -> Fulfilment: a suspended driver's delivery is reassigned.
-        'Drivers/KycService.php => App\Application\Deliveries\DeliveryStateMachine',
-        // Drivers -> Customers: driver sign-up uses the customers' code sender.
-        'Drivers/DriverSignup.php => App\Application\Customers\OtpService',
-        // Platform -> modules: the realtime feed pushes and checks audiences.
-        'Realtime/EventBus.php => App\Application\Notifications\PushNotifier',
-        'Realtime/RealtimeAudiences.php => App\Application\Restaurants\RestaurantAccess',
     ];
 
     /**
@@ -272,8 +256,6 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Customer/EngagementController.php => App\Application\Support\SupportCases',
         // Fulfilment -> Support: a driver asks for help with a delivery.
         'Api/V1/Driver/DriverDeliveryController.php => App\Application\Support\SupportCases',
-        // Drivers -> Customers: the same code sender as DriverSignup -> OtpService.
-        'Api/V1/Driver/DriverPasswordController.php => App\Application\Customers\OtpService',
         // Catalogue -> Reporting: the owner's branch list shows today's figures.
         'Api/V1/Owner/BranchController.php => App\Application\Reporting\BranchDashboard',
         // Payments -> Support: an owner opens a dispute from the finance screen.
@@ -314,9 +296,6 @@ final class ModuleBoundariesTest extends TestCase
         'Http/Api/V1/Customer/EngagementController.php => App\Models\Order',
         // Customers -> Support
         'Http/Api/V1/Customer/EngagementController.php => App\Models\Dispute',
-        // Drivers -> Fulfilment
-        'Application/Drivers/DocumentExpiry.php => App\Models\DispatchOffer',
-        'Application/Drivers/KycService.php => App\Models\DispatchOffer',
         // Drivers -> Notifications
         'Http/Api/V1/Resources/AdminDriverResource.php => App\Models\DeviceToken',
         // Fulfilment -> Ordering
@@ -325,7 +304,6 @@ final class ModuleBoundariesTest extends TestCase
         'Application/Dispatch/DispatchRanker.php => App\Models\Order',
         'Application/Dispatch/DispatchService.php => App\Models\Order',
         'Application/Dispatch/DriverEligibility.php => App\Models\Order',
-        'Application/Dispatch/OfferSweeper.php => App\Models\Order',
         'Application/Handover/HandoverService.php => App\Models\Order',
         'Http/Api/V1/Admin/DemoController.php => App\Models\Order',
         'Http/Api/V1/Customer/HandoverCodeController.php => App\Models\Order',
@@ -340,12 +318,7 @@ final class ModuleBoundariesTest extends TestCase
         'Application/Notifications/PushNotifier.php => App\Models\Delivery',
         // Notifications -> Ordering
         'Application/Notifications/PushNotifier.php => App\Models\Order',
-        // Ordering -> Drivers
-        'Application/Orders/OrderStateMachine.php => App\Models\Driver',
         // Ordering -> Fulfilment
-        'Application/Orders/OrderStateMachine.php => App\Models\Delivery',
-        'Application/Orders/OrderStateMachine.php => App\Models\DeliveryEvent',
-        'Application/Orders/OrderStateMachine.php => App\Models\DispatchOffer',
         'Http/Api/V1/Admin/OrderController.php => App\Models\Delivery',
         'Http/Api/V1/Admin/OrderController.php => App\Models\DeliveryFailure',
         'Http/Api/V1/Resources/CustomerOrderResource.php => App\Models\Delivery',
@@ -663,6 +636,12 @@ final class ModuleBoundariesTest extends TestCase
     {
         $doc = (string) file_get_contents(dirname(__DIR__, 5).'/docs/architecture/service-boundaries.md');
 
+        // None left since G-181: the document says so, and a new one has to
+        // be written up there before it can be listed here.
+        if (self::KNOWN_EXCEPTIONS === []) {
+            $this->assertStringContainsString('No direct cross-module calls remain', $doc);
+        }
+
         foreach (self::KNOWN_EXCEPTIONS as $exception) {
             [$file, $class] = explode(' => ', $exception);
             $this->assertStringContainsString(basename($file, '.php').' → '.substr((string) strrchr($class, '\\'), 1), $doc, "Document {$exception} in service-boundaries.md.");
@@ -697,6 +676,47 @@ final class ModuleBoundariesTest extends TestCase
             $this->assertContains('Application/Menus/'.basename($probe).' => table payments', $found);
         } finally {
             unlink($probe);
+        }
+    }
+
+    /**
+     * Only the Drivers module writes whether a driver is online and where
+     * they stand in the waiting queue (tracker G-97): dispatch, deliveries
+     * and handover ask Drivers\DriverAvailability. Writes by key, in a
+     * forceFill, update or create, are what this looks for.
+     */
+    #[Test]
+    public function only_the_drivers_module_writes_driver_availability(): void
+    {
+        $found = [];
+
+        foreach (self::sources('Application') as $relative => $source) {
+            if (self::moduleOf($relative) === 'Drivers') {
+                continue;
+            }
+
+            if (preg_match("/['\"](?:idle_since|availability)['\"]\\s*=>\\s*(?:now\\(\\)|null|'online'|'offline')/", $source) === 1) {
+                $found[] = $relative;
+            }
+        }
+
+        $this->assertSame([], $found, 'These write drivers.idle_since or drivers.availability; ask Drivers\DriverAvailability instead.');
+    }
+
+    /**
+     * The modules' listeners live in the module that reacts (G-181), so the
+     * call rules above cover them too: a listener may only call what its
+     * own module may call.
+     */
+    #[Test]
+    public function module_listeners_belong_to_the_module_that_reacts(): void
+    {
+        $source = (string) file_get_contents(dirname(__DIR__, 3).'/app/Providers/ModuleListeners.php');
+        preg_match_all('/^use App\\\\Application\\\\([A-Za-z]+)\\\\/m', $source, $m);
+
+        $this->assertNotEmpty($m[1]);
+        foreach ($m[1] as $namespace) {
+            $this->assertArrayHasKey($namespace, self::MODULES, "ModuleListeners names a listener outside the modules: {$namespace}.");
         }
     }
 }

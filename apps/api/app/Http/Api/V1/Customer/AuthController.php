@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Customer;
 
+use App\Application\Accounts\OtpService;
 use App\Application\Audit\AuditLogger;
 use App\Application\Customers\AccountDeletion;
 use App\Application\Customers\CustomerAuthService;
 use App\Application\Customers\LoyaltyLedger;
-use App\Application\Customers\OtpService;
 use App\Application\Devices\DeviceRegistry;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;

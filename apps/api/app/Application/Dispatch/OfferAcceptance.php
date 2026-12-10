@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace App\Application\Dispatch;
 
+use App\Application\Drivers\DriverAvailability;
 use App\Application\Events\DomainEvents;
-use App\Application\Orders\OrderStateMachine;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
-use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\H3Index;
 use App\Domain\Providers\RouteEstimator;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Events\DeliveryAssigned;
 use App\Models\Delivery;
 use App\Models\DeliveryEvent;
 use App\Models\DispatchOffer;
@@ -40,8 +40,8 @@ final class OfferAcceptance
         private readonly DriverEligibility $eligibility,
         private readonly DispatchService $dispatch,
         private readonly EventBus $events,
-        private readonly OrderStateMachine $orders,
         private readonly DomainEvents $domainEvents,
+        private readonly DriverAvailability $availability,
     ) {}
 
     public function accept(DispatchOffer $offer, Driver $driver): Delivery
@@ -207,9 +207,7 @@ final class OfferAcceptance
             // for the next order. Their place in the waiting queue is kept:
             // resetting it to now sent a driver who had waited an hour to the
             // back for saying no once (audit G-175).
-            if ($driver->idle_since === null) {
-                $driver->forceFill(['idle_since' => now()])->save();
-            }
+            $this->availability->freeKeepingPlace($driver);
         });
 
         $this->dispatch->redispatch($offer->delivery->fresh());
@@ -276,17 +274,16 @@ final class OfferAcceptance
         ])->save();
 
         // The driver is now working, so they drop out of the fairness queue.
-        $driver->forceFill(['idle_since' => null])->save();
+        $this->availability->busy($driver);
 
         /*
          * The order moves with the assignment.
          *
          * Without this the restaurant's board would still read Ready while a
-         * driver was already on their way to collect it.
+         * driver was already on their way to collect it. Ordering moves its
+         * own order, in this transaction (tracker G-181).
          */
-        if ($delivery->order->status->canTransitionTo(OrderStatus::Dispatched)) {
-            $this->orders->transition($delivery->order, OrderStatus::Dispatched);
-        }
+        event(new DeliveryAssigned((int) $delivery->order_id));
 
         DeliveryEvent::create([
             'delivery_id' => $delivery->id,

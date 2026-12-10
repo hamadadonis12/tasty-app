@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Dispatch;
 
-use App\Application\Customers\OtpService;
+use App\Application\Accounts\OtpService;
 use App\Application\Orders\OrderStateMachine;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
