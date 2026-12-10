@@ -5,7 +5,7 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { IdleSignOut } from "@/components/idle-sign-out";
 import { LiveRefresh } from "@/components/live-refresh";
 import { SignOutButton } from "@/components/sign-out-button";
-import { sessionToken } from "@/lib/api";
+import { api, sessionToken } from "@/lib/api";
 import { shortDate } from "@/lib/format";
 import { currentUser, requireSession } from "@/lib/session";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -34,6 +34,8 @@ const NAV = [
   // Partner API keys and webhooks (tracker G-126).
   { href: "/partners", label: "nav.partners", needs: "admin.partner.manage" },
   { href: "/accounts", label: "nav.accounts", needs: "admin.owner.manage" },
+  // Which addresses may open this console (docs/ops/admin-vpn.md).
+  { href: "/network", label: "nav.network", needs: "admin.network.manage" },
   { href: "/cities", label: "ops.cities", needs: "admin.city.manage" },
   { href: "/catalogue", label: "ops.catalogue", needs: "admin.catalogue.manage" },
   { href: "/finance", label: "ops.finance", needs: "admin.finance.manage" },
@@ -68,6 +70,12 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   if (user?.two_factor_required && !user.two_factor_enabled) {
     redirect("/security");
   }
+
+  // "Request access" requests waiting for a decision (docs/ops/admin-vpn.md),
+  // shown to the administrators who decide. Never stops the page.
+  const waitingRequests = user?.permissions.includes("admin.network.manage")
+    ? await api<{ count: number }>("/admin/network/waiting").then((data) => data?.count ?? 0, () => 0)
+    : 0;
 
   return (
     <div className="min-h-screen">
@@ -111,6 +119,17 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
             <span>{t("security.graceReminder", { date: shortDate(user.two_factor_grace_ends_at, await getLocale()) })}</span>
             <Link href="/security" className="font-medium underline">
               {t("security.turnOnNow")}
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {waitingRequests > 0 && (
+        <div role="status" className="border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-900">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1">
+            <span>{t("network.waitingNotice", { count: waitingRequests })}</span>
+            <Link href="/network" className="font-medium underline">
+              {t("network.decideNow")}
             </Link>
           </div>
         </div>
