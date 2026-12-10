@@ -85,7 +85,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('disputes/{dispute}/comments', [OwnerFinanceController::class, 'comment'])->whereUuid('dispute')->name('disputes.comment');
     });
 
-    Route::prefix('admin')->name('admin.')->middleware('admin-two-factor')->group(function (): void {
+    Route::prefix('admin')->name('admin.')->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
         Route::get('cities', [AdminCityController::class, 'index'])->name('cities.index');
         Route::post('cities', [AdminCityController::class, 'store'])->name('cities.store');
         Route::patch('cities/{city}', [AdminCityController::class, 'update'])->whereUuid('city')->name('cities.update');

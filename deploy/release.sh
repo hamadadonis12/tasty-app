@@ -93,6 +93,17 @@ for generated in APP_DB_PASSWORD MONITOR_DB_PASSWORD GRAFANA_ADMIN_PASSWORD BLIN
     fi
 done
 
+# The admin VPN's own key (docs/ops/admin-vpn.md), made once like the
+# passwords above. Any 32 random bytes are a valid WireGuard private key.
+if tl_profile_enabled vpn && [ -z "$(tl_setting WG_SERVER_PRIVATE_KEY)" ]; then
+    if [ "$TL_ENV_FILE" = "$TL_ENV_BASE" ]; then
+        echo "WG_SERVER_PRIVATE_KEY=$(openssl rand -base64 32)" >> "$TL_ENV_BASE"
+        echo "Created WG_SERVER_PRIVATE_KEY in $TL_ENV_BASE."
+    else
+        tl_die "The VPN is on but WG_SERVER_PRIVATE_KEY is missing from the encrypted settings. Add one (openssl rand -base64 32): sops $TL_ENV_BASE.sops"
+    fi
+fi
+
 if tl_profile_enabled monitoring && [ -z "$(tl_setting METRICS_TOKEN)" ]; then
     tl_die "Monitoring is on (COMPOSE_PROFILES) but METRICS_TOKEN is empty; Prometheus could not read the API's metrics."
 fi
@@ -105,6 +116,10 @@ export IMAGE_TAG="$tag"
 if [ -n "$(tl_setting IMAGE_PREFIX)" ]; then
     tl_log "Pulling release $tag from $(tl_setting IMAGE_PREFIX)"
     "${TL_COMPOSE[@]}" pull --quiet migrate app web owner admin push-notifications caddy postgres
+    # The admin VPN's image is always built here (docs/ops/admin-vpn.md).
+    if tl_profile_enabled vpn; then
+        "${TL_COMPOSE[@]}" build vpn
+    fi
 else
     tl_log "Building release $tag"
     "${TL_COMPOSE[@]}" build
@@ -210,6 +225,14 @@ else
         "${TL_COMPOSE[@]}" up -d --no-build --remove-orphans prometheus alertmanager grafana node-exporter \
             postgres-exporter redis-exporter kafka-exporter loki alloy
     fi
+fi
+
+# The admin VPN: started if it is not running. Not restarted by a release
+# unless its own files changed, so connected administrators stay connected
+# (docs/ops/admin-vpn.md).
+if tl_profile_enabled vpn; then
+    tl_log "vpn: making sure the admin VPN runs"
+    "${TL_COMPOSE[@]}" up -d --no-deps --no-build vpn || echo "WARNING: the admin VPN did not start: deploy/tl logs vpn. The release continues."
 fi
 
 tl_record_release "$tag" "release${ROLLBACK_REASON:+ }${ROLLBACK_REASON:-}"

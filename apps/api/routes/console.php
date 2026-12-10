@@ -128,6 +128,9 @@ Schedule::command('privacy:encrypt-contacts')->hourly()->withoutOverlapping(60);
 Schedule::command('settlements:generate')->weeklyOn(1, '03:00')->timezone('Africa/Kinshasa')->withoutOverlapping(60);
 Schedule::command('reconciliation:daily')->dailyAt('04:00')->timezone('Africa/Kinshasa')->withoutOverlapping(60);
 Schedule::command('support:flag-breaches')->everyFiveMinutes()->withoutOverlapping(10);
+// Admin console addresses past their end date, and stale access requests
+// (docs/ops/admin-vpn.md). The check itself already ignores them.
+Schedule::command('admin-network:expire')->everyFiveMinutes()->withoutOverlapping(10);
 // Dead push tokens are forgotten once their window is judged (PR #50 review 2).
 Schedule::command('push:settle-results')->everyFiveMinutes()->withoutOverlapping(10);
 

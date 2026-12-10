@@ -173,6 +173,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin-gate/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the address may use the admin console: 204 yes, 403 no
+         * @description Asked by Caddy for each request to the admin console from an address
+         *     that is not a fixed one or the VPN. Fast: one cache read.
+         */
+        get: operations["admin-gate.check"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin-gate/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** "Request access": the same answer whatever the email */
+        post: operations["admin-gate.request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin-gate/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The emailed link, opened: a button to confirm. A page rather than doing
+         *     it at once, because mail filters open links to check them
+         */
+        get: operations["admin-gate.confirm.show"];
+        put?: never;
+        post: operations["admin-gate.confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/analytics": {
         parameters: {
             query?: never;
@@ -2918,6 +2976,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.network.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many confirmed requests wait for a decision: the console's notice */
+        get: operations["admin.network.waiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/allowances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.network.allowances.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/allowances/{allowance}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop allowing an address. The entry is kept, marked removed */
+        delete: operations["admin.network.allowances.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/requests/{accessRequest}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.network.requests.approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/requests/{accessRequest}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.network.requests.deny"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/driver/notifications": {
         parameters: {
             query?: never;
@@ -5413,6 +5569,187 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    "admin-gate.check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never> | string;
+                };
+            };
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin-gate.request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never> | string;
+                };
+            };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            /** @constant */
+                            state: "sent";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            /** @constant */
+                            state: "limited";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+        };
+    };
+    "admin-gate.confirm.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never> | {
+                        data: string | {
+                            /** @constant */
+                            state: "confirm";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    } | string;
+                };
+            };
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            /** @constant */
+                            state: "invalid";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+        };
+    };
+    "admin-gate.confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never> | string | {
+                        data: string | {
+                            /** @constant */
+                            state: "confirmed";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            /** @constant */
+                            state: "limited";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
             };
         };
     };
@@ -18398,6 +18735,436 @@ export interface operations {
                 };
             };
             404: components["responses"]["ModelNotFoundException"];
+        };
+    };
+    "admin.network.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            /** @description The address this request came from, as the API sees it. */
+                            your_address: string | null;
+                            /** @description Off only where no fixed addresses are set (a laptop). */
+                            enforced: boolean;
+                            vpn_range: string | null;
+                            /** @description The server's fixed addresses (ADMIN_ALLOWED_IPS): changed in its settings only. */
+                            fixed_ranges: string[];
+                            allowances: {
+                                id: string;
+                                cidr: string;
+                                label: string;
+                                /** @description manual | vpn | request */
+                                source: string;
+                                added_by: string | null;
+                                created_at: string | null;
+                                expires_at: string | null;
+                                revoked_at: string | null;
+                                revoked_by: string | null;
+                                revoke_reason: string | null;
+                                in_force: boolean;
+                                /** @description It holds the VPN's range: the last such entry cannot be removed. */
+                                covers_vpn: boolean;
+                            }[];
+                            /** @description The last ones removed or ended, newest first. */
+                            ended: {
+                                id: string;
+                                cidr: string;
+                                label: string;
+                                /** @description manual | vpn | request */
+                                source: string;
+                                added_by: string | null;
+                                created_at: string | null;
+                                expires_at: string | null;
+                                revoked_at: string | null;
+                                revoked_by: string | null;
+                                revoke_reason: string | null;
+                                in_force: boolean;
+                                /** @description It holds the VPN's range: the last such entry cannot be removed. */
+                                covers_vpn: boolean;
+                            }[];
+                            waiting: {
+                                id: string;
+                                status: string;
+                                address: string;
+                                user_agent: string | null;
+                                requester: {
+                                    id: string | null;
+                                    name: string;
+                                    email: string;
+                                };
+                                /** @description Nobody decides on their own request. */
+                                is_yours: boolean;
+                                requested_at: string | null;
+                                confirmed_at: string | null;
+                                decided_at: string | null;
+                                decided_by: string | null;
+                                decision_reason: string | null;
+                            }[];
+                            /** @description Decided or expired in the last week, newest first. */
+                            recent: {
+                                id: string;
+                                status: string;
+                                address: string;
+                                user_agent: string | null;
+                                requester: {
+                                    id: string | null;
+                                    name: string;
+                                    email: string;
+                                };
+                                /** @description Nobody decides on their own request. */
+                                is_yours: boolean;
+                                requested_at: string | null;
+                                confirmed_at: string | null;
+                                decided_at: string | null;
+                                decided_by: string | null;
+                                decision_reason: string | null;
+                            }[];
+                            durations: unknown[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+        };
+    };
+    "admin.network.waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            count: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+        };
+    };
+    "admin.network.allowances.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cidr: string;
+                    label: string;
+                    /** Format: date-time */
+                    expires_at?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            cidr: string;
+                            label: string;
+                            /** @description manual | vpn | request */
+                            source: string;
+                            added_by: string | null;
+                            created_at: string | null;
+                            expires_at: string | null;
+                            revoked_at: string | null;
+                            revoked_by: string | null;
+                            revoke_reason: string | null;
+                            in_force: boolean;
+                            /** @description It holds the VPN's range: the last such entry cannot be removed. */
+                            covers_vpn: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.network.allowances.destroy": {
+        parameters: {
+            query?: {
+                reason?: string | null;
+            };
+            header?: never;
+            path: {
+                allowance: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            cidr: string;
+                            label: string;
+                            /** @description manual | vpn | request */
+                            source: string;
+                            added_by: string | null;
+                            created_at: string | null;
+                            expires_at: string | null;
+                            revoked_at: string | null;
+                            revoked_by: string | null;
+                            revoke_reason: string | null;
+                            in_force: boolean;
+                            /** @description It holds the VPN's range: the last such entry cannot be removed. */
+                            covers_vpn: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.network.requests.approve": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                accessRequest: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    duration: "24h" | "7d" | "permanent";
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            status: string;
+                            address: string;
+                            user_agent: string | null;
+                            requester: {
+                                id: string | null;
+                                name: string;
+                                email: string;
+                            };
+                            /** @description Nobody decides on their own request. */
+                            is_yours: boolean;
+                            requested_at: string | null;
+                            confirmed_at: string | null;
+                            decided_at: string | null;
+                            decided_by: string | null;
+                            decision_reason: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.network.requests.deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accessRequest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            status: string;
+                            address: string;
+                            user_agent: string | null;
+                            requester: {
+                                id: string | null;
+                                name: string;
+                                email: string;
+                            };
+                            /** @description Nobody decides on their own request. */
+                            is_yours: boolean;
+                            requested_at: string | null;
+                            confirmed_at: string | null;
+                            decided_at: string | null;
+                            decided_by: string | null;
+                            decision_reason: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "driver.notifications.index": {

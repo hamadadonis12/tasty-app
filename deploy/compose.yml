@@ -141,6 +141,11 @@ x-api-env: &api-env
   TWO_FACTOR_REQUIRED_FOR_ADMINS: ${TWO_FACTOR_REQUIRED_FOR_ADMINS:-true}
   TWO_FACTOR_ADMIN_GRACE_DAYS: ${TWO_FACTOR_ADMIN_GRACE_DAYS:-0}
   TWO_FACTOR_ENFORCED_FROM: ${TWO_FACTOR_ENFORCED_FROM:-}
+  # Who may use the admin console, checked again by the API behind Caddy
+  # (docs/ops/admin-vpn.md): the same addresses Caddy lets in, the VPN, and
+  # the addresses added in the console (Network access).
+  ADMIN_ALLOWED_IPS: ${ADMIN_ALLOWED_IPS:-0.0.0.0/0 ::/0}
+  ADMIN_VPN_RANGE: ${ADMIN_VPN_RANGE:-10.8.0.0/24}
 
 # Images come from this server's own build, or from the registry when
 # IMAGE_PREFIX is set (e.g. ghcr.io/hagsak/; audit G-94).
@@ -567,6 +572,36 @@ services:
       web:
         condition: service_healthy
 
+  # The admin VPN (WireGuard), off unless "vpn" is in COMPOSE_PROFILES
+  # (docs/ops/admin-vpn.md). On the server's own network, so a person on
+  # the VPN reaches Caddy with their VPN address (ADMIN_VPN_RANGE), which
+  # Caddy always lets into the admin console - and nothing else: its own
+  # firewall rules allow only Caddy's ports and its name server. People are
+  # added with deploy/vpn/add-user.sh. Only for the admin console: the
+  # restaurant portal, the apps and the API are used as before.
+  vpn:
+    profiles: [vpn]
+    logging: *logging
+    build:
+      context: ./vpn
+    # Built on this server, never pulled: a release does not restart it, so
+    # nobody's tunnel drops during a release.
+    image: tastylife-vpn:local
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+    environment:
+      # Made by deploy/release.sh the first time; secret, like a password.
+      WG_SERVER_PRIVATE_KEY: ${WG_SERVER_PRIVATE_KEY:-}
+      WG_PORT: ${WG_PORT:-51820}
+      ADMIN_VPN_RANGE: ${ADMIN_VPN_RANGE:-10.8.0.0/24}
+      ADMIN_HOST: ${ADMIN_HOST:?Set ADMIN_HOST}
+    volumes:
+      - ./vpn/peers:/etc/tastylife-vpn/peers:ro
+    # Removes its firewall rules and the tunnel before it goes.
+    stop_grace_period: 10s
+    restart: unless-stopped
+
   caddy:
     logging: *logging
     # Caddy with per-address rate limits (deploy/caddy.Dockerfile, audit G-72).
@@ -583,6 +618,8 @@ services:
       # Who may open the admin console (audit NF-140). Open to all only
       # until set; release.sh refuses a production release while it is not.
       ADMIN_ALLOWED_IPS: ${ADMIN_ALLOWED_IPS:-0.0.0.0/0 ::/0}
+      # The admin VPN's addresses: always let in (docs/ops/admin-vpn.md).
+      ADMIN_VPN_RANGE: ${ADMIN_VPN_RANGE:-10.8.0.0/24}
       RESTAURANT_HOST: ${RESTAURANT_HOST:?Set RESTAURANT_HOST}
       API_HOST: ${API_HOST:?Set API_HOST}
       # "staging" adds the STAGING header and keeps search engines out.

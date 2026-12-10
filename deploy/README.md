@@ -26,6 +26,7 @@ each name's DNS `A` record at the server, set the three `*_HOST` lines in
 | `deploy/backup.sh`, `deploy/offsite.sh`, `deploy/offsite-drill.sh` | Nightly backup, encrypted copy off the server, restore drill ([disaster recovery](../docs/ops/disaster-recovery.md)) |
 | `deploy/restore.sh` | Restores a backup safely (see [Restore](#restore)) |
 | `deploy/Caddyfile`, `deploy/caddy/`, `deploy/caddy.Dockerfile` | HTTPS, routing, rate limits, block list, security headers ([gateway](../docs/ops/gateway.md)) |
+| `deploy/vpn/` | The admin VPN (WireGuard), on with `COMPOSE_PROFILES=vpn`; `add-user.sh` and `remove-user.sh` give and take a device's access ([admin VPN](../docs/ops/admin-vpn.md)) |
 | `deploy/portal.Dockerfile`, `deploy/push.Dockerfile` | Portal and push service images |
 | `deploy/ansible/` | Turns a fresh Ubuntu VPS into a TastyLife server ([server setup](../docs/ops/server-setup.md)) |
 | `deploy/helm/tastylife` | The same services on Kubernetes, for later ([kubernetes](../docs/ops/kubernetes.md)) |

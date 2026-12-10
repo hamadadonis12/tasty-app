@@ -54,6 +54,8 @@ One part only: `--tags firewall` (or `users`, `ssh`, `docker`, ...).
 5. Monitoring: `COMPOSE_PROFILES=monitoring`, `METRICS_TOKEN`, an alert
    receiver, release again ([monitoring.md](monitoring.md)).
 6. The external uptime check ([slo.md](slo.md)).
+7. The admin VPN: `vpn` in `COMPOSE_PROFILES`, release, then a device for
+   each administrator ([admin-vpn.md](admin-vpn.md)).
 
 ## Signing in afterwards
 

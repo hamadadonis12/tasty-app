@@ -12,6 +12,8 @@ export type ApiErrorCode =
   | "ACCOUNT_DELETED"
   | "FORBIDDEN"
   | "TWO_FACTOR_REQUIRED"
+  // The admin console from a network address that is not allowed (docs/ops/admin-vpn.md).
+  | "ADMIN_NETWORK_NOT_ALLOWED"
   | "NOT_FOUND"
   | "VALIDATION_FAILED"
   | "INVALID_STAGE_TRANSITION"

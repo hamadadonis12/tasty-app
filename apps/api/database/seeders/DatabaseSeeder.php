@@ -22,5 +22,7 @@ final class DatabaseSeeder extends Seeder
     {
         $this->call(RolesAndPermissionsSeeder::class);
         $this->call(ReferenceDataSeeder::class);
+        // The admin VPN's entry in the admin console's address list.
+        $this->call(AdminNetworkSeeder::class);
     }
 }

@@ -617,3 +617,45 @@ export type PartnerWebhookDelivery = {
   delivered_at: string | null;
   created_at: string | null;
 };
+
+/** Network access to the admin console (docs/ops/admin-vpn.md). */
+export type NetworkAllowance = {
+  id: string;
+  cidr: string;
+  label: string;
+  source: "manual" | "vpn" | "request";
+  added_by: string | null;
+  created_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+  revoked_by: string | null;
+  revoke_reason: string | null;
+  in_force: boolean;
+  covers_vpn: boolean;
+};
+
+export type AdminAccessRequest = {
+  id: string;
+  status: "unconfirmed" | "waiting" | "approved" | "denied" | "expired";
+  address: string;
+  user_agent: string | null;
+  requester: { id: string; name: string; email: string };
+  is_yours: boolean;
+  requested_at: string | null;
+  confirmed_at: string | null;
+  decided_at: string | null;
+  decided_by: string | null;
+  decision_reason: string | null;
+};
+
+export type NetworkAccess = {
+  your_address: string | null;
+  enforced: boolean;
+  vpn_range: string | null;
+  fixed_ranges: string[];
+  allowances: NetworkAllowance[];
+  ended: NetworkAllowance[];
+  waiting: AdminAccessRequest[];
+  recent: AdminAccessRequest[];
+  durations: string[];
+};

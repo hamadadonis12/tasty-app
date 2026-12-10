@@ -22,6 +22,8 @@ enum ErrorCode: string
     case Forbidden = 'FORBIDDEN';
     case KycNotApproved = 'KYC_NOT_APPROVED';
     case TwoFactorRequired = 'TWO_FACTOR_REQUIRED';
+    // The admin console from an address that is not allowed (docs/ops/admin-vpn.md).
+    case AdminNetworkNotAllowed = 'ADMIN_NETWORK_NOT_ALLOWED';
     case NotFound = 'NOT_FOUND';
     case MethodNotAllowed = 'METHOD_NOT_ALLOWED';
     case ValidationFailed = 'VALIDATION_FAILED';
@@ -87,7 +89,7 @@ enum ErrorCode: string
     {
         return match ($this) {
             self::Unauthenticated, self::SessionExpired, self::AccountSuspended => 401,
-            self::Forbidden, self::KycNotApproved, self::TwoFactorRequired, self::BranchNotAccessible => 403,
+            self::Forbidden, self::KycNotApproved, self::TwoFactorRequired, self::BranchNotAccessible, self::AdminNetworkNotAllowed => 403,
             self::NotFound => 404,
             self::MethodNotAllowed => 405,
             self::ValidationFailed,
@@ -151,6 +153,7 @@ enum ErrorCode: string
             self::Forbidden => __('You do not have access to this.'),
             self::KycNotApproved => __('Your account is still being verified.'),
             self::TwoFactorRequired => __('Turn on two-factor sign-in to use the admin console.'),
+            self::AdminNetworkNotAllowed => __('The admin console cannot be used from this network address.'),
             self::NotFound => __('We could not find that.'),
             self::MethodNotAllowed => __('That action is not available here.'),
             self::ValidationFailed => __('Please check the highlighted fields.'),

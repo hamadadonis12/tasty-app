@@ -2,6 +2,22 @@
 
 Newest first. See [versioning.md](versioning.md) for what needs notice.
 
+## 2026-12-10
+
+Added (admin console only; the apps and the restaurant portal are not affected):
+
+- Network access to the admin console ([admin-vpn.md](../ops/admin-vpn.md)):
+  every `/admin/*` endpoint now also answers `403 ADMIN_NETWORK_NOT_ALLOWED`
+  when the caller's address is not one of the server's fixed addresses, the
+  admin VPN, or an address added in the console. New endpoints, all needing
+  the new permission `admin.network.manage`: `GET /admin/network`,
+  `GET /admin/network/waiting`, `POST /admin/network/allowances`,
+  `DELETE /admin/network/allowances/{allowance}`,
+  `POST /admin/network/requests/{request}/approve` (`duration`: `24h`, `7d`
+  or `permanent`) and `.../deny`. `/admin-gate/*` is asked by Caddy on the
+  private network only (the address check and the "Request access" pages);
+  it does not exist on the public address.
+
 ## 2026-12-08
 
 Added (no client changes needed; older apps keep working):

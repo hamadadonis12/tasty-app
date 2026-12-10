@@ -28,16 +28,19 @@ staging=(docker compose -p tastylife-staging -f "$root/compose.yml" -f "$root/co
 echo "==> configurations are valid"
 "${production[@]}" config -q
 "${production[@]}" --profile monitoring config -q
+"${production[@]}" --profile monitoring --profile vpn config -q
 "${staging[@]}" --profile monitoring config -q
 
 "${production[@]}" --profile monitoring config --format json > "$work/production.json"
 "${staging[@]}" --profile monitoring config --format json > "$work/staging.json"
+"${production[@]}" --profile vpn config --format json > "$work/vpn.json"
 
-python3 - "$work/production.json" "$work/staging.json" <<'PY'
+python3 - "$work/production.json" "$work/staging.json" "$work/vpn.json" <<'PY'
 import json, sys
 
 production = json.load(open(sys.argv[1]))["services"]
 staging = json.load(open(sys.argv[2]))["services"]
+with_vpn = json.load(open(sys.argv[3]))["services"]
 failures = []
 
 for name, svc in production.items():
@@ -89,6 +92,31 @@ if "sslmode=require" not in exporter:
 for name in ("app", "push-notifications"):
     if production[name]["environment"].get("SENTRY_TRACES_SAMPLE_RATE") != "0.1":
         failures.append(f"{name} has no tracing sample rate (G-73)")
+# The admin VPN (docs/ops/admin-vpn.md): off unless its profile is on; then on
+# the server's own network with only the network permission it needs, never
+# publishing a port through Docker; and its range reaches Caddy and the API.
+if "vpn" in production:
+    failures.append("the admin VPN runs without its profile")
+vpn = with_vpn.get("vpn")
+if vpn is None:
+    failures.append("the vpn profile does not add the admin VPN")
+else:
+    if vpn.get("network_mode") != "host":
+        failures.append("the admin VPN is not on the server's own network")
+    if vpn.get("cap_add") != ["NET_ADMIN"]:
+        failures.append(f"the admin VPN has extra permissions: {vpn.get('cap_add')}")
+    if vpn.get("ports") or vpn.get("privileged"):
+        failures.append("the admin VPN publishes ports or runs privileged")
+    if not any(v.get("target") == "/etc/tastylife-vpn/peers" and v.get("read_only") for v in vpn.get("volumes", [])):
+        failures.append("the admin VPN does not read its list of people read-only")
+for name in ("caddy", "app"):
+    if production[name]["environment"].get("ADMIN_VPN_RANGE") != "10.8.0.0/24":
+        failures.append(f"{name} does not know the admin VPN's range")
+if production["app"]["environment"].get("ADMIN_ALLOWED_IPS") is None:
+    failures.append("the API does not know the admin console's fixed addresses")
+for name in ("owner", "web"):
+    if "ADMIN_ALLOWED_IPS" in production[name].get("environment", {}):
+        failures.append(f"{name} is limited by address; only the admin console is")
 
 for f in failures:
     print("FAIL:", f)
