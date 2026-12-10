@@ -103,7 +103,8 @@ void main() {
       size: const Size(320, 568),
       textScale: 2.0,
     );
-    await tester.pump();
+    // The card slides up over the map before it can be used.
+    await tester.pumpAndSettle();
 
     expectComfortableTargets(tester);
 

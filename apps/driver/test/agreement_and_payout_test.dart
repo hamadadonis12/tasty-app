@@ -93,6 +93,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('agreement-required')), findsOneWidget);
 
+      await tester.ensureVisible(find.byKey(const Key('agreement-read')));
       await tester.tap(find.byKey(const Key('agreement-read')));
       await tester.pumpAndSettle();
       expect(find.text('Conditions des livreurs'), findsOneWidget);
@@ -198,6 +199,10 @@ void main() {
       await session.restore();
 
       await mount(tester, const DriverDashboardScreen(), session: session);
+      await tester.pumpAndSettle();
+
+      // In the menu, with the other things not needed while driving.
+      await tester.tap(find.byKey(const Key('open-menu')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('payout-link')), findsOneWidget);
