@@ -46,6 +46,9 @@ class DriverSession extends ChangeNotifier {
           onEvents: _onRealtimeEvents,
           onStatusChanged: _onSyncStatus,
           isIdle: () => !isOnline && delivery == null,
+          // The live-update socket (G-20), found through the feed. Not in
+          // widget tests, which run no poller at all (see [pollingEnabled]).
+          liveApiBaseUrl: pollingEnabled && config.liveUpdates ? config.apiBaseUrl : null,
         );
   }
 
