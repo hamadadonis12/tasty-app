@@ -1599,6 +1599,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fill in every field.'**
   String get payoutFillAll;
+
+  /// Open the menu
+  ///
+  /// In en, this message translates to:
+  /// **'Open the menu'**
+  String get openMenu;
+
+  /// The map shows straight lines between stops, not streets. Use Navigate for the road route.
+  ///
+  /// In en, this message translates to:
+  /// **'The map shows straight lines between stops, not streets. Use Navigate for the road route.'**
+  String get mapStraightLine;
+
+  /// Your position is not known yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your position is not known yet.'**
+  String get mapNoPosition;
+
+  /// You
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get mapYou;
+
+  /// Navigate
+  ///
+  /// In en, this message translates to:
+  /// **'Navigate'**
+  String get navigate;
+
+  /// Call
+  ///
+  /// In en, this message translates to:
+  /// **'Call'**
+  String get call;
+
+  /// Help
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get help;
+
+  /// Help with this delivery
+  ///
+  /// In en, this message translates to:
+  /// **'Help with this delivery'**
+  String get helpTitle;
+
+  /// Open in Waze instead
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Waze instead'**
+  String get openInWaze;
+
+  /// Waze could not be opened on this phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Waze could not be opened on this phone.'**
+  String get wazeCouldNotOpen;
+
+  /// Go to the restaurant
+  ///
+  /// In en, this message translates to:
+  /// **'Go to the restaurant'**
+  String get stepGoToRestaurant;
+
+  /// At the restaurant
+  ///
+  /// In en, this message translates to:
+  /// **'At the restaurant'**
+  String get stepAtRestaurant;
+
+  /// Picked up
+  ///
+  /// In en, this message translates to:
+  /// **'Picked up'**
+  String get stepPickedUp;
+
+  /// Go to the customer
+  ///
+  /// In en, this message translates to:
+  /// **'Go to the customer'**
+  String get stepGoToCustomer;
+
+  /// Arrived
+  ///
+  /// In en, this message translates to:
+  /// **'Arrived'**
+  String get stepArrived;
+
+  /// Handover code
+  ///
+  /// In en, this message translates to:
+  /// **'Handover code'**
+  String get stepHandoverCode;
+
+  /// Step {current} of {total}: {name}
+  ///
+  /// In en, this message translates to:
+  /// **'Step {current} of {total}: {name}'**
+  String stepProgress(int current, int total, String name);
+
+  /// Swipe to confirm
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe to confirm'**
+  String get swipeToConfirm;
+
+  /// Show details
+  ///
+  /// In en, this message translates to:
+  /// **'Show details'**
+  String get showDetails;
+
+  /// Hide details
+  ///
+  /// In en, this message translates to:
+  /// **'Hide details'**
+  String get hideDetails;
+
+  /// {distance} from you, in a straight line
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} from you, in a straight line'**
+  String offerPickupDistance(String distance);
 }
 
 class _AppLocalizationsDelegate
