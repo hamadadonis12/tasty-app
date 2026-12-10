@@ -100,6 +100,20 @@ class FirebasePushProvider implements PushProvider {
     }
   }
 
+  /// Run [handler] for messages that arrive while the app is in the
+  /// background or closed (Android). [handler] must be a top-level function
+  /// marked `@pragma('vm:entry-point')`: it runs in a separate isolate, with
+  /// plugins but none of the app's state. Safe to call when Firebase is not
+  /// set up: then nothing is registered.
+  static void onBackgroundMessage(Future<void> Function(RemoteMessage message) handler) {
+    if (kIsWeb) return;
+    try {
+      FirebaseMessaging.onBackgroundMessage(handler);
+    } catch (e) {
+      debugPrint('Firebase background messages unavailable: $e');
+    }
+  }
+
   @override
   String? get service => 'fcm';
 

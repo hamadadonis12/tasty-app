@@ -134,6 +134,10 @@ final class LiveActivities
             return 1.0;
         }
 
+        if ($status === OrderStatus::Cancelled) {
+            return 0.0;
+        }
+
         if ($stage === DeliveryStage::Arrived || $stage === DeliveryStage::Handover) {
             return 0.95;
         }

@@ -104,6 +104,14 @@ class LiveOrderNotification implements LiveOrderSurface {
     }
   }
 
+  /// Set up for a push handled while the app is closed (Android,
+  /// customerBackgroundMessage). Nobody is there to ask for permission: the
+  /// card is shown if the phone allows it, and dropped by the phone if not.
+  Future<void> initInBackground() async {
+    await init();
+    _permitted = true;
+  }
+
   /// Ask the OS for permission. Called when an order is placed so the prompt
   /// has obvious context; asking again once the person has answered shows
   /// nothing and returns their answer.

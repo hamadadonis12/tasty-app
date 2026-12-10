@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home screen widget's words when the app has not sent its own yet,
+     and its words for an order updated by a push while the app is closed.
+     The same wording as the app (lib/l10n/strings_fr.dart has the French). -->
+<resources>
+    <string name="order_widget_name">TastyLife order</string>
+    <string name="order_widget_description">Follow your order from the home screen.</string>
+    <string name="order_widget_no_order">No active order</string>
+    <string name="order_widget_order">Order</string>
+    <string name="order_widget_arriving">Arriving around</string>
+    <string name="order_status_scheduled">Scheduled</string>
+    <string name="order_status_placed">Sent to the restaurant</string>
+    <string name="order_status_accepted">The restaurant is preparing your order</string>
+    <string name="order_status_preparing">Being prepared</string>
+    <string name="order_status_ready">Ready, waiting for a driver</string>
+    <string name="order_status_dispatched">A driver is on the way to collect it</string>
+    <string name="order_status_picked_up">On the way to you</string>
+    <string name="order_status_following">Following your order</string>
+</resources>

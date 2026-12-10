@@ -144,6 +144,11 @@ Both apps need **iOS 15 or later**: Firebase's Swift packages
 15.0` in each `Runner.xcodeproj` (and `platform :ios, '15.0'` in the
 Customer app's Podfile) before committing the projects.
 
+For the Customer app, also create the widget extension (Live Activity on
+the lock screen and in the Dynamic Island, home screen widget) and set up
+the App Group and the APNs key: step by step in
+[ios-live-activity.md](ios-live-activity.md).
+
 For the Driver app, also add in Xcode: Signing & Capabilities > + Push
 Notifications, + Background Modes > Remote notifications, and + **Time
 Sensitive Notifications** (entitlement

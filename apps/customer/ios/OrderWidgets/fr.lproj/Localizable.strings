@@ -1,0 +1,7 @@
+/* The widget's own words when the app has not sent its own yet (the app
+   sends them in its language), and the widget gallery's description. */
+"Follow your order from the home screen." = "Suivez votre commande depuis l’écran d’accueil.";
+"Your order" = "Votre commande";
+"Arriving around" = "Arrivée vers";
+"No active order" = "Aucune commande en cours";
+"Order" = "Commander";

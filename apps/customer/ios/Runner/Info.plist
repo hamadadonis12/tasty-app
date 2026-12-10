@@ -20,6 +20,26 @@
 	<string>TastyLife uses your photo library so you can choose a profile photo.</string>
 	<key>FirebaseCrashlyticsCollectionEnabled</key>
 	<false/>
+	<!-- The order card on the lock screen and in the Dynamic Island
+	     (LiveActivityBridge.swift, the OrderWidgets extension). -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<!-- Links from the Live Activity and the widget: tastylife://open/order/<id>
+	     and tastylife://open/home, handed to Flutter as routes
+	     (lib/services/order_deep_link.dart). -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.tastylife.customer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>tastylife</string>
+			</array>
+		</dict>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

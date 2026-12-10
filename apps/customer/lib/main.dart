@@ -5,16 +5,20 @@ import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show LiquidGlassWidgets;
 
-import 'package:tastylife_push/tastylife_push.dart' show CrashReporter;
+import 'package:tastylife_push/tastylife_push.dart' show CrashReporter, FirebasePushProvider;
 
 import 'api/app_config.dart';
 import 'api/app_version.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
 import 'services/crash_reporting.dart';
+import 'services/live_activity.dart';
 import 'services/live_order_card.dart';
 import 'services/live_order_notification.dart';
+import 'services/order_deep_link.dart';
 import 'services/order_link.dart';
+import 'services/order_push_update.dart';
+import 'services/order_widget.dart';
 import 'services/store_link.dart';
 import 'l10n/tr.dart';
 import 'state/app_state.dart';
@@ -60,6 +64,18 @@ void main() async {
   // Kept in step with the real order by the tracking screen and live
   // updates (CA-10), and removed when it ends.
   LiveOrderCard.useSurface(LiveOrderNotification.instance);
+  // The same order on the iPhone's lock screen and Dynamic Island (Live
+  // Activity), and in the home screen widgets on both systems.
+  LiveOrderCard.useMirrors([
+    if (CustomerServices.instance.liveActivity != null) CustomerServices.instance.liveActivity!,
+    OrderWidgetMirror(),
+  ]);
+  // A closed Android app still updates the card from the order push.
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    FirebasePushProvider.onBackgroundMessage(customerBackgroundMessage);
+  }
+  // Taps on the Live Activity and the widgets open the order.
+  OrderDeepLinks().attach(WidgetsBinding.instance);
   await LiveOrderNotification.instance.init(
     onTap: (payload) {
       if (payload != LiveOrderNotification.trackPayload) return;
@@ -186,6 +202,9 @@ class _CustomerAppState extends State<CustomerApp> {
         locale: AppLocale.locale,
         supportedLocales: AppLocale.supported,
         localizationsDelegates: AppLocale.delegates,
+        // Links from the order card and widgets arrive as routes; they are
+        // handled by OrderDeepLinks, so the app always starts at Home.
+        initialRoute: '/',
         home: const CustomerBootstrap(),
       ),
     );

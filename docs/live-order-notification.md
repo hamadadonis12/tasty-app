@@ -40,20 +40,21 @@ customer that the order moved.
 `Category.progress` notification with `Visibility.public` renders on the lock
 screen exactly as designed, with a live progress bar and the action button.
 
-**iOS — partial.** Today each stage change posts a time-sensitive lock-screen
-banner. The rich always-on card in the reference design is a **Live Activity**,
-which local notifications cannot produce. It needs:
+**iPhone — Live Activity.** On iOS 16.1 and later the order is shown as a
+Live Activity (lock screen and Dynamic Island) instead of the notification
+card, and updated by the server through Apple while the app is closed. The
+Swift code is in `apps/customer/ios`; the Xcode target is created once on a
+Mac: see [ops/ios-live-activity.md](ops/ios-live-activity.md). On older
+iPhones, or with Live Activities switched off, the notification card is
+shown as before.
 
-1. A native **ActivityKit widget extension** target in the Xcode project, with
-   an `ActivityAttributes` struct matching the fields in `update()`
-   (restaurant, headline, ETA window, driver, vehicle, progress, on-time).
-2. `NSSupportsLiveActivities = YES` in `Info.plist`.
-3. An **APNs push token per Activity**, forwarded to the backend. iOS will not
-   redraw a locked-screen Activity from local code — the update must arrive as
-   a push.
+**Android, app closed.** The order push carries the restaurant, reference,
+estimate and driver; `customerBackgroundMessage`
+(`lib/services/order_push_update.dart`) updates the card from it, and
+`OrderPushReceiver.kt` the home screen widget.
 
-## What iOS Live Activities would still need
+## Home screen widgets
 
-The backend already sends what the card shows (tracking: stage, estimate,
-driver). A Live Activity additionally needs the server to push each change to
-APNs with the per-Activity token from step 3, on the `liveactivity` push type.
+Android (`OrderWidget.kt`) and iPhone (`ios/OrderWidgets`): the current
+order, or "No active order" with an Order button, kept up to date by the app
+(`lib/services/order_widget.dart`) and, on Android, by order pushes.

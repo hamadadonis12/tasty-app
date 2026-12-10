@@ -31,7 +31,41 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // The home screen widget (OrderWidget.kt, lib/services/order_widget.dart).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tastylife/order_widget").setMethodCallHandler { call, result ->
+            val labels = labelsOf(call.argument<Map<String, Any?>>("labels"))
+            when (call.method) {
+                "update" -> {
+                    val orderId = call.argument<String>("orderId")
+                    if (orderId.isNullOrEmpty()) {
+                        result.error("order_widget", "orderId missing", null)
+                        return@setMethodCallHandler
+                    }
+                    OrderWidgetStore.save(
+                        applicationContext,
+                        orderId = orderId,
+                        restaurant = call.argument<String>("restaurant") ?: "",
+                        headline = call.argument<String>("headline") ?: "",
+                        progress = call.argument<Number>("progress")?.toDouble() ?: 0.0,
+                        etaEpochSeconds = call.argument<Number>("etaEpoch")?.toLong(),
+                        labels = labels,
+                    )
+                    OrderWidgetProvider.refreshAll(applicationContext)
+                    result.success(null)
+                }
+                "clear" -> {
+                    OrderWidgetStore.clear(applicationContext, labels)
+                    OrderWidgetProvider.refreshAll(applicationContext)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
     }
+
+    private fun labelsOf(raw: Map<String, Any?>?): Map<String, String>? =
+        raw?.mapNotNull { (key, value) -> (value as? String)?.let { key to it } }?.toMap()
 
     override fun onDestroy() {
         HuaweiPushBridge.listener = null

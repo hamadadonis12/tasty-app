@@ -21,10 +21,27 @@ abstract class LiveOrderSurface {
   Future<void> clear();
 }
 
+/// Somewhere else the order is shown: the iPhone's Live Activity, the home
+/// screen widgets. Each receives what the card says, and is told when the
+/// order ends.
+abstract class LiveOrderMirror {
+  /// Show [content]. True when this mirror now shows the order on the lock
+  /// screen itself (an iPhone Live Activity), so the ordinary notification
+  /// card would only repeat it.
+  Future<bool> show(LiveOrderCardContent content);
+
+  /// The order ended or the customer signed out. [last] is the final state,
+  /// when the order ended rather than the customer leaving.
+  Future<void> clear(String orderId, {LiveOrderCardContent? last});
+}
+
 /// What the card says about one order at one moment.
 class LiveOrderCardContent {
   const LiveOrderCardContent({
     required this.orderId,
+    this.reference = '',
+    this.status = '',
+    this.etaAt,
     required this.restaurantName,
     required this.headline,
     required this.etaWindow,
@@ -35,6 +52,16 @@ class LiveOrderCardContent {
   });
 
   final String orderId;
+
+  /// The order's reference, e.g. TL-1000.
+  final String reference;
+
+  /// The order's status as the backend names it ("picked_up").
+  final String status;
+
+  /// The backend's arrival estimate, when it gave one.
+  final DateTime? etaAt;
+
   final String restaurantName;
   final String headline;
   final String etaWindow;
@@ -44,6 +71,17 @@ class LiveOrderCardContent {
 
   /// Changes when the order moves on; the card buzzes once per change.
   final String stage;
+
+  /// What the iPhone's Live Activity and widgets show: the same fields, by
+  /// the same names, as the Swift ContentState and the API's
+  /// LiveActivities::contentState, so the app and the server agree.
+  Map<String, Object?> toActivityState() => {
+        'headline': headline,
+        'status': status,
+        'progress': progress,
+        'etaEpoch': etaAt == null ? null : etaAt!.millisecondsSinceEpoch / 1000,
+        'driverName': driverName.isEmpty ? null : driverName,
+      };
 }
 
 /// The lock-screen order card, kept in step with the real order (CA-10).
@@ -59,9 +97,13 @@ class LiveOrderCardContent {
 /// Nothing is made up: no estimate, driver or "on time" until the server
 /// gives one.
 class LiveOrderCard {
-  LiveOrderCard({required LiveOrderSurface surface, DateTime Function()? clock})
-      : _surface = surface,
-        _clock = clock ?? DateTime.now;
+  LiveOrderCard({
+    required LiveOrderSurface surface,
+    DateTime Function()? clock,
+    List<LiveOrderMirror> mirrors = const [],
+  })  : _surface = surface,
+        _clock = clock ?? DateTime.now,
+        _mirrors = List.of(mirrors);
 
   /// The phone's own card. Silent until main.dart hands it the real
   /// notification, so tests that touch tracking never reach the plugin.
@@ -70,8 +112,14 @@ class LiveOrderCard {
   /// Installed by main.dart: [LiveOrderNotification.instance].
   static void useSurface(LiveOrderSurface surface) => instance._surface = surface;
 
+  /// Installed by main.dart: the iPhone Live Activity and the home screen
+  /// widgets.
+  static void useMirrors(List<LiveOrderMirror> mirrors) => instance._mirrors = List.of(mirrors);
+
   LiveOrderSurface _surface;
   final DateTime Function() _clock;
+  List<LiveOrderMirror> _mirrors;
+  bool _surfaceShowing = false;
 
   String? _shownOrderId;
   String? _shownStage;
@@ -89,7 +137,7 @@ class LiveOrderCard {
     final content = contentFor(order, tracking, now: _clock());
 
     if (content == null) {
-      if (_shownOrderId == order.id) await clear();
+      if (_shownOrderId == order.id) await clear(last: finalContentFor(order, tracking));
       return;
     }
 
@@ -104,6 +152,26 @@ class LiveOrderCard {
     _shownOrderId = content.orderId;
     _shownStage = content.stage;
 
+    // The Live Activity and the widgets first. Where a Live Activity now
+    // shows the order (an iPhone), the notification would only repeat it.
+    var shownElsewhere = false;
+    for (final mirror in _mirrors) {
+      try {
+        if (await mirror.show(content)) shownElsewhere = true;
+      } catch (_) {
+        // A mirror that fails must never stop the card.
+      }
+    }
+
+    if (shownElsewhere) {
+      if (_surfaceShowing) {
+        _surfaceShowing = false;
+        await _surface.clear();
+      }
+      return;
+    }
+
+    _surfaceShowing = true;
     await _surface.update(
       restaurantName: content.restaurantName,
       headline: content.headline,
@@ -116,12 +184,47 @@ class LiveOrderCard {
     );
   }
 
-  /// Remove the card: the order ended, or the customer signed out.
-  Future<void> clear() async {
-    if (_shownOrderId == null) return;
+  /// Remove the card: the order ended ([last] is how it ended), or the
+  /// customer signed out.
+  Future<void> clear({LiveOrderCardContent? last}) async {
+    final orderId = _shownOrderId;
+    if (orderId == null) return;
     _shownOrderId = null;
     _shownStage = null;
+    _surfaceShowing = false;
     await _surface.clear();
+    for (final mirror in _mirrors) {
+      try {
+        await mirror.clear(orderId, last: last);
+      } catch (_) {
+        // As above: never in the way.
+      }
+    }
+  }
+
+  /// How a finished order's card ends: "Delivered" with a full bar, or
+  /// "Cancelled". Null for an order that is not finished.
+  static LiveOrderCardContent? finalContentFor(CustomerOrder order, OrderTracking? tracking) {
+    final statuses = [order.status, tracking?.status];
+    final status = statuses.contains('cancelled')
+        ? 'cancelled'
+        : statuses.contains('delivered')
+            ? 'delivered'
+            : null;
+    if (status == null) return null;
+
+    return LiveOrderCardContent(
+      orderId: order.id,
+      reference: order.reference,
+      status: status,
+      restaurantName: order.restaurant ?? tracking?.pickupRestaurant ?? tr('Your order'),
+      headline: status == 'delivered' ? tr('Delivered') : tr('Cancelled'),
+      etaWindow: '',
+      driverName: '',
+      progress: status == 'delivered' ? 1.0 : 0.0,
+      onTime: null,
+      stage: status,
+    );
   }
 
   /// What the card says, or null when there is nothing left to follow.
@@ -134,6 +237,9 @@ class LiveOrderCard {
 
     return LiveOrderCardContent(
       orderId: order.id,
+      reference: order.reference,
+      status: status,
+      etaAt: eta,
       restaurantName: order.restaurant ?? tracking?.pickupRestaurant ?? tr('Your order'),
       headline: TrackingController.orderStatusLabel(order, tracking),
       etaWindow: eta == null ? '' : tr('Arriving around {arrivingAt}', {'arrivingAt': _time(eta.toLocal())}),

@@ -57,7 +57,39 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Links from the home screen widget: tastylife://open/order/<id>
+                 and tastylife://open/home (lib/services/order_deep_link.dart). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="tastylife" android:host="open"/>
+            </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="true"/>
         </activity>
+        <!-- The current order on the home screen (OrderWidget.kt). -->
+        <receiver
+            android:name=".OrderWidgetProvider"
+            android:exported="false"
+            android:label="@string/order_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/order_widget_info"/>
+        </receiver>
+        <!-- Order pushes keep the widget current while the app is closed
+             (OrderPushReceiver in OrderWidget.kt). Only Google Play services
+             may send this broadcast. -->
+        <receiver
+            android:name=".OrderPushReceiver"
+            android:exported="true"
+            android:permission="com.google.android.c2dm.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.c2dm.intent.RECEIVE"/>
+            </intent-filter>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="order_widget_name">Commande TastyLife</string>
+    <string name="order_widget_description">Suivez votre commande depuis l\'écran d\'accueil.</string>
+    <string name="order_widget_no_order">Aucune commande en cours</string>
+    <string name="order_widget_order">Commander</string>
+    <string name="order_widget_arriving">Arrivée vers</string>
+    <string name="order_status_scheduled">Programmée</string>
+    <string name="order_status_placed">Envoyée au restaurant</string>
+    <string name="order_status_accepted">Le restaurant prépare votre commande</string>
+    <string name="order_status_preparing">En préparation</string>
+    <string name="order_status_ready">Prête, en attente d\'un livreur</string>
+    <string name="order_status_dispatched">Un livreur vient la chercher</string>
+    <string name="order_status_picked_up">En route vers vous</string>
+    <string name="order_status_following">Suivi de votre commande</string>
+</resources>
