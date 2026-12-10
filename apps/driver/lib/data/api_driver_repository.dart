@@ -374,6 +374,43 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
+  Future<Result<DriverAgreement?>> agreement() async {
+    final result = await _client.get('/driver/agreement');
+
+    return result.fold(
+      (json) => Success(DriverAgreement.fromJson((json['data'] as Map?)?.cast<String, dynamic>() ?? const {})),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<void>> acceptAgreement(String version) async {
+    final result = await _client.post('/driver/agreement/accept', body: {'version': version});
+
+    return result.fold((_) => const Success<void>(null), (failure) => Failure(failure));
+  }
+
+  @override
+  Future<Result<PayoutAccountSummary>> payoutAccount() async {
+    final result = await _client.get('/driver/payout-account');
+
+    return result.fold(
+      (json) => Success(PayoutAccountSummary.fromJson((json['data'] as Map?)?.cast<String, dynamic>() ?? const {})),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<PayoutAccountSummary>> submitPayoutAccount(PayoutAccountInput input, {required String idempotencyKey}) async {
+    final result = await _client.post('/driver/payout-account', body: input.toJson(), idempotencyKey: idempotencyKey);
+
+    return result.fold(
+      (json) => Success(PayoutAccountSummary.fromJson((json['data'] as Map?)?.cast<String, dynamic>() ?? const {})),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
   Future<Result<String>> requestHelp(String deliveryId, {String? reason, String? idempotencyKey}) async {
     final result = await _client.post(
       '/driver/delivery/${Uri.encodeComponent(deliveryId)}/help',

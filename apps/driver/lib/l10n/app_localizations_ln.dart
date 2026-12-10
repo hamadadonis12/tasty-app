@@ -794,4 +794,92 @@ class AppLocalizationsLn extends AppLocalizations {
   String groupedOfferPlain(String reference) {
     return 'Une deuxième commande sur votre route : elle s’ajoute à $reference.';
   }
+
+  @override
+  String get driverTermsTitle => 'Conditions des livreurs';
+
+  @override
+  String get driverTermsIntro => 'Lisez les conditions dans lesquelles vous travaillez. Vous devez les accepter pour vous mettre en ligne.';
+
+  @override
+  String driverTermsVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get acceptDriverTerms => 'J\'ai lu et j\'accepte ces conditions';
+
+  @override
+  String get driverTermsAccepted => 'Vous avez accepté ces conditions.';
+
+  @override
+  String get driverTermsNone => 'Il n\'y a pas encore de conditions à accepter.';
+
+  @override
+  String get driverTermsBanner => 'Nouvelles conditions des livreurs : lisez-les et acceptez-les pour vous mettre en ligne.';
+
+  @override
+  String get driverTermsRead => 'Lire les conditions';
+
+  @override
+  String get payoutTitle => 'Où je suis payé';
+
+  @override
+  String payoutIntro(int hours) {
+    return 'Vos gains sont versés sur ce compte. Un nouveau compte est vérifié par TastyLife et utilisé au plus tôt $hours heures après le changement.';
+  }
+
+  @override
+  String get payoutInUse => 'Payé sur';
+
+  @override
+  String get payoutNone => 'Aucun compte vérifié pour l\'instant. Ajoutez-en un pour être payé.';
+
+  @override
+  String payoutWaitingCheck(String label) {
+    return '$label attend la vérification de TastyLife.';
+  }
+
+  @override
+  String payoutWaitingHold(String label, String date) {
+    return '$label est vérifié et sera utilisé à partir du $date.';
+  }
+
+  @override
+  String payoutRejected(String label, String reason) {
+    return '$label n\'a pas été accepté : $reason';
+  }
+
+  @override
+  String get payoutChange => 'Changer de compte de paiement';
+
+  @override
+  String get payoutMobileMoney => 'Mobile money';
+
+  @override
+  String get payoutBank => 'Compte bancaire';
+
+  @override
+  String get payoutNetwork => 'Réseau';
+
+  @override
+  String get payoutPhone => 'Numéro mobile money';
+
+  @override
+  String get payoutBankName => 'Banque';
+
+  @override
+  String get payoutAccountNumber => 'Numéro de compte';
+
+  @override
+  String get payoutHolderName => 'Nom du titulaire du compte';
+
+  @override
+  String get payoutSave => 'Envoyer pour vérification';
+
+  @override
+  String get payoutSent => 'Envoyé. TastyLife va le vérifier ; d\'ici là, vous êtes payé sur votre compte actuel.';
+
+  @override
+  String get payoutFillAll => 'Remplissez tous les champs.';
 }

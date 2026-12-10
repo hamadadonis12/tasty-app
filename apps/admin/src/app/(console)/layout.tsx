@@ -26,6 +26,9 @@ const NAV = [
   { href: "/applications", label: "nav.applications", needs: "admin.restaurant.manage" },
   { href: "/delivery-failures", label: "nav.failures", needs: "admin.delivery.view" },
   { href: "/drivers/documents", label: "nav.documents", needs: "admin.driver.view" },
+  // The driver agreement and payout accounts (tracker G-121).
+  { href: "/drivers/agreements", label: "nav.driverTerms", needs: "admin.driver.view" },
+  { href: "/drivers/payout-accounts", label: "nav.payoutAccounts", needs: "admin.driver.view" },
   { href: "/pricing", label: "nav.pricing", needs: "admin.pricing.manage" },
   { href: "/risk", label: "nav.risk", needs: "admin.risk.manage" },
   { href: "/promotions", label: "src_layout.promotions", needs: "admin.promotion.manage" },

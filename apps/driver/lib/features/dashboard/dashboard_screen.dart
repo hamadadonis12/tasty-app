@@ -9,6 +9,8 @@ import '../../services/offer_alert_settings.dart';
 import '../../services/realtime_synchroniser.dart';
 import '../../ui/driver_ui.dart';
 import '../session/driver_session.dart';
+import '../agreement/agreement_screen.dart';
+import '../payout/payout_account_screen.dart';
 import '../signup/documents_screen.dart';
 import '../../l10n/app_localizations.dart';
 import '../../app/locale_controller.dart';
@@ -90,6 +92,12 @@ class DriverDashboardScreen extends StatelessWidget {
 
               // Offers that could not ring on a locked phone (RM-47). Shown
               // only when Android says so.
+              // New driver terms to accept before going online (G-121).
+              if (profile != null && profile.kycStatus.permitsWork && profile.mustAcceptAgreement) ...[
+                const _AgreementRequired(),
+                const SizedBox(height: 16),
+              ],
+
               if (profile != null && profile.kycStatus.permitsWork) const OfferAlertCheck(),
 
               if (profile != null && !profile.kycStatus.permitsWork)
@@ -99,6 +107,12 @@ class DriverDashboardScreen extends StatelessWidget {
 
               const SizedBox(height: 20),
               _LocationCard(session: session),
+
+              // Where earnings are paid, masked (G-121).
+              if (profile != null) ...[
+                const SizedBox(height: 12),
+                _PayoutLink(label: profile.payoutAccount),
+              ],
             ],
           ),
         ),
@@ -247,6 +261,54 @@ class _DocumentRenewal extends StatelessWidget {
           label: Text(l.documentsRenew),
         ),
       ],
+    );
+  }
+}
+
+/// The driver terms in force are not accepted yet (tracker G-121): the server
+/// will not put the driver online until they are.
+class _AgreementRequired extends StatelessWidget {
+  const _AgreementRequired();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Column(
+      key: const Key('agreement-required'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DriverBanner(message: l.driverTermsBanner, tone: BannerTone.warning),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const Key('agreement-read'),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<bool>(builder: (_) => const DriverAgreementScreen()),
+          ),
+          icon: const Icon(Icons.description_outlined),
+          label: Text(l.driverTermsRead),
+        ),
+      ],
+    );
+  }
+}
+
+/// Where the driver is paid, and the way to change it (tracker G-121).
+class _PayoutLink extends StatelessWidget {
+  const _PayoutLink({required this.label});
+
+  /// Masked, or null while no account is checked.
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return OutlinedButton.icon(
+      key: const Key('payout-link'),
+      onPressed: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const PayoutAccountScreen()),
+      ),
+      icon: const Icon(Icons.account_balance_outlined),
+      label: Text(label == null ? l.payoutTitle : '${l.payoutInUse} $label'),
     );
   }
 }

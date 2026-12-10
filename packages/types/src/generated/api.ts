@@ -1364,6 +1364,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/driver/agreement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["driver.agreement.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/driver/agreement/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the version shown. The version read is sent back, so a newer
+         *     one published meanwhile is not accepted unseen
+         */
+        post: operations["driver.agreement.accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/agreements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.drivers.agreements.index"];
+        put?: never;
+        post: operations["admin.drivers.agreements.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/agreements/{agreement}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a draft in force: every driver must accept it before going online */
+        post: operations["admin.drivers.agreements.publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/driver/delivery/current": {
         parameters: {
             query?: never;
@@ -1658,6 +1727,106 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["driver.password.reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/driver/payout-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["driver.payout-account.show"];
+        put?: never;
+        /** A new payout account: checked by TastyLife, used 24 hours later at the earliest */
+        post: operations["driver.payout-account.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/payout-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Changes waiting for a check, oldest first; or every account with ?status=all */
+        get: operations["admin.drivers.payout-accounts.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/payout-accounts/{account}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The full details, for checking them with the driver or the network. Audited */
+        get: operations["admin.drivers.payout-accounts.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/payout-accounts/{account}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.drivers.payout-accounts.verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/payout-accounts/{account}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.drivers.payout-accounts.reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/{driver}/payout-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One driver's accounts, newest first, and which one is in use */
+        get: operations["admin.drivers.payout-accounts.for-driver"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10161,6 +10330,18 @@ export interface operations {
                                 signed_up_on: boolean;
                                 last_seen_at: string | null;
                             }[];
+                            agreement: {
+                                version_in_force: string | null;
+                                accepted_version: string | null;
+                                accepted_at: string | null;
+                                accepted_ip: string | null;
+                                accepted_device: string | null;
+                                must_accept: boolean;
+                            };
+                            payout_account: {
+                                in_use: string | null;
+                                waiting: string | null;
+                            };
                             documents: {
                                 id: string;
                                 type: string;
@@ -10460,6 +10641,18 @@ export interface operations {
                                 signed_up_on: boolean;
                                 last_seen_at: string | null;
                             }[];
+                            agreement: {
+                                version_in_force: string | null;
+                                accepted_version: string | null;
+                                accepted_at: string | null;
+                                accepted_ip: string | null;
+                                accepted_device: string | null;
+                                must_accept: boolean;
+                            };
+                            payout_account: {
+                                in_use: string | null;
+                                waiting: string | null;
+                            };
                             documents: {
                                 id: string;
                                 type: string;
@@ -10550,6 +10743,307 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "driver.agreement.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            /** @description Null while no terms have ever been published: nothing to accept. */
+                            agreement: {
+                                version: string;
+                                title: string;
+                                body: string;
+                                language: string;
+                                published_at: string | null;
+                            } | null;
+                            accepted: boolean;
+                            accepted_at: string | null;
+                            must_accept: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "driver.agreement.accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            version: string;
+                            accepted: boolean;
+                            accepted_at: string;
+                            must_accept: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.drivers.agreements.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[][];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.drivers.agreements.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: string;
+                    title: string;
+                    body: string;
+                    /** @enum {string|null} */
+                    language?: "fr" | "en" | "ln" | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            version: string;
+                            title: string;
+                            body: string;
+                            language: string;
+                            /** @enum {string} */
+                            status: "in_force" | "superseded" | "draft";
+                            published_at: string | null;
+                            created_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.drivers.agreements.publish": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                agreement: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            version: string;
+                            title: string;
+                            body: string;
+                            language: string;
+                            /** @enum {string} */
+                            status: "in_force" | "superseded" | "draft";
+                            published_at: string | null;
+                            created_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     "driver.delivery.current": {
@@ -12545,6 +13039,457 @@ export interface operations {
             };
         };
     };
+    "driver.payout-account.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            in_use: {
+                                id: string;
+                                method: string;
+                                network: string | null;
+                                label: string;
+                                state: string;
+                                submitted_at: string;
+                                verified_at: string | null;
+                                usable_from: string;
+                            } | null;
+                            waiting: {
+                                id: string;
+                                method: string;
+                                network: string | null;
+                                label: string;
+                                state: string;
+                                submitted_at: string;
+                                verified_at: string | null;
+                                usable_from: string;
+                            } | null;
+                            /** @description The last change refused, with why, until a newer one is given. */
+                            rejected: unknown[] | null;
+                            networks: {
+                                code: string;
+                                name: string;
+                            }[];
+                            /** @constant */
+                            hold_hours: 24;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "driver.payout-account.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    method: "mobile_money" | "bank";
+                    /** @enum {string|null} */
+                    network?: "mpesa" | "orange_money" | "airtel_money" | "afrimoney" | null;
+                    phone?: string | null;
+                    bank_name?: string | null;
+                    account_number?: string | null;
+                    holder_name: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            in_use: {
+                                id: string;
+                                method: string;
+                                network: string | null;
+                                label: string;
+                                state: string;
+                                submitted_at: string;
+                                verified_at: string | null;
+                                usable_from: string;
+                            } | null;
+                            waiting: {
+                                id: string;
+                                method: string;
+                                network: string | null;
+                                label: string;
+                                state: string;
+                                submitted_at: string;
+                                verified_at: string | null;
+                                usable_from: string;
+                            } | null;
+                            /** @description The last change refused, with why, until a newer one is given. */
+                            rejected: unknown[] | null;
+                            networks: {
+                                code: string;
+                                name: string;
+                            }[];
+                            /** @constant */
+                            hold_hours: 24;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.drivers.payout-accounts.index": {
+        parameters: {
+            query?: {
+                status?: "pending" | "verified" | "rejected" | "withdrawn" | "all" | null;
+                per_page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.drivers.payout-accounts.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.drivers.payout-accounts.verify": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.drivers.payout-accounts.reject": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.drivers.payout-accounts.for-driver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                driver: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            [key: string]: unknown;
+                        }[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "driver.profile": {
         parameters: {
             query?: never;
@@ -12595,6 +13540,16 @@ export interface operations {
                              *     out and keep the driver offline (audit G-121).
                              */
                             document_expiry: string;
+                            /**
+                             * @description Terms to accept before going online, and where pay goes, masked
+                             *     (tracker G-121). The app opens the terms screen when
+                             *     must_accept is true.
+                             */
+                            agreement: {
+                                version_in_force: string | null;
+                                must_accept: string;
+                            };
+                            payout_account: string | null;
                         };
                         meta: unknown[];
                     } | {
@@ -12677,6 +13632,16 @@ export interface operations {
                              *     out and keep the driver offline (audit G-121).
                              */
                             document_expiry: string;
+                            /**
+                             * @description Terms to accept before going online, and where pay goes, masked
+                             *     (tracker G-121). The app opens the terms screen when
+                             *     must_accept is true.
+                             */
+                            agreement: {
+                                version_in_force: string | null;
+                                must_accept: string;
+                            };
+                            payout_account: string | null;
                         };
                         meta: unknown[];
                     } | {
@@ -12911,6 +13876,16 @@ export interface operations {
                                  *     out and keep the driver offline (audit G-121).
                                  */
                                 document_expiry: string;
+                                /**
+                                 * @description Terms to accept before going online, and where pay goes, masked
+                                 *     (tracker G-121). The app opens the terms screen when
+                                 *     must_accept is true.
+                                 */
+                                agreement: {
+                                    version_in_force: string | null;
+                                    must_accept: string;
+                                };
+                                payout_account: string | null;
                             };
                             token: string;
                         };
@@ -14059,6 +15034,11 @@ export interface operations {
                             status: unknown;
                             paid_at: string | null;
                             payment_reference: unknown;
+                            /**
+                             * @description Where a driver's pay goes, masked ("M-Pesa ••• 4521"); null for
+                             *     a restaurant, or a driver with no verified account (G-121).
+                             */
+                            payout_destination: unknown;
                             created_at: string | null;
                             lines: {
                                 kind: unknown;
@@ -14837,6 +15817,11 @@ export interface operations {
                             status: unknown;
                             paid_at: string | null;
                             payment_reference: unknown;
+                            /**
+                             * @description Where a driver's pay goes, masked ("M-Pesa ••• 4521"); null for
+                             *     a restaurant, or a driver with no verified account (G-121).
+                             */
+                            payout_destination: unknown;
                             created_at: string | null;
                             lines: {
                                 kind: unknown;
@@ -14983,6 +15968,11 @@ export interface operations {
                             status: unknown;
                             paid_at: string | null;
                             payment_reference: unknown;
+                            /**
+                             * @description Where a driver's pay goes, masked ("M-Pesa ••• 4521"); null for
+                             *     a restaurant, or a driver with no verified account (G-121).
+                             */
+                            payout_destination: unknown;
                             created_at: string | null;
                             lines: {
                                 kind: unknown;

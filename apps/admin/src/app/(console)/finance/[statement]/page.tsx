@@ -35,6 +35,12 @@ export default async function StatementPage({ params }: { params: Promise<{ stat
       <p className="text-sm text-black/70">
         {s.party_name} · {shortDate(s.period_start, locale)} — {shortDate(s.period_end, locale)} · {s.currency}
       </p>
+      {s.party_type === "driver" && (
+        // Where the driver's pay goes, masked (tracker G-121).
+        <p className="text-sm text-black/70">
+          {s.payout_destination ? t("payout.statementTo", { label: s.payout_destination }) : t("payout.statementNoAccount")}
+        </p>
+      )}
 
       <StatRow>
         <Stat label={t("ops.gross")} value={money(s.gross_minor, s.currency)} />

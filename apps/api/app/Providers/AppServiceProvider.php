@@ -11,9 +11,11 @@ use App\Application\Notifications\BroadcastAudience;
 use App\Application\Payments\PaymentOptions;
 use App\Application\Realtime\StaffBranches;
 use App\Application\Reporting\BroadcastRecipients;
+use App\Application\Reporting\DriverPayoutDestinations;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Application\Settlements\DriverAdjustmentLedger;
 use App\Application\Settlements\DriverCashLedger;
+use App\Application\Settlements\PayoutDestinations;
 use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DriverAdjustments;
@@ -102,6 +104,10 @@ class AppServiceProvider extends ServiceProvider
         // Which branches' realtime feeds a restaurant member may join
         // (G-181): the feed asks through its own port; Catalogue answers.
         $this->app->bind(StaffBranches::class, RestaurantAccess::class);
+
+        // Where a driver's statement is paid (G-121): Payments asks through
+        // its own port; Reporting answers from the Drivers module.
+        $this->app->bind(PayoutDestinations::class, DriverPayoutDestinations::class);
 
         /*
          * Lingala and Kikongo fall back to French, not English. See the class.

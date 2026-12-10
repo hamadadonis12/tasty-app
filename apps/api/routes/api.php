@@ -8,8 +8,10 @@ use App\Http\Api\V1\Admin\DashboardController as AdminDashboardController;
 use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
 use App\Http\Api\V1\Admin\DeliveryFailureController as AdminDeliveryFailureController;
 use App\Http\Api\V1\Admin\DemoController as AdminDemoController;
+use App\Http\Api\V1\Admin\DriverAgreementController as AdminDriverAgreementController;
 use App\Http\Api\V1\Admin\DriverController as AdminDriverController;
 use App\Http\Api\V1\Admin\DriverLocationController as AdminDriverLocationController;
+use App\Http\Api\V1\Admin\DriverPayoutController as AdminDriverPayoutController;
 use App\Http\Api\V1\Admin\FeatureController as AdminFeatureController;
 use App\Http\Api\V1\Admin\OrderController as AdminOrderController;
 use App\Http\Api\V1\Admin\PartnerController as AdminPartnerController;
@@ -31,11 +33,13 @@ use App\Http\Api\V1\Customer\NotificationController as CustomerNotificationContr
 use App\Http\Api\V1\Customer\OrderController as CustomerOrderController;
 use App\Http\Api\V1\Customer\PaymentController as CustomerPaymentController;
 use App\Http\Api\V1\Devices\DeviceController;
+use App\Http\Api\V1\Driver\DriverAgreementController;
 use App\Http\Api\V1\Driver\DriverDeliveryController;
 use App\Http\Api\V1\Driver\DriverDocumentController;
 use App\Http\Api\V1\Driver\DriverEarningsController;
 use App\Http\Api\V1\Driver\DriverOfferController;
 use App\Http\Api\V1\Driver\DriverPasswordController;
+use App\Http\Api\V1\Driver\DriverPayoutController;
 use App\Http\Api\V1\Driver\DriverProfileController;
 use App\Http\Api\V1\Driver\DriverSignupController;
 use App\Http\Api\V1\Owner\BranchController as OwnerBranchController;
@@ -320,6 +324,14 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('documents', [DriverDocumentController::class, 'store'])
             ->middleware('throttle:account-actions')->name('documents.store');
 
+        // The driver agreement and where the driver is paid (tracker G-121).
+        Route::get('agreement', [DriverAgreementController::class, 'show'])->name('agreement.show');
+        Route::post('agreement/accept', [DriverAgreementController::class, 'accept'])
+            ->middleware('throttle:account-actions')->name('agreement.accept');
+        Route::get('payout-account', [DriverPayoutController::class, 'show'])->name('payout-account.show');
+        Route::post('payout-account', [DriverPayoutController::class, 'store'])
+            ->middleware(['throttle:account-actions', 'idempotency'])->name('payout-account.store');
+
         Route::get('earnings', [DriverEarningsController::class, 'index'])->name('earnings');
         Route::get('deliveries', [DriverEarningsController::class, 'history'])->name('deliveries');
     });
@@ -585,6 +597,21 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         });
 
         Route::get('drivers', [AdminDriverController::class, 'index'])->middleware('read-replica')->name('drivers.index');
+        // The driver agreement and payout accounts (tracker G-121). Before
+        // drivers/{driver}.
+        Route::get('drivers/agreements', [AdminDriverAgreementController::class, 'index'])->name('drivers.agreements.index');
+        Route::post('drivers/agreements', [AdminDriverAgreementController::class, 'store'])->middleware('idempotency')->name('drivers.agreements.store');
+        Route::post('drivers/agreements/{agreement}/publish', [AdminDriverAgreementController::class, 'publish'])
+            ->whereUuid('agreement')->middleware('idempotency')->name('drivers.agreements.publish');
+        Route::get('drivers/payout-accounts', [AdminDriverPayoutController::class, 'index'])->name('drivers.payout-accounts.index');
+        Route::get('drivers/payout-accounts/{account}', [AdminDriverPayoutController::class, 'reveal'])
+            ->whereUuid('account')->name('drivers.payout-accounts.show');
+        Route::post('drivers/payout-accounts/{account}/verify', [AdminDriverPayoutController::class, 'verify'])
+            ->whereUuid('account')->middleware('idempotency')->name('drivers.payout-accounts.verify');
+        Route::post('drivers/payout-accounts/{account}/reject', [AdminDriverPayoutController::class, 'reject'])
+            ->whereUuid('account')->middleware('idempotency')->name('drivers.payout-accounts.reject');
+        Route::get('drivers/{driver}/payout-accounts', [AdminDriverPayoutController::class, 'forDriver'])
+            ->whereUuid('driver')->name('drivers.payout-accounts.for-driver');
         // Documents expiring soon or expired (audit G-121). Before drivers/{driver}.
         Route::get('drivers/documents/expiring', [AdminDriverController::class, 'expiringDocuments'])->name('drivers.documents.expiring');
         Route::get('drivers/{driver}', [AdminDriverController::class, 'show'])

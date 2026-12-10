@@ -789,6 +789,43 @@ It is not a language preference of the person (tracker N-10, rule in
 - Unique: `UNIQUE (city_id, code)`
 - Unique: `UNIQUE (public_id)`
 
+### `driver_agreement_acceptances`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `driver_id` | bigint |  |  |
+| `driver_agreement_id` | bigint |  |  |
+| `accepted_at` | timestamp(0) with time zone |  |  |
+| `ip_address` | character varying(45) | yes |  |
+| `user_agent` | character varying(255) | yes |  |
+| `device_id` | character varying(100) | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Link: `FOREIGN KEY (driver_agreement_id) REFERENCES driver_agreements(id) ON DELETE RESTRICT`
+- Link: `FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (driver_id, driver_agreement_id)`
+
+### `driver_agreements`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `version` | character varying(40) |  |  |
+| `title` | character varying(160) |  |  |
+| `body` | text |  |  |
+| `language` | character varying(5) |  | `'fr'::character varying` |
+| `published_at` | timestamp(0) with time zone | yes |  |
+| `published_by_user_id` | bigint | yes |  |
+| `created_by_user_id` | bigint | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Unique: `UNIQUE (public_id)`
+- Unique: `UNIQUE (version)`
+
 ### `driver_cash_entries`
 
 | Column | Type | Null | Default |
@@ -927,6 +964,35 @@ Partitioned by day; one partition per day plus a catch-all.
 - Rule: `CHECK ((((lat >= ('-90'::integer)::numeric) AND (lat <= (90)::numeric)) AND ((lng >= ('-180'::integer)::numeric) AND (lng <= (180)::numeric)))) NOT VALID`
 - Link: `FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE CASCADE`
 - Unique: `(driver_id)`
+
+### `driver_payout_accounts`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `driver_id` | bigint |  |  |
+| `method` | character varying(20) |  |  |
+| `network` | character varying(30) | yes |  |
+| `details` | text |  |  |
+| `label` | character varying(80) |  |  |
+| `status` | character varying(20) |  | `'pending'::character varying` |
+| `submitted_at` | timestamp(0) with time zone |  |  |
+| `verified_at` | timestamp(0) with time zone | yes |  |
+| `verified_by_user_id` | bigint | yes |  |
+| `rejected_at` | timestamp(0) with time zone | yes |  |
+| `rejected_by_user_id` | bigint | yes |  |
+| `rejection_reason` | character varying(255) | yes |  |
+| `usable_from` | timestamp(0) with time zone |  |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((method)::text = ANY ((ARRAY['mobile_money'::character varying, 'bank'::character varying])::text[])))`
+- Rule: `CHECK ((((method)::text = 'mobile_money'::text) = (network IS NOT NULL)))`
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'verified'::character varying, 'rejected'::character varying, 'withdrawn'::character varying])::text[])))`
+- Link: `FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (public_id)`
+- Unique: `(driver_id) WHERE ((status)::text = 'pending'::text)`
 
 ### `driver_vehicles`
 
@@ -2170,6 +2236,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
 | `cash_held_minor` | bigint |  | `'0'::bigint` |
+| `payout_destination` | character varying(80) | yes |  |
 
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
 - Rule: `CHECK ((net_minor = (((gross_minor - commission_minor) + adjustments_minor) - cash_held_minor)))`

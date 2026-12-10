@@ -85,6 +85,20 @@ async function renderDriverPage(): Promise<Rendered> {
 }
 
 describe("a driver's page (NF-128)", () => {
+  it("shows the terms the driver accepted and where they are paid, masked (G-121)", async () => {
+    apiAnswers(() => ({ body: { data: {
+      ...driverAnswer(false),
+      agreement: { version_in_force: "v2", accepted_version: "v1", accepted_at: "2026-12-01T09:00:00+00:00", accepted_ip: "197.157.0.10", accepted_device: "install-77", must_accept: true },
+      payout_account: { in_use: "M-Pesa ••• 4521", waiting: "Rawbank ••• 8901" },
+    } } }));
+    view = await renderDriverPage();
+
+    assert.match(view.text(), /Version v1/);
+    assert.match(view.text(), /Must accept v2 to go online/);
+    assert.match(view.text(), /M-Pesa ••• 4521/);
+    assert.match(view.text(), /Change waiting: Rawbank ••• 8901/);
+  });
+
   it("shows the email given when applying, marked unverified (review L6)", async () => {
     apiAnswers(() => ({ body: { data: { ...driverAnswer(false), contact_email: "patrick@example.test" } } }));
     view = await renderDriverPage();
