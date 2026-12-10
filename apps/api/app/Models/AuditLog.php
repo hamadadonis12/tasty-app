@@ -32,6 +32,7 @@ class AuditLog extends Model
         return ['before' => AuditDetails::class, 'after' => AuditDetails::class];
     }
 
+    /** @return BelongsTo<User, $this> */
     public function actor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'actor_id');

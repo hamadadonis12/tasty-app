@@ -23,6 +23,7 @@ class MenuCategory extends Model
         static::creating(fn (self $m) => $m->public_id ??= (string) Str::uuid());
     }
 
+    /** @return BelongsTo<Restaurant, $this> */
     public function restaurant(): BelongsTo
     {
         return $this->belongsTo(Restaurant::class)->withTrashed();
@@ -34,6 +35,7 @@ class MenuCategory extends Model
         return $this->hasMany(MenuAvailabilityWindow::class)->orderBy('weekday')->orderBy('starts_at');
     }
 
+    /** @return HasMany<MenuItem, $this> */
     public function items(): HasMany
     {
         return $this->hasMany(MenuItem::class)->orderBy('position');

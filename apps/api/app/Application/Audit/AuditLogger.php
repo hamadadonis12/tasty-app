@@ -37,7 +37,7 @@ final class AuditLogger
             'reason' => $reason,
             'before' => $before,
             'after' => $after,
-            'ip_address' => request()?->ip(),
+            'ip_address' => request()->ip(),
         ]);
     }
 }

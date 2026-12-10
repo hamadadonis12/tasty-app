@@ -24,6 +24,7 @@ class BranchHour extends Model
         return ['weekday' => 'integer'];
     }
 
+    /** @return BelongsTo<Branch, $this> */
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class)->withTrashed();

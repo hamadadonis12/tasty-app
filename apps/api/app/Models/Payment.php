@@ -58,11 +58,13 @@ final class Payment extends Model
             || ($this->late_succeeded_at !== null && in_array($this->status, [PaymentStatus::Cancelled, PaymentStatus::Failed], true));
     }
 
+    /** @return BelongsTo<Order, $this> */
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
     }
 
+    /** @return HasMany<PaymentEvent, $this> */
     public function events(): HasMany
     {
         return $this->hasMany(PaymentEvent::class);

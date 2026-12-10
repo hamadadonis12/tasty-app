@@ -14,4 +14,9 @@ parameters:
     # add to it. Raise the level once the baseline is worked down.
     level: 5
 
+    # Read each model's casts() method, so a cast column has its real type
+    # (an enum, a date) rather than the database's string (tracker G-60).
+    # Without it every enum and date attribute looked like a string.
+    parseModelCastsMethod: true
+
     tmpDir: storage/framework/cache/phpstan

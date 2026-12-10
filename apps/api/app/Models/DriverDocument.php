@@ -36,6 +36,7 @@ class DriverDocument extends Model
         ];
     }
 
+    /** @return BelongsTo<Driver, $this> */
     public function driver(): BelongsTo
     {
         return $this->belongsTo(Driver::class);

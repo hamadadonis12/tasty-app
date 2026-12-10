@@ -8,7 +8,6 @@ use App\Application\Audit\AuditLogger;
 use App\Application\Menus\AvailabilityService;
 use App\Application\Menus\MenuImages;
 use App\Application\Menus\MenuSchedule;
-use App\Application\Restaurants\BranchSchedule;
 use App\Domain\Accounts\Permission;
 use App\Domain\Menus\Allergen;
 use App\Domain\Menus\Availability;
@@ -36,7 +35,6 @@ final class MenuController extends Controller
 
     public function __construct(
         private readonly AvailabilityService $availability,
-        private readonly BranchSchedule $schedule,
     ) {}
 
     /**
@@ -543,7 +541,7 @@ final class MenuController extends Controller
             'position' => $item->position,
 
             'availability' => $setting?->availability->value ?? Availability::Available->value,
-            'availability_label' => ($setting?->availability ?? Availability::Available)->label(),
+            'availability_label' => ($setting->availability ?? Availability::Available)->label(),
             'out_of_stock_until' => $setting?->out_of_stock_until?->toIso8601String(),
             'is_orderable' => $setting === null ? true : $setting->isOrderable(),
             'stock_count' => $setting?->stock_count,

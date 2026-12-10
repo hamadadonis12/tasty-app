@@ -14,11 +14,13 @@ class DispatchAttemptRejection extends Model
 
     protected $guarded = [];
 
+    /** @return BelongsTo<DispatchAttempt, $this> */
     public function attempt(): BelongsTo
     {
         return $this->belongsTo(DispatchAttempt::class, 'dispatch_attempt_id');
     }
 
+    /** @return BelongsTo<Driver, $this> */
     public function driver(): BelongsTo
     {
         return $this->belongsTo(Driver::class);

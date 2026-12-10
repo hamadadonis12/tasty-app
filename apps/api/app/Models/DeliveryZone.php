@@ -37,6 +37,7 @@ class DeliveryZone extends Model
         return $this->belongsTo(City::class);
     }
 
+    /** @return HasMany<DeliveryZoneCell, $this> */
     public function cells(): HasMany
     {
         return $this->hasMany(DeliveryZoneCell::class);

@@ -14,6 +14,7 @@ class DeliveryZoneCell extends Model
 
     protected $guarded = [];
 
+    /** @return BelongsTo<DeliveryZone, $this> */
     public function deliveryZone(): BelongsTo
     {
         return $this->belongsTo(DeliveryZone::class);

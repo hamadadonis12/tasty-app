@@ -20,6 +20,7 @@ class IdempotencyKey extends Model
         return ['response_body' => 'array', 'completed_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

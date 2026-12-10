@@ -27,6 +27,7 @@ final class DeviceToken extends Model
         return ['last_seen_at' => 'datetime', 'registered_at_signup' => 'boolean', 'unregistered_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

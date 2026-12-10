@@ -62,16 +62,19 @@ class Restaurant extends Model
         return $this->belongsToMany(Tag::class, 'restaurant_tags')->orderBy('position');
     }
 
+    /** @return HasMany<Branch, $this> */
     public function branches(): HasMany
     {
         return $this->hasMany(Branch::class);
     }
 
+    /** @return HasMany<RestaurantUser, $this> */
     public function members(): HasMany
     {
         return $this->hasMany(RestaurantUser::class);
     }
 
+    /** @return BelongsToMany<User, $this> */
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'restaurant_users')->withPivot('role');

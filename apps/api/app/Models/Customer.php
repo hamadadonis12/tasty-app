@@ -11,6 +11,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
+/**
+ * Typed here because the static analyser misses this column, added to an
+ * existing table; the database has it as an optional varchar (tracker G-60).
+ *
+ * @property string|null $email
+ */
 class Customer extends Model
 {
     use HasFactory;
@@ -27,11 +33,13 @@ class Customer extends Model
         return ['phone_verified_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<CustomerAddress, $this> */
     public function defaultAddress(): BelongsTo
     {
         return $this->belongsTo(CustomerAddress::class, 'default_address_id');
@@ -42,11 +50,13 @@ class Customer extends Model
         return $this->phone_verified_at !== null;
     }
 
+    /** @return HasMany<CustomerAddress, $this> */
     public function addresses(): HasMany
     {
         return $this->hasMany(CustomerAddress::class);
     }
 
+    /** @return HasMany<Order, $this> */
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);

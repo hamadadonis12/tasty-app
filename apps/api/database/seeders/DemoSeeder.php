@@ -567,10 +567,10 @@ final class DemoSeeder extends Seeder
             OrderItem::create([
                 'order_id' => $order->id,
                 'menu_item_id' => $item?->id,
-                'name' => $item?->name ?? 'Cheese Burger EK',
-                'unit_price_centimes' => $item?->price_centimes ?? 3375000,
+                'name' => $item->name ?? 'Cheese Burger EK',
+                'unit_price_centimes' => $item->price_centimes ?? 3375000,
                 'quantity' => 1,
-                'line_total_centimes' => $item?->price_centimes ?? 3375000,
+                'line_total_centimes' => $item->price_centimes ?? 3375000,
                 'notes' => 'No pickles',
             ]);
 

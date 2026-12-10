@@ -82,6 +82,7 @@ class Branch extends Model
         return (int) $this->preparation_minutes + ($this->isBusy() ? (int) $this->getAttribute('busy_extra_minutes') : 0);
     }
 
+    /** @return BelongsTo<Restaurant, $this> */
     public function restaurant(): BelongsTo
     {
         return $this->belongsTo(Restaurant::class)->withTrashed();
@@ -99,16 +100,19 @@ class Branch extends Model
         return $this->belongsTo(District::class);
     }
 
+    /** @return BelongsTo<DeliveryZone, $this> */
     public function deliveryZone(): BelongsTo
     {
         return $this->belongsTo(DeliveryZone::class);
     }
 
+    /** @return HasMany<BranchHour, $this> */
     public function hours(): HasMany
     {
         return $this->hasMany(BranchHour::class);
     }
 
+    /** @return HasMany<BranchClosure, $this> */
     public function closures(): HasMany
     {
         return $this->hasMany(BranchClosure::class);

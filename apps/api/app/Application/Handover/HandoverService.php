@@ -386,7 +386,7 @@ final class HandoverService
             'delivery_id' => $delivery->id,
             'driver_id' => $driver->id,
             'result' => $result,
-            'ip_address' => request()?->ip(),
+            'ip_address' => request()->ip(),
             'attempted_at' => now(),
         ]);
     }

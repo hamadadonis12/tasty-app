@@ -26,11 +26,13 @@ class MenuItemModifierGroup extends Model
         return ['required' => 'boolean', 'min_select' => 'integer', 'max_select' => 'integer'];
     }
 
+    /** @return BelongsTo<MenuItem, $this> */
     public function item(): BelongsTo
     {
         return $this->belongsTo(MenuItem::class, 'menu_item_id')->withTrashed();
     }
 
+    /** @return HasMany<MenuItemModifier, $this> */
     public function modifiers(): HasMany
     {
         return $this->hasMany(MenuItemModifier::class)->orderBy('position');

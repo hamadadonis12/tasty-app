@@ -18,6 +18,13 @@ use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
+/**
+ * Typed here because the static analyser cannot follow the migrations that
+ * reworked this column (case-insensitive uniqueness, customer emails moved
+ * off logins); the database has it as a required varchar (tracker G-60).
+ *
+ * @property string $email
+ */
 #[Fillable(['name', 'email', 'phone', 'password'])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_step'])]
 class User extends Authenticatable

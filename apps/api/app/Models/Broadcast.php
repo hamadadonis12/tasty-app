@@ -55,6 +55,7 @@ final class Broadcast extends Model
             || $last->lt(now()->subMinutes(max(1, (int) config('broadcasts.stalled_after_minutes', 10))));
     }
 
+    /** @return BelongsTo<City, $this> */
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);

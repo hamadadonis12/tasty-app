@@ -38,6 +38,7 @@ class CustomerAddress extends Model
         return ['lat' => 'float', 'lng' => 'float', 'is_default' => 'boolean'];
     }
 
+    /** @return BelongsTo<Customer, $this> */
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);

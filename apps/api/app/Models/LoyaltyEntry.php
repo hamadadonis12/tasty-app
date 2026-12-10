@@ -26,11 +26,13 @@ class LoyaltyEntry extends Model
         return ['points' => 'integer', 'occurred_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<Customer, $this> */
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
     }
 
+    /** @return BelongsTo<Order, $this> */
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);

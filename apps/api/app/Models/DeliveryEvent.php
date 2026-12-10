@@ -26,6 +26,7 @@ class DeliveryEvent extends Model
         return ['occurred_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<Delivery, $this> */
     public function delivery(): BelongsTo
     {
         return $this->belongsTo(Delivery::class);

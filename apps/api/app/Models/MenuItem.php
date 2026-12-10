@@ -33,11 +33,13 @@ class MenuItem extends Model
         ];
     }
 
+    /** @return BelongsTo<MenuCategory, $this> */
     public function category(): BelongsTo
     {
         return $this->belongsTo(MenuCategory::class, 'menu_category_id')->withTrashed();
     }
 
+    /** @return HasMany<MenuItemModifierGroup, $this> */
     public function modifierGroups(): HasMany
     {
         return $this->hasMany(MenuItemModifierGroup::class)->orderBy('position');
@@ -55,6 +57,7 @@ class MenuItem extends Model
         return $this->hasMany(MenuAvailabilityWindow::class)->orderBy('weekday')->orderBy('starts_at');
     }
 
+    /** @return HasMany<BranchMenuItem, $this> */
     public function branchSettings(): HasMany
     {
         return $this->hasMany(BranchMenuItem::class);

@@ -26,6 +26,7 @@ class DriverVehicle extends Model
         return ['type' => VehicleType::class, 'active' => 'boolean'];
     }
 
+    /** @return BelongsTo<Driver, $this> */
     public function driver(): BelongsTo
     {
         return $this->belongsTo(Driver::class);

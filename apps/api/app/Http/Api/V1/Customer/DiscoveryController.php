@@ -272,7 +272,7 @@ final class DiscoveryController extends Controller
                         $setting = $item->branchSettings->firstWhere('branch_id', $model->id);
                         $item->setRelation('category', $c);
 
-                        return ($item instanceof MenuItem ? CataloguePresenter::itemDetails($item, $model) : []) + [
+                        return CataloguePresenter::itemDetails($item, $model) + [
                             'id' => $item->public_id,
                             'name' => $item->name,
                             // The handle the app hangs bundled artwork on. A
@@ -286,8 +286,8 @@ final class DiscoveryController extends Controller
                             // Not served at this hour counts as unavailable
                             // (audit G-125); serving_times says when it is.
                             'available' => ($setting === null ? true : $setting->isOrderable())
-                                && (! $item instanceof MenuItem || app(MenuSchedule::class)->isServedNow($item, $model)),
-                            'availability' => ($setting?->availability ?? Availability::Available)->value,
+                                && app(MenuSchedule::class)->isServedNow($item, $model),
+                            'availability' => ($setting->availability ?? Availability::Available)->value,
                             'out_of_stock_until' => $setting?->out_of_stock_until?->toIso8601String(),
                             'modifier_groups' => $item->modifierGroups->map(fn ($g): array => [
                                 'id' => $g->public_id,

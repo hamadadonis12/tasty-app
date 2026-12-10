@@ -22,6 +22,7 @@ class DriverLocation extends Model
         return ['lat' => 'float', 'lng' => 'float', 'recorded_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<Driver, $this> */
     public function driver(): BelongsTo
     {
         return $this->belongsTo(Driver::class);
