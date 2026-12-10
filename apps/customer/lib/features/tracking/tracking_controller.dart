@@ -318,7 +318,7 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
     if (order == null || _disposed || _paused || isFinished || _settled) return;
     if (orderId != null && orderId != order.id) return;
 
-    refresh().then((_) => _schedule());
+    unawaited(refresh().then((_) => _schedule()));
   }
 
   /// The customer signed out, or their token stopped working.
@@ -358,7 +358,7 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
 
     // Back in the foreground: whatever happened while away is news, so ask
     // immediately rather than waiting out the interval.
-    refresh().then((_) => _schedule());
+    unawaited(refresh().then((_) => _schedule()));
   }
 
   @override

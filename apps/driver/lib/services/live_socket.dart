@@ -174,6 +174,7 @@ class LiveSocket {
   String? _socketId;
   int _attempt = 0;
   bool _running = false;
+  LiveSocketTarget? _refused;
 
   /// Bumped whenever a connection is abandoned, so late answers from it -
   /// a signature, a close - are ignored.
@@ -199,6 +200,9 @@ class LiveSocket {
       return;
     }
     if (_running && target == _target) return;
+    // The server refused this very address for good (see [_closed]): asking
+    // again after every check of the feed would only be refused again.
+    if (target == _refused) return;
 
     _target = target;
     _running = true;
@@ -356,6 +360,7 @@ class LiveSocket {
     // 4000-4099: the server will never accept this connection (wrong key,
     // app switched off). Stop; the app keeps checking on its own.
     if (code != null && code >= 4000 && code < 4100) {
+      _refused = _target;
       _running = false;
       _setState(LiveSocketState.off);
       return;
