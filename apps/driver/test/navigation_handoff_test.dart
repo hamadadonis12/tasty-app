@@ -121,17 +121,13 @@ void main() {
   });
 
   group('on the delivery screen', () {
-    /// Bring the navigate button into view.
-    ///
-    /// It sits in the scrolling list beside the address it opens, and a long
-    /// customer block can push it past the bottom of a 390x844 screen - where
-    /// the list has not built it yet, so it is genuinely absent from the tree
-    /// rather than merely off screen.
-    Future<void> scrollToNavigate(WidgetTester tester) => tester.scrollUntilVisible(
-      find.byKey(const Key('delivery-navigate')),
-      220,
-      scrollable: find.byType(Scrollable).first,
-    );
+    /// Bring the navigate button into view. It is in the sheet over the map,
+    /// under the current step (map-first layout).
+    Future<void> scrollToNavigate(WidgetTester tester) async {
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('delivery-navigate')));
+      await tester.pumpAndSettle();
+    }
 
     testWidgets('offers the restaurant before pickup', (tester) async {
       final session = buildSession(FakeDriverRepository());
@@ -141,7 +137,9 @@ void main() {
 
       await scrollToNavigate(tester);
 
-      expect(find.text('Open the restaurant in Google Maps'), findsOneWidget);
+      // "Navigate" on the button; the full sentence for screen readers and on
+      // a long press.
+      expect(find.byTooltip('Open the restaurant in Google Maps'), findsOneWidget);
     });
 
     testWidgets('offers the customer once it is collected', (tester) async {
@@ -155,7 +153,7 @@ void main() {
 
       await scrollToNavigate(tester);
 
-      expect(find.text('Open the customer in Google Maps'), findsOneWidget);
+      expect(find.byTooltip('Open the customer in Google Maps'), findsOneWidget);
     });
 
     testWidgets('tapping it opens that stop', (tester) async {

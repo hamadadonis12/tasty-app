@@ -162,7 +162,8 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.byKey(const Key('handover-leave-at-door')));
-      await tester.tap(find.byKey(const Key('handover-leave-at-door')));
+      // A swipe, not a tap: it completes the delivery with no code.
+      await tester.drag(find.byKey(const Key('handover-leave-at-door')), const Offset(500, 0));
       await tester.pumpAndSettle();
 
       // The photo first, then the door: no code was asked for.

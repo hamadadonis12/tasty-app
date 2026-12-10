@@ -882,4 +882,71 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get payoutFillAll => 'Remplissez tous les champs.';
+
+  @override
+  String get openMenu => 'Ouvrir le menu';
+
+  @override
+  String get mapStraightLine => 'La ligne sur la carte va tout droit jusqu\'à l\'arrêt ; ce n\'est pas la route. Utilisez Itinéraire pour cela.';
+
+  @override
+  String get mapNoPosition => 'Votre position n\'est pas encore connue.';
+
+  @override
+  String get mapYou => 'Vous';
+
+  @override
+  String get navigate => 'Itinéraire';
+
+  @override
+  String get call => 'Appeler';
+
+  @override
+  String get help => 'Aide';
+
+  @override
+  String get helpTitle => 'Aide pour cette livraison';
+
+  @override
+  String get openInWaze => 'Ouvrir plutôt dans Waze';
+
+  @override
+  String get wazeCouldNotOpen => 'Waze n\'a pas pu être ouvert sur ce téléphone.';
+
+  @override
+  String get stepGoToRestaurant => 'Aller au restaurant';
+
+  @override
+  String get stepAtRestaurant => 'Au restaurant';
+
+  @override
+  String get stepPickedUp => 'Commande récupérée';
+
+  @override
+  String get stepGoToCustomer => 'Aller chez le client';
+
+  @override
+  String get stepArrived => 'Arrivé';
+
+  @override
+  String get stepHandoverCode => 'Code de remise';
+
+  @override
+  String stepProgress(int current, int total, String name) {
+    return 'Étape $current sur $total : $name';
+  }
+
+  @override
+  String get swipeToConfirm => 'Glissez pour confirmer';
+
+  @override
+  String get showDetails => 'Afficher les détails';
+
+  @override
+  String get hideDetails => 'Masquer les détails';
+
+  @override
+  String offerPickupDistance(String distance) {
+    return 'À $distance de vous, à vol d\'oiseau';
+  }
 }

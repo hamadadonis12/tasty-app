@@ -38,7 +38,21 @@ class NavigationTarget {
     '&destination=${lat.toStringAsFixed(6)},${lng.toStringAsFixed(6)}'
     '&travelmode=driving',
   );
+
+  /// The Waze link for this target, for drivers who use Waze instead.
+  ///
+  /// Also a plain https link: it opens the Waze app when it is installed and
+  /// Waze's website when it is not. Like the Google Maps link it carries the
+  /// destination only, never the driver's own position.
+  Uri get wazeUri => Uri.parse(
+    'https://waze.com/ul'
+    '?ll=${lat.toStringAsFixed(6)},${lng.toStringAsFixed(6)}'
+    '&navigate=yes',
+  );
 }
+
+/// The navigation apps TastyLife can hand a driver over to.
+enum NavigationApp { googleMaps, waze }
 
 /// Where this delivery is heading right now.
 ///
@@ -140,7 +154,12 @@ class NavigationHandoff {
       'may stop updating while you are in Google Maps — it is sent again as '
       'soon as you come back.';
 
-  Future<NavigationHandoffResult> start(ActiveDelivery? delivery) async {
+  /// Open [app] on the stop this delivery is heading to. Google Maps unless
+  /// the driver chose Waze.
+  Future<NavigationHandoffResult> start(
+    ActiveDelivery? delivery, {
+    NavigationApp app = NavigationApp.googleMaps,
+  }) async {
     if (delivery == null) {
       return const NavigationHandoffResult(NavigationHandoffOutcome.noDestination);
     }
@@ -151,7 +170,10 @@ class NavigationHandoff {
       return const NavigationHandoffResult(NavigationHandoffOutcome.noDestination);
     }
 
-    final opened = await _opener.open(target.googleMapsUri);
+    final opened = await _opener.open(switch (app) {
+      NavigationApp.googleMaps => target.googleMapsUri,
+      NavigationApp.waze => target.wazeUri,
+    });
 
     return NavigationHandoffResult(
       opened ? NavigationHandoffOutcome.opened : NavigationHandoffOutcome.couldNotOpen,

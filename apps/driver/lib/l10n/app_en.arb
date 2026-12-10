@@ -1158,5 +1158,105 @@
   "payoutFillAll": "Fill in every field.",
   "@payoutFillAll": {
     "description": "Fill in every field."
+  },
+  "openMenu": "Open the menu",
+  "@openMenu": {
+    "description": "Open the menu"
+  },
+  "mapStraightLine": "The line on the map goes straight to the stop; it is not the road route. Use Navigate for that.",
+  "@mapStraightLine": {
+    "description": "The line on the map goes straight to the stop; it is not the road route. Use Navigate for that."
+  },
+  "mapNoPosition": "Your position is not known yet.",
+  "@mapNoPosition": {
+    "description": "Your position is not known yet."
+  },
+  "mapYou": "You",
+  "@mapYou": {
+    "description": "You"
+  },
+  "navigate": "Navigate",
+  "@navigate": {
+    "description": "Navigate"
+  },
+  "call": "Call",
+  "@call": {
+    "description": "Call"
+  },
+  "help": "Help",
+  "@help": {
+    "description": "Help"
+  },
+  "helpTitle": "Help with this delivery",
+  "@helpTitle": {
+    "description": "Help with this delivery"
+  },
+  "openInWaze": "Open in Waze instead",
+  "@openInWaze": {
+    "description": "Open in Waze instead"
+  },
+  "wazeCouldNotOpen": "Waze could not be opened on this phone.",
+  "@wazeCouldNotOpen": {
+    "description": "Waze could not be opened on this phone."
+  },
+  "stepGoToRestaurant": "Go to the restaurant",
+  "@stepGoToRestaurant": {
+    "description": "Go to the restaurant"
+  },
+  "stepAtRestaurant": "At the restaurant",
+  "@stepAtRestaurant": {
+    "description": "At the restaurant"
+  },
+  "stepPickedUp": "Picked up",
+  "@stepPickedUp": {
+    "description": "Picked up"
+  },
+  "stepGoToCustomer": "Go to the customer",
+  "@stepGoToCustomer": {
+    "description": "Go to the customer"
+  },
+  "stepArrived": "Arrived",
+  "@stepArrived": {
+    "description": "Arrived"
+  },
+  "stepHandoverCode": "Handover code",
+  "@stepHandoverCode": {
+    "description": "Handover code"
+  },
+  "stepProgress": "Step {current} of {total}: {name}",
+  "@stepProgress": {
+    "description": "Step {current} of {total}: {name}",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeToConfirm": "Swipe to confirm",
+  "@swipeToConfirm": {
+    "description": "Swipe to confirm"
+  },
+  "showDetails": "Show details",
+  "@showDetails": {
+    "description": "Show details"
+  },
+  "hideDetails": "Hide details",
+  "@hideDetails": {
+    "description": "Hide details"
+  },
+  "offerPickupDistance": "{distance} from you, in a straight line",
+  "@offerPickupDistance": {
+    "description": "{distance} from you, in a straight line",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
   }
 }

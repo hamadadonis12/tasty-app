@@ -872,4 +872,71 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get payoutFillAll => 'Fill in every field.';
+
+  @override
+  String get openMenu => 'Open the menu';
+
+  @override
+  String get mapStraightLine => 'The line on the map goes straight to the stop; it is not the road route. Use Navigate for that.';
+
+  @override
+  String get mapNoPosition => 'Your position is not known yet.';
+
+  @override
+  String get mapYou => 'You';
+
+  @override
+  String get navigate => 'Navigate';
+
+  @override
+  String get call => 'Call';
+
+  @override
+  String get help => 'Help';
+
+  @override
+  String get helpTitle => 'Help with this delivery';
+
+  @override
+  String get openInWaze => 'Open in Waze instead';
+
+  @override
+  String get wazeCouldNotOpen => 'Waze could not be opened on this phone.';
+
+  @override
+  String get stepGoToRestaurant => 'Go to the restaurant';
+
+  @override
+  String get stepAtRestaurant => 'At the restaurant';
+
+  @override
+  String get stepPickedUp => 'Picked up';
+
+  @override
+  String get stepGoToCustomer => 'Go to the customer';
+
+  @override
+  String get stepArrived => 'Arrived';
+
+  @override
+  String get stepHandoverCode => 'Handover code';
+
+  @override
+  String stepProgress(int current, int total, String name) {
+    return 'Step $current of $total: $name';
+  }
+
+  @override
+  String get swipeToConfirm => 'Swipe to confirm';
+
+  @override
+  String get showDetails => 'Show details';
+
+  @override
+  String get hideDetails => 'Hide details';
+
+  @override
+  String offerPickupDistance(String distance) {
+    return '$distance from you, in a straight line';
+  }
 }

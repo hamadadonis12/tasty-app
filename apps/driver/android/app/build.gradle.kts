@@ -7,6 +7,24 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+/*
+ * The Google Maps key, read from android/local.properties (or the
+ * GOOGLE_MAPS_API_KEY environment variable), as in the customer app.
+ *
+ * Not committed, and not in the manifest in source: a key baked into a
+ * manifest is extractable from every APK ever built, and an unrestricted one
+ * is a billable resource somebody else can spend. Empty when absent, which is
+ * the normal case - the app then shows its own drawn map instead of a grey
+ * watermarked rectangle. See docs/map-first.md.
+ */
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+val googleMapsApiKey: String =
+    (localProperties.getProperty("GOOGLE_MAPS_API_KEY") ?: System.getenv("GOOGLE_MAPS_API_KEY") ?: "")
+
 android {
     namespace = "com.tastylife.driver"
     compileSdk = flutter.compileSdkVersion
@@ -30,6 +48,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["googleMapsApiKey"] = googleMapsApiKey
     }
 
     /*
