@@ -72,6 +72,9 @@ importers:
       next:
         specifier: 16.5.0
         version: 16.5.0(@babel/core@7.29.7)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      qrcode:
+        specifier: 1.5.4
+        version: 1.5.4
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -91,6 +94,9 @@ importers:
       '@types/node':
         specifier: ^26
         version: 26.6.11
+      '@types/qrcode':
+        specifier: 1.5.6
+        version: 1.5.6
       '@types/react':
         specifier: ^19
         version: 19.3.0

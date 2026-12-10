@@ -25,6 +25,8 @@ const NAV = [
   { href: "/staff", label: "nav.staff", needs: ["owner.staff.manage"] },
   // Profile, branches and going live (audit G-120). Owners only.
   { href: "/setup", label: "nav.setup", needs: ["owner.staff.manage"] },
+  // Two-step sign-in (tracker G-69). Everyone.
+  { href: "/account", label: "nav.account", needs: [] },
 ] as const;
 
 /**
