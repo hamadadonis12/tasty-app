@@ -532,8 +532,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
      * controller checks the specific permission it needs, so such an account
      * is simply one holding a narrower set; anyone holding none of them is
      * refused by the first check they reach.
+     *
+     * 'admin-network': only from an address allowed into the admin console,
+     * checked again behind Caddy (docs/ops/admin-vpn.md).
      */
-    Route::prefix('admin')->name('admin.')->middleware('admin-two-factor')->group(function (): void {
+    Route::prefix('admin')->name('admin.')->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
         Route::get('dashboard', AdminDashboardController::class)->middleware('read-replica')->name('dashboard');
 
         Route::get('restaurants', [AdminRestaurantController::class, 'index'])->middleware('read-replica')->name('restaurants.index');
@@ -722,3 +725,6 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
 
 // Catalogue, growth, money and support (audit G-111, G-117, G-110, G-123, G-127, G-129).
 require __DIR__.'/api_catalogue_growth.php';
+
+// Who may use the admin console, by network address (docs/ops/admin-vpn.md).
+require __DIR__.'/api_admin_network.php';

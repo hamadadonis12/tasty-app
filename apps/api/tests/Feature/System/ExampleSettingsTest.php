@@ -43,6 +43,8 @@ final class ExampleSettingsTest extends TestCase
         $used = $this->namesIn(array_merge(
             glob($deploy.'/compose*.yml') ?: [],
             glob($deploy.'/*.sh') ?: [],
+            // The admin VPN's scripts (docs/ops/admin-vpn.md).
+            glob($deploy.'/vpn/*.sh') ?: [],
             glob($deploy.'/caddy/*.caddy') ?: [],
             [$deploy.'/Caddyfile', $deploy.'/tl'],
         ));

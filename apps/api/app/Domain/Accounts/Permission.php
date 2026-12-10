@@ -95,6 +95,9 @@ enum Permission: string
     case AdminCustomerContactExport = 'admin.customer.contact.export';
     // Partner apps, API keys and webhooks (tracker G-126).
     case AdminPartnerManage = 'admin.partner.manage';
+    // Which network addresses may use the admin console, and deciding on
+    // "Request access" (docs/ops/admin-vpn.md).
+    case AdminNetworkManage = 'admin.network.manage';
 
     public function describe(): string
     {
@@ -142,6 +145,7 @@ enum Permission: string
             self::AdminBroadcastSend => __('Send messages to many customers or drivers'),
             self::AdminCustomerContactExport => __('Include customers\' phone numbers and emails in downloaded lists'),
             self::AdminPartnerManage => __('Manage partner apps, API keys and webhooks'),
+            self::AdminNetworkManage => __('Decide which network addresses may use the admin console'),
         };
     }
 }
