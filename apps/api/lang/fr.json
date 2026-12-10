@@ -526,6 +526,7 @@
     "Suspended": "Suspendu",
     "This message has already gone to everyone.": "Ce message est déjà parvenu à tout le monde.",
     "Include customers' phone numbers and emails in downloaded lists": "Inclure les numéros de téléphone et les e-mails des clients dans les listes téléchargées",
+    "See a customer's or driver's full phone number": "Voir le numéro de téléphone complet d'un client ou d'un livreur",
     "You can give :left more goodwill points in the next 24 hours (at most :max a day for one administrator). Ask another administrator if more is needed.": "Vous pouvez encore donner :left points en geste commercial sur les prochaines 24 heures (au plus :max par jour pour un même administrateur). Demandez à un autre administrateur s'il en faut davantage.",
     "This account was deleted by its owner. It cannot be reinstated or changed, and nothing can be given to it.": "Ce compte a été supprimé par son titulaire. Il ne peut être ni rétabli ni modifié, et rien ne peut lui être donné.",
     "This message is still going out. It can be resumed if it makes no progress for :minutes minutes.": "Ce message est toujours en cours d'envoi. Il pourra être repris s'il n'avance plus pendant :minutes minutes.",

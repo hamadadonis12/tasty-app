@@ -763,3 +763,6 @@ require __DIR__.'/api_catalogue_growth.php';
 
 // Who may use the admin console, by network address (docs/ops/admin-vpn.md).
 require __DIR__.'/api_admin_network.php';
+
+// "Show number": customers' and drivers' full phone numbers, audited.
+require __DIR__.'/api_admin_contacts.php';

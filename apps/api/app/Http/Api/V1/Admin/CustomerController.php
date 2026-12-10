@@ -68,9 +68,11 @@ final class CustomerController extends Controller
     }
 
     /**
-     * One customer, with their full phone number and email. Viewing them is
-     * on the audit trail (NF-169): once per administrator and customer every
-     * ten minutes, not on every reload of the page.
+     * One customer, with their full email and their phone number masked.
+     * Viewing the email is on the audit trail (NF-169): once per
+     * administrator and customer every ten minutes, not on every reload of
+     * the page. The full phone number is behind "Show number"
+     * (ContactRevealController), audited on every press.
      */
     public function show(Request $request, string $customer): JsonResponse
     {

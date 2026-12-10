@@ -109,16 +109,18 @@ final class CustomerLookupTest extends TestCase
     }
 
     #[Test]
-    public function full_contact_details_are_on_the_customers_own_page_and_viewing_them_is_audited(): void
+    public function the_full_email_is_on_the_customers_own_page_and_viewing_it_is_audited(): void
     {
-        // PR #60 review, NF-169.
+        // PR #60 review, NF-169. The phone number stays masked: "Show
+        // number" asks for it (PhoneRevealTest).
         $didier = $this->customer(['name' => 'Didier Mbuyi', 'phone' => '+243891234567', 'email' => 'didier@example.cd']);
 
         foreach (range(1, 3) as $_) {
-            $this->actingAs($this->admin)->getJson("/api/v1/admin/customers/{$didier->public_id}")
+            $page = $this->actingAs($this->admin)->getJson("/api/v1/admin/customers/{$didier->public_id}")
                 ->assertOk()
-                ->assertJsonPath('data.phone', '+243891234567')
+                ->assertJsonPath('data.phone', '••••••••4567')
                 ->assertJsonPath('data.email', 'didier@example.cd');
+            $this->assertStringNotContainsString('891234567', (string) $page->getContent());
         }
 
         // Once per administrator and customer, not on every reload.
@@ -185,7 +187,7 @@ final class CustomerLookupTest extends TestCase
     }
 
     #[Test]
-    public function nf169_a_failed_delivery_lists_the_number_masked_and_shows_it_in_full_on_its_own_page_audited(): void
+    public function nf169_a_failed_delivery_shows_the_number_masked_in_the_list_and_on_its_own_page(): void
     {
         $didier = $this->customer(['name' => 'Didier Mbuyi', 'phone' => '+243891234567']);
         $order = Order::factory()->create(['customer_id' => $didier->id]);
@@ -202,17 +204,15 @@ final class CustomerLookupTest extends TestCase
         $this->assertStringNotContainsString('891234567', (string) $list->getContent());
         $this->assertSame(0, AuditLog::where('action', 'customer.contact_viewed')->count());
 
-        // Support calling the customer: in full, on the failure's own page.
-        foreach (range(1, 2) as $_) {
-            $this->actingAs($this->admin)->getJson("/api/v1/admin/delivery-failures/{$failure->public_id}")->assertOk()
-                ->assertJsonPath('data.id', $failure->public_id)
-                ->assertJsonPath('data.order.customer_phone', '+243891234567');
-        }
-
-        // Audited as on the customer's page: once per ten minutes.
-        $viewed = AuditLog::where('action', 'customer.contact_viewed')->sole();
-        $this->assertSame($didier->id, (int) $viewed->subject_id);
-        $this->assertSame($this->admin->id, (int) $viewed->actor_id);
+        // Masked on the failure's own page too: support calling the
+        // customer presses "Show number", which asks the order's
+        // customer-phone route (PhoneRevealTest).
+        $page = $this->actingAs($this->admin)->getJson("/api/v1/admin/delivery-failures/{$failure->public_id}")->assertOk()
+            ->assertJsonPath('data.id', $failure->public_id)
+            ->assertJsonPath('data.order.id', $order->public_id)
+            ->assertJsonPath('data.order.customer_phone', '••••••••4567');
+        $this->assertStringNotContainsString('891234567', (string) $page->getContent());
+        $this->assertSame(0, AuditLog::where('action', 'customer.contact_viewed')->count());
 
         // Only for those who may see deliveries.
         $this->actingAs(User::factory()->owner()->create())->getJson("/api/v1/admin/delivery-failures/{$failure->public_id}")->assertForbidden();

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
-use App\Application\Audit\ContactViews;
 use App\Application\Deliveries\FailedDeliveries;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
@@ -26,10 +25,7 @@ final class DeliveryFailureController extends Controller
 {
     use RequiresPermission;
 
-    public function __construct(
-        private readonly FailedDeliveries $failures,
-        private readonly ContactViews $contactViews,
-    ) {}
+    public function __construct(private readonly FailedDeliveries $failures) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -53,22 +49,18 @@ final class DeliveryFailureController extends Controller
     }
 
     /**
-     * One failed delivery, with the customer's full phone number so support
-     * can call them. The list masks it (NF-169); seeing it here is on the
-     * audit trail, as on the customer's page.
+     * One failed delivery. The customer's phone number is masked here as in
+     * the list (NF-169); support presses "Show number" to call them, which
+     * asks the order's customer-phone route (ContactRevealController): its
+     * own permission, every look audited.
      */
     public function show(Request $request, string $failure): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminDeliveryView);
 
         $model = $this->find($failure)->load(['order.branch.restaurant', 'order.customer', 'driver.user', 'resolver']);
-        $customer = $model->order?->customer;
 
-        if ($customer !== null) {
-            $this->contactViews->seen($customer, $request->user());
-        }
-
-        return ApiResponse::data(self::present($model, fullContact: true));
+        return ApiResponse::data(self::present($model));
     }
 
     public function resolve(Request $request, string $failure): JsonResponse
@@ -101,12 +93,11 @@ final class DeliveryFailureController extends Controller
     }
 
     /**
-     * The customer's phone is masked unless `$fullContact` (the item's own
-     * page, audited by the caller).
+     * The customer's phone is always masked; "Show number" asks for it.
      *
      * @return array<string, mixed>
      */
-    public static function present(DeliveryFailure $failure, bool $fullContact = false): array
+    public static function present(DeliveryFailure $failure): array
     {
         $order = $failure->order;
         $phone = $order?->customer?->getAttribute('phone');
@@ -133,8 +124,8 @@ final class DeliveryFailureController extends Controller
                 'status' => $order->status->value,
                 'restaurant' => $order->getRelationValue('branch')?->getRelationValue('restaurant')?->getAttribute('name'),
                 'customer_name' => $order->customer?->getAttribute('name'),
-                // "••••••••4567" in the list; in full on this failure's own page.
-                'customer_phone' => $fullContact ? $phone : ContactMask::phone($phone),
+                // "••••••••4567"; in full only through "Show number".
+                'customer_phone' => ContactMask::phone($phone),
                 'total_centimes' => $order->total_centimes,
                 'payment_state' => $order->paymentState(),
             ],

@@ -10,6 +10,7 @@ use App\Domain\Accounts\Permission;
 use App\Models\DeviceToken;
 use App\Models\Driver;
 use App\Models\User;
+use App\Support\Security\ContactMask;
 
 /**
  * A driver as an administrator sees them.
@@ -28,7 +29,9 @@ final class AdminDriverResource
         $payload = [
             'id' => $driver->public_id,
             'name' => $driver->user->name,
-            'phone' => $driver->user->phone,
+            // Masked ("••••••••4567"); in full only through "Show number"
+            // (ContactRevealController), which is audited.
+            'phone' => ContactMask::phone($driver->user->phone),
             /**
              * The email given when applying. Never verified: contact details,
              * not a sign-in (review L6).
