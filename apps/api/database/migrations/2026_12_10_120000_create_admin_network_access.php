@@ -46,6 +46,7 @@ return new class extends Migration
 
             $table->index(['status', 'created_at']);
             $table->index(['user_id', 'ip_address']);
+            $table->index('decided_by');
         });
 
         DB::statement("alter table admin_access_requests add constraint admin_access_requests_status check (status in ('unconfirmed', 'waiting', 'approved', 'denied', 'expired'))");
@@ -67,6 +68,8 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->index('access_request_id');
+            $table->index('added_by');
+            $table->index('revoked_by');
         });
 
         DB::statement("alter table admin_network_allowances add constraint admin_network_allowances_source check (source in ('manual', 'vpn', 'request'))");
