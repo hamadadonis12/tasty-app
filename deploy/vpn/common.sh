@@ -3,6 +3,8 @@
 # Shared by deploy/vpn/add-user.sh and remove-user.sh. Sourced, not run.
 #
 # shellcheck shell=bash
+# The VPN_* settings are read by the scripts that source this file.
+# shellcheck disable=SC2034
 
 vpn_die() {
     echo "ERROR: $*" >&2
