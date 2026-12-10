@@ -12,6 +12,8 @@ use Illuminate\Support\Str;
 /**
  * Identity papers. Never exposed to a restaurant user, and visible to an
  * administrator only with the separate drivers.kyc.review permission.
+ *
+ * @property ?string $file_path null once the file is deleted (G-71)
  */
 class DriverDocument extends Model
 {
@@ -28,10 +30,11 @@ class DriverDocument extends Model
     {
         return [
             'reviewed_at' => 'datetime',
+            'file_removed_at' => 'datetime',
             // A calendar day in Kinshasa, not an instant (audit G-121).
             'expires_on' => 'date:Y-m-d',
             // Encrypted with the app's key (audit G-71): the path names the
-            // driver. Never queried by value.
+            // driver. Never queried by value. Null once the file is deleted.
             'file_path' => 'encrypted',
         ];
     }

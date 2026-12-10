@@ -52,13 +52,27 @@ Keys are the English sentences themselves, as they appear in the code inside
 | File | Coverage | Status |
 | --- | --- | --- |
 | `fr.json` | Every key | Complete. `TranslationCoverageTest` fails if a key is added to the code without a French translation |
-| `fr/validation.php` | Every validation rule the API uses | Complete |
+| `fr/validation.php` | Every validation rule the API uses, and French field names | Complete |
+| `ln/validation.php`, `kg/validation.php` | Every rule, as French for now (tracker G-49) | No Lingala or Kikongo wording yet: each file takes the French one and lays any reviewed wording over it |
 | `ln.json` | The strings customers and drivers see most: codes, cart, order and delivery stages, SMS | **Draft — needs review by a native Lingala speaker** |
 | `kg.json` | Order stages, codes, cart, SMS | **Draft — needs review by a native Kikongo speaker** |
 
 For Lingala and Kikongo, a key with no entry falls back to **French**, not
 English: someone in Kinshasa reading Lingala reads French, and English would
-be the wrong default. Validation messages fall back to French the same way.
+be the wrong default. Validation messages are French for them too, written
+into `ln/validation.php` and `kg/validation.php` rather than left to the
+translator's fallback, so it holds outside a request as well.
+
+### Why validation messages stay in PHP files (tracker G-49)
+
+The rest of the text is in the JSON files, keyed by the English sentence.
+Validation messages are not, on purpose: Laravel's validator reads the field
+names (`validation.attributes`) and per-field messages (`validation.custom`)
+as arrays, which only a `lang/<locale>/validation.php` file can hold - a JSON
+file holds sentences, not arrays. The rule messages alone could be JSON keys
+(`"validation.required"`), but that would split one thing across two files
+for no gain. So each language has one `validation.php`, with the rules and
+the field names together.
 
 The Lingala and Kikongo entries were drafted without a native speaker. They
 should be checked — and the rest of the keys translated — before any customer

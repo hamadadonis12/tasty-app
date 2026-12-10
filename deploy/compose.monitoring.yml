@@ -127,7 +127,7 @@ services:
     image: prometheuscommunity/postgres-exporter:v0.17.1
     logging: *monitoring-logging
     environment:
-      DATA_SOURCE_URI: postgres:5432/tastylife?sslmode=disable
+      DATA_SOURCE_URI: postgres:5432/tastylife?sslmode=require
       DATA_SOURCE_USER: tastylife_monitor
       DATA_SOURCE_PASS: ${MONITOR_DB_PASSWORD:-}
       PG_EXPORTER_EXTEND_QUERY_PATH: /etc/postgres-exporter/queries.yml

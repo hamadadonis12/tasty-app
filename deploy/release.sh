@@ -78,9 +78,11 @@ elif [[ " $(tl_setting ADMIN_ALLOWED_IPS) " == *" 0.0.0.0/0 "* ]]; then
 fi
 
 # Generated once and kept in the plain settings file, so nobody has to
-# remember them: the app's limited database account (audits G-70, N-02) and
-# the monitoring accounts. With SOPS, add them to the encrypted file instead.
-for generated in APP_DB_PASSWORD MONITOR_DB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+# remember them: the app's limited database account (audits G-70, N-02),
+# the monitoring accounts and the key of the phone number fingerprints
+# (G-71: lose it and nobody can be found by phone - it is in every backup
+# of the settings, and must stay with them). With SOPS, add them to the encrypted file instead.
+for generated in APP_DB_PASSWORD MONITOR_DB_PASSWORD GRAFANA_ADMIN_PASSWORD BLIND_INDEX_KEY; do
     if [ -z "$(tl_setting "$generated")" ]; then
         if [ "$TL_ENV_FILE" = "$TL_ENV_BASE" ]; then
             echo "$generated=$(openssl rand -hex 24)" >> "$TL_ENV_BASE"
@@ -102,7 +104,7 @@ export IMAGE_TAG="$tag"
 
 if [ -n "$(tl_setting IMAGE_PREFIX)" ]; then
     tl_log "Pulling release $tag from $(tl_setting IMAGE_PREFIX)"
-    "${TL_COMPOSE[@]}" pull --quiet migrate app web owner admin push-notifications caddy
+    "${TL_COMPOSE[@]}" pull --quiet migrate app web owner admin push-notifications caddy postgres
 else
     tl_log "Building release $tag"
     "${TL_COMPOSE[@]}" build
@@ -134,6 +136,24 @@ for svc in "${TL_INFRA_SERVICES[@]}"; do
     mapfile -t ids < <(tl_service_ids "$svc")
     tl_wait_healthy 180 "${ids[@]}" || tl_die "$svc is not healthy; nothing was changed."
 done
+
+# PostgreSQL is never restarted by a release - except once, to take up
+# encrypted connections and WAL archiving (trackers G-71, G-68), which only
+# a restart can switch on, and when point-in-time recovery is switched on or
+# off (its settings reach the database container only when it starts). The API's DB_SSLMODE=require needs it. About ten
+# seconds of failed requests; the release says so.
+pg_setting() {
+    "${TL_COMPOSE[@]}" exec -T postgres psql -U tastylife -d tastylife -Atc "show $1" 2>/dev/null | tr -d '[:space:]'
+}
+pitr_wanted="$(tl_setting PITR_ENABLED)"
+pitr_running="$("${TL_COMPOSE[@]}" exec -T postgres printenv PITR_ENABLED 2>/dev/null | tr -d '[:space:]' || true)"
+if [ "$(pg_setting ssl)" != "on" ] || [ "$(pg_setting archive_mode)" != "on" ] || [ "${pitr_wanted:-false}" != "${pitr_running:-false}" ]; then
+    tl_log "PostgreSQL: one restart to take up encrypted connections, WAL archiving or a change of PITR_ENABLED"
+    "${TL_COMPOSE[@]}" up -d --no-build --force-recreate --no-deps postgres
+    mapfile -t ids < <(tl_service_ids postgres)
+    tl_wait_healthy 180 "${ids[@]}" || tl_die "postgres did not come back after the restart. See docs/ops/incident-response.md."
+    [ "$(pg_setting ssl)" = "on" ] || tl_die "postgres restarted without encrypted connections; the API could not connect. Nothing else was changed."
+fi
 
 # --- 3. Migrations, with the new code, while the old code serves --------------
 
@@ -203,7 +223,7 @@ fi
 
 # Images older than the last five releases go, so the disk does not fill.
 mapfile -t keep < <(tail -n 5 "$TL_STATE_DIR/history" | awk '{print $2}' | sort -u)
-for repo in tastylife-api tastylife-api-web tastylife-push tastylife-restaurant-portal tastylife-admin tastylife-caddy; do
+for repo in tastylife-api tastylife-api-web tastylife-push tastylife-restaurant-portal tastylife-admin tastylife-caddy tastylife-postgres; do
     docker images --format '{{.Repository}}:{{.Tag}}' | grep -E "(^|/)$repo:" | while read -r image; do
         image_tag="${image##*:}"
         if ! printf '%s\n' "${keep[@]}" "$tag" "prod" | grep -qxF "$image_tag"; then

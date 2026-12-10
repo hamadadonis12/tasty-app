@@ -223,6 +223,36 @@ groups:
           summary: The last good backup is more than 26 hours old.
           runbook: docs/ops/incident-response.md#backupmissing
 
+      # Point-in-time recovery (G-68), written by deploy/pitr.sh. Silent while
+      # it is off (tastylife_pitr_configured 0).
+      - alert: PitrBaseBackupMissing
+        expr: tastylife_pitr_configured == 1 unless on(environment) (time() - tastylife_pitr_base_backup_last_success_timestamp_seconds < 26 * 3600)
+        for: 10m
+        labels:
+          severity: sev2
+        annotations:
+          summary: No base backup for point-in-time recovery in more than 26 hours.
+          runbook: docs/ops/disaster-recovery.md#point-in-time-recovery
+
+      - alert: PitrArchiveFailing
+        expr: tastylife_pitr_configured == 1 and on(environment) (tastylife_pitr_archive_failing == 1 or time() - tastylife_pitr_last_archived_timestamp_seconds > 6 * 3600)
+        for: 10m
+        labels:
+          severity: sev2
+        annotations:
+          summary: Database changes are not reaching the bucket; point-in-time recovery is falling behind and the server disk is filling.
+          runbook: docs/ops/disaster-recovery.md#point-in-time-recovery
+
+      - alert: PitrDrillFailed
+        # No passing drill in 35 days (or ever), or the last one failed.
+        expr: (tastylife_pitr_configured == 1 unless on(environment) (time() - tastylife_pitr_drill_last_success_timestamp_seconds < 35 * 24 * 3600)) or on(environment) (tastylife_pitr_drill_last_failure_timestamp_seconds > on(environment) tastylife_pitr_drill_last_success_timestamp_seconds)
+        for: 10m
+        labels:
+          severity: sev3
+        annotations:
+          summary: The monthly point-in-time restore drill failed or has not passed in 35 days.
+          runbook: docs/ops/disaster-recovery.md#point-in-time-recovery
+
       - alert: OffsiteBackupMissing
         expr: tastylife_backup_offsite_configured == 1 and time() - tastylife_backup_offsite_last_success_timestamp_seconds > 26 * 3600
         for: 10m

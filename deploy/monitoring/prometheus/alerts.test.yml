@@ -136,6 +136,62 @@ tests:
         alertname: NoOrdersDuringOpeningHours
         exp_alerts: []
 
+  # Point-in-time recovery (G-68): off says nothing; on, a base backup
+  # 30 hours old and a drill never passed both alert.
+  - interval: 1m
+    input_series:
+      - series: 'tastylife_pitr_configured{job="node",environment="production"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: PitrBaseBackupMissing
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: PitrDrillFailed
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'tastylife_pitr_configured{job="node",environment="production"}'
+        values: '1x20'
+      - series: 'tastylife_pitr_base_backup_last_success_timestamp_seconds{job="node",environment="production"}'
+        values: '-108000x20'
+      - series: 'tastylife_pitr_archive_failing{job="node",environment="production"}'
+        values: '1x20'
+      - series: 'tastylife_pitr_last_archived_timestamp_seconds{job="node",environment="production"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: PitrBaseBackupMissing
+        exp_alerts:
+          - exp_labels:
+              severity: sev2
+              job: node
+              environment: production
+            exp_annotations:
+              summary: No base backup for point-in-time recovery in more than 26 hours.
+              runbook: docs/ops/disaster-recovery.md#point-in-time-recovery
+      - eval_time: 15m
+        alertname: PitrArchiveFailing
+        exp_alerts:
+          - exp_labels:
+              severity: sev2
+              job: node
+              environment: production
+            exp_annotations:
+              summary: Database changes are not reaching the bucket; point-in-time recovery is falling behind and the server disk is filling.
+              runbook: docs/ops/disaster-recovery.md#point-in-time-recovery
+      - eval_time: 15m
+        alertname: PitrDrillFailed
+        exp_alerts:
+          - exp_labels:
+              severity: sev3
+              job: node
+              environment: production
+            exp_annotations:
+              summary: The monthly point-in-time restore drill failed or has not passed in 35 days.
+              runbook: docs/ops/disaster-recovery.md#point-in-time-recovery
+
   # Backups: 30 hours since the last good one.
   - interval: 1m
     input_series:

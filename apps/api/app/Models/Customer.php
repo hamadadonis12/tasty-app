@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Casts\EncryptedText;
+use App\Models\Concerns\HasEncryptedPhone;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,9 +15,11 @@ use Illuminate\Support\Str;
 
 class Customer extends Model
 {
-    use HasFactory;
+    use HasEncryptedPhone, HasFactory;
 
     protected $guarded = [];
+
+    protected $hidden = ['phone_hash'];
 
     protected static function booted(): void
     {
@@ -24,7 +28,11 @@ class Customer extends Model
 
     protected function casts(): array
     {
-        return ['phone_verified_at' => 'datetime'];
+        return [
+            'phone_verified_at' => 'datetime',
+            // Encrypted, looked up through phone_hash (tracker G-71).
+            'phone' => EncryptedText::class,
+        ];
     }
 
     public function user(): BelongsTo

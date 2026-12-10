@@ -10,43 +10,70 @@ person.
 
 | Whose | What | Where | Protection at rest | Kept |
 |---|---|---|---|---|
-| Customers | First and last name, phone, email | `customers` | Disk encryption (below); the phone is the sign-in identity, so it must stay searchable | While the account exists; removed when the customer deletes it |
-| Customers | Saved addresses, delivery instructions, map point | `customer_addresses` | Disk | Same |
-| Customers | Delivery address of each order | `orders.address_snapshot` | Disk | With the order; reduced to the commune when the account is deleted |
+| Customers | First and last name, phone, email | `customers` | **Phone encrypted** (APP_KEY), found through a keyed fingerprint (`phone_hash`, BLIND_INDEX_KEY); name and email: database access only (below) | While the account exists; removed when the customer deletes it |
+| Customers | Saved addresses, delivery instructions, map point | `customer_addresses` | **Street, building, flat, floor, landmark and directions encrypted**; commune, neighbourhood and map point readable (dispatch and zones compute with them) | Same |
+| Customers | Delivery address of each order | `orders.address_snapshot` | **The same parts encrypted** inside the JSON | With the order; reduced to the commune when the account is deleted |
 | Customers | Payment: method and last 4 digits only, never a full number | `payments` | Disk | With the order (accounts) |
-| Customers, drivers | Sign-in codes | `otp_codes` (hashed) | Hash | 1 day |
-| Customers | Unfinished sign-ups | `pending_registrations` | Disk | 2 days |
-| Staff, drivers | Name, email, phone, password | `users` | Password: bcrypt hash; **two-step secret and recovery codes: encrypted** (APP_KEY) | While the account exists |
-| Drivers | Identity documents (ID card, licence, insurance, photo) | Files on the `documents` disk | **Files encrypted** with APP_KEY; **their storage paths encrypted** in `driver_documents.file_path` (this change); never on a public URL; only administrators with `drivers.kyc.review` | Replaced files deleted at once; see data-retention.md |
+| Customers, drivers | Sign-in codes | `otp_codes` | Code hashed; **phone encrypted** | 1 day |
+| Customers | Unfinished sign-ups | `pending_registrations` | **Phone and street encrypted** | 2 days |
+| Staff, drivers | Name, email, phone, password | `users` | Password: **Argon2id** hash; **phone encrypted** (fingerprint for sign-in); **two-step secret and recovery codes: encrypted** (APP_KEY) | While the account exists |
+| Drivers | Identity documents (ID card, licence, insurance, photo) | Files on the `documents` disk | **Files encrypted** with APP_KEY; **their storage paths encrypted** in `driver_documents.file_path`; never on a public URL; only administrators with `drivers.kyc.review` | Deleted a set time after the review decision (`drivers:prune-documents`, audited); see data-retention.md |
 | Drivers | Positions while online | `driver_locations` (partitioned by day) | Disk | 30 days |
 | Drivers | Handover attempts with their IP | `handover_attempts` | Disk | 90 days after the delivery |
 | Everyone | Phone model, system and push token | `device_tokens` | Disk | Removed at sign-out, account deletion, or when the push provider says the token is dead |
 | Everyone | Who did what (the audit log), with IP address | `audit_logs` | **Email, phone and name values in the details encrypted** (APP_KEY, this change); append-only, protected by the database | IP and personal values removed after 90 days; the entry after 2 years (then only in the signed archive, which never holds them) |
-| Everyone | Sessions, rate-limit counters, queued jobs | Redis | Password, private network only | Minutes to days |
+| Everyone | Sessions, rate-limit counters, queued jobs | Redis | Password required, private network only; **sessions encrypted**. A queued SMS job holds the number it texts until sent (minutes) | Minutes to days |
 | Everyone | Container and application logs | Loki, `storage/logs` | Server disk | 30-31 days. The API does not log request bodies, passwords, codes or tokens |
-| Everyone | All of the above | Nightly backups | **Encrypted (age) before leaving the server**; on the server, root-only folder | 14 days on the server, 35 off it |
+| Everyone | All of the above | Nightly backups; point-in-time copies (when switched on) | **Encrypted before leaving the server** (age; OpenPGP for point-in-time); on the server, root-only folder | 14 days on the server, 35 off it; point-in-time: 14 base backups |
 | Everyone | Errors | Sentry (when configured) | Sentry's | 90 days (Sentry's default); the phone apps send no user id, phone or request data |
 
 ### Encryption at rest
 
-- **Disk**: the VPS provider's volume encryption where offered; the
-  provider's staff and its other customers are the threat this covers.
-  Hostinger VPS disks are not encrypted by default - **to decide**: move to a
-  provider with encrypted volumes, or LUKS on a second disk holding
-  `/var/lib/docker/volumes`.
-- **Column level** (Laravel's encrypted casts, keyed by `APP_KEY`): two-step
-  secrets and recovery codes; personal values in audit details
-  (`App\Casts\AuditDetails`: the keys stay so the database can still remove
-  them after 90 days; only the values are encrypted); driver document paths.
-  Someone with a copy of the database but not `APP_KEY` cannot read them.
-- **Not column-encrypted, on purpose**: customer and staff phone numbers and
-  emails (they are how people sign in and are looked up by value; encrypting
-  them needs a searchable keyed hash beside each - a larger change, listed
-  below), addresses (shown to restaurants and drivers for every order).
-- **Backups**: encrypted to a public key; the private key is not on the
+Every protected field, its key and how keys are changed are listed in
+[docs/security/encryption.md](../security/encryption.md). In short:
+
+- **Column level** (Laravel's encryption, `APP_KEY`): phone numbers
+  (`users`, `customers`, `otp_codes`, `pending_registrations`), the street,
+  building, flat, floor, landmark and directions of saved addresses and of
+  each order's address copy, two-step secrets and recovery codes, driver
+  document paths, partner webhook secrets, and personal values in audit
+  details. Someone with a copy of the database but not `APP_KEY` cannot read
+  them. Phone numbers are found through a keyed fingerprint
+  (`BLIND_INDEX_KEY`, a separate key), so sign-in, codes, uniqueness and
+  support search by whole number still work (tracker G-71).
+- **Not column-encrypted, on purpose**: emails (the staff sign-in name,
+  checked for uniqueness and searched by part - next candidate, the pattern
+  is ready), names (searched by part), the map point, commune and
+  neighbourhood of addresses (dispatch and delivery zones compute with them
+  in the database).
+- **Files**: identity documents and delivery photos are encrypted before
+  they are stored.
+- **Backups**: encrypted to public keys; the private keys are not on the
   server ([disaster-recovery.md](disaster-recovery.md)).
-- **In transit**: HTTPS everywhere outside the server; inside, a private
-  Docker network.
+- **In transit**: HTTPS everywhere outside the server (HSTS); inside, a
+  private Docker network, with PostgreSQL connections encrypted
+  (`DB_SSLMODE=require`) and a Redis password required.
+
+#### Disk encryption: decided
+
+**Decision (G-71): no full-disk encryption on the current VPS; rely on
+column, file and backup encryption.** Reasons:
+
+- What a stolen disk or a careless provider would expose is now encrypted
+  anyway: phone numbers, addresses, documents, photos, secrets, backups.
+  What is left readable is names, emails, order contents and map points.
+- Disk encryption on a rented VPS protects against the provider's staff or a
+  disk leaving the data centre. It does not protect against anyone who can
+  log in or reach the running server - the key must be in memory for the
+  disk to be read - which is where the realistic risk is.
+- LUKS on the Hostinger VPS would need the passphrase typed on the console
+  at each reboot (or the key stored on the same machine, which defeats it):
+  every reboot becomes an outage until someone is at the console.
+
+Revisit when moving provider or to Kubernetes: choose a provider whose block
+volumes are encrypted at rest by default (most managed Kubernetes and cloud
+providers: AWS EBS, GCP, Scaleway, DigitalOcean volumes), which gives the
+protection without the reboot problem.
 
 ## What a person can ask for
 
@@ -84,8 +111,6 @@ Rotate every secret that could have been read ([secrets.md](secrets.md)).
 ## Still to do
 
 - Self-service export and deletion for drivers.
-- Searchable encryption (a keyed hash beside an encrypted value) for phone
-  numbers and emails, if the threat model comes to include a stolen
-  database without its key.
-- Disk encryption on the production server (above).
+- The same keyed-fingerprint encryption for emails
+  ([encryption.md](../security/encryption.md), "Why not the email addresses").
 - A written legal basis and privacy notice per country, reviewed by counsel.

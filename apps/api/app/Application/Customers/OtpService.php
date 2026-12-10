@@ -259,7 +259,7 @@ final class OtpService
         }
 
         $outcome = DB::transaction(function () use ($phone, $purpose, $submitted): array {
-            $record = OtpCode::where('phone', $phone->e164)
+            $record = OtpCode::wherePhone($phone->e164)
                 ->where('purpose', $purpose)
                 ->whereNull('consumed_at')
                 ->latest('id')
@@ -382,7 +382,7 @@ final class OtpService
 
     private function liveCodeFor(PhoneNumber $phone, OtpPurpose $purpose): ?OtpCode
     {
-        return OtpCode::where('phone', $phone->e164)
+        return OtpCode::wherePhone($phone->e164)
             ->where('purpose', $purpose)
             ->whereNull('consumed_at')
             ->whereNull('locked_at')

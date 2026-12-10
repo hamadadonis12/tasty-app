@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Casts\EncryptedText;
 use App\Domain\Accounts\Role;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Concerns\HasEncryptedPhone;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -19,11 +21,11 @@ use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
 #[Fillable(['name', 'email', 'phone', 'password'])]
-#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_step'])]
+#[Hidden(['password', 'remember_token', 'phone_hash', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_step'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, HasRoles, Notifiable;
+    use HasApiTokens, HasEncryptedPhone, HasFactory, HasRoles, Notifiable;
 
     /**
      * Roles and permissions are registered against the web guard only.
@@ -46,6 +48,8 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            // Encrypted, looked up through phone_hash (tracker G-71).
+            'phone' => EncryptedText::class,
             'password' => 'hashed',
             'suspended_at' => 'datetime',
             'account_deleted_at' => 'datetime',

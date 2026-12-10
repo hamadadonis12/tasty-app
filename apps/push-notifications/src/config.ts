@@ -19,8 +19,14 @@ export interface Config {
   fcmCredentialsPath: string;
   hms: { appId: string; clientId: string; clientSecret: string };
   /** Error reports; off when empty. */
-  sentry: { dsn: string; release: string; environment: string };
+  sentry: { dsn: string; release: string; environment: string; tracesSampleRate: number };
 }
+
+/** A number from 0 to 1; anything else is 0 (off). */
+const sampleRate = (value: string | undefined): number => {
+  const n = Number(value?.trim() || 0);
+  return Number.isFinite(n) && n > 0 ? Math.min(1, n) : 0;
+};
 
 const required = (env: NodeJS.ProcessEnv, name: string): string => {
   const v = env[name]?.trim();
@@ -49,6 +55,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       dsn: env.SENTRY_DSN?.trim() || '',
       release: env.SENTRY_RELEASE?.trim() || env.APP_VERSION?.trim() || 'unknown',
       environment: env.SENTRY_ENVIRONMENT?.trim() || 'production',
+      // Performance tracing (G-73): off at 0; production suggests 0.1.
+      tracesSampleRate: sampleRate(env.SENTRY_TRACES_SAMPLE_RATE),
     },
   };
 }

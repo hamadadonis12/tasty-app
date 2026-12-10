@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Drivers;
 
+use App\Domain\Customers\PhoneNumber;
 use App\Domain\Drivers\KycStatus;
 use App\Models\Driver;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,13 +37,16 @@ final class AdminDriverSearch
         $term = trim((string) ($filters['search'] ?? ''));
         // Typed text is searched for literally: "%" is not "everyone".
         $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term).'%';
+        // A phone number is matched whole, through its fingerprint: numbers
+        // are stored encrypted (G-71), so part of one cannot be searched.
+        $phone = preg_match('/^\+?[\d\s().-]{6,}$/', $term) === 1 ? PhoneNumber::tryParse($term)?->e164 : null;
 
         return Driver::on($connection)
             ->when(isset($filters['kyc_status']), fn ($q) => $q->where('kyc_status', $filters['kyc_status']))
             ->when(isset($filters['availability']), fn ($q) => $q->where('availability', $filters['availability']))
             ->when($term !== '', fn ($q) => $q->whereHas(
                 'user',
-                fn ($u) => $u->where(fn ($w) => $w->where('name', 'ilike', $like)->orWhere('phone', 'ilike', $like))
+                fn ($u) => $u->where(fn ($w) => $w->where('name', 'ilike', $like)->when($phone !== null, fn ($p) => $p->orWhere(fn ($n) => $n->wherePhone($phone))))
             ));
     }
 }

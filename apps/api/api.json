@@ -969,7 +969,8 @@
                                                                         ]
                                                                     },
                                                                     "address": {
-                                                                        "type": "string"
+                                                                        "type": "string",
+                                                                        "description": "Never empty in the database; the cast reads it nullable (G-71)."
                                                                     },
                                                                     "commune": {
                                                                         "type": [
@@ -1147,7 +1148,8 @@
                                                                     ]
                                                                 },
                                                                 "address": {
-                                                                    "type": "string"
+                                                                    "type": "string",
+                                                                    "description": "Never empty in the database; the cast reads it nullable (G-71)."
                                                                 },
                                                                 "commune": {
                                                                     "type": [
@@ -1314,7 +1316,8 @@
                                                                     ]
                                                                 },
                                                                 "address": {
-                                                                    "type": "string"
+                                                                    "type": "string",
+                                                                    "description": "Never empty in the database; the cast reads it nullable (G-71)."
                                                                 },
                                                                 "commune": {
                                                                     "type": [
@@ -1511,7 +1514,8 @@
                                                                     ]
                                                                 },
                                                                 "address": {
-                                                                    "type": "string"
+                                                                    "type": "string",
+                                                                    "description": "Never empty in the database; the cast reads it nullable (G-71)."
                                                                 },
                                                                 "commune": {
                                                                     "type": [
@@ -3031,7 +3035,8 @@
                                                                             ]
                                                                         },
                                                                         "address": {
-                                                                            "type": "string"
+                                                                            "type": "string",
+                                                                            "description": "Never empty in the database; the cast reads it nullable (G-71)."
                                                                         },
                                                                         "commune": {
                                                                             "type": [
@@ -3276,7 +3281,8 @@
                                                                                 ]
                                                                             },
                                                                             "address": {
-                                                                                "type": "string"
+                                                                                "type": "string",
+                                                                                "description": "Never empty in the database; the cast reads it nullable (G-71)."
                                                                             },
                                                                             "commune": {
                                                                                 "type": [
@@ -3532,7 +3538,8 @@
                                                                                 ]
                                                                             },
                                                                             "address": {
-                                                                                "type": "string"
+                                                                                "type": "string",
+                                                                                "description": "Never empty in the database; the cast reads it nullable (G-71)."
                                                                             },
                                                                             "commune": {
                                                                                 "type": [
@@ -12979,6 +12986,13 @@
                                                                                 ],
                                                                                 "description": "When it runs out (audit G-121)."
                                                                             },
+                                                                            "file_removed_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ],
+                                                                                "description": "The file is deleted a set time after the decision (G-71);\nthe record of it stays."
+                                                                            },
                                                                             "reference": {
                                                                                 "type": "string",
                                                                                 "description": "A reference for the reviewer to open, not the file itself."
@@ -12990,6 +13004,7 @@
                                                                             "status",
                                                                             "reviewed_at",
                                                                             "expires_on",
+                                                                            "file_removed_at",
                                                                             "reference"
                                                                         ]
                                                                     }
@@ -13806,6 +13821,13 @@
                                                                                 ],
                                                                                 "description": "When it runs out (audit G-121)."
                                                                             },
+                                                                            "file_removed_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ],
+                                                                                "description": "The file is deleted a set time after the decision (G-71);\nthe record of it stays."
+                                                                            },
                                                                             "reference": {
                                                                                 "type": "string",
                                                                                 "description": "A reference for the reviewer to open, not the file itself."
@@ -13817,6 +13839,7 @@
                                                                             "status",
                                                                             "reviewed_at",
                                                                             "expires_on",
+                                                                            "file_removed_at",
                                                                             "reference"
                                                                         ]
                                                                     }
@@ -17273,6 +17296,13 @@
                                                                             "string",
                                                                             "null"
                                                                         ]
+                                                                    },
+                                                                    "file_removed_at": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "description": "Deleted a set time after the decision (G-71)."
                                                                     }
                                                                 },
                                                                 "required": [
@@ -17282,7 +17312,8 @@
                                                                     "review_note",
                                                                     "expires_on",
                                                                     "uploaded_at",
-                                                                    "reviewed_at"
+                                                                    "reviewed_at",
+                                                                    "file_removed_at"
                                                                 ]
                                                             }
                                                         }
@@ -17424,6 +17455,13 @@
                                                                         "string",
                                                                         "null"
                                                                     ]
+                                                                },
+                                                                "file_removed_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Deleted a set time after the decision (G-71)."
                                                                 }
                                                             },
                                                             "required": [
@@ -17433,7 +17471,8 @@
                                                                 "review_note",
                                                                 "expires_on",
                                                                 "uploaded_at",
-                                                                "reviewed_at"
+                                                                "reviewed_at",
+                                                                "file_removed_at"
                                                             ]
                                                         }
                                                     ]

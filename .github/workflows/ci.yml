@@ -685,6 +685,9 @@ jobs:
           PGPASSWORD: tastylife_local_dev
         run: deploy/tests/offsite-backup-test.sh
 
+      - name: Point-in-time recovery scripts (archive command, restore choice)
+        run: deploy/tests/pitr-test.sh
+
       - name: Staging releases only commits on main
         run: deploy/tests/ci-release-test.sh
 

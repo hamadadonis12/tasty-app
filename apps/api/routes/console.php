@@ -113,6 +113,13 @@ Schedule::command('deliveries:prune-proof-photos')->dailyAt('03:30')->timezone('
 
 // Unused checkout quotes (audit G-119).
 Schedule::command('orders:prune-quotes')->dailyAt('03:15')->timezone('UTC')->withoutOverlapping(60);
+
+// Identity document files a set time after the review decision (G-71).
+Schedule::command('drivers:prune-documents')->dailyAt('03:45')->timezone('UTC')->withoutOverlapping(60);
+
+// Phone numbers and addresses still in plain text, from a container of the
+// previous release during a deploy (G-71). Finds nothing on most runs.
+Schedule::command('privacy:encrypt-contacts')->hourly()->withoutOverlapping(60);
 /*
  * Money and support (audit G-110, G-123, G-129): weekly settlement
  * statements on Monday morning, yesterday's reconciliation each night, and

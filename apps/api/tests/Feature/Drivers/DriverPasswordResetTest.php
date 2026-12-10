@@ -148,6 +148,6 @@ final class DriverPasswordResetTest extends TestCase
 
         $this->assertSame($stranger->json('data'), $again->json('data'));
         // And no second code went out inside the cooldown.
-        $this->assertSame(1, OtpCode::where('phone', '+243850000096')->count());
+        $this->assertSame(1, OtpCode::wherePhone('+243850000096')->count());
     }
 }

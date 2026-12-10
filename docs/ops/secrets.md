@@ -8,7 +8,7 @@ Trivy's) fails a pull request that contains one.
 
 | Secret | Where on the server | Read by |
 |---|---|---|
-| `APP_KEY`, database passwords, `REDIS_PASSWORD`, Reverb key and secret, `METRICS_TOKEN`, SMS, mail, Sentry, bucket keys | The settings file: `deploy/.env` (staging: `deploy/.env.staging`), **or** its encrypted form `deploy/.env.sops` | `deploy/lib.sh` hands it to `docker compose` |
+| `APP_KEY`, `BLIND_INDEX_KEY`, database passwords, `REDIS_PASSWORD`, Reverb key and secret, `METRICS_TOKEN`, SMS, mail, Sentry, bucket keys, the public halves of the backup keys | The settings file: `deploy/.env` (staging: `deploy/.env.staging`), **or** its encrypted form `deploy/.env.sops` | `deploy/lib.sh` hands it to `docker compose` |
 | Firebase service account | `deploy/secrets/firebase.json` | Mounted read-only into the push service only |
 | Huawei Push Kit client id and secret | The settings file (`HMS_*`) | Push service only |
 | Backup private key | **Not on the server**: password manager and safe ([disaster-recovery.md](disaster-recovery.md)) | A person, for a restore |
@@ -62,21 +62,40 @@ after a suspected leak. Each change is a settings edit followed by a release
 
 ### APP_KEY
 
-Encrypts sessions, two-step secrets, the personal values in audit entries and
-driver document paths. Laravel can read data under old keys while writing
-with the new one:
+Encrypts sessions, two-step secrets, phone numbers and addresses, the
+personal values in audit entries, driver document paths and files, and
+webhook secrets (the full list: [encryption.md](../security/encryption.md)).
+Laravel can read data under old keys while writing with the new one:
 
 1. Generate: `echo "base64:$(openssl rand -base64 32)"`.
 2. Set `APP_PREVIOUS_KEYS=<the current key>` and `APP_KEY=<the new key>`.
 3. Release. Everything keeps working; new data uses the new key.
-4. Remove `APP_PREVIOUS_KEYS` once the last backup made with the old key
-   has expired (35 days) - until then a restore needs it. Signed-in portal
-   users stay signed in throughout.
+4. Re-encrypt what is stored under the old key (G-71):
+   `deploy/tl exec app php artisan privacy:encrypt-contacts --rotate`.
+   Without this step, removing the old key makes those values unreadable
+   for good.
+5. Remove `APP_PREVIOUS_KEYS` once the last backup made with the old key
+   has expired (35 days) and the audit entries' personal values written
+   under it are gone (90 days) - until then a restore or an investigation
+   needs it. Signed-in portal users stay signed in throughout.
 5. The audit archive's daily files are signed with the key of their day
    (`audit:verify` checks with the current key). Keep each retired key in
    the password manager, labelled with the dates it was in use, to verify
    older archive files; the IP fingerprints in the archive also change at
    the rotation date.
+
+### BLIND_INDEX_KEY
+
+The key of the phone number fingerprints (G-71). Created by
+`deploy/release.sh` when missing; it must never be `APP_KEY`. Lose it and
+nobody can be found by phone until a new one is set and the rotation below
+is run - it is in every settings backup.
+
+1. Generate: `openssl rand -hex 32`.
+2. Set `BLIND_INDEX_PREVIOUS_KEY=<the current key>` and
+   `BLIND_INDEX_KEY=<the new key>`; release. Sign-in looks under both.
+3. `deploy/tl exec app php artisan privacy:encrypt-contacts --rotate`.
+4. Remove `BLIND_INDEX_PREVIOUS_KEY`; release.
 
 ### Database (DB_PASSWORD, APP_DB_PASSWORD, MONITOR_DB_PASSWORD)
 

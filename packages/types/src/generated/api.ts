@@ -5126,6 +5126,7 @@ export interface operations {
                         data: string | {
                             id: string;
                             label: string | null;
+                            /** @description Never empty in the database; the cast reads it nullable (G-71). */
                             address: string;
                             commune: string | null;
                             neighbourhood: string | null;
@@ -5193,6 +5194,7 @@ export interface operations {
                         data: string | {
                             id: string;
                             label: string | null;
+                            /** @description Never empty in the database; the cast reads it nullable (G-71). */
                             address: string;
                             commune: string | null;
                             neighbourhood: string | null;
@@ -5300,6 +5302,7 @@ export interface operations {
                         data: string | {
                             id: string;
                             label: string | null;
+                            /** @description Never empty in the database; the cast reads it nullable (G-71). */
                             address: string;
                             commune: string | null;
                             neighbourhood: string | null;
@@ -5366,6 +5369,7 @@ export interface operations {
                         data: string | {
                             id: string;
                             label: string | null;
+                            /** @description Never empty in the database; the cast reads it nullable (G-71). */
                             address: string;
                             commune: string | null;
                             neighbourhood: string | null;
@@ -5872,6 +5876,7 @@ export interface operations {
                             address: {
                                 id: string;
                                 label: string | null;
+                                /** @description Never empty in the database; the cast reads it nullable (G-71). */
                                 address: string;
                                 commune: string | null;
                                 neighbourhood: string | null;
@@ -5945,6 +5950,7 @@ export interface operations {
                             addresses: {
                                 id: string;
                                 label: string | null;
+                                /** @description Never empty in the database; the cast reads it nullable (G-71). */
                                 address: string;
                                 commune: string | null;
                                 neighbourhood: string | null;
@@ -6033,6 +6039,7 @@ export interface operations {
                             addresses: {
                                 id: string;
                                 label: string | null;
+                                /** @description Never empty in the database; the cast reads it nullable (G-71). */
                                 address: string;
                                 commune: string | null;
                                 neighbourhood: string | null;
@@ -10168,6 +10175,11 @@ export interface operations {
                                 reviewed_at: string | null;
                                 /** @description When it runs out (audit G-121). */
                                 expires_on: string | null;
+                                /**
+                                 * @description The file is deleted a set time after the decision (G-71);
+                                 *     the record of it stays.
+                                 */
+                                file_removed_at: string | null;
                                 /** @description A reference for the reviewer to open, not the file itself. */
                                 reference: string;
                             }[];
@@ -10467,6 +10479,11 @@ export interface operations {
                                 reviewed_at: string | null;
                                 /** @description When it runs out (audit G-121). */
                                 expires_on: string | null;
+                                /**
+                                 * @description The file is deleted a set time after the decision (G-71);
+                                 *     the record of it stays.
+                                 */
+                                file_removed_at: string | null;
                                 /** @description A reference for the reviewer to open, not the file itself. */
                                 reference: string;
                             }[];
@@ -11739,6 +11756,8 @@ export interface operations {
                             expires_on: string | null;
                             uploaded_at: string | null;
                             reviewed_at: string | null;
+                            /** @description Deleted a set time after the decision (G-71). */
+                            file_removed_at: string | null;
                         }[];
                         meta: unknown[];
                     } | {
@@ -11805,6 +11824,8 @@ export interface operations {
                             expires_on: string | null;
                             uploaded_at: string | null;
                             reviewed_at: string | null;
+                            /** @description Deleted a set time after the decision (G-71). */
+                            file_removed_at: string | null;
                         };
                         meta: unknown[];
                     } | {

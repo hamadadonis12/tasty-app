@@ -65,7 +65,7 @@ final class DemoWalkthroughTest extends TestCase
 
     private function as(string $identifier): self
     {
-        $user = User::where('email', $identifier)->orWhere('phone', $identifier)->sole();
+        $user = User::where('email', $identifier)->orWhere(fn ($q) => $q->wherePhone($identifier))->sole();
         $this->forgetAuthenticatedUser();
         $this->actingAs($user);
 

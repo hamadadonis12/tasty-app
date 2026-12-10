@@ -233,6 +233,34 @@ final class FailedDeliveries
         });
     }
 
+    /**
+     * Photos of failed deliveries are deleted after the same period as
+     * proof-of-delivery photos (G-45; config/retention.php), counted from
+     * the report. One still open, or on an order with an open dispute, is
+     * kept. The report itself stays; only the photo goes.
+     *
+     * @param  list<int>  $keepOrderIds  orders with an open dispute
+     */
+    public function pruneEvidence(array $keepOrderIds = []): int
+    {
+        $days = max(1, (int) config('retention.delivery_proof_photos_days', 90));
+        $removed = 0;
+
+        DeliveryFailure::query()
+            ->whereNotNull('evidence_path')
+            ->where('status', '!=', 'open')
+            ->where('reported_at', '<', now()->subDays($days))
+            ->when($keepOrderIds !== [], fn ($q) => $q->whereNotIn('order_id', $keepOrderIds))
+            ->lazyById(500)
+            ->each(function (DeliveryFailure $failure) use (&$removed): void {
+                Storage::disk('documents')->delete((string) $failure->evidence_path);
+                $failure->forceFill(['evidence_path' => null])->save();
+                $removed++;
+            });
+
+        return $removed;
+    }
+
     public function evidence(DeliveryFailure $failure, User $viewer): Response
     {
         if ($failure->evidence_path === null) {

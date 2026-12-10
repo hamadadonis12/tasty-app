@@ -60,7 +60,7 @@ final class LoginController extends Controller
             // Case-insensitive: addresses are stored lowercase, and somebody
             // typing "Didier@" at sign-in is still Didier.
             ->where('email', $identifier)
-            ->when($phone !== null, fn ($q) => $q->orWhere('phone', $phone))
+            ->when($phone !== null, fn ($q) => $q->orWhere(fn ($n) => $n->wherePhone($phone)))
             ->first();
 
         /*
@@ -91,6 +91,15 @@ final class LoginController extends Controller
             }
 
             return ApiResponse::error(ErrorCode::Unauthenticated, [], __('Those details do not match our records.'));
+        }
+
+        /*
+         * A hash made with an older algorithm or cost (bcrypt before the move
+         * to Argon2id) is replaced now, while the password is at hand. The
+         * "hashed" cast hashes the plain value with the current settings.
+         */
+        if (Hash::needsRehash((string) $user->getAuthPassword())) {
+            $user->forceFill(['password' => $credentials['password']])->save();
         }
 
         if ($user->isSuspended()) {

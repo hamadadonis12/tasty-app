@@ -72,7 +72,7 @@ final class DeviceRecordTest extends TestCase
         $this->assertSame('Android 14', $device->getAttribute('os_version'));
         $this->assertSame('1.2.0+12', $device->getAttribute('app_version'));
         $this->assertTrue($device->getAttribute('registered_at_signup'));
-        $this->assertSame(User::where('phone', '+243850000011')->value('id'), $device->getAttribute('user_id'));
+        $this->assertSame(User::wherePhone('+243850000011')->value('id'), $device->getAttribute('user_id'));
     }
 
     #[Test]

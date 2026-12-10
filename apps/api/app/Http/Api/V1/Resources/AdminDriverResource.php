@@ -124,6 +124,9 @@ final class AdminDriverResource
                 'reviewed_at' => $d->reviewed_at?->toIso8601String(),
                 // When it runs out (audit G-121).
                 'expires_on' => $d->getAttribute('expires_on')?->format('Y-m-d'),
+                // The file is deleted a set time after the decision (G-71);
+                // the record of it stays.
+                'file_removed_at' => $d->getAttribute('file_removed_at')?->toIso8601String(),
                 // A reference for the reviewer to open, not the file itself.
                 'reference' => $d->public_id,
             ])->values()->all();

@@ -28,7 +28,7 @@ test('notifications in, one result per phone out, bad messages set aside', { ski
     healthPort: 0,
     fcmCredentialsPath: '',
     hms: { appId: '', clientId: '', clientSecret: '' },
-    sentry: { dsn: '', release: 'test', environment: 'test' },
+    sentry: { dsn: '', release: 'test', environment: 'test', tracesSampleRate: 0 },
   };
 
   const sent: string[] = [];
@@ -90,7 +90,9 @@ test('notifications in, one result per phone out, bad messages set aside', { ski
     // The API's request id comes back on every result (audit G-73).
     for (const m of raw) {
       assert.equal(m.headers['x-request-id'], 'req-from-api-1');
-      assert.equal(m.headers.traceparent, '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01');
+      // The same trace; this service's own step as the parent (G-73).
+      assert.match(m.headers.traceparent ?? '', /^00-0af7651916cd43dd8448eb211c80319c-[0-9a-f]{16}-01$/);
+      assert.notEqual(m.headers.traceparent, '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01');
     }
     const results = raw.map((m) => JSON.parse(m.value));
     results.sort((a, b) => a.device_id - b.device_id);

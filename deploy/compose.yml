@@ -33,6 +33,10 @@ x-api-env: &api-env
   APP_KEY: ${APP_KEY:?Set APP_KEY}
   # Old keys still readable during an APP_KEY rotation (docs/ops/secrets.md).
   APP_PREVIOUS_KEYS: ${APP_PREVIOUS_KEYS:-}
+  # The key of the phone number fingerprints (G-71, docs/security/encryption.md).
+  # Created by deploy/release.sh; never the same as APP_KEY.
+  BLIND_INDEX_KEY: ${BLIND_INDEX_KEY:?Set BLIND_INDEX_KEY (deploy/release.sh creates one)}
+  BLIND_INDEX_PREVIOUS_KEY: ${BLIND_INDEX_PREVIOUS_KEY:-}
   APP_URL: https://${API_HOST}
   # Admin API and metrics 404 unless asked for by an internal name ("web"), a
   # second guard behind Caddy's (tracker NF-163). On by default, from
@@ -49,6 +53,11 @@ x-api-env: &api-env
   DB_USERNAME: tastylife_app
   DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD (deploy/release.sh creates one)}
   DB_TIMEZONE: UTC
+  # Encrypted connections to PostgreSQL (G-71). "require" encrypts; with a
+  # CA-signed server certificate, verify-full and DB_SSLROOTCERT also prove
+  # it is our database (docs/security/encryption.md).
+  DB_SSLMODE: ${DB_SSLMODE:-require}
+  DB_SSLROOTCERT: ${DB_SSLROOTCERT:-}
   # Reports, dashboards and admin lists read a replica when this is set
   # (audit G-81); see the commented postgres-replica service below.
   DB_READ_HOST: ${DB_READ_HOST:-}
@@ -60,6 +69,8 @@ x-api-env: &api-env
   QUEUE_CONNECTION: redis
   SESSION_DRIVER: redis
   SESSION_SECURE_COOKIE: "true"
+  # Session contents encrypted in Redis too (G-71).
+  SESSION_ENCRYPT: "true"
   FILESYSTEM_DISK: public
   MENU_IMAGE_DISK: public
   H3_LIBRARY_PATH: /usr/local/lib/libh3.so
@@ -99,6 +110,10 @@ x-api-env: &api-env
   # its value is set in deploy/.env; nothing here needs changing.
   SENTRY_LARAVEL_DSN: ${SENTRY_LARAVEL_DSN:-}
   SENTRY_ENVIRONMENT: ${APP_ENV:-production}
+  # Performance tracing (tracker G-73): the share of requests recorded, in
+  # the same trace as the portals and the push service. Nothing is sent
+  # without a DSN; 0 turns tracing off.
+  SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0.1}
   SMS_DRIVER: ${SMS_DRIVER:-log}
   AFRICASTALKING_USERNAME: ${AFRICASTALKING_USERNAME:-}
   AFRICASTALKING_API_KEY: ${AFRICASTALKING_API_KEY:-}
@@ -148,11 +163,27 @@ x-api: &api
 services:
   postgres:
     logging: *logging
-    image: postgres:17-bookworm
+    # The official image with WAL-G and a server certificate
+    # (deploy/postgres.Dockerfile; trackers G-68, G-71).
+    build:
+      context: .
+      dockerfile: postgres.Dockerfile
+    image: ${IMAGE_PREFIX:-}tastylife-postgres:${IMAGE_TAG:-prod}
     environment:
       POSTGRES_DB: tastylife
       POSTGRES_USER: tastylife
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      # Point-in-time recovery (G-68): off until PITR_ENABLED=true and the
+      # bucket and public key are set (postgres/tl-walg.sh).
+      TL_ENVIRONMENT: ${APP_ENV:-production}
+      PITR_ENABLED: ${PITR_ENABLED:-false}
+      PITR_PGP_PUBLIC_KEY: ${PITR_PGP_PUBLIC_KEY:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
     # Slow queries are logged and every query's totals are kept in
     # pg_stat_statements (audit NF-083; the migrate step creates the
     # extension). Find the worst with:
@@ -178,8 +209,30 @@ services:
       - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-1536MB}
       - -c
       - work_mem=${PG_WORK_MEM:-8MB}
+      # Encrypted connections (G-71); the certificate is made on first start.
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/var/lib/postgresql/tls/server.crt
+      - -c
+      - ssl_key_file=/var/lib/postgresql/tls/server.key
+      - -c
+      - ssl_min_protocol_version=TLSv1.2
+      # Every change copied off the server (G-68). Always on; the command
+      # does nothing until point-in-time recovery is switched on
+      # (PITR_ENABLED, taken up by the next release). A quiet database
+      # still sends its changes every 5 minutes: at most that much is lost.
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=tl-wal-archive %p
+      - -c
+      - archive_timeout=${PG_ARCHIVE_TIMEOUT:-300}
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      - postgres-tls:/var/lib/postgresql/tls
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U tastylife -d tastylife"]
       interval: 5s
@@ -200,7 +253,7 @@ services:
     # ops:monitor warns at 80% (MONITORING_ALERT_REDIS_MEMORY_RATIO) long
     # before. Cache entries all expire on their own, so normal use stays well
     # below the cap.
-    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}",
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD}",
               "--maxmemory", "${REDIS_MAXMEMORY:-512mb}", "--maxmemory-policy", "noeviction"]
     volumes:
       - redis-data:/data
@@ -210,7 +263,7 @@ services:
       timeout: 5s
       retries: 20
     environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
     restart: unless-stopped
 
   # Runs once per deploy: schema, then the roles and permissions.
@@ -380,6 +433,7 @@ services:
       # Error reports (audit G-23); off while empty.
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENVIRONMENT: production
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0.1}
       APP_VERSION: ${IMAGE_TAG:-unknown}
     volumes:
       - ./secrets:/run/secrets/tastylife:ro
@@ -556,6 +610,7 @@ services:
 
 volumes:
   postgres-data:
+  postgres-tls:
   # postgres-replica-data:
   redis-data:
   api-storage:
