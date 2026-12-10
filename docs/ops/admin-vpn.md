@@ -100,9 +100,11 @@ at it.
 4. Check it runs: `deploy/tl ps vpn` shows it healthy; `deploy/tl logs vpn`
    says "listening on UDP 51820".
 
-5. Set `ADMIN_ALLOWED_IPS` to the office address(es), if any. Do not leave it
-   at `0.0.0.0/0`: that lets everyone in and makes the rest of this page do
-   nothing.
+5. Set `ADMIN_ALLOWED_IPS` to the office address(es). No office? Set it to
+   the VPN's range (`ADMIN_ALLOWED_IPS=10.8.0.0/24`): then only the VPN and
+   the addresses added in the console get in. Do not leave it at
+   `0.0.0.0/0 ::/0`: that lets everyone in and makes the rest of this page
+   do nothing (the console's Network access page says so).
 
 What the VPN lets a connected device reach: the admin console (and the other
 TastyLife sites on the same server, which are public anyway) - nothing else.
