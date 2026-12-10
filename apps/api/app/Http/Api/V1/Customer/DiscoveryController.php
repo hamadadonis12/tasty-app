@@ -9,6 +9,7 @@ use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\ServiceabilityService;
 use App\Application\Menus\MenuImages;
 use App\Application\Menus\MenuSchedule;
+use App\Application\Restaurants\BranchState;
 use App\Domain\Menus\Availability;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -174,6 +175,10 @@ final class DiscoveryController extends Controller
                 'address' => $row['branch']->address,
                 'is_open' => $row['is_open'],
                 'next_opening_at' => $row['next_opening_at'],
+                // One state for the labels on cards, the restaurant page and
+                // dish pages: open, busy, paused, closed, closed_today or
+                // unavailable, with when it reopens and the extra wait.
+                'state' => $row['state'],
                 // Coverage, opening hours and restaurant status, already
                 // combined - the app renders this rather than deciding it.
                 'orderable' => $row['orderable'],
@@ -209,11 +214,25 @@ final class DiscoveryController extends Controller
 
         // Coverage above is per customer and never cached; the menu below is
         // per branch and is.
-        return ApiResponse::data($this->cache->remember(
+        $payload = $this->cache->remember(
             "menu:{$model->id}",
             CatalogueCache::MENU_SECONDS,
             fn (): array => $this->menuPayload($model),
-        ));
+        );
+
+        // The branch's state is worked out on every request, outside the
+        // cache: opening time and the end of a pause change it with no
+        // write to bump the cache (customer app audit P0 item 1).
+        $this->addBranchState($payload, $model);
+
+        return ApiResponse::data($payload);
+    }
+
+    private function addBranchState(mixed &$payload, Branch $model): void
+    {
+        if (is_array($payload) && is_array($payload['branch'] ?? null)) {
+            $payload['branch']['state'] = app(BranchState::class)->describe($model);
+        }
     }
 
     private function menuPayload(Branch $model): array
@@ -289,6 +308,13 @@ final class DiscoveryController extends Controller
                                 && app(MenuSchedule::class)->isServedNow($item, $model),
                             'availability' => ($setting->availability ?? Availability::Available)->value,
                             'out_of_stock_until' => $setting?->out_of_stock_until?->toIso8601String(),
+                            // In stock but not served at this hour: when it
+                            // next is, so the app says "Available from 07:00"
+                            // rather than "Sold out" (customer app audit P0
+                            // item 3). Null when it is served now, or sold out.
+                            'available_from' => ($setting === null || $setting->isOrderable())
+                                ? app(MenuSchedule::class)->nextServedAt($item, $model)?->toIso8601String()
+                                : null,
                             'modifier_groups' => $item->modifierGroups->map(fn ($g): array => [
                                 'id' => $g->public_id,
                                 'name' => $g->name,
