@@ -473,6 +473,9 @@ services:
     image: ${IMAGE_PREFIX:-}tastylife-restaurant-portal:${IMAGE_TAG:-prod}
     environment:
       TASTYLIFE_API_URL: http://web:8080/api/v1
+      # The live-update server as the browser reaches it, through Caddy's
+      # /app route on the API's address (G-20).
+      TASTYLIFE_SOCKET_URL: wss://${API_HOST:?Set API_HOST}
       # "staging" shows a STAGING band on every page (audit G-62).
       TASTYLIFE_ENVIRONMENT: ${APP_ENV:-production}
     restart: unless-stopped
@@ -498,6 +501,9 @@ services:
     image: ${IMAGE_PREFIX:-}tastylife-admin:${IMAGE_TAG:-prod}
     environment:
       TASTYLIFE_API_URL: http://web:8080/api/v1
+      # The live-update server as the browser reaches it, through Caddy's
+      # /app route on the API's address (G-20).
+      TASTYLIFE_SOCKET_URL: wss://${API_HOST:?Set API_HOST}
       # "staging" shows a STAGING band on every page (audit G-62).
       TASTYLIFE_ENVIRONMENT: ${APP_ENV:-production}
     restart: unless-stopped

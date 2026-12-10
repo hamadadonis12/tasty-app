@@ -71,6 +71,7 @@
   "live.label": "Live",
   "live.updated": "Live · {time}",
   "live.hint": "This page updates itself every 10 seconds.",
+  "live.hintConnected": "Updates the moment something changes, and checks every minute as well.",
   "live.revenueTrend": "Revenue, last 14 days",
   "live.ordersCount": "{count} order|{count} orders",
   "live.today": "Today",

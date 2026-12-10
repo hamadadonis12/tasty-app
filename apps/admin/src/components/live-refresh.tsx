@@ -1,21 +1,29 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { coalesce, concernsOperations, refreshDelay } from "@/lib/live";
 import { useT } from "./i18n-provider";
-
-const REFRESH_MS = 10_000;
+import { useLiveUpdates } from "./use-live-updates";
 
 /** Pages that watch things move. Pages with forms are left alone. */
 const LIVE_PAGES = new Set(["/", "/deliveries", "/drivers"]);
 
 /**
+ * How soon after a live update the page reloads: a busy minute of changes
+ * is a reload every couple of seconds at most, not one per change.
+ */
+const LIVE_RELOAD_MS = 2_000;
+
+/**
  * Keeps the operations views current without anyone pressing reload.
  *
- * Every few seconds the page's server data is fetched again (router.refresh
- * keeps scroll position and anything typed). Only while the tab is in front,
- * so a console left open in the background costs the API nothing.
+ * The page's server data is fetched again (router.refresh keeps scroll
+ * position and anything typed) as soon as the live-update server says an
+ * order or a delivery moved (tracker G-20), and on a timer as well: every
+ * 10 s without the live connection, every 60 s with it. Only while the tab is
+ * in front, so a console left open in the background costs the API nothing.
  */
 export function LiveRefresh() {
   const t = useT();
@@ -23,7 +31,27 @@ export function LiveRefresh() {
   const pathname = usePathname();
   const live = LIVE_PAGES.has(pathname);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
-  const timer = useRef<number | null>(null);
+
+  const reloadRef = useRef<(() => void) | null>(null);
+  const soon = useRef<ReturnType<typeof coalesce> | null>(null);
+  const onLive = useCallback((type: string) => {
+    if (concernsOperations(type)) soon.current?.trigger();
+  }, []);
+  const connected = useLiveUpdates(onLive);
+  const connectedRef = useRef(connected);
+
+  useEffect(() => {
+    connectedRef.current = connected;
+  }, [connected]);
+
+  useEffect(() => {
+    const pending = coalesce(() => reloadRef.current?.(), LIVE_RELOAD_MS);
+    soon.current = pending;
+    return () => {
+      pending.cancel();
+      soon.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     if (!live) return;
@@ -33,15 +61,25 @@ export function LiveRefresh() {
       router.refresh();
       setUpdatedAt(new Date());
     };
+    reloadRef.current = tick;
 
-    timer.current = window.setInterval(tick, REFRESH_MS);
+    let timer: number | undefined;
+    const schedule = () => {
+      timer = window.setTimeout(() => {
+        tick();
+        schedule();
+      }, refreshDelay(connectedRef.current));
+    };
+    schedule();
+
     const onVisible = () => {
       if (document.visibilityState === "visible") tick();
     };
     document.addEventListener("visibilitychange", onVisible);
 
     return () => {
-      if (timer.current !== null) window.clearInterval(timer.current);
+      reloadRef.current = null;
+      window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [live, router]);
@@ -51,7 +89,7 @@ export function LiveRefresh() {
   return (
     <span
       className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800"
-      title={t("live.hint")}
+      title={t(connected ? "live.hintConnected" : "live.hint")}
     >
       <span className="relative flex h-2 w-2">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60 motion-reduce:animate-none" />
