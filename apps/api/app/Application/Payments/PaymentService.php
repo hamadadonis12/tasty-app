@@ -595,6 +595,10 @@ final class PaymentService
     public function refundedByHand(Payment $payment, User $admin, string $reference, ?string $note): Payment
     {
         return DB::transaction(function () use ($payment, $admin, $reference, $note): Payment {
+            // The order first, then the payment (docs/architecture/
+            // locking.md), like every other payment move: the other way
+            // round deadlocked with a provider callback or a cancellation.
+            Order::query()->whereKey($payment->order_id)->lockForUpdate()->first(['id']);
             $locked = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
 
             if (! $locked->isRefundable()

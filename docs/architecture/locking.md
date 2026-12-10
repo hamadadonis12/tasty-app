@@ -36,6 +36,7 @@ first lock) and gets `40P01 deadlock detected`.
 | Payment started (`PaymentService::start`) | order → payment |
 | Provider callback (`PaymentService::applyCallback`); a success releases a held order (RM-21) | order → payment |
 | Order cancelled with a payment (`PaymentService::orderCancelled`) | (deliveries →) order → payment; the refund is asked of the provider after commit |
+| Refund marked as paid back by hand (`PaymentService::refundedByHand`, NF-151) | order → payment (it took the payment first, which could deadlock with a provider callback or a cancellation) |
 | Any payment status move (`PaymentService::move`, e.g. pending → processing after the provider answered, expiry, refund) | order → payment (review F8) |
 | Writing a domain event about an order, its delivery or its payment (`DomainEvents`) | the order row, after whatever the caller already holds (delivery or order); keeps one order's events in commit order for the outbox relay (review F8) |
 

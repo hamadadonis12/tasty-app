@@ -20,7 +20,9 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
@@ -485,6 +487,28 @@ final class PaymentTest extends TestCase
         // Nobody without the finance permission may do it.
         $this->actingAs(User::factory()->create())->postJson("/api/v1/admin/payments/{$payment->public_id}/refunded-by-hand", ['reference' => 'X'], ['Idempotency-Key' => 'h-4'])
             ->assertForbidden();
+    }
+
+    #[Test]
+    public function nf151_marking_a_refund_by_hand_locks_the_order_before_the_payment(): void
+    {
+        $this->pay()->assertCreated();
+        $this->providerSays(Payment::sole())->assertOk();
+        $payment = Payment::sole();
+        $payment->forceFill(['refund_required_at' => now(), 'refund_failure_reason' => 'provider_error'])->save();
+
+        $locks = [];
+        DB::listen(function (QueryExecuted $q) use (&$locks): void {
+            if (preg_match('/^select .* from "(orders|payments)".* for update/s', strtolower($q->sql), $m) === 1) {
+                $locks[] = $m[1];
+            }
+        });
+
+        app(PaymentService::class)->refundedByHand($payment, User::factory()->admin()->create(), 'X-1', null);
+
+        // docs/architecture/locking.md: order, then payment, on every path.
+        $this->assertSame('orders', $locks[0] ?? null);
+        $this->assertSame('payments', $locks[1] ?? null);
     }
 
     #[Test]
