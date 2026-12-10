@@ -490,6 +490,44 @@ final class PaymentTest extends TestCase
     }
 
     #[Test]
+    public function nf151_a_refund_the_provider_refused_can_be_marked_paid_by_hand(): void
+    {
+        $this->pay()->assertCreated();
+        $this->providerSays(Payment::sole())->assertOk();
+        $payment = Payment::sole();
+        $payment->forceFill(['refund_required_at' => now()])->save();
+
+        // The real refund, through a provider that says no.
+        $this->mock(PaymentGateway::class, function ($mock): void {
+            $mock->shouldReceive('refund')->once()->andReturn(['status' => 'refused', 'reference' => 'R-1', 'failure_reason' => 'insufficient_float']);
+            $mock->shouldReceive('name')->andReturn('simulated');
+        });
+        app(PaymentService::class)->refund($payment);
+
+        $payment = $payment->fresh();
+        $this->assertNotNull($payment->refund_requested_at);
+        $this->assertSame('insufficient_float', $payment->refund_failure_reason);
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->getJson('/api/v1/admin/payments?filter=refund_failed')->assertOk()->assertJsonCount(1, 'data');
+
+        $url = "/api/v1/admin/payments/{$payment->public_id}/refunded-by-hand";
+        $this->actingAs($admin)->postJson($url, ['reference' => 'DASH-9'], ['Idempotency-Key' => 'h-5'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'refunded')
+            ->assertJsonPath('data.refund_reference', 'manual:DASH-9');
+
+        $payment = $payment->fresh();
+        $this->assertNotNull($payment->refunded_at);
+        $this->assertNull($payment->refund_failure_reason);
+        $this->actingAs($admin)->getJson('/api/v1/admin/payments?filter=refund_failed')->assertOk()->assertJsonCount(0, 'data');
+
+        // Once only.
+        $this->actingAs($admin)->postJson($url, ['reference' => 'again'], ['Idempotency-Key' => 'h-6'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'REFUND_NOT_SETTLEABLE');
+    }
+
+    #[Test]
     public function nf151_marking_a_refund_by_hand_locks_the_order_before_the_payment(): void
     {
         $this->pay()->assertCreated();
