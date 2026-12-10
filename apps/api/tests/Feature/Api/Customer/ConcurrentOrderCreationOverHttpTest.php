@@ -23,6 +23,7 @@ use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\FreePort;
 use Tests\TestCase;
 
 /**
@@ -53,7 +54,8 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
         $this->restoreAuditTruncationGuard();
     }
 
-    private const PORT = 8131;
+    /** Picked when the server starts: a fixed one could be taken (G-165). */
+    private int $port = 0;
 
     private const HOME = [-4.3167, 15.3000];
 
@@ -129,7 +131,7 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
 
     private function baseUrl(): string
     {
-        return 'http://127.0.0.1:'.self::PORT;
+        return 'http://127.0.0.1:'.$this->port;
     }
 
     /**
@@ -165,10 +167,12 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
         // ffi.enable=preload blocks FFI under every web SAPI, so without -d the
         // server answers 503 to anything touching H3 while the identical code
         // passes from the command line.
+        $this->port = FreePort::pick();
+
         $this->server = proc_open(
             [
                 'php', '-d', 'ffi.enable=1',
-                '-S', '127.0.0.1:'.self::PORT,
+                '-S', '127.0.0.1:'.$this->port,
                 '-t', base_path('public'),
                 base_path('public/index.php'),
             ],
@@ -179,7 +183,9 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
         );
 
         if (! is_resource($this->server)) {
-            $this->markTestSkipped('Could not start a local server for the concurrency test.');
+            // Failed, not skipped (G-165): a skipped race test looks green
+            // while proving nothing.
+            $this->fail('Could not start a local PHP server for the concurrency test (php -S on 127.0.0.1).');
         }
 
         for ($i = 0; $i < 100; $i++) {
@@ -192,8 +198,13 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
             usleep(100_000);
         }
 
+        $errors = '';
+        if (is_resource($this->pipes[2] ?? null)) {
+            stream_set_blocking($this->pipes[2], false);
+            $errors = (string) stream_get_contents($this->pipes[2], 4000);
+        }
         $this->stopServer();
-        $this->markTestSkipped('The local server did not become ready in time.');
+        $this->fail("The local PHP server on port {$this->port} did not answer /up within 10 seconds. Its error output:\n{$errors}");
     }
 
     /**
@@ -245,7 +256,7 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
         $this->pipes = [];
 
         if (is_resource($this->server)) {
-            @exec('pkill -f "127.0.0.1:'.self::PORT.'"');
+            @exec('pkill -f "127.0.0.1:'.$this->port.'"');
             proc_terminate($this->server);
             proc_close($this->server);
             $this->server = null;
@@ -421,9 +432,9 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
     {
         // 'bonus' is not cleared between attempts, so each race starts with
         // the same balance to spend.
-        LoyaltyEntry::create([
-            'customer_id' => $this->customer->id, 'reason' => 'bonus',
-            'points' => 1000, 'occurred_at' => now(),
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $this->customer->id,
+            'points' => 1000,
         ]);
 
         $this->startServer();
@@ -520,9 +531,9 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
     #[Test]
     public function the_same_key_with_two_different_carts_at_once_is_a_conflict_not_a_swap(): void
     {
-        LoyaltyEntry::create([
-            'customer_id' => $this->customer->id, 'reason' => 'bonus',
-            'points' => 1000, 'occurred_at' => now(),
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $this->customer->id,
+            'points' => 1000,
         ]);
 
         $stock = BranchMenuItem::create([
