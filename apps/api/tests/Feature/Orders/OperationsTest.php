@@ -421,6 +421,16 @@ final class OperationsTest extends TestCase
         $this->assertSame(OrderStatus::Cancelled, $order->fresh()?->status);
         $this->assertSame(CancellationReason::DeliveryFailed->value, $order->fresh()?->cancellation_code);
 
+        // The photo goes after the retention period; the report stays (G-45).
+        $path = (string) $failure->evidence_path;
+        $this->artisan('deliveries:prune-proof-photos')->assertSuccessful();
+        Storage::disk('documents')->assertExists($path);
+        $this->travel(91)->days();
+        $this->artisan('deliveries:prune-proof-photos')->assertSuccessful();
+        Storage::disk('documents')->assertMissing($path);
+        $this->assertNull($failure->fresh()?->evidence_path);
+        $this->travelBack();
+
         // Resolving twice is refused.
         $this->as($this->admin)->withHeader('Idempotency-Key', (string) Str::uuid())
             ->postJson("/api/v1/admin/delivery-failures/{$failure->public_id}/resolve", ['outcome' => 'discarded'])
