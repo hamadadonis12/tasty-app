@@ -398,6 +398,94 @@ final class PartnerWebhooksTest extends TestCase
     }
 
     #[Test]
+    public function a_slow_name_lookup_never_lets_a_second_worker_send_the_same_delivery(): void
+    {
+        // Code review of hagob-code, finding 4: the lease was taken before
+        // the name lookups, which the partner's name servers can make slow.
+        // It ran out, the other worker claimed and sent the wave, and the
+        // first worker sent it again.
+        $this->endpoint(['order.placed']);
+        $this->dns['slow.partner.example'] = ['93.184.216.36'];
+        $app = app(PartnerApps::class)->create(['name' => 'Slow DNS', 'scopes' => ['orders:read'], 'restaurant_ids' => [$this->mine->public_id]], $this->admin);
+        app(PartnerApps::class)->addEndpoint($app, 'https://slow.partner.example/x', ['order.placed'], $this->admin);
+        $this->placed($this->myOrder);
+        app(WebhookFanout::class)->run();
+        $this->assertSame(2, PartnerWebhookDelivery::query()->count());
+
+        $test = $this;
+        $slowOnce = true;
+        $this->app->instance(HostResolver::class, new class($test, $slowOnce) implements HostResolver
+        {
+            public function __construct(private readonly PartnerWebhooksTest $test, private bool &$slowOnce) {}
+
+            public function resolve(string $host): array
+            {
+                if ($host === 'slow.partner.example' && $this->slowOnce) {
+                    // The lookup outlasts every lease in the wave; meanwhile
+                    // the other worker runs.
+                    $this->slowOnce = false;
+                    $this->test->travel(WebhookSender::leaseSeconds() + 5)->seconds();
+                    app(WebhookSender::class)->sendDue();
+                }
+
+                return $this->test->lookup($host);
+            }
+        });
+
+        $sends = [];
+        Http::fake(function (HttpRequest $request) use (&$sends) {
+            $sends[] = $request->header('TastyLife-Delivery-Id')[0];
+
+            return Http::response('', 204);
+        });
+
+        app(WebhookSender::class)->sendDue();
+
+        // Each delivery once: the second worker sent both, the first none.
+        $this->assertCount(2, $sends);
+        $this->assertSame(2, count(array_unique($sends)));
+        $this->assertSame(2, PartnerWebhookDelivery::query()->where('status', PartnerWebhookDelivery::SUCCEEDED)->where('attempts', 1)->count());
+    }
+
+    #[Test]
+    public function an_endpoint_another_worker_is_sending_to_is_left_to_it(): void
+    {
+        // Code review of hagob-code, finding 4: each worker kept only its own
+        // waves apart, so the container and the scheduler's worker could
+        // send to one address at once (docs/api/partner.md promises not).
+        [, $busy] = $this->endpoint(['order.placed']);
+        $this->dns['free.partner.example'] = ['93.184.216.35'];
+        $other = app(PartnerApps::class)->create(['name' => 'Free', 'scopes' => ['orders:read'], 'restaurant_ids' => [$this->mine->public_id]], $this->admin);
+        app(PartnerApps::class)->addEndpoint($other, 'https://free.partner.example/x', ['order.placed'], $this->admin);
+        $this->placed($this->myOrder);
+        app(WebhookFanout::class)->run();
+
+        // The other worker: its own database session, holding the endpoint.
+        config(['database.connections.other_worker' => config('database.connections.'.config('database.default'))]);
+        $otherWorker = DB::connection('other_worker');
+        $otherWorker->selectOne('select pg_advisory_lock(?, ?)', [WebhookSender::ENDPOINT_LOCK_NAMESPACE, $busy->id]);
+
+        try {
+            Http::fake(['*' => Http::response('', 204)]);
+
+            $this->assertSame(['sent' => 1, 'failed' => 0], app(WebhookSender::class)->sendDue());
+            Http::assertSentCount(1);
+            Http::assertNotSent(fn (HttpRequest $request): bool => str_contains($request->url(), 'hooks.partner.example'));
+            $waiting = PartnerWebhookDelivery::query()->where('partner_webhook_endpoint_id', $busy->id)->sole();
+            $this->assertSame(PartnerWebhookDelivery::PENDING, $waiting->status);
+            $this->assertSame(0, $waiting->attempts);
+        } finally {
+            $otherWorker->selectOne('select pg_advisory_unlock(?, ?)', [WebhookSender::ENDPOINT_LOCK_NAMESPACE, $busy->id]);
+        }
+
+        // Once it lets go, this worker sends it, and holds no lock after.
+        $this->assertSame(['sent' => 1, 'failed' => 0], app(WebhookSender::class)->sendDue());
+        $this->assertTrue((bool) $otherWorker->selectOne('select pg_try_advisory_lock(?, ?) as ok', [WebhookSender::ENDPOINT_LOCK_NAMESPACE, $busy->id])->ok);
+        $otherWorker->selectOne('select pg_advisory_unlock(?, ?)', [WebhookSender::ENDPOINT_LOCK_NAMESPACE, $busy->id]);
+        $otherWorker->disconnect();
+    }
+
+    #[Test]
     public function a_failing_partner_does_not_hold_up_the_others(): void
     {
         // Review of PR #48: after a failure an endpoint waits for the next round.

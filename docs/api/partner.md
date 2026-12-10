@@ -237,6 +237,11 @@ next attempt on.
   requests at once, and a delivery is never sent by two workers at once. An
   address that fails is not tried again in the same round, so one slow
   partner does not hold up the others.
+  (How: a worker holds a database lock on each address it is sending to,
+  and another worker skips that address until the next round; a delivery
+  is leased to one worker, and the lease is renewed just before its request
+  goes out, after the slow part - looking up your server's name. Delivery
+  is still at least once, see below: ignore repeats by `TastyLife-Event-Id`.)
 - When TastyLife switches a partner app off, nothing more is sent to it,
   including retries of events already queued.
 - When TastyLife takes a scope or a restaurant away from your app, events
