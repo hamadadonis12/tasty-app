@@ -588,7 +588,15 @@ class CustomerSession extends ChangeNotifier {
   /// that does not deliver to the address they just switched to.
   int _discoveryRequest = 0;
 
-  Future<void> refreshDiscovery() async {
+  /// The place the list on screen was read for.
+  DeliveryPoint? _discoveryPoint;
+
+  ///
+  /// [quiet] is for reading the same place again - back from the background,
+  /// a pull to refresh, before checkout (customer app audit P0 item 2): the
+  /// list stays on screen while it is asked, and a failed read keeps it
+  /// rather than replacing it with an error.
+  Future<void> refreshDiscovery({bool quiet = false}) async {
     final point = _point;
 
     if (point == null) {
@@ -598,10 +606,19 @@ class CustomerSession extends ChangeNotifier {
       return;
     }
 
-    _discoveryStatus = DiscoveryStatus.loading;
-    _restaurants = const [];
-    _discoveryFailure = null;
-    notifyListeners();
+    final shown = _discoveryPoint;
+    final keep = quiet &&
+        _discoveryStatus == DiscoveryStatus.loaded &&
+        shown != null &&
+        shown.lat == point.lat &&
+        shown.lng == point.lng;
+
+    if (!keep) {
+      _discoveryStatus = DiscoveryStatus.loading;
+      _restaurants = const [];
+      _discoveryFailure = null;
+      notifyListeners();
+    }
 
     final asked = ++_discoveryRequest;
     final result = await _discovery.restaurants(lat: point.lat, lng: point.lng);
@@ -609,6 +626,10 @@ class CustomerSession extends ChangeNotifier {
     // Only the newest question's answer counts (audit CA-19): a slow answer
     // for the previous point used to overwrite the list for the new one.
     if (asked != _discoveryRequest) return;
+
+    if (keep && result.valueOrNull == null) return;
+
+    _discoveryPoint = point;
 
     result.fold(
       (list) {

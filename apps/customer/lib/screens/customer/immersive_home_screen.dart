@@ -10,6 +10,8 @@ import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/restaurant.dart';
+import '../../domain/models/branch_status.dart';
+import '../../features/catalogue/branch_state_label.dart';
 import '../../features/catalogue/catalogue_state_view.dart';
 import '../../features/session/customer_services.dart';
 import '../../state/app_state.dart';
@@ -40,7 +42,14 @@ class ImmersiveHomeScreen extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: scheme.surface,
-      body: CustomScrollView(
+      // Pull down to read the restaurants and their state again (customer
+      // app audit P0 item 2).
+      body: RefreshIndicator(
+        key: const Key('home-refresh'),
+        onRefresh: CustomerServices.instance.catalogue.refreshAll,
+        child: CustomScrollView(
+        // Scrollable even when the content is short, so a pull always works.
+        physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           const SliverToBoxAdapter(child: TastyLocationHeader()),
           const SliverToBoxAdapter(
@@ -178,6 +187,7 @@ class ImmersiveHomeScreen extends StatelessWidget {
           // 32 000 FC / month") has no backend.
           const SliverToBoxAdapter(child: SizedBox(height: 32)),
         ],
+        ),
       ),
     );
   }
@@ -842,6 +852,12 @@ class _RestaurantWideCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
+                          // Busy, closed, paused... (customer app audit P0
+                          // item 1). Nothing when it is simply open.
+                          if (restaurant.status.state != BranchState.open) ...[
+                            const SizedBox(height: 4),
+                            BranchStateChip(status: restaurant.status),
+                          ],
                           const SizedBox(height: 4),
                           Row(
                             children: [
@@ -977,6 +993,10 @@ class _RestaurantRow extends StatelessWidget {
                 '${restaurant.cuisine} · ${restaurant.district}',
                 style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
+              if (restaurant.status.state != BranchState.open) ...[
+                const SizedBox(height: 4),
+                BranchStateChip(status: restaurant.status),
+              ],
               const SizedBox(height: 6),
               _stats(scheme, text),
             ],
@@ -1022,6 +1042,10 @@ class _RestaurantRow extends StatelessWidget {
           '${restaurant.cuisine} · ${restaurant.district}',
           style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
         ),
+        if (restaurant.status.state != BranchState.open) ...[
+          const SizedBox(height: 4),
+          BranchStateChip(status: restaurant.status),
+        ],
         const SizedBox(height: 8),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,

@@ -407,11 +407,6 @@ const frenchStrings = <String, String>{
   'Your driver': 'Votre livreur',
   'Map with no locations to show yet':
       'Carte sans lieu à afficher pour l\'instant',
-  'Map unavailable in this build. The status timeline below is live.':
-      'Carte indisponible dans cette version. Le suivi ci-dessous est en direct.',
-  'Map unavailable in this build': 'Carte indisponible dans cette version',
-  'No Google Maps key is configured. Your order status below is live from TastyLife.':
-      'Aucune clé Google Maps n\'est configurée. Le statut de votre commande ci-dessous vient en direct de TastyLife.',
   'Sign in to follow an order': 'Connectez-vous pour suivre une commande',
   'Your orders live with your account, not on this device.':
       'Vos commandes sont liées à votre compte, pas à cet appareil.',
@@ -419,8 +414,6 @@ const frenchStrings = <String, String>{
   'Order {reference} · {status}': 'Commande {reference} · {status}',
   'Arriving around {arrivingAt}': 'Arrivée vers {arrivingAt}',
   'Call your driver': 'Appeler votre livreur',
-  'Calling is unavailable in this build':
-      'L\'appel n\'est pas disponible dans cette version',
   'Your handover code': 'Votre code de remise',
   'Your code appears once a driver has collected your order.':
       'Votre code apparaît quand un livreur a récupéré votre commande.',
@@ -1025,4 +1018,148 @@ const frenchStrings = <String, String>{
   'Arriving around': 'Arrivée vers',
   'No active order': 'Aucune commande en cours',
   'Order': 'Commander',
+  // Customer app audit P0 (restaurant state, checkout problems, mobile
+  // money, unpaid and cancelled orders, map without a key).
+  'Add more items':
+      'Ajouter des articles',
+  'An item is no longer available.':
+      'Un article n’est plus disponible.',
+  'Approve the payment on your phone · {time} left':
+      'Validez le paiement sur votre téléphone · encore {time}',
+  'Available from {time}':
+      'Disponible à partir de {time}',
+  'Available tomorrow from {time}':
+      'Disponible demain à partir de {time}',
+  'Available {day} from {time}':
+      'Disponible le {day} à partir de {time}',
+  'Busy':
+      'Très demandé',
+  'Busy right now: orders take about {minutes} min longer. You can still order.':
+      'Très demandé en ce moment : les commandes prennent environ {minutes} min de plus. Vous pouvez quand même commander.',
+  'Busy right now: orders take longer than usual. You can still order.':
+      'Très demandé en ce moment : les commandes prennent plus de temps que d’habitude. Vous pouvez quand même commander.',
+  'Busy · +{minutes} min':
+      'Très demandé · +{minutes} min',
+  'Cancelled at your request.':
+      'Annulée à votre demande.',
+  'Change address':
+      'Changer d’adresse',
+  'Check again':
+      'Vérifier à nouveau',
+  'Choose another time':
+      'Choisir une autre heure',
+  'Closed for today.':
+      'Fermé pour aujourd’hui.',
+  'Closed for today. Opens tomorrow at {time}.':
+      'Fermé pour aujourd’hui. Ouvre demain à {time}.',
+  'Closed for today. Opens {day} at {time}.':
+      'Fermé pour aujourd’hui. Ouvre le {day} à {time}.',
+  'Closed now · opens at {time}':
+      'Fermé · ouvre à {time}',
+  'Closed now.':
+      'Fermé pour le moment.',
+  'Closed now. Opens at {time}.':
+      'Fermé pour le moment. Ouvre à {time}.',
+  'Closed today':
+      'Fermé aujourd’hui',
+  'Closed today · opens tomorrow at {time}':
+      'Fermé aujourd’hui · ouvre demain à {time}',
+  'Closed today · opens {day} at {time}':
+      'Fermé aujourd’hui · ouvre le {day} à {time}',
+  'Find something else to eat':
+      'Trouver autre chose à manger',
+  'Fix the problems above to order':
+      'Réglez les problèmes ci-dessus pour commander',
+  'Fix these {count} things before you pay':
+      'Réglez ces {count} points avant de payer',
+  'Fix this before you pay':
+      'Réglez ceci avant de payer',
+  'Keep {count}':
+      'En garder {count}',
+  'No approval from your phone yet. Approve the request on your phone and tap Check again, or pay another way, or cancel the order.':
+      'Pas encore de validation sur votre téléphone. Validez la demande sur votre téléphone puis touchez Vérifier à nouveau, ou payez autrement, ou annulez la commande.',
+  'No driver was available to deliver your order.':
+      'Aucun livreur n’était disponible pour livrer votre commande.',
+  'Not delivering to your address':
+      'Ne livre pas à votre adresse',
+  'Not taking orders':
+      'Ne prend pas de commandes',
+  'Not taking orders right now.':
+      'Ne prend pas de commandes pour le moment.',
+  'Not taking orders right now. Back at {time}.':
+      'Ne prend pas de commandes pour le moment. De retour à {time}.',
+  'Nothing was charged.':
+      'Rien n’a été débité.',
+  'Nothing was charged: a cash order is paid only when it arrives.':
+      'Rien n’a été débité : une commande en espèces se paie seulement à la livraison.',
+  'Order for later':
+      'Commander pour plus tard',
+  'Paused':
+      'En pause',
+  'Paused · back at {time}':
+      'En pause · de retour à {time}',
+  'Pay another way':
+      'Payer autrement',
+  'Pay now':
+      'Payer maintenant',
+  'Pick up instead':
+      'Retirer sur place',
+  'Prices have changed.':
+      'Les prix ont changé.',
+  'Remove from basket':
+      'Retirer du panier',
+  'See other restaurants':
+      'Voir d’autres restaurants',
+  'Sorry, this order was cancelled':
+      'Désolé, cette commande a été annulée',
+  'Stop waiting':
+      'Arrêter d’attendre',
+  'TastyLife cancelled this order.':
+      'TastyLife a annulé cette commande.',
+  'That order was cancelled and nothing was charged. Choose another way to pay.':
+      'Cette commande a été annulée et rien n’a été débité. Choisissez un autre moyen de paiement.',
+  'The map is not available right now':
+      'La carte n’est pas disponible pour le moment',
+  'The payment did not arrive in time, so the order was not sent to the restaurant.':
+      'Le paiement n’est pas arrivé à temps, la commande n’a donc pas été envoyée au restaurant.',
+  'The payment did not go through. Try again, pay another way, or cancel the order.':
+      'Le paiement n’a pas abouti. Réessayez, payez autrement ou annulez la commande.',
+  'The restaurant could not prepare your order.':
+      'Le restaurant n’a pas pu préparer votre commande.',
+  'The restaurant did not accept your order in time.':
+      'Le restaurant n’a pas accepté votre commande à temps.',
+  'The restaurant gets your order once it is paid.':
+      'Le restaurant reçoit votre commande dès qu’elle est payée.',
+  'The restaurant gets your order once it is paid. Pay before {time}.':
+      'Le restaurant reçoit votre commande dès qu’elle est payée. Payez avant {time}.',
+  'The restaurant had to close.':
+      'Le restaurant a dû fermer.',
+  'The restaurant has not started on it yet. Your payment will be refunded.':
+      'Le restaurant ne l’a pas encore commencée. Votre paiement sera remboursé.',
+  'The restaurant ran out of something in your order.':
+      'Le restaurant n’a plus un des articles de votre commande.',
+  'The restaurant was too busy to prepare your order.':
+      'Le restaurant était trop occupé pour préparer votre commande.',
+  'This order was cancelled.':
+      'Cette commande a été annulée.',
+  'This restaurant does not deliver to your address. Choose another address or another restaurant.':
+      'Ce restaurant ne livre pas à votre adresse. Choisissez une autre adresse ou un autre restaurant.',
+  'This restaurant is closed right now.':
+      'Ce restaurant est fermé pour le moment.',
+  'This restaurant is not taking orders right now.':
+      'Ce restaurant ne prend pas de commandes pour le moment.',
+  'Waiting for payment':
+      'En attente de paiement',
+  'You cancelled this order.':
+      'Vous avez annulé cette commande.',
+  'You stopped waiting. If your phone still shows the request, approve it and tap Check again. Or pay another way, or cancel the order.':
+      'Vous avez arrêté d’attendre. Si votre téléphone affiche encore la demande, validez-la puis touchez Vérifier à nouveau. Ou payez autrement, ou annulez la commande.',
+  'Your driver could not hand this order over, so it was not delivered.':
+      'Votre livreur n’a pas pu vous remettre cette commande, elle n’a donc pas été livrée.',
+  'Your order for later could not be sent to the restaurant at the time you chose.':
+      'Votre commande pour plus tard n’a pas pu être envoyée au restaurant à l’heure choisie.',
+  'Your payment of {amount} will be refunded to your {method} account.':
+      'Votre paiement de {amount} sera remboursé sur votre compte {method}.',
+  'mobile money':
+      'mobile money',
 };

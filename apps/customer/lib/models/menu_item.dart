@@ -77,6 +77,7 @@ class MenuItem {
     this.dietary = const [],
     this.gallery = const [],
     this.servingNote,
+    this.availableFrom,
   });
 
   /// The backend's identifier, for anything that reaches the database.
@@ -106,6 +107,14 @@ class MenuItem {
 
   /// Why not, in the backend's words, when it cannot be sold.
   final String? availabilityNote;
+
+  /// In stock but not served at this hour: when it next is (customer app
+  /// audit P0 item 3). Null when it is served now, or sold out.
+  final DateTime? availableFrom;
+
+  /// Cannot be sold and is not merely outside its serving hours: shown
+  /// greyed with "Sold out", never with an add button.
+  bool get soldOut => !available && availableFrom == null;
   final String? badge;
   final bool featured;
   final List<ModifierGroup> modifiers;
