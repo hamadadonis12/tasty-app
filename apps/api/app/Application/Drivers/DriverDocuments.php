@@ -89,8 +89,8 @@ final class DriverDocuments
                  * NF-039). It was only marked superseded and kept forever:
                  * identity papers nobody would review again.
                  */
-                $oldFiles = (clone $replaced)->pluck('file_path')->all();
-                $replaced->update(['status' => 'superseded']);
+                $oldFiles = (clone $replaced)->pluck('file_path')->filter()->values()->all();
+                $replaced->update(['status' => 'superseded', 'file_path' => null, 'file_removed_at' => now()]);
                 DB::afterCommit(fn () => Storage::disk('documents')->delete($oldFiles));
 
                 $document = DriverDocument::create([
@@ -181,18 +181,94 @@ final class DriverDocuments
         });
     }
 
+    /**
+     * Delete identity document files a set time after the review decision
+     * (tracker G-71; config/retention.php, docs/ops/data-retention.md).
+     *
+     * - rejected or replaced: `driver_documents_rejected_days` after the
+     *   decision (or the replacement);
+     * - approved: kept while the driver works under it; deleted
+     *   `driver_documents_expired_days` after it expired, or
+     *   `driver_documents_ended_days` after the driver was turned down or
+     *   their account was deleted.
+     *
+     * A pending document is never touched: it is waiting for a person. The
+     * row stays, with the path emptied and file_removed_at set; each
+     * removal is written to the audit trail, with the rule that applied.
+     *
+     * @return array<string, int> files removed, by rule
+     */
+    public function prune(): array
+    {
+        $rejectedDays = max(1, (int) config('retention.driver_documents_rejected_days', 30));
+        $expiredDays = max(1, (int) config('retention.driver_documents_expired_days', 90));
+        $endedDays = max(1, (int) config('retention.driver_documents_ended_days', 90));
+
+        $rules = [
+            'decided' => DriverDocument::query()
+                ->whereIn('status', ['rejected', 'superseded'])
+                // The last change is the decision, or the replacement of an
+                // approved document by its renewal.
+                ->where('updated_at', '<', now()->subDays($rejectedDays)),
+            'expired' => DriverDocument::query()
+                ->where('status', 'approved')
+                ->whereNotNull('expires_on')
+                ->where('expires_on', '<', DocumentExpiry::today()->subDays($expiredDays)->toDateString()),
+            'driver_ended' => DriverDocument::query()
+                ->whereIn('status', ['approved', 'pending'])
+                ->whereHas('driver', fn ($d) => $d
+                    ->where(fn ($q) => $q
+                        ->where(fn ($r) => $r->where('kyc_status', KycStatus::Rejected->value)->where('kyc_decided_at', '<', now()->subDays($endedDays)))
+                        ->orWhereHas('user', fn ($u) => $u->where('account_deleted_at', '<', now()->subDays($endedDays))))),
+        ];
+
+        $removed = [];
+
+        foreach ($rules as $rule => $query) {
+            $removed[$rule] = 0;
+
+            $query->whereNull('file_removed_at')
+                // By id: each row leaves the filter as it is handled.
+                ->lazyById(200)
+                ->each(function (DriverDocument $document) use ($rule, &$removed): void {
+                    $path = $document->file_path;
+
+                    DB::transaction(function () use ($document, $rule): void {
+                        $document->forceFill(['file_path' => null, 'file_removed_at' => now()])->save();
+                        $this->audit->record('driver.document_file_removed', $document, reason: 'retention:'.$rule, after: [
+                            'type' => $document->type,
+                            'status' => $document->status,
+                        ]);
+                    });
+
+                    // After the row says it is gone: a file left behind by a
+                    // failed delete is harmless; a row pointing at nothing is
+                    // what the reviewer screen already handles.
+                    if ($path !== null && $path !== '') {
+                        Storage::disk('documents')->delete($path);
+                    }
+
+                    $removed[$rule]++;
+                });
+        }
+
+        return $removed;
+    }
+
     public function open(DriverDocument $document, User $reviewer): Response
     {
         $this->audit->record('driver.document_viewed', $document, $reviewer, after: ['type' => $document->type]);
 
-        $stored = Storage::disk('documents')->get($document->file_path);
+        $path = $document->file_path;
+        $stored = $path === null ? null : Storage::disk('documents')->get($path);
 
-        // A replaced document's file is deleted when the new one arrives.
-        if ($stored === null) {
+        // A replaced document's file is deleted when the new one arrives, and
+        // every file a set time after the decision (G-71).
+        if ($path === null || $stored === null) {
             throw DomainException::of(ErrorCode::NotFound, message: __('This document was replaced and its file removed.'));
         }
-        $encrypted = str_ends_with($document->file_path, '.enc');
-        $extension = pathinfo(preg_replace('/\.enc$/', '', $document->file_path), PATHINFO_EXTENSION);
+        $encrypted = str_ends_with($path, '.enc');
+        $extension = pathinfo((string) preg_replace('/\.enc$/', '', $path), PATHINFO_EXTENSION);
 
         return new Response($encrypted ? Crypt::decryptString($stored) : $stored, 200, [
             'Content-Type' => match ($extension) {

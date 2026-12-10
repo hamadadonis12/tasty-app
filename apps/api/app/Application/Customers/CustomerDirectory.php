@@ -87,7 +87,8 @@ final class CustomerDirectory
             if ($phone !== false) {
                 // A phone number: one exact, indexed lookup (review M3). A
                 // number that is not a valid one finds nobody.
-                $query->where('phone', $phone ?? '');
+                // Through the fingerprint: the number is encrypted (G-71).
+                $query->wherePhone($phone ?? '');
             } elseif (self::containsSearch($connection)) {
                 // Any part of the name or email, served by the trigram
                 // indexes. Typed text is searched for literally: "%" is not

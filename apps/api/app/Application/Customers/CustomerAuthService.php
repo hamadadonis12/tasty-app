@@ -64,7 +64,7 @@ final class CustomerAuthService
 
         $this->otp->verify($phone, OtpPurpose::Login, $code);
 
-        $customer = Customer::where('phone', $phone->e164)->first();
+        $customer = Customer::wherePhone($phone->e164)->first();
 
         if ($customer === null) {
             /*
@@ -109,7 +109,7 @@ final class CustomerAuthService
         $pending = DB::transaction(function () use ($attributes, $phone): PendingRegistration {
             // Any earlier attempt for this number is abandoned, so a half
             // finished signup does not compete with the new one.
-            PendingRegistration::where('phone', $phone->e164)
+            PendingRegistration::wherePhone($phone->e164)
                 ->whereNull('completed_at')
                 ->update(['expires_at' => now()]);
 
@@ -177,7 +177,7 @@ final class CustomerAuthService
             // Re-checked inside the transaction: the address could have been
             // claimed between the code being sent and being verified.
             // Said only now, to whoever holds the phone (audit G-143).
-            if (Customer::where('phone', $phone->e164)->exists()) {
+            if (Customer::wherePhone($phone->e164)->exists()) {
                 throw DomainException::of(ErrorCode::ValidationFailed, [
                     'phone' => [__('This number already has an account. Sign in instead.')],
                     'hint' => 'use_login',
@@ -301,7 +301,7 @@ final class CustomerAuthService
              * Matching on email is never done at all - an email address is
              * not something this flow has verified.
              */
-            $phoneTaken = User::where('phone', $customer->phone)->exists();
+            $phoneTaken = User::wherePhone((string) $customer->phone)->exists();
             /*
              * Never the customer's real email (audit NF-011). Claiming it here
              * blocked that person from ever being invited as owner or staff,

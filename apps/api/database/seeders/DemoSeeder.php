@@ -531,11 +531,14 @@ final class DemoSeeder extends Seeder
 
     private function customer(string $name, string $phone, array $point, string $address): CustomerAddress
     {
-        $customer = Customer::updateOrCreate(['phone' => $phone], ['name' => $name]);
+        $customer = Customer::wherePhone($phone)->first() ?? new Customer(['phone' => $phone]);
+        $customer->fill(['name' => $name])->save();
 
+        // By label: the address itself is encrypted (G-71) and cannot be
+        // matched in the database.
         return CustomerAddress::updateOrCreate(
-            ['customer_id' => $customer->id, 'address' => $address],
-            ['label' => 'Home', 'lat' => $point[0], 'lng' => $point[1], 'instructions' => 'Blue gate, ask for the concierge'],
+            ['customer_id' => $customer->id, 'label' => 'Home'],
+            ['address' => $address, 'lat' => $point[0], 'lng' => $point[1], 'instructions' => 'Blue gate, ask for the concierge'],
         );
     }
 

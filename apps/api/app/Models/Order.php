@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Casts\EncryptedAddressJson;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderPaymentMethod;
 use App\Domain\Orders\OrderStatus;
@@ -39,7 +40,8 @@ class Order extends Model
         return [
             'status' => OrderStatus::class,
             'allowed_vehicle_types' => 'array',
-            'address_snapshot' => 'array',
+            // The street and directions encrypted, the area readable (G-71).
+            'address_snapshot' => EncryptedAddressJson::class,
             'discount_centimes' => 'integer',
             'loyalty_points_redeemed' => 'integer',
             'subtotal_centimes' => 'integer',

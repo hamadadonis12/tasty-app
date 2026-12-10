@@ -156,8 +156,10 @@ final class CustomerLookupTest extends TestCase
         $this->actingAs($this->admin)->getJson('/api/v1/admin/accounts?search=didier')
             ->assertOk()->assertJsonPath('data.0.phone', '••••••••4567');
 
-        // Staff are found by any part of their number and shown in full.
-        $this->actingAs($this->admin)->getJson('/api/v1/admin/accounts?search=1111222')->assertOk()
+        // Staff are shown in full. Their number too is stored encrypted
+        // (G-71), so it is matched whole: part of it finds nobody.
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/accounts?search=1111222')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/accounts?search='.urlencode('+243811112222'))->assertOk()
             ->assertJsonPath('data.0.id', $owner->public_id)
             ->assertJsonPath('data.0.phone', '+243811112222')
             ->assertJsonPath('data.0.email', 'owner@burgerlab.test')
@@ -489,7 +491,8 @@ final class CustomerLookupTest extends TestCase
         $plan = fn (string $q): string => collect(DB::select('explain '.app(CustomerDirectory::class)->query(['q' => $q])->toRawSql()))
             ->map(fn ($row): string => (string) ((array) $row)['QUERY PLAN'])->implode("\n");
 
-        $this->assertStringContainsString('customers_phone_index', $plan('0891234567'));
+        // Through the keyed fingerprint: the number itself is encrypted (G-71).
+        $this->assertStringContainsString('customers_phone_hash_unique', $plan('0891234567'));
         $this->assertTrue(CustomerDirectory::containsSearch(), 'pg_trgm is enabled by the migration.');
         $this->assertMatchesRegularExpression('/customers_(name|email)_trgm_index/', $plan('mbuyi'));
     }

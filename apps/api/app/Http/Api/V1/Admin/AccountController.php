@@ -73,8 +73,9 @@ final class AccountController extends Controller
         /*
          * A customer's phone number is matched whole, as on the customers
          * page (NF-169): part of a number, with the last four digits shown,
-         * would let anyone rebuild it a digit at a time. Staff and drivers
-         * are still found by any part of theirs.
+         * would let anyone rebuild it a digit at a time. Since numbers are
+         * stored encrypted (G-71), staff and drivers are matched whole too:
+         * only the keyed fingerprint of the whole number can be compared.
          */
         $phone = self::phoneIn($term);
 
@@ -84,8 +85,7 @@ final class AccountController extends Controller
             ->with('roles')
             ->where(fn ($q) => $q
                 ->where('email', 'like', $like)
-                ->orWhere(fn ($p) => $p->where('phone', 'like', $like)->whereHas('roles', fn ($r) => $r->whereIn('name', self::STAFF_ROLES)))
-                ->when($phone !== null, fn ($p) => $p->orWhere('phone', $phone))
+                ->when($phone !== null, fn ($p) => $p->orWhere(fn ($n) => $n->wherePhone($phone)))
                 ->orWhereRaw('lower(name) like ?', [$like])
                 ->orWhereExists(fn ($d) => $d->from('drivers')->whereColumn('drivers.user_id', 'users.id')
                     ->whereRaw('lower(contact_email) like ?', [$like])))

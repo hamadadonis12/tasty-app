@@ -34,7 +34,10 @@
              driver; the proximity rule has its own test (audit G-150). -->
         <env name="DISPATCH_STAGE_LOCATION_CHECK" value="false"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <env name="HASH_DRIVER" value="bcrypt"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
+        <!-- A fixed test-only key for the phone fingerprints (G-71). -->
+        <env name="BLIND_INDEX_KEY" value="base64:dGVzdC1vbmx5LWJsaW5kLWluZGV4LWtleS0zMi1ieXRlcyE="/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
 

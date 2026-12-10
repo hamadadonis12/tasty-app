@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Casts\EncryptedText;
 use App\Domain\Providers\H3Index;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -35,7 +36,23 @@ class CustomerAddress extends Model
 
     protected function casts(): array
     {
-        return ['lat' => 'float', 'lng' => 'float', 'is_default' => 'boolean'];
+        return [
+            'lat' => 'float',
+            'lng' => 'float',
+            'is_default' => 'boolean',
+            /*
+             * Where the person lives, encrypted (tracker G-71). The commune,
+             * neighbourhood and map point stay readable: delivery zones,
+             * dispatch and the H3 cell are computed from them in the
+             * database (docs/ops/data-protection.md).
+             */
+            'address' => EncryptedText::class,
+            'building' => EncryptedText::class,
+            'unit' => EncryptedText::class,
+            'floor' => EncryptedText::class,
+            'landmark' => EncryptedText::class,
+            'instructions' => EncryptedText::class,
+        ];
     }
 
     public function customer(): BelongsTo

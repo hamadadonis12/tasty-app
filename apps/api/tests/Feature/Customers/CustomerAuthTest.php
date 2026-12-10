@@ -462,7 +462,7 @@ final class CustomerAuthTest extends TestCase
         $free = $this->withToken($result['token'])->patchJson('/api/v1/customer/me', ['email' => 'nobody@example.test'])->assertOk();
 
         $this->assertSame(array_keys($taken->json('data.customer')), array_keys($free->json('data.customer')));
-        $this->assertSame('someone@example.test', Customer::where('phone', '+243850000077')->value('email'));
+        $this->assertSame('someone@example.test', Customer::wherePhone('+243850000077')->value('email'));
     }
 
     #[Test]

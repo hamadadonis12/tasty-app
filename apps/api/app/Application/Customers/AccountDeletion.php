@@ -89,8 +89,8 @@ final class AccountDeletion
                 'default_address_id' => null,
             ])->save();
 
-            OtpCode::whereIn('phone', $phones)->delete();
-            PendingRegistration::whereIn('phone', $phones)->delete();
+            OtpCode::wherePhone(array_values($phones))->delete();
+            PendingRegistration::wherePhone(array_values($phones))->delete();
             DeviceToken::where('user_id', $user->id)->delete();
             $user->tokens()->delete();
 

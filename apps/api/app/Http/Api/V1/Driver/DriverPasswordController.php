@@ -106,7 +106,7 @@ final class DriverPasswordController extends Controller
 
     private function driverFor(PhoneNumber $phone): ?User
     {
-        $user = User::where('phone', $phone->e164)->first();
+        $user = User::wherePhone($phone->e164)->first();
 
         return $user !== null && Driver::where('user_id', $user->id)->exists() && $user->suspended_at === null ? $user : null;
     }
