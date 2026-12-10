@@ -1,6 +1,8 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../features/catalogue/branch_state_label.dart';
+import '../../features/catalogue/catalogue_assembler.dart';
 import '../../widgets/basket_guard.dart';
 import '../../widgets/dish_details.dart';
 import '../../widgets/tasty_food_image.dart';
@@ -41,9 +43,16 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   /// sold-out items and closed restaurants used to look orderable until
   /// Confirm refused them.
   String? get _blockedReason {
-    if (!_item.available) return tr('Sold out');
+    // Not served at this hour is not sold out (customer app audit P0 item
+    // 3): it says when it is available.
+    if (!_item.available) {
+      final from = _item.availableFrom;
+      return from != null ? CatalogueAssembler.availableFromNote(from) : tr('Sold out');
+    }
+    // One state, worded as everywhere else (P0 item 1). Busy still takes
+    // orders, so it never reads "Closed now".
     final r = widget.restaurant;
-    if (r != null && (!r.isOpen || !r.orderable)) return tr('Closed now');
+    if (r != null && !r.canOrder) return BranchStateText.short(r.status) ?? tr('Closed now');
     // A group's minimum is checked before Add (audit CA-15), not refused
     // later at checkout.
     for (var g = 0; g < _item.modifiers.length; g++) {

@@ -603,6 +603,10 @@ class CheckoutController extends ChangeNotifier {
       (order) {
         _order = order;
         _stage = CheckoutStage.placed;
+        // Kept so an unpaid mobile-money order can be swapped for another
+        // way to pay without building the basket again (customer app audit
+        // P0 item 5).
+        _placedBasket = _cart.basketToJson();
 
         /*
          * Cleared once, here, and only once there is an order.
@@ -651,6 +655,25 @@ class CheckoutController extends ChangeNotifier {
     );
   }
 
+  Map<String, dynamic>? _placedBasket;
+
+  /// After an unpaid mobile-money order was cancelled: the basket comes back
+  /// and checkout starts again, so the customer can pay another way (cash,
+  /// another network) without rebuilding it (customer app audit P0 item 5).
+  void reopenAfterCancel() {
+    final basket = _placedBasket;
+    if (basket != null) _cart.restoreBasket(basket);
+    _placedBasket = null;
+    _order = null;
+    _key = null;
+    _keyFor = null;
+    _quote = null;
+    _quotedAt = null;
+    _failure = null;
+    _stage = CheckoutStage.idle;
+    notifyListeners();
+  }
+
   /// The customer walked away from this attempt.
   ///
   /// The key goes with it: coming back later is a new intention, and reusing
@@ -677,6 +700,7 @@ class CheckoutController extends ChangeNotifier {
     if (order != null) {
       _order = order;
       _stage = CheckoutStage.placed;
+      _placedBasket = _cart.basketToJson();
       _cart.clear();
       _session.adoptPlacedOrder(order);
       _key = null;

@@ -328,6 +328,41 @@ class CartController extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _matches(CartItem item, String key) =>
+      item.menuItemId == key || item.comboId == key || item.id == key || item.name == key;
+
+  /// Take every line for this dish out, named by its backend id or its name
+  /// as the server reported it (customer app audit P0 item 4). Returns how
+  /// many lines went.
+  int removeMatching(String key) {
+    final before = _items.length;
+    _items.removeWhere((item) => _matches(item, key));
+    final removed = before - _items.length;
+    if (removed > 0) notifyListeners();
+    return removed;
+  }
+
+  /// Keep no more than [count] of this dish in all, as many as the
+  /// restaurant has left.
+  void keepAtMost(String key, int count) {
+    var left = count < 0 ? 0 : count;
+    final kept = <CartItem>[];
+    for (final item in _items) {
+      if (!_matches(item, key)) {
+        kept.add(item);
+        continue;
+      }
+      if (left <= 0) continue;
+      final quantity = item.quantity <= left ? item.quantity : left;
+      left -= quantity;
+      kept.add(item.copyWith(quantity: quantity));
+    }
+    _items
+      ..clear()
+      ..addAll(kept);
+    notifyListeners();
+  }
+
   void clear() {
     if (_items.isEmpty && _restaurantId == null) return;
     _items.clear();

@@ -1,3 +1,4 @@
+import 'dart:async';
 
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
@@ -12,7 +13,10 @@ import '../../domain/models/checkout_models.dart';
 import '../../domain/models/order_models.dart';
 import '../../features/orders/order_receipt_screen.dart';
 import '../../features/checkout/checkout_controller.dart';
+import '../../features/checkout/checkout_issues.dart';
+import '../../features/session/customer_session.dart';
 import '../../features/checkout/order_payment.dart';
+import '../../features/checkout/pay_step.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../state/cart_controller.dart';
@@ -84,6 +88,57 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     _checkout.loadPaymentOptions();
     // The times for later, when the API offers any (tracker G-124).
     _checkout.loadSlots();
+    // The restaurant list and open menus read again, so going back shows
+    // today's state (customer app audit P0 item 2). Only a list already on
+    // screen: a first read is checkout's own, above.
+    final services = CustomerServices.instance;
+    if (services.session.discoveryStatus == DiscoveryStatus.loaded) {
+      unawaited(services.catalogue.refreshAll());
+    }
+  }
+
+  /// Every problem the price check reported, each with its fix (customer
+  /// app audit P0 item 4).
+  List<CheckoutIssue> get _issues => checkoutIssues(_checkout);
+
+  /// Do what the customer chose to fix one problem, then price again.
+  Future<void> _applyFix(CheckoutIssue issue, CheckoutFix fix) async {
+    HapticFeedback.selectionClick();
+    final cart = CartController.instance;
+    switch (fix) {
+      case CheckoutFix.remove:
+        final item = issue.item;
+        if (item != null) cart.removeMatching(item);
+        if (cart.items.isEmpty) {
+          if (mounted) Navigator.of(context).maybePop();
+          return;
+        }
+      case CheckoutFix.keepAvailable:
+        final keep = issue.item;
+        if (keep != null) cart.keepAtMost(keep, issue.available ?? 0);
+      case CheckoutFix.scheduleLater || CheckoutFix.chooseTime:
+        await _pickSlot();
+        return;
+      case CheckoutFix.browseOthers:
+        if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+        return;
+      case CheckoutFix.addMore:
+        if (mounted) Navigator.of(context).maybePop();
+        return;
+      case CheckoutFix.changeAddress:
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const DeliveryAddressSetupScreen()),
+        );
+        if (!mounted) return;
+      case CheckoutFix.pickUp:
+        await _checkout.setFulfilment('pickup');
+        await _checkout.loadSlots();
+        return;
+      case CheckoutFix.acceptPrices || CheckoutFix.tryAgain:
+        break;
+    }
+    if (mounted) setState(() => _placeError = null);
+    await _checkout.prepare();
   }
 
   void _refreshQuote() {
@@ -139,6 +194,16 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     if (_placing) return;
 
     final session = CustomerServices.instance.session;
+
+    // Problems are known before anyone signs in (customer app audit P0
+    // item 4): a guest used to do the whole SMS sign-in only to be told
+    // the restaurant was closed.
+    if (!_checkout.hasFreshQuote) await _checkout.prepare();
+    if (!mounted) return;
+    if (_issues.isNotEmpty) {
+      setState(() => _placeError = null);
+      return;
+    }
 
     if (!session.isAuthenticated) {
       /*
@@ -382,6 +447,28 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     );
   }
 
+  /// Give up on this mobile-money payment and choose another way (customer
+  /// app audit P0 item 5): the unpaid order is cancelled - nothing was
+  /// charged - and checkout opens again with the same basket.
+  Future<void> _payAnotherWay() async {
+    final payment = _orderPayment;
+    if (payment == null) return;
+    final cancelled = await payment.cancel();
+    if (!mounted || !cancelled) return;
+
+    _checkout.reopenAfterCancel();
+    setState(() {
+      _orderPayment = null;
+      _placeError = null;
+    });
+    // After the pay step has left the screen, which still listens to it.
+    WidgetsBinding.instance.addPostFrameCallback((_) => payment.dispose());
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(tr('That order was cancelled and nothing was charged. Choose another way to pay.'))),
+    );
+    await _checkout.prepare();
+  }
+
   Future<void> _openTracking() async {
     // Straight to live tracking, replacing checkout: there is no separate
     // "Order Confirmed" page to step through, and Back cannot return to a
@@ -420,6 +507,23 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
           120,
         ),
         children: [
+          // Everything that stops this order, all at once, with a fix for
+          // each (customer app audit P0 item 4).
+          ListenableBuilder(
+            listenable: _checkout,
+            builder: (context, _) {
+              final issues = _issues;
+              if (issues.isEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: TastySpacing.sectionGap),
+                child: CheckoutIssuesCard(
+                  issues: issues,
+                  onFix: _applyFix,
+                  busy: _checkout.isBusy || _placing,
+                ),
+              );
+            },
+          ),
           // Delivered, or collected at the restaurant (audit G-131). The
           // server prices both; a pickup has no delivery fee.
           ListenableBuilder(
@@ -787,13 +891,14 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
           child: _orderPayment != null
               ? ListenableBuilder(
                   listenable: _orderPayment!,
-                  builder: (context, _) => _PayStep(
+                  builder: (context, _) => PayStep(
                     payment: _orderPayment!,
                     phoneController: _phoneCtrl,
                     // The order and a tip chosen with it (tracker #54).
                     amount: _fc(_orderPayment!.order.amountDue),
                     onPay: _pay,
                     onCancel: _cancelUnpaid,
+                    onPayAnotherWay: _payAnotherWay,
                   ),
                 )
               : ListenableBuilder(
@@ -822,7 +927,8 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                 ),
                 const SizedBox(height: TastySpacing.stackSm),
               ],
-              if (_placeError != null)
+              // Not repeated under the problems card, which already says it.
+              if (_placeError != null && _issues.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: TastySpacing.stackSm),
                   child: Row(
@@ -839,7 +945,9 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                   ),
                 ),
               FilledButton(
-                onPressed: _placing ? null : _confirmOrder,
+                key: const Key('checkout-confirm'),
+                // Not while the problems above stand: each has its own fix.
+                onPressed: _placing || _issues.isNotEmpty ? null : _confirmOrder,
                 style: FilledButton.styleFrom(
                   backgroundColor: scheme.primaryContainer,
                   foregroundColor: scheme.onPrimaryContainer,
@@ -867,7 +975,9 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                             const SizedBox(width: 8),
                             Flexible(
                               child: Text(
-                                _quote == null
+                                _issues.isNotEmpty
+                                    ? tr('Fix the problems above to order')
+                                    : _quote == null
                                     ? tr('Confirm Order')
                                     : tr('Confirm Order  ·  {amount}', {
                                         'amount': _fc(_quote!.payableCentimes),
@@ -1023,117 +1133,6 @@ class _SavingsCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Paying a mobile-money order that is waiting for its payment.
-class _PayStep extends StatelessWidget {
-  const _PayStep({
-    required this.payment,
-    required this.phoneController,
-    required this.amount,
-    required this.onPay,
-    required this.onCancel,
-  });
-
-  final OrderPayment payment;
-  final TextEditingController phoneController;
-  final String amount;
-  final VoidCallback onPay;
-  final VoidCallback onCancel;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final failure = payment.failure;
-    final waiting = payment.isPaying;
-    // Said only when the API says nothing is charged (tracker CA-14).
-    final simulated = payment.attempt?.simulated ?? payment.simulated;
-
-    return Column(
-      key: const Key('checkout-pay-step'),
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (simulated) ...[
-          DemoMode.banner(
-            context,
-            DemoMode.paymentNotice,
-            icon: Icons.credit_card_off,
-            key: const Key('demo-payment-notice'),
-          ),
-          const SizedBox(height: TastySpacing.stackSm),
-        ],
-        Text(
-          tr('Pay {amount} with {method} to send your order to the restaurant.', {
-            'amount': amount,
-            'method': payment.methodLabel,
-          }),
-          style: text.titleSmall,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          tr('Your order is kept for {minutes} minutes while you pay.', {
-            'minutes': payment.timeout.inMinutes,
-          }),
-          style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: TastySpacing.stackSm),
-        TextField(
-          key: const Key('checkout-pay-phone'),
-          controller: phoneController,
-          enabled: !waiting,
-          keyboardType: TextInputType.phone,
-          decoration: InputDecoration(
-            labelText: tr('Mobile-money number'),
-            isDense: true,
-          ),
-        ),
-        const SizedBox(height: TastySpacing.stackSm),
-        if (waiting)
-          Padding(
-            padding: const EdgeInsets.only(bottom: TastySpacing.stackSm),
-            child: Row(
-              key: const Key('checkout-payment-waiting'),
-              children: [
-                const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(tr('Approve the payment on your phone.'), style: text.bodySmall),
-                ),
-              ],
-            ),
-          )
-        else if (failure != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: TastySpacing.stackSm),
-            child: Text(
-              failure.message,
-              key: const Key('checkout-payment-error'),
-              style: text.bodySmall?.copyWith(color: scheme.error),
-            ),
-          ),
-        FilledButton(
-          key: const Key('checkout-pay'),
-          onPressed: waiting ? null : onPay,
-          style: FilledButton.styleFrom(
-            backgroundColor: scheme.primaryContainer,
-            foregroundColor: scheme.onPrimaryContainer,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-          ),
-          child: Text(
-            failure == null ? tr('Pay {amount}', {'amount': amount}) : tr('Try again'),
-            style: text.titleSmall?.copyWith(color: scheme.onPrimaryContainer),
-          ),
-        ),
-        TextButton(
-          key: const Key('checkout-cancel-unpaid'),
-          onPressed: waiting ? null : onCancel,
-          child: Text(tr('Cancel order')),
-        ),
-      ],
     );
   }
 }

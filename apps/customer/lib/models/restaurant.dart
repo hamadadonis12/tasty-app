@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../domain/models/branch_status.dart';
 import '../domain/models/catalogue_models.dart';
 import '../widgets/tasty_brand_logos.dart';
 import 'menu_item.dart';
@@ -31,6 +32,7 @@ class Restaurant {
     this.promoted = false,
     this.combos = const [],
     this.currency = 'CDF',
+    this.branchStatus,
   });
 
   /// The storefront's official logo asset.
@@ -62,6 +64,45 @@ class Restaurant {
   final bool orderable;
 
   final bool promoted;
+
+  /// The server's state for this branch (customer app audit P0 item 1), when
+  /// it came from the backend.
+  final BranchStatus? branchStatus;
+
+  /// Open, busy, paused, closed...: the server's word, or worked out from
+  /// [isOpen] and [orderable] for a storefront that has none.
+  BranchStatus get status => branchStatus ?? BranchStatus.derive(isOpen: isOpen, orderable: orderable);
+
+  /// Whether an order can be placed now. Busy counts: it is only slower.
+  bool get canOrder => status.canOrder;
+
+  /// The same storefront with another state, such as "not delivering to
+  /// your address" once its menu was refused for that reason.
+  Restaurant withStatus(BranchStatus next) => Restaurant(
+        id: id,
+        name: name,
+        cuisine: cuisine,
+        district: district,
+        heroImage: heroImage,
+        rating: rating,
+        reviewCount: reviewCount,
+        etaMinutes: etaMinutes,
+        deliveryFee: deliveryFee,
+        priceLevel: priceLevel,
+        menu: menu,
+        tags: tags,
+        freeDeliveryMinimum: freeDeliveryMinimum,
+        assetKey: assetKey,
+        branchId: branchId,
+        branchName: branchName,
+        isOpen: isOpen,
+        orderable: orderable,
+        promoted: promoted,
+        combos: combos,
+        currency: currency,
+        branchStatus: next,
+      );
+
   final String name;
   final String cuisine;
   final String district;

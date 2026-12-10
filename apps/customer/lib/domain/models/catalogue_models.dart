@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'branch_status.dart';
+
 /// A restaurant that can reach the chosen point, as the backend ranked it.
 ///
 /// Identified by [slug] for anything the app looks up locally - bundled logos
@@ -27,6 +29,7 @@ class ServiceableRestaurant {
     this.ratingAverage,
     this.ratingCount = 0,
     this.currency = 'CDF',
+    this.branchState,
   });
 
   factory ServiceableRestaurant.fromJson(Map<String, dynamic> json) {
@@ -53,6 +56,9 @@ class ServiceableRestaurant {
       ratingAverage: (rating['average'] as num?)?.toDouble(),
       ratingCount: (rating['count'] as num?)?.toInt() ?? 0,
       currency: json['currency'] as String? ?? 'CDF',
+      // One state for the labels (customer app audit P0 item 1), or worked
+      // out from the yes/no fields when the API sends none.
+      branchState: json['state'] is Map ? BranchStatus.fromApi(json['state']) : null,
     );
   }
 
@@ -96,6 +102,19 @@ class ServiceableRestaurant {
 
   /// The currency every price from this branch is in (audit G-40).
   final String currency;
+
+  /// The API's `state`, when it sent one.
+  final BranchStatus? branchState;
+
+  /// Open, busy, paused, closed... as the server decided it, or worked out
+  /// from is_open, orderable and next_opening_at for an API without it.
+  BranchStatus get status =>
+      branchState ??
+      BranchStatus.derive(
+        isOpen: isOpen,
+        orderable: orderable,
+        opensAt: DateTime.tryParse(nextOpeningAt ?? ''),
+      );
 }
 
 /// A cuisine or tag: a stable code to match on and a name to show.
@@ -169,6 +188,7 @@ class BranchMenu {
     this.preparationMinutes,
     this.combos = const [],
     this.currency = 'CDF',
+    this.status,
   });
 
   factory BranchMenu.fromJson(Map<String, dynamic> json) {
@@ -184,6 +204,11 @@ class BranchMenu {
       address: branch['address'] as String?,
       preparationMinutes: branch['preparation_minutes'] as int?,
       currency: branch['currency'] as String? ?? 'CDF',
+      // Worked out on every request, so fresher than the restaurant list.
+      // Null from an API that sends neither a state nor busy mode.
+      status: branch['state'] is Map || branch['busy'] == true
+          ? BranchStatus.fromApi(branch['state'], busy: branch['busy'] == true)
+          : null,
       combos: ((json['combos'] as List?) ?? const [])
           .whereType<Map>()
           .map((e) => ComboDto.fromJson(e.cast<String, dynamic>()))
@@ -205,6 +230,9 @@ class BranchMenu {
   final List<MenuCategoryDto> categories;
   final List<ComboDto> combos;
   final String currency;
+
+  /// The branch's state when the menu was read (customer app audit P0 item 1).
+  final BranchStatus? status;
 
   Iterable<MenuItemDto> get allItems => categories.expand((c) => c.items);
 
@@ -261,6 +289,7 @@ class MenuItemDto {
     this.dietary = const [],
     this.photoUrls = const [],
     this.servingTimes = const [],
+    this.availableFrom,
   });
 
   factory MenuItemDto.fromJson(Map<String, dynamic> json) {
@@ -274,6 +303,7 @@ class MenuItemDto {
       available: json['available'] as bool? ?? true,
       availability: json['availability'] as String?,
       outOfStockUntil: json['out_of_stock_until'] as String?,
+      availableFrom: DateTime.tryParse(json['available_from'] as String? ?? ''),
       allergens: _labels(json['allergens']),
       dietary: _labels(json['dietary']),
       photoUrls: ((json['photos'] as List?) ?? const [])
@@ -326,6 +356,13 @@ class MenuItemDto {
 
   /// When it is served; empty means whenever the branch is open.
   final List<ServingTime> servingTimes;
+
+  /// In stock but not served at this hour: when it next is (customer app
+  /// audit P0 item 3).
+  final DateTime? availableFrom;
+
+  /// Sold out (or out of stock), as opposed to not served at this hour.
+  bool get soldOut => !available && availableFrom == null;
 
   static List<String> _labels(Object? raw) {
     return ((raw as List?) ?? const [])

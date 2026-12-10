@@ -161,6 +161,10 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
             : order?.status ?? t?.status;
     final finished = orderStatus == 'delivered' || orderStatus == 'cancelled';
 
+    // Mobile money not paid yet: the restaurant has not got it, so it is
+    // not "sent to the restaurant" (customer app audit P0 item 6).
+    if (!finished && order != null && order.canPayNow) return tr('Waiting for payment');
+
     // Otherwise the delivery's own label when there is a delivery, the
     // order's status if not. Both are the backend's words.
     if (!finished && t?.stageLabel != null) return t!.stageLabel!;

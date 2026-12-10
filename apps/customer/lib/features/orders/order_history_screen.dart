@@ -7,6 +7,7 @@ import '../auth/sign_in_invitation.dart';
 import '../session/customer_services.dart';
 import '../tracking/live_tracking_screen.dart';
 import 'order_receipt_screen.dart';
+import 'pay_now.dart';
 import '../../l10n/tr.dart';
 
 /// Every order this customer has placed, as the backend recorded it.
@@ -211,7 +212,9 @@ class _OrderCard extends StatelessWidget {
                       ),
                       child: Text(
                         // The backend's status, not a stage this app decided.
-                        _statusLabel(order.status),
+                        // An unpaid mobile-money order says so (customer app
+                        // audit P0 item 6): the restaurant has not got it.
+                        order.canPayNow ? tr('Waiting for payment') : _statusLabel(order.status),
                         style: text.labelSmall?.copyWith(
                           color: order.isActive
                               ? scheme.onPrimaryContainer
@@ -234,6 +237,16 @@ class _OrderCard extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (order.canPayNow) ...[
+                  const SizedBox(height: TastySpacing.stackSm),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: PayNowButton(
+                      order: order,
+                      onDone: () => CustomerServices.instance.orders.load(),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

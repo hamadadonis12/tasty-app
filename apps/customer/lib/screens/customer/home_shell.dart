@@ -79,6 +79,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   /// again, the token kept fresh (RM-41), then the orders read.
   Future<void> _onResumed() async {
     await CustomerServices.instance.session.onAppResumed();
+    // Restaurants and open menus read again (customer app audit P0 item 2):
+    // a kitchen that opened, paused or got busy while the app was away
+    // used to keep its old state until the app restarted.
+    unawaited(CustomerServices.instance.catalogue.refreshAll());
     await _refreshOrders();
   }
 

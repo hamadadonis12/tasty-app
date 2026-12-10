@@ -28,7 +28,7 @@ void main() {
     ),
   ];
 
-  testWidgets('without a key it says so, and says the status is still live',
+  testWidgets('without a key it shows the places as text, with no developer words',
       (tester) async {
     installFakeBackend(FakeBackend());
 
@@ -39,9 +39,14 @@ void main() {
     );
 
     expect(find.byKey(const Key('map-unavailable')), findsOneWidget);
-    expect(find.text('Map unavailable in this build'), findsOneWidget);
-    // So nobody reads a missing map as a missing order.
-    expect(find.textContaining('live from TastyLife'), findsOneWidget);
+    // The restaurant and the address, plainly (customer app audit P0 item 8).
+    expect(find.text('Burger Lab'), findsOneWidget);
+    expect(find.text('12 Avenue du Commerce'), findsOneWidget);
+    // Nothing about builds or keys, and no crash.
+    expect(find.textContaining('build'), findsNothing);
+    expect(find.textContaining('key'), findsNothing);
+    expect(find.textContaining('Google'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a keyed build renders a real map, not a placeholder',

@@ -3,6 +3,8 @@ import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
 import '../checkout/menu_bridge.dart';
 import '../../l10n/tr.dart';
+import '../../domain/models/branch_status.dart';
+import 'branch_state_label.dart';
 
 /// Backend records, in the shape the screens already render.
 ///
@@ -35,6 +37,9 @@ class CatalogueAssembler {
       isOpen: source.isOpen,
       orderable: source.orderable,
       promoted: source.promoted,
+      // The menu's state is worked out on every request, so it is the
+      // fresher of the two once a menu has been read.
+      branchStatus: _status(source, menu),
 
       // What the restaurant chose from TastyLife's lists, in the customer's
       // language (audit G-111).
@@ -68,6 +73,15 @@ class CatalogueAssembler {
 
       menu: menu == null ? const [] : items(menu, assetKey),
     );
+  }
+
+  static BranchStatus _status(ServiceableRestaurant source, BranchMenu? menu) {
+    final fromMenu = menu?.status;
+    if (fromMenu == null) return source.status;
+    // A menu from an API that sends only the busy flag knows nothing about
+    // opening hours: the list's closed state stands.
+    if (fromMenu.state == BranchState.busy && !source.status.canOrder) return source.status;
+    return fromMenu;
   }
 
   /// Build the menu for one branch.
@@ -118,6 +132,7 @@ class CatalogueAssembler {
       // of somebody else's food (RM-39).
       image: (item.imageUrl != null && item.imageUrl!.startsWith('https://')) ? item.imageUrl! : '',
       available: item.available,
+      availableFrom: item.available ? null : item.availableFrom,
       availabilityNote: item.available ? null : _availabilityNote(item),
       category: categoryName,
       allergens: item.allergens,
@@ -151,7 +166,25 @@ class CatalogueAssembler {
     );
   }
 
+  /// "Available from 07:00", for a dish that is in stock but not served at
+  /// this hour (customer app audit P0 item 3): it is not sold out.
+  static String availableFromNote(DateTime at, {DateTime? now}) {
+    final today = now ?? DateTime.now();
+    final time = BranchStateText.hhmm(at);
+    if (BranchStatus.isSameDay(at, today)) return tr('Available from {time}', {'time': time});
+    if (BranchStatus.isSameDay(at, today.add(const Duration(days: 1)))) {
+      return tr('Available tomorrow from {time}', {'time': time});
+    }
+    final local = at.toLocal();
+    return tr('Available {day} from {time}', {
+      'day': '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}',
+      'time': time,
+    });
+  }
+
   static String _availabilityNote(MenuItemDto item) {
+    final from = item.availableFrom;
+    if (from != null) return availableFromNote(from);
     return switch (item.availability) {
       'out_of_stock_until_open' => tr('Sold out until the restaurant next opens'),
       _ => tr('Not available right now'),

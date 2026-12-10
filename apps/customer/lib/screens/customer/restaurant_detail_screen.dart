@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import '../../widgets/dish_details.dart';
 import 'package:design_tokens/design_tokens.dart';
@@ -9,6 +10,9 @@ import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassIconButton;
 
+import '../../domain/models/branch_status.dart';
+import '../../features/catalogue/branch_state_label.dart';
+import '../../features/catalogue/catalogue_assembler.dart';
 import '../../features/session/customer_services.dart';
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
@@ -40,29 +44,80 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   bool _menuFailed = false;
   String? _menuFailureMessage;
 
+  /// The branch no longer reaches the customer's address (its menu was
+  /// refused for that reason).
+  bool _outOfZone = false;
+
+  /// Reads the menu and the branch's state again while the page is open
+  /// (customer app audit P0 item 2).
+  Timer? _refreshTimer;
+
+  /// The state shown in the banner, on the tiles and on dish pages.
+  BranchStatus get _status => _outOfZone ? BranchStatus.outOfZone : _r.status;
+
+  /// The storefront as dish pages should see it: with the state shown here.
+  Restaurant get _shown => _outOfZone ? _r.withStatus(BranchStatus.outOfZone) : _r;
+
   /// Fetch the menu for this branch from the backend.
   ///
   /// The listing only carries enough to draw a card; the prices, the options
   /// and the availability come from here, for this branch and this location.
-  Future<void> _loadMenu() async {
+  /// A menu read more than a few minutes ago is read again.
+  Future<void> _loadMenu({bool force = false}) async {
     final branchId = _r.branchId;
 
     // A storefront with no branch did not come from the backend, so there is
     // no menu to ask for.
-    if (branchId == null || _r.menu.isNotEmpty) return;
+    if (branchId == null) return;
 
-    setState(() => _loadingMenu = true);
+    final catalogue = CustomerServices.instance.catalogue;
+    if (!force && _r.menu.isNotEmpty && catalogue.isMenuFresh(branchId)) return;
 
-    final loaded = await CustomerServices.instance.catalogue.loadMenu(branchId);
+    // The spinner only when there is nothing to show yet: a menu being read
+    // again stays on screen.
+    if (_r.menu.isEmpty) setState(() => _loadingMenu = true);
+
+    final loaded = await catalogue.loadMenu(branchId, force: force);
 
     if (!mounted) return;
 
-    final failure = CustomerServices.instance.catalogue.menuFailure(branchId);
+    final failure = catalogue.menuFailure(branchId);
     setState(() {
       _loadingMenu = false;
-      if (loaded != null) _r = loaded;
+      if (loaded != null && loaded.menu.isNotEmpty) _r = loaded;
       _menuFailed = failure != null;
       _menuFailureMessage = failure?.message;
+      _outOfZone = catalogue.isOutOfZone(branchId);
+    });
+  }
+
+  /// Pull to refresh: the branch's state and its menu, read again.
+  Future<void> _refresh() async {
+    final branchId = _r.branchId;
+    if (branchId == null) return;
+    await Future.wait<void>([
+      CustomerServices.instance.session.refreshDiscovery(quiet: true),
+      _loadMenu(force: true),
+    ]);
+  }
+
+  /// The catalogue changed (the app came back, another screen refreshed):
+  /// follow it, so this page never shows an older state than Home.
+  void _onCatalogue() {
+    if (!mounted) return;
+    final branchId = _r.branchId;
+    if (branchId == null) return;
+    final catalogue = CustomerServices.instance.catalogue;
+    final latest = catalogue.byBranchId(branchId);
+    final outOfZone = catalogue.isOutOfZone(branchId);
+    if (latest == null || latest.menu.isEmpty) {
+      if (outOfZone != _outOfZone) setState(() => _outOfZone = outOfZone);
+      return;
+    }
+    if (identical(latest, _r) && outOfZone == _outOfZone) return;
+    setState(() {
+      _r = latest;
+      _outOfZone = outOfZone;
     });
   }
 
@@ -70,6 +125,10 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   void initState() {
     super.initState();
     _loadMenu();
+    CustomerServices.instance.catalogue.addListener(_onCatalogue);
+    _refreshTimer = Timer.periodic(const Duration(minutes: 2), (_) {
+      if (mounted) _loadMenu(force: true);
+    });
     // Re-bind the cart to this restaurant if it's empty (avoids cross-restaurant
     // cart corruption). If the cart already belongs to another restaurant,
     // the customize screen will surface that conflict when adding.
@@ -87,6 +146,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
+    CustomerServices.instance.catalogue.removeListener(_onCatalogue);
     _tabs.dispose();
     super.dispose();
   }
@@ -120,7 +181,13 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
       backgroundColor: scheme.surface,
       body: Stack(
         children: [
-          NestedScrollView(
+          // Pull down to read the branch's state and menu again (customer
+          // app audit P0 item 2). Any vertical list on the page starts it.
+          RefreshIndicator(
+            key: const Key('restaurant-refresh'),
+            notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
+            onRefresh: _refresh,
+            child: NestedScrollView(
             headerSliverBuilder: (_, _) => [
               SliverAppBar(
                 pinned: true,
@@ -244,6 +311,13 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                           // priced by the server at checkout.
                         ],
                       ),
+                      // Busy, paused, closed, not delivering here (customer
+                      // app audit P0 item 1): said up front, not first on
+                      // a dish's add button.
+                      if (_status.state != BranchState.open) ...[
+                        const SizedBox(height: TastySpacing.stackMd),
+                        BranchStateBanner(status: _status),
+                      ],
                     ],
                   ),
                 ),
@@ -297,13 +371,16 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                         ),
                       )
                     : _MenuList(
-                        key: ValueKey('menu-${_r.branchId}-${_r.menu.length}'),
-                        restaurant: _r,
+                        // Rebuilt when a dish's price or availability
+                        // changes, not only when the count does.
+                        key: ValueKey('menu-${_r.branchId}-${_menuSignature(_shown)}'),
+                        restaurant: _shown,
                       ),
                 _ReviewsList(restaurant: _r),
                 _InfoPanel(restaurant: _r),
               ],
             ),
+          ),
           ),
           // Sticky bottom "View Cart" pill — driven by CartController.
           Positioned(
@@ -406,6 +483,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     );
   }
 }
+
+/// What the menu list is built from, so a change in it rebuilds the list.
+int _menuSignature(Restaurant r) => Object.hash(
+      r.status,
+      Object.hashAll(r.menu.map((i) => Object.hash(i.id, i.available, i.availableFrom, i.price))),
+    );
 
 /// Menu tab: a sticky category selector (horizontal chips + a "≡" button that
 /// opens the full vertical category list) above the grouped, scrollable menu.
@@ -996,8 +1079,29 @@ class _MenuItemTile extends StatelessWidget {
   const _MenuItemTile({required this.item, required this.restaurant});
   final MenuItem item;
   final Restaurant restaurant;
+
+  /// A dish that cannot go in the basket now is greyed (customer app audit
+  /// P0 item 3): "Sold out" when it has run out, "Available from 07:00" when
+  /// it is only outside its serving hours. Neither has the "+".
+  String? get _unavailableLabel {
+    if (item.available) return null;
+    final from = item.availableFrom;
+    return from != null ? CatalogueAssembler.availableFromNote(from) : tr('Sold out');
+  }
+
   @override
   Widget build(BuildContext context) {
+    final label = _unavailableLabel;
+    final tile = _tile(context, label);
+    if (label == null) return tile;
+
+    return Semantics(
+      label: '${item.name}, $label',
+      child: Opacity(key: Key('menu-item-unavailable-${item.id}'), opacity: 0.55, child: tile),
+    );
+  }
+
+  Widget _tile(BuildContext context, String? unavailable) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Material(
@@ -1097,24 +1201,49 @@ class _MenuItemTile extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Positioned(
-                      right: 8,
-                      bottom: 8,
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: scheme.primaryContainer,
-                          shape: BoxShape.circle,
-                          boxShadow: TastyShadows.glow,
+                    if (unavailable != null)
+                      Positioned(
+                        left: 6,
+                        right: 6,
+                        bottom: 8,
+                        child: Container(
+                          key: Key('menu-item-state-${item.id}'),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: scheme.inverseSurface,
+                            borderRadius: TastyRadii.fullRadius,
+                          ),
+                          child: Text(
+                            unavailable,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.labelSmall?.copyWith(
+                              color: scheme.onInverseSurface,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
-                        child: Icon(
-                          Icons.add,
-                          color: scheme.onPrimaryContainer,
-                          size: 22,
+                      )
+                    else
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer,
+                            shape: BoxShape.circle,
+                            boxShadow: TastyShadows.glow,
+                          ),
+                          child: Icon(
+                            Icons.add,
+                            color: scheme.onPrimaryContainer,
+                            size: 22,
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ],

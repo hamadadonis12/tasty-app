@@ -24,6 +24,7 @@ class OrderPayment extends ChangeNotifier {
     this.simulated = false,
     this.timeout = const Duration(minutes: 15),
     this.pollInterval = const Duration(seconds: 3),
+    this.approvalWait = const Duration(minutes: 2),
   }) : _session = session;
 
   final CustomerSession _session;
@@ -42,6 +43,32 @@ class OrderPayment extends ChangeNotifier {
 
   /// How often a payment waiting on the customer's phone is asked about.
   final Duration pollInterval;
+
+  /// How long the app waits for the customer to approve one request on their
+  /// phone before it stops and offers a way out (customer app audit P0 item
+  /// 5). The order itself is kept for [timeout]; this is one attempt. It
+  /// used to wait the whole 15 minutes with every button disabled.
+  final Duration approvalWait;
+
+  DateTime? _waitingSince;
+  Timer? _ticker;
+  Completer<void>? _waitDone;
+  bool _stopRequested = false;
+
+  /// Seconds left to approve the request on the phone, while waiting; null
+  /// when nothing is being waited for.
+  int? get secondsLeft {
+    final since = _waitingSince;
+    if (since == null || !_paying) return null;
+    final left = approvalWait - DateTime.now().difference(since);
+    return left.isNegative ? 0 : (left.inMilliseconds / 1000).ceil();
+  }
+
+  /// The last wait ended with no answer from the phone, or the customer
+  /// stopped it: the screen offers trying again, paying another way, or
+  /// cancelling.
+  bool get timedOut => _timedOut;
+  bool _timedOut = false;
 
   PaymentAttempt? _attempt;
   ApiFailure? _failure;
@@ -85,6 +112,8 @@ class OrderPayment extends ChangeNotifier {
 
     _paying = true;
     _failure = null;
+    _timedOut = false;
+    _stopRequested = false;
     notifyListeners();
 
     _key ??= newIdempotencyKey();
@@ -108,11 +137,28 @@ class OrderPayment extends ChangeNotifier {
   }
 
   Future<bool> _waitForAnswer() async {
-    final deadline = DateTime.now().add(timeout);
+    final now = DateTime.now();
+    final wait = approvalWait < timeout ? approvalWait : timeout;
+    final deadline = now.add(wait);
+    _waitingSince = now;
+    _waitDone = Completer<void>();
+    // A visible countdown: one tick a second while waiting.
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => notifyListeners());
 
-    while (!_disposed && _attempt != null && !_attempt!.ended && DateTime.now().isBefore(deadline)) {
+    while (!_disposed &&
+        !_stopRequested &&
+        _attempt != null &&
+        !_attempt!.ended &&
+        DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(pollInterval);
-      if (_disposed) return false;
+      if (_disposed) {
+        _ticker?.cancel();
+        _waitDone?.complete();
+        _waitDone = null;
+        return false;
+      }
+      if (_stopRequested) break;
 
       final latest = (await _session.ordering.payment(_attempt!.id)).valueOrNull;
       if (latest != null) {
@@ -121,19 +167,32 @@ class OrderPayment extends ChangeNotifier {
       }
     }
 
+    _ticker?.cancel();
+    _ticker = null;
+    _waitingSince = null;
     _paying = false;
+    _waitDone?.complete();
+    _waitDone = null;
     final attempt = _attempt;
+    final stopped = _stopRequested;
+    _stopRequested = false;
 
     if (attempt != null && attempt.failed) {
       _key = null;
       _failure = ApiFailure(
         code: ApiErrorCode.paymentNotPossible,
-        message: attempt.failureReason ?? tr('The payment did not go through. Try again, or cancel the order.'),
+        message: attempt.failureReason ?? tr('The payment did not go through. Try again, pay another way, or cancel the order.'),
       );
     } else if (attempt != null && !attempt.ended) {
+      // No answer in time, or the customer stopped waiting. The request is
+      // still on the phone: the server hands back the same payment if asked
+      // again, so "Check again" waits for it once more, never charges twice.
+      _timedOut = true;
       _failure = ApiFailure(
         code: ApiErrorCode.network,
-        message: tr('No answer about the payment yet. Check your phone, then try again.'),
+        message: stopped
+            ? tr('You stopped waiting. If your phone still shows the request, approve it and tap Check again. Or pay another way, or cancel the order.')
+            : tr('No approval from your phone yet. Approve the request on your phone and tap Check again, or pay another way, or cancel the order.'),
       );
     }
 
@@ -141,10 +200,28 @@ class OrderPayment extends ChangeNotifier {
     return attempt?.succeeded == true;
   }
 
+  /// The customer stops waiting for the phone: the buttons come back. If the
+  /// request is approved after all, the server still records the payment
+  /// (and refunds it if the order was cancelled meanwhile).
+  void stopWaiting() {
+    if (!_paying || _waitingSince == null) return;
+    _stopRequested = true;
+    notifyListeners();
+  }
+
   /// Cancel an order that was never paid. Nothing was charged, and the API
   /// gives its points and code back.
   Future<bool> cancel() async {
-    if (!awaiting || _paying) return false;
+    if (!awaiting) return false;
+    // Cancelling while waiting stops the wait first; the server refuses the
+    // cancel if the payment went through meanwhile.
+    if (_paying) {
+      final done = _waitDone;
+      if (done == null) return false;
+      stopWaiting();
+      await done.future;
+      if (confirmed || _disposed) return false;
+    }
 
     final result = await _session.ordering.cancelOrder(order.id, idempotencyKey: newIdempotencyKey());
 
@@ -171,6 +248,7 @@ class OrderPayment extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _ticker?.cancel();
     super.dispose();
   }
 }

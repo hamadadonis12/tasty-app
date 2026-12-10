@@ -122,20 +122,58 @@ void main() {
       addBurger();
       backend.cartAnswer = (_) => _refused;
 
+      // Shown as soon as checkout has asked the price, before any tap
+      // (customer app audit P0 item 4), each with its fix.
       await pump(tester, const CheckoutPaymentScreen());
-      await tester.tap(find.textContaining('Confirm Order'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
 
+      expect(find.byKey(const Key('checkout-issues')), findsOneWidget);
+      expect(find.text('Fix these 2 things before you pay'), findsOneWidget);
       expect(find.textContaining('This branch is closed right now.'),
           findsOneWidget);
       expect(
         find.textContaining('Choose an option from How would you like it cooked?.'),
         findsOneWidget,
       );
+      expect(find.byKey(const Key('checkout-fix-0-browseOthers')), findsOneWidget);
+      expect(find.byKey(const Key('checkout-fix-1-remove')), findsOneWidget);
       expect(find.textContaining('Something in your order changed'),
           findsNothing);
+
+      // Confirm waits until they are fixed.
+      final confirm = tester.widget<FilledButton>(find.byKey(const Key('checkout-confirm')));
+      expect(confirm.onPressed, isNull);
+      expect(find.text('Fix the problems above to order'), findsOneWidget);
       expect(backend.orders, isEmpty);
+    });
+
+    testWidgets('a guest sees the problems before being asked to sign in',
+        (tester) async {
+      await guestBrowsingSession(backend);
+      addBurger();
+      backend.cartAnswer = (_) => _refused;
+
+      await pump(tester, const CheckoutPaymentScreen());
+
+      expect(find.textContaining('This branch is closed right now.'), findsOneWidget);
+      expect(find.text('Fix the problems above to order'), findsOneWidget);
+      // Nothing to tap that would open the sign-in sheet first.
+      expect(tester.widget<FilledButton>(find.byKey(const Key('checkout-confirm'))).onPressed, isNull);
+    });
+
+    testWidgets('removing a dish the restaurant cannot make prices the basket again',
+        (tester) async {
+      await signedInSession(backend);
+      addBurger();
+      backend.cartAnswer = (_) => _refused;
+
+      await pump(tester, const CheckoutPaymentScreen());
+      await tester.tap(find.byKey(const Key('checkout-fix-1-remove')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      // The burger was the only line: the basket is empty and checkout
+      // closes rather than pricing nothing.
+      expect(CartController.instance.items, isEmpty);
     });
 
     testWidgets('falls back to the generic sentence when no reason is given',
@@ -154,12 +192,10 @@ void main() {
           );
 
       await pump(tester, const CheckoutPaymentScreen());
-      await tester.tap(find.textContaining('Confirm Order'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
 
       expect(find.textContaining('Something in your order changed'),
           findsOneWidget);
+      expect(find.byKey(const Key('checkout-fix-0-acceptPrices')), findsOneWidget);
     });
   });
 

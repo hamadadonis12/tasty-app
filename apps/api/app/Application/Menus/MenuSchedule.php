@@ -69,6 +69,48 @@ final class MenuSchedule
     }
 
     /**
+     * When a dish that is not served now is next served, within a week, or
+     * null when it is served now or has no serving times (customer app audit
+     * P0 item 3: "Available from 07:00" rather than "Sold out").
+     */
+    public function nextServedAt(MenuItem $item, Branch $branch, ?CarbonImmutable $at = null): ?CarbonImmutable
+    {
+        $windows = $this->windowsFor($item);
+        $at ??= CarbonImmutable::now('UTC');
+
+        if ($windows->isEmpty() || $this->isServedNow($item, $branch, $at)) {
+            return null;
+        }
+
+        $local = $at->setTimezone($this->timezone($branch));
+        $best = null;
+
+        for ($offset = 0; $offset <= 7; $offset++) {
+            $day = $local->startOfDay()->addDays($offset);
+            $weekday = $day->dayOfWeekIso - 1;
+
+            foreach ($windows as $window) {
+                if ((int) $window->getAttribute('weekday') !== $weekday) {
+                    continue;
+                }
+
+                [$h, $m] = array_map('intval', explode(':', $this->time($window->getAttribute('starts_at'))));
+                $start = $day->setTime($h, $m);
+
+                if ($start->gt($local) && ($best === null || $start->lt($best))) {
+                    $best = $start;
+                }
+            }
+
+            if ($best !== null) {
+                return $best->utc();
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * The windows as the apps show them.
      *
      * @param  Collection<int, MenuAvailabilityWindow>  $windows
