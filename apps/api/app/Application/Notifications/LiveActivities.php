@@ -154,7 +154,6 @@ final class LiveActivities
             OrderStatus::Ready => 0.55,
             OrderStatus::Dispatched => 0.65,
             OrderStatus::PickedUp => 0.8,
-            default => 0.1,
         };
     }
 }
