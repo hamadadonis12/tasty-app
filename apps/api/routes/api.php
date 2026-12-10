@@ -628,6 +628,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
 
         // Failed deliveries (audit G-131).
         Route::get('delivery-failures', [AdminDeliveryFailureController::class, 'index'])->name('delivery-failures.index');
+        Route::get('delivery-failures/{failure}', [AdminDeliveryFailureController::class, 'show'])
+            ->whereUuid('failure')->name('delivery-failures.show');
         Route::post('delivery-failures/{failure}/resolve', [AdminDeliveryFailureController::class, 'resolve'])
             ->whereUuid('failure')->middleware('idempotency')->name('delivery-failures.resolve');
         Route::get('delivery-failures/{failure}/evidence', [AdminDeliveryFailureController::class, 'evidence'])

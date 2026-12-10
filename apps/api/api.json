@@ -69,7 +69,7 @@
                                                                             "string",
                                                                             "null"
                                                                         ],
-                                                                        "description": "Null for an address nobody can receive mail at (a driver's or\na customer's placeholder)."
+                                                                        "description": "Null for an address nobody can receive mail at (a driver's or\na customer's placeholder). Masked for a customer."
                                                                     },
                                                                     "contact_email": {
                                                                         "type": [
@@ -82,7 +82,12 @@
                                                                         "type": [
                                                                             "string",
                                                                             "null"
-                                                                        ]
+                                                                        ],
+                                                                        "description": "Masked for a customer: \"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\"."
+                                                                    },
+                                                                    "contact_masked": {
+                                                                        "type": "boolean",
+                                                                        "description": "Whether the phone and email above are masked (a customer's)."
                                                                     },
                                                                     "role": {
                                                                         "type": [
@@ -125,6 +130,7 @@
                                                                     "email",
                                                                     "contact_email",
                                                                     "phone",
+                                                                    "contact_masked",
                                                                     "role",
                                                                     "suspended",
                                                                     "suspended_reason",
@@ -250,7 +256,7 @@
                                                                         "string",
                                                                         "null"
                                                                     ],
-                                                                    "description": "Null for an address nobody can receive mail at (a driver's or\na customer's placeholder)."
+                                                                    "description": "Null for an address nobody can receive mail at (a driver's or\na customer's placeholder). Masked for a customer."
                                                                 },
                                                                 "contact_email": {
                                                                     "type": [
@@ -263,7 +269,12 @@
                                                                     "type": [
                                                                         "string",
                                                                         "null"
-                                                                    ]
+                                                                    ],
+                                                                    "description": "Masked for a customer: \"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\"."
+                                                                },
+                                                                "contact_masked": {
+                                                                    "type": "boolean",
+                                                                    "description": "Whether the phone and email above are masked (a customer's)."
                                                                 },
                                                                 "role": {
                                                                     "type": [
@@ -306,6 +317,7 @@
                                                                 "email",
                                                                 "contact_email",
                                                                 "phone",
+                                                                "contact_masked",
                                                                 "role",
                                                                 "suspended",
                                                                 "suspended_reason",
@@ -452,7 +464,7 @@
                                                                         "string",
                                                                         "null"
                                                                     ],
-                                                                    "description": "Null for an address nobody can receive mail at (a driver's or\na customer's placeholder)."
+                                                                    "description": "Null for an address nobody can receive mail at (a driver's or\na customer's placeholder). Masked for a customer."
                                                                 },
                                                                 "contact_email": {
                                                                     "type": [
@@ -465,7 +477,12 @@
                                                                     "type": [
                                                                         "string",
                                                                         "null"
-                                                                    ]
+                                                                    ],
+                                                                    "description": "Masked for a customer: \"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\"."
+                                                                },
+                                                                "contact_masked": {
+                                                                    "type": "boolean",
+                                                                    "description": "Whether the phone and email above are masked (a customer's)."
                                                                 },
                                                                 "role": {
                                                                     "type": [
@@ -508,6 +525,7 @@
                                                                 "email",
                                                                 "contact_email",
                                                                 "phone",
+                                                                "contact_masked",
                                                                 "role",
                                                                 "suspended",
                                                                 "suspended_reason",
@@ -10203,6 +10221,233 @@
                 }
             }
         },
+        "/admin/delivery-failures/{failure}": {
+            "get": {
+                "operationId": "admin.delivery-failures.show",
+                "summary": "One failed delivery, with the customer's full phone number so support\ncan call them. The list masks it (NF-169); seeing it here is on the\naudit trail, as on the customer's page",
+                "tags": [
+                    "DeliveryFailure"
+                ],
+                "parameters": [
+                    {
+                        "name": "failure",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "reason": {
+                                                                    "type": "string"
+                                                                },
+                                                                "customer_message": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "Votre livreur a attendu \u00e0 votre adresse mais n'a pas pu vous joindre.",
+                                                                        "Votre livreur n'a pas trouv\u00e9 votre adresse.",
+                                                                        "La commande a \u00e9t\u00e9 refus\u00e9e \u00e0 la porte.",
+                                                                        "Votre livreur n'a pas pu atteindre votre adresse en s\u00e9curit\u00e9.",
+                                                                        "Votre livreur n'a pas pu vous remettre votre commande."
+                                                                    ]
+                                                                },
+                                                                "note": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "has_photo": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "lat": {
+                                                                    "type": [
+                                                                        "number",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "lng": {
+                                                                    "type": [
+                                                                        "number",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "food_instruction": {
+                                                                    "type": "string"
+                                                                },
+                                                                "reported_at": {
+                                                                    "type": "string"
+                                                                },
+                                                                "status": {
+                                                                    "type": "string"
+                                                                },
+                                                                "resolution_note": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "refund_due": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "resolved_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "resolved_by": {},
+                                                                "driver": {},
+                                                                "order": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "reference": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "status": {
+                                                                            "type": "string",
+                                                                            "enum": [
+                                                                                "scheduled",
+                                                                                "placed",
+                                                                                "accepted",
+                                                                                "preparing",
+                                                                                "ready",
+                                                                                "dispatched",
+                                                                                "picked_up",
+                                                                                "delivered",
+                                                                                "cancelled"
+                                                                            ]
+                                                                        },
+                                                                        "restaurant": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "customer_name": {},
+                                                                        "customer_phone": {
+                                                                            "description": "\"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\" in the list; in full on this failure's own page."
+                                                                        },
+                                                                        "total_centimes": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "payment_state": {
+                                                                            "type": "string",
+                                                                            "enum": [
+                                                                                "paid",
+                                                                                "awaiting_payment",
+                                                                                "cash_on_delivery",
+                                                                                "refund_required",
+                                                                                "refunded"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "reference",
+                                                                        "status",
+                                                                        "restaurant",
+                                                                        "customer_name",
+                                                                        "customer_phone",
+                                                                        "total_centimes",
+                                                                        "payment_state"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "reason",
+                                                                "customer_message",
+                                                                "note",
+                                                                "has_photo",
+                                                                "lat",
+                                                                "lng",
+                                                                "food_instruction",
+                                                                "reported_at",
+                                                                "status",
+                                                                "resolution_note",
+                                                                "refund_due",
+                                                                "resolved_at",
+                                                                "resolved_by",
+                                                                "driver",
+                                                                "order"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                }
+            }
+        },
         "/admin/delivery-failures/{failure}/resolve": {
             "post": {
                 "operationId": "admin.delivery-failures.resolve",
@@ -10371,7 +10616,13 @@
                                                                             ]
                                                                         },
                                                                         "customer_name": {},
-                                                                        "customer_phone": {},
+                                                                        "customer_phone": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ],
+                                                                            "description": "\"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\" in the list; in full on this failure's own page."
+                                                                        },
                                                                         "total_centimes": {
                                                                             "type": "integer"
                                                                         },
@@ -38856,7 +39107,13 @@
                                                                                         ]
                                                                                     },
                                                                                     "customer_name": {},
-                                                                                    "customer_phone": {},
+                                                                                    "customer_phone": {
+                                                                                        "type": [
+                                                                                            "string",
+                                                                                            "null"
+                                                                                        ],
+                                                                                        "description": "\"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\" in the list; in full on this failure's own page."
+                                                                                    },
                                                                                     "total_centimes": {
                                                                                         "type": "integer"
                                                                                     },
@@ -48480,8 +48737,18 @@
                                                                         "null"
                                                                     ],
                                                                     "properties": {
+                                                                        "id": {
+                                                                            "type": "string",
+                                                                            "description": "The customer's page, where the full number is shown (audited)."
+                                                                        },
                                                                         "name": {},
-                                                                        "phone": {},
+                                                                        "phone": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ],
+                                                                            "description": "Masked as in every list (NF-169): \"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\"."
+                                                                        },
                                                                         "joined_at": {
                                                                             "type": [
                                                                                 "string",
@@ -48490,6 +48757,7 @@
                                                                         }
                                                                     },
                                                                     "required": [
+                                                                        "id",
                                                                         "name",
                                                                         "phone",
                                                                         "joined_at"

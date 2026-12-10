@@ -55,6 +55,8 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
           {accounts.length === 0 ? (
             <Empty title={t("accounts.none")} />
           ) : (
+            <>
+            {accounts.some((account) => account.contact_masked) && <p className="text-xs text-black/65">{t("accounts.masked")}</p>}
             <ul className="divide-y divide-black/10">
               {accounts.map((account) => (
                 <li key={account.id} className="py-3">
@@ -84,6 +86,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                 </li>
               ))}
             </ul>
+            </>
           )}
         </Card>
       )}

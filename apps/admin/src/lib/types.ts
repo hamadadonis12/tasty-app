@@ -334,6 +334,7 @@ export type DeliveryFailure = {
     status: string;
     restaurant: string | null;
     customer_name: string | null;
+    /** Masked in the list ("••••••••4567", NF-169); in full on the failure's own page. */
     customer_phone: string | null;
     total_centimes: number;
     payment_state: string;
@@ -347,7 +348,8 @@ export type RiskFlag = {
   subject_type: string;
   details: Record<string, unknown> | null;
   status: "open" | "cleared" | "confirmed";
-  customer: { name: string | null; phone: string | null; joined_at: string | null } | null;
+  /** `phone` is masked ("••••••••4567", NF-169); `id` opens the customer's page. */
+  customer: { id: string; name: string | null; phone: string | null; joined_at: string | null } | null;
   driver: { id: string; name: string | null } | null;
   order: { id: string; reference: string; status: string; total_centimes: number; on_risk_hold: boolean } | null;
   resolution_note: string | null;

@@ -8,16 +8,19 @@ use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
 use App\Domain\Accounts\Permission;
 use App\Domain\Accounts\Role;
+use App\Domain\Customers\PhoneNumber;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Security\ContactMask;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Stopping an account, and managing administrators (audit NF-006).
@@ -35,6 +38,14 @@ use Illuminate\Support\Str;
 final class AccountController extends Controller
 {
     use RequiresPermission;
+
+    /** Accounts whose phone and email are shown in full and found by any part. */
+    private const STAFF_ROLES = [
+        Role::TastyLifeAdmin->value,
+        Role::RestaurantOwner->value,
+        Role::RestaurantStaff->value,
+        Role::Driver->value,
+    ];
 
     public function __construct(private readonly AuditLogger $audit) {}
 
@@ -59,12 +70,22 @@ final class AccountController extends Controller
          */
         $contactEmail = DB::table('drivers')->select('contact_email')->whereColumn('drivers.user_id', 'users.id')->limit(1);
 
+        /*
+         * A customer's phone number is matched whole, as on the customers
+         * page (NF-169): part of a number, with the last four digits shown,
+         * would let anyone rebuild it a digit at a time. Staff and drivers
+         * are still found by any part of theirs.
+         */
+        $phone = self::phoneIn($term);
+
         $users = User::query()
             ->select('users.*')
             ->addSelect(['contact_email' => $contactEmail])
+            ->with('roles')
             ->where(fn ($q) => $q
                 ->where('email', 'like', $like)
-                ->orWhere('phone', 'like', $like)
+                ->orWhere(fn ($p) => $p->where('phone', 'like', $like)->whereHas('roles', fn ($r) => $r->whereIn('name', self::STAFF_ROLES)))
+                ->when($phone !== null, fn ($p) => $p->orWhere('phone', $phone))
                 ->orWhereRaw('lower(name) like ?', [$like])
                 ->orWhereExists(fn ($d) => $d->from('drivers')->whereColumn('drivers.user_id', 'users.id')
                     ->whereRaw('lower(contact_email) like ?', [$like])))
@@ -254,23 +275,49 @@ final class AccountController extends Controller
         return $target;
     }
 
+    /** The search as a whole phone number (E.164), or null when it is not one. */
+    private static function phoneIn(string $term): ?string
+    {
+        if (preg_match('/^\+?[\d\s().-]+$/', $term) !== 1 || strlen((string) preg_replace('/\D/', '', $term)) < 6) {
+            return null;
+        }
+
+        try {
+            return PhoneNumber::parse($term)->e164;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
     /** @return array<string, mixed> */
     private function summary(User $user): array
     {
+        $role = $user->primaryRole();
+
+        // A customer's phone and email are masked here as in every list
+        // (NF-169); the customer's own page shows them in full, audited.
+        $masked = ! in_array($role?->value, self::STAFF_ROLES, true);
+        $email = self::realEmail((string) $user->email);
+
         return [
             'id' => $user->public_id,
             'name' => $user->name,
             // Null for an address nobody can receive mail at (a driver's or
-            // a customer's placeholder).
-            'email' => self::realEmail((string) $user->email),
+            // a customer's placeholder). Masked for a customer.
+            'email' => $masked ? ContactMask::email($email) : $email,
             /**
              * For a driver, the email given when applying. Never verified.
              *
              * @var string|null
              */
             'contact_email' => $user->getAttribute('contact_email'),
-            'phone' => $user->phone,
-            'role' => $user->primaryRole()?->value,
+            // Masked for a customer: "••••••••4567".
+            'phone' => $masked ? ContactMask::phone($user->phone) : $user->phone,
+            /**
+             * Whether the phone and email above are masked (a customer's).
+             */
+            'contact_masked' => $masked,
+            'role' => $role?->value,
             'suspended' => $user->isSuspended(),
             'suspended_reason' => $user->suspended_reason,
             // Deleted by its owner: shown as such, and no action applies.

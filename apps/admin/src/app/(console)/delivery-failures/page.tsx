@@ -71,6 +71,10 @@ export default async function DeliveryFailuresPage({ searchParams }: { searchPar
                     {money(failure.order.total_centimes)} · {codeLabel(t, "payment", failure.order.payment_state)}
                   </p>
                 )}
+                {/* The number is masked here (NF-169); the failure's own page shows it in full, audited. */}
+                <Link href={`/delivery-failures/${failure.id}`} className="underline">
+                  {t("failures.details")}
+                </Link>
                 <p className="text-black/65">
                   {t("failures.customerTold")}: {failure.customer_message}
                 </p>

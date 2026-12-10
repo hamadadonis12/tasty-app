@@ -12,8 +12,11 @@ use App\Domain\Orders\OrderStatus;
 use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
+use App\Models\Delivery;
+use App\Models\DeliveryFailure;
 use App\Models\LoyaltyEntry;
 use App\Models\Order;
+use App\Models\RiskFlag;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -126,6 +129,91 @@ final class CustomerLookupTest extends TestCase
         $this->travel(11)->minutes();
         $this->actingAs($this->admin)->getJson("/api/v1/admin/customers/{$didier->public_id}")->assertOk();
         $this->assertSame(2, AuditLog::where('action', 'customer.contact_viewed')->count());
+    }
+
+    #[Test]
+    public function nf169_the_account_search_masks_customers_and_matches_their_phone_only_whole(): void
+    {
+        $didier = $this->customer(['name' => 'Didier Mbuyi', 'phone' => '+243891234567', 'email' => 'didier@example.cd']);
+        $didier->user->forceFill(['phone' => '+243891234567', 'email' => 'didier@example.cd'])->save();
+        $didier->user->assignRole('customer');
+        $owner = User::factory()->owner()->create(['name' => 'Owner Kasa', 'phone' => '+243811112222', 'email' => 'owner@burgerlab.test']);
+
+        // Part of a customer's number finds nobody: with the last digits
+        // shown, it would let anyone rebuild the number a digit at a time.
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/accounts?search=2438912')->assertOk()->assertJsonCount(0, 'data');
+
+        // The whole number finds them, masked.
+        $found = $this->actingAs($this->admin)->getJson('/api/v1/admin/accounts?search='.urlencode('+243891234567'))->assertOk();
+        $this->assertSame([$didier->user->public_id], array_column($found->json('data'), 'id'));
+        $found->assertJsonPath('data.0.phone', '••••••••4567')
+            ->assertJsonPath('data.0.email', 'd•••@example.cd')
+            ->assertJsonPath('data.0.contact_masked', true);
+        $this->assertStringNotContainsString('891234567', (string) $found->getContent());
+        $this->assertStringNotContainsString('didier@', (string) $found->getContent());
+
+        // By name too, still masked.
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/accounts?search=didier')
+            ->assertOk()->assertJsonPath('data.0.phone', '••••••••4567');
+
+        // Staff are found by any part of their number and shown in full.
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/accounts?search=1111222')->assertOk()
+            ->assertJsonPath('data.0.id', $owner->public_id)
+            ->assertJsonPath('data.0.phone', '+243811112222')
+            ->assertJsonPath('data.0.email', 'owner@burgerlab.test')
+            ->assertJsonPath('data.0.contact_masked', false);
+
+        $this->assertSame(0, AuditLog::where('action', 'customer.contact_viewed')->count());
+    }
+
+    #[Test]
+    public function nf169_risk_flags_show_the_customers_number_masked_with_a_way_to_their_page(): void
+    {
+        $didier = $this->customer(['name' => 'Didier Mbuyi', 'phone' => '+243891234567']);
+        RiskFlag::create([
+            'rule' => 'cancellations', 'subject_type' => 'customer', 'subject_key' => 'customer:'.$didier->id,
+            'customer_id' => $didier->id, 'status' => 'open',
+        ]);
+
+        $list = $this->actingAs($this->admin)->getJson('/api/v1/admin/risk/flags')->assertOk()
+            ->assertJsonPath('data.0.customer.phone', '••••••••4567')
+            ->assertJsonPath('data.0.customer.id', $didier->public_id);
+        $this->assertStringNotContainsString('891234567', (string) $list->getContent());
+        $this->assertSame(0, AuditLog::where('action', 'customer.contact_viewed')->count());
+    }
+
+    #[Test]
+    public function nf169_a_failed_delivery_lists_the_number_masked_and_shows_it_in_full_on_its_own_page_audited(): void
+    {
+        $didier = $this->customer(['name' => 'Didier Mbuyi', 'phone' => '+243891234567']);
+        $order = Order::factory()->create(['customer_id' => $didier->id]);
+        $delivery = Delivery::query()->create([
+            'order_id' => $order->id, 'stage' => 'offerPending', 'branch_h3' => '8a2a1072b59ffff', 'customer_h3' => '8a2a1072b59ffff', 'payout_centimes' => 150000,
+        ]);
+        $failure = DeliveryFailure::create([
+            'delivery_id' => $delivery->id, 'order_id' => $order->id, 'reason' => 'customer_unreachable',
+            'food_instruction' => 'return', 'reported_at' => now(),
+        ]);
+
+        $list = $this->actingAs($this->admin)->getJson('/api/v1/admin/delivery-failures')->assertOk()
+            ->assertJsonPath('data.0.order.customer_phone', '••••••••4567');
+        $this->assertStringNotContainsString('891234567', (string) $list->getContent());
+        $this->assertSame(0, AuditLog::where('action', 'customer.contact_viewed')->count());
+
+        // Support calling the customer: in full, on the failure's own page.
+        foreach (range(1, 2) as $_) {
+            $this->actingAs($this->admin)->getJson("/api/v1/admin/delivery-failures/{$failure->public_id}")->assertOk()
+                ->assertJsonPath('data.id', $failure->public_id)
+                ->assertJsonPath('data.order.customer_phone', '+243891234567');
+        }
+
+        // Audited as on the customer's page: once per ten minutes.
+        $viewed = AuditLog::where('action', 'customer.contact_viewed')->sole();
+        $this->assertSame($didier->id, (int) $viewed->subject_id);
+        $this->assertSame($this->admin->id, (int) $viewed->actor_id);
+
+        // Only for those who may see deliveries.
+        $this->actingAs(User::factory()->owner()->create())->getJson("/api/v1/admin/delivery-failures/{$failure->public_id}")->assertForbidden();
     }
 
     #[Test]

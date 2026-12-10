@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
-use App\Application\Audit\AuditLogger;
+use App\Application\Audit\ContactViews;
 use App\Application\Customers\CustomerDirectory;
 use App\Application\Reporting\CustomerProfile;
 use App\Domain\Accounts\Permission;
@@ -16,7 +16,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -34,7 +33,7 @@ final class CustomerController extends Controller
     public function __construct(
         private readonly CustomerDirectory $directory,
         private readonly CustomerProfile $profiles,
-        private readonly AuditLogger $audit,
+        private readonly ContactViews $contactViews,
     ) {}
 
     /**
@@ -87,10 +86,7 @@ final class CustomerController extends Controller
             cases: (bool) $user?->hasPermissionTo(Permission::AdminSupportManage->value),
         );
 
-        $hasContact = $model->getAttribute('phone') !== null || $model->getAttribute('email') !== null;
-        if ($hasContact && Cache::add('audit:customer-contact:'.$user?->getAuthIdentifier().':'.$model->getKey(), true, now()->addMinutes(10))) {
-            $this->audit->record(action: 'customer.contact_viewed', subject: $model, actor: $user);
-        }
+        $this->contactViews->seen($model, $user);
 
         return ApiResponse::data($profile);
     }

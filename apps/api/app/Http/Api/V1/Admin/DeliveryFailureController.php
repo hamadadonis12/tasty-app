@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Audit\ContactViews;
 use App\Application\Deliveries\FailedDeliveries;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
@@ -12,6 +13,7 @@ use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\DeliveryFailure;
+use App\Support\Security\ContactMask;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -24,7 +26,10 @@ final class DeliveryFailureController extends Controller
 {
     use RequiresPermission;
 
-    public function __construct(private readonly FailedDeliveries $failures) {}
+    public function __construct(
+        private readonly FailedDeliveries $failures,
+        private readonly ContactViews $contactViews,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -45,6 +50,25 @@ final class DeliveryFailureController extends Controller
         $failures->setCollection($failures->getCollection()->map(fn (DeliveryFailure $f): array => self::present($f)));
 
         return ApiResponse::paginated($failures);
+    }
+
+    /**
+     * One failed delivery, with the customer's full phone number so support
+     * can call them. The list masks it (NF-169); seeing it here is on the
+     * audit trail, as on the customer's page.
+     */
+    public function show(Request $request, string $failure): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminDeliveryView);
+
+        $model = $this->find($failure)->load(['order.branch.restaurant', 'order.customer', 'driver.user', 'resolver']);
+        $customer = $model->order?->customer;
+
+        if ($customer !== null) {
+            $this->contactViews->seen($customer, $request->user());
+        }
+
+        return ApiResponse::data(self::present($model, fullContact: true));
     }
 
     public function resolve(Request $request, string $failure): JsonResponse
@@ -76,10 +100,16 @@ final class DeliveryFailureController extends Controller
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
 
-    /** @return array<string, mixed> */
-    public static function present(DeliveryFailure $failure): array
+    /**
+     * The customer's phone is masked unless `$fullContact` (the item's own
+     * page, audited by the caller).
+     *
+     * @return array<string, mixed>
+     */
+    public static function present(DeliveryFailure $failure, bool $fullContact = false): array
     {
         $order = $failure->order;
+        $phone = $order?->customer?->getAttribute('phone');
 
         return [
             'id' => $failure->public_id,
@@ -103,7 +133,8 @@ final class DeliveryFailureController extends Controller
                 'status' => $order->status->value,
                 'restaurant' => $order->getRelationValue('branch')?->getRelationValue('restaurant')?->getAttribute('name'),
                 'customer_name' => $order->customer?->getAttribute('name'),
-                'customer_phone' => $order->customer?->getAttribute('phone'),
+                // "••••••••4567" in the list; in full on this failure's own page.
+                'customer_phone' => $fullContact ? $phone : ContactMask::phone($phone),
                 'total_centimes' => $order->total_centimes,
                 'payment_state' => $order->paymentState(),
             ],

@@ -222,6 +222,21 @@ describe("account search (PR #53 review, finding 7)", () => {
     assert.doesNotMatch(view.text(), /\.invalid/);
   });
 
+  it("says a customer's contact details are partly hidden, and shows them as the API masked them (NF-169)", async () => {
+    apiAnswers((call) =>
+      call.path.startsWith("/admin/accounts")
+        ? { body: { data: [{
+            id: "u-3", name: "Didier Mbuyi", email: "d•••@example.cd", contact_email: null, phone: "••••••••4567", contact_masked: true,
+            role: "customer", suspended: false, suspended_reason: null, deleted: false, two_factor_enabled: false, live_sessions: 1,
+          }] } }
+        : { body: { data: { user: { id: "admin-1", name: "Ops", permissions: [] } } } },
+    );
+    view = await render(await AccountsPage({ searchParams: Promise.resolve({ q: "didier" }) }));
+
+    assert.match(view.text(), /d•••@example\.cd/);
+    assert.match(view.text(), /partly hidden in this list/);
+  });
+
   it("shows an account its owner deleted as deleted, with no actions (NF-166)", async () => {
     apiAnswers((call) =>
       call.path.startsWith("/admin/accounts")

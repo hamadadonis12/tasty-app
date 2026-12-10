@@ -1016,6 +1016,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/delivery-failures/{failure}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One failed delivery, with the customer's full phone number so support
+         *     can call them. The list masks it (NF-169); seeing it here is on the
+         *     audit trail, as on the customer's page
+         */
+        get: operations["admin.delivery-failures.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/delivery-failures/{failure}/resolve": {
         parameters: {
             query?: never;
@@ -4623,12 +4644,15 @@ export interface operations {
                             name: string;
                             /**
                              * @description Null for an address nobody can receive mail at (a driver's or
-                             *     a customer's placeholder).
+                             *     a customer's placeholder). Masked for a customer.
                              */
                             email: string | null;
                             /** @description For a driver, the email given when applying. Never verified. */
                             contact_email: string | null;
+                            /** @description Masked for a customer: "••••••••4567". */
                             phone: string | null;
+                            /** @description Whether the phone and email above are masked (a customer's). */
+                            contact_masked: boolean;
                             /** @enum {string|null} */
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
                             suspended: boolean;
@@ -4692,12 +4716,15 @@ export interface operations {
                             name: string;
                             /**
                              * @description Null for an address nobody can receive mail at (a driver's or
-                             *     a customer's placeholder).
+                             *     a customer's placeholder). Masked for a customer.
                              */
                             email: string | null;
                             /** @description For a driver, the email given when applying. Never verified. */
                             contact_email: string | null;
+                            /** @description Masked for a customer: "••••••••4567". */
                             phone: string | null;
+                            /** @description Whether the phone and email above are masked (a customer's). */
+                            contact_masked: boolean;
                             /** @enum {string|null} */
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
                             suspended: boolean;
@@ -4780,12 +4807,15 @@ export interface operations {
                             name: string;
                             /**
                              * @description Null for an address nobody can receive mail at (a driver's or
-                             *     a customer's placeholder).
+                             *     a customer's placeholder). Masked for a customer.
                              */
                             email: string | null;
                             /** @description For a driver, the email given when applying. Never verified. */
                             contact_email: string | null;
+                            /** @description Masked for a customer: "••••••••4567". */
                             phone: string | null;
+                            /** @description Whether the phone and email above are masked (a customer's). */
+                            contact_masked: boolean;
                             /** @enum {string|null} */
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
                             suspended: boolean;
@@ -9009,6 +9039,86 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.delivery-failures.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                failure: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            reason: string;
+                            /** @enum {string} */
+                            customer_message: "Votre livreur a attendu à votre adresse mais n'a pas pu vous joindre." | "Votre livreur n'a pas trouvé votre adresse." | "La commande a été refusée à la porte." | "Votre livreur n'a pas pu atteindre votre adresse en sécurité." | "Votre livreur n'a pas pu vous remettre votre commande.";
+                            note: string | null;
+                            has_photo: boolean;
+                            lat: number | null;
+                            lng: number | null;
+                            food_instruction: string;
+                            reported_at: string;
+                            status: string;
+                            resolution_note: string | null;
+                            refund_due: boolean;
+                            resolved_at: string | null;
+                            resolved_by: unknown;
+                            driver: unknown;
+                            order: {
+                                id: string;
+                                reference: string;
+                                /** @enum {string} */
+                                status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
+                                restaurant: string | null;
+                                customer_name: unknown;
+                                /** @description "••••••••4567" in the list; in full on this failure's own page. */
+                                customer_phone: unknown;
+                                total_centimes: number;
+                                /** @enum {string} */
+                                payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
+                            } | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "admin.delivery-failures.resolve": {
         parameters: {
             query?: never;
@@ -9064,7 +9174,8 @@ export interface operations {
                                 status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
                                 restaurant: string | null;
                                 customer_name: unknown;
-                                customer_phone: unknown;
+                                /** @description "••••••••4567" in the list; in full on this failure's own page. */
+                                customer_phone: string | null;
                                 total_centimes: number;
                                 /** @enum {string} */
                                 payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
@@ -20621,7 +20732,8 @@ export interface operations {
                                     status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
                                     restaurant: string | null;
                                     customer_name: unknown;
-                                    customer_phone: unknown;
+                                    /** @description "••••••••4567" in the list; in full on this failure's own page. */
+                                    customer_phone: string | null;
                                     total_centimes: number;
                                     /** @enum {string} */
                                     payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
@@ -24405,8 +24517,11 @@ export interface operations {
                             } | null;
                             status: string;
                             customer: {
+                                /** @description The customer's page, where the full number is shown (audited). */
+                                id: string;
                                 name: unknown;
-                                phone: unknown;
+                                /** @description Masked as in every list (NF-169): "••••••••4567". */
+                                phone: string | null;
                                 joined_at: string | null;
                             } | null;
                             driver: {
