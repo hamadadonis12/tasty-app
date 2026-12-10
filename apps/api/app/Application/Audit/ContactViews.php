@@ -9,12 +9,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * An administrator saw a customer's full phone number or email (NF-169).
+ * An administrator saw a customer's full email (NF-169).
  *
- * Lists show them masked (`ContactMask`); the full value is only on an item's
- * own page - the customer's, or a failed delivery's - and each such view is
- * on the audit trail as `customer.contact_viewed`, once per administrator and
- * customer every ten minutes, not on every reload of the page.
+ * Lists show it masked (`ContactMask`); the full value is only on the
+ * customer's own page, and each such view is on the audit trail as
+ * `customer.contact_viewed`, once per administrator and customer every ten
+ * minutes, not on every reload of the page. Phone numbers are masked on
+ * every page; the full number is only behind "Show number" (PhoneReveals).
  */
 final class ContactViews
 {

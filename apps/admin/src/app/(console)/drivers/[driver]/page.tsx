@@ -6,11 +6,14 @@ import { DecisionForm } from "@/components/decision-form";
 import { reviewDocument } from "@/lib/decision-actions";
 import { Card, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { RevealPhone } from "@/components/reveal-phone";
 import { ApiError, ago, api, shortDateTime } from "@/lib/api";
 import type { Driver } from "@/lib/types";
 import type { DriverCash } from "@/lib/operations-types";
 import { DriverCashCard } from "@/components/driver-cash";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { mayRevealPhone } from "@/lib/contact";
+import { currentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +36,8 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
   }
 
   const documents = driver.documents;
+  // The number comes masked; "Show number" for those allowed (audited).
+  const reveal = mayRevealPhone((await currentUser())?.permissions ?? null);
 
   // The cash the driver holds (review F4). Only administrators who manage
   // finance may see it; for anyone else the card is left out.
@@ -51,7 +56,13 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
             {t("src_drivers_driver_page.drivers")}
           </Link>
           <h1 className="text-xl font-semibold">{driver.name}</h1>
-          <p className="text-sm text-black/60">{driver.phone ?? t("src_drivers_driver_page.no_phone_on_file")}</p>
+          <p className="text-sm text-black/60">
+            {driver.phone === null ? (
+              t("src_drivers_driver_page.no_phone_on_file")
+            ) : (
+              <RevealPhone masked={driver.phone} target="driver" id={driver.id} allowed={reveal} />
+            )}
+          </p>
           {driver.contact_email && (
             // Given when applying and never verified (review L6): contact details, not a sign-in.
             <p className="text-sm text-black/60">

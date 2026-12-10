@@ -8538,6 +8538,336 @@
                 }
             }
         },
+        "/admin/orders/{order}/customer-phone": {
+            "post": {
+                "operationId": "admin.orders.customer-phone",
+                "summary": "The phone number of the customer who placed this order",
+                "tags": [
+                    "ContactReveal"
+                ],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "phone": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "phone"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
+        "/admin/customers/{customer}/phone": {
+            "post": {
+                "operationId": "admin.customers.phone",
+                "summary": "A customer's phone number, from their page",
+                "tags": [
+                    "ContactReveal"
+                ],
+                "parameters": [
+                    {
+                        "name": "customer",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "phone": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "phone"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
+        "/admin/drivers/{driver}/phone": {
+            "post": {
+                "operationId": "admin.drivers.phone",
+                "summary": "A driver's phone number, from the driver's page",
+                "tags": [
+                    "ContactReveal"
+                ],
+                "parameters": [
+                    {
+                        "name": "driver",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "phone": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "phone"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
         "/admin/customers": {
             "get": {
                 "operationId": "admin.customers.index",
@@ -8650,7 +8980,7 @@
         "/admin/customers/{customer}": {
             "get": {
                 "operationId": "admin.customers.show",
-                "summary": "One customer, with their full phone number and email. Viewing them is\non the audit trail (NF-169): once per administrator and customer every\nten minutes, not on every reload of the page",
+                "summary": "One customer, with their full email and their phone number masked.\nViewing the email is on the audit trail (NF-169): once per\nadministrator and customer every ten minutes, not on every reload of\nthe page. The full phone number is behind \"Show number\"\n(ContactRevealController), audited on every press",
                 "tags": [
                     "Customer"
                 ],
@@ -10698,7 +11028,7 @@
         "/admin/delivery-failures/{failure}": {
             "get": {
                 "operationId": "admin.delivery-failures.show",
-                "summary": "One failed delivery, with the customer's full phone number so support\ncan call them. The list masks it (NF-169); seeing it here is on the\naudit trail, as on the customer's page",
+                "summary": "One failed delivery. The customer's phone number is masked here as in\nthe list (NF-169); support presses \"Show number\" to call them, which\nasks the order's customer-phone route (ContactRevealController): its\nown permission, every look audited",
                 "tags": [
                     "DeliveryFailure"
                 ],
@@ -10827,7 +11157,11 @@
                                                                         },
                                                                         "customer_name": {},
                                                                         "customer_phone": {
-                                                                            "description": "\"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\" in the list; in full on this failure's own page."
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ],
+                                                                            "description": "\"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\"; in full only through \"Show number\"."
                                                                         },
                                                                         "total_centimes": {
                                                                             "type": "integer"
@@ -11095,7 +11429,7 @@
                                                                                 "string",
                                                                                 "null"
                                                                             ],
-                                                                            "description": "\"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\" in the list; in full on this failure's own page."
+                                                                            "description": "\"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\"; in full only through \"Show number\"."
                                                                         },
                                                                         "total_centimes": {
                                                                             "type": "integer"
@@ -13193,7 +13527,8 @@
                                                                     "type": [
                                                                         "string",
                                                                         "null"
-                                                                    ]
+                                                                    ],
+                                                                    "description": "Masked (\"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\"); in full only through \"Show number\"\n(ContactRevealController), which is audited."
                                                                 },
                                                                 "contact_email": {
                                                                     "type": [
@@ -13580,7 +13915,8 @@
                                                                     "type": [
                                                                         "string",
                                                                         "null"
-                                                                    ]
+                                                                    ],
+                                                                    "description": "Masked (\"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\"); in full only through \"Show number\"\n(ContactRevealController), which is audited."
                                                                 },
                                                                 "contact_email": {
                                                                     "type": [
@@ -14097,7 +14433,8 @@
                                                                     "type": [
                                                                         "string",
                                                                         "null"
-                                                                    ]
+                                                                    ],
+                                                                    "description": "Masked (\"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\"); in full only through \"Show number\"\n(ContactRevealController), which is audited."
                                                                 },
                                                                 "contact_email": {
                                                                     "type": [
@@ -14484,7 +14821,8 @@
                                                                     "type": [
                                                                         "string",
                                                                         "null"
-                                                                    ]
+                                                                    ],
+                                                                    "description": "Masked (\"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\"); in full only through \"Show number\"\n(ContactRevealController), which is audited."
                                                                 },
                                                                 "contact_email": {
                                                                     "type": [
@@ -42688,7 +43026,11 @@
                                                                             "type": "string"
                                                                         },
                                                                         "phone": {
-                                                                            "type": "string"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ],
+                                                                            "description": "Masked (\"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\"); in full only through \"Show number\"\n(ContactRevealController), which is audited."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -42927,7 +43269,7 @@
                                                                                             "string",
                                                                                             "null"
                                                                                         ],
-                                                                                        "description": "\"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\" in the list; in full on this failure's own page."
+                                                                                        "description": "\"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u20224567\"; in full only through \"Show number\"."
                                                                                     },
                                                                                     "total_centimes": {
                                                                                         "type": "integer"

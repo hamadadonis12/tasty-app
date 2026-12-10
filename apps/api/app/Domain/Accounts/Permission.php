@@ -100,6 +100,9 @@ enum Permission: string
     // this; administrators given single permissions do not get it with
     // admin.data.export.
     case AdminCustomerContactExport = 'admin.customer.contact.export';
+    // A customer's or driver's full phone number on the console's pages.
+    // They are shown masked; "Show number" needs this and is audited.
+    case AdminContactReveal = 'admin.contact.reveal';
     // Partner apps, API keys and webhooks (tracker G-126).
     case AdminPartnerManage = 'admin.partner.manage';
     // Which network addresses may use the admin console, and deciding on
@@ -153,6 +156,7 @@ enum Permission: string
             self::AdminDataExport => __('Download lists as spreadsheet files'),
             self::AdminBroadcastSend => __('Send messages to many customers or drivers'),
             self::AdminCustomerContactExport => __('Include customers\' phone numbers and emails in downloaded lists'),
+            self::AdminContactReveal => __('See a customer\'s or driver\'s full phone number'),
             self::AdminPartnerManage => __('Manage partner apps, API keys and webhooks'),
             self::AdminNetworkManage => __('Decide which network addresses may use the admin console'),
         };

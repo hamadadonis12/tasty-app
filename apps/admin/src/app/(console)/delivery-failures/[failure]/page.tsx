@@ -2,19 +2,22 @@ import Link from "next/link";
 
 import { DecisionForm } from "@/components/decision-form";
 import { LoadFailure } from "@/components/load-failure";
+import { RevealPhone } from "@/components/reveal-phone";
 import { Card, Pill } from "@/components/ui";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import { resolveFailure } from "@/lib/decision-actions";
+import { mayRevealPhone } from "@/lib/contact";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { currentUser } from "@/lib/session";
 import { codeLabel } from "@/lib/labels";
 import type { DeliveryFailure } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 /**
- * One failed delivery, with the customer's full phone number so support can
- * call them (NF-169). The list shows the number masked; opening this page is
- * recorded in the audit trail, as on the customer's page.
+ * One failed delivery. The customer's phone number is masked as in the list
+ * (NF-169); support presses "Show number" to call them, which needs its own
+ * permission and is recorded in the audit trail.
  */
 export default async function DeliveryFailurePage({ params }: { params: Promise<{ failure: string }> }) {
   const { failure: id } = await params;
@@ -34,6 +37,7 @@ export default async function DeliveryFailurePage({ params }: { params: Promise<
   }
 
   const phone = failure.order?.customer_phone ?? null;
+  const reveal = mayRevealPhone((await currentUser())?.permissions ?? null);
 
   return (
     <>
@@ -59,7 +63,7 @@ export default async function DeliveryFailurePage({ params }: { params: Promise<
                 {t("failures.customer")}: {failure.order.customer_name ?? "—"}
               </p>
               <p>
-                {t("failures.phone")}: {phone ? <a href={`tel:${phone}`} className="underline">{phone}</a> : "—"}
+                {t("failures.phone")}: <RevealPhone masked={phone} target="order" id={failure.order.id} allowed={reveal} />
               </p>
               <p className="text-xs text-black/65">{t("customers.contactAudited")}</p>
               <p className="text-black/70">

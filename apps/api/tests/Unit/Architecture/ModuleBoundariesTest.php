@@ -102,6 +102,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/CatalogueController.php' => 'Catalogue',
         'Api/V1/Admin/CityController.php' => 'Platform',
         'Api/V1/Admin/CustomerController.php' => 'Reporting',
+        // "Show number" for a customer's or driver's phone: support's lookup, like the customer page.
+        'Api/V1/Admin/ContactRevealController.php' => 'Reporting',
         // Goodwill points are a loyalty ledger entry (G-129).
         'Api/V1/Admin/CustomerGoodwillController.php' => 'Customers',
         'Api/V1/Admin/DashboardController.php' => 'Reporting',

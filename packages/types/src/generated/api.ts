@@ -845,6 +845,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/orders/{order}/customer-phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The phone number of the customer who placed this order */
+        post: operations["admin.orders.customer-phone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/customers/{customer}/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A customer's phone number, from their page */
+        post: operations["admin.customers.phone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/{driver}/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A driver's phone number, from the driver's page */
+        post: operations["admin.drivers.phone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/customers": {
         parameters: {
             query?: never;
@@ -873,9 +924,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One customer, with their full phone number and email. Viewing them is
-         *     on the audit trail (NF-169): once per administrator and customer every
-         *     ten minutes, not on every reload of the page
+         * One customer, with their full email and their phone number masked.
+         *     Viewing the email is on the audit trail (NF-169): once per
+         *     administrator and customer every ten minutes, not on every reload of
+         *     the page. The full phone number is behind "Show number"
+         *     (ContactRevealController), audited on every press
          */
         get: operations["admin.customers.show"];
         put?: never;
@@ -1082,9 +1135,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One failed delivery, with the customer's full phone number so support
-         *     can call them. The list masks it (NF-169); seeing it here is on the
-         *     audit trail, as on the customer's page
+         * One failed delivery. The customer's phone number is masked here as in
+         *     the list (NF-169); support presses "Show number" to call them, which
+         *     asks the order's customer-phone route (ContactRevealController): its
+         *     own permission, every look audited
          */
         get: operations["admin.delivery-failures.show"];
         put?: never;
@@ -8681,6 +8735,156 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.orders.customer-phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            phone: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.customers.phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            phone: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.drivers.phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                driver: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            phone: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "admin.customers.index": {
         parameters: {
             query?: {
@@ -9610,8 +9814,8 @@ export interface operations {
                                 status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
                                 restaurant: string | null;
                                 customer_name: unknown;
-                                /** @description "••••••••4567" in the list; in full on this failure's own page. */
-                                customer_phone: unknown;
+                                /** @description "••••••••4567"; in full only through "Show number". */
+                                customer_phone: string | null;
                                 total_centimes: number;
                                 /** @enum {string} */
                                 payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
@@ -9704,7 +9908,7 @@ export interface operations {
                                 status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
                                 restaurant: string | null;
                                 customer_name: unknown;
-                                /** @description "••••••••4567" in the list; in full on this failure's own page. */
+                                /** @description "••••••••4567"; in full only through "Show number". */
                                 customer_phone: string | null;
                                 total_centimes: number;
                                 /** @enum {string} */
@@ -10630,6 +10834,10 @@ export interface operations {
                         data: string | {
                             id: string;
                             name: string;
+                            /**
+                             * @description Masked ("••••••••4567"); in full only through "Show number"
+                             *     (ContactRevealController), which is audited.
+                             */
                             phone: string | null;
                             /**
                              * @description The email given when applying. Never verified: contact details,
@@ -10721,6 +10929,10 @@ export interface operations {
                         } | {
                             id: string;
                             name: string;
+                            /**
+                             * @description Masked ("••••••••4567"); in full only through "Show number"
+                             *     (ContactRevealController), which is audited.
+                             */
                             phone: string | null;
                             /**
                              * @description The email given when applying. Never verified: contact details,
@@ -10946,6 +11158,10 @@ export interface operations {
                         data: string | {
                             id: string;
                             name: string;
+                            /**
+                             * @description Masked ("••••••••4567"); in full only through "Show number"
+                             *     (ContactRevealController), which is audited.
+                             */
                             phone: string | null;
                             /**
                              * @description The email given when applying. Never verified: contact details,
@@ -11037,6 +11253,10 @@ export interface operations {
                         } | {
                             id: string;
                             name: string;
+                            /**
+                             * @description Masked ("••••••••4567"); in full only through "Show number"
+                             *     (ContactRevealController), which is audited.
+                             */
                             phone: string | null;
                             /**
                              * @description The email given when applying. Never verified: contact details,
@@ -22566,7 +22786,11 @@ export interface operations {
                             scheduled_for: string | null;
                             customer: {
                                 name: string;
-                                phone: string;
+                                /**
+                                 * @description Masked ("••••••••4567"); in full only through "Show number"
+                                 *     (ContactRevealController), which is audited.
+                                 */
+                                phone: string | null;
                             } | null;
                             delivery_area: string;
                             /** @enum {string} */
@@ -22634,7 +22858,7 @@ export interface operations {
                                     status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
                                     restaurant: string | null;
                                     customer_name: unknown;
-                                    /** @description "••••••••4567" in the list; in full on this failure's own page. */
+                                    /** @description "••••••••4567"; in full only through "Show number". */
                                     customer_phone: string | null;
                                     total_centimes: number;
                                     /** @enum {string} */

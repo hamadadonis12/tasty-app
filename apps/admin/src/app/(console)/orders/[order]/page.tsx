@@ -6,9 +6,12 @@ import { DecisionForm } from "@/components/decision-form";
 import { DeliveryProof } from "@/components/delivery-proof";
 import { releaseHold } from "@/lib/decision-actions";
 import { LoadFailure } from "@/components/load-failure";
+import { RevealPhone } from "@/components/reveal-phone";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import type { AdminOrderDetail } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { mayRevealPhone } from "@/lib/contact";
+import { currentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +35,8 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
   }
 
   const cur = order.currency;
+  // The customer's number comes masked; "Show number" for those allowed (audited).
+  const reveal = mayRevealPhone((await currentUser())?.permissions ?? null);
 
   return (
     <>
@@ -51,7 +56,13 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
         <Card title={t("orders.summary")}>
           <dl className="space-y-2 text-sm">
             <Row label={t("src_c_promotion_create.restaurant")} value={`${order.restaurant ?? "—"} · ${order.branch ?? "—"}`} />
-            <Row label={t("orders.customer")} value={order.customer ? `${order.customer.name} · ${order.customer.phone ?? "—"}` : "—"} />
+            <Row label={t("orders.customer")} value={order.customer?.name ?? "—"} />
+            {order.customer && (
+              <Row
+                label={t("customers.phone")}
+                value={<RevealPhone masked={order.customer.phone} target="order" id={order.id} allowed={reveal} />}
+              />
+            )}
             <Row label={t("orders.area")} value={order.delivery_area || "—"} />
             <Row label={t("orders.payment")} value={t(`payment.${order.payment_state}` as Parameters<typeof t>[0])} />
             <Row label={t("orders.placed")} value={shortDateTime(order.placed_at, locale)} />
@@ -217,7 +228,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex justify-between gap-4">
       <dt className="text-black/65">{label}</dt>

@@ -39,7 +39,8 @@ final class CustomerProfile
      * A row in the search results. The phone number and email are masked
      * (the last four digits; the first letter and the domain): a list shows
      * many people at once, and support needs only enough to tell them apart
-     * (NF-169). The full details are on the customer's page.
+     * (NF-169). The full email is on the customer's page; the full phone
+     * number behind its "Show number" button.
      *
      * @return array<string, mixed>
      */
@@ -77,10 +78,11 @@ final class CustomerProfile
                 'total_centimes' => (int) $r->getAttribute('total'),
             ])->values()->all();
 
-        // The full phone number and email, on this one customer's page only;
-        // the controller puts the viewing on the audit trail (NF-169).
+        // The full email on this one customer's page only; the controller
+        // puts the viewing on the audit trail (NF-169). The phone number
+        // stays masked: "Show number" asks for it separately, with its own
+        // permission, and every look is audited (ContactRevealController).
         return array_replace(self::row($customer), [
-            'phone' => $customer->getAttribute('phone'),
             'email' => $customer->getAttribute('email'),
         ]) + [
             'first_name' => $customer->getAttribute('first_name'),
