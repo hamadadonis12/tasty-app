@@ -247,7 +247,10 @@ fi
 # Images older than the last five releases go, so the disk does not fill.
 mapfile -t keep < <(tail -n 5 "$TL_STATE_DIR/history" | awk '{print $2}' | sort -u)
 for repo in tastylife-api tastylife-api-web tastylife-push tastylife-restaurant-portal tastylife-admin tastylife-caddy tastylife-postgres; do
-    docker images --format '{{.Repository}}:{{.Tag}}' | grep -E "(^|/)$repo:" | while read -r image; do
+    # A repository with no image left must not fail a release that is
+    # already live (set -o pipefail would turn grep's "nothing found" into
+    # an exit code; found by deploy/tests/rollback-test.sh, G-165).
+    { docker images --format '{{.Repository}}:{{.Tag}}' | grep -E "(^|/)$repo:" || true; } | while read -r image; do
         image_tag="${image##*:}"
         if ! printf '%s\n' "${keep[@]}" "$tag" "prod" | grep -qxF "$image_tag"; then
             docker rmi "$image" >/dev/null 2>&1 || true

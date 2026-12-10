@@ -81,10 +81,10 @@ return [
          */
         'alerts' => [
             'driver' => 'stack',
-            'channels' => array_values(array_filter([
+            'channels' => array_filter([
                 'alerts_file',
                 env('LOG_SLACK_WEBHOOK_URL') ? 'slack' : null,
-            ])),
+            ]),
             'ignore_exceptions' => true,
         ],
 

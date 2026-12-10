@@ -49,8 +49,12 @@ final class SupportTest extends TestCase
     {
         $driver = Driver::factory()->approved()->online()->create();
         $order = Order::factory()->create(['branch_id' => $this->branch->id, 'customer_id' => $this->customer->id, 'status' => 'picked_up']);
-        $delivery = Delivery::create(['order_id' => $order->id, 'driver_id' => $driver->id, 'stage' => DeliveryStage::Arrived,
-            'branch_h3' => $this->branch->h3_cell, 'customer_h3' => $this->branch->h3_cell, 'payout_centimes' => 200000]);
+        $delivery = Delivery::factory()->create([
+            'order_id' => $order->id,
+            'driver_id' => $driver->id,
+            'stage' => DeliveryStage::Arrived,
+            'payout_centimes' => 200000,
+        ]);
 
         $first = $this->actingAs($driver->user)->postJson("/api/v1/driver/delivery/{$delivery->public_id}/help", ['reason' => 'Gate locked'],
             ['Idempotency-Key' => 'h-1'])->assertOk()->json('data.case_reference');

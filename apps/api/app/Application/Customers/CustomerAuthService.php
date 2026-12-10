@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Application\Customers;
 
+use App\Application\Accounts\OtpService;
 use App\Application\Audit\AuditLogger;
 use App\Domain\Accounts\Role;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
-use App\Domain\Providers\H3Index;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Customer;
@@ -34,7 +34,6 @@ final class CustomerAuthService
 {
     public function __construct(
         private readonly OtpService $otp,
-        private readonly H3Index $h3,
     ) {}
 
     /**
@@ -331,9 +330,7 @@ final class CustomerAuthService
 
         $plain = $user->createToken($deviceName)->plainTextToken;
 
-        if ($user instanceof User) {
-            self::keepNewestTokens($user);
-        }
+        self::keepNewestTokens($user);
 
         return $plain;
     }

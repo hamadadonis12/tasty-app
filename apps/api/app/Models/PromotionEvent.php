@@ -26,6 +26,7 @@ class PromotionEvent extends Model
         return ['occurred_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<Promotion, $this> */
     public function promotion(): BelongsTo
     {
         return $this->belongsTo(Promotion::class);

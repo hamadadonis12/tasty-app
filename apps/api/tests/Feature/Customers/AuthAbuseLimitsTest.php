@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Customers;
 
+use App\Application\Accounts\OtpService;
 use App\Application\Customers\CustomerAuthService;
-use App\Application\Customers\OtpService;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Shared\Exceptions\DomainException;

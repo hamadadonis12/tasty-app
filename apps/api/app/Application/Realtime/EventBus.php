@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Application\Realtime;
 
-use App\Application\Notifications\PushNotifier;
 use App\Domain\Providers\RealtimeTransport;
+use App\Events\OfferMade;
+use App\Events\OrderStatusShown;
+use App\Events\PushRequested;
 use App\Models\Branch;
 use App\Models\Delivery;
 use App\Models\Driver;
@@ -49,7 +51,6 @@ final class EventBus
 
     public function __construct(
         private readonly RealtimeTransport $transport,
-        private readonly PushNotifier $push,
         private readonly Resilience $resilience,
     ) {}
 
@@ -69,7 +70,8 @@ final class EventBus
      */
     public function notify(int $userId, string $app, array $message, array $replace = [], array $data = [], bool $inbox = true): void
     {
-        $this->push->notify($userId, $app, $message, $replace, $data, $inbox);
+        // Notifications sends it (tracker G-181).
+        event(new PushRequested($userId, $app, $message, $replace, $data, $inbox));
     }
 
     /** Marks a notification text for translation (lang/fr.json); returns it unchanged. */
@@ -180,7 +182,8 @@ final class EventBus
                 ->latest('id')->first()?->expires_at?->toIso8601String(),
         ], [['driver', $driver->id]]);
 
-        $this->push->offerCreated($driver, $delivery);
+        // Notifications decides whether to wake the phone (G-181).
+        event(new OfferMade((int) $driver->id, (int) $delivery->id));
     }
 
     public function offerTaken(Driver $loser, Delivery $delivery): void
@@ -261,7 +264,8 @@ final class EventBus
             'to' => $to,
         ], $audiences);
 
-        $this->push->orderChanged($order, $to);
+        // Notifications decides whether it is worth a push (G-181).
+        event(new OrderStatusShown((int) $order->id, $to));
     }
 
     /**

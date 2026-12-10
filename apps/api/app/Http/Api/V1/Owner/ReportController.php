@@ -177,7 +177,7 @@ final class ReportController extends Controller
                 ->map(fn ($row): array => [
                     'code' => $row->cancellation_code,
                     'reason' => CancellationReason::tryFrom((string) $row->cancellation_code)?->message() ?? __('Not recorded'),
-                    'count' => (int) $row->total,
+                    'count' => (int) $row->getAttribute('total'),
                 ])->all(),
         ]);
     }

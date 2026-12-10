@@ -200,7 +200,7 @@ final class OnboardingTest extends TestCase
     {
         $restaurant = Restaurant::factory()->create();
         $staff = User::factory()->staff()->create();
-        RestaurantUser::create(['restaurant_id' => $restaurant->id, 'user_id' => $staff->id, 'role' => 'staff']);
+        RestaurantUser::factory()->staff()->create(['restaurant_id' => $restaurant->id, 'user_id' => $staff->id]);
 
         $this->actingAs($staff)->patchJson("/api/v1/owner/restaurants/{$restaurant->public_id}/profile", ['description' => 'x'])
             ->assertForbidden();

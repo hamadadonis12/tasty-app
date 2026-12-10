@@ -86,13 +86,10 @@ final class OrderRecordsSurviveDeletionTest extends TestCase
 
         $this->driver = Driver::factory()->readyInGombe()->create();
 
-        $this->delivery = Delivery::create([
+        $this->delivery = Delivery::factory()->create([
             'order_id' => $this->order->id,
             'driver_id' => $this->driver->id,
             'stage' => 'delivered',
-            'branch_h3' => $this->branch->h3_cell,
-            'customer_h3' => $address->h3_cell,
-            'payout_centimes' => 250000,
             'delivered_at' => now(),
         ]);
 
@@ -109,10 +106,11 @@ final class OrderRecordsSurviveDeletionTest extends TestCase
             'earned_at' => now(),
         ]);
 
-        LoyaltyEntry::create([
+        LoyaltyEntry::factory()->create([
             'customer_id' => $this->customer->id,
-            'reason' => 'earned', 'points' => 14,
-            'order_id' => $this->order->id, 'occurred_at' => now(),
+            'reason' => 'earned',
+            'points' => 14,
+            'order_id' => $this->order->id,
         ]);
     }
 
@@ -196,9 +194,9 @@ final class OrderRecordsSurviveDeletionTest extends TestCase
     public function a_customer_with_only_a_points_ledger_still_cannot_be_deleted(): void
     {
         $other = Customer::factory()->create(['phone' => '+243850000032']);
-        LoyaltyEntry::create([
-            'customer_id' => $other->id, 'reason' => 'bonus',
-            'points' => 500, 'occurred_at' => now(),
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $other->id,
+            'points' => 500,
         ]);
 
         try {

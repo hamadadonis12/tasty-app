@@ -47,11 +47,13 @@ class DriverEarning extends Model
         return is_array($breakdown) && ($breakdown['collected_in_cash'] ?? false) === true;
     }
 
+    /** @return BelongsTo<Driver, $this> */
     public function driver(): BelongsTo
     {
         return $this->belongsTo(Driver::class);
     }
 
+    /** @return BelongsTo<Delivery, $this> */
     public function delivery(): BelongsTo
     {
         return $this->belongsTo(Delivery::class);

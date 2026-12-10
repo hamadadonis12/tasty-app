@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Application\Customers;
+namespace App\Application\Accounts;
 
 use App\Application\Audit\AuditLogger;
 use App\Domain\Customers\OtpPurpose;

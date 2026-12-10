@@ -27,7 +27,7 @@ first lock) and gets `40P01 deadlock detected`.
 | Path | Locks taken, in order |
 |---|---|
 | Accept (`OfferAcceptance::claim`) | delivery → offer → driver → order |
-| Cancel order (`OrderStateMachine::transition`, cancelled) | live deliveries (by id) → order → offers → drivers |
+| Cancel order (`OrderStateMachine::transition`, cancelled) | live deliveries (by id; taken by Fulfilment on the `OrderCancelling` event, G-97) → order → offers → drivers (closed by Fulfilment on `OrderCancelled`) |
 | Driver advances a stage (`DeliveryStateMachine::advance`) | delivery → order (picked up / delivered) |
 | Admin cancels a delivery | delivery → driver → order |
 | Admin reassigns a delivery | delivery → order (its domain event, review F8) → driver |
@@ -59,6 +59,16 @@ same driver at the same second, and the outcome of the failed side is the
 one wanted anyway (the suspended driver does not get the delivery), so it is
 left as is and noted here.
 
+## Events between modules (G-181, G-97)
+
+Since tracker G-181 the order and its delivery are moved by events between
+the modules (`App\Providers\ModuleListeners`) rather than direct calls.
+The listeners run at once, inside the sender's transaction, so the lock
+order above is unchanged: Fulfilment sends its events while holding the
+delivery row, and Ordering locks the order after it; a cancellation sends
+`OrderCancelling` first, so Fulfilment locks the delivery rows before
+Ordering locks the order. A listener that fails rolls the whole change back.
+
 ## Rules for new code
 
 - Take locks in the order above. If a path needs the order and its delivery,
@@ -70,3 +80,5 @@ left as is and noted here.
   piling requests up.
 - A new path that locks both deliveries and orders gets a case in
   `AcceptVersusCancelTest`.
+- A new event between modules runs inside the sender's transaction: its
+  listener takes locks after the sender's, so check the order above.

@@ -8,6 +8,7 @@ use App\Casts\EncryptedText;
 use App\Domain\Customers\OtpPurpose;
 use App\Models\Concerns\HasEncryptedPhone;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -20,7 +21,9 @@ use Illuminate\Database\Eloquent\Model;
  */
 class OtpCode extends Model
 {
-    use HasEncryptedPhone, MassPrunable;
+    use HasEncryptedPhone;
+    use HasFactory;
+    use MassPrunable;
 
     protected $guarded = [];
 

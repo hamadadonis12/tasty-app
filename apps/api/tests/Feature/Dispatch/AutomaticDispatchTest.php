@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Dispatch;
 
-use App\Application\Customers\OtpService;
+use App\Application\Accounts\OtpService;
 use App\Application\Orders\OrderStateMachine;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
@@ -55,7 +55,7 @@ final class AutomaticDispatchTest extends TestCase
         }
 
         $this->owner = User::factory()->owner()->create();
-        RestaurantUser::create(['restaurant_id' => $restaurant->id, 'user_id' => $this->owner->id, 'role' => 'owner']);
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $restaurant->id, 'user_id' => $this->owner->id]);
     }
 
     protected function tearDown(): void

@@ -32,11 +32,13 @@ class DispatchAttempt extends Model
         ];
     }
 
+    /** @return BelongsTo<Delivery, $this> */
     public function delivery(): BelongsTo
     {
         return $this->belongsTo(Delivery::class);
     }
 
+    /** @return HasMany<DispatchAttemptRejection, $this> */
     public function rejections(): HasMany
     {
         return $this->hasMany(DispatchAttemptRejection::class);

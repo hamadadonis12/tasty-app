@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Restaurants;
 
+use App\Application\Realtime\StaffBranches;
 use App\Models\Branch;
 use App\Models\Restaurant;
 use App\Models\RestaurantUser;
@@ -19,7 +20,7 @@ use Illuminate\Support\Collection;
  * assigned restaurants and branches, and that has to be true of the query
  * itself - not of the buttons the portal chose to render.
  */
-final class RestaurantAccess
+final class RestaurantAccess implements StaffBranches
 {
     /** Restaurants the user belongs to. Administrators are not covered here. */
     public function restaurantsFor(User $user): Collection
@@ -56,6 +57,17 @@ final class RestaurantAccess
             ->unique('id')
             ->sortBy('name')
             ->values();
+    }
+
+    /**
+     * The ids of branchesFor(), for the realtime feed (the StaffBranches
+     * port, tracker G-181).
+     *
+     * @return list<int>
+     */
+    public function branchIdsFor(User $user): array
+    {
+        return $this->branchesFor($user)->pluck('id')->map(fn ($id): int => (int) $id)->values()->all();
     }
 
     public function canAccessRestaurant(User $user, Restaurant $restaurant): bool

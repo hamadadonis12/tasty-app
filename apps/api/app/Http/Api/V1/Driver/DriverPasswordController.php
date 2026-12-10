@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Driver;
 
+use App\Application\Accounts\OtpService;
 use App\Application\Audit\AuditLogger;
-use App\Application\Customers\OtpService;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Shared\ErrorCode;

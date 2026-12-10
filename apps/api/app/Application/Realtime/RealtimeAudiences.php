@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Application\Realtime;
 
-use App\Application\Restaurants\RestaurantAccess;
 use App\Domain\Accounts\Permission;
 use App\Models\Customer;
 use App\Models\Driver;
@@ -34,7 +33,7 @@ use Illuminate\Support\Facades\Cache;
  */
 final class RealtimeAudiences
 {
-    public function __construct(private readonly RestaurantAccess $access) {}
+    public function __construct(private readonly StaffBranches $access) {}
 
     /** @return array<int, array{0: string, 1: int}> */
     public function for(User $user): array
@@ -113,7 +112,7 @@ final class RealtimeAudiences
             }
         }
 
-        foreach ($this->access->branchesFor($user)->pluck('id') as $branchId) {
+        foreach ($this->access->branchIdsFor($user) as $branchId) {
             $audiences[] = ['branch', (int) $branchId];
         }
 

@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace App\Application\Deliveries;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Drivers\DriverAvailability;
 use App\Application\Earnings\EarningsLedger;
-use App\Application\Orders\OrderStateMachine;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
-use App\Domain\Orders\CancellationReason;
-use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Events\FailedDeliveryResolved;
 use App\Models\Delivery;
 use App\Models\DeliveryEvent;
 use App\Models\DeliveryFailure;
@@ -57,8 +56,8 @@ final class FailedDeliveries
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly EventBus $events,
-        private readonly OrderStateMachine $orders,
         private readonly EarningsLedger $earnings,
+        private readonly DriverAvailability $availability,
     ) {}
 
     public function report(
@@ -153,7 +152,7 @@ final class FailedDeliveries
                 $this->earnings->recordFor($delivery);
 
                 // Free for the next order at once.
-                $driver->forceFill(['idle_since' => now()])->save();
+                $this->availability->freeFromNow($driver);
 
                 $order->forceFill(['delivery_failed_at' => now()])->save();
 
@@ -212,17 +211,14 @@ final class FailedDeliveries
                 'resolved_at' => now(),
             ])->save();
 
-            if (! $order->status->isTerminal()) {
-                $this->orders->transition(
-                    $order,
-                    OrderStatus::Cancelled,
-                    $actor,
-                    // A code: what happened to the food. Why the delivery
-                    // failed stays on the failure itself.
-                    $outcome === 'discarded' ? 'delivery_failed_food_discarded' : 'delivery_failed_food_returned',
-                    CancellationReason::DeliveryFailed,
-                );
-            }
+            // Ordering cancels its own order, in this transaction (G-181).
+            event(new FailedDeliveryResolved(
+                (int) $order->id,
+                (int) $actor->id,
+                // A code: what happened to the food. Why the delivery
+                // failed stays on the failure itself.
+                $outcome === 'discarded' ? 'delivery_failed_food_discarded' : 'delivery_failed_food_returned',
+            ));
 
             $this->audit->record('delivery.failure_resolved', $failure, $actor, $note, after: [
                 'outcome' => $outcome,

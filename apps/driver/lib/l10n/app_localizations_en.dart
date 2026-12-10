@@ -784,4 +784,92 @@ class AppLocalizationsEn extends AppLocalizations {
   String groupedOfferPlain(String reference) {
     return 'A second order on your way: it joins $reference.';
   }
+
+  @override
+  String get driverTermsTitle => 'Driver terms';
+
+  @override
+  String get driverTermsIntro => 'Read the terms you work under. You need to accept them to go online.';
+
+  @override
+  String driverTermsVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get acceptDriverTerms => 'I have read and accept these terms';
+
+  @override
+  String get driverTermsAccepted => 'You have accepted these terms.';
+
+  @override
+  String get driverTermsNone => 'There are no terms to accept yet.';
+
+  @override
+  String get driverTermsBanner => 'New driver terms: read and accept them to go online.';
+
+  @override
+  String get driverTermsRead => 'Read the terms';
+
+  @override
+  String get payoutTitle => 'Where I am paid';
+
+  @override
+  String payoutIntro(int hours) {
+    return 'Your earnings are paid to this account. A new one is checked by TastyLife and used $hours hours after the change at the earliest.';
+  }
+
+  @override
+  String get payoutInUse => 'Paid to';
+
+  @override
+  String get payoutNone => 'No account checked yet. Add one so you can be paid.';
+
+  @override
+  String payoutWaitingCheck(String label) {
+    return '$label is waiting for TastyLife to check it.';
+  }
+
+  @override
+  String payoutWaitingHold(String label, String date) {
+    return '$label is checked and will be used from $date.';
+  }
+
+  @override
+  String payoutRejected(String label, String reason) {
+    return '$label was not accepted: $reason';
+  }
+
+  @override
+  String get payoutChange => 'Change payout account';
+
+  @override
+  String get payoutMobileMoney => 'Mobile money';
+
+  @override
+  String get payoutBank => 'Bank account';
+
+  @override
+  String get payoutNetwork => 'Network';
+
+  @override
+  String get payoutPhone => 'Mobile money number';
+
+  @override
+  String get payoutBankName => 'Bank';
+
+  @override
+  String get payoutAccountNumber => 'Account number';
+
+  @override
+  String get payoutHolderName => 'Name on the account';
+
+  @override
+  String get payoutSave => 'Send for checking';
+
+  @override
+  String get payoutSent => 'Sent. TastyLife will check it; until then you are paid to your current account.';
+
+  @override
+  String get payoutFillAll => 'Fill in every field.';
 }

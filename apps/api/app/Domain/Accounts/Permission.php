@@ -58,6 +58,13 @@ enum Permission: string
     case AdminDriverKycReview = 'admin.driver.kyc.review';
     case AdminDriverKycDecide = 'admin.driver.kyc.decide';
 
+    // Driver agreements and payout accounts (tracker G-121). Publishing the
+    // terms every driver must accept is a legal act; seeing a driver's full
+    // mobile money or bank number, and confirming it, is a money one. Both
+    // are kept apart from seeing the roster.
+    case AdminDriverAgreementManage = 'admin.driver.agreement.manage';
+    case AdminDriverPayoutVerify = 'admin.driver.payout.verify';
+
     case AdminOrderView = 'admin.order.view';
     case AdminDeliveryView = 'admin.delivery.view';
     case AdminDispatchView = 'admin.dispatch.view';
@@ -123,6 +130,8 @@ enum Permission: string
             self::AdminDriverLiveLocation => 'Watch driver positions on the operations map',
             self::AdminDriverKycReview => __('View driver identity documents'),
             self::AdminDriverKycDecide => 'Approve, reject or suspend drivers',
+            self::AdminDriverAgreementManage => __('Publish the driver agreement'),
+            self::AdminDriverPayoutVerify => __('See and verify where drivers are paid'),
             self::AdminOrderView => __('View customers and orders'),
             self::AdminDeliveryView => __('View deliveries and their history'),
             self::AdminDispatchView => __('View dispatch offers and attempts'),

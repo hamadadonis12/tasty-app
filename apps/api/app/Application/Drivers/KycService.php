@@ -5,19 +5,17 @@ declare(strict_types=1);
 namespace App\Application\Drivers;
 
 use App\Application\Audit\AuditLogger;
-use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Events\DomainEvents;
-use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Drivers\KycStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
-use App\Models\DispatchOffer;
+use App\Events\DriverLostApproval;
+use App\Events\DriverRemovedFromDispatch;
 use App\Models\Driver;
 use App\Models\DriverDocument;
 use App\Models\DriverKycEvent;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Driver verification decisions.
@@ -110,12 +108,11 @@ final class KycService
              * believing they were working and wondering why no offers came.
              */
             if (! $to->permitsWork()) {
-                $driver->forceFill(['availability' => 'offline', 'idle_since' => null])->save();
+                app(DriverAvailability::class)->takeOffline($driver);
 
-                // Nobody keeps being asked to deliver for us (audit NF-040).
-                DispatchOffer::where('driver_id', $driver->id)
-                    ->where('status', 'offered')
-                    ->update(['status' => 'expired', 'responded_at' => now(), 'updated_at' => now()]);
+                // Nobody keeps being asked to deliver for us (audit NF-040):
+                // Fulfilment closes their offers (G-181).
+                event(new DriverRemovedFromDispatch((int) $driver->id));
             }
 
             DriverKycEvent::create([
@@ -142,37 +139,11 @@ final class KycService
             );
 
             /*
-             * The delivery they hold (audit NF-040).
-             *
-             * Before pickup it goes to another driver at once. Once they are
-             * carrying the food it cannot be taken back from here, so the
-             * decision stands but is loudly flagged for the admin to
-             * follow up by phone.
+             * The delivery they hold (audit NF-040): Fulfilment reassigns it,
+             * or flags it if the food is already on board (G-181).
              */
             if (! $to->permitsWork()) {
-                // Every delivery they hold: two when carried together (G-124).
-                foreach ($driver->liveDeliveries()->get() as $live) {
-                    /** @var DeliveryStage $stage */
-                    $stage = $live->stage;
-
-                    if ($stage->hasCustomerOrder()) {
-                        $this->audit->record(
-                            action: 'driver.suspended_with_food',
-                            subject: $live,
-                            actor: $actor,
-                            reason: $reason,
-                        );
-                        Log::warning('A driver lost approval while carrying an order.', [
-                            'driver_id' => $driver->id, 'delivery_id' => $live->id,
-                        ]);
-                    } else {
-                        app(DeliveryStateMachine::class)->reassign(
-                            $live,
-                            $actor,
-                            __('The driver is no longer approved: :reason', ['reason' => (string) $reason]),
-                        );
-                    }
-                }
+                event(new DriverLostApproval((int) $driver->id, (int) $actor->id, $reason));
             }
 
             return $driver->fresh();

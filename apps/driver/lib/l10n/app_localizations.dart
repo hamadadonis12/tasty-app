@@ -1443,6 +1443,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A second order on your way: it joins {reference}.'**
   String groupedOfferPlain(String reference);
+
+  /// Driver terms
+  ///
+  /// In en, this message translates to:
+  /// **'Driver terms'**
+  String get driverTermsTitle;
+
+  /// Read the terms you work under. You need to accept them to go online.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the terms you work under. You need to accept them to go online.'**
+  String get driverTermsIntro;
+
+  /// Version {version}
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String driverTermsVersion(String version);
+
+  /// I have read and accept these terms
+  ///
+  /// In en, this message translates to:
+  /// **'I have read and accept these terms'**
+  String get acceptDriverTerms;
+
+  /// You have accepted these terms.
+  ///
+  /// In en, this message translates to:
+  /// **'You have accepted these terms.'**
+  String get driverTermsAccepted;
+
+  /// There are no terms to accept yet.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no terms to accept yet.'**
+  String get driverTermsNone;
+
+  /// New driver terms: read and accept them to go online.
+  ///
+  /// In en, this message translates to:
+  /// **'New driver terms: read and accept them to go online.'**
+  String get driverTermsBanner;
+
+  /// Read the terms
+  ///
+  /// In en, this message translates to:
+  /// **'Read the terms'**
+  String get driverTermsRead;
+
+  /// Where I am paid
+  ///
+  /// In en, this message translates to:
+  /// **'Where I am paid'**
+  String get payoutTitle;
+
+  /// Your earnings are paid to this account. A new one is checked by TastyLife and used {hours} hours after the change at the earliest.
+  ///
+  /// In en, this message translates to:
+  /// **'Your earnings are paid to this account. A new one is checked by TastyLife and used {hours} hours after the change at the earliest.'**
+  String payoutIntro(int hours);
+
+  /// Paid to
+  ///
+  /// In en, this message translates to:
+  /// **'Paid to'**
+  String get payoutInUse;
+
+  /// No account checked yet. Add one so you can be paid.
+  ///
+  /// In en, this message translates to:
+  /// **'No account checked yet. Add one so you can be paid.'**
+  String get payoutNone;
+
+  /// {label} is waiting for TastyLife to check it.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} is waiting for TastyLife to check it.'**
+  String payoutWaitingCheck(String label);
+
+  /// {label} is checked and will be used from {date}.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} is checked and will be used from {date}.'**
+  String payoutWaitingHold(String label, String date);
+
+  /// {label} was not accepted: {reason}
+  ///
+  /// In en, this message translates to:
+  /// **'{label} was not accepted: {reason}'**
+  String payoutRejected(String label, String reason);
+
+  /// Change payout account
+  ///
+  /// In en, this message translates to:
+  /// **'Change payout account'**
+  String get payoutChange;
+
+  /// Mobile money
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile money'**
+  String get payoutMobileMoney;
+
+  /// Bank account
+  ///
+  /// In en, this message translates to:
+  /// **'Bank account'**
+  String get payoutBank;
+
+  /// Network
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get payoutNetwork;
+
+  /// Mobile money number
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile money number'**
+  String get payoutPhone;
+
+  /// Bank
+  ///
+  /// In en, this message translates to:
+  /// **'Bank'**
+  String get payoutBankName;
+
+  /// Account number
+  ///
+  /// In en, this message translates to:
+  /// **'Account number'**
+  String get payoutAccountNumber;
+
+  /// Name on the account
+  ///
+  /// In en, this message translates to:
+  /// **'Name on the account'**
+  String get payoutHolderName;
+
+  /// Send for checking
+  ///
+  /// In en, this message translates to:
+  /// **'Send for checking'**
+  String get payoutSave;
+
+  /// Sent. TastyLife will check it; until then you are paid to your current account.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent. TastyLife will check it; until then you are paid to your current account.'**
+  String get payoutSent;
+
+  /// Fill in every field.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in every field.'**
+  String get payoutFillAll;
 }
 
 class _AppLocalizationsDelegate

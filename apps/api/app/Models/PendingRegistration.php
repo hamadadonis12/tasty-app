@@ -8,13 +8,16 @@ use App\Casts\EncryptedAddressJson;
 use App\Casts\EncryptedText;
 use App\Models\Concerns\HasEncryptedPhone;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 class PendingRegistration extends Model
 {
-    use HasEncryptedPhone, MassPrunable;
+    use HasEncryptedPhone;
+    use HasFactory;
+    use MassPrunable;
 
     protected $guarded = [];
 

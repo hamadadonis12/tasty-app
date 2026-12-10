@@ -45,7 +45,7 @@ final class ServiceabilityService
     /**
      * Branches that cover this point, ordered for Explore.
      *
-     * @return Collection<int, array{branch: Branch, promoted: bool, priority: ?int, is_open: bool, next_opening_at: ?string, eta: array}>
+     * @return Collection<int, array{branch: Branch, promoted: bool, priority: ?int, is_open: bool, next_opening_at: ?string, orderable: bool, eta: array{minutes: float, estimator: string, simulated: bool}}>
      */
     public function serviceableBranches(float $lat, float $lng, ?PromotionPlacement $placement = null): Collection
     {

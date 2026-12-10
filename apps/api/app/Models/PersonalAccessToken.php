@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -34,6 +35,8 @@ use Throwable;
  */
 final class PersonalAccessToken extends SanctumToken
 {
+    use HasFactory;
+
     /** last_used_at is not written more often than this. */
     private const LAST_USED_RESOLUTION_SECONDS = 60;
 

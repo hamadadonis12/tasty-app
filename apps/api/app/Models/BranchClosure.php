@@ -35,6 +35,7 @@ class BranchClosure extends Model
         return ['starts_at' => 'datetime', 'ends_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<Branch, $this> */
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class)->withTrashed();

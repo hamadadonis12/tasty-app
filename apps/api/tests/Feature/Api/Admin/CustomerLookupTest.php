@@ -226,7 +226,7 @@ final class CustomerLookupTest extends TestCase
         $delivered = Order::factory()->create(['customer_id' => $customer->id, 'status' => OrderStatus::Delivered, 'delivered_at' => now()]);
         Order::factory()->create(['customer_id' => $customer->id, 'status' => OrderStatus::Cancelled, 'cancelled_at' => now()]);
         Order::factory()->create();
-        LoyaltyEntry::create(['customer_id' => $customer->id, 'reason' => 'earned', 'points' => 110, 'order_id' => $delivered->id, 'occurred_at' => now()]);
+        LoyaltyEntry::factory()->create(['customer_id' => $customer->id, 'reason' => 'earned', 'points' => 110, 'order_id' => $delivered->id]);
 
         DB::table('disputes')->insert([
             'public_id' => (string) Str::uuid(), 'order_id' => $delivered->id, 'opened_by_party' => 'customer',
@@ -321,9 +321,15 @@ final class CustomerLookupTest extends TestCase
         // PR #60 review: the page showed "item_taken_off".
         $customer = $this->customer();
         $order = Order::factory()->create(['customer_id' => $customer->id]);
-        LoyaltyEntry::create(['customer_id' => $customer->id, 'reason' => 'reversed', 'points' => 40, 'order_id' => $order->id,
-            'note' => LoyaltyLedger::PARTIAL_RETURN_NOTE, 'occurred_at' => now()->subMinute()]);
-        LoyaltyEntry::create(['customer_id' => $customer->id, 'reason' => 'adjustment', 'points' => 5, 'note' => 'Typed by support', 'occurred_at' => now()]);
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $customer->id,
+            'reason' => 'reversed',
+            'points' => 40,
+            'order_id' => $order->id,
+            'note' => LoyaltyLedger::PARTIAL_RETURN_NOTE,
+            'occurred_at' => now()->subMinute(),
+        ]);
+        LoyaltyEntry::factory()->create(['customer_id' => $customer->id, 'reason' => 'adjustment', 'points' => 5, 'note' => 'Typed by support']);
 
         $this->actingAs($this->admin)->getJson("/api/v1/admin/customers/{$customer->public_id}/loyalty")
             ->assertOk()

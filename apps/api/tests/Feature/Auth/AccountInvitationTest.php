@@ -137,7 +137,7 @@ final class AccountInvitationTest extends TestCase
     {
         $restaurant = Restaurant::factory()->create();
         $owner = User::factory()->owner()->create();
-        RestaurantUser::create(['restaurant_id' => $restaurant->id, 'user_id' => $owner->id, 'role' => 'owner']);
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $restaurant->id, 'user_id' => $owner->id]);
 
         $this->actingAs($owner)->postJson("/api/v1/owner/restaurants/{$restaurant->public_id}/staff", [
             'name' => 'Grace Ilunga', 'email' => 'grace@burgerlab.test', 'role' => 'staff',

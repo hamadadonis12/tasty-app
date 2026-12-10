@@ -6,6 +6,9 @@ namespace App\Application\Notifications;
 
 use App\Application\Features\FeatureFlags;
 use App\Domain\Orders\OrderStatus;
+use App\Events\OfferMade;
+use App\Events\OrderStatusShown;
+use App\Events\PushRequested;
 use App\Jobs\SendPushNotification;
 use App\Models\Delivery;
 use App\Models\Driver;
@@ -41,6 +44,38 @@ final class PushNotifier
     public function liveActivity(Order $order): void
     {
         $this->liveActivities->refresh($order);
+    }
+
+    /*
+     * What the realtime feed announces (tracker G-181). The feed, a platform
+     * service, used to call this class; it now announces, and Notifications
+     * decides here what reaches a locked phone. In-process and at once,
+     * inside whatever transaction the announcement was made in; the pushes
+     * themselves are still queued after the commit.
+     */
+
+    public function onPushRequested(PushRequested $event): void
+    {
+        $this->notify($event->userId, $event->app, $event->message, $event->replace, $event->data, $event->inbox);
+    }
+
+    public function onOfferMade(OfferMade $event): void
+    {
+        $driver = Driver::query()->find($event->driverId);
+        $delivery = Delivery::query()->find($event->deliveryId);
+
+        if ($driver !== null && $delivery !== null) {
+            $this->offerCreated($driver, $delivery);
+        }
+    }
+
+    public function onOrderStatusShown(OrderStatusShown $event): void
+    {
+        $order = Order::query()->find($event->orderId);
+
+        if ($order !== null) {
+            $this->orderChanged($order, $event->to);
+        }
     }
 
     public function orderChanged(Order $order, string $to): void

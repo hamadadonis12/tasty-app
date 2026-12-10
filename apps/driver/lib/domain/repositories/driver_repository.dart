@@ -120,6 +120,20 @@ abstract class DriverRepository {
     String? photoName,
   });
 
+  /// The driver terms in force and whether this driver accepted them
+  /// (tracker G-121). Null inside the result when none are published.
+  Future<Result<DriverAgreement?>> agreement();
+
+  /// Accept the version that was shown.
+  Future<Result<void>> acceptAgreement(String version);
+
+  /// Where earnings are paid, masked, and any change waiting (G-121).
+  Future<Result<PayoutAccountSummary>> payoutAccount();
+
+  /// A new payout account: checked by TastyLife, used 24 hours later at the
+  /// earliest. The idempotency key stops a retried tap sending it twice.
+  Future<Result<PayoutAccountSummary>> submitPayoutAccount(PayoutAccountInput input, {required String idempotencyKey});
+
   Future<Result<EarningsSummary>> earnings({String period = 'today'});
 
   /// One page of past deliveries, newest first; [historyPageSize] a page.

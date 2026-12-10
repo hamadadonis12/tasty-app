@@ -114,9 +114,19 @@ class DriverProfile {
     this.location,
     this.expiredDocuments = const [],
     this.expiringSoon = false,
+    this.mustAcceptAgreement = false,
+    this.payoutAccount,
   });
 
   final String id;
+
+  /// Terms are in force that the driver has not accepted yet (tracker
+  /// G-121): the server refuses to put them online until they do.
+  final bool mustAcceptAgreement;
+
+  /// Where earnings are paid, masked ("M-Pesa ••• 4521"); null until an
+  /// account is checked by TastyLife (tracker G-121).
+  final String? payoutAccount;
   final String name;
   final String? phone;
   final KycStatus kycStatus;
@@ -155,6 +165,8 @@ class DriverProfile {
     location: status,
     expiredDocuments: expiredDocuments,
     expiringSoon: expiringSoon,
+    mustAcceptAgreement: mustAcceptAgreement,
+    payoutAccount: payoutAccount,
   );
 
   factory DriverProfile.fromJson(Map<String, dynamic> json) {
@@ -163,8 +175,11 @@ class DriverProfile {
     final documents = (expiry['documents'] as List<dynamic>? ?? const [])
         .whereType<Map<String, dynamic>>()
         .toList();
+    final agreement = json['agreement'] as Map<String, dynamic>? ?? const {};
 
     return DriverProfile(
+      mustAcceptAgreement: agreement['must_accept'] as bool? ?? false,
+      payoutAccount: json['payout_account'] as String?,
       expiredDocuments: (expiry['expired'] as List<dynamic>? ?? const []).whereType<String>().toList(),
       expiringSoon: documents.any((d) {
         final days = d['days_left'];
@@ -375,4 +390,144 @@ class FailedDeliveryReport {
 
   /// The server's sentence for the driver, in their language.
   final String message;
+}
+
+/// The terms drivers work under, as the server sends them (tracker G-121).
+class DriverAgreement {
+  const DriverAgreement({
+    required this.version,
+    required this.title,
+    required this.body,
+    required this.accepted,
+    required this.mustAccept,
+  });
+
+  /// Null when no terms have been published: there is nothing to accept.
+  static DriverAgreement? fromJson(Map<String, dynamic> json) {
+    final agreement = json['agreement'] as Map<String, dynamic>?;
+    if (agreement == null) return null;
+
+    return DriverAgreement(
+      version: agreement['version'] as String? ?? '',
+      title: agreement['title'] as String? ?? '',
+      body: agreement['body'] as String? ?? '',
+      accepted: json['accepted'] as bool? ?? false,
+      mustAccept: json['must_accept'] as bool? ?? false,
+    );
+  }
+
+  /// Sent back when accepting, so a newer version published meanwhile is
+  /// never accepted unseen.
+  final String version;
+  final String title;
+  final String body;
+  final bool accepted;
+  final bool mustAccept;
+}
+
+/// One payout account as the driver sees it: masked, never the full number.
+class PayoutAccountView {
+  const PayoutAccountView({
+    required this.label,
+    required this.state,
+    this.usableFrom,
+    this.reason,
+  });
+
+  factory PayoutAccountView.fromJson(Map<String, dynamic> json) => PayoutAccountView(
+    label: json['label'] as String? ?? '',
+    state: json['state'] as String? ?? 'pending',
+    usableFrom: DateTime.tryParse(json['usable_from'] as String? ?? '')?.toLocal(),
+    reason: json['reason'] as String?,
+  );
+
+  /// "M-Pesa ••• 4521".
+  final String label;
+
+  /// in_use, pending, verified_waiting or rejected.
+  final String state;
+
+  /// Not paid there before this, even once checked (24 hours after the change).
+  final DateTime? usableFrom;
+
+  /// Why TastyLife refused it.
+  final String? reason;
+}
+
+class PayoutNetwork {
+  const PayoutNetwork({required this.code, required this.name});
+
+  final String code;
+  final String name;
+}
+
+/// Where the driver is paid, and any change waiting (tracker G-121).
+class PayoutAccountSummary {
+  const PayoutAccountSummary({
+    this.inUse,
+    this.waiting,
+    this.rejected,
+    this.networks = const [],
+    this.holdHours = 24,
+  });
+
+  factory PayoutAccountSummary.fromJson(Map<String, dynamic> json) {
+    PayoutAccountView? view(String key) {
+      final value = json[key];
+      return value is Map<String, dynamic> ? PayoutAccountView.fromJson(value) : null;
+    }
+
+    return PayoutAccountSummary(
+      inUse: view('in_use'),
+      waiting: view('waiting'),
+      rejected: view('rejected'),
+      networks: (json['networks'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map((n) => PayoutNetwork(code: n['code'] as String? ?? '', name: n['name'] as String? ?? ''))
+          .where((n) => n.code.isNotEmpty)
+          .toList(),
+      holdHours: json['hold_hours'] as int? ?? 24,
+    );
+  }
+
+  final PayoutAccountView? inUse;
+  final PayoutAccountView? waiting;
+  final PayoutAccountView? rejected;
+  final List<PayoutNetwork> networks;
+  final int holdHours;
+}
+
+/// A new payout account, as the driver typed it.
+class PayoutAccountInput {
+  const PayoutAccountInput.mobileMoney({
+    required String this.network,
+    required String this.phone,
+    required this.holderName,
+  }) : method = 'mobile_money',
+       bankName = null,
+       accountNumber = null;
+
+  const PayoutAccountInput.bank({
+    required String this.bankName,
+    required String this.accountNumber,
+    required this.holderName,
+  }) : method = 'bank',
+       network = null,
+       phone = null;
+
+  final String method;
+  final String? network;
+  final String? phone;
+  final String? bankName;
+  final String? accountNumber;
+  final String holderName;
+
+  Map<String, dynamic> toJson() => {
+    'method': method,
+    'network': ?network,
+    'phone': ?phone,
+    'bank_name': ?bankName,
+    'account_number': ?accountNumber,
+    'holder_name': holderName,
+  };
 }

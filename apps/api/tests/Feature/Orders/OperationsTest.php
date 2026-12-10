@@ -69,7 +69,7 @@ final class OperationsTest extends TestCase
         }
 
         $this->owner = User::factory()->owner()->create();
-        RestaurantUser::create(['restaurant_id' => $restaurant->id, 'user_id' => $this->owner->id, 'role' => 'owner']);
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $restaurant->id, 'user_id' => $this->owner->id]);
         $this->admin = User::factory()->admin()->create();
     }
 
@@ -238,7 +238,7 @@ final class OperationsTest extends TestCase
             'discount_centimes' => 2000000, 'code_discount_centimes' => 200000, 'loyalty_points_redeemed' => 18000,
             'total_centimes' => 2800000 - 2000000,
         ])->save();
-        LoyaltyEntry::create(['customer_id' => $order->customer_id, 'reason' => 'redeemed', 'points' => -18000, 'order_id' => $order->id, 'occurred_at' => now()]);
+        LoyaltyEntry::factory()->create(['customer_id' => $order->customer_id, 'reason' => 'redeemed', 'points' => -18000, 'order_id' => $order->id]);
 
         return $order;
     }

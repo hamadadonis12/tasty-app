@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Application\Accounts\OtpService;
 use App\Application\Customers\CatalogueCache;
-use App\Application\Customers\OtpService;
 use App\Application\Devices\PushResultHandler;
 use App\Application\Notifications\BroadcastAudience;
 use App\Application\Payments\PaymentOptions;
+use App\Application\Realtime\StaffBranches;
 use App\Application\Reporting\BroadcastRecipients;
+use App\Application\Reporting\DriverPayoutDestinations;
+use App\Application\Restaurants\RestaurantAccess;
 use App\Application\Settlements\DriverAdjustmentLedger;
 use App\Application\Settlements\DriverCashLedger;
+use App\Application\Settlements\PayoutDestinations;
 use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DriverAdjustments;
@@ -96,6 +100,14 @@ class AppServiceProvider extends ServiceProvider
         // asks through its own port; Reporting, which may read customers and
         // drivers, answers. See BroadcastAudience.
         $this->app->bind(BroadcastAudience::class, BroadcastRecipients::class);
+
+        // Which branches' realtime feeds a restaurant member may join
+        // (G-181): the feed asks through its own port; Catalogue answers.
+        $this->app->bind(StaffBranches::class, RestaurantAccess::class);
+
+        // Where a driver's statement is paid (G-121): Payments asks through
+        // its own port; Reporting answers from the Drivers module.
+        $this->app->bind(PayoutDestinations::class, DriverPayoutDestinations::class);
 
         /*
          * Lingala and Kikongo fall back to French, not English. See the class.
@@ -275,6 +287,9 @@ class AppServiceProvider extends ServiceProvider
         // A queued job's error reports carry the id of the request that
         // queued it, like its log lines do (audits G-73, G-23).
         Context::hydrated(fn (Repository $context) => Trace::restored($context));
+
+        // One module telling another (G-181, G-97): see ModuleListeners.
+        ModuleListeners::register();
 
         $this->limitQueryTime();
         $this->routeJobsToTheirQueues();

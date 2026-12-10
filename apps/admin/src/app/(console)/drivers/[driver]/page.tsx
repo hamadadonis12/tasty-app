@@ -107,6 +107,43 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
 
       {cash && <DriverCashCard cash={cash} t={t} locale={locale} />}
 
+      {/* The terms they accepted and where they are paid (tracker G-121).
+          Left out when an older API does not send them yet. */}
+      {driver.agreement && driver.payout_account && (
+      <Card title={t("terms.driverCard")}>
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+          <dt className="text-black/60">{t("terms.accepted")}</dt>
+          <dd>
+            {driver.agreement.accepted_version
+              ? t("terms.acceptedVersion", {
+                  version: driver.agreement.accepted_version,
+                  date: driver.agreement.accepted_at ? shortDateTime(driver.agreement.accepted_at, locale) : "—",
+                })
+              : t("terms.neverAccepted")}
+            {driver.agreement.must_accept && (
+              <>
+                {" "}
+                <Pill tone="warn">{t("terms.mustAccept", { version: driver.agreement.version_in_force ?? "—" })}</Pill>
+              </>
+            )}
+            {driver.agreement.accepted_ip && (
+              <span className="block text-xs text-black/60">
+                {driver.agreement.accepted_ip}
+                {driver.agreement.accepted_device ? ` · ${driver.agreement.accepted_device}` : ""}
+              </span>
+            )}
+          </dd>
+          <dt className="text-black/60">{t("payout.paidTo")}</dt>
+          <dd>
+            {driver.payout_account.in_use ?? t("payout.noneInUse")}
+            {driver.payout_account.waiting && (
+              <span className="block text-xs text-black/60">{t("payout.waitingChange", { label: driver.payout_account.waiting })}</span>
+            )}
+          </dd>
+        </dl>
+      </Card>
+      )}
+
       <Card title={t("drivers.phones")}>
         {(driver.devices ?? []).length === 0 ? (
           <p className="text-sm text-black/60">{t("drivers.phones_none")}</p>

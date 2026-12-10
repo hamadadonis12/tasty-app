@@ -17,7 +17,7 @@ use RuntimeException;
  * Named errorCode rather than code because Exception already owns $code as a
  * non-readonly integer.
  */
-class DomainException extends RuntimeException
+final class DomainException extends RuntimeException
 {
     public function __construct(
         public readonly ErrorCode $errorCode,
@@ -29,6 +29,6 @@ class DomainException extends RuntimeException
 
     public static function of(ErrorCode $errorCode, array $details = [], ?string $message = null): static
     {
-        return new static($errorCode, $details, $message);
+        return new self($errorCode, $details, $message);
     }
 }

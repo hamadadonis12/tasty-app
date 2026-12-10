@@ -60,12 +60,12 @@ final class RealtimeEventTest extends TestCase
         }
 
         $this->owner = User::factory()->owner()->create();
-        RestaurantUser::create(['restaurant_id' => $this->burgerLab->id, 'user_id' => $this->owner->id, 'role' => 'owner']);
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $this->burgerLab->id, 'user_id' => $this->owner->id]);
 
         $rival = Restaurant::factory()->create(['name' => "Shawar'Mama"]);
         Branch::factory()->create(['restaurant_id' => $rival->id, 'name' => 'Bandal']);
         $this->rivalOwner = User::factory()->owner()->create();
-        RestaurantUser::create(['restaurant_id' => $rival->id, 'user_id' => $this->rivalOwner->id, 'role' => 'owner']);
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $rival->id, 'user_id' => $this->rivalOwner->id]);
 
         $this->driver = Driver::factory()->readyInGombe()->create();
         $this->otherDriver = Driver::factory()->readyInGombe()->create();
@@ -198,13 +198,10 @@ final class RealtimeEventTest extends TestCase
         $delivery = app(DispatchService::class)->dispatch($order);
 
         // A second open offer, as broadcast dispatch would produce.
-        DispatchOffer::create([
+        DispatchOffer::factory()->create([
             'delivery_id' => $delivery->id,
             'driver_id' => $this->otherDriver->id,
-            'status' => 'offered',
             'rank' => 2,
-            'expires_at' => now()->addSeconds(45),
-            'offered_at' => now(),
         ]);
 
         $winner = Driver::find($delivery->offers()->where('rank', 1)->sole()->driver_id);

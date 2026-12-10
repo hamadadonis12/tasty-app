@@ -88,6 +88,8 @@ export type Statement = {
   status: "issued" | "paid" | "carried_forward";
   paid_at: string | null;
   payment_reference: string | null;
+  /** Where a driver's pay goes, masked ("M-Pesa ••• 4521"); null for a restaurant (G-121). */
+  payout_destination?: string | null;
   created_at: string;
   lines?: {
     kind: "order" | "delivery" | "adjustment" | "cash";

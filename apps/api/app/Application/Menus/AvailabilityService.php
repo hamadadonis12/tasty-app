@@ -60,7 +60,7 @@ final class AvailabilityService
              * expire the hold on the spot.
              */
             $setting->out_of_stock_until = $availability === Availability::OutOfStockUntilOpen
-                ? $this->schedule->openingAfterCurrentService($branch)
+                ? $this->schedule->openingAfterCurrentService($branch)?->toMutable()
                 : null;
 
             $setting->save();

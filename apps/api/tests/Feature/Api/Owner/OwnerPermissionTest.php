@@ -47,10 +47,10 @@ final class OwnerPermissionTest extends TestCase
         $this->branch = Branch::factory()->create(['restaurant_id' => $this->restaurant->id]);
 
         $this->owner = User::factory()->owner()->create();
-        RestaurantUser::create(['restaurant_id' => $this->restaurant->id, 'user_id' => $this->owner->id, 'role' => 'owner']);
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $this->restaurant->id, 'user_id' => $this->owner->id]);
 
         $this->staff = User::factory()->staff()->create();
-        RestaurantUser::create(['restaurant_id' => $this->restaurant->id, 'user_id' => $this->staff->id, 'role' => 'staff']);
+        RestaurantUser::factory()->staff()->create(['restaurant_id' => $this->restaurant->id, 'user_id' => $this->staff->id]);
     }
 
     protected function tearDown(): void

@@ -36,17 +36,23 @@ class DispatchOffer extends Model
         ];
     }
 
+    /** @return BelongsTo<Delivery, $this> */
     public function delivery(): BelongsTo
     {
         return $this->belongsTo(Delivery::class);
     }
 
+    /** @return BelongsTo<Driver, $this> */
     public function driver(): BelongsTo
     {
         return $this->belongsTo(Driver::class);
     }
 
-    /** The driver's delivery this order would be added to (grouped deliveries, G-124). */
+    /**
+     * The driver's delivery this order would be added to (grouped deliveries, G-124).
+     *
+     * @return BelongsTo<Delivery, $this>
+     */
     public function groupedWith(): BelongsTo
     {
         return $this->belongsTo(Delivery::class, 'grouped_with_delivery_id');

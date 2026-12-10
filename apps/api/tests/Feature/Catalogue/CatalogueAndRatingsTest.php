@@ -216,7 +216,7 @@ final class CatalogueAndRatingsTest extends TestCase
         $this->actingAs($user)->postJson("/api/v1/customer/orders/{$there->public_id}/rating", ['restaurant_score' => 1, 'comment' => 'Limete was cold'])->assertCreated();
 
         $staff = User::factory()->staff()->create();
-        RestaurantUser::create(['restaurant_id' => $this->restaurant->id, 'user_id' => $staff->id, 'role' => 'staff'])
+        RestaurantUser::factory()->staff()->create(['restaurant_id' => $this->restaurant->id, 'user_id' => $staff->id])
             ->branches()->attach($this->branch->id);
 
         $profile = $this->actingAs($staff)->getJson("/api/v1/owner/restaurants/{$this->restaurant->public_id}/profile")->assertOk();

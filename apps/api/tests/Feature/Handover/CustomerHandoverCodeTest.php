@@ -55,13 +55,10 @@ final class CustomerHandoverCodeTest extends TestCase
             'status' => 'picked_up',
         ]);
 
-        $this->delivery = Delivery::create([
+        $this->delivery = Delivery::factory()->create([
             'order_id' => $this->order->id,
             'driver_id' => Driver::factory()->readyInGombe()->create()->id,
             'stage' => 'toCustomer',
-            'branch_h3' => $branch->h3_cell,
-            'customer_h3' => $this->customer->addresses()->first()->h3_cell,
-            'payout_centimes' => 250000,
         ]);
     }
 

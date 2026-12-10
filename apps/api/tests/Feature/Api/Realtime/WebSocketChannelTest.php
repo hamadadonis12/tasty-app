@@ -57,7 +57,7 @@ final class WebSocketChannelTest extends TestCase
         $restaurant = Restaurant::factory()->create();
         $this->branch = Branch::factory()->create(['restaurant_id' => $restaurant->id]);
         $this->owner = User::factory()->owner()->create();
-        RestaurantUser::create(['restaurant_id' => $restaurant->id, 'user_id' => $this->owner->id, 'role' => 'owner']);
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $restaurant->id, 'user_id' => $this->owner->id]);
     }
 
     private function authorise(User $user, string $channel): TestResponse
@@ -91,7 +91,7 @@ final class WebSocketChannelTest extends TestCase
         // Review L11: who may join was remembered for a minute.
         $other = Branch::factory()->create(['restaurant_id' => $this->branch->restaurant_id]);
         $staff = User::factory()->staff()->create();
-        $membership = RestaurantUser::create(['restaurant_id' => $this->branch->restaurant_id, 'user_id' => $staff->id, 'role' => 'staff']);
+        $membership = RestaurantUser::factory()->staff()->create(['restaurant_id' => $this->branch->restaurant_id, 'user_id' => $staff->id]);
         $membership->branches()->attach([$this->branch->id, $other->id]);
 
         $this->authorise($staff, "private-branch.{$other->id}")->assertOk();

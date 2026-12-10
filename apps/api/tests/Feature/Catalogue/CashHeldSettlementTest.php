@@ -23,6 +23,7 @@ use App\Models\Delivery;
 use App\Models\Driver;
 use App\Models\DriverCashEntry;
 use App\Models\DriverEarning;
+use App\Models\DriverPayoutAccount;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\ReconciliationMismatch;
@@ -283,6 +284,32 @@ final class CashHeldSettlementTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-12-03 10:00:00', 'UTC'));
 
         return $order;
+    }
+
+    #[Test]
+    public function g121_a_drivers_statement_says_where_the_pay_goes(): void
+    {
+        $driver = Driver::factory()->approved()->create(['city_id' => $this->kinshasa->id]);
+        $this->lastWeekDelivery($driver);
+        DriverPayoutAccount::factory()->verified()->create(['driver_id' => $driver->id]);
+        // A newer change, verified but still in its 24 hours: not used yet.
+        DriverPayoutAccount::factory()->create([
+            'driver_id' => $driver->id, 'status' => 'verified', 'verified_at' => now(),
+            'label' => 'Airtel Money ••• 9000', 'network' => 'airtel_money', 'usable_from' => now()->addHours(5),
+        ]);
+
+        $this->generate();
+
+        $statement = SettlementStatement::where('party_type', 'driver')->where('driver_id', $driver->id)->sole();
+        $this->assertSame('M-Pesa ••• 4521', $statement->getAttribute('payout_destination'));
+
+        // Paid a day later: the new account is in use by then, and the
+        // statement records where the money actually went.
+        $this->travel(6)->hours();
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/statements/{$statement->public_id}/paid", ['payment_reference' => 'MP-1'])
+            ->assertOk()
+            ->assertJsonPath('data.payout_destination', 'Airtel Money ••• 9000');
+        $this->assertStringNotContainsString('+243810004521', (string) json_encode($statement->fresh()?->toArray()));
     }
 
     #[Test]

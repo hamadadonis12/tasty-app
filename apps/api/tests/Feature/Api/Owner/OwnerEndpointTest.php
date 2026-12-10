@@ -56,8 +56,9 @@ final class OwnerEndpointTest extends TestCase
         $this->limete = $this->branch($this->burgerLab, 'Limete', limete: true);
 
         $this->owner = User::factory()->owner()->create();
-        RestaurantUser::create([
-            'restaurant_id' => $this->burgerLab->id, 'user_id' => $this->owner->id, 'role' => 'owner',
+        RestaurantUser::factory()->owner()->create([
+            'restaurant_id' => $this->burgerLab->id,
+            'user_id' => $this->owner->id,
         ]);
 
         $category = MenuCategory::factory()->create(['restaurant_id' => $this->burgerLab->id, 'name' => 'Burgers']);
@@ -68,8 +69,9 @@ final class OwnerEndpointTest extends TestCase
         $rival = Restaurant::factory()->create(['name' => "Shawar'Mama"]);
         $this->rivalBranch = $this->branch($rival, 'Bandal');
         $this->rivalOwner = User::factory()->owner()->create();
-        RestaurantUser::create([
-            'restaurant_id' => $rival->id, 'user_id' => $this->rivalOwner->id, 'role' => 'owner',
+        RestaurantUser::factory()->owner()->create([
+            'restaurant_id' => $rival->id,
+            'user_id' => $this->rivalOwner->id,
         ]);
     }
 
@@ -158,8 +160,9 @@ final class OwnerEndpointTest extends TestCase
     public function staff_scoped_to_one_branch_cannot_reach_the_other(): void
     {
         $staff = User::factory()->staff()->create();
-        $membership = RestaurantUser::create([
-            'restaurant_id' => $this->burgerLab->id, 'user_id' => $staff->id, 'role' => 'staff',
+        $membership = RestaurantUser::factory()->staff()->create([
+            'restaurant_id' => $this->burgerLab->id,
+            'user_id' => $staff->id,
         ]);
         $membership->branches()->attach($this->gombe->id);
 
@@ -174,8 +177,9 @@ final class OwnerEndpointTest extends TestCase
     public function staff_may_mark_stock_but_not_change_a_price(): void
     {
         $staff = User::factory()->staff()->create();
-        RestaurantUser::create([
-            'restaurant_id' => $this->burgerLab->id, 'user_id' => $staff->id, 'role' => 'staff',
+        RestaurantUser::factory()->staff()->create([
+            'restaurant_id' => $this->burgerLab->id,
+            'user_id' => $staff->id,
         ]);
 
         // A kitchen decision during service.
@@ -441,7 +445,7 @@ final class OwnerEndpointTest extends TestCase
     {
         $order = Order::factory()->create(['branch_id' => $this->gombe->id]);
         $staff = User::factory()->staff()->create();
-        RestaurantUser::create(['restaurant_id' => $this->gombe->restaurant_id, 'user_id' => $staff->id, 'role' => 'staff']);
+        RestaurantUser::factory()->staff()->create(['restaurant_id' => $this->gombe->restaurant_id, 'user_id' => $staff->id]);
 
         $this->forgetAuthenticatedUser();
         $this->actingAs($staff)->getJson("/api/v1/owner/orders/{$order->public_id}")
@@ -849,7 +853,7 @@ final class OwnerEndpointTest extends TestCase
     public function staff_do_not_see_revenue_on_the_dashboard(): void
     {
         $staff = User::factory()->staff()->create();
-        RestaurantUser::create(['restaurant_id' => $this->gombe->restaurant_id, 'user_id' => $staff->id, 'role' => 'staff']);
+        RestaurantUser::factory()->staff()->create(['restaurant_id' => $this->gombe->restaurant_id, 'user_id' => $staff->id]);
 
         $this->forgetAuthenticatedUser();
         // Audit OP-06.

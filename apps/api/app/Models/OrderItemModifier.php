@@ -19,6 +19,7 @@ class OrderItemModifier extends Model
         return ['price_delta_centimes' => 'integer'];
     }
 
+    /** @return BelongsTo<OrderItem, $this> */
     public function orderItem(): BelongsTo
     {
         return $this->belongsTo(OrderItem::class);

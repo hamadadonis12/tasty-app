@@ -40,7 +40,7 @@ final class MenuImageTest extends TestCase
         $restaurant = Restaurant::factory()->create();
         $this->branch = Branch::factory()->create(['restaurant_id' => $restaurant->id]);
         $this->owner = User::factory()->owner()->create();
-        RestaurantUser::create(['restaurant_id' => $restaurant->id, 'user_id' => $this->owner->id, 'role' => 'owner']);
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $restaurant->id, 'user_id' => $this->owner->id]);
 
         $category = MenuCategory::factory()->create(['restaurant_id' => $restaurant->id]);
         $this->item = MenuItem::factory()->create(['menu_category_id' => $category->id]);
