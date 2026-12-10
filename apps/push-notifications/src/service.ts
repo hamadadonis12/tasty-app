@@ -1,7 +1,7 @@
 import kafkaPackage from '@confluentinc/kafka-javascript';
 import type { KafkaJS as KafkaTypes } from '@confluentinc/kafka-javascript';
 import { InvalidMessage, parseNotification } from './contract.ts';
-import { deliver } from './deliver.ts';
+import { deliver, type DeliverOptions } from './deliver.ts';
 import type { Config } from './config.ts';
 import { withContext, type Logger } from './log.ts';
 import { noReporter, type ErrorReporter } from './sentry.ts';
@@ -19,7 +19,7 @@ export interface RunningService {
 
 export interface ServiceOptions {
   config: Config;
-  senders: Record<PushService, Sender>;
+  senders: DeliverOptions['senders'];
   log: Logger;
   retryDelaysMs?: number[];
   /** Sentry, when SENTRY_DSN is set. */

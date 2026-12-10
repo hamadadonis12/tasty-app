@@ -13,6 +13,7 @@ class AppConfig {
     required this.simulateLocation,
     this.developmentIdentifier = '',
     this.developmentPassword = '',
+    this.liveUpdates = true,
   });
 
   /// Built from the environment.
@@ -38,10 +39,19 @@ class AppConfig {
       simulateLocation: bool.fromEnvironment('DRIVER_SIMULATE_LOCATION'),
       developmentIdentifier: String.fromEnvironment('DRIVER_DEV_IDENTIFIER'),
       developmentPassword: String.fromEnvironment('DRIVER_DEV_PASSWORD'),
+      liveUpdates: bool.fromEnvironment('LIVE_UPDATES', defaultValue: true),
     );
   }
 
   final String apiBaseUrl;
+
+  /// Whether the app opens the live-update socket the server offers (G-20).
+  ///
+  /// On by default; nothing else to set - the server says where the socket
+  /// is, and a server that offers none leaves the app checking the feed as
+  /// before. --dart-define=LIVE_UPDATES=false turns it off, for a build that
+  /// should only ever check.
+  final bool liveUpdates;
 
   /// Unlocks the component gallery and other developer-only surfaces.
   ///

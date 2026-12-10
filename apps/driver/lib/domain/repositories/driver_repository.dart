@@ -131,4 +131,8 @@ abstract class DriverRepository {
 
   /// The durable event feed. See RealtimeSynchroniser for how it is used.
   Future<Result<RealtimeBatch>> events({required int since});
+
+  /// The API's signature for joining a live-update channel (G-20): the
+  /// "auth" string the live-update server asks for.
+  Future<Result<String>> authoriseLiveChannel({required String socketId, required String channel});
 }

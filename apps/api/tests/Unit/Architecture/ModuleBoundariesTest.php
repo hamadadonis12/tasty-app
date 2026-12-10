@@ -137,6 +137,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Customer/EngagementController.php' => 'Customers',
         'Api/V1/Customer/FavouriteController.php' => 'Customers',
         'Api/V1/Customer/HandoverCodeController.php' => 'Fulfilment',
+        // The push token of an iPhone Live Activity for an order.
+        'Api/V1/Customer/LiveActivityController.php' => 'Notifications',
         'Api/V1/Customer/LoyaltyController.php' => 'Customers',
         'Api/V1/Customer/NotificationController.php' => 'Notifications',
         'Api/V1/Customer/OrderController.php' => 'Ordering',
@@ -338,12 +340,16 @@ final class ModuleBoundariesTest extends TestCase
         'Http/Api/V1/Admin/AccountController.php => table drivers',
         'Http/Api/V1/Auth/LoginController.php => App\Models\Driver',
         // Notifications -> Drivers
+        'Application/Notifications/LiveActivities.php => App\Models\Driver',
         'Application/Notifications/PushNotifier.php => App\Models\Driver',
         'Http/Api/V1/Devices/DeviceController.php => App\Models\Driver',
         // Notifications -> Fulfilment
+        'Application/Notifications/LiveActivities.php => App\Models\Delivery',
         'Application/Notifications/PushNotifier.php => App\Models\Delivery',
         // Notifications -> Ordering
+        'Application/Notifications/LiveActivities.php => App\Models\Order',
         'Application/Notifications/PushNotifier.php => App\Models\Order',
+        'Http/Api/V1/Customer/LiveActivityController.php => App\Models\Order',
         // Ordering -> Drivers
         'Application/Orders/OrderStateMachine.php => App\Models\Driver',
         // Ordering -> Fulfilment

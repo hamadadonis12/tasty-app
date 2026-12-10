@@ -1020,4 +1020,9 @@ const frenchStrings = <String, String>{
       'Plus tard',
   'Update':
       'Mettre à jour',
+  // Lock screen and home screen order card (G-20, iPhone Live Activity and
+  // widgets).
+  'Arriving around': 'Arrivée vers',
+  'No active order': 'Aucune commande en cours',
+  'Order': 'Commander',
 };

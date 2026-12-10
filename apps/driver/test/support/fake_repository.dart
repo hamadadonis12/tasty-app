@@ -311,6 +311,17 @@ class FakeDriverRepository implements DriverRepository {
         const Success(RealtimeBatch(events: [], cursor: 0, hasMore: false, pollAfterSeconds: 3));
   }
 
+  /// What the API answers when the live-update socket asks to join a channel.
+  Result<String> liveChannelResult = const Success('live-key:signature');
+  final List<String> liveChannelsAsked = [];
+
+  @override
+  Future<Result<String>> authoriseLiveChannel({required String socketId, required String channel}) async {
+    calls.add('liveChannel:$channel');
+    liveChannelsAsked.add(channel);
+    return liveChannelResult;
+  }
+
   static Result<DriverProfile> _noProfile() => const Failure(
     ApiFailure(code: ApiErrorCode.unauthenticated, message: 'Please sign in to continue.'),
   );

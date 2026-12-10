@@ -28,7 +28,20 @@ use Illuminate\Support\Str;
  */
 final class PushNotifier
 {
-    public function __construct(private readonly FeatureFlags $flags) {}
+    public function __construct(
+        private readonly FeatureFlags $flags,
+        private readonly LiveActivities $liveActivities,
+    ) {}
+
+    /**
+     * The order or its delivery moved: its iPhone Live Activities follow,
+     * whatever the customer's push settings - the card is one they started
+     * themselves, and it says nothing a notification would not.
+     */
+    public function liveActivity(Order $order): void
+    {
+        $this->liveActivities->refresh($order);
+    }
 
     public function orderChanged(Order $order, string $to): void
     {
@@ -43,6 +56,7 @@ final class PushNotifier
         };
 
         $this->sendOrderMessage($order, $to, $message);
+        $this->liveActivity($order);
     }
 
     /**
@@ -93,6 +107,19 @@ final class PushNotifier
 
         $replace = ['restaurant' => $order->branch->restaurant->name, 'reference' => $order->reference];
         $data = ['type' => 'order.changed', 'order_id' => $order->public_id, 'status' => $to];
+
+        /*
+         * What the Android app needs to bring its lock-screen card and home
+         * screen widget up to date while it is closed: the restaurant, the
+         * reference, and the delivery's estimate and driver when there are
+         * any. The customer's own order only.
+         */
+        $data += array_filter([
+            'restaurant' => (string) $replace['restaurant'],
+            'reference' => (string) $order->reference,
+            'eta_at' => (string) LiveActivities::eta($order)?->toIso8601String(),
+            'driver' => LiveActivities::driverFirstName($order),
+        ], fn (string $value): bool => $value !== '');
 
         // Kept in the inbox whatever the push settings (audit G-112).
         $this->keep((int) $userId, $message, $replace, $data);

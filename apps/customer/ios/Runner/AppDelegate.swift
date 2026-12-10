@@ -30,5 +30,11 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+
+    // The order's Live Activity and the home screen widget
+    // (LiveActivityBridge.swift, docs/ops/ios-live-activity.md).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "TastyLiveActivityBridge") {
+      LiveActivityBridge.shared.attach(messenger: registrar.messenger())
+    }
   }
 }

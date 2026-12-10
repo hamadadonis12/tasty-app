@@ -33,7 +33,9 @@ final class DirectPushGateway implements PushGateway
 
         foreach ($notification['deliveries'] as $delivery) {
             if ($delivery['service'] !== 'fcm') {
-                Log::info('Huawei push needs the Push Notification Service (KAFKA_BROKERS); not sent.', ['device' => $delivery['device_id']]);
+                Log::info($delivery['service'] === 'apns'
+                    ? 'iPhone Live Activity updates need the Push Notification Service (KAFKA_BROKERS); not sent.'
+                    : 'Huawei push needs the Push Notification Service (KAFKA_BROKERS); not sent.', ['device' => $delivery['device_id']]);
 
                 continue;
             }

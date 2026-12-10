@@ -1,15 +1,19 @@
+import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+
+import 'tasty_brand_logos.dart';
 
 /// Renders restaurant and menu photography.
 ///
-/// Every food image in the customer journey is a **local asset** under
-/// `assets/restaurants/`, so the ordering flow renders identically on a slow
-/// or offline connection — the QA sweep flagged blank heroes while remote
-/// Unsplash images loaded.
+/// A restaurant's own photos come from the server (https). Where it has none,
+/// the image is a branded placeholder - the restaurant's logo, or TastyLife's,
+/// on the brand orange - and never a bundled photo of somebody else's food
+/// (tracker RM-39): a demo burger standing in for a restaurant that sells
+/// fish is a claim about its menu. Bundled assets are only decorative
+/// category art (see [TastyCategoryArt]).
 ///
 /// Use this instead of [Image.asset] or [Image.network] directly: it keeps the
-/// fit, the placeholder and the failure state consistent, and it is the single
-/// place that knows food images are assets.
+/// fit, the placeholder and the failure state consistent.
 class TastyFoodImage extends StatelessWidget {
   const TastyFoodImage({
     super.key,
@@ -21,10 +25,15 @@ class TastyFoodImage extends StatelessWidget {
     this.borderRadius,
     this.semanticLabel,
     this.errorBuilder,
+    this.logoAsset,
   });
 
-  /// Asset path, e.g. `assets/restaurants/cheese-burger-ek.jpg`.
+  /// A photo address (https), a bundled asset path, or empty for none.
   final String path;
+
+  /// The restaurant's logo for the placeholder, when it has one bundled;
+  /// TastyLife's mark otherwise.
+  final String? logoAsset;
 
   final double? width;
   final double? height;
@@ -38,13 +47,20 @@ class TastyFoodImage extends StatelessWidget {
   final BorderRadius? borderRadius;
   final String? semanticLabel;
 
-  /// Optional bespoke failure widget. Defaults to a neutral plate icon.
+  /// Optional bespoke failure widget. Defaults to the branded placeholder.
   final ImageErrorWidgetBuilder? errorBuilder;
 
   bool get _isAsset => path.startsWith('assets/');
 
   @override
   Widget build(BuildContext context) {
+    // No photo: the branded placeholder, without a doomed network request.
+    if (path.trim().isEmpty) {
+      final placeholder = _fallback(context);
+      if (borderRadius == null) return placeholder;
+      return ClipRRect(borderRadius: borderRadius!, child: placeholder);
+    }
+
     final image = _isAsset
         ? Image.asset(
             path,
@@ -71,131 +87,89 @@ class TastyFoodImage extends StatelessWidget {
     return ClipRRect(borderRadius: borderRadius!, child: image);
   }
 
-  Widget _fallback(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: width,
-      height: height,
-      color: scheme.surfaceContainerHighest,
-      alignment: Alignment.center,
-      child: Icon(
-        Icons.restaurant_menu,
-        color: scheme.onSurfaceVariant,
-        size: 24,
+  Widget _fallback(BuildContext context) => TastyBrandPlaceholder(
+        width: width,
+        height: height,
+        logoAsset: logoAsset,
+        semanticLabel: semanticLabel,
+      );
+}
+
+/// A restaurant without a photo: its logo (or TastyLife's) on the brand
+/// orange (tracker RM-39).
+class TastyBrandPlaceholder extends StatelessWidget {
+  const TastyBrandPlaceholder({
+    super.key,
+    this.width,
+    this.height,
+    this.logoAsset,
+    this.semanticLabel,
+  });
+
+  final double? width;
+  final double? height;
+  final String? logoAsset;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: semanticLabel,
+      image: semanticLabel != null,
+      child: Container(
+        width: width,
+        height: height,
+        color: TastyColors.primary,
+        alignment: Alignment.center,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // A badge about two fifths of the shorter side, within limits, so
+            // a thumbnail and a full-width header both look deliberate.
+            final shortest = [
+              constraints.maxWidth,
+              constraints.maxHeight,
+            ].where((side) => side.isFinite).fold<double>(160, (a, b) => a < b ? a : b);
+            final side = (shortest * 0.42).clamp(24.0, 96.0);
+
+            return Container(
+              width: side,
+              height: side,
+              padding: EdgeInsets.all(side * 0.12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(side * 0.24),
+              ),
+              child: Image.asset(
+                logoAsset ?? TastyLogoAssets.tastyLife,
+                fit: BoxFit.contain,
+                excludeFromSemantics: true,
+                errorBuilder: (context, _, _) => const Icon(Icons.restaurant_menu, color: TastyColors.primary),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
 }
 
-/// Every restaurant/menu asset, so tests can assert each one exists and the
-/// catalogue can reference them without stringly-typed typos.
-class TastyFoodAssets {
-  TastyFoodAssets._();
+/// The bundled photos still in the app: decorative art for the food
+/// categories on Home and Explore - never a stand-in for a restaurant's own
+/// photo (RM-39). Every file under assets/restaurants/ is listed here, and a
+/// test checks there are no others.
+class TastyCategoryArt {
+  TastyCategoryArt._();
 
   static const String _dir = 'assets/restaurants';
 
-  // Burger Lab
-  static const boneInWings = '$_dir/bone-in-wings.jpg';
-  static const bonelessWings = '$_dir/boneless-wings.jpg';
-  static const buffaloChickenSalad = '$_dir/buffalo-chicken-salad.jpg';
-  static const cheeseBurgerEk = '$_dir/cheese-burger-ek.jpg';
-  static const cheeseBurger = '$_dir/cheese-burger.jpg';
-  static const crispyChickenBurger = '$_dir/crispy-chicken-burger.jpg';
-  static const swissMushroomBurger = '$_dir/swiss-mushroom-burger.jpg';
-
-  // Shawar’Mama
-  static const plateauMixShawarma = '$_dir/plateau-mix-shawarma.jpg';
-  static const pouletGrilleRiz = '$_dir/poulet-grille-avec-des-riz.jpg';
-  static const saladeDeSaumon = '$_dir/salade-de-saumon.jpg';
-  static const sandwichShawarmaPoulet = '$_dir/sandwich-shawarma-poulet.jpg';
-  static const sandwichAuChimichurri = '$_dir/sandwich-au-chimichurri.jpg';
-  static const shawarmaBoeufRiz =
-      '$_dir/shawarma-de-boeuf-sur-son-lit-de-riz.jpg';
-  static const tartineHalloumi = '$_dir/tartine-halloumi.jpg';
-  static const tacosALaViande = '$_dir/tacos-a-la-viande.jpg';
-
-  // N’ice Cream
-  static const specialeAuxPistaches = '$_dir/speciale-aux-pistaches.jpg';
-  static const tacosGlaces = '$_dir/tacos-glaces.jpg';
-
-  // Chocolate Sarayi
-  static const crepeAuChocolat = '$_dir/crepe-au-chocolat.jpg';
-  static const crepeFettuccineCrunch = '$_dir/crepe-fettuccine-crunch.jpg';
-  static const crepeRouleeAuxSpeculoos = '$_dir/crepe-roulee-aux-speculoos.jpg';
-  static const gaufreAuxSpeculoos = '$_dir/gaufre-aux-speculoos.jpg';
-  static const gaufreSpeciale = '$_dir/gaufre-speciale.jpg';
-  static const gaufresAuxOreos = '$_dir/gaufres-aux-oreos.jpg';
-  static const painAuChocolat = '$_dir/pain-au-chocolat.jpg';
-  static const pancakeCrunch = '$_dir/pancake-crunch.jpg';
-  static const saintHonore = '$_dir/saint-honore.jpg';
-
-  /// Photography by the asset key the backend carries for each menu item.
-  ///
-  /// The join between a backend menu row and the picture that belongs to it.
-  /// Keyed, not name-matched: a display name is presentation - it gets edited,
-  /// re-cased and translated - and matching on one means the photograph
-  /// silently disappears the day somebody fixes an apostrophe.
-  ///
-  /// An item with no entry renders without a photograph rather than with
-  /// somebody else's.
-  static const Map<String, String> byAssetKey = <String, String>{
-    'bl-cheese-burger-ek': cheeseBurgerEk,
-    'bl-cheese-burger': cheeseBurger,
-    'bl-swiss-mushroom-burger': swissMushroomBurger,
-    'bl-crispy-chicken-burger': crispyChickenBurger,
-    'bl-bone-in-wings': boneInWings,
-    'bl-boneless-wings': bonelessWings,
-    'bl-buffalo-chicken-salad': buffaloChickenSalad,
-    'sm-plateau-mix-shawarma': plateauMixShawarma,
-    'sm-shawarma-boeuf-riz': shawarmaBoeufRiz,
-    'sm-poulet-grille-riz': pouletGrilleRiz,
-    'sm-sandwich-shawarma-poulet': sandwichShawarmaPoulet,
-    'sm-sandwich-chimichurri': sandwichAuChimichurri,
-    'sm-tacos-a-la-viande': tacosALaViande,
-    'sm-tartine-halloumi': tartineHalloumi,
-    'sm-salade-de-saumon': saladeDeSaumon,
-    'nc-tacos-glaces': tacosGlaces,
-    'nc-speciale-aux-pistaches': specialeAuxPistaches,
-    'cs-crepe-au-chocolat': crepeAuChocolat,
-    'cs-crepe-fettuccine-crunch': crepeFettuccineCrunch,
-    'cs-crepe-roulee-speculoos': crepeRouleeAuxSpeculoos,
-    'cs-gaufre-aux-speculoos': gaufreAuxSpeculoos,
-    'cs-gaufre-speciale': gaufreSpeciale,
-    'cs-gaufres-aux-oreos': gaufresAuxOreos,
-    'cs-pancake-crunch': pancakeCrunch,
-    'cs-pain-au-chocolat': painAuChocolat,
-    'cs-saint-honore': saintHonore,
-  };
-
-  static String? forAssetKey(String? key) => key == null ? null : byAssetKey[key];
-
-  /// All 26 assets, in catalogue order.
   static const List<String> all = [
-    boneInWings,
-    bonelessWings,
-    buffaloChickenSalad,
-    cheeseBurgerEk,
-    cheeseBurger,
-    crispyChickenBurger,
-    swissMushroomBurger,
-    plateauMixShawarma,
-    pouletGrilleRiz,
-    saladeDeSaumon,
-    sandwichShawarmaPoulet,
-    sandwichAuChimichurri,
-    shawarmaBoeufRiz,
-    tartineHalloumi,
-    tacosALaViande,
-    specialeAuxPistaches,
-    tacosGlaces,
-    crepeAuChocolat,
-    crepeFettuccineCrunch,
-    crepeRouleeAuxSpeculoos,
-    gaufreAuxSpeculoos,
-    gaufreSpeciale,
-    gaufresAuxOreos,
-    painAuChocolat,
-    pancakeCrunch,
-    saintHonore,
+    '$_dir/buffalo-chicken-salad.jpg',
+    '$_dir/cheese-burger.jpg',
+    '$_dir/crepe-au-chocolat.jpg',
+    '$_dir/crispy-chicken-burger.jpg',
+    '$_dir/pain-au-chocolat.jpg',
+    '$_dir/plateau-mix-shawarma.jpg',
+    '$_dir/shawarma-de-boeuf-sur-son-lit-de-riz.jpg',
+    '$_dir/tacos-glaces.jpg',
   ];
 }

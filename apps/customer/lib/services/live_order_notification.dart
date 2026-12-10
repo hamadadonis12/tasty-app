@@ -3,6 +3,7 @@ import 'dart:ui' show Color;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../l10n/tr.dart';
+import 'live_order_card.dart';
 
 /// Lock-screen / notification-shade tracking for the in-flight order.
 ///
@@ -11,22 +12,22 @@ import '../l10n/tr.dart';
 /// the driver's name + vehicle + plate, with a "Track order" action that
 /// reopens the app on the tracker.
 ///
-/// **Scope — mock data.** The notification is driven entirely by the local
-/// order simulation in `CartController` (see `simStage` / `simProgress`), so
-/// it is demoable today with no backend. Two things change when the backend
-/// lands, and neither alters the call sites below:
+/// **Driven by the real order (CA-10).** [LiveOrderCard] calls [update]
+/// whenever the app learns something about the order - the tracking screen's
+/// checks, a live update (G-20), a push while the app is open - and [clear]
+/// once it is delivered or cancelled. Nothing here is guessed: no driver, no
+/// estimate and no "on time" unless the server said so.
 ///
-///  * **Android** is already production-shaped. An ongoing, `Category.progress`
-///    notification with `Visibility.public` renders on the lock screen exactly
-///    as designed. Swapping the simulation for a push/websocket feed just
-///    means calling [update] from the real stage stream.
+///  * **Android**: an ongoing, `Category.progress` notification with
+///    `Visibility.public` renders on the lock screen as designed, and is
+///    refreshed while the app is running.
 ///  * **iOS** shows a lock-screen banner per stage here. The rich, always-on
 ///    card in the reference screenshot is a **Live Activity**, which needs a
 ///    native ActivityKit widget extension plus an APNs push token — the phone
 ///    must be told to redraw while locked, and a local notification cannot do
 ///    that. [update] is the seam that will drive it; see
 ///    `docs/live-order-notification.md`.
-class LiveOrderNotification {
+class LiveOrderNotification implements LiveOrderSurface {
   LiveOrderNotification._();
   static final LiveOrderNotification instance = LiveOrderNotification._();
 
@@ -103,8 +104,18 @@ class LiveOrderNotification {
     }
   }
 
-  /// Ask the OS for permission. Called when the first order is placed so the
-  /// prompt has obvious context.
+  /// Set up for a push handled while the app is closed (Android,
+  /// customerBackgroundMessage). Nobody is there to ask for permission: the
+  /// card is shown if the phone allows it, and dropped by the phone if not.
+  Future<void> initInBackground() async {
+    await init();
+    _permitted = true;
+  }
+
+  /// Ask the OS for permission. Called when an order is placed so the prompt
+  /// has obvious context; asking again once the person has answered shows
+  /// nothing and returns their answer.
+  @override
   Future<bool> requestPermission() async {
     if (!_ready) return false;
     if (_permitted) return true;
@@ -136,6 +147,10 @@ class LiveOrderNotification {
   /// on a stage *transition* — it lets the notification buzz once and, on iOS,
   /// re-present on the lock screen. Continuous progress ticks pass false so
   /// the card updates silently.
+  ///
+  /// Empty texts and a null [onTime] are left out rather than shown blank:
+  /// there is no estimate or driver until the server gives one.
+  @override
   Future<void> update({
     required String restaurantName,
     required String headline,
@@ -143,14 +158,17 @@ class LiveOrderNotification {
     required String driverName,
     required String driverVehicle,
     required double progress,
-    required bool onTime,
+    required bool? onTime,
     bool alert = false,
   }) async {
     if (!_ready || !_permitted) return;
 
     final pct = (progress.clamp(0.0, 1.0) * 100).round();
-    final status = onTime ? tr('On time') : tr('Delayed');
-    final body = '$etaWindow · $status\n$driverName · $driverVehicle';
+    final status = onTime == null ? '' : (onTime ? tr('On time') : tr('Delayed'));
+    final body = [
+      [etaWindow, status].where((part) => part.isNotEmpty).join(' · '),
+      [driverName, driverVehicle].where((part) => part.isNotEmpty).join(' · '),
+    ].where((line) => line.isNotEmpty).join('\n');
 
     final androidDetails = AndroidNotificationDetails(
       _channelId,
@@ -213,6 +231,7 @@ class LiveOrderNotification {
   }
 
   /// Remove the card — the order was delivered or cancelled.
+  @override
   Future<void> clear() async {
     if (!_ready) return;
     try {

@@ -111,8 +111,9 @@ flutter:
 
   # To add assets to your application, add an assets section, like this:
   assets:
-    # Restaurant and menu photography. Local assets, not network images, so
-    # the core ordering journey renders on a slow or offline connection.
+    # Decorative art for the food categories on Home and Explore only
+    # (TastyCategoryArt). Never a stand-in for a restaurant's own photos:
+    # without one, its logo on the brand colour is shown (RM-39).
     - assets/restaurants/
     # Official partner + TastyLife logos, extracted from the brand sheet.
     # Bundled for the same reason: branding must never wait on a network.

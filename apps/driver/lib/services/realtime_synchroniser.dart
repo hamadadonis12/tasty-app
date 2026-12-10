@@ -3,16 +3,19 @@ import 'dart:async';
 import '../core/api_error.dart';
 import '../domain/models/delivery_models.dart';
 import '../domain/repositories/driver_repository.dart';
+import 'live_socket.dart';
 
 /// Connection health, as the UI needs to show it.
 enum SyncStatus { idle, connected, retrying, offline }
 
-/// Polls the durable event feed and reports what changed.
+/// Reads the durable event feed and reports what changed.
 ///
-/// There is no socket transport yet, and this is polling - honestly labelled
-/// rather than dressed up. The backend's feed is durable and cursor-based, so
-/// polling and a socket would deliver the same sequence; the only difference
-/// is latency, and the server states the interval it wants.
+/// The feed is the source of truth. When the server offers a live-update
+/// socket (G-20, see [LiveSocket]), an event on it only makes this read the
+/// feed at once instead of at the next interval - and while the socket works
+/// the interval is longer (30 s, or 2 minutes when idle). If the socket
+/// drops, the feed is read on the server's own interval again, so nothing
+/// is missed; only the latency changes.
 ///
 /// The events themselves are treated as notifications, never as state. This
 /// class reports *that* something changed and the app refetches the resource -
@@ -25,8 +28,22 @@ class RealtimeSynchroniser {
     this.onStatusChanged,
     this.isIdle,
     Duration Function(int attempt)? backoff,
+    String? liveApiBaseUrl,
+    LiveSocketConnector? liveConnector,
   }) : _repository = repository,
-       _backoff = backoff ?? _defaultBackoff;
+       _backoff = backoff ?? _defaultBackoff,
+       _liveApiBaseUrl = liveApiBaseUrl {
+    // Only with an API address to find the socket by; off in tests that do
+    // not ask for it, and when the build turned live updates off.
+    if (liveApiBaseUrl != null) {
+      _live = LiveSocket(
+        authorise: (socketId, channel) async =>
+            (await _repository.authoriseLiveChannel(socketId: socketId, channel: channel)).valueOrNull,
+        onEvent: (_, _) => wake(),
+        connect: liveConnector,
+      );
+    }
+  }
 
   final DriverRepository _repository;
 
@@ -47,6 +64,20 @@ class RealtimeSynchroniser {
   bool _moreWaiting = false;
 
   static const idleWait = Duration(seconds: 30);
+
+  /// How often the feed is still read while the live socket works: the
+  /// socket says when to read it sooner.
+  static const liveWait = Duration(seconds: 30);
+  static const liveIdleWait = Duration(minutes: 2);
+
+  final String? _liveApiBaseUrl;
+  LiveSocket? _live;
+
+  /// The live-update socket, when this synchroniser has one.
+  LiveSocket? get liveSocket => _live;
+
+  /// Whether the live-update socket is connected and listening.
+  bool get liveConnected => _live?.isConnected ?? false;
 
   Timer? _timer;
   bool _running = false;
@@ -91,6 +122,7 @@ class RealtimeSynchroniser {
     _running = false;
     _timer?.cancel();
     _timer = null;
+    _live?.stop();
     _setStatus(SyncStatus.idle);
   }
 
@@ -114,6 +146,23 @@ class RealtimeSynchroniser {
     // The server's interval, within sane bounds, rather than a fixed 3 s.
     _serverWait = Duration(seconds: batch.pollAfterSeconds.clamp(1, 60));
     _moreWaiting = batch.hasMore;
+
+    // Listen where the server says, or stop listening if it no longer offers
+    // a socket. The same place again changes nothing.
+    final live = _live;
+    final base = _liveApiBaseUrl;
+    if (live != null && base != null && _running) {
+      live.start(
+        LiveSocketTarget.fromFeed(
+          socket: batch.socket,
+          channels: batch.channels,
+          apiBaseUrl: base,
+          // A driver listens to their own channel: offers, deliveries and
+          // the orders they carry.
+          keep: (channel) => channel.startsWith('private-driver.'),
+        ),
+      );
+    }
 
     final fresh = <RealtimeEvent>[];
 
@@ -168,8 +217,9 @@ class RealtimeSynchroniser {
     if (_consecutiveFailures > 0) return _backoff(_consecutiveFailures);
     // A full page means more is already waiting: fetch it now.
     if (_moreWaiting) return Duration.zero;
-    if (isIdle?.call() ?? false) return _serverWait > idleWait ? _serverWait : idleWait;
-    return _serverWait;
+    final idle = isIdle?.call() ?? false;
+    final floor = liveConnected ? (idle ? liveIdleWait : liveWait) : (idle ? idleWait : Duration.zero);
+    return _serverWait > floor ? _serverWait : floor;
   }
 
   void _setStatus(SyncStatus status) {

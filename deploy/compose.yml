@@ -435,6 +435,13 @@ services:
       HMS_APP_ID: ${HMS_APP_ID:-}
       HMS_CLIENT_ID: ${HMS_CLIENT_ID:-}
       HMS_CLIENT_SECRET: ${HMS_CLIENT_SECRET:-}
+      # iPhone Live Activities straight to Apple (docs/ops/ios-live-activity.md).
+      # Off while APNS_KEY_PATH is empty.
+      APNS_KEY_PATH: ${APNS_KEY_PATH:-}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      APNS_BUNDLE_ID: ${APNS_BUNDLE_ID:-com.tastylife.customer}
+      APNS_ENVIRONMENT: ${APNS_ENVIRONMENT:-production}
       # Error reports (audit G-23); off while empty.
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENVIRONMENT: production
@@ -532,6 +539,9 @@ services:
     image: ${IMAGE_PREFIX:-}tastylife-restaurant-portal:${IMAGE_TAG:-prod}
     environment:
       TASTYLIFE_API_URL: http://web:8080/api/v1
+      # The live-update server as the browser reaches it, through Caddy's
+      # /app route on the API's address (G-20).
+      TASTYLIFE_SOCKET_URL: wss://${API_HOST:?Set API_HOST}
       # "staging" shows a STAGING band on every page (audit G-62).
       TASTYLIFE_ENVIRONMENT: ${APP_ENV:-production}
     restart: unless-stopped
@@ -557,6 +567,9 @@ services:
     image: ${IMAGE_PREFIX:-}tastylife-admin:${IMAGE_TAG:-prod}
     environment:
       TASTYLIFE_API_URL: http://web:8080/api/v1
+      # The live-update server as the browser reaches it, through Caddy's
+      # /app route on the API's address (G-20).
+      TASTYLIFE_SOCKET_URL: wss://${API_HOST:?Set API_HOST}
       # "staging" shows a STAGING band on every page (audit G-62).
       TASTYLIFE_ENVIRONMENT: ${APP_ENV:-production}
     restart: unless-stopped

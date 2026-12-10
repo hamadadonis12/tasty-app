@@ -623,5 +623,9 @@
     "If it was not you, ignore this email: nothing changes. Tell your administrator, as someone knows your account's email address.": "Si ce n’était pas vous, ignorez cet e-mail : rien ne change. Prévenez votre administrateur, car quelqu’un connaît l’adresse e-mail de votre compte.",
     ":requester (:email) asks to use the admin console from the network address :address. They confirmed it from their email.": ":requester (:email) demande à utiliser la console d’administration depuis l’adresse réseau :address. La demande a été confirmée depuis sa boîte e-mail.",
     "Approve it for 24 hours, 7 days or permanently, or deny it, in the admin console:": "Acceptez-la pour 24 heures, 7 jours ou de façon permanente, ou refusez-la, dans la console d’administration :",
-    "If you were not expecting this, check with :requester before approving.": "Si vous ne vous y attendiez pas, vérifiez auprès de :requester avant d’accepter."
+    "If you were not expecting this, check with :requester before approving.": "Si vous ne vous y attendiez pas, vérifiez auprès de :requester avant d’accepter.",
+    "Sent to the restaurant": "Envoyée au restaurant",
+    "The restaurant is preparing your order": "Le restaurant prépare votre commande",
+    "Ready, waiting for a driver": "Prête, en attente d'un livreur",
+    "A driver is on the way to collect it": "Un livreur vient la chercher"
 }

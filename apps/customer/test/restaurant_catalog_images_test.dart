@@ -1,12 +1,14 @@
 import 'dart:io';
 
+import 'package:customer/domain/models/catalogue_models.dart';
+import 'package:customer/features/catalogue/catalogue_assembler.dart';
 import 'package:customer/models/restaurant.dart';
 import 'package:customer/screens/customer/category_restaurants_screen.dart';
 import 'package:customer/screens/customer/restaurant_detail_screen.dart';
+import 'package:customer/widgets/tasty_brand_logos.dart';
 import 'package:customer/widgets/tasty_food_image.dart';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:customer/features/session/customer_services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,7 +16,8 @@ import 'support/fake_backend.dart';
 
 import '_fake_network_images.dart';
 
-/// The four demo storefronts and their local photography.
+/// The four demo storefronts, and photos only where a restaurant has its own
+/// (RM-39).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -25,60 +28,88 @@ void main() {
     'Chocolate Sarayi',
   ];
 
-  group('assets', () {
-    test('all 26 asset paths exist on disk', () {
-      expect(TastyFoodAssets.all.length, 26);
-      for (final path in TastyFoodAssets.all) {
+  group('photos (RM-39)', () {
+    test('only the category art is bundled, and all of it is there', () {
+      final onDisk = Directory('assets/restaurants')
+          .listSync()
+          .whereType<File>()
+          .map((f) => 'assets/restaurants/${f.uri.pathSegments.last}')
+          .toSet();
+
+      expect(onDisk, TastyCategoryArt.all.toSet(),
+          reason: 'a bundled photo that no screen uses is dead weight, and one '
+              'missing from the list could be shown as a restaurant photo');
+    });
+
+    test('every bundled photo a screen names exists', () {
+      final named = <String>{};
+      for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+        if (!f.path.endsWith('.dart')) continue;
+        named.addAll(RegExp(r'assets/restaurants/[a-z0-9-]+\.jpg')
+            .allMatches(f.readAsStringSync())
+            .map((m) => m.group(0)!));
+      }
+      for (final path in named) {
         expect(File(path).existsSync(), isTrue, reason: 'missing asset: $path');
       }
     });
 
-    test('every asset is registered and loadable through the asset bundle',
-        () async {
-      for (final path in TastyFoodAssets.all) {
-        final data = await rootBundle.load(path);
-        expect(data.lengthInBytes, greaterThan(1000),
-            reason: 'asset did not load or is truncated: $path');
-      }
-    });
-
-    test('every asset is used exactly once as a menu product', () {
-      final used = <String, int>{};
+    test('the demo storefronts carry no photos', () {
       for (final r in RestaurantCatalog.all) {
+        expect(r.heroImage, isEmpty, reason: '${r.name} hero');
         for (final m in r.menu) {
-          used[m.image] = (used[m.image] ?? 0) + 1;
-        }
-      }
-      expect(used.length, 26, reason: 'expected 26 distinct product images');
-      for (final path in TastyFoodAssets.all) {
-        expect(used[path], 1,
-            reason: '\$path backs \${used[path] ?? 0} products, expected 1');
-      }
-    });
-
-    test('asset paths are unique — no image is reused', () {
-      expect(TastyFoodAssets.all.toSet().length, TastyFoodAssets.all.length);
-    });
-
-    test('every catalogue image is one of the 26 local assets', () {
-      final declared = TastyFoodAssets.all.toSet();
-      for (final r in RestaurantCatalog.all) {
-        expect(declared.contains(r.heroImage), isTrue,
-            reason: '${r.name} hero is not a local asset: ${r.heroImage}');
-        for (final m in r.menu) {
-          expect(declared.contains(m.image), isTrue,
-              reason: '${m.name} image is not a local asset: ${m.image}');
+          expect(m.image, isEmpty, reason: '${m.name} image');
         }
       }
     });
 
-    test('no catalogue image points at a remote URL', () {
-      for (final r in RestaurantCatalog.all) {
-        expect(r.heroImage.startsWith('assets/'), isTrue);
-        for (final m in r.menu) {
-          expect(m.image.startsWith('assets/'), isTrue);
-        }
-      }
+    test("a dish uses the restaurant's own photo, or none - never a bundled one", () {
+      final plain = CatalogueAssembler.menuItem(FakeBackend.burger, 'Burgers', 'burger-lab');
+      expect(plain.image, isEmpty);
+
+      final own = CatalogueAssembler.menuItem(
+        const MenuItemDto(
+          id: 'item-own',
+          assetKey: 'bl-cheese-burger-ek',
+          name: 'Own photo',
+          priceCentimes: 100000,
+          available: true,
+          modifierGroups: [],
+          imageUrl: 'https://cdn.example.com/burger.jpg',
+        ),
+        'Burgers',
+        'burger-lab',
+      );
+      expect(own.image, 'https://cdn.example.com/burger.jpg');
+    });
+
+    testWidgets("no photo: the restaurant's logo on the brand colour", (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: Center(
+          child: TastyFoodImage(path: '', width: 200, height: 120, logoAsset: TastyLogoAssets.burgerLab),
+        ),
+      ));
+
+      expect(find.byType(TastyBrandPlaceholder), findsOneWidget);
+      final logo = tester.widget<Image>(
+        find.descendant(of: find.byType(TastyBrandPlaceholder), matching: find.byType(Image)),
+      );
+      expect((logo.image as AssetImage).assetName, TastyLogoAssets.burgerLab);
+      final box = tester.widget<Container>(
+        find.descendant(of: find.byType(TastyBrandPlaceholder), matching: find.byType(Container)).first,
+      );
+      expect(box.color, TastyColors.primary);
+    });
+
+    testWidgets("without a logo of its own, TastyLife's mark", (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: Center(child: TastyFoodImage(path: '', width: 80, height: 80)),
+      ));
+
+      final logo = tester.widget<Image>(
+        find.descendant(of: find.byType(TastyBrandPlaceholder), matching: find.byType(Image)),
+      );
+      expect((logo.image as AssetImage).assetName, TastyLogoAssets.tastyLife);
     });
   });
 
@@ -88,17 +119,6 @@ void main() {
         RestaurantCatalog.all.map((r) => r.name).toList(),
         expectedRestaurants,
       );
-    });
-
-    test('each restaurant uses its specified hero', () {
-      expect(RestaurantCatalog.byId('burger-lab').heroImage,
-          TastyFoodAssets.cheeseBurgerEk);
-      expect(RestaurantCatalog.byId('shawarmaman').heroImage,
-          TastyFoodAssets.plateauMixShawarma);
-      expect(RestaurantCatalog.byId('nice-cream').heroImage,
-          TastyFoodAssets.tacosGlaces);
-      expect(RestaurantCatalog.byId('chocolate-sarayi').heroImage,
-          TastyFoodAssets.crepeAuChocolat);
     });
 
     test('menu sizes match the supplied image sets', () {

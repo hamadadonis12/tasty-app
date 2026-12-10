@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Push notifications, and the Live Activity's own push updates.
+	     Xcode signs release builds with "production". -->
+	<key>aps-environment</key>
+	<string>development</string>
+	<!-- Shared with the widget extension (TastyAppGroup). -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.tastylife.customer</string>
+	</array>
+</dict>
+</plist>

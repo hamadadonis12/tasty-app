@@ -7,6 +7,7 @@ import '../../domain/repositories/customer_repositories.dart';
 import '../auth/sign_in_invitation.dart';
 import '../checkout/idempotency_key.dart';
 import '../session/customer_services.dart';
+import '../../services/live_order_card.dart';
 import 'customer_map.dart';
 import 'tracking_controller.dart';
 import '../../l10n/tr.dart';
@@ -46,6 +47,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       await CustomerServices.instance.orders.load();
     },
     onCancelled: () => CustomerServices.instance.orders.load(),
+    // Checks at once when the live-update server says the order moved
+    // (G-20), and keeps the lock-screen card in step (CA-10).
+    live: CustomerServices.instance.live,
+    card: LiveOrderCard.instance,
   );
 
   /// The code the customer shows the driver.

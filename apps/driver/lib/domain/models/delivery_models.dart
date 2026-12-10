@@ -595,6 +595,8 @@ class RealtimeBatch {
     required this.cursor,
     required this.hasMore,
     required this.pollAfterSeconds,
+    this.channels = const [],
+    this.socket,
   });
 
   final List<RealtimeEvent> events;
@@ -605,6 +607,14 @@ class RealtimeBatch {
   /// their own guess.
   final int pollAfterSeconds;
 
+  /// The live-update channels this account may join (G-20), named by the
+  /// server. Empty when the server pushes nothing.
+  final List<String> channels;
+
+  /// Where the live-update socket is ("key", "path", "url"), or null when
+  /// the server offers none and the app only checks the feed.
+  final Map<String, dynamic>? socket;
+
   factory RealtimeBatch.fromJson(Map<String, dynamic> json) => RealtimeBatch(
     events: (json['events'] as List<dynamic>? ?? const [])
         .map((e) => RealtimeEvent.fromJson(e as Map<String, dynamic>))
@@ -612,5 +622,7 @@ class RealtimeBatch {
     cursor: json['cursor'] as int? ?? 0,
     hasMore: json['has_more'] as bool? ?? false,
     pollAfterSeconds: json['poll_after_seconds'] as int? ?? 3,
+    channels: (json['channels'] as List<dynamic>? ?? const []).whereType<String>().toList(),
+    socket: (json['socket'] as Map?)?.cast<String, dynamic>(),
   );
 }

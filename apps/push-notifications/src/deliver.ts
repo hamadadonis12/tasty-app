@@ -3,7 +3,8 @@ import type { Logger } from './log.ts';
 import type { SendOutcome, Sender } from './senders/types.ts';
 
 export interface DeliverOptions {
-  senders: Record<PushService, Sender>;
+  /** apns is optional: without it, Live Activity updates fail with a reason. */
+  senders: Record<Exclude<PushService, 'apns'>, Sender> & { apns?: Sender };
   log: Logger;
   /** Waits between attempts on a passing problem. Three attempts in all. */
   retryDelaysMs?: number[];
@@ -44,7 +45,10 @@ export async function deliver(notification: Notification, options: DeliverOption
 
   return Promise.all(
     notification.deliveries.map(async (d) => {
-      const sender = options.senders[d.service];
+      const sender: Sender = options.senders[d.service] ?? {
+        name: d.service,
+        send: async () => ({ status: 'failed', error: `No sender for ${d.service}.` }),
+      };
       let outcome: SendOutcome = { status: 'retry', error: 'Not attempted.' };
       let attempts = 0;
 

@@ -71,6 +71,7 @@
   "live.label": "En direct",
   "live.updated": "En direct · {time}",
   "live.hint": "Cette page se met à jour toute seule toutes les 10 secondes.",
+  "live.hintConnected": "Se met à jour dès que quelque chose change, et vérifie aussi chaque minute.",
   "live.revenueTrend": "Chiffre d’affaires, 14 derniers jours",
   "live.ordersCount": "{count} commande|{count} commandes",
   "live.today": "Aujourd’hui",

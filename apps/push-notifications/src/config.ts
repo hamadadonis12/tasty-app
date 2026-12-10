@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { ApnsSender } from './senders/apns.ts';
 import { FcmSender, type ServiceAccount } from './senders/fcm.ts';
 import { HmsSender } from './senders/hms.ts';
 import { LogSender } from './senders/log.ts';
@@ -18,6 +19,8 @@ export interface Config {
   healthPort: number;
   fcmCredentialsPath: string;
   hms: { appId: string; clientId: string; clientSecret: string };
+  /** iPhone Live Activities, straight to Apple with a token key (.p8). Off when the key path is empty. */
+  apns: { keyPath: string; keyId: string; teamId: string; bundleId: string; production: boolean };
   /** Error reports; off when empty. */
   sentry: { dsn: string; release: string; environment: string; tracesSampleRate: number };
 }
@@ -51,6 +54,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       clientId: env.HMS_CLIENT_ID?.trim() || '',
       clientSecret: env.HMS_CLIENT_SECRET?.trim() || '',
     },
+    apns: {
+      keyPath: env.APNS_KEY_PATH?.trim() || '',
+      keyId: env.APNS_KEY_ID?.trim() || '',
+      teamId: env.APNS_TEAM_ID?.trim() || '',
+      bundleId: env.APNS_BUNDLE_ID?.trim() || 'com.tastylife.customer',
+      // The sandbox only for development builds run from Xcode.
+      production: (env.APNS_ENVIRONMENT?.trim() || 'production') !== 'sandbox',
+    },
     sentry: {
       dsn: env.SENTRY_DSN?.trim() || '',
       release: env.SENTRY_RELEASE?.trim() || env.APP_VERSION?.trim() || 'unknown',
@@ -83,5 +94,13 @@ export function buildSenders(config: Config, log: Logger): Record<PushService, S
     log.warn('HMS_APP_ID / HMS_CLIENT_ID / HMS_CLIENT_SECRET not set: Huawei notifications are logged, not sent.');
   }
 
-  return { fcm, hms };
+  let apns: Sender = new LogSender('apns', log);
+  const a = config.apns;
+  if (a.keyPath && a.keyId && a.teamId) {
+    apns = new ApnsSender({ privateKey: readFileSync(a.keyPath, 'utf8'), keyId: a.keyId, teamId: a.teamId, bundleId: a.bundleId, production: a.production });
+  } else {
+    log.warn('APNS_KEY_PATH / APNS_KEY_ID / APNS_TEAM_ID not set: iPhone Live Activity updates are logged, not sent.');
+  }
+
+  return { fcm, hms, apns };
 }

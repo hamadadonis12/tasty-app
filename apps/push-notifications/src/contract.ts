@@ -13,7 +13,8 @@
 
 export const SCHEMA = 1;
 
-export type PushService = 'fcm' | 'hms';
+/** fcm and hms carry notifications; apns carries iPhone Live Activity updates only. */
+export type PushService = 'fcm' | 'hms' | 'apns';
 
 export interface Delivery {
   /** The API's id for this phone. */
@@ -89,7 +90,7 @@ export function parseNotification(raw: Buffer | string | null | undefined): Noti
     if (typeof d !== 'object' || d === null) throw new InvalidMessage(`Delivery ${i} is not an object.`);
     const x = d as Record<string, unknown>;
     if (!Number.isInteger(x.device_id)) throw new InvalidMessage(`Delivery ${i}: bad device_id.`);
-    if (x.service !== 'fcm' && x.service !== 'hms') throw new InvalidMessage(`Delivery ${i}: unknown service.`);
+    if (x.service !== 'fcm' && x.service !== 'hms' && x.service !== 'apns') throw new InvalidMessage(`Delivery ${i}: unknown service.`);
     if (!isString(x.token) || x.token === '' || x.token.length > 512) throw new InvalidMessage(`Delivery ${i}: bad token.`);
     if (!isString(x.title) || !isString(x.body)) throw new InvalidMessage(`Delivery ${i}: missing text.`);
 

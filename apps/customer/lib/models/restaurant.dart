@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/models/catalogue_models.dart';
 import '../widgets/tasty_brand_logos.dart';
-import '../widgets/tasty_food_image.dart';
 import 'menu_item.dart';
 import '../l10n/tr.dart';
 
@@ -105,16 +104,17 @@ class Restaurant {
 class RestaurantCatalog {
   RestaurantCatalog._();
 
-  /// The four demo storefronts. Photography is local (see [TastyFoodAssets]);
-  /// prices are the previous demo ranges and remain PLACEHOLDERS until the
-  /// restaurants supply real pricing.
+  /// The four demo storefronts. No photographs (RM-39): screens show each
+  /// one's logo on the brand colour, as they do for any restaurant without
+  /// its own photos. Prices are the previous demo ranges and remain
+  /// PLACEHOLDERS until the restaurants supply real pricing.
   static final List<Restaurant> all = [
     Restaurant(
       id: 'burger-lab',
       name: 'Burger Lab',
       cuisine: 'Burgers & Wings',
       district: 'Gombe',
-      heroImage: TastyFoodAssets.cheeseBurgerEk,
+      heroImage: '',
       rating: 4.7,
       reviewCount: 940,
       etaMinutes: 15,
@@ -128,7 +128,7 @@ class RestaurantCatalog {
           name: 'Cheese Burger EK',
           description: 'Double smash patty, molten cheddar, house sauce',
           price: 12.50,
-          image: TastyFoodAssets.cheeseBurgerEk,
+          image: '',
           badge: '#1 THIS MONTH',
           featured: true,
           modifiers: [
@@ -160,7 +160,7 @@ class RestaurantCatalog {
           name: 'Cheese Burger',
           description: 'Classic single patty, cheddar, lettuce, onion',
           price: 9.50,
-          image: TastyFoodAssets.cheeseBurger,
+          image: '',
         ),
         MenuItem(
           id: 'bl-swiss-mushroom-burger',
@@ -168,7 +168,7 @@ class RestaurantCatalog {
           name: 'Swiss Mushroom Burger',
           description: 'Swiss cheese, sauteed mushrooms, caramelised onion',
           price: 13.50,
-          image: TastyFoodAssets.swissMushroomBurger,
+          image: '',
           featured: true,
         ),
         MenuItem(
@@ -177,7 +177,7 @@ class RestaurantCatalog {
           name: 'Crispy Chicken Burger',
           description: 'Buttermilk chicken, cheese, garlic mayo, fries',
           price: 11.50,
-          image: TastyFoodAssets.crispyChickenBurger,
+          image: '',
         ),
         MenuItem(
           id: 'bl-bone-in-wings',
@@ -185,7 +185,7 @@ class RestaurantCatalog {
           name: 'Bone-in Wings',
           description: 'Glazed wings, fries, three dips',
           price: 10.50,
-          image: TastyFoodAssets.boneInWings,
+          image: '',
           featured: true,
         ),
         MenuItem(
@@ -194,7 +194,7 @@ class RestaurantCatalog {
           name: 'Boneless Wings',
           description: 'Crispy boneless bites, BBQ and sweet chilli',
           price: 9.00,
-          image: TastyFoodAssets.bonelessWings,
+          image: '',
         ),
         MenuItem(
           id: 'bl-buffalo-chicken-salad',
@@ -202,7 +202,7 @@ class RestaurantCatalog {
           name: 'Buffalo Chicken Salad',
           description: 'Buffalo chicken, blue cheese, bacon, ranch',
           price: 10.00,
-          image: TastyFoodAssets.buffaloChickenSalad,
+          image: '',
         ),
       ],
     ),
@@ -211,7 +211,7 @@ class RestaurantCatalog {
       name: 'Shawar’Mama',
       cuisine: 'Shawarma & Grills',
       district: 'Lingwala',
-      heroImage: TastyFoodAssets.plateauMixShawarma,
+      heroImage: '',
       rating: 4.8,
       reviewCount: 1310,
       etaMinutes: 20,
@@ -225,7 +225,7 @@ class RestaurantCatalog {
           name: 'Plateau mix shawarma',
           description: 'Chicken and beef wraps, fries, pickles, garlic sauce',
           price: 22.00,
-          image: TastyFoodAssets.plateauMixShawarma,
+          image: '',
           badge: 'SHARING',
           featured: true,
         ),
@@ -235,7 +235,7 @@ class RestaurantCatalog {
           name: 'Shawarma de bœuf sur son lit de riz',
           description: 'Beef shawarma, spiced rice, onion salad, sauce',
           price: 16.00,
-          image: TastyFoodAssets.shawarmaBoeufRiz,
+          image: '',
           featured: true,
         ),
         MenuItem(
@@ -244,7 +244,7 @@ class RestaurantCatalog {
           name: 'Poulet grillé avec du riz',
           description: 'Half grilled chicken, spiced rice, tomato sauce',
           price: 15.00,
-          image: TastyFoodAssets.pouletGrilleRiz,
+          image: '',
         ),
         MenuItem(
           id: 'sm-sandwich-shawarma-poulet',
@@ -252,7 +252,7 @@ class RestaurantCatalog {
           name: 'Sandwich shawarma poulet',
           description: 'Chicken shawarma, pickles, garlic sauce, saj bread',
           price: 7.50,
-          image: TastyFoodAssets.sandwichShawarmaPoulet,
+          image: '',
         ),
         MenuItem(
           id: 'sm-sandwich-chimichurri',
@@ -260,7 +260,7 @@ class RestaurantCatalog {
           name: 'Sandwich au chimichurri',
           description: 'Steak, rocket, mustard, chimichurri, baguette',
           price: 12.00,
-          image: TastyFoodAssets.sandwichAuChimichurri,
+          image: '',
         ),
         MenuItem(
           id: 'sm-tacos-a-la-viande',
@@ -268,7 +268,7 @@ class RestaurantCatalog {
           name: 'Tacos à la viande',
           description: 'Grilled beef tacos, cheese sauce, seasoned fries',
           price: 11.00,
-          image: TastyFoodAssets.tacosALaViande,
+          image: '',
         ),
         MenuItem(
           id: 'sm-tartine-halloumi',
@@ -276,7 +276,7 @@ class RestaurantCatalog {
           name: 'Tartine halloumi',
           description: 'Grilled halloumi, tomato, pesto, toasted bread',
           price: 8.50,
-          image: TastyFoodAssets.tartineHalloumi,
+          image: '',
         ),
         MenuItem(
           id: 'sm-salade-de-saumon',
@@ -284,7 +284,7 @@ class RestaurantCatalog {
           name: 'Salade de saumon',
           description: 'Smoked salmon, apple, walnut, parmesan, leaves',
           price: 12.50,
-          image: TastyFoodAssets.saladeDeSaumon,
+          image: '',
         ),
       ],
     ),
@@ -293,7 +293,7 @@ class RestaurantCatalog {
       name: 'N’ice Cream',
       cuisine: 'Ice Cream & Desserts',
       district: 'Gombe',
-      heroImage: TastyFoodAssets.tacosGlaces,
+      heroImage: '',
       rating: 4.6,
       reviewCount: 410,
       etaMinutes: 15,
@@ -307,7 +307,7 @@ class RestaurantCatalog {
           name: 'Tacos glacés',
           description: 'Ice cream tacos, pistachio cream, strawberries',
           price: 8.00,
-          image: TastyFoodAssets.tacosGlaces,
+          image: '',
           badge: 'SIGNATURE',
           featured: true,
         ),
@@ -317,7 +317,7 @@ class RestaurantCatalog {
           name: 'Spéciale aux pistaches',
           description: 'Pistachio cream crepe roll, crushed pistachios',
           price: 7.50,
-          image: TastyFoodAssets.specialeAuxPistaches,
+          image: '',
           featured: true,
         ),
       ],
@@ -327,7 +327,7 @@ class RestaurantCatalog {
       name: 'Chocolate Sarayi',
       cuisine: 'Crepes & Waffles',
       district: 'Gombe',
-      heroImage: TastyFoodAssets.crepeAuChocolat,
+      heroImage: '',
       rating: 4.9,
       reviewCount: 1180,
       etaMinutes: 20,
@@ -341,7 +341,7 @@ class RestaurantCatalog {
           name: 'Crêpe au chocolat',
           description: 'Folded crepe, milk and white chocolate drizzle',
           price: 7.50,
-          image: TastyFoodAssets.crepeAuChocolat,
+          image: '',
           badge: 'HOUSE FAVOURITE',
           featured: true,
         ),
@@ -351,7 +351,7 @@ class RestaurantCatalog {
           name: 'Crêpe fettuccine crunch',
           description: 'Ribboned crepe, praline crumble, ice cream',
           price: 10.50,
-          image: TastyFoodAssets.crepeFettuccineCrunch,
+          image: '',
           featured: true,
         ),
         MenuItem(
@@ -360,7 +360,7 @@ class RestaurantCatalog {
           name: 'Crêpe roulée aux spéculoos',
           description: 'Rolled crepe, speculoos spread, biscuit crumb',
           price: 9.00,
-          image: TastyFoodAssets.crepeRouleeAuxSpeculoos,
+          image: '',
         ),
         MenuItem(
           id: 'cs-gaufre-aux-speculoos',
@@ -368,7 +368,7 @@ class RestaurantCatalog {
           name: 'Gaufre aux spéculoos',
           description: 'Belgian waffle, speculoos crumble, white chocolate',
           price: 8.50,
-          image: TastyFoodAssets.gaufreAuxSpeculoos,
+          image: '',
         ),
         MenuItem(
           id: 'cs-gaufre-speciale',
@@ -376,7 +376,7 @@ class RestaurantCatalog {
           name: 'Gaufre spéciale',
           description: 'Waffle, banana, chocolate drizzle, ice cream',
           price: 9.50,
-          image: TastyFoodAssets.gaufreSpeciale,
+          image: '',
         ),
         MenuItem(
           id: 'cs-gaufres-aux-oreos',
@@ -384,7 +384,7 @@ class RestaurantCatalog {
           name: 'Gaufres aux Oreos',
           description: 'Waffle, chocolate spread, crushed Oreos',
           price: 9.00,
-          image: TastyFoodAssets.gaufresAuxOreos,
+          image: '',
         ),
         MenuItem(
           id: 'cs-pancake-crunch',
@@ -392,7 +392,7 @@ class RestaurantCatalog {
           name: 'Pancake Crunch',
           description: 'Stacked pancakes, chocolate sauce, hazelnut crunch',
           price: 9.50,
-          image: TastyFoodAssets.pancakeCrunch,
+          image: '',
         ),
         MenuItem(
           id: 'cs-pain-au-chocolat',
@@ -400,7 +400,7 @@ class RestaurantCatalog {
           name: 'Pain au chocolat',
           description: 'All-butter viennoiserie, dark chocolate batons',
           price: 3.50,
-          image: TastyFoodAssets.painAuChocolat,
+          image: '',
         ),
         MenuItem(
           id: 'cs-saint-honore',
@@ -408,7 +408,7 @@ class RestaurantCatalog {
           name: 'Saint honoré',
           description: 'Caramel choux, vanilla cream, puff pastry',
           price: 6.50,
-          image: TastyFoodAssets.saintHonore,
+          image: '',
         ),
       ],
     ),

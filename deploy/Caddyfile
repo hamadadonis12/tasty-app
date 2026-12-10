@@ -67,7 +67,8 @@
 
 # A portal: a Next.js server behind a strict content policy (audit G-72).
 # Pages load scripts and styles only from the portal itself (Next.js inlines
-# its bootstrap, hence 'unsafe-inline'), images also from the API's storage.
+# its bootstrap, hence 'unsafe-inline'), images also from the API's storage,
+# and open one connection to the live-update server on the API's address (G-20).
 (portal) {
 	import common
 	header X-Frame-Options DENY
@@ -76,7 +77,7 @@
 	# upstream answered). Driver documents opened in the admin console are
 	# files, not pages, and keep the browser's own viewer working.
 	@page not path /documents/*
-	header @page >Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://{$API_HOST}; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+	header @page >Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://{$API_HOST}; font-src 'self' data:; connect-src 'self' wss://{$API_HOST}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
 
 	# Sign-in, password and invitation forms post here: few per address.
 	rate_limit {
@@ -280,8 +281,8 @@
 		file_server
 	}
 
-	# Live updates for the customer and driver apps: long-lived connections,
-	# no read timeout.
+	# Live updates for the customer and driver apps and the two portals
+	# (G-20): long-lived connections, no read timeout.
 	handle /app/* {
 		reverse_proxy reverb:8085 {
 			import proxy_retry

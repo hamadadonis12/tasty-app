@@ -20,3 +20,10 @@ foreach (['user', 'driver', 'customer', 'restaurant', 'branch'] as $type) {
     Broadcast::channel("{$type}.{id}", fn (User $user, string $id): bool => ctype_digit($id)
         && app(RealtimeAudiences::class)->includes($user, $type, (int) $id));
 }
+
+/*
+ * The operations console (G-20): administrators who may see the dashboard,
+ * deliveries or dispatch hear that something moved, and reload those pages.
+ * The channel carries event types only, never an order or a person.
+ */
+Broadcast::channel(RealtimeAudiences::OPERATIONS_CHANNEL, fn (User $user): bool => app(RealtimeAudiences::class)->hearsOperations($user));

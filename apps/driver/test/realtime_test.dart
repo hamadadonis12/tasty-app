@@ -1,9 +1,11 @@
 import 'package:driver/core/api_error.dart';
 import 'package:driver/core/result.dart';
 import 'package:driver/domain/models/delivery_models.dart';
+import 'package:driver/services/live_socket.dart';
 import 'package:driver/services/realtime_synchroniser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_live_connection.dart';
 import 'support/fake_repository.dart';
 
 RealtimeEvent event(int id, String eventId, String type) =>
@@ -222,6 +224,89 @@ void main() {
 
       idle = false;
       expect(quiet.nextDelay, const Duration(seconds: 3));
+    });
+  });
+
+  group('the live-update socket (G-20)', () {
+    late List<FakeConnection> connections;
+    late RealtimeSynchroniser live;
+
+    RealtimeBatch offering({bool socket = true}) => RealtimeBatch(
+      events: const [],
+      cursor: 0,
+      hasMore: false,
+      pollAfterSeconds: 3,
+      channels: const ['private-user.1', 'private-driver.3'],
+      socket: socket ? const {'key': 'live-key', 'path': '/app/live-key', 'url': null} : null,
+    );
+
+    setUp(() {
+      connections = [];
+      live = RealtimeSynchroniser(
+        repository: repository,
+        onEvents: delivered.add,
+        liveApiBaseUrl: 'http://127.0.0.1:8000/api/v1',
+        liveConnector: (uri) async {
+          final connection = FakeConnection();
+          connections.add(connection);
+          return connection;
+        },
+      );
+    });
+
+    tearDown(() => live.stop());
+
+    Future<FakeConnection> joined() async {
+      repository.eventsResult = Success(offering());
+      live.start();
+      await settle();
+      final connection = connections.single;
+      connection.says('pusher:connection_established', {'socket_id': '1.2'});
+      await settle();
+      connection.says('pusher_internal:subscription_succeeded', const {}, 'private-driver.3');
+      await settle();
+      return connection;
+    }
+
+    test("opens the socket the feed offers and joins the driver's own channel", () async {
+      await joined();
+
+      expect(live.liveSocket!.target!.uri.toString(), startsWith('ws://127.0.0.1:8000/app/live-key'));
+      expect(repository.liveChannelsAsked, ['private-driver.3']);
+      expect(live.liveConnected, isTrue);
+    });
+
+    test('reads the feed less often while connected, and at once when the socket says so', () async {
+      final connection = await joined();
+
+      expect(live.nextDelay, RealtimeSynchroniser.liveWait);
+
+      final before = repository.eventCursors;
+      connection.says('delivery.assigned', {'delivery_id': 'd-1', 'event_id': 'e-1'}, 'private-driver.3');
+      await settle();
+
+      expect(repository.eventCursors, greaterThan(before));
+    });
+
+    test('back to the usual interval when the socket drops, and off when the feed stops offering it', () async {
+      final connection = await joined();
+
+      await connection.hangsUp(1006);
+      await settle();
+      expect(live.liveConnected, isFalse);
+      expect(live.nextDelay, const Duration(seconds: 3));
+
+      repository.eventsResult = Success(offering(socket: false));
+      await live.pollOnce();
+      expect(live.liveSocket!.state, LiveSocketState.off);
+    });
+
+    test('stopping the synchroniser closes the socket', () async {
+      final connection = await joined();
+      live.stop();
+
+      expect(connection.closed, isTrue);
+      expect(live.liveConnected, isFalse);
     });
   });
 }
