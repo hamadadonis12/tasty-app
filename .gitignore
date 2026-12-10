@@ -91,3 +91,15 @@ deploy/.state/
 # Other sites on the same server, kept by Caddy across releases (deploy/Caddyfile).
 deploy/caddy/sites/*.caddy
 deploy/ansible/inventory.yml
+
+# Local state of AI coding tools (claude-flow, agent memory): per developer,
+# changes on every run, records local paths and command history.
+.claude-flow/
+.swarm/
+.claude/proven-config.json
+.claude/.proven-config-version
+*.db-wal
+*.db-shm
+
+# Next.js writes this on every dev run and build.
+next-env.d.ts

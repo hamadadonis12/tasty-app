@@ -2,6 +2,8 @@
 
 import { useRef, useSyncExternalStore } from "react";
 
+import { randomId } from "@/lib/random-id";
+
 /**
  * Gives a form an id of its own once it is on the page (tracker G-129).
  *
@@ -22,7 +24,7 @@ export function FormIdInput() {
   const made = useRef<string | null>(null);
   const id = useSyncExternalStore(
     neverChanges,
-    () => (made.current ??= crypto.randomUUID()),
+    () => (made.current ??= randomId()),
     () => "",
   );
 
