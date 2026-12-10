@@ -199,7 +199,7 @@ class _CustomerMapState extends State<CustomerMap> {
   @override
   Widget build(BuildContext context) {
     if (!_configured) {
-      return _Unavailable(key: const Key('map-unavailable'), height: widget.height);
+      return _Unavailable(key: const Key('map-unavailable'), markers: widget.markers);
     }
 
     final bounds = CustomerMap.boundsFor(widget.markers);
@@ -281,50 +281,63 @@ class _CustomerMapState extends State<CustomerMap> {
   }
 }
 
+/// No map in this build (no Google Maps key): the places as plain text
+/// instead, in a small card (customer app audit P0 item 8). It used to say
+/// "Map unavailable in this build - no Google Maps key is configured" in a
+/// grey box a third of the screen tall: developer wording, shown to
+/// customers.
 class _Unavailable extends StatelessWidget {
-  const _Unavailable({super.key, required this.height});
+  const _Unavailable({super.key, required this.markers});
 
-  final double height;
+  final List<MapMarker> markers;
+
+  static IconData _icon(MapMarkerKind kind) => switch (kind) {
+        MapMarkerKind.pickup => Icons.storefront_outlined,
+        MapMarkerKind.dropoff => Icons.home_outlined,
+        MapMarkerKind.driver => Icons.delivery_dining_outlined,
+      };
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    // The driver's moving position means nothing as text; the two fixed
+    // places do.
+    final places = markers.where((m) => m.kind != MapMarkerKind.driver).toList();
 
-    return Semantics(
-      container: true,
-      label: tr('Map unavailable in this build. The status timeline below is live.'),
-      child: Container(
-        height: height,
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: TastyRadii.xxlRadius,
-        ),
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(TastySpacing.gutterCard),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.map_outlined, size: 28, color: scheme.onSurfaceVariant),
-                const SizedBox(height: TastySpacing.stackSm),
-                Text(
-                  tr('Map unavailable in this build'),
-                  style: text.titleSmall,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: TastySpacing.stackSm),
-                Text(
-                  // Said plainly, so nobody reads a missing map as a missing
-                  // order. The facts below it are live either way.
-                  tr('No Google Maps key is configured. Your order status below is live from TastyLife.'),
-                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                  textAlign: TextAlign.center,
-                ),
-              ],
+    if (places.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.all(TastySpacing.gutterCard),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.xxlRadius,
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final place in places)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(_icon(place.kind), size: 20, color: scheme.primary),
+                  const SizedBox(width: TastySpacing.stackSm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(place.kind.role, style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                        Text(place.label, style: text.bodyMedium),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
+        ],
       ),
     );
   }

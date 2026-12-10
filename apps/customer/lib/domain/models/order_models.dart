@@ -326,6 +326,11 @@ class CustomerOrder {
     this.leftAtDoor = false,
     this.currency = 'CDF',
     this.alsoActive = const [],
+    this.awaitingPayment = false,
+    this.paymentMethod,
+    this.paymentDueAt,
+    this.paidAt,
+    this.cancellationCode,
   });
 
   factory CustomerOrder.fromJson(Map<String, dynamic> json) {
@@ -381,6 +386,13 @@ class CustomerOrder {
       placedAt: _parseDate(json['placed_at']),
       deliveredAt: _parseDate(json['delivered_at']),
       cancellationReason: json['cancellation_reason'] as String?,
+      cancellationCode: json['cancellation_code'] as String?,
+      // Mobile money waits for its payment before the restaurant sees it
+      // (tracker RM-21; customer app audit P0 item 6).
+      awaitingPayment: json['awaiting_payment'] as bool? ?? false,
+      paymentMethod: json['payment_method'] as String?,
+      paymentDueAt: _parseDate(json['payment_due_at']),
+      paidAt: _parseDate(json['paid_at']),
       address: (json['address'] as Map?)?.cast<String, dynamic>(),
       totals: (json['totals'] as Map?) == null
           ? null
@@ -461,6 +473,25 @@ class CustomerOrder {
   /// Other orders on their way at the same time: an order for later
   /// released while another was being delivered (G-124).
   final List<ActiveOrderRef> alsoActive;
+
+  /// Placed with mobile money and not paid yet: the restaurant does not see
+  /// it until it is (customer app audit P0 item 6).
+  final bool awaitingPayment;
+
+  /// cash, mpesa, orange_money or airtel_money.
+  final String? paymentMethod;
+
+  /// Until when an unpaid order waits for its payment.
+  final DateTime? paymentDueAt;
+
+  /// When it was paid, for an order paid up front.
+  final DateTime? paidAt;
+
+  /// Why it was cancelled, as a fixed code (customer app audit P0 item 7).
+  final String? cancellationCode;
+
+  /// Waiting for a payment that can still be made now.
+  bool get canPayNow => awaitingPayment && status != 'cancelled' && amountDue > 0;
 
   bool get isPickup => fulfilment == 'pickup';
 

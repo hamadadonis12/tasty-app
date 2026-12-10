@@ -1,11 +1,14 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../domain/models/order_models.dart';
 import '../../domain/repositories/customer_repositories.dart';
 import '../auth/sign_in_invitation.dart';
 import '../checkout/idempotency_key.dart';
+import '../orders/order_words.dart';
+import '../orders/pay_now.dart';
 import '../session/customer_services.dart';
 import '../../services/live_order_card.dart';
 import 'customer_map.dart';
@@ -230,6 +233,18 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         children: [
           if (widget.justPlaced) _placed(context, order),
           _status(context, order),
+          // Not paid yet: a way to pay from here (customer app audit P0
+          // item 6), not only from the checkout that was left.
+          if (order.canPayNow) ...[
+            const SizedBox(height: TastySpacing.gutterCard),
+            _payNowCard(context, order),
+          ],
+          // Cancelled: why, what happens to the money, and what next (P0
+          // item 7) - not a bare "Cancelled".
+          if (order.status == 'cancelled') ...[
+            const SizedBox(height: TastySpacing.gutterCard),
+            _cancelledCard(context, order),
+          ],
           // Another order on its way at the same time (G-124): an order
           // for later released while this one was being delivered.
           ..._alsoOnItsWay(context, order),
@@ -251,6 +266,72 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             const SizedBox(height: TastySpacing.gutterCard),
           ],
           _receipt(context, order),
+        ],
+      ),
+    );
+  }
+
+  Widget _payNowCard(BuildContext context, CustomerOrder order) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final due = order.paymentDueAt;
+
+    return Container(
+      key: const Key('tracking-pay-now'),
+      padding: const EdgeInsets.all(TastySpacing.gutterCard),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: TastyRadii.xxlRadius,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            due == null
+                ? tr('The restaurant gets your order once it is paid.')
+                : tr('The restaurant gets your order once it is paid. Pay before {time}.', {'time': _time(due.toLocal())}),
+            style: text.bodyMedium?.copyWith(color: scheme.onPrimaryContainer),
+          ),
+          const SizedBox(height: TastySpacing.stackSm),
+          PayNowButton(order: order, onDone: _tracking.refresh),
+        ],
+      ),
+    );
+  }
+
+  Widget _cancelledCard(BuildContext context, CustomerOrder order) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final reason = OrderWords.cancellationReason(order);
+
+    return Container(
+      key: const Key('tracking-cancelled'),
+      padding: const EdgeInsets.all(TastySpacing.gutterCard),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.xxlRadius,
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('Sorry, this order was cancelled'), style: text.titleMedium),
+          if (reason != null) ...[
+            const SizedBox(height: TastySpacing.stackSm),
+            Text(reason, key: const Key('tracking-cancel-reason'), style: text.bodyMedium),
+          ],
+          const SizedBox(height: TastySpacing.stackSm),
+          Text(
+            OrderWords.moneyAfterCancel(order),
+            key: const Key('tracking-cancel-money'),
+            style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: TastySpacing.stackMd),
+          OutlinedButton(
+            key: const Key('tracking-order-elsewhere'),
+            onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
+            child: Text(tr('Find something else to eat')),
+          ),
         ],
       ),
     );
@@ -476,17 +557,23 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               ],
             ),
           ),
+          // A masked number when a provider supplies one; never the driver's
+          // own. With none, no phone icon at all (customer app audit P0
+          // item 8): "unavailable in this build" was developer wording.
           if (_tracking.driverContact != null)
             IconButton(
+              key: const Key('tracking-call-driver'),
               icon: const Icon(Icons.call_outlined),
-              onPressed: () {},
+              onPressed: () async {
+                final number = _tracking.driverContact!.replaceAll(RegExp(r'[^0-9+]'), '');
+                if (number.isEmpty) return;
+                try {
+                  await launchUrl(Uri(scheme: 'tel', path: number));
+                } catch (_) {
+                  // No phone app: nothing to open.
+                }
+              },
               tooltip: tr('Call your driver'),
-            )
-          else
-            // No proxy provider, so no number. Never the driver's own.
-            Tooltip(
-              message: tr('Calling is unavailable in this build'),
-              child: Icon(Icons.phone_disabled_outlined, color: scheme.onSurfaceVariant),
             ),
         ],
       ),
@@ -520,7 +607,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(tr('Cancel this order?')),
-        content: Text(tr('The restaurant has not started on it yet. Nothing is charged.')),
+        // A paid mobile-money order is refunded, not "not charged".
+        content: Text(
+          OrderWords.isMobileMoney(order.paymentMethod) && order.paidAt != null
+              ? tr('The restaurant has not started on it yet. Your payment will be refunded.')
+              : tr('The restaurant has not started on it yet. Nothing is charged.'),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),

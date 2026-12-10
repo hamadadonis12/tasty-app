@@ -7,6 +7,8 @@ import '../../features/checkout/idempotency_key.dart';
 import '../../services/receipt_pdf.dart';
 import '../session/customer_services.dart';
 import 'order_rating_card.dart';
+import 'order_words.dart';
+import 'pay_now.dart';
 import 'tip_payment.dart';
 import '../../l10n/tr.dart';
 import '../../state/app_state.dart';
@@ -86,10 +88,23 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                     // neither a date nor a status.
                     const SizedBox(height: TastySpacing.stackSm),
                     Text(
-                      '${_dateLabel(context, order)} · ${_statusLabel(order.status)}',
+                      '${_dateLabel(context, order)} · ${order.canPayNow ? tr('Waiting for payment') : _statusLabel(order.status)}',
                       key: const Key('receipt-date-status'),
                       style: text.bodyMedium,
                     ),
+                    // Not paid yet: pay from here (customer app audit P0
+                    // item 6).
+                    if (order.canPayNow) ...[
+                      const SizedBox(height: TastySpacing.stackSm),
+                      Text(
+                        tr('The restaurant gets your order once it is paid.'),
+                        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: PayNowButton(order: order, onDone: _load),
+                      ),
+                    ],
                     // Ordered for later (tracker G-124): the time chosen, and
                     // a free cancellation until it goes to the restaurant.
                     if (order.scheduledFor != null) ...[
@@ -275,11 +290,20 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                     ],
                     // Rate it once it has arrived (audit G-111).
                     if (order.status == 'delivered') OrderRatingCard(orderId: order.id),
-                    if (order.cancellationReason != null) ...[
+                    // Why, in plain words from the reason's code, and what
+                    // happens to the money (customer app audit P0 item 7).
+                    if (OrderWords.cancellationReason(order) != null) ...[
                       const SizedBox(height: TastySpacing.gutterCard),
                       Text(
-                        tr('Cancelled: {cancellationReason}', {'cancellationReason': order.cancellationReason}),
+                        tr('Cancelled: {cancellationReason}', {'cancellationReason': OrderWords.cancellationReason(order)}),
+                        key: const Key('receipt-cancel-reason'),
                         style: text.bodyMedium?.copyWith(color: scheme.error),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        OrderWords.moneyAfterCancel(order),
+                        key: const Key('receipt-cancel-money'),
+                        style: text.bodyMedium,
                       ),
                     ],
                   ],
