@@ -21,7 +21,11 @@ Future<void> confirmDeleteAccount(BuildContext context, {CustomerSession? sessio
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
         FilledButton(
           key: const Key('confirm-delete-account'),
-          style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+          // The theme's ink for its red, not the orange button's black.
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(ctx).colorScheme.error,
+            foregroundColor: Theme.of(ctx).colorScheme.onError,
+          ),
           onPressed: () => Navigator.pop(ctx, true),
           child: Text(tr('Delete my account')),
         ),
@@ -97,7 +101,10 @@ class _DeletionCodeDialogState extends State<_DeletionCodeDialog> {
         TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
         FilledButton(
           key: const Key('confirm-delete-code'),
-          style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.error,
+            foregroundColor: Theme.of(context).colorScheme.onError,
+          ),
           onPressed: () => Navigator.pop(context, _code.text.trim()),
           child: Text(tr('Delete my account')),
         ),

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/company_details.dart';
 import '../../domain/models/order_models.dart';
+import '../../features/support/my_cases_screen.dart';
 import '../../features/support/support_screens.dart';
 import '../../features/session/customer_services.dart';
 import '../../state/app_state.dart';
@@ -278,14 +279,16 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
               type: MaterialType.transparency,
               child: Column(
                 children: [
+                  // Reports about an order and messages, together, with
+                  // where each one is (plan S3, A3).
                   ListTile(
                     key: const Key('help-my-requests'),
                     leading: Icon(Icons.forum_outlined, color: scheme.primary),
-                    title: Text(tr('My requests')),
-                    subtitle: Text(tr('Your messages and our answers')),
+                    title: Text(tr('My cases')),
+                    subtitle: Text(tr('Your reports, your messages and our answers')),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const SupportRequestsScreen()),
+                      MaterialPageRoute(builder: (_) => const MyCasesScreen()),
                     ),
                   ),
                   ListTile(

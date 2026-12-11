@@ -9,9 +9,9 @@ import 'support/fake_backend.dart';
 
 /// "Delivering to you" on Home stayed empty on a real phone.
 ///
-/// The rail is a const widget, and it read the catalogue once, on the first
-/// frame - before the restaurants had arrived. The list further down filled
-/// in; the rail never did, because nothing rebuilt it.
+/// The rail was a const widget, and it read the catalogue once, on the first
+/// frame - before the restaurants had arrived. The rail is gone (HungerStation
+/// plan F2: one list of every restaurant); the list must still fill in.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -27,7 +27,7 @@ void main() {
     CartController.instance.clear();
   });
 
-  final rail = find.byKey(const Key('home-delivering-rail'));
+  final list = find.byKey(const Key('home-all-restaurants'));
 
   testWidgets('fills in when the restaurants arrive after the first frame',
       (tester) async {
@@ -42,11 +42,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(rail, findsOneWidget);
-    expect(
-      find.descendant(of: rail, matching: find.text('Burger Lab')),
-      findsNothing,
-    );
+    expect(find.text('Burger Lab'), findsNothing);
 
     // Then a place is chosen and the backend answers.
     await session.useTemporaryPoint(lat: -4.3167, lng: 15.3000, label: 'Gombe');
@@ -54,7 +50,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
 
     expect(
-      find.descendant(of: rail, matching: find.text('Burger Lab')),
+      find.descendant(of: list, matching: find.text('Burger Lab')),
       findsOneWidget,
     );
   });

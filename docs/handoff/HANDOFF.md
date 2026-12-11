@@ -49,24 +49,24 @@ Read this first if you are continuing in Cursor or on the MacBook.
   - Turn on the Xcode capabilities: Push Notifications, and Background Modes with Voice over IP, Audio and Remote notifications.
   - Test on two real phones.
 - **Known gaps:**
-  - no TURN over TLS;
-  - the customer's call button hides after delivery;
+  - TURN over TLS is off until `TURN_TLS_PORT` is set (see
+    docs/ops/in-app-calls.md);
+  - after delivery the customer's call-back row shows only if tracking saw
+    the driver during that run of the app;
   - check the `isAccepted` field of `flutter_callkit_incoming`.
 
-## Next work: HungerStation experience (not started)
-The plan is in `docs/handoff/hungerstation-experience-plan.md`: 12 journeys, each with the exact change. It splits into three packages that don't edit the same files:
-1. **Browse and menu:**
-   - a simple dish goes into the bag in 2 taps, with no full page when the dish has no options;
-   - the delivery fee shows on restaurant rows.
-2. **Bag, checkout and reorder:**
-   - a quick address sheet instead of a full page;
-   - Reorder fills the bag (receipts now carry the menu item ids).
-3. **After ordering:**
-   - a tracking timeline with the time of each step;
-   - a Help button in tracking that uses the existing complaints API (missing item, wrong item, late, never arrived, overcharged);
-   - rating and tip after delivery.
+## HungerStation experience (built, December 2026)
+The plan is in `docs/handoff/hungerstation-experience-plan.md`. Built in the customer app and the API:
+- **Browse and menu:** one Home list (open first, closed at the bottom), the address sheet from the header, a time window and delivery fee on each row, filter chips, add from the row, the bag bar, the options as a sheet, menu search and a Popular section.
+- **Bag and checkout:** the bag checks itself, Undo on remove, a closed-restaurant card, "You may also like", remembered payment and tip, the time as a window, a price re-checked before it expires, the mobile-money countdown and Send again, reorder with notes, and a note for the kitchen on each dish.
+- **After ordering:** tracking with the map on top, the timeline with times, late wording, Help from tracking and the receipt, problem reports, My cases, the delivered screen, the rating prompt, points and the tier bar, and the Orders tab.
+- **API:** fees and pictures per restaurant row, `status_history`, `popular_item_ids`, the "Order placed" push (TL-055) and "Your driver is close" (`order.driver_nearby`, once per delivery within 500 m).
 
-API additions needed before these: the delivery fee per restaurant in the list, and the time of each order step in the order response.
+Still to build, each needs an API addition first:
+- F4 offer labels on rows (`offers[]`) and R6 the reviews tab (a ratings list);
+- S4 cancel-and-refund when an order is very late, S5 a reason on goodwill credit, A2 "My codes";
+- for problem reports: a photo upload, a case reference and reply-by time, and a push when a case changes;
+- a "calls allowed until" time on the order, so the call-back row also shows when tracking is opened after delivery.
 
 ## Checks to run before pushing
 - **API** (`apps/api`):
@@ -79,15 +79,13 @@ API additions needed before these: the delivery fee per restaurant in the list, 
 - **Deploy:** `deploy/tests/*.sh`.
 
 ## Needed from the owner / Mac developer
-1. On the Mac:
-   - build and test both apps;
-   - set up the iPhone widget extension;
+1. On the Mac (both apps now build, test and upload to TestFlight, with the widget extension):
    - Apple push key (`APNS_*`) and a VoIP push key for calls;
    - Google Maps keys;
    - Firebase files (`google-services.json`, `GoogleService-Info.plist`);
    - the Android release keystore.
    See `docs/ops/mobile-release.md`.
 2. Company details for the privacy policy, in `apps/customer/lib/config/company_details.dart` (RM-05).
-3. Re-seed staging so categories show restaurants. Draw delivery zones for real restaurants.
+3. Draw delivery zones for real restaurants (staging is re-seeded).
 4. The off-site bucket and OpenPGP key for point-in-time restore. Turn on the VPN and add admin devices.
 5. Choose providers: mobile money (G-57), and number masking and routing (G-56).

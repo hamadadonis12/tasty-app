@@ -11,6 +11,7 @@ use App\Models\Branch;
 use App\Models\City;
 use App\Models\DeliveryFeeRule;
 use App\Models\TaxRate;
+use Illuminate\Support\Collection;
 
 /**
  * Delivery fees, minimum orders, small-order fees and tax, from data an
@@ -28,17 +29,23 @@ final class DeliveryPricing
     /**
      * What it costs to bring an order of this size this far.
      *
+     * small_order_threshold_centimes is the subtotal under which the
+     * small-order fee is charged, null when no small-order fee applies.
+     *
+     * @param  Collection<int, DeliveryFeeRule>|null  $activeRules  every active rule, read once by a
+     *                                                              caller pricing many branches (the restaurant list)
      * @return array{
      *     delivery_fee_centimes: int,
      *     small_order_fee_centimes: int,
      *     minimum_order_centimes: ?int,
+     *     small_order_threshold_centimes: ?int,
      *     rule_id: ?string,
      * }
      */
-    public function fees(Branch $branch, int $rings, int $subtotalCentimes, Currency|string $currency = Currency::CDF): array
+    public function fees(Branch $branch, int $rings, int $subtotalCentimes, Currency|string $currency = Currency::CDF, ?Collection $activeRules = null): array
     {
         $currency = $currency instanceof Currency ? $currency : Currency::from($currency);
-        $rule = $this->ruleFor($branch);
+        $rule = $this->ruleFor($branch, $activeRules);
 
         if ($rule === null) {
             $fee = (int) config('orders.delivery_fee_base_centimes')
@@ -54,6 +61,7 @@ final class DeliveryPricing
                 'delivery_fee_centimes' => $this->in($fee, (string) config('orders.fee_currency', 'CDF'), $currency),
                 'small_order_fee_centimes' => 0,
                 'minimum_order_centimes' => null,
+                'small_order_threshold_centimes' => null,
                 'rule_id' => null,
             ];
         }
@@ -75,6 +83,8 @@ final class DeliveryPricing
             'delivery_fee_centimes' => $this->in($this->ruleFee($rule, $rings), $from, $currency),
             'small_order_fee_centimes' => $smallOrderFee,
             'minimum_order_centimes' => $minimum,
+            // A threshold with no fee to charge under it charges nothing.
+            'small_order_threshold_centimes' => ($rule->small_order_fee_centimes ?? 0) > 0 ? $threshold : null,
             'rule_id' => $rule->public_id,
         ];
     }
@@ -139,8 +149,19 @@ final class DeliveryPricing
         return (int) round($amountCentimes * $basisPoints / 10000);
     }
 
-    public function ruleFor(Branch $branch): ?DeliveryFeeRule
+    /**
+     * The branch's zone's own active rule, else the default one.
+     *
+     * @param  Collection<int, DeliveryFeeRule>|null  $activeRules  every active rule, already read
+     */
+    public function ruleFor(Branch $branch, ?Collection $activeRules = null): ?DeliveryFeeRule
     {
+        if ($activeRules !== null) {
+            return ($branch->delivery_zone_id === null ? null : $activeRules->first(
+                fn (DeliveryFeeRule $rule): bool => $rule->delivery_zone_id !== null && (int) $rule->delivery_zone_id === (int) $branch->delivery_zone_id,
+            )) ?? $activeRules->first(fn (DeliveryFeeRule $rule): bool => $rule->delivery_zone_id === null);
+        }
+
         if ($branch->delivery_zone_id !== null) {
             $zoneRule = DeliveryFeeRule::query()
                 ->where('active', true)

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:customer/api/api_error.dart';
 import 'package:customer/api/app_config.dart';
 import 'package:customer/api/result.dart';
+import 'package:customer/domain/models/branch_status.dart';
 import 'package:customer/domain/models/catalogue_models.dart';
 import 'package:customer/domain/models/checkout_models.dart';
 import 'package:customer/domain/models/customer_models.dart';
@@ -167,6 +168,15 @@ class FakeBackend {
   double? trackingDriverLng = 15.301;
   int pollAfterSeconds = 5;
 
+  /// After ordering (plan T3, T5, T7): the delivery's estimate, a masked
+  /// number for the driver, and a tracking check that keeps failing.
+  DateTime? trackingDropoffEtaAt;
+  String? trackingDriverContact;
+  ApiFailure? trackingFailure;
+
+  /// Order history in pages of this size; null answers with every order.
+  int? historyPageSize;
+
   /// Every code this fake has handed out, newest last.
   final List<String> issuedHandoverCodes = [];
 
@@ -218,9 +228,15 @@ class FakeBackend {
       driverLat: trackingDriverLat,
       driverLng: trackingDriverLng,
       driverLocationAt: trackingDriverLat == null ? null : DateTime.now(),
+      dropoffEtaAt: trackingDropoffEtaAt,
+      driverContact: trackingDriverContact,
     );
   }
   int loyaltyPoints = 0;
+
+  /// The order the ledger's "earned" line names, when a test wants one
+  /// (plan A1: "+120 points" on that order).
+  String? loyaltyOrderReference;
 
   CustomerProfile _profile = const CustomerProfile(
     id: 'customer-1',
@@ -311,6 +327,53 @@ class FakeBackend {
     ];
   }
 
+  // --- Package 1: browse & menu (HungerStation plan F3, F5, F6, R2, R4) ----
+
+  /// Per branch, what the restaurant list says about delivery, pictures,
+  /// ratings and state. Empty by default, like an API that does not send
+  /// them yet: the app must then say nothing rather than guess.
+  final Map<String, int> deliveryFeeByBranch = {};
+  final Map<String, int> freeDeliveryOverByBranch = {};
+  final Map<String, int> smallOrderThresholdByBranch = {};
+  final Map<String, String> coverUrlByBranch = {};
+  final Map<String, String> logoUrlByBranch = {};
+  final Map<String, ({double average, int count})> ratingByBranch = {};
+  final Map<String, BranchStatus> stateByBranch = {};
+
+  /// The menu's most ordered dishes, by id; none by default (plan R4).
+  List<String> popularItemIds = const [];
+
+  /// [list] with whatever a test set above.
+  List<ServiceableRestaurant> withBrowseExtras(List<ServiceableRestaurant> list) => [
+        for (final r in list)
+          ServiceableRestaurant(
+            id: r.id,
+            branchId: r.branchId,
+            slug: r.slug,
+            name: r.name,
+            branchName: r.branchName,
+            isOpen: stateByBranch[r.branchId]?.canOrder ?? r.isOpen,
+            orderable: stateByBranch[r.branchId]?.canOrder ?? r.orderable,
+            promoted: r.promoted,
+            description: r.description,
+            address: r.address,
+            etaMinutes: r.etaMinutes,
+            nextOpeningAt: r.nextOpeningAt,
+            cuisines: r.cuisines,
+            tags: r.tags,
+            district: r.district,
+            ratingAverage: ratingByBranch[r.branchId]?.average ?? r.ratingAverage,
+            ratingCount: ratingByBranch[r.branchId]?.count ?? r.ratingCount,
+            currency: r.currency,
+            branchState: stateByBranch[r.branchId] ?? r.branchState,
+            deliveryFeeCentimes: deliveryFeeByBranch[r.branchId] ?? r.deliveryFeeCentimes,
+            freeDeliveryOverCentimes: freeDeliveryOverByBranch[r.branchId] ?? r.freeDeliveryOverCentimes,
+            smallOrderThresholdCentimes: smallOrderThresholdByBranch[r.branchId] ?? r.smallOrderThresholdCentimes,
+            logoUrl: logoUrlByBranch[r.branchId] ?? r.logoUrl,
+            coverUrl: coverUrlByBranch[r.branchId] ?? r.coverUrl,
+          ),
+      ];
+
   static const burger = MenuItemDto(
     id: 'item-burger',
     assetKey: 'bl-cheese-burger-ek',
@@ -361,6 +424,10 @@ class FakeBackend {
 
   /// The branch's meal deals (audit G-125). None unless a test adds them.
   List<ComboDto> combos = const [];
+
+  /// Menu sections after "Burgers", such as drinks and desserts for "You
+  /// may also like" (plan B5). None unless a test adds them.
+  List<MenuCategoryDto> moreCategories = const [];
 
   /// Price of one unit of a line: a combo at its bundle price, a dish at its own.
   int priceOfLine(CartLineRequest line) {
@@ -657,6 +724,22 @@ class FakeAuthRepository implements AuthRepository {
       isDefault: makeDefault,
     );
 
+    // As the API does: a new default takes the flag off the old one.
+    if (makeDefault) {
+      for (var i = 0; i < backend.addresses.length; i++) {
+        final a = backend.addresses[i];
+        if (!a.isDefault) continue;
+        backend.addresses[i] = CustomerAddress(
+          id: a.id,
+          label: a.label,
+          address: a.address,
+          lat: a.lat,
+          lng: a.lng,
+          instructions: a.instructions,
+        );
+      }
+    }
+
     backend.addresses.add(address);
     return Success(address);
   }
@@ -765,7 +848,7 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
       return Failure(failure);
     }
 
-    return Success(backend.restaurantsFor(lat, lng));
+    return Success(backend.withBrowseExtras(backend.restaurantsFor(lat, lng)));
   }
 
   @override
@@ -800,6 +883,7 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
         branchName: 'Gombe',
         categories: [
           MenuCategoryDto(id: 'cat-1', name: 'Burgers', items: List.of(backend.menuItems)),
+          ...backend.moreCategories,
         ],
         combos: List.of(backend.combos),
         address: backend.branchAddress,
@@ -807,6 +891,7 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
         openingHours: List.of(backend.openingHours),
         minimumOrderCentimes: backend.minimumOrderCentimes,
         deliveryFeeFromCentimes: backend.deliveryFeeFromCentimes,
+        popularItemIds: List.of(backend.popularItemIds),
       ),
     );
   }
@@ -1187,6 +1272,18 @@ class FakeOrderingRepository implements OrderingRepository {
       return Failure(failure);
     }
 
+    // Pages of a set size, for the Orders tab's "Load more" (plan §2.12).
+    final size = backend.historyPageSize;
+    if (size != null) {
+      final all = backend.orders.reversed.toList();
+      return Success(Paged(
+        items: all.skip((page - 1) * size).take(size).toList(),
+        page: page,
+        perPage: size,
+        total: all.length,
+      ));
+    }
+
     return Success(
       Paged(items: List.of(backend.orders.reversed), page: page, perPage: perPage,
           total: backend.orders.length),
@@ -1265,6 +1362,9 @@ class FakeOrderingRepository implements OrderingRepository {
   @override
   Future<Result<OrderTracking>> tracking(String orderId) async {
     backend.calls.add('tracking');
+
+    final lasting = backend.trackingFailure;
+    if (lasting != null) return Failure(lasting);
 
     final failure = backend.nextFailure;
     if (failure != null) {
@@ -1348,6 +1448,7 @@ class FakeLoyaltyRepository implements LoyaltyRepository {
               id: 'l1',
               reason: 'earned',
               points: backend.loyaltyPoints,
+              orderReference: backend.loyaltyOrderReference,
               occurredAt: DateTime.now(),
             ),
         ],

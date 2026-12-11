@@ -1627,4 +1627,259 @@ const frenchStrings = <String, String>{
       'Les appels ne sont pas disponibles pour le moment.',
   'Allow the microphone in your phone settings to make calls.':
       'Autorisez le micro dans les réglages du téléphone pour passer des appels.',
+  // Account & shell
+  'Add an address':
+      'Ajouter une adresse',
+  'No saved addresses yet.':
+      'Aucune adresse enregistrée pour l\'instant.',
+  'Delete this address?':
+      'Supprimer cette adresse ?',
+  'Delete':
+      'Supprimer',
+  // Package 2: bag & checkout
+  'A dish':
+      'Un plat',
+  'Check your phone.':
+      'Regardez votre téléphone.',
+  'Checking your bag…':
+      'Vérification de votre sac…',
+  'Delivering to your saved address: {label}. You can change it on this page.':
+      'Livraison à votre adresse enregistrée : {label}. Vous pouvez la changer sur cette page.',
+  'Didn\'t get the prompt? Send again':
+      'Pas reçu la demande ? Renvoyer',
+  'Enter your PIN.':
+      'Saisissez votre code PIN.',
+  'Have a code?':
+      'Vous avez un code ?',
+  'OK':
+      'OK',
+  'Only {count} left of {item}, so your bag has {count}.':
+      'Il ne reste que {count} × {item} : votre sac en contient maintenant {count}.',
+  'Pay for your order':
+      'Payer votre commande',
+  'Ready in {from}–{to} min':
+      'Prête dans {from}–{to} min',
+  'Remove from bag':
+      'Retirer du sac',
+  'The total changed to {amount}.':
+      'Le total est passé à {amount}.',
+  'The total changed to {amount}. Check it, then tap Confirm Order again.':
+      'Le total est passé à {amount}. Vérifiez-le, puis touchez de nouveau Confirmer la commande.',
+  'We will carry on by ourselves.':
+      'La suite se fait toute seule.',
+  'Your bag was updated':
+      'Votre sac a été mis à jour',
+  'Your order is back in your bag':
+      'Votre commande est de retour dans votre sac',
+  'Your order is kept for {time} while you pay.':
+      'Votre commande est gardée encore {time} le temps de payer.',
+  '{from}–{to} min':
+      '{from}–{to} min',
+  '{item} is not available now, so it was not added.':
+      '{item} n’est pas disponible pour le moment : il n’a pas été ajouté.',
+  '{item} is not available now. We took it out of your bag.':
+      '{item} n’est pas disponible pour le moment. Nous l’avons retiré de votre sac.',
+  '{item} is now {price} (was {old}).':
+      '{item} coûte maintenant {price} (avant : {old}).',
+  '{item} is sold out. We took it out of your bag.':
+      '{item} est épuisé. Nous l’avons retiré de votre sac.',
+  '{item} removed':
+      '{item} retiré',
+  '{item}: an option you chose is no longer offered. Tap it to choose again.':
+      '{item} : une option choisie n’est plus proposée. Touchez le plat pour choisir à nouveau.',
+  '{item}: {detail} Tap it to choose again.':
+      '{item} : {detail} Touchez le plat pour choisir à nouveau.',
+  '{restaurant} is closed now. Empty your bag, or come back when it opens.':
+      '{restaurant} est fermé pour le moment. Videz votre sac, ou revenez à l’ouverture.',
+  '{restaurant} is closed now. Schedule your order for later, or empty your bag.':
+      '{restaurant} est fermé pour le moment. Programmez votre commande pour plus tard, ou videz votre sac.',
+  '{restaurant} is not taking orders right now.':
+      '{restaurant} ne prend pas de commandes pour le moment.',
+  'Add {item} to your bag':
+      'Ajouter {item} à votre sac',
+  'You may also like':
+      'Vous aimerez aussi',
+
+  // Package 3: after ordering
+  'Help': 'Aide',
+  'Help with this order': 'Aide pour cette commande',
+  'Get help with this order': 'Obtenir de l\'aide pour cette commande',
+  'Change something': 'Modifier quelque chose',
+  'Where is my refund?': 'Où est mon remboursement ?',
+  'Free until the restaurant accepts it.': 'Gratuit tant que le restaurant ne l\'a pas acceptée.',
+  'We are on it': 'Nous nous en occupons',
+  'Telling our team that your order is late…':
+      'Nous prévenons notre équipe du retard de votre commande…',
+  'Case {reference} is open. We will answer under My cases.':
+      'Le dossier {reference} est ouvert. Nous répondrons dans Mes dossiers.',
+  'Case {reference} is open. We will answer by {time}, under My cases.':
+      'Le dossier {reference} est ouvert. Nous répondrons avant {time}, dans Mes dossiers.',
+  'If a refund has not arrived after 7 days, send us a message.':
+      'Si un remboursement n\'est pas arrivé après 7 jours, envoyez-nous un message.',
+  'Items missing': 'Articles manquants',
+  'Wrong items': 'Mauvais articles',
+  'Food quality': 'Qualité de la nourriture',
+  'Delivered late': 'Livrée en retard',
+  'Never arrived': 'Jamais arrivée',
+  'Charged too much': 'Montant trop élevé',
+  'Tick what was missing, and how many.': 'Cochez ce qui manquait, et combien.',
+  'Tick what was wrong, and how many.': 'Cochez ce qui n\'allait pas, et combien.',
+  'Tell us what was wrong with the food.': 'Dites-nous ce qui n\'allait pas avec la nourriture.',
+  'Tell us what you were charged and what you expected.':
+      'Dites-nous combien vous avez payé et ce que vous attendiez.',
+  'Tick what was missing.': 'Cochez ce qui manquait.',
+  'Tick what was wrong.': 'Cochez ce qui n\'allait pas.',
+  'Say what was affected below.': 'Indiquez ci-dessous ce qui est concerné.',
+  'How many?': 'Combien ?',
+  'Fewer': 'Moins',
+  'More': 'Plus',
+  'Send report': 'Envoyer le signalement',
+  'Report sent': 'Signalement envoyé',
+  'We opened a case about order {reference}. We will look into it and answer you under My cases.':
+      'Nous avons ouvert un dossier pour la commande {reference}. Nous l\'examinons et vous répondrons dans Mes dossiers.',
+  'See my cases': 'Voir mes dossiers',
+  'Done': 'Terminé',
+  'My cases': 'Mes dossiers',
+  'Your reports, your messages and our answers': 'Vos signalements, vos messages et nos réponses',
+  'Received': 'Reçu',
+  'Being looked at': 'En cours d\'examen',
+  'Resolved': 'Résolu',
+  'A refund was agreed.': 'Un remboursement a été accordé.',
+  'Closed with no refund.': 'Clos sans remboursement.',
+  'Sign in to see your cases': 'Connectez-vous pour voir vos dossiers',
+  'Your reports, your messages and our answers are kept with your account.':
+      'Vos signalements, vos messages et nos réponses sont gardés avec votre compte.',
+  'Some of your cases could not be loaded. Pull down to try again.':
+      'Certains de vos dossiers n\'ont pas pu être chargés. Tirez vers le bas pour réessayer.',
+  'No cases yet': 'Aucun dossier pour l\'instant',
+  'When you report a problem with an order or write to us, it appears here with our answer.':
+      'Quand vous signalez un problème sur une commande ou nous écrivez, cela apparaît ici avec notre réponse.',
+  'Our team is looking into it.': 'Notre équipe s\'en occupe.',
+  'This report is closed.': 'Ce signalement est clos.',
+  'We have your report. Our team will look into it.':
+      'Nous avons reçu votre signalement. Notre équipe va l\'examiner.',
+  'Your report': 'Votre signalement',
+  'Sent {date}': 'Envoyé le {date}',
+  'Send us a message about it': 'Nous envoyer un message à ce sujet',
+  'Booked for {time}': 'Prévue pour {time}',
+  'Order received': 'Commande reçue',
+  'Ready to collect': 'Prête à récupérer',
+  'Driver on the way': 'Livreur en route',
+  'Next': 'À venir',
+  'Stopped': 'Arrêtée',
+  'Collected': 'Récupérée',
+  'Collected at {time}': 'Récupérée à {time}',
+  'Delivered at {time}': 'Livrée à {time}',
+  'Order again': 'Commander à nouveau',
+  'Your driver could not hand over your order': 'Votre livreur n\'a pas pu vous remettre votre commande',
+  'Call driver': 'Appeler le livreur',
+  'your driver': 'votre livreur',
+  'Need to reach {name}?': 'Besoin de joindre {name} ?',
+  'You can call your driver for 30 minutes after the order ends.':
+      'Vous pouvez appeler votre livreur pendant 30 minutes après la fin de la commande.',
+  'Running a little late. New time {from} – {to}': 'Un peu de retard. Nouvelle heure : {from} – {to}',
+  'Sorry for the wait. We can look into it for you.':
+      'Désolés pour l\'attente. Nous pouvons nous en occuper pour vous.',
+  'Refresh': 'Actualiser',
+  'Order details': 'Détails de la commande',
+  '+1 point': '+1 point',
+  '+{points} points': '+{points} points',
+  '{percent}% of the way to {tier}': '{percent} % du chemin vers {tier}',
+  'Sold by': 'Vendu par',
+  'Ordered through': 'Commandé via',
+  'Load more': 'Afficher plus',
+  'Thank you for your rating.': 'Merci pour votre note.',
+  'How was your last order?': 'Comment s\'est passée votre dernière commande ?',
+  'How was your order from {restaurant}?': 'Comment s\'est passée votre commande chez {restaurant} ?',
+  // Package 1: browse & menu
+  'Please choose {group}':
+      'Veuillez choisir {group}',
+  'One fewer':
+      'Un de moins',
+  'One more':
+      'Un de plus',
+  'Featured':
+      'À la une',
+  'Popular':
+      'Populaires',
+  'Ratings':
+      'Notes',
+  'From 1 rating':
+      'Sur 1 note',
+  'From {count} ratings':
+      'Sur {count} notes',
+  'Given by customers after their order.':
+      'Données par les clients après leur commande.',
+  'Ordering for later: you choose the time at checkout.':
+      'Commande pour plus tard : vous choisissez l\'heure au paiement.',
+  'Add {dish}':
+      'Ajouter {dish}',
+  'One fewer {dish}':
+      'Retirer un {dish}',
+  '{count} in your bag':
+      '{count} dans votre sac',
+  'Change address?':
+      'Changer d\'adresse ?',
+  'Your bag is from {restaurant}, which doesn\'t deliver here. Change address and empty the bag?':
+      'Votre sac vient de {restaurant}, qui ne livre pas ici. Changer d\'adresse et vider le sac ?',
+  'Keep my address':
+      'Garder mon adresse',
+  'Change and empty bag':
+      'Changer et vider le sac',
+  'Showing restaurants for {place}':
+      'Restaurants pour {place}',
+  'We could not read your location. Choose a saved address or add one on the map.':
+      'Nous n\'avons pas pu lire votre position. Choisissez une adresse enregistrée ou ajoutez-en une sur la carte.',
+  'Use my current location':
+      'Utiliser ma position actuelle',
+  'Add a new address':
+      'Ajouter une adresse',
+  'Put the pin on your door on the map':
+      'Placez l\'épingle sur votre porte, sur la carte',
+  'Add {amount} more to avoid the small-order fee':
+      'Ajoutez {amount} pour éviter les frais de petite commande',
+  'Add {amount} more for free delivery':
+      'Ajoutez {amount} pour la livraison gratuite',
+  '{low}–{high} min':
+      '{low}–{high} min',
+  'Fastest':
+      'Les plus rapides',
+  'Top rated':
+      'Les mieux notés',
+  '1 restaurant':
+      '1 restaurant',
+  '{count} restaurants':
+      '{count} restaurants',
+  'No restaurant matches.':
+      'Aucun restaurant ne correspond.',
+  'Clear filters':
+      'Effacer les filtres',
+  'Loading…':
+      'Chargement…',
+  'Delivery {amount}':
+      'Livraison {amount}',
+  'Free delivery over {amount}':
+      'Livraison gratuite dès {amount}',
+  'Rated {rating}':
+      'Noté {rating}',
+  'Rated {rating}. Show ratings':
+      'Noté {rating}. Voir les notes',
+  '1 dish fits your diet':
+      '1 plat convient à votre régime',
+  '{count} dishes fit your diet':
+      '{count} plats conviennent à votre régime',
+  'Search the menu':
+      'Chercher dans le menu',
+  'No dish called "{query}" here':
+      'Aucun plat « {query} » ici',
+  // One stage wording (plan T3), as the server words them
+  'A driver is on the way to the restaurant':
+      'Un livreur est en route vers le restaurant',
+  'Your order is on its way':
+      'Votre commande est en route',
+  // A note for the kitchen (plan O5)
+  'Anything the kitchen should know?':
+      'Une précision pour la cuisine ?',
+  'For example: no onions, sauce on the side':
+      'Par exemple : sans oignons, sauce à part',
 };

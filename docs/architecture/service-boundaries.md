@@ -82,7 +82,9 @@ only its own interface, so the boundary holds.
 |---|---|---|
 | `Notifications\BroadcastAudience` | `Reporting\BroadcastRecipients` | Who a message to many customers or drivers reaches (G-127, #51): logins that are not suspended, customers who turned offers on, people in a city. When Notifications leaves, this becomes a call to that read model. |
 | `Settlements\PayoutDestinations` | `Reporting\DriverPayoutDestinations` | Where a driver's statement is paid, masked (G-121): Payments writes it on the statement when issued and when paid; the accounts belong to Drivers. |
-| `Restaurants\StorefrontFees` | `Pricing\StorefrontFeeQuote` | The lowest delivery fee and the minimum order on a restaurant's menu page (QA TL-029), from the fee rules checkout uses. |
+| `Restaurants\StorefrontFees` | `Pricing\StorefrontFeeQuote` | The lowest delivery fee and the minimum order on a restaurant's menu page (QA TL-029), and each row's delivery fee and small-order threshold on the restaurant list (`toCell`), from the fee rules checkout uses. |
+| `Menus\PopularDishes` | `Orders\OrderedDishes` | A menu's most-ordered dishes in the last 30 days (`popular_item_ids`), counted from Ordering's orders for Catalogue's menu. |
+| `Deliveries\DropoffPoints` | `Orders\OrderDropoffs` | The map point of an order's drop-off, for "Your driver is close" (plan D1). Only the point, never the address text. |
 | `Realtime\StaffBranches` | `Restaurants\RestaurantAccess` | Which branches' realtime feeds a restaurant member may join (G-181). Stays a synchronous read: a subscription needs the answer now. |
 
 ## Cross-module calls: none left (G-181)
@@ -134,6 +136,8 @@ done in-process today:
 | `DeliveryAssigned`, `DeliveryPickedUp`, `DeliveryDelivered` | Fulfilment → Ordering | `OrderFollowsDelivery` moves the order forward; on delivered, loyalty points and the referral reward |
 | `DeliveryCancelledByOperations`, `DeliveryFoundNoDriver`, `FailedDeliveryResolved` | Fulfilment → Ordering | `OrderFollowsDelivery` cancels the order |
 | `DriverRemovedFromDispatch`, `DriverLostApproval` | Drivers → Fulfilment | `DeliveriesFollowDriver` closes offers, reassigns deliveries |
+| `DriverMoved` | Drivers → Fulfilment | `DriverApproach` marks a delivery the first time its driver is within 500 m of the drop-off (plan D1) |
+| `DriverNearby` | Fulfilment → Notifications | `PushNotifier::onDriverNearby` tells the customer "Your driver is close" |
 | `PushRequested`, `OfferMade`, `OrderStatusShown` | Platform → Notifications | `PushNotifier` |
 | `CallRinging`, `CallStopped` | Fulfilment → Notifications | `PushNotifier` rings the other person's phones for an in-app call, or stops them ringing ([in-app-calls.md](../ops/in-app-calls.md)) |
 

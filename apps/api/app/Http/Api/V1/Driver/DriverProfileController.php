@@ -8,6 +8,7 @@ use App\Application\Drivers\DocumentExpiry;
 use App\Application\Drivers\DriverAgreements;
 use App\Domain\Providers\H3Index;
 use App\Domain\Shared\ErrorCode;
+use App\Events\DriverMoved;
 use App\Http\Api\V1\Resources\DriverResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -210,6 +211,12 @@ final class DriverProfileController extends Controller
 
             return $current;
         });
+
+        // The driver is somewhere new: Fulfilment checks whether that is
+        // close to a customer's door (plan D1). Saved fixes only.
+        if ($rejected === null && $location !== null) {
+            event(new DriverMoved((int) $driver->id, (float) $location->lat, (float) $location->lng));
+        }
 
         return ApiResponse::data([
             'recorded_at' => $location?->recorded_at->toIso8601String(),

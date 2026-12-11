@@ -336,6 +336,8 @@ class CustomerOrder {
     this.cancellationCode,
     this.arrival,
     this.restaurantSlug,
+    this.statusHistory = const [],
+    this.cancelledAt,
   });
 
   factory CustomerOrder.fromJson(Map<String, dynamic> json) {
@@ -355,6 +357,14 @@ class CustomerOrder {
           ? ArrivalWindow.fromJson((json['arrival'] as Map).cast<String, dynamic>())
           : null,
       restaurantSlug: json['restaurant_slug'] as String?,
+      // Each step and when it happened, for the timeline (plan T2). Empty
+      // from an API that does not send it: the steps then show no times.
+      statusHistory: ((json['status_history'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => OrderStatusChange.fromJson(e.cast<String, dynamic>()))
+          .whereType<OrderStatusChange>()
+          .toList(growable: false),
+      cancelledAt: _parseDate(json['cancelled_at']),
       // Ordered for later (G-124).
       scheduledFor: _parseDate(json['scheduled_for']),
       // The same time on the restaurant's clock (QA TL-052).
@@ -534,6 +544,27 @@ class CustomerOrder {
   /// The restaurant's slug, for the logo bundled with the app.
   final String? restaurantSlug;
 
+  /// Every status the order went through and when, oldest first (plan T2).
+  /// Empty from an API that does not send `status_history`.
+  final List<OrderStatusChange> statusHistory;
+
+  /// When it was cancelled, or null.
+  final DateTime? cancelledAt;
+
+  /// When the order first reached [status]: from [statusHistory], or the
+  /// order's own placed, delivered and cancelled times. Null when unknown.
+  DateTime? reachedAt(String status) {
+    for (final change in statusHistory) {
+      if (change.status == status) return change.at;
+    }
+    return switch (status) {
+      'placed' => placedAt,
+      'delivered' => deliveredAt,
+      'cancelled' => cancelledAt,
+      _ => null,
+    };
+  }
+
   /// Waiting for a payment that can still be made now.
   bool get canPayNow => awaitingPayment && status != 'cancelled' && amountDue > 0;
 
@@ -582,6 +613,24 @@ class ArrivalWindow {
 
   bool get isLate => status == 'late';
   bool get isOnTime => status == 'on_time';
+}
+
+/// One status an order reached, and when (plan T2), from the order's
+/// `status_history`.
+@immutable
+class OrderStatusChange {
+  const OrderStatusChange({required this.status, required this.at});
+
+  /// Null when the status or the time is missing or unreadable.
+  static OrderStatusChange? fromJson(Map<String, dynamic> json) {
+    final status = json['status'];
+    final at = _parseDate(json['at']);
+    if (status is! String || status.isEmpty || at == null) return null;
+    return OrderStatusChange(status: status, at: at);
+  }
+
+  final String status;
+  final DateTime at;
 }
 
 /// Another order on its way, named by the active-order answer (G-124).
@@ -751,6 +800,8 @@ class OrderTracking {
     this.dropoffLat,
     this.dropoffLng,
     this.dropoffAddress,
+    this.deliveryFailureMessage,
+    this.deliveredAt,
   });
 
   factory OrderTracking.fromJson(Map<String, dynamic> json) {
@@ -760,8 +811,13 @@ class OrderTracking {
     final location = (driver?['location'] as Map?)?.cast<String, dynamic>();
     final pickup = (json['pickup'] as Map?)?.cast<String, dynamic>() ?? const {};
     final dropoff = (json['dropoff'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final failure = (json['delivery_failure'] as Map?)?.cast<String, dynamic>();
 
     return OrderTracking(
+      // The driver could not hand it over (plan D2), as the tracking answer
+      // says it, so the card shows without waiting for the order to change.
+      deliveryFailureMessage: failure?['message'] as String?,
+      deliveredAt: _parseDate(order['delivered_at']),
       orderId: order['id'] as String? ?? '',
       reference: order['reference'] as String? ?? '',
       status: order['status'] as String? ?? '',
@@ -815,6 +871,13 @@ class OrderTracking {
   final double? dropoffLat;
   final double? dropoffLng;
   final String? dropoffAddress;
+
+  /// Why the driver could not hand the order over, in the reader's
+  /// language, while that is being dealt with (plan D2). Null otherwise.
+  final String? deliveryFailureMessage;
+
+  /// When it was delivered, or null.
+  final DateTime? deliveredAt;
 
   bool get hasDriver => driverFirstName != null;
 

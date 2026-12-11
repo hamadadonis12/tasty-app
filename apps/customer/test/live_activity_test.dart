@@ -229,7 +229,7 @@ void main() {
 
       expect(card.orderId, 'order-1');
       expect(card.restaurantName, 'Burger Palace');
-      expect(card.headline, 'On the way to you');
+      expect(card.headline, 'Your order is on its way');
       expect(card.driverName, 'Papy');
       expect(card.etaAt, DateTime.utc(2026, 12, 10, 12, 45));
       expect(card.onTime, isTrue);

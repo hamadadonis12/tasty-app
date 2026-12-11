@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../api/api_error.dart';
@@ -6,8 +8,10 @@ import '../../domain/models/checkout_models.dart';
 import '../../domain/models/order_models.dart';
 import '../../features/session/customer_session.dart';
 import '../../state/cart_controller.dart';
+import 'checkout_memory.dart';
 import 'idempotency_key.dart';
 import '../../l10n/tr.dart';
+import '../../widgets/eta_window_text.dart';
 
 /// Where checkout has got to.
 enum CheckoutStage {
@@ -43,12 +47,108 @@ enum CheckoutStage {
 /// retry of it, so a lost response costs a request rather than a second
 /// dinner.
 class CheckoutController extends ChangeNotifier {
-  CheckoutController({required CustomerSession session, CartController? cart})
+  CheckoutController({required CustomerSession session, CartController? cart, CheckoutMemory? memory})
       : _session = session,
-        _cart = cart ?? CartController.instance;
+        _cart = cart ?? CartController.instance,
+        _memory = memory ?? CheckoutMemory.instance {
+    // The last checkout's choices, put back as this one starts (plan C1).
+    _remembered = _memory.read().then((choices) {
+      if (!_leaveAtDoorTouched) _leaveAtDoor = choices.leaveAtDoor;
+      _rememberedTip = choices.tipCentimes;
+      notifyListeners();
+      return choices;
+    });
+  }
 
   final CustomerSession _session;
   final CartController _cart;
+  final CheckoutMemory _memory;
+
+  // --- The last checkout's choices (plan C1, P1) ------------------------------
+
+  late final Future<CheckoutChoices> _remembered;
+
+  /// The tip given last time, offered again once the API says which tips it
+  /// takes; 0 once used or when the customer chose for themselves.
+  int _rememberedTip = 0;
+  bool _methodTouched = false;
+  bool _leaveAtDoorTouched = false;
+
+  /// Put the last tip back when it is one of the tips offered now.
+  void _offerRememberedTip(CartValidation quote) {
+    final tip = _rememberedTip;
+    if (tip <= 0 || _tipCentimes != 0 || isPickup) return;
+    _rememberedTip = 0;
+    final tips = quote.tips;
+    if (tips == null || !tips.offered || !tips.presets.contains(tip)) return;
+    unawaited(setTip(tip));
+  }
+
+  /// Keep what this order was placed with for next time. What does not
+  /// apply to this order (no tip on a pickup, no door for cash) keeps the
+  /// earlier choice.
+  Future<void> _rememberChoices() async {
+    final before = await _remembered;
+    await _memory.write(CheckoutChoices(
+      paymentMethod: _paymentMethod,
+      tipCentimes: tipsOffered ? _tipCentimes : before.tipCentimes,
+      leaveAtDoor: canLeaveAtDoor ? _leaveAtDoor : before.leaveAtDoor,
+    ));
+  }
+
+  // --- The window for "as soon as possible" (plan F2, C2) ---------------------
+
+  /// "20–30 min" from one estimate: the estimate less and plus 5 minutes,
+  /// each to the nearest 5. Worked out by [EtaWindow], the rule the
+  /// restaurant rows and the menu use, so the promise does not change from
+  /// screen to screen.
+  static (int, int)? etaWindow(int? minutes) {
+    final b = EtaWindow.bounds(minutes);
+    return b == null ? null : (b.low, b.high);
+  }
+
+  /// The window for now: delivered after the delivery estimate, ready to
+  /// collect after the kitchen's time.
+  (int, int)? get asapWindow => etaWindow(isPickup ? preparationMinutes : _branch?.etaMinutes);
+
+  // --- A price that runs out (plan C3) ----------------------------------------
+
+  Timer? _expiry;
+
+  /// The total after a price that ran out was asked again and came back
+  /// different; null when it did not move. Said above the button.
+  int? get totalChangedTo => _totalChangedTo;
+  int? _totalChangedTo;
+
+  void clearTotalChanged() {
+    if (_totalChangedTo == null) return;
+    _totalChangedTo = null;
+    notifyListeners();
+  }
+
+  /// The server holds a price until `quote_expires_at`. Just before then it
+  /// is asked again, quietly, so the total on screen is always one the
+  /// server will charge.
+  void _watchExpiry(CartValidation quote) {
+    _expiry?.cancel();
+    final expires = quote.quoteExpiresAt;
+    if (expires == null) return;
+    // Already over by this phone's clock - a clock set wrong, or a price
+    // about to go: not watched, or it would be asked again in a loop.
+    // Confirm asks again anyway, as the quote is not fresh (hasFreshQuote).
+    final wait = expires.difference(DateTime.now()) - const Duration(seconds: 5);
+    if (wait <= Duration.zero) return;
+    _expiry = Timer(wait, () async {
+      if (_disposed || _order != null || _stage != CheckoutStage.ready) return;
+      final shown = _quote?.payableCentimes;
+      await prepare();
+      final now = _quote?.payableCentimes;
+      if (shown != null && now != null && now != shown) {
+        _totalChangedTo = now;
+        notifyListeners();
+      }
+    });
+  }
 
   CheckoutStage _stage = CheckoutStage.idle;
   CartValidation? _quote;
@@ -164,6 +264,7 @@ class CheckoutController extends ChangeNotifier {
   /// is part of the amount to pay.
   Future<void> setTip(int centimes) {
     if (_stage == CheckoutStage.placing || _order != null) return Future.value();
+    _rememberedTip = 0;
     final max = tipOptions?.maxCentimes ?? 0;
     final next = centimes <= 0 ? 0 : (max > 0 && centimes > max ? max : centimes);
     if (next == _tipCentimes) return Future.value();
@@ -183,6 +284,7 @@ class CheckoutController extends ChangeNotifier {
 
   void setLeaveAtDoor(bool value) {
     if (_stage == CheckoutStage.placing || _order != null) return;
+    _leaveAtDoorTouched = true;
     if (value == _leaveAtDoor) return;
     _leaveAtDoor = value;
     notifyListeners();
@@ -278,7 +380,12 @@ class CheckoutController extends ChangeNotifier {
     final result = await _session.ordering.paymentOptions();
     _paymentOptions = result.valueOrNull ?? PaymentOptions.cashOnly;
 
-    if (_paymentOptions.byId(_paymentMethod)?.available != true) {
+    // The way the customer paid last time, while it is still offered (plan
+    // C1; P1: the mobile-money network they use).
+    final last = (await _remembered).paymentMethod;
+    if (!_methodTouched && last != null && _paymentOptions.byId(last)?.available == true) {
+      _paymentMethod = last;
+    } else if (_paymentOptions.byId(_paymentMethod)?.available != true) {
       final preferred = _paymentOptions.byId(_paymentOptions.defaultMethod);
       _paymentMethod = preferred?.available == true ? preferred!.id : 'cash';
     }
@@ -290,6 +397,7 @@ class CheckoutController extends ChangeNotifier {
     if (_stage == CheckoutStage.placing || _order != null) return;
     final option = _paymentOptions.byId(id);
     if (option == null || !option.available || id == _paymentMethod) return;
+    _methodTouched = true;
     _paymentMethod = id;
     notifyListeners();
   }
@@ -359,7 +467,9 @@ class CheckoutController extends ChangeNotifier {
       _stage == CheckoutStage.ready &&
       _quotedAt != null &&
       _quotedFor == _basketFingerprint() &&
-      DateTime.now().difference(_quotedAt!) < const Duration(minutes: 2);
+      DateTime.now().difference(_quotedAt!) < const Duration(minutes: 2) &&
+      // Nor one the server has stopped holding (plan C3).
+      (_quote?.quoteExpiresAt == null || DateTime.now().isBefore(_quote!.quoteExpiresAt!));
 
   String? _quotedFor;
 
@@ -417,7 +527,7 @@ class CheckoutController extends ChangeNotifier {
       return _fail(
         ApiFailure(
           code: ApiErrorCode.validationFailed,
-          message: tr('Your cart is empty.'),
+          message: tr('Your bag is empty'),
         ),
       );
     }
@@ -512,7 +622,9 @@ class CheckoutController extends ChangeNotifier {
         _quotedFor = _basketFingerprint();
         _stage = quote.orderable ? CheckoutStage.ready : CheckoutStage.needsReview;
         _rekeyIfChanged(branch!.branchId, lines, point);
+        if (quote.orderable) _watchExpiry(quote);
         notifyListeners();
+        _offerRememberedTip(quote);
       },
       (failure) {
         // A refusal that names the cart is a review, not a breakage: the
@@ -637,6 +749,10 @@ class CheckoutController extends ChangeNotifier {
         // The key has done its job; the next order is a new intention.
         _key = null;
         _keyFor = null;
+        _expiry?.cancel();
+
+        // How it was paid, tipped and handed over, for next time (C1).
+        unawaited(_rememberChoices());
 
         notifyListeners();
         return true;
@@ -671,6 +787,10 @@ class CheckoutController extends ChangeNotifier {
   }
 
   Map<String, dynamic>? _placedBasket;
+
+  /// The bag an unpaid order was placed from, so it can come back if the
+  /// order is cancelled to pay another way (plan P3 keeps it on the phone).
+  Map<String, dynamic>? get placedBasket => _placedBasket;
 
   /// The orders on their way when Confirm was tapped.
   Set<String> _knownActive = const {};
@@ -802,6 +922,7 @@ class CheckoutController extends ChangeNotifier {
           itemId: itemId,
           quantity: line.quantity,
           modifierIds: line.modifierIds,
+          notes: line.noteText,
         ),
       );
     }
@@ -902,6 +1023,7 @@ class CheckoutController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _expiry?.cancel();
     super.dispose();
   }
 

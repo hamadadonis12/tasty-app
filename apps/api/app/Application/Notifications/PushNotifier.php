@@ -9,6 +9,7 @@ use App\Domain\Orders\OrderStatus;
 use App\Events\CallRinging;
 use App\Events\CallStopped;
 use App\Events\DeliveryShown;
+use App\Events\DriverNearby;
 use App\Events\OfferMade;
 use App\Events\OrderStatusShown;
 use App\Events\PushRequested;
@@ -25,10 +26,11 @@ use Illuminate\Support\Str;
  * Which events reach a locked phone.
  *
  * A short list on purpose. Every realtime event already reaches an open app;
- * a push is for the moments worth waking someone for - their food has been
- * accepted, has left, has arrived, or was cancelled; a driver has an offer
- * that will expire. "Ready" and "placed" are not among them: the customer
- * has just placed it, and "ready" means nothing to someone who cannot collect
+ * a push is for the moments worth waking someone for - their order has
+ * reached the restaurant (QA TL-055: without it the customer had no word
+ * that it went through), has been accepted, has left, is nearly there, has
+ * arrived, or was cancelled; a driver has an offer that will expire.
+ * "Ready" is not among them: it means nothing to someone who cannot collect
  * it.
  *
  * Queued after the commit, so a rolled-back change never notifies anyone.
@@ -114,6 +116,28 @@ final class PushNotifier
         }
     }
 
+    /**
+     * The driver is about 500 m from the drop-off (plan D1): once per
+     * delivery, as an order update - kept in the inbox, pushed unless the
+     * customer turned order updates off. A tap opens the order's tracking
+     * (`order_id`); the type is its own so the lock-screen card, which
+     * follows `order.changed`, is left as it is.
+     */
+    public function onDriverNearby(DriverNearby $event): void
+    {
+        $order = Order::query()->find($event->orderId);
+
+        // Still on its way: not delivered or cancelled in the meantime.
+        if ($order === null || ! in_array($order->status, [OrderStatus::Dispatched, OrderStatus::PickedUp], true)) {
+            return;
+        }
+
+        $this->sendOrderMessage($order, $order->status->value, [
+            self::translatable('Your driver is close'),
+            self::translatable('Order :reference is nearly there. Have your code ready.'),
+        ], 'order.driver_nearby');
+    }
+
     public function onOrderStatusShown(OrderStatusShown $event): void
     {
         $order = Order::query()->find($event->orderId);
@@ -132,6 +156,9 @@ final class PushNotifier
         $message = match (true) {
             $pickup && $to === OrderStatus::Ready->value => [self::translatable('Ready to collect'), self::translatable('Order :reference is ready at :restaurant. Show the reference at the counter.')],
             $pickup && $to === OrderStatus::Delivered->value => [self::translatable('Collected'), self::translatable('You collected order :reference. Enjoy your meal!')],
+            // Placed, or booked for later, by mobile money and not paid yet:
+            // the restaurant does not have it until it is (tracker RM-21).
+            $order->isAwaitingPayment() && in_array($to, [OrderStatus::Placed->value, OrderStatus::Scheduled->value], true) => [self::translatable('Waiting for payment'), self::translatable('Order :reference is waiting for your payment. :restaurant gets it once it is paid.')],
             default => $this->orderMessage($to),
         };
 
@@ -164,6 +191,13 @@ final class PushNotifier
     private function orderMessage(string $to): ?array
     {
         return match ($to) {
+            /*
+             * The order reached the restaurant (QA TL-055): placed and paid
+             * or cash, a mobile-money payment that has just landed, or an
+             * order for later released to the kitchen.
+             */
+            OrderStatus::Placed->value => [self::translatable('Order placed'), self::translatable(':restaurant has your order.')],
+            OrderStatus::Scheduled->value => [self::translatable('Order scheduled'), self::translatable('Order :reference is booked. :restaurant gets it in time for the time you chose.')],
             OrderStatus::Accepted->value => [self::translatable('Order accepted'), self::translatable(':restaurant has accepted order :reference.')],
             OrderStatus::Preparing->value => [self::translatable('Being prepared'), self::translatable(':restaurant is preparing your order.')],
             OrderStatus::PickedUp->value => [self::translatable('On the way to you'), self::translatable('Order :reference has left the restaurant.')],
@@ -175,8 +209,9 @@ final class PushNotifier
 
     /**
      * @param  array{0: string, 1: string}|null  $message
+     * @param  string  $type  'order.changed' for a new status; the apps' lock-screen card follows those only
      */
-    private function sendOrderMessage(Order $order, string $to, ?array $message): void
+    private function sendOrderMessage(Order $order, string $to, ?array $message, string $type = 'order.changed'): void
     {
         $customer = $order->customer;
         $userId = $customer?->user_id;
@@ -186,7 +221,7 @@ final class PushNotifier
         }
 
         $replace = ['restaurant' => $order->branch->restaurant->name, 'reference' => $order->reference];
-        $data = ['type' => 'order.changed', 'order_id' => $order->public_id, 'status' => $to];
+        $data = ['type' => $type, 'order_id' => $order->public_id, 'status' => $to];
 
         /*
          * What the Android app needs to bring its lock-screen card and home

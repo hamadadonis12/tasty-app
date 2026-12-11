@@ -1,8 +1,6 @@
-import 'package:design_tokens/design_tokens.dart' hide GlassAppBar;
+import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
-    show GlassAppBar;
 
 import '../../api/app_version.dart';
 import '../../domain/models/notification_models.dart';
@@ -69,19 +67,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: scheme.surface,
-      // Content scrolls behind the glass bar so it has live pixels to blur.
-      extendBodyBehindAppBar: true,
-      appBar: GlassAppBar(leading: BackButton(), title: Text(tr('Settings'))),
+      // The theme's app bar, as Language and Appearance have (TL-057). The
+      // glass bar here had no fill and a fixed 44 px row: the list scrolled
+      // under the title and Back, and at large text the title outgrew the
+      // row. This one is opaque, clears the notch and caps the title's size.
+      appBar: AppBar(leading: const BackButton(), title: Text(tr('Settings'))),
       body: ListenableBuilder(
         listenable: AppState.instance,
         builder: (context, _) {
           final s = AppState.instance;
           return ListView(
+            key: const Key('settings-list'),
             padding: EdgeInsets.fromLTRB(
               TastySpacing.marginPage,
-              MediaQuery.of(context).padding.top + 52,
+              TastySpacing.stackSm,
               TastySpacing.marginPage,
-              TastySpacing.marginPage,
+              TastySpacing.marginPage + MediaQuery.paddingOf(context).bottom,
             ),
             children: [
               // A guest has no account rows at all (TL-032).

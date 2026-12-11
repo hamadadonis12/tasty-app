@@ -6,6 +6,7 @@ import '../../l10n/tr.dart';
 import '../../widgets/tasty_brand_logos.dart';
 import '../checkout/menu_bridge.dart';
 import '../session/customer_services.dart';
+import '../tracking/tracking_controller.dart';
 
 /// The orders on their way, floating above the tab bar (HungerStation pass).
 ///
@@ -118,20 +119,9 @@ class ActiveOrderCard extends StatelessWidget {
   final CustomerOrder order;
   final VoidCallback onTap;
 
-  /// The sentence on the card, in the customer's language.
-  static String sentence(CustomerOrder order) {
-    final restaurant = (order.restaurant ?? '').trim().isEmpty ? tr('The restaurant') : order.restaurant!.trim();
-    if (order.awaitingPayment) return tr('Waiting for your payment');
-    return switch (order.status) {
-      'placed' => tr('Waiting for {restaurant} to accept your order', {'restaurant': restaurant}),
-      'accepted' || 'preparing' => tr('{restaurant} is preparing your order', {'restaurant': restaurant}),
-      'ready' when order.isPickup => tr('Your order is ready to collect at {restaurant}', {'restaurant': restaurant}),
-      'ready' => tr('Your order is ready for its driver'),
-      'dispatched' => tr('A driver is collecting your order'),
-      'picked_up' => tr('Your order is on the way'),
-      _ => tr('Follow your order'),
-    };
-  }
+  /// The sentence on the card, in the customer's language: the same one the
+  /// tracking screen and the lock screen show (plan T3).
+  static String sentence(CustomerOrder order) => TrackingController.orderStatusLabel(order, null);
 
   /// Which of the three steps the order is on: 0 accepted/preparing, 1 on
   /// the way (for a pickup: ready to collect), 2 delivered.

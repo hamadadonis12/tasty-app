@@ -14,8 +14,10 @@ use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 use App\Models\DeliveryFailure;
 use App\Models\Order;
+use App\Models\OrderEvent;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -75,7 +77,62 @@ final class CustomerOrderResource
             'awaiting_payment' => $order->isAwaitingPayment(),
             'payment_due_at' => $order->getAttribute('payment_due_at')?->toIso8601String(),
             'paid_at' => $order->getAttribute('paid_at')?->toIso8601String(),
+            // Each status the order reached and when, oldest first, for the
+            // tracking timeline (plan T2).
+            'status_history' => self::statusHistory($order),
         ];
+    }
+
+    /**
+     * Every status the order has been in and when it got there, oldest
+     * first: [{status, at}], `status` an order status value and `at` an
+     * ISO 8601 time.
+     *
+     * Read from the order's own history (order_events), which placement and
+     * every transition write in the same transaction as the status, so it
+     * cannot disagree with `status`. An order with no history rows (made
+     * before they existed, or by hand) gets the steps its own timestamps
+     * record.
+     *
+     * @return list<array{status: string, at: string}>
+     */
+    public static function statusHistory(Order $order): array
+    {
+        $events = $order->relationLoaded('events') ? $order->getRelation('events') : null;
+        if (! $events instanceof Collection) {
+            $events = OrderEvent::query()->where('order_id', $order->getKey())->get(['id', 'order_id', 'to_status', 'occurred_at']);
+        }
+
+        $history = [];
+        foreach ($events->sortBy([['occurred_at', 'asc'], ['id', 'asc']]) as $event) {
+            $at = $event->getAttribute('occurred_at');
+            if ($at instanceof CarbonInterface) {
+                $history[] = ['status' => (string) $event->getAttribute('to_status'), 'at' => $at->toIso8601String()];
+            }
+        }
+
+        if ($history !== []) {
+            return $history;
+        }
+
+        $steps = [
+            [$order->isScheduled() || $order->getAttribute('scheduled_for') !== null ? OrderStatus::Scheduled : OrderStatus::Placed, $order->placed_at ?? $order->created_at],
+            [OrderStatus::Placed, $order->getAttribute('released_at')],
+            [OrderStatus::Accepted, $order->accepted_at],
+            [OrderStatus::Ready, $order->ready_at],
+            [OrderStatus::Delivered, $order->delivered_at],
+            [OrderStatus::Cancelled, $order->cancelled_at],
+        ];
+
+        foreach ($steps as [$status, $at]) {
+            if ($at instanceof CarbonInterface) {
+                $history[] = ['status' => $status->value, 'at' => $at->toIso8601String()];
+            }
+        }
+
+        usort($history, fn (array $a, array $b): int => strcmp($a['at'], $b['at']));
+
+        return $history;
     }
 
     /**
@@ -253,6 +310,8 @@ final class CustomerOrderResource
                 'placed_at' => $order->placed_at?->toIso8601String(),
                 'delivered_at' => $order->delivered_at?->toIso8601String(),
                 'fulfilment' => $order->getAttribute('fulfilment') ?? 'delivery',
+                // The timeline's times (plan T2), as on the order.
+                'status_history' => self::statusHistory($order),
             ],
 
             'delivery_failure' => self::deliveryFailure($order),

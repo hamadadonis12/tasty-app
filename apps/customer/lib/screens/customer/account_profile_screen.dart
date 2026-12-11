@@ -11,7 +11,6 @@ import '../../features/auth/sign_in_invitation.dart';
 import '../../features/session/customer_services.dart';
 import '../../state/app_state.dart';
 import 'appearance_settings_screen.dart';
-import 'delivery_address_setup_screen.dart';
 import 'edit_profile_screen.dart';
 import 'help_support_screen.dart';
 import 'language_settings_screen.dart';
@@ -20,6 +19,7 @@ import '../../features/rewards/rewards_screen.dart';
 import 'notifications_screen.dart';
 import '../../features/orders/order_history_screen.dart';
 import 'profile_photo_picker.dart';
+import 'saved_addresses_screen.dart';
 import 'settings_screen.dart';
 import '../../l10n/tr.dart';
 
@@ -182,14 +182,16 @@ class AccountProfileScreen extends StatelessWidget {
                       child: Container(
                         key: const Key('account-tier'),
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        // A brand-orange wash from the theme: the fixed light
+                        // peach was a bright pill on the dark-mode card.
                         decoration: BoxDecoration(
-                          color: TastyColors.warningContainer,
+                          color: scheme.primary.withValues(alpha: 0.18),
                           borderRadius: TastyRadii.fullRadius,
                         ),
                         child: Text(
                           tier,
                           style: text.labelSmall?.copyWith(
-                            color: TastyColors.onWarningContainer,
+                            color: scheme.onSurface,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -219,11 +221,13 @@ class AccountProfileScreen extends StatelessWidget {
                         onTap: () => _push(context, const EditProfileScreen()),
                       ),
                     // The customer's own saved addresses, counted from the session.
+                    // A list first (TL-038), not the map form for one of them.
                     _Tile(
+                      key: const Key('account-saved-addresses'),
                       icon: Icons.location_on_outlined,
                       title: tr('Saved addresses'),
                       value: signedIn && AppState.instance.addresses.isNotEmpty ? '${AppState.instance.addresses.length}' : null,
-                      onTap: () => _push(context, const DeliveryAddressSetupScreen()),
+                      onTap: () => _push(context, const SavedAddressesScreen()),
                     ),
                     // No "Payment methods" / wallet entry: the API has no wallet and
                     // no saved payment methods. The network is chosen at checkout.

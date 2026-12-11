@@ -146,10 +146,74 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
   /// The backend's estimate, when it gave one. No local arithmetic.
   DateTime? get arrivingAt => _tracking?.dropoffEtaAt;
 
+  /// The last driver's first name seen for this order, kept after the
+  /// delivery ends: the customer may still call back for a while
+  /// (docs/ops/in-app-calls.md). Null when no driver was ever assigned.
+  String? get lastDriverFirstName => _lastDriverFirstName;
+  String? _lastDriverFirstName;
+
+  /// When the current run of failed checks began (plan T7); null while the
+  /// checks succeed.
+  DateTime? get failingSince => _failingSince;
+  DateTime? _failingSince;
+
+  /// How many times the arrival window moved later while this screen watched
+  /// (plan T3): after two, help is offered without being asked for.
+  int get windowExtensions => _windowExtensions;
+  int _windowExtensions = 0;
+  DateTime? _latestWindowEnd;
+
+  /// Why the driver could not hand it over (plan D2), from the latest
+  /// answer; null when nothing went wrong.
+  String? get deliveryFailureMessage => _tracking?.deliveryFailureMessage ?? _order?.deliveryFailureMessage;
+
+  /// When the order ended, as the server recorded it, or when this screen
+  /// learnt it did.
+  DateTime? get finishedAt {
+    if (!isFinished) return null;
+    return _order?.deliveredAt ?? _tracking?.deliveredAt ?? _order?.cancelledAt ?? _settledAt;
+  }
+
+  DateTime? _settledAt;
+
+  /// Calls between the customer and the driver are allowed while the
+  /// delivery is under way and for this long after it was delivered or
+  /// cancelled (the API's CALLS_WINDOW_MINUTES_AFTER).
+  static const callBackWindow = Duration(minutes: 30);
+
+  /// The clock the time-based bits read: since when the checks failed, when
+  /// the order ended, whether a call-back is still possible. A test moves
+  /// it on; everything else leaves it alone.
+  static DateTime Function() now = DateTime.now;
+
+  /// Whether the customer can still call the driver: while one carries the
+  /// order, and within [callBackWindow] of the end when one did (the server
+  /// still decides; this only keeps the button while it would say yes).
+  bool canCallDriverAt(DateTime now) {
+    if (_lastDriverFirstName == null) return false;
+    if (!isFinished) return driverFirstName != null;
+    final at = finishedAt;
+    return at != null && now.difference(at) <= callBackWindow;
+  }
+
+  void _noteWindow(CustomerOrder? order) {
+    final end = order?.arrival?.to;
+    if (end == null) return;
+    final latest = _latestWindowEnd;
+    if (latest != null && end.isAfter(latest)) _windowExtensions++;
+    if (latest == null || end.isAfter(latest)) _latestWindowEnd = end;
+  }
+
   String get statusLabel => orderStatusLabel(_order, _tracking);
 
-  /// The order's state in words, from what the backend said. Shared with the
-  /// lock-screen card (CA-10), so the two never word the same stage apart.
+  /// The order's state in one sentence: the tracking headline, the Home
+  /// card (ActiveOrderCard.sentence) and the lock-screen card (CA-10) all
+  /// use this, so no two places word the same stage apart (plan T3).
+  ///
+  /// Once a driver has the order, the delivery's own label from the server
+  /// is used ("Your driver is at the restaurant", "Your driver has arrived");
+  /// before that, and where only the order is known, the order's status.
+  /// The two agree on the stages both can see.
   static String orderStatusLabel(CustomerOrder? order, OrderTracking? t) {
     // A finished order says so (audit NF-088): a cancelled order whose
     // delivery was still moving used to keep showing "Heading to you".
@@ -163,21 +227,31 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
 
     // Mobile money not paid yet: the restaurant has not got it, so it is
     // not "sent to the restaurant" (customer app audit P0 item 6).
-    if (!finished && order != null && order.canPayNow) return tr('Waiting for payment');
+    if (!finished && order != null && (order.canPayNow || (order.awaitingPayment && order.status != 'cancelled'))) {
+      return tr('Waiting for payment');
+    }
 
-    // Otherwise the delivery's own label when there is a delivery, the
-    // order's status if not. Both are the backend's words.
     if (!finished && t?.stageLabel != null) return t!.stageLabel!;
+
+    // The restaurant by name when it is known; the sentences without a name
+    // otherwise (never "Waiting for The restaurant ...").
+    final restaurant = (order?.restaurant ?? '').trim();
+    final named = restaurant.isNotEmpty;
+    final pickup = order?.isPickup ?? false;
 
     return switch (orderStatus) {
       // Ordered for later: the restaurant gets it in time (G-124).
       'scheduled' => tr('Scheduled'),
+      'placed' when named => tr('Waiting for {restaurant} to accept your order', {'restaurant': restaurant}),
       'placed' => tr('Sent to the restaurant'),
-      'accepted' => tr('The restaurant is preparing your order'),
-      'preparing' => tr('Being prepared'),
-      'ready' => tr('Ready, waiting for a driver'),
-      'dispatched' => tr('A driver is on the way to collect it'),
-      'picked_up' => tr('On the way to you'),
+      'accepted' || 'preparing' when named => tr('{restaurant} is preparing your order', {'restaurant': restaurant}),
+      'accepted' || 'preparing' => tr('The restaurant is preparing your order'),
+      'ready' when pickup && named => tr('Your order is ready to collect at {restaurant}', {'restaurant': restaurant}),
+      'ready' when pickup => tr('Ready to collect'),
+      'ready' => tr('Your order is ready for its driver'),
+      // The server's words for these stages (DeliveryStage::customerLabel).
+      'dispatched' => tr('A driver is on the way to the restaurant'),
+      'picked_up' => tr('Your order is on its way'),
       'delivered' => tr('Delivered'),
       'cancelled' => tr('Cancelled'),
       _ => tr('Following your order'),
@@ -207,6 +281,8 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
 
+    _noteWindow(_order);
+
     // Immediately, then on the server's own schedule.
     await refresh();
     _schedule();
@@ -225,9 +301,12 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
 
     await result.fold(
       (tracking) async {
+        final previous = _tracking;
         _tracking = tracking;
         _failure = null;
+        _failingSince = null;
         _updatedAt = DateTime.now();
+        if (tracking.driverFirstName != null) _lastDriverFirstName = tracking.driverFirstName;
 
         /*
          * The order is re-read by id, and awaited.
@@ -248,7 +327,17 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
           // Home reads the active order, which is correctly null now - but
           // this screen keeps the finished one it is displaying.
           await _session.refreshActiveOrder();
+        } else if (previous != null && previous.dropoffEtaAt != tracking.dropoffEtaAt) {
+          /*
+           * The estimate moved: the order carries the window the server
+           * works out from it (plan T3), so it is read again. Only then -
+           * the estimate changes at a handful of moments, not every poll.
+           */
+          final fresh = await _session.ordering.order(order.id);
+          final updated = fresh.valueOrNull;
+          if (updated != null) _order = updated;
         }
+        _noteWindow(_order);
 
         if (isFinished || !tracking.isActive) {
           // Only after the final state is stored. Stopping first would leave
@@ -273,6 +362,7 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
          * substituting anything would be inventing movement.
          */
         _failure = failure;
+        _failingSince ??= TrackingController.now();
       },
     );
 
@@ -283,6 +373,7 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _settle() async {
     if (_settled) return;
     _settled = true;
+    _settledAt ??= TrackingController.now();
 
     final status = _order?.status;
 

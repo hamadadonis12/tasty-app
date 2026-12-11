@@ -2,13 +2,18 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/models/order_models.dart';
+import '../../widgets/help_sheet.dart';
 import '../auth/auth_gate.dart';
 import '../auth/sign_in_invitation.dart';
 import '../session/customer_services.dart';
 import '../tracking/live_tracking_screen.dart';
+import 'active_order_card.dart';
+import 'order_rating_card.dart';
 import 'order_receipt_screen.dart';
 import 'order_words.dart';
+import 'orders_controller.dart';
 import 'pay_now.dart';
+import 'reorder.dart';
 import '../../l10n/tr.dart';
 
 /// Every order this customer has placed, as the backend recorded it.
@@ -34,6 +39,29 @@ class _CustomerOrderHistoryScreenState extends State<CustomerOrderHistoryScreen>
     CustomerServices.instance.orders.load();
     _scroll.addListener(_onScroll);
     CustomerServices.instance.session.addListener(_onSessionChanged);
+    // This tab is built when the app opens, so this is "the next time the
+    // app opens" for a rating skipped last time (plan D3).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) RatingPrompt.maybeAsk(context);
+    });
+  }
+
+  /// Pull to refresh: the history, and the live state of the orders on
+  /// their way (plan §2.12).
+  Future<void> _refresh() async {
+    await Future.wait([
+      CustomerServices.instance.orders.load(),
+      CustomerServices.instance.session.refreshActiveOrder(),
+    ]);
+  }
+
+  /// The freshest copy of an order on its way: the session follows those
+  /// live, the history list only when it is read.
+  CustomerOrder _live(CustomerOrder order) {
+    for (final active in CustomerServices.instance.session.activeOrders) {
+      if (active.id == order.id) return active;
+    }
+    return order;
   }
 
   /// The Orders tab is built once, when the app opens, and used to keep the
@@ -106,26 +134,33 @@ class _CustomerOrderHistoryScreenState extends State<CustomerOrderHistoryScreen>
             return const Center(child: CircularProgressIndicator());
           }
 
+          // Both messages can be pulled to try again (plan §2.12).
           if (orders.failure != null && orders.orders.isEmpty) {
-            return _Message(
-              key: const Key('history-failed'),
-              headline: tr('We could not load your orders'),
-              detail: orders.failure!.message,
-              action: tr('Try again'),
-              onAction: orders.load,
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: _Message(
+                key: const Key('history-failed'),
+                headline: tr('We could not load your orders'),
+                detail: orders.failure!.message,
+                action: tr('Try again'),
+                onAction: orders.load,
+              ),
             );
           }
 
           if (orders.orders.isEmpty) {
-            return _Message(
-              key: Key('history-empty'),
-              headline: tr('No orders yet'),
-              detail: tr('When you order something, it will show up here.'),
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: _Message(
+                key: Key('history-empty'),
+                headline: tr('No orders yet'),
+                detail: tr('When you order something, it will show up here.'),
+              ),
             );
           }
 
           return RefreshIndicator(
-            onRefresh: orders.load,
+            onRefresh: _refresh,
             child: ListView(
               controller: _scroll,
               padding: const EdgeInsets.all(TastySpacing.marginPage),
@@ -136,6 +171,7 @@ class _CustomerOrderHistoryScreenState extends State<CustomerOrderHistoryScreen>
                   for (final order in orders.active)
                     _OrderCard(
                       order: order,
+                      live: _live(order),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => LiveTrackingScreen(orderId: order.id),
@@ -160,6 +196,17 @@ class _CustomerOrderHistoryScreenState extends State<CustomerOrderHistoryScreen>
                   const Padding(
                     padding: EdgeInsets.all(TastySpacing.stackMd),
                     child: Center(child: CircularProgressIndicator()),
+                  )
+                // Scrolling near the end loads the next page; this is for
+                // a list too short to scroll, or a customer who would
+                // rather tap (plan §2.12).
+                else if (orders.hasMore)
+                  Center(
+                    child: TextButton(
+                      key: const Key('history-load-more'),
+                      onPressed: orders.loadMore,
+                      child: Text(tr('Load more')),
+                    ),
                   ),
               ],
             ),
@@ -176,15 +223,21 @@ class _CustomerOrderHistoryScreenState extends State<CustomerOrderHistoryScreen>
 }
 
 class _OrderCard extends StatelessWidget {
-  const _OrderCard({required this.order, required this.onTap});
+  const _OrderCard({required this.order, required this.onTap, this.live});
 
   final CustomerOrder order;
   final VoidCallback onTap;
+
+  /// The same order as the session follows it live, for one on its way.
+  final CustomerOrder? live;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final now = live ?? order;
+    final window = now.isActive ? ActiveOrderCard.window(now) : null;
+    final past = !OrdersController.isOpen(order);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: TastySpacing.gutterCard),
@@ -242,7 +295,7 @@ class _OrderCard extends StatelessWidget {
                         // The backend's status, not a stage this app decided.
                         // An unpaid mobile-money order says so (customer app
                         // audit P0 item 6): the restaurant has not got it.
-                        order.canPayNow ? tr('Waiting for payment') : _statusLabel(order.status),
+                        now.canPayNow ? tr('Waiting for payment') : _statusLabel(now.status),
                         style: text.labelSmall?.copyWith(
                           color: order.isActive
                               ? scheme.onPrimaryContainer
@@ -264,6 +317,22 @@ class _OrderCard extends StatelessWidget {
                       ),
                   ],
                 ),
+                // On its way: the same sentence and window as the card on
+                // Home (plan §2.12).
+                if (now.isActive && !now.canPayNow) ...[
+                  const SizedBox(height: TastySpacing.stackSm),
+                  Text(
+                    ActiveOrderCard.sentence(now),
+                    key: Key('history-live-${order.id}'),
+                    style: text.bodyMedium,
+                  ),
+                  if (window != null)
+                    Text(
+                      window,
+                      key: Key('history-window-${order.id}'),
+                      style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                ],
                 if (order.canPayNow) ...[
                   const SizedBox(height: TastySpacing.stackSm),
                   Align(
@@ -272,6 +341,34 @@ class _OrderCard extends StatelessWidget {
                       order: order,
                       onDone: () => CustomerServices.instance.orders.load(),
                     ),
+                  ),
+                ],
+                // Done: the same again, or help with it (plan RO2, S1).
+                if (past) ...[
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      if (order.status == 'delivered')
+                        TextButton.icon(
+                          key: Key('history-order-again-${order.id}'),
+                          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                          icon: const Icon(Icons.replay, size: 18),
+                          label: Text(tr('Order again')),
+                          onPressed: () => reorderOrder(context, order),
+                        ),
+                      TextButton.icon(
+                        key: Key('history-help-${order.id}'),
+                        style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                        icon: const Icon(Icons.support_agent_outlined, size: 18),
+                        label: Text(tr('Help')),
+                        onPressed: () => showOrderHelpSheet(
+                          context,
+                          order,
+                          onChanged: () => CustomerServices.instance.orders.load(),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ],
@@ -318,6 +415,8 @@ class _Message extends StatelessWidget {
     // Centred when it fits, scrollable when it does not - which it does not at
     // 320px with 2.0 text scaling.
     return SingleChildScrollView(
+      // Always scrollable, so it can be pulled to refresh.
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(TastySpacing.marginPage),
       child: Center(
         child: Column(

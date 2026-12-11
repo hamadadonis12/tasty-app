@@ -64,16 +64,23 @@ enum MapMarkerKind {
 /// builds have none, because the key is not committed - so there has to be a
 /// fallback that says so rather than a grey rectangle that looks like a bug.
 ///
-/// And a map is the surface where inventing data is most tempting: a smooth
-/// animation between two stale positions, a drawn route, a traffic-based
-/// arrival time. None of that is here. The markers are backend coordinates,
-/// the camera frames the ones that exist, and there is no polyline at all.
+/// And a map is the surface where inventing data is most tempting: a drawn
+/// route, a traffic-based arrival time, a marker pushed past where the
+/// driver was last seen. None of that is here. The markers are backend
+/// coordinates, the camera frames the ones that exist, and there is no
+/// polyline at all. When the driver's position moves, the pin glides from
+/// the old fix to the new one over a second (plan T1) and stops there - it
+/// never runs ahead of the latest fix - and with "reduce motion" on it
+/// simply moves.
 class CustomerMap extends StatefulWidget {
   const CustomerMap({
     super.key,
     required this.markers,
     this.height = 240,
     this.configuredOverride,
+    this.frameIds,
+    this.fullBleed = false,
+    this.bottomInset = 0,
   });
 
   final List<MapMarker> markers;
@@ -81,6 +88,25 @@ class CustomerMap extends StatefulWidget {
 
   /// For tests and previews, so both paths can be exercised.
   final bool? configuredOverride;
+
+  /// The markers the camera frames, by id (plan T1: the restaurant and home
+  /// before pickup, the driver and home after). Null or none present: all.
+  final List<String>? frameIds;
+
+  /// Edge to edge at the top of a screen: no rounded corners, and the
+  /// re-centre button at the top, clear of the sheet over the map's foot.
+  final bool fullBleed;
+
+  /// How much of the map's foot a sheet covers: the camera frames the
+  /// places above it, and the map's own logo stays in sight.
+  final double bottomInset;
+
+  /// The markers [frameIds] picks out of [markers], or all of them.
+  static List<MapMarker> framedBy(List<MapMarker> markers, List<String>? frameIds) {
+    if (frameIds == null) return markers;
+    final picked = markers.where((m) => frameIds.contains(m.id)).toList();
+    return picked.isEmpty ? markers : picked;
+  }
 
   /// The camera frame, from the markers that actually exist.
   ///
@@ -125,7 +151,7 @@ class CustomerMap extends StatefulWidget {
   State<CustomerMap> createState() => _CustomerMapState();
 }
 
-class _CustomerMapState extends State<CustomerMap> {
+class _CustomerMapState extends State<CustomerMap> with SingleTickerProviderStateMixin {
   GoogleMapController? _controller;
   List<MapMarker> _framed = const [];
 
@@ -133,22 +159,87 @@ class _CustomerMapState extends State<CustomerMap> {
   /// moving driver no longer drags the camera back; a button re-centres.
   bool _userMoved = false;
 
+  /// The driver pin's glide from the last fix to the new one (plan T1).
+  late final AnimationController _glide;
+  MapMarker? _glideFrom;
+  MapMarker? _glideTo;
+
+  @override
+  void initState() {
+    super.initState();
+    _glide = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  }
+
   bool get _configured =>
       widget.configuredOverride ?? CustomerServices.instance.config.googleMapsConfigured;
 
   @override
   void dispose() {
+    _glide.dispose();
     _controller?.dispose();
     super.dispose();
+  }
+
+  static MapMarker? _driverIn(List<MapMarker> markers) {
+    for (final m in markers) {
+      if (m.kind == MapMarkerKind.driver) return m;
+    }
+    return null;
+  }
+
+  /// Where the driver pin is drawn right now: part way along a glide, or at
+  /// its fix.
+  MapMarker? _drawnDriver() {
+    final from = _glideFrom;
+    final to = _glideTo;
+    if (from == null || to == null || !_glide.isAnimating) return null;
+    final t = Curves.easeInOut.transform(_glide.value);
+    return MapMarker(
+      id: to.id,
+      lat: from.lat + (to.lat - from.lat) * t,
+      lng: from.lng + (to.lng - from.lng) * t,
+      label: to.label,
+      kind: to.kind,
+    );
+  }
+
+  /// The markers as drawn this frame: the driver mid-glide, the rest where
+  /// the backend put them.
+  List<MapMarker> _drawn() {
+    final driver = _drawnDriver();
+    if (driver == null) return widget.markers;
+    return [for (final m in widget.markers) m.kind == MapMarkerKind.driver ? driver : m];
   }
 
   @override
   void didUpdateWidget(CustomerMap oldWidget) {
     super.didUpdateWidget(oldWidget);
 
+    final before = _driverIn(oldWidget.markers);
+    final after = _driverIn(widget.markers);
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (before != null && after != null && (before.lat != after.lat || before.lng != after.lng) && !still) {
+      // From wherever the pin is drawn now, so a fix arriving mid-glide does
+      // not make it jump back first.
+      _glideFrom = _drawnDriver() ?? before;
+      _glideTo = after;
+      _glide.forward(from: 0);
+    } else if (after == null || still) {
+      _glide.stop();
+    }
+
     // Re-frame only when a real position actually moved. Re-framing on every
     // rebuild would make the camera twitch while nothing had changed.
-    if (!_sameMarkers(oldWidget.markers, widget.markers)) _frame();
+    if (!_sameMarkers(oldWidget.markers, widget.markers) || !_sameIds(oldWidget.frameIds, widget.frameIds)) _frame();
+  }
+
+  static bool _sameIds(List<String>? a, List<String>? b) {
+    if (a == null || b == null) return a == b;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   static bool _sameMarkers(List<MapMarker> a, List<MapMarker> b) {
@@ -163,22 +254,23 @@ class _CustomerMapState extends State<CustomerMap> {
 
   Future<void> _frame() async {
     final controller = _controller;
-    final bounds = CustomerMap.boundsFor(widget.markers);
+    final framing = CustomerMap.framedBy(widget.markers, widget.frameIds);
+    final bounds = CustomerMap.boundsFor(framing);
 
     if (controller == null || bounds == null) return;
-    if (_sameMarkers(_framed, widget.markers)) return;
+    if (_sameMarkers(_framed, framing)) return;
     // A new kind of place (the driver appearing) is still shown; the driver
     // merely moving is not worth taking the map away from the customer.
-    if (_userMoved && _framed.length == widget.markers.length) return;
+    if (_userMoved && _framed.length == framing.length) return;
 
-    _framed = List.of(widget.markers);
+    _framed = List.of(framing);
 
     // A single marker has no area to fit, so the camera centres on it instead
     // of being asked to frame a zero-size box.
-    if (widget.markers.length == 1) {
+    if (framing.length == 1) {
       await controller.animateCamera(
         CameraUpdate.newLatLngZoom(
-          LatLng(widget.markers.single.lat, widget.markers.single.lng),
+          LatLng(framing.single.lat, framing.single.lng),
           15,
         ),
       );
@@ -212,7 +304,7 @@ class _CustomerMapState extends State<CustomerMap> {
         height: widget.height,
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: TastyRadii.xxlRadius,
+          borderRadius: widget.fullBleed ? null : TastyRadii.xxlRadius,
         ),
         alignment: Alignment.center,
         child: Semantics(
@@ -223,7 +315,7 @@ class _CustomerMapState extends State<CustomerMap> {
     }
 
     return ClipRRect(
-      borderRadius: TastyRadii.xxlRadius,
+      borderRadius: widget.fullBleed ? BorderRadius.zero : TastyRadii.xxlRadius,
       child: SizedBox(
         key: const Key('map-google'),
         height: widget.height,
@@ -237,7 +329,9 @@ class _CustomerMapState extends State<CustomerMap> {
               Listener(
                 // Any touch on the map is the customer taking over the camera.
                 onPointerDown: (_) => _userMoved = true,
-                child: GoogleMap(
+                child: AnimatedBuilder(
+                  animation: _glide,
+                  builder: (context, _) => GoogleMap(
             initialCameraPosition: CameraPosition(
               target: LatLng(
                 (bounds.south + bounds.north) / 2,
@@ -245,7 +339,7 @@ class _CustomerMapState extends State<CustomerMap> {
               ),
               zoom: 13,
             ),
-            markers: CustomerMap.markersFor(widget.markers),
+            markers: CustomerMap.markersFor(_drawn()),
             // Deliberately empty. A route between two points is a guess about
             // which streets a driver will take, and this app has no routing
             // provider to ask.
@@ -253,15 +347,18 @@ class _CustomerMapState extends State<CustomerMap> {
             myLocationEnabled: false,
             myLocationButtonEnabled: false,
             zoomControlsEnabled: false,
+            padding: EdgeInsets.only(bottom: widget.bottomInset),
             onMapCreated: (controller) {
               _controller = controller;
               _frame();
             },
+                  ),
                 ),
               ),
               Positioned(
                 right: 8,
-                bottom: 8,
+                bottom: widget.fullBleed ? null : 8,
+                top: widget.fullBleed ? 8 : null,
                 child: IconButton.filledTonal(
                   key: const Key('map-recentre'),
                   tooltip: tr('Show everyone on the map'),

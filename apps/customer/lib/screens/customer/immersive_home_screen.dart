@@ -1,60 +1,88 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../widgets/browse_layout_toggle.dart';
-import '../../widgets/tasty_brand_logos.dart';
+import '../../widgets/filter_chips.dart';
+import '../../widgets/placeholder_list.dart';
+import '../../widgets/restaurant_row.dart';
 import '../../widgets/tasty_density.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/restaurant.dart';
-import '../../domain/models/branch_status.dart';
-import '../../features/catalogue/branch_state_label.dart';
 import '../../features/catalogue/catalogue_state_view.dart';
 import '../../features/session/customer_services.dart';
+import '../../features/session/customer_session.dart';
 import '../../state/app_state.dart';
-import '../../state/cart_controller.dart';
 import '../../domain/models/order_models.dart';
 import '../../widgets/tasty_location_header.dart';
 import 'category_restaurants_screen.dart';
-import 'find_my_craving_screen.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/rewards/rewards_screen.dart';
 import '../../features/orders/order_history_screen.dart';
 import '../../features/orders/reorder.dart';
-import 'restaurant_detail_screen.dart';
 import 'smart_search_screen.dart';
 import '../../widgets/listenable_selector.dart';
 import '../../l10n/tr.dart';
 
 /// `immersive_home_experience` from the Stitch reference.
 ///
-/// Cinematic hero (photographic background + greeting + floating search +
-/// live-ETA pill) → story-style promos → trending restaurants rail.
+/// Address bar → cinematic hero (greeting + search + live-order pill) →
+/// carousel → cuisine circles → Order again → every restaurant, with real
+/// filter chips (HungerStation plan F10).
 ///
 /// Hosted by [HomeShell], which owns the bottom navigation.
-class ImmersiveHomeScreen extends StatelessWidget {
+class ImmersiveHomeScreen extends StatefulWidget {
   const ImmersiveHomeScreen({super.key});
+
+  @override
+  State<ImmersiveHomeScreen> createState() => _ImmersiveHomeScreenState();
+}
+
+class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
+  /// A pull to refresh is in flight: the list stays on screen with a thin
+  /// line over it (HungerStation plan F8, motion rule 4).
+  bool _refreshing = false;
+
+  Future<void> _refresh() async {
+    setState(() => _refreshing = true);
+    try {
+      await CustomerServices.instance.catalogue.refreshAll();
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // HungerStation plan F10: the first restaurant within about one screen.
+    // Address bar, search, carousel (with the points), cuisine circles,
+    // Order again, then the restaurants. "Find My Craving" lives in search
+    // now, and the "Delivering to you" rail repeated the list below it.
     return Scaffold(
       backgroundColor: scheme.surface,
       // Pull down to read the restaurants and their state again (customer
       // app audit P0 item 2).
       body: RefreshIndicator(
         key: const Key('home-refresh'),
-        onRefresh: CustomerServices.instance.catalogue.refreshAll,
+        onRefresh: _refresh,
         child: CustomScrollView(
         // Scrollable even when the content is short, so a pull always works.
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           const SliverToBoxAdapter(child: TastyLocationHeader()),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 2,
+              child: _refreshing ? const LinearProgressIndicator(key: Key('home-refreshing'), minHeight: 2) : null,
+            ),
+          ),
           const SliverToBoxAdapter(
-            child: SizedBox(height: TastySpacing.stackMd),
+            child: SizedBox(height: TastySpacing.stackMd - 2),
           ),
           SliverToBoxAdapter(
             child: _CinematicHero(
@@ -66,30 +94,20 @@ class ImmersiveHomeScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SliverToBoxAdapter(
-            child: SizedBox(height: TastySpacing.stackMd),
-          ),
-          // No quick-filter chips: "Offers", "Free Delivery", "Top Rated" and
-          // "New" each opened the same cuisine list, filtering nothing - the
-          // API has no offers, free delivery or ratings.
+          // The offers carousel (plan F9): the points balance and the
+          // promoted restaurants, until the API lists offers. The filter
+          // chips are above the list now, and only real ones (plan F5).
           SliverToBoxAdapter(
-            child: _LoyaltyProgressCard(
-              onTap: () => Navigator.of(context).push(
+            child: _PromoCarousel(
+              onPointsTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => const CustomerRewardsScreen(),
                 ),
               ),
             ),
           ),
-          SliverToBoxAdapter(
-            child: _FindMyCravingCard(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const FindMyCravingScreen()),
-              ),
-            ),
-          ),
           const SliverToBoxAdapter(
-            child: SizedBox(height: TastySpacing.sectionGap),
+            child: SizedBox(height: TastySpacing.stackLg),
           ),
           SliverToBoxAdapter(
             child: _PromoStories(
@@ -104,26 +122,7 @@ class ImmersiveHomeScreen extends StatelessWidget {
             ),
           ),
           const SliverToBoxAdapter(
-            child: SizedBox(height: TastySpacing.sectionGap),
-          ),
-          SliverToBoxAdapter(
-            child: _SectionHeader(
-              title: tr('Delivering to you'),
-              // Every restaurant that delivers here, as the title says, not
-              // the cuisine list (TL-053).
-              onSeeAll: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => CategoryRestaurantsScreen(categoryLabel: tr('Delivering to you'), tags: const []),
-                ),
-              ),
-            ),
-          ),
-          const SliverToBoxAdapter(
-            child: SizedBox(height: TastySpacing.stackMd),
-          ),
-          const SliverToBoxAdapter(child: _TrendingRail()),
-          const SliverToBoxAdapter(
-            child: SizedBox(height: TastySpacing.sectionGap),
+            child: SizedBox(height: TastySpacing.stackLg),
           ),
           /*
            * "Order Again" is a claim about what this person has ordered.
@@ -165,14 +164,11 @@ class ImmersiveHomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: TastySpacing.stackMd),
                     _OrderAgainRow(order: previous.first),
-                    const SizedBox(height: TastySpacing.sectionGap),
+                    const SizedBox(height: TastySpacing.stackLg),
                   ],
                 );
               },
             ),
-          ),
-          const SliverToBoxAdapter(
-            child: SizedBox(height: TastySpacing.sectionGap),
           ),
           SliverToBoxAdapter(
             child: _SectionHeader(
@@ -186,7 +182,7 @@ class ImmersiveHomeScreen extends StatelessWidget {
             ),
           ),
           const SliverToBoxAdapter(
-            child: SizedBox(height: TastySpacing.stackMd),
+            child: SizedBox(height: TastySpacing.stackSm),
           ),
           const SliverToBoxAdapter(child: _AllRestaurantsList()),
           const SliverToBoxAdapter(
@@ -232,7 +228,8 @@ class _CinematicHero extends StatelessWidget {
       child: ClipRRect(
         borderRadius: TastyRadii.xlRadius,
         child: AspectRatio(
-          aspectRatio: compact ? 16 / 20 : 16 / 11,
+          // Lower than it was (plan F10), so the restaurants start sooner.
+          aspectRatio: compact ? 16 / 20 : 16 / 10,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -323,7 +320,7 @@ class _CinematicHero extends StatelessWidget {
                         style: text.titleLarge?.copyWith(color: Colors.white),
                       ),
                     ),
-                    if (!compact) ...[
+                    if (!compact && textScaleOf(context) <= 1.15) ...[
                       const SizedBox(height: 6),
                       Text(
                         tr(
@@ -437,7 +434,8 @@ class _PromoStories extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     return SizedBox(
-      height: 110,
+      // Taller with the label when the type is large, so it is not cut.
+      height: 110 + (textScaleOf(context) - 1).clamp(0.0, 1.5) * 16,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(
@@ -553,14 +551,12 @@ class _SectionHeader extends StatelessWidget {
               children: [
                 Text(title, style: text.titleMedium),
                 const SizedBox(height: 4),
-                Row(
-                  children: [
-                    if (trailing != null) ...[
-                      trailing!,
-                      const SizedBox(width: TastySpacing.stackSm),
-                    ],
-                    seeAll,
-                  ],
+                // Wraps to a second line rather than run off the edge.
+                Wrap(
+                  spacing: TastySpacing.stackSm,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [?trailing, seeAll],
                 ),
               ],
             );
@@ -582,123 +578,269 @@ class _SectionHeader extends StatelessWidget {
 }
 
 /// The signed-in customer's points, as the backend counts them
-/// (`GET /customer/loyalty`, held on the session).
+/// (`GET /customer/loyalty`, held on the session): the first banner of the
+/// carousel (HungerStation plan F10 moved it there).
 ///
 /// Nothing at all for a guest, or while the balance has not arrived: a tier
 /// and a points total shown to somebody without an account is a claim about
-/// an account they do not have. The API has no tiers, so none is shown.
-class _LoyaltyProgressCard extends StatelessWidget {
-  const _LoyaltyProgressCard({required this.onTap});
+/// an account they do not have.
+class _PointsBanner extends StatelessWidget {
+  const _PointsBanner({required this.balance, required this.onTap});
+
+  final LoyaltyBalance balance;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return ListenableBuilder(
-      listenable: AppState.instance,
-      builder: (context, _) {
-        final state = AppState.instance;
-        final balance = state.isAuthenticated
-            ? state.session?.loyaltyBalance
-            : null;
-        if (balance == null) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(
-            TastySpacing.marginPage,
-            0,
-            TastySpacing.marginPage,
-            TastySpacing.sectionGap,
-          ),
-          child: Material(
-            key: const Key('home-loyalty-card'),
-            color: Colors.transparent,
+    final state = AppState.instance;
+    return Material(
+      key: const Key('home-loyalty-card'),
+      color: Colors.transparent,
+      borderRadius: TastyRadii.xlRadius,
+      child: InkWell(
+        borderRadius: TastyRadii.xlRadius,
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onTap();
+        },
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLowest,
             borderRadius: TastyRadii.xlRadius,
-            child: InkWell(
-              borderRadius: TastyRadii.xlRadius,
-              onTap: () {
-                HapticFeedback.lightImpact();
-                onTap();
-              },
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLowest,
-                  borderRadius: TastyRadii.xlRadius,
-                  boxShadow: TastyShadows.ambient,
-                  border: Border.all(
-                    color: scheme.primary.withValues(alpha: 0.25),
+            boxShadow: TastyShadows.ambient,
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.25)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.workspace_premium, color: scheme.primary, size: 20),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    // The same tier name as Profile and Rewards (TL-039).
+                    child: Text(
+                      state.memberTier ?? tr('TastyLife member'),
+                      style: text.titleSmall,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Label and points move onto separate lines rather than
-                    // being clipped at a large text scale.
-                    LayoutBuilder(
-                      builder: (context, tier) {
-                        final compact = isCompactLayout(
-                          context,
-                          tier.maxWidth + TastySpacing.marginPage * 2,
-                        );
-                        final label = Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.workspace_premium,
-                              color: scheme.primary,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              // The same tier name as Profile and Rewards (TL-039).
-                              child: Text(
-                                state.memberTier ?? tr('TastyLife member'),
-                                style: text.titleSmall,
-                              ),
-                            ),
-                          ],
-                        );
-                        final points = Text(
-                          tr('{pts} pts', {'pts': balance.points}),
-                          style: text.titleSmall?.copyWith(
-                            color: scheme.primary,
-                          ),
-                        );
-                        if (compact) {
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              label,
-                              const SizedBox(height: 2),
-                              points,
-                            ],
-                          );
-                        }
-                        return Row(
-                          children: [
-                            Flexible(child: label),
-                            const SizedBox(width: 8),
-                            const Spacer(),
-                            points,
-                          ],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      tr('Worth {valueCentimes} off your next order', {
-                        'valueCentimes': formatFc(balance.valueCentimes ~/ 100),
-                      }),
-                      style: text.labelMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                tr('{pts} pts', {'pts': balance.points}),
+                style: text.titleMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                tr('Worth {valueCentimes} off your next order', {
+                  'valueCentimes': formatFc(balance.valueCentimes ~/ 100),
+                }),
+                style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A promoted restaurant as a banner: its photo (or its logo on the brand
+/// colour), its name and its time window. Opens its menu.
+class _PromotedBanner extends StatelessWidget {
+  const _PromotedBanner({required this.restaurant});
+
+  final Restaurant restaurant;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final fee = RestaurantFacts.fee(restaurant);
+    return Material(
+      key: Key('home-promoted-${restaurant.id}'),
+      color: Colors.transparent,
+      borderRadius: TastyRadii.xlRadius,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => openRestaurant(context, restaurant),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            TastyFoodImage(path: restaurant.heroImage, logoAsset: restaurant.logoAsset, fit: BoxFit.cover),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Color(0xCC000000)],
                 ),
               ),
             ),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 12,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(color: TastyColors.primary, borderRadius: TastyRadii.fullRadius),
+                    child: Text(
+                      tr('Featured'),
+                      style: text.labelSmall?.copyWith(color: TastyColors.onPrimary, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    restaurant.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    [restaurant.etaRange, ?fee].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelMedium?.copyWith(color: Colors.white.withValues(alpha: 0.9)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One carousel under search (HungerStation plan F9): the points balance and
+/// the promoted restaurants. Moves on every 4 seconds, stops for good once
+/// touched, and never moves on its own when the phone asks for less motion.
+/// Nothing at all when there is nothing to show.
+class _PromoCarousel extends StatefulWidget {
+  const _PromoCarousel({required this.onPointsTap});
+
+  final VoidCallback onPointsTap;
+
+  @override
+  State<_PromoCarousel> createState() => _PromoCarouselState();
+}
+
+class _PromoCarouselState extends State<_PromoCarousel> {
+  final PageController _pages = PageController();
+  Timer? _auto;
+  bool _touched = false;
+  int _page = 0;
+  int _count = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _auto = Timer.periodic(const Duration(seconds: 4), (_) => _advance());
+  }
+
+  void _advance() {
+    if (!mounted || _touched || _count < 2 || !_pages.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    _pages.animateToPage((_page + 1) % _count, duration: TastyMotion.durationMd, curve: TastyMotion.standard);
+  }
+
+  void _stop() {
+    if (_touched) return;
+    _touched = true;
+    _auto?.cancel();
+  }
+
+  @override
+  void dispose() {
+    _auto?.cancel();
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final catalogue = CustomerServices.instance.catalogue;
+    return ListenableBuilder(
+      listenable: Listenable.merge([AppState.instance, catalogue]),
+      builder: (context, _) {
+        final state = AppState.instance;
+        final balance = state.isAuthenticated ? state.session?.loyaltyBalance : null;
+        final promoted = catalogue.restaurants.where((r) => r.promoted).take(4).toList();
+        final banners = <Widget>[
+          if (balance != null) _PointsBanner(balance: balance, onTap: widget.onPointsTap),
+          for (final r in promoted) _PromotedBanner(restaurant: r),
+        ];
+        _count = banners.length;
+        if (_page >= _count) _page = 0;
+
+        if (banners.isEmpty) {
+          // The first answer is on its way: hold the banner's place (F8).
+          if (catalogue.status == DiscoveryStatus.loading) {
+            return const Padding(
+              padding: EdgeInsets.fromLTRB(TastySpacing.marginPage, TastySpacing.stackLg, TastySpacing.marginPage, 0),
+              child: PlaceholderList(kind: PlaceholderKind.rail, count: 1),
+            );
+          }
+          return const SizedBox.shrink();
+        }
+
+        final scheme = Theme.of(context).colorScheme;
+        final height = 140 + (textScaleOf(context).clamp(1.0, 2.0) - 1.0) * 90;
+        return Padding(
+          padding: const EdgeInsets.only(top: TastySpacing.stackLg),
+          child: Column(
+            key: const Key('home-carousel'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: height,
+                child: Listener(
+                  onPointerDown: (_) => _stop(),
+                  child: PageView.builder(
+                    controller: _pages,
+                    itemCount: banners.length,
+                    onPageChanged: (i) => setState(() => _page = i),
+                    itemBuilder: (_, i) => Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+                      child: banners[i],
+                    ),
+                  ),
+                ),
+              ),
+              if (banners.length > 1) ...[
+                const SizedBox(height: TastySpacing.stackSm),
+                ExcludeSemantics(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < banners.length; i++)
+                        AnimatedContainer(
+                          duration: TastyMotion.durationSm,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          width: i == _page ? 18 : 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: i == _page ? scheme.primary : scheme.outlineVariant,
+                            borderRadius: TastyRadii.fullRadius,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
           ),
         );
       },
@@ -706,10 +848,18 @@ class _LoyaltyProgressCard extends StatelessWidget {
   }
 }
 
-/// Full vertical list of every restaurant in the catalogue (Toters' "All
-/// Stores"). Each row opens the real [RestaurantDetailScreen] for that store.
-class _AllRestaurantsList extends StatelessWidget {
+/// Every restaurant that delivers here, with the sort and filter chips
+/// above (plan F5) and the closed ones at the bottom under "Closed now"
+/// (plan F6). Each row opens the real [RestaurantDetailScreen].
+class _AllRestaurantsList extends StatefulWidget {
   const _AllRestaurantsList();
+
+  @override
+  State<_AllRestaurantsList> createState() => _AllRestaurantsListState();
+}
+
+class _AllRestaurantsListState extends State<_AllRestaurantsList> {
+  Set<RestaurantFilter> _active = const {};
 
   @override
   Widget build(BuildContext context) {
@@ -720,675 +870,63 @@ class _AllRestaurantsList extends StatelessWidget {
       // backend's answer for wherever the customer currently is.
       listenable: Listenable.merge([AppState.instance, catalogue]),
       builder: (context, _) {
-        final asCards =
-            AppState.instance.restaurantLayout == RestaurantListLayout.card;
+        final asCards = AppState.instance.restaurantLayout == RestaurantListLayout.card;
 
+        // No place yet, the first answer on its way (grey rows, F8), nobody
+        // delivers there, or the server could not be reached.
         final state = CatalogueStateView(catalogue: catalogue);
-
         if (state.isNotShowingList) {
           return Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: TastySpacing.marginPage,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
             child: state.build(context),
           );
         }
 
-        return Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: TastySpacing.marginPage,
-          ),
-          child: Column(
-            children: [
-              for (final r in catalogue.restaurants) ...[
-                if (asCards)
-                  _RestaurantWideCard(restaurant: r)
-                else
-                  _RestaurantRow(restaurant: r),
-                const SizedBox(height: TastySpacing.gutterCard),
-              ],
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
+        final all = catalogue.restaurants;
+        final shown = RestaurantFilters.apply(all, _active);
+        final open = shown.where((r) => r.canOrder).toList();
+        final closed = shown.where((r) => !r.canOrder).toList();
 
-/// Full-width photo card — the roomier of the two restaurant layouts.
-///
-/// The photo carries the favourite control; the details beneath lead with the
-/// official logo, exactly as the compact row does, so a storefront reads the
-/// same in either view.
-class _RestaurantWideCard extends StatelessWidget {
-  const _RestaurantWideCard({required this.restaurant});
-  final Restaurant restaurant;
+        Widget entry(Restaurant r) => Padding(
+              padding: const EdgeInsets.only(bottom: TastySpacing.gutterCard),
+              child: asCards ? RestaurantCard(restaurant: r) : RestaurantRow(restaurant: r),
+            );
 
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Material(
-      color: Colors.transparent,
-      borderRadius: TastyRadii.xlRadius,
-      child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
-        onTap: () {
-          HapticFeedback.lightImpact();
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => RestaurantDetailScreen(restaurant: restaurant),
-            ),
-          );
-        },
-        child: Container(
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerLowest,
-            borderRadius: TastyRadii.xlRadius,
-            boxShadow: TastyShadows.ambient,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    TastyFoodImage(
-                      path: restaurant.heroImage,
-                      logoAsset: restaurant.logoAsset,
-                      fit: BoxFit.cover,
-                      errorBuilder: _imageFallback,
-                    ),
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: ListenableSelector<bool>(
-                        listenable: CartController.instance,
-                        // Only this heart rebuilds, and only when it flips (audit CA-39).
-                        select: () => CartController.instance.isFavorite(restaurant.id),
-                        builder: (context, fav, _) {
-                          return Material(
-                            color: Colors.black.withValues(alpha: 0.35),
-                            shape: const CircleBorder(),
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: () {
-                                HapticFeedback.lightImpact();
-                                CartController.instance.toggleFavorite(
-                                  restaurant.id,
-                                );
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.all(8),
-                                child: Icon(
-                                  fav ? Icons.favorite : Icons.favorite_border,
-                                  color: fav
-                                      ? TastyColors.brandOrange
-                                      : Colors.white,
-                                  size: 18,
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(TastySpacing.stackMd),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    RestaurantLogoBadge(
-                      restaurantId: restaurant.assetKey ?? restaurant.id,
-                      restaurantName: restaurant.name,
-                      size: 48,
-                    ),
-                    const SizedBox(width: TastySpacing.stackSm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            restaurant.name,
-                            style: text.titleSmall,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Text(
-                            '${restaurant.cuisine} · ${restaurant.district}',
-                            style: text.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          // Busy, closed, paused... (customer app audit P0
-                          // item 1). Nothing when it is simply open.
-                          if (restaurant.status.state != BranchState.open) ...[
-                            const SizedBox(height: 4),
-                            BranchStateChip(status: restaurant.status),
-                          ],
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              if (restaurant.hasRating) ...[
-                                Icon(
-                                  Icons.star_rounded,
-                                  size: 16,
-                                  color: scheme.primary,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  '${restaurant.rating}',
-                                  style: text.labelMedium,
-                                ),
-                                const SizedBox(width: TastySpacing.stackSm),
-                              ],
-                              Flexible(
-                                child: Text(
-                                  restaurant.etaRange,
-                                  style: text.labelMedium,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(width: TastySpacing.stackSm),
-                              Text(
-                                restaurant.priceLevel,
-                                style: text.labelMedium?.copyWith(
-                                  color: scheme.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RestaurantRow extends StatelessWidget {
-  const _RestaurantRow({required this.restaurant});
-  final Restaurant restaurant;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Material(
-      color: Colors.transparent,
-      borderRadius: TastyRadii.xlRadius,
-      child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
-        onTap: () {
-          HapticFeedback.lightImpact();
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => RestaurantDetailScreen(restaurant: restaurant),
-            ),
-          );
-        },
-        child: Container(
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerLowest,
-            borderRadius: TastyRadii.xlRadius,
-            boxShadow: TastyShadows.ambient,
-          ),
-          padding: const EdgeInsets.all(10),
-          child: LayoutBuilder(
-            builder: (context, constraints) =>
-                isCompactLayout(
-                  context,
-                  constraints.maxWidth + TastySpacing.marginPage * 2,
-                )
-                ? _stacked(context, scheme, text)
-                : _sideBySide(context, scheme, text),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Rating + ETA, as one line.
-  Widget _stats(ColorScheme scheme, TextTheme text) => Row(
-    children: [
-      if (restaurant.hasRating) ...[
-        Icon(Icons.star_rounded, size: 14, color: scheme.primary),
-        const SizedBox(width: 2),
-        Text('${restaurant.rating}', style: text.labelMedium),
-        const SizedBox(width: 10),
-      ],
-      Icon(Icons.pedal_bike, size: 14, color: scheme.onSurfaceVariant),
-      const SizedBox(width: 2),
-      Flexible(
-        child: Text(
-          restaurant.etaRange,
-          style: text.labelMedium,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    ],
-  );
-
-  /// Photo | details | logo + price. The usual phone layout.
-  Widget _sideBySide(BuildContext context, ColorScheme scheme, TextTheme text) {
-    return Row(
-      children: [
-        // The storefront leads with its own logo rather than a dish photo:
-        // this is a list of restaurants, so the mark is the thing being
-        // recognised.
-        RestaurantLogoBadge(
-          restaurantId: restaurant.assetKey ?? restaurant.id,
-          restaurantName: restaurant.name,
-          size: 64,
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(restaurant.name, style: text.titleSmall),
-              const SizedBox(height: 2),
-              Text(
-                '${restaurant.cuisine} · ${restaurant.district}',
-                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-              if (restaurant.status.state != BranchState.open) ...[
-                const SizedBox(height: 4),
-                BranchStateChip(status: restaurant.status),
-              ],
-              const SizedBox(height: 6),
-              _stats(scheme, text),
-            ],
-          ),
-        ),
-        const SizedBox(width: TastySpacing.stackSm),
-        Text(
-          restaurant.priceLevel,
-          style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-      ],
-    );
-  }
-
-  /// Photo on top, then the details full-width, with the logo and price tier
-  /// on the trailing edge of the last row.
-  ///
-  /// Used on a narrow screen at a large text scale, where the side-by-side
-  /// layout left the name about four characters wide and broke "Burger Lab"
-  /// one letter per line.
-  Widget _stacked(BuildContext context, ColorScheme scheme, TextTheme text) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        return Column(
+          key: const Key('home-all-restaurants'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            RestaurantLogoBadge(
-              restaurantId: restaurant.assetKey ?? restaurant.id,
-              restaurantName: restaurant.name,
-              size: 64,
+            FilterChips(
+              offered: RestaurantFilters.offered(all),
+              active: _active,
+              resultCount: shown.length,
+              onChanged: (next) => setState(() => _active = next),
             ),
-            const SizedBox(width: 12),
-            // Full width beside the mark, so the name is never broken
-            // mid-word at a large text scale.
-            Expanded(child: Text(restaurant.name, style: text.titleSmall)),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          '${restaurant.cuisine} · ${restaurant.district}',
-          style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        if (restaurant.status.state != BranchState.open) ...[
-          const SizedBox(height: 4),
-          BranchStateChip(status: restaurant.status),
-        ],
-        const SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(child: _stats(scheme, text)),
-            const SizedBox(width: TastySpacing.stackSm),
-            Text(
-              restaurant.priceLevel,
-              style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _TrendingRail extends StatelessWidget {
-  const _TrendingRail();
-
-  /// The restaurants that can actually reach the customer.
-  ///
-  /// Built from the backend's answer rather than a bundled list: a rail of
-  /// restaurants that do not deliver to somebody is worse than an empty one.
-  List<Restaurant> get _restaurants =>
-      CustomerServices.instance.catalogue.restaurants;
-
-  /// Rebuilt whenever the catalogue changes.
-  ///
-  /// The rail is const, so the Home screen's own rebuilds never reach it.
-  /// Reading the list once in build() left it showing whatever was there on
-  /// the first frame - nothing, because the restaurants arrive a moment
-  /// later - so "Delivering to you" stayed blank while the list further down
-  /// filled in.
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: CustomerServices.instance.catalogue,
-      builder: (context, _) => _buildRail(context),
-    );
-  }
-
-  Widget _buildRail(BuildContext context) {
-    // Grows with the customer's text scaling: the details below the photo
-    // need more room at a larger size, and the rail is a fixed height.
-    final scale = textScaleOf(context).clamp(1.0, 2.0);
-    return SizedBox(
-      key: const Key('home-delivering-rail'),
-      height: 276 + (scale - 1.0) * 120,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(
-          horizontal: TastySpacing.marginPage,
-        ),
-        itemBuilder: (_, i) {
-          final restaurant = _restaurants[i];
-          return SizedBox(
-            width: 260,
-            child: GestureDetector(
-              onTap: () {
-                HapticFeedback.selectionClick();
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        RestaurantDetailScreen(restaurant: restaurant),
-                  ),
-                );
-              },
-              child: _RestaurantCard(restaurant: restaurant),
-            ),
-          );
-        },
-        separatorBuilder: (_, _) =>
-            const SizedBox(width: TastySpacing.gutterCard),
-        itemCount: _restaurants.length,
-      ),
-    );
-  }
-}
-
-/// HungerStation-style "Find My Craving" entry. Tappable card with a
-/// gradient hook and the magic-wand emoji. Lives between the hero and
-/// the promo stories so it's impossible to miss.
-class _FindMyCravingCard extends StatelessWidget {
-  const _FindMyCravingCard({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
-      child: Material(
-        borderRadius: TastyRadii.xlRadius,
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: TastyRadii.xlRadius,
-          onTap: () {
-            HapticFeedback.mediumImpact();
-            onTap();
-          },
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [scheme.primary, scheme.primaryContainer],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: TastyRadii.xlRadius,
-              boxShadow: TastyShadows.glow,
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.25),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Text('🪄', style: TextStyle(fontSize: 28)),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tr('Find My Craving'),
-                        style: text.titleMedium?.copyWith(
-                          color: scheme.onPrimary,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        tr('Pick a mood and see restaurants that match.'),
-                        style: text.bodySmall?.copyWith(
-                          color: scheme.onPrimary.withValues(alpha: 0.85),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right, color: scheme.onPrimary),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RestaurantCard extends StatelessWidget {
-  const _RestaurantCard({required this.restaurant});
-
-  final Restaurant restaurant;
-
-  String get name => restaurant.name;
-  String get cuisine => '${restaurant.cuisine} · ${restaurant.district}';
-  String get eta => restaurant.etaRange;
-  String get price => restaurant.priceLevel;
-  double get rating => restaurant.rating;
-  String get image => restaurant.heroImage;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xlRadius,
-        boxShadow: TastyShadows.ambient,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Expanded, not a fixed AspectRatio: the card lives in a
-          // fixed-height rail, so the photo has to give way when the details
-          // below need another line. With the ratio pinned, a two-line cuisine
-          // pushed the card past the rail and painted the overflow stripes.
-          Expanded(
-            child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(TastyRadii.xl),
-              ),
-              child: Stack(
-                fit: StackFit.expand,
+            const SizedBox(height: TastySpacing.stackMd),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TastyFoodImage(
-                    path: image,
-                    logoAsset: restaurant.logoAsset,
-                    fit: BoxFit.cover,
-                    errorBuilder: _imageFallback,
-                  ),
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: ListenableSelector<bool>(
-                      listenable: CartController.instance,
-                      // Only this heart rebuilds, and only when it flips (audit CA-39).
-                      select: () => CartController.instance.isFavorite(restaurant.id),
-                      builder: (context, fav, _) {
-                        // Keyed by the stable id, never the display name: the
-                        // official names carry typographic apostrophes and a
-                        // rename must not silently drop a favourite.
-                        return Material(
-                          color: Colors.black.withValues(alpha: 0.35),
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              CartController.instance.toggleFavorite(
-                                restaurant.id,
-                              );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    fav
-                                        ? tr('Removed {name} from favourites', {
-                                            'name': name,
-                                          })
-                                        : tr('Added {name} to favourites', {
-                                            'name': name,
-                                          }),
-                                  ),
-                                  behavior: SnackBarBehavior.floating,
-                                  duration: const Duration(seconds: 2),
-                                ),
-                              );
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: Icon(
-                                fav ? Icons.favorite : Icons.favorite_border,
-                                color: fav
-                                    ? TastyColors.brandOrange
-                                    : Colors.white,
-                                size: 18,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                  if (shown.isEmpty) FilterNoMatch(onClear: () => setState(() => _active = const {})),
+                  for (final r in open) entry(r),
+                  if (closed.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: TastySpacing.stackSm, bottom: TastySpacing.stackMd),
+                      child: Text(
+                        tr('Closed now'),
+                        key: const Key('home-closed-header'),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     ),
-                  ),
+                    for (final r in closed) entry(r),
+                  ],
                 ],
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(TastySpacing.stackMd),
-            // The official logo leads the details, with the price tier closing
-            // the line. The favourite button stays on the photo above, so the
-            // three never meet.
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                RestaurantLogoBadge(
-                  restaurantId: restaurant.assetKey ?? restaurant.id,
-                  restaurantName: name,
-                ),
-                const SizedBox(width: TastySpacing.stackSm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        name,
-                        style: text.titleSmall,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        cuisine,
-                        style: text.bodySmall,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          if (restaurant.hasRating) ...[
-                            Icon(
-                              Icons.star_rounded,
-                              size: 16,
-                              color: scheme.primary,
-                            ),
-                            const SizedBox(width: 4),
-                            Text('$rating', style: text.labelMedium),
-                            const SizedBox(width: TastySpacing.stackSm),
-                          ],
-                          Flexible(
-                            child: Text(
-                              eta,
-                              style: text.labelMedium,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: TastySpacing.stackSm),
-                          Text(
-                            price,
-                            style: text.labelMedium?.copyWith(
-                              color: scheme.primary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 }
@@ -1532,10 +1070,15 @@ class _GlassPanel extends StatelessWidget {
   }
 }
 
-Widget _imageFallback(BuildContext _, Object _, StackTrace? _) => Container(
-  color: const Color(0xFFE5E2E1),
-  child: const Icon(Icons.broken_image_outlined, color: Color(0xFF877462)),
-);
+/// A picture that failed to load, in the theme's own quiet colours (TL-028):
+/// the fixed light grey glared in dark mode.
+Widget _imageFallback(BuildContext context, Object _, StackTrace? _) {
+  final scheme = Theme.of(context).colorScheme;
+  return Container(
+    color: scheme.surfaceContainerHigh,
+    child: Icon(Icons.broken_image_outlined, color: scheme.onSurfaceVariant),
+  );
+}
 
 /// The home hero's greeting for the time of day, with [firstName] when there
 /// is one. A guest has no name, so is greeted without one rather than by
@@ -1550,8 +1093,22 @@ String homeGreeting(DateTime now, String firstName) {
       : now.hour < 18
       ? tr('Good afternoon')
       : tr('Good evening');
-  final name = firstName.trim();
+  final name = capitaliseName(firstName);
   return name.isEmpty
       ? greeting
       : tr('{greeting}, {name}', {'greeting': greeting, 'name': name});
+}
+
+/// A name as people write it (TL-057): "jérôme" is greeted as "Jérôme",
+/// "jean-paul" as "Jean-Paul". Only first letters are raised; the rest is
+/// left as the customer typed it ("McKenzie" stays "McKenzie").
+@visibleForTesting
+String capitaliseName(String name) {
+  final buffer = StringBuffer();
+  var startOfWord = true;
+  for (final char in name.trim().characters) {
+    buffer.write(startOfWord ? char.toUpperCase() : char);
+    startOfWord = char == ' ' || char == '-' || char == '\'' || char == '’';
+  }
+  return buffer.toString();
 }

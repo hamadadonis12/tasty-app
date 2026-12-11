@@ -2,14 +2,12 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../features/session/customer_services.dart';
-import '../../widgets/tasty_brand_logos.dart';
-import '../../widgets/tasty_food_image.dart';
-import 'package:flutter/services.dart';
+import '../../features/session/customer_session.dart';
+import '../../widgets/filter_chips.dart';
+import '../../widgets/placeholder_list.dart';
+import '../../widgets/restaurant_row.dart';
 
 import '../../models/restaurant.dart';
-import '../../state/cart_controller.dart';
-import 'restaurant_detail_screen.dart';
-import '../../widgets/listenable_selector.dart';
 import '../../features/catalogue/search_text.dart';
 import '../../l10n/tr.dart';
 
@@ -21,7 +19,11 @@ import '../../l10n/tr.dart';
 /// ("Healthy", "Late Night"). [tags] is the list of cuisine / mood tags
 /// any of which is enough to match a restaurant (case-insensitive); none
 /// lists every restaurant that delivers to the customer.
-class CategoryRestaurantsScreen extends StatelessWidget {
+///
+/// The same rows and filter chips as Home (HungerStation plan F3, F5, F6):
+/// open first, the closed ones at the bottom under their own heading, and
+/// the list follows the catalogue when it changes.
+class CategoryRestaurantsScreen extends StatefulWidget {
   const CategoryRestaurantsScreen({
     super.key,
     required this.categoryLabel,
@@ -31,7 +33,15 @@ class CategoryRestaurantsScreen extends StatelessWidget {
   final String categoryLabel;
   final List<String> tags;
 
+  @override
+  State<CategoryRestaurantsScreen> createState() => _CategoryRestaurantsScreenState();
+}
+
+class _CategoryRestaurantsScreenState extends State<CategoryRestaurantsScreen> {
+  Set<RestaurantFilter> _active = const {};
+
   List<Restaurant> _matches() {
+    final tags = widget.tags;
     // No tags: every restaurant that delivers here, for "See All" (TL-053).
     return CustomerServices.instance.catalogue.restaurants.where((r) {
       if (tags.isEmpty) return true;
@@ -45,234 +55,109 @@ class CategoryRestaurantsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final matches = _matches();
+    final catalogue = CustomerServices.instance.catalogue;
     return Scaffold(
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: Text(categoryLabel),
+        title: Text(widget.categoryLabel),
         centerTitle: true,
       ),
-      body: matches.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 88,
-                      height: 88,
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainer,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.restaurant_outlined,
-                        size: 40,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: TastySpacing.stackMd),
-                    Text(
-                      tr('No restaurants matched "{categoryLabel}"', {'categoryLabel': categoryLabel}),
-                      textAlign: TextAlign.center,
-                      style: text.titleMedium,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      tr('Try a different category from the home screen.'),
-                      textAlign: TextAlign.center,
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+      body: ListenableBuilder(
+        listenable: catalogue,
+        builder: (context, _) {
+          final matches = _matches();
+          if (matches.isEmpty && catalogue.status == DiscoveryStatus.loading) {
+            return const Padding(
+              padding: EdgeInsets.all(TastySpacing.marginPage),
+              child: PlaceholderList(),
+            );
+          }
+          if (matches.isEmpty) return _empty(scheme, text);
+
+          final shown = RestaurantFilters.apply(matches, _active);
+          final open = shown.where((r) => r.canOrder).toList();
+          final closed = shown.where((r) => !r.canOrder).toList();
+          Widget row(Restaurant r) => Padding(
+                padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+                child: RestaurantRow(restaurant: r),
+              );
+
+          return ListView(
+            key: const Key('category-list'),
+            padding: const EdgeInsets.symmetric(vertical: TastySpacing.marginPage),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 0, TastySpacing.marginPage, TastySpacing.stackSm),
+                child: Text(
+                  tr('{matchesLength} restaurants serve {categoryLabel} near you', {'matchesLength': matches.length, 'categoryLabel': widget.categoryLabel}),
+                  style: text.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
-            )
-          : ListView.separated(
-              padding: const EdgeInsets.all(TastySpacing.marginPage),
-              itemCount: matches.length + 1,
-              separatorBuilder: (_, _) =>
-                  const SizedBox(height: TastySpacing.stackMd),
-              itemBuilder: (_, i) {
-                if (i == 0) {
-                  return Padding(
-                    padding: const EdgeInsets.only(
-                      bottom: TastySpacing.stackSm,
-                    ),
-                    child: Text(
-                      tr('{matchesLength} restaurants serve {categoryLabel} near you', {'matchesLength': matches.length, 'categoryLabel': categoryLabel}),
-                      style: text.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  );
-                }
-                return _RestaurantTile(restaurant: matches[i - 1]);
-              },
-            ),
-    );
-  }
-}
-
-class _RestaurantTile extends StatelessWidget {
-  const _RestaurantTile({required this.restaurant});
-  final Restaurant restaurant;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Material(
-      color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
-      child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
-        onTap: () {
-          HapticFeedback.selectionClick();
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => RestaurantDetailScreen(restaurant: restaurant),
-            ),
+              FilterChips(
+                offered: RestaurantFilters.offered(matches),
+                active: _active,
+                resultCount: shown.length,
+                onChanged: (next) => setState(() => _active = next),
+              ),
+              const SizedBox(height: TastySpacing.stackMd),
+              if (shown.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+                  child: FilterNoMatch(onClear: () => setState(() => _active = const {})),
+                ),
+              for (final r in open) ...[row(r), const SizedBox(height: TastySpacing.stackMd)],
+              if (closed.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, TastySpacing.stackSm, TastySpacing.marginPage, TastySpacing.stackMd),
+                  child: Text(tr('Closed now'), key: const Key('category-closed-header'), style: text.titleMedium),
+                ),
+                for (final r in closed) ...[row(r), const SizedBox(height: TastySpacing.stackMd)],
+              ],
+            ],
           );
         },
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            borderRadius: TastyRadii.xlRadius,
-            boxShadow: TastyShadows.ambient,
-          ),
-          child: Row(
+      ),
+    );
+  }
+
+  Widget _empty(ColorScheme scheme, TextTheme text) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              ClipRRect(
-                borderRadius: TastyRadii.lgRadius,
-                child: SizedBox(
-                  width: 80,
-                  height: 80,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      TastyFoodImage(path: 
-                        restaurant.heroImage,
-                        logoAsset: restaurant.logoAsset,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) =>
-                            Container(color: scheme.surfaceContainer),
-                      ),
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: ListenableSelector<bool>(
-                          listenable: CartController.instance,
-                          // Only this heart rebuilds, and only when it flips (audit CA-39).
-                          select: () => CartController.instance.isFavorite(restaurant.id),
-                          builder: (ctx, fav, _) {
-                            // Identity is the stable id, not the display name.
-                            return Material(
-                              color: Colors.black.withValues(alpha: 0.45),
-                              shape: const CircleBorder(),
-                              child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: () {
-                                  HapticFeedback.lightImpact();
-                                  CartController.instance.toggleFavorite(
-                                    restaurant.id,
-                                  );
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.all(5),
-                                  child: Icon(
-                                    fav
-                                        ? Icons.favorite
-                                        : Icons.favorite_border,
-                                    color: fav
-                                        ? TastyColors.brandOrange
-                                        : Colors.white,
-                                    size: 14,
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
+              Container(
+                width: 88,
+                height: 88,
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.restaurant_outlined,
+                  size: 40,
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(restaurant.name, style: text.titleSmall),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${restaurant.cuisine} · ${restaurant.district}',
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        if (restaurant.hasRating) ...[
-                          Icon(
-                            Icons.star_rounded,
-                            size: 16,
-                            color: scheme.primary,
-                          ),
-                          const SizedBox(width: 4),
-                          Text('${restaurant.rating}', style: text.labelMedium),
-                          const SizedBox(width: 10),
-                          Container(
-                            width: 3,
-                            height: 3,
-                            decoration: BoxDecoration(
-                              color: scheme.outline,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                        ],
-                        Flexible(
-                          child: Text(
-                            restaurant.etaRange,
-                            style: text.labelMedium,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+              const SizedBox(height: TastySpacing.stackMd),
+              Text(
+                tr('No restaurants matched "{categoryLabel}"', {'categoryLabel': widget.categoryLabel}),
+                textAlign: TextAlign.center,
+                style: text.titleMedium,
               ),
-              const SizedBox(width: TastySpacing.stackSm),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  RestaurantLogoBadge(
-                    restaurantId: restaurant.assetKey ?? restaurant.id,
-                    restaurantName: restaurant.name,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    restaurant.priceLevel,
-                    style: text.labelMedium?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 6),
+              Text(
+                tr('Try a different category from the home screen.'),
+                textAlign: TextAlign.center,
+                style: text.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
+      );
 }

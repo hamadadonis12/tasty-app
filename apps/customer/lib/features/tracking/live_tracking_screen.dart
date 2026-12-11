@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,11 +7,17 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../domain/models/order_models.dart';
 import '../../domain/repositories/customer_repositories.dart';
+import '../../widgets/help_sheet.dart';
+import '../../widgets/order_timeline.dart';
 import '../auth/sign_in_invitation.dart';
 import '../calls/customer_calls.dart';
 import '../checkout/idempotency_key.dart';
+import '../orders/order_rating_card.dart';
+import '../orders/order_receipt_screen.dart' show showDriverTipSheet;
 import '../orders/order_words.dart';
 import '../orders/pay_now.dart';
+import '../orders/reorder.dart';
+import '../rewards/points_earned_line.dart';
 import '../session/customer_services.dart';
 import '../../services/live_order_card.dart';
 import 'customer_map.dart';
@@ -27,6 +35,10 @@ import '../../l10n/tr.dart';
 ///
 /// The screen it replaces did all three, which meant a customer could be told
 /// their food was two minutes away while it sat on a counter.
+///
+/// With a map in the build, the map fills the top and the order sits on a
+/// sheet over it that starts a little over half way up and drags to the top
+/// (plan T1). Without one, or once the order is over, it is one list.
 class LiveTrackingScreen extends StatefulWidget {
   const LiveTrackingScreen({super.key, this.orderId, this.justPlaced = false});
 
@@ -36,6 +48,13 @@ class LiveTrackingScreen extends StatefulWidget {
   /// Shown once, after placing: a quiet confirmation rather than a separate
   /// page to step through.
   final bool justPlaced;
+
+  /// How long checks may fail before a "Refresh" is offered (plan T7).
+  static const refreshAfter = Duration(minutes: 2);
+
+  /// Where the sheet over the map starts, and how far down it goes.
+  static const sheetStart = 0.55;
+  static const sheetLowest = 0.3;
 
   @override
   State<LiveTrackingScreen> createState() => _LiveTrackingScreenState();
@@ -72,6 +91,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   bool _cancelling = false;
   String? _cancelError;
 
+  /// Wakes the screen when something time-based changes with no news from
+  /// the server: the "Refresh" appearing (T7), the call-back window closing.
+  Timer? _clock;
+
   @override
   void initState() {
     super.initState();
@@ -81,6 +104,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
   @override
   void dispose() {
+    _clock?.cancel();
     _tracking.removeListener(_onTracking);
     _tracking.dispose();
     super.dispose();
@@ -125,7 +149,25 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       _checkHandover(order.id);
     }
 
+    _setClock();
     setState(() {});
+  }
+
+  /// The next moment the screen changes on its own, if any.
+  void _setClock() {
+    _clock?.cancel();
+    _clock = null;
+    final now = TrackingController.now();
+    final moments = <DateTime>[
+      if (_tracking.failingSince != null) _tracking.failingSince!.add(LiveTrackingScreen.refreshAfter),
+      if (_tracking.isFinished && _tracking.canCallDriverAt(now) && _tracking.finishedAt != null)
+        _tracking.finishedAt!.add(TrackingController.callBackWindow),
+    ].where((at) => at.isAfter(now)).toList()
+      ..sort();
+    if (moments.isEmpty) return;
+    _clock = Timer(moments.first.difference(now) + const Duration(seconds: 1), () {
+      if (mounted) setState(_setClock);
+    });
   }
 
   /// The stage the handover code was last asked about (audit CA-26).
@@ -166,16 +208,59 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     });
   }
 
+  /// A way to call the driver now, or null when there is none: inside the
+  /// app when calls are set up, else a masked number when a provider gives
+  /// one. Kept for a while after the end (docs/ops/in-app-calls.md): the
+  /// driver may have the wrong door, or the customer a forgotten drink.
+  VoidCallback? _callDriver(CustomerOrder order) {
+    if (!_tracking.canCallDriverAt(TrackingController.now())) return null;
+    final calls = CustomerCalls.current;
+    if (calls != null) return () => unawaited(calls.controller.callDriverOfOrder(order.id));
+    final contact = _tracking.driverContact;
+    if (contact != null) return () => _dial(contact);
+    return null;
+  }
+
+  static Future<void> _dial(String contact) async {
+    final number = contact.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (number.isEmpty) return;
+    try {
+      await launchUrl(Uri(scheme: 'tel', path: number));
+    } catch (_) {
+      // No phone app: nothing to open.
+    }
+  }
+
+  /// Help with this order (plan T4, S1): the choices that fit where it is.
+  Future<void> _help(CustomerOrder order) => showOrderHelpSheet(
+        context,
+        order,
+        promisedBy: order.arrival?.to ?? _tracking.arrivingAt,
+        onCancel: order.status == 'placed' ? () => _confirmCancel(context, order) : null,
+        onCallDriver: _callDriver(order),
+        onChanged: _tracking.refresh,
+      );
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final session = CustomerServices.instance.session;
+    final order = _tracking.order;
 
     return Scaffold(
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
         title: Text(tr('Your order')),
+        // Help is always one tap away while there is an order (plan T4).
+        actions: [
+          if (session.isAuthenticated && order != null)
+            TextButton(
+              key: const Key('tracking-help'),
+              onPressed: () => _help(order),
+              child: Text(tr('Help')),
+            ),
+        ],
       ),
       body: !session.isAuthenticated
           ? ListView(
@@ -190,6 +275,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           : _body(context),
     );
   }
+
+  /// The map fills the top while there is a delivery to watch on it.
+  bool _mapOnTop(CustomerOrder order) =>
+      CustomerServices.instance.config.googleMapsConfigured && !_tracking.isFinished && order.status != 'cancelled';
 
   Widget _body(BuildContext context) {
     if (!_tracking.hasOrder) {
@@ -228,55 +317,364 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
     final order = _tracking.order!;
 
+    if (_mapOnTop(order)) return _mapAndSheet(context, order);
+
     return RefreshIndicator(
       onRefresh: _tracking.refresh,
       child: ListView(
         padding: const EdgeInsets.all(TastySpacing.marginPage),
+        children: _cards(context, order, inlineMap: true),
+      ),
+    );
+  }
+
+  /// The map edge to edge, and the order on a sheet over it (plan T1).
+  Widget _mapAndSheet(BuildContext context, CustomerOrder order) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return LayoutBuilder(
+      builder: (context, constraints) => Stack(
         children: [
-          if (widget.justPlaced) _placed(context, order),
-          _status(context, order),
-          // Not paid yet: a way to pay from here (customer app audit P0
-          // item 6), not only from the checkout that was left.
-          if (order.canPayNow) ...[
-            const SizedBox(height: TastySpacing.gutterCard),
-            _payNowCard(context, order),
+          Positioned.fill(
+            child: CustomerMap(
+              markers: _markers(),
+              frameIds: _frameIds(),
+              fullBleed: true,
+              height: constraints.maxHeight,
+              bottomInset: constraints.maxHeight * LiveTrackingScreen.sheetStart,
+            ),
+          ),
+          DraggableScrollableSheet(
+            initialChildSize: LiveTrackingScreen.sheetStart,
+            minChildSize: LiveTrackingScreen.sheetLowest,
+            maxChildSize: 1,
+            snap: true,
+            snapSizes: const [LiveTrackingScreen.sheetStart],
+            builder: (context, controller) => Material(
+              key: const Key('tracking-sheet'),
+              color: scheme.surface,
+              elevation: 8,
+              shadowColor: scheme.shadow,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              clipBehavior: Clip.antiAlias,
+              child: ListView(
+                controller: controller,
+                padding: const EdgeInsets.fromLTRB(
+                  TastySpacing.marginPage,
+                  0,
+                  TastySpacing.marginPage,
+                  TastySpacing.marginPage,
+                ),
+                children: [
+                  // The handle says the sheet moves; dragging anywhere on it
+                  // does.
+                  Center(
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(vertical: 10),
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: scheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  ..._cards(context, order, inlineMap: false),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Before the driver has it: the restaurant and home. After: the driver
+  /// and home (plan T1).
+  List<String> _frameIds() {
+    final stage = _tracking.tracking?.stage;
+    final collected = _tracking.order?.status == 'picked_up' ||
+        const ['pickedUp', 'toCustomer', 'arrived', 'handover'].contains(stage);
+    return collected ? const ['driver', 'dropoff'] : const ['pickup', 'dropoff'];
+  }
+
+  List<Widget> _cards(BuildContext context, CustomerOrder order, {required bool inlineMap}) {
+    const gap = SizedBox(height: TastySpacing.gutterCard);
+    final finished = _tracking.isFinished;
+    final failure = _tracking.deliveryFailureMessage;
+
+    return [
+      if (widget.justPlaced) _placed(context, order),
+      // Delivered: a tick, the time, the photo, points, rating, tip and
+      // "Order again" (plan T5).
+      if (order.status == 'delivered') ...[
+        _delivered(context, order),
+        gap,
+      ],
+      _status(context, order),
+      // The driver could not hand it over (plan D2): why, and two ways out.
+      if (failure != null && order.status != 'delivered') ...[
+        gap,
+        _deliveryFailed(context, order, failure),
+      ],
+      // Not paid yet: a way to pay from here (customer app audit P0
+      // item 6), not only from the checkout that was left.
+      if (order.canPayNow) ...[
+        gap,
+        _payNowCard(context, order),
+      ],
+      // Cancelled: why, what happens to the money, and what next (P0
+      // item 7) - not a bare "Cancelled".
+      if (order.status == 'cancelled') ...[
+        gap,
+        _cancelledCard(context, order),
+      ],
+      // Over: the driver can still be called for a while (in-app calls).
+      if (finished && _callDriver(order) != null) ...[
+        gap,
+        _callBack(context, order),
+      ],
+      // Each step, and when it happened (plan T2).
+      if (!finished) ...[
+        gap,
+        _card(
+          context,
+          key: const Key('tracking-timeline'),
+          child: OrderTimeline(order: order, stage: _tracking.tracking?.stage),
+        ),
+      ],
+      // Another order on its way at the same time (G-124): an order
+      // for later released while this one was being delivered.
+      ..._alsoOnItsWay(context, order),
+      // Collected at the restaurant (TL-050): where, with directions.
+      if (order.isPickup && order.status != 'cancelled') ...[
+        gap,
+        _pickupCard(context, order),
+      ],
+      // The driver, with the handover code once they have the order (T6).
+      if (!finished && _tracking.driverFirstName != null) ...[
+        gap,
+        _driver(context, order),
+      ] else if (!finished && !order.isPickup && _tracking.handoverCodeIsValid) ...[
+        gap,
+        _handoverCard(context),
+      ],
+      // No map in this build: the places as words, where the map would be.
+      if (inlineMap && !finished && order.status != 'cancelled') ...[
+        gap,
+        CustomerMap(markers: _markers(), frameIds: _frameIds()),
+      ],
+      // Until the restaurant accepts, the customer can still change
+      // their mind (audit CA-11).
+      if (order.status == 'placed') ...[
+        gap,
+        _cancelCard(context, order),
+      ],
+      gap,
+      _receipt(context, order),
+    ];
+  }
+
+  /// The card look every block on this screen shares.
+  Widget _card(BuildContext context, {Key? key, required Widget child, Color? color, bool outlined = true}) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      key: key,
+      padding: const EdgeInsets.all(TastySpacing.gutterCard),
+      decoration: BoxDecoration(
+        color: color ?? scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.xxlRadius,
+        border: outlined ? Border.all(color: scheme.outlineVariant) : null,
+      ),
+      child: child,
+    );
+  }
+
+  /// The order arrived (plan T5).
+  Widget _delivered(BuildContext context, CustomerOrder order) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final at = _tracking.finishedAt;
+    final now = DateTime.now();
+
+    return _card(
+      context,
+      key: const Key('tracking-delivered'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.check_circle, size: 40, color: scheme.primary),
+              const SizedBox(width: TastySpacing.stackMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(order.isPickup ? tr('Collected') : tr('Delivered'), style: text.titleLarge),
+                    if (at != null)
+                      Text(
+                        order.isPickup
+                            ? tr('Collected at {time}', {'time': _time(at.toLocal())})
+                            : tr('Delivered at {time}', {'time': _time(at.toLocal())}),
+                        key: const Key('tracking-delivered-at'),
+                        style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          // Left at the door, with the driver's photo (feature #41).
+          if (order.leftAtDoor) ...[
+            const SizedBox(height: TastySpacing.stackSm),
+            Text(tr('Left at your door'), style: text.titleSmall),
+            if (order.proofPhotoUrl != null) ...[
+              const SizedBox(height: TastySpacing.stackSm),
+              ClipRRect(
+                borderRadius: TastyRadii.xlRadius,
+                child: Image.network(
+                  order.proofPhotoUrl!,
+                  key: const Key('tracking-proof-photo'),
+                  height: 200,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  // A private link that expires within minutes: reopening
+                  // the order gives a new one.
+                  errorBuilder: (_, _, _) => Text(
+                    tr('Open the order again to see the photo.'),
+                    style: text.bodySmall,
+                  ),
+                ),
+              ),
+            ],
           ],
-          // Cancelled: why, what happens to the money, and what next (P0
-          // item 7) - not a bare "Cancelled".
-          if (order.status == 'cancelled') ...[
-            const SizedBox(height: TastySpacing.gutterCard),
-            _cancelledCard(context, order),
+          // What it earned, from the ledger (plan A1).
+          const SizedBox(height: TastySpacing.stackSm),
+          PointsEarnedLine(order: order),
+          // Rate it (audit G-111).
+          OrderRatingCard(orderId: order.id),
+          // Thank the driver within a day (tracker #54).
+          if (order.canTipAt(now)) ...[
+            const SizedBox(height: TastySpacing.stackSm),
+            FilledButton.tonalIcon(
+              key: const Key('tracking-add-tip'),
+              icon: const Icon(Icons.volunteer_activism),
+              label: Text(tr('Tip your driver')),
+              onPressed: () => _addTip(order),
+            ),
           ],
-          // Another order on its way at the same time (G-124): an order
-          // for later released while this one was being delivered.
-          ..._alsoOnItsWay(context, order),
-          // Collected at the restaurant (TL-050): where, with directions.
-          if (order.isPickup && order.status != 'cancelled') ...[
-            const SizedBox(height: TastySpacing.gutterCard),
-            _pickupCard(context, order),
-          ],
-          // A cancelled order has nothing to show on a map (TL-041).
-          if (order.status != 'cancelled') ...[
-            const SizedBox(height: TastySpacing.gutterCard),
-            CustomerMap(markers: _markers()),
-          ],
-          const SizedBox(height: TastySpacing.gutterCard),
-          if (_tracking.driverFirstName != null && !_tracking.isFinished) ...[
-            _driver(context),
-            const SizedBox(height: TastySpacing.gutterCard),
-          ],
-          // No driver hands a pickup over, so no handover code (TL-050).
-          if (!_tracking.isFinished && !order.isPickup) ...[
-            _handoverCard(context),
-            const SizedBox(height: TastySpacing.gutterCard),
-          ],
-          // Until the restaurant accepts, the customer can still change
-          // their mind (audit CA-11).
-          if (order.status == 'placed') ...[
-            _cancelCard(context, order),
-            const SizedBox(height: TastySpacing.gutterCard),
-          ],
-          _receipt(context, order),
+          const SizedBox(height: TastySpacing.stackSm),
+          // The same dishes again, from today's menu (plan RO2).
+          OutlinedButton.icon(
+            key: const Key('tracking-order-again'),
+            icon: const Icon(Icons.replay),
+            label: Text(tr('Order again')),
+            onPressed: () => reorderOrder(context, order),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _addTip(CustomerOrder order) async {
+    final paid = await showDriverTipSheet(context, order);
+    if (!paid || !mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(tr('Thank you. All of your tip goes to your driver.'))),
+    );
+    await _tracking.refresh();
+  }
+
+  /// The driver could not hand the order over (plan D2).
+  Widget _deliveryFailed(BuildContext context, CustomerOrder order, String message) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final call = _callDriver(order);
+
+    return _card(
+      context,
+      key: const Key('tracking-delivery-failed'),
+      color: scheme.errorContainer,
+      outlined: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.error_outline, color: scheme.onErrorContainer),
+              const SizedBox(width: TastySpacing.stackSm),
+              Expanded(
+                child: Text(
+                  tr('Your driver could not hand over your order'),
+                  style: text.titleMedium?.copyWith(color: scheme.onErrorContainer),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: TastySpacing.stackSm),
+          // The server's own sentence: why.
+          Text(message, style: text.bodyMedium?.copyWith(color: scheme.onErrorContainer)),
+          const SizedBox(height: TastySpacing.stackMd),
+          Wrap(
+            spacing: TastySpacing.stackSm,
+            runSpacing: TastySpacing.stackSm,
+            children: [
+              if (call != null)
+                FilledButton.icon(
+                  key: const Key('tracking-failed-call'),
+                  icon: const Icon(Icons.call),
+                  label: Text(tr('Call driver')),
+                  onPressed: call,
+                ),
+              OutlinedButton.icon(
+                key: const Key('tracking-failed-help'),
+                icon: const Icon(Icons.support_agent_outlined),
+                label: Text(tr('Get help')),
+                onPressed: () => _help(order),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// After the end, the driver can still be called for a while: the API
+  /// allows it for 30 minutes (docs/ops/in-app-calls.md).
+  Widget _callBack(BuildContext context, CustomerOrder order) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final name = _tracking.lastDriverFirstName ?? tr('your driver');
+    final calls = CustomerCalls.current;
+
+    return _card(
+      context,
+      key: const Key('tracking-call-back'),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('Need to reach {name}?', {'name': name}), style: text.titleSmall),
+                Text(
+                  tr('You can call your driver for 30 minutes after the order ends.'),
+                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          if (calls != null)
+            CallDriverButton(orderId: order.id)
+          else
+            IconButton(
+              key: const Key('tracking-call-driver'),
+              icon: const Icon(Icons.call_outlined),
+              tooltip: tr('Call your driver'),
+              onPressed: _callDriver(order),
+            ),
         ],
       ),
     );
@@ -529,6 +927,13 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final updated = _tracking.updatedAt;
+    final finished = _tracking.isFinished;
+    final arrival = finished ? null : order.arrival;
+    // Running late: the server says so, or the window has moved (plan T3).
+    final late = arrival != null && (arrival.isLate || _tracking.windowExtensions > 0);
+    final failingSince = _tracking.failingSince;
+    final offerRefresh =
+        failingSince != null && TrackingController.now().difference(failingSince) >= LiveTrackingScreen.refreshAfter;
 
     return Container(
       padding: const EdgeInsets.all(TastySpacing.gutterCard),
@@ -547,12 +952,63 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             key: const Key('tracking-status'),
             style: text.titleLarge,
           ),
-          if (_tracking.arrivingAt != null) ...[
+          if (arrival != null) ...[
+            const SizedBox(height: TastySpacing.stackSm),
+            // The server's window, and whether it still holds (plan T3).
+            Text(
+              late
+                  ? tr('Running a little late. New time {from} – {to}', {
+                      'from': _time(arrival.from.toLocal()),
+                      'to': _time(arrival.to.toLocal()),
+                    })
+                  : tr('Arriving between {from} and {to}', {
+                      'from': _time(arrival.from.toLocal()),
+                      'to': _time(arrival.to.toLocal()),
+                    }),
+              key: const Key('tracking-window'),
+              style: text.titleSmall,
+            ),
+            if (arrival.isOnTime && !late) ...[
+              const SizedBox(height: 4),
+              _chip(context, const Key('tracking-on-time'), tr('On time'), scheme.primaryContainer, scheme.onPrimaryContainer),
+            ] else if (late) ...[
+              const SizedBox(height: 4),
+              _chip(context, const Key('tracking-late'), tr('Running late'), scheme.errorContainer, scheme.onErrorContainer),
+            ],
+          ] else if (!finished && _tracking.arrivingAt != null) ...[
             const SizedBox(height: TastySpacing.stackSm),
             Text(
               // Only when the backend gave one. No local arithmetic.
               tr('Arriving around {arrivingAt}', {'arrivingAt': _time(_tracking.arrivingAt!)}),
               style: text.bodyMedium,
+            ),
+          ],
+          // Moved twice, or late by the server's reckoning: help is offered,
+          // not waited for (plan T3).
+          if (!finished && arrival != null && (arrival.isLate || _tracking.windowExtensions >= 2)) ...[
+            const SizedBox(height: TastySpacing.stackSm),
+            Container(
+              key: const Key('tracking-late-help'),
+              padding: const EdgeInsets.all(TastySpacing.stackMd),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: TastyRadii.lgRadius,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('Sorry for the wait. We can look into it for you.'),
+                    style: text.bodyMedium,
+                  ),
+                  TextButton(
+                    key: const Key('tracking-late-help-open'),
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    onPressed: () => _help(order),
+                    child: Text(tr('Get help')),
+                  ),
+                ],
+              ),
             ),
           ],
           const SizedBox(height: TastySpacing.stackSm),
@@ -581,14 +1037,39 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               ),
             ],
           ),
+          // Two minutes without news: a way to ask now (plan T7). The last
+          // state stays on screen meanwhile.
+          if (offerRefresh)
+            TextButton.icon(
+              key: const Key('tracking-refresh'),
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              icon: const Icon(Icons.refresh, size: 18),
+              label: Text(tr('Refresh')),
+              onPressed: _tracking.isLoading ? null : _tracking.refresh,
+            ),
         ],
       ),
     );
   }
 
-  Widget _driver(BuildContext context) {
+  Widget _chip(BuildContext context, Key key, String label, Color background, Color foreground) {
+    return Container(
+      key: key,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(999)),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: foreground, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+
+  /// The driver, how to reach them, and - once they have the order - the
+  /// code to read out at the door (plan T6).
+  Widget _driver(BuildContext context, CustomerOrder order) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    final showCode = !order.isPickup && _tracking.handoverCodeIsValid;
 
     return Container(
       key: const Key('tracking-driver'),
@@ -598,52 +1079,54 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         borderRadius: TastyRadii.xxlRadius,
         border: Border.all(color: scheme.outlineVariant),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CircleAvatar(
-            backgroundColor: scheme.primaryContainer,
-            child: Text(
-              (_tracking.driverFirstName ?? '?').characters.first,
-              style: TextStyle(color: scheme.onPrimaryContainer),
-            ),
+          Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: scheme.primaryContainer,
+                child: Text(
+                  (_tracking.driverFirstName ?? '?').characters.first,
+                  style: TextStyle(color: scheme.onPrimaryContainer),
+                ),
+              ),
+              const SizedBox(width: TastySpacing.stackMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // A first name, which is what you need to greet somebody
+                    // at a gate. Not a surname, a photo or a plate.
+                    Text(_tracking.driverFirstName!, style: text.titleMedium),
+                    if (_tracking.driverVehicleType != null)
+                      Text(
+                        _tracking.driverVehicleType!,
+                        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                  ],
+                ),
+              ),
+              // A call inside the app, over the internet: no number either
+              // way (docs/ops/in-app-calls.md).
+              CallDriverButton(orderId: order.id),
+              // A masked number when a provider supplies one; never the
+              // driver's own. With none, no phone icon at all (customer app
+              // audit P0 item 8): "unavailable in this build" was developer
+              // wording.
+              if (_tracking.driverContact != null)
+                IconButton(
+                  key: const Key('tracking-call-driver'),
+                  icon: const Icon(Icons.call_outlined),
+                  onPressed: () => _dial(_tracking.driverContact!),
+                  tooltip: tr('Call your driver'),
+                ),
+            ],
           ),
-          const SizedBox(width: TastySpacing.stackMd),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // A first name, which is what you need to greet somebody at a
-                // gate. Not a surname, a photo or a plate.
-                Text(_tracking.driverFirstName!, style: text.titleMedium),
-                if (_tracking.driverVehicleType != null)
-                  Text(
-                    _tracking.driverVehicleType!,
-                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                  ),
-              ],
-            ),
-          ),
-          // A call inside the app, over the internet: no number either way
-          // (docs/ops/in-app-calls.md).
-          if (_tracking.order != null) CallDriverButton(orderId: _tracking.order!.id),
-          // A masked number when a provider supplies one; never the driver's
-          // own. With none, no phone icon at all (customer app audit P0
-          // item 8): "unavailable in this build" was developer wording.
-          if (_tracking.driverContact != null)
-            IconButton(
-              key: const Key('tracking-call-driver'),
-              icon: const Icon(Icons.call_outlined),
-              onPressed: () async {
-                final number = _tracking.driverContact!.replaceAll(RegExp(r'[^0-9+]'), '');
-                if (number.isEmpty) return;
-                try {
-                  await launchUrl(Uri(scheme: 'tel', path: number));
-                } catch (_) {
-                  // No phone app: nothing to open.
-                }
-              },
-              tooltip: tr('Call your driver'),
-            ),
+          if (showCode) ...[
+            const Divider(height: TastySpacing.gutterCard * 2),
+            _handoverContent(context),
+          ],
         ],
       ),
     );
@@ -724,132 +1207,162 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     if (mounted) setState(() => _cancelling = false);
   }
 
+  /// The handover code on its own card: a delivery collected before the
+  /// driver's name arrived.
   Widget _handoverCard(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(TastySpacing.gutterCard),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.xxlRadius,
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: _handoverContent(context),
+    );
+  }
+
+  /// "Your code: 4821", shown once the driver has collected the order (T6).
+  Widget _handoverContent(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final code = _handover;
     final available = (_handoverState?.available ?? false) && _tracking.handoverCodeIsValid;
 
-    return Container(
+    return Column(
       key: const Key('tracking-handover'),
-      padding: const EdgeInsets.all(TastySpacing.gutterCard),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xxlRadius,
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(tr('Your handover code'), style: text.titleMedium),
-          const SizedBox(height: TastySpacing.stackSm),
-          if (code != null)
-            SelectableText(
-              code.code,
-              key: const Key('tracking-handover-code'),
-              style: text.displaySmall?.copyWith(letterSpacing: 8),
-            )
-          else if (!available)
-            Text(
-              // An honest waiting state. No number before there is a delivery
-              // to hand anything over for.
-              _handoverState?.reason ??
-                  tr('Your code appears once a driver has collected your order.'),
-              key: const Key('tracking-handover-waiting'),
-              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            )
-          else
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                key: const Key('tracking-handover-issue'),
-                onPressed: _issuing ? null : _issueHandover,
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                child: Text(_issuing ? tr('Getting your code…') : tr('Show my code')),
-              ),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(tr('Your handover code'), style: text.titleMedium),
+        const SizedBox(height: TastySpacing.stackSm),
+        if (code != null)
+          SelectableText(
+            code.code,
+            key: const Key('tracking-handover-code'),
+            style: text.displaySmall?.copyWith(letterSpacing: 8),
+          )
+        else if (!available)
+          Text(
+            // An honest waiting state. No number before there is a delivery
+            // to hand anything over for.
+            _handoverState?.reason ??
+                tr('Your code appears once a driver has collected your order.'),
+            key: const Key('tracking-handover-waiting'),
+            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          )
+        else
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              key: const Key('tracking-handover-issue'),
+              onPressed: _issuing ? null : _issueHandover,
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              child: Text(_issuing ? tr('Getting your code…') : tr('Show my code')),
             ),
-          if (code != null) ...[
-            if (code.expiresAt != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                tr('Valid until {time}', {
-                  'time': MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(code.expiresAt!)),
-                }),
-                key: const Key('tracking-handover-expiry'),
-                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ],
-            const SizedBox(height: TastySpacing.stackSm),
+          ),
+        if (code != null) ...[
+          if (code.expiresAt != null) ...[
+            const SizedBox(height: 4),
             Text(
-              tr('Read this out to your driver. Asking again gives you a new code and stops this one working.'),
+              tr('Valid until {time}', {
+                'time': MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(code.expiresAt!)),
+              }),
+              key: const Key('tracking-handover-expiry'),
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            TextButton(
-              key: const Key('tracking-handover-rotate'),
-              onPressed: _issuing
-                  ? null
-                  : () {
-                      HapticFeedback.selectionClick();
-                      _issueHandover();
-                    },
-              child: Text(tr('Get a new code')),
             ),
           ],
+          const SizedBox(height: TastySpacing.stackSm),
+          Text(
+            tr('Read this out to your driver. Asking again gives you a new code and stops this one working.'),
+            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          TextButton(
+            key: const Key('tracking-handover-rotate'),
+            onPressed: _issuing
+                ? null
+                : () {
+                    HapticFeedback.selectionClick();
+                    _issueHandover();
+                  },
+            child: Text(tr('Get a new code')),
+          ),
         ],
-      ),
+      ],
     );
   }
 
+  /// What was ordered, folded away: the order's progress comes first.
   Widget _receipt(BuildContext context, CustomerOrder order) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final totals = order.totals;
 
-    return Container(
-      padding: const EdgeInsets.all(TastySpacing.gutterCard),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
+    // A Material, not a coloured box: the tile's ink shows on it.
+    return Material(
+      color: scheme.surfaceContainerLowest,
+      shape: RoundedRectangleBorder(
         borderRadius: TastyRadii.xxlRadius,
-        border: Border.all(color: scheme.outlineVariant),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(order.restaurant ?? tr('Your order'), style: text.titleMedium),
-          const SizedBox(height: TastySpacing.stackSm),
-          for (final line in order.items)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                children: [
-                  Expanded(child: Text('${line.quantity}× ${line.name}', style: text.bodyMedium)),
-                  Text(_money(line.lineTotalCentimes), style: text.bodyMedium),
-                ],
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        // No divider lines above and below the open tile.
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          key: const Key('tracking-order-details'),
+          tilePadding: const EdgeInsets.symmetric(horizontal: TastySpacing.gutterCard),
+          childrenPadding: const EdgeInsets.fromLTRB(
+            TastySpacing.gutterCard,
+            0,
+            TastySpacing.gutterCard,
+            TastySpacing.gutterCard,
+          ),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          title: Text(order.restaurant ?? tr('Your order'), style: text.titleMedium),
+          subtitle: Text(
+            [
+              tr('Order details'),
+              _money(order.amountDue),
+            ].join(' · '),
+            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          children: [
+            for (final line in order.items)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Expanded(child: Text('${line.quantity}× ${line.name}', style: text.bodyMedium)),
+                    Text(_money(line.lineTotalCentimes), style: text.bodyMedium),
+                  ],
+                ),
               ),
-            ),
-          if (totals != null) ...[
-            const Divider(height: TastySpacing.stackMd * 1.5),
-            _row(context, tr('Subtotal'), _money(totals.subtotalCentimes)),
-            _row(context, tr('Delivery'), _money(totals.deliveryFeeCentimes)),
-            if (totals.discountCentimes > 0)
-              _row(context, tr('Points discount'), '−${_money(totals.discountCentimes)}'),
-            // The tip chosen at checkout, and the amount to hand over or
-            // pay with it - the same as checkout said (QA TL-058).
-            if (order.amountDue > order.totalCentimes)
-              _row(context, tr('Tip for your driver'), _money(order.amountDue - order.totalCentimes)),
-            const SizedBox(height: TastySpacing.stackSm),
-            _row(context, tr('Total'), _money(order.amountDue), emphasis: true),
-            if (totals.deliveryFeeIsPlaceholder) ...[
+            if (totals != null) ...[
+              const Divider(height: TastySpacing.stackMd * 1.5),
+              _row(context, tr('Subtotal'), _money(totals.subtotalCentimes)),
+              _row(context, tr('Delivery'), _money(totals.deliveryFeeCentimes)),
+              if (totals.discountCentimes > 0)
+                _row(context, tr('Points discount'), '−${_money(totals.discountCentimes)}'),
+              // The tip chosen at checkout, and the amount to hand over or
+              // pay with it - the same as checkout said (QA TL-058).
+              if (order.amountDue > order.totalCentimes)
+                _row(context, tr('Tip for your driver'), _money(order.amountDue - order.totalCentimes)),
               const SizedBox(height: TastySpacing.stackSm),
-              Text(
-                // Said where somebody reads the number, not only in the docs.
-                tr('The delivery fee depends on how far you are from the restaurant.'),
-                key: const Key('tracking-fee-basis'),
-                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
+              _row(context, tr('Total'), _money(order.amountDue), emphasis: true),
+              if (totals.deliveryFeeIsPlaceholder) ...[
+                const SizedBox(height: TastySpacing.stackSm),
+                Text(
+                  // Said where somebody reads the number, not only in the
+                  // docs.
+                  tr('The delivery fee depends on how far you are from the restaurant.'),
+                  key: const Key('tracking-fee-basis'),
+                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
             ],
           ],
-        ],
+        ),
       ),
     );
   }

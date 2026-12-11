@@ -1,4 +1,5 @@
 {
+    ":restaurant has your order.": ":restaurant azwi commande na yo.",
     "Accepted": "Endimami",
     "Another driver took this order.": "Livreur mosusu azwi commande oyo.",
     "Ask for a new code.": "Senga code ya sika.",
@@ -13,7 +14,12 @@
     "New": "Ya sika",
     "Offline": "Ozali na ligne te",
     "On the way": "Ezali na nzela",
+    "Order :reference is booked. :restaurant gets it in time for the time you chose.": "Commande :reference ebongisami. :restaurant akozwa yango liboso ya ntango oponi.",
+    "Order :reference is nearly there. Have your code ready.": "Commande :reference ekomi pene. Bongisa code na yo.",
+    "Order :reference is waiting for your payment. :restaurant gets it once it is paid.": "Commande :reference ezali kozela lifuti na yo. :restaurant akozwa yango soki ofuti.",
     "Order collected": "Commande ezwami",
+    "Order placed": "Commande etindami",
+    "Order scheduled": "Commande ebongisami",
     "Please sign in to continue.": "Kota na compte na yo mpo na kokoba.",
     "Please wait a moment before asking for another code.": "Zela mwa moke liboso ya kosenga code mosusu.",
     "Preparing": "Ezali kolambama",
@@ -29,10 +35,12 @@
     "This restaurant is closed right now.": "Restaurant oyo efungwami te sikoyo.",
     "Too many attempts. Please wait and try again.": "Omeki mbala ebele. Zela mpe meka lisusu.",
     "Waiting for an order": "Ozali kozela commande",
+    "Waiting for payment": "Ezali kozela lifuti",
     "We cannot see your location. Check your GPS and try again.": "Tozali komona esika ozali te. Tala GPS na yo mpe meka lisusu.",
     "You already have an order on the way.": "Ozali na commande moko na nzela.",
     "Your TastyLife sign-in code is %s. It expires in %d minutes.": "Code na yo ya kokota na TastyLife ezali %s. Ekosila na minute %d.",
     "Your TastyLife verification code is %s. It expires in %d minutes.": "Code na yo ya kondimisa na TastyLife ezali %s. Ekosila na minute %d.",
     "Your cart is empty.": "Panier na yo ezali pamba.",
-    "Your code appears once a driver has collected your order.": "Code na yo ekobima soki livreur azwi commande na yo."
+    "Your code appears once a driver has collected your order.": "Code na yo ekobima soki livreur azwi commande na yo.",
+    "Your driver is close": "Livreur na yo akomi pene"
 }

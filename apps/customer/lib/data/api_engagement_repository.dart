@@ -1,5 +1,6 @@
 import '../api/api_client.dart';
 import '../api/result.dart';
+import '../domain/models/after_order_models.dart';
 import '../domain/models/engagement_models.dart';
 
 /// Rating an order, help articles and asking for help, and referrals
@@ -61,7 +62,44 @@ abstract class EngagementRepository {
   });
 }
 
-class ApiEngagementRepository implements EngagementRepository {
+/// After ordering (plan package 3): reporting a problem with an order,
+/// following those reports, help on an order with the time support answers
+/// by, and the tier thresholds for the Rewards bar.
+///
+/// An interface of its own beside [EngagementRepository], for the same reason
+/// that one exists: the fakes the tests run on did not have to change. The
+/// screens reach it through [afterOrderRepository], and fall back to what
+/// they showed before when there is none.
+abstract class AfterOrderRepository {
+  /// Report a problem with a delivered or cancelled order (plan S2).
+  Future<Result<OrderDispute>> openDispute(
+    String orderId, {
+    required String reasonCode,
+    String? description,
+    required String idempotencyKey,
+  });
+
+  /// The problems the customer reported, newest first (plan S3).
+  Future<Result<List<OrderDispute>>> disputes();
+
+  /// "Get help" on an order: a case with its reference and the time support
+  /// answers by (plan S1).
+  Future<Result<OrderHelpCase>> helpOnOrder(
+    String orderId, {
+    required String topic,
+    String? message,
+    required String idempotencyKey,
+  });
+
+  /// The referral card with the tier thresholds for the progress bar (A1).
+  Future<Result<ReferralWithTiers>> referralWithTiers();
+}
+
+/// The after-ordering calls, when the app's engagement repository has them.
+AfterOrderRepository? afterOrderRepository(EngagementRepository? engagement) =>
+    engagement is AfterOrderRepository ? engagement as AfterOrderRepository : null;
+
+class ApiEngagementRepository implements EngagementRepository, AfterOrderRepository {
   ApiEngagementRepository({required ApiClient client}) : _client = client;
 
   final ApiClient _client;
@@ -233,6 +271,74 @@ class ApiEngagementRepository implements EngagementRepository {
     return result.fold(
       (json) => Success(DietaryPreferences.fromJson(_data(json))),
       (failure) => Failure<DietaryPreferences>(failure),
+    );
+  }
+
+  // --- After ordering (plan package 3) --------------------------------------
+
+  @override
+  Future<Result<OrderDispute>> openDispute(
+    String orderId, {
+    required String reasonCode,
+    String? description,
+    required String idempotencyKey,
+  }) async {
+    final result = await _client.post(
+      '/customer/orders/$orderId/disputes',
+      body: {
+        'reason_code': reasonCode,
+        if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
+      },
+      idempotencyKey: idempotencyKey,
+    );
+    return result.fold(
+      (json) => Success(OrderDispute.fromJson(_data(json))),
+      (failure) => Failure<OrderDispute>(failure),
+    );
+  }
+
+  @override
+  Future<Result<List<OrderDispute>>> disputes() async {
+    final result = await _client.get('/customer/disputes');
+    return result.fold(
+      (json) => Success(((json['data'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => OrderDispute.fromJson(e.cast<String, dynamic>()))
+          .toList(growable: false)),
+      (failure) => Failure<List<OrderDispute>>(failure),
+    );
+  }
+
+  @override
+  Future<Result<OrderHelpCase>> helpOnOrder(
+    String orderId, {
+    required String topic,
+    String? message,
+    required String idempotencyKey,
+  }) async {
+    final result = await _client.post(
+      '/customer/orders/$orderId/help',
+      body: {
+        'topic': topic,
+        if (message != null && message.trim().isNotEmpty) 'message': message.trim(),
+      },
+      idempotencyKey: idempotencyKey,
+    );
+    return result.fold(
+      (json) => Success(OrderHelpCase.fromJson(_data(json))),
+      (failure) => Failure<OrderHelpCase>(failure),
+    );
+  }
+
+  @override
+  Future<Result<ReferralWithTiers>> referralWithTiers() async {
+    final result = await _client.get('/customer/referral');
+    return result.fold(
+      (json) {
+        final data = _data(json);
+        return Success(ReferralWithTiers(status: ReferralStatus.fromJson(data), tiers: TierProgress.fromJson(data)));
+      },
+      (failure) => Failure<ReferralWithTiers>(failure),
     );
   }
 }

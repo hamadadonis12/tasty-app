@@ -5,16 +5,21 @@ declare(strict_types=1);
 namespace App\Application\Pricing;
 
 use App\Application\Restaurants\StorefrontFees;
+use App\Domain\Providers\H3Index;
 use App\Models\Branch;
+use App\Models\DeliveryFeeRule;
 use Throwable;
 
 /**
- * Answers the Catalogue's StorefrontFees port (QA TL-029) from the same
- * fee rules checkout uses.
+ * Answers the Catalogue's StorefrontFees port (QA TL-029, plan F3) from the
+ * same fee rules checkout uses.
  */
 final class StorefrontFeeQuote implements StorefrontFees
 {
-    public function __construct(private readonly DeliveryPricing $pricing) {}
+    public function __construct(
+        private readonly DeliveryPricing $pricing,
+        private readonly H3Index $h3,
+    ) {}
 
     public function for(Branch $branch): array
     {
@@ -30,5 +35,35 @@ final class StorefrontFeeQuote implements StorefrontFees
         } catch (Throwable) {
             return ['delivery_fee_from_centimes' => null, 'minimum_order_centimes' => null];
         }
+    }
+
+    public function toCell(iterable $branches, string $dropoffCell): array
+    {
+        // Every active rule once, not two queries per restaurant row.
+        $rules = DeliveryFeeRule::query()->where('active', true)->get();
+        $quoted = [];
+
+        foreach ($branches as $branch) {
+            try {
+                // The distance the cart quote prices by (CartValidator::ringsTo),
+                // and a subtotal no small-order fee applies to.
+                $rings = $this->h3->gridDistance((string) $branch->h3_cell, $dropoffCell);
+                $fees = $this->pricing->fees($branch, $rings, PHP_INT_MAX, (string) ($branch->getAttribute('currency') ?? 'CDF'), $rules);
+
+                $quoted[(int) $branch->getKey()] = [
+                    'delivery_fee_centimes' => $fees['delivery_fee_centimes'],
+                    'free_delivery_over_centimes' => null,
+                    'small_order_threshold_centimes' => $fees['small_order_threshold_centimes'],
+                ];
+            } catch (Throwable) {
+                $quoted[(int) $branch->getKey()] = [
+                    'delivery_fee_centimes' => null,
+                    'free_delivery_over_centimes' => null,
+                    'small_order_threshold_centimes' => null,
+                ];
+            }
+        }
+
+        return $quoted;
     }
 }

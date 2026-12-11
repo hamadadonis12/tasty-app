@@ -39,7 +39,9 @@ String supportStatusLabel(String status) => switch (status) {
 /// hour after it was placed when no time was given). Never one minute after
 /// ordering, and never for a finished order.
 bool lateIsOffered(CustomerOrder? order, {DateTime? promisedBy, DateTime? now}) {
-  if (order == null || !order.isActive) return false;
+  // A cancelled or delivered order is never "late" (QA TL-041), whatever a
+  // list read a moment ago said about it being on its way.
+  if (order == null || !order.isActive || order.status == 'cancelled' || order.status == 'delivered') return false;
   final at = now ?? DateTime.now();
   if (promisedBy != null) return at.isAfter(promisedBy);
   final placed = order.placedAt;

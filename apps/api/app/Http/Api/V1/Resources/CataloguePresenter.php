@@ -54,6 +54,27 @@ final class CataloguePresenter
     }
 
     /**
+     * A restaurant's logo or cover picture as a link the apps may load
+     * (plan §6): only over https, null otherwise.
+     *
+     * The column holds either a full link or a path on the picture disk
+     * the dish photos use. A plain-http link is never sent: the apps would
+     * refuse it, or load it in the clear.
+     */
+    public static function pictureUrl(mixed $path): ?string
+    {
+        $path = trim((string) $path);
+
+        if ($path === '') {
+            return null;
+        }
+
+        $url = preg_match('#^[a-z][a-z0-9+.-]*://#i', $path) === 1 ? $path : MenuImages::url($path);
+
+        return $url !== null && str_starts_with(strtolower($url), 'https://') ? $url : null;
+    }
+
+    /**
      * Allergens, dietary marks, gallery and serving times for a dish.
      *
      * @return array<string, mixed>

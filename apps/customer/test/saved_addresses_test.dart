@@ -51,6 +51,18 @@ void main() {
     expect(session.deliveryPoint!.line, '3 Avenue Kasa-Vubu');
   });
 
+  test('a new default address takes the flag off the old one', () async {
+    final session = await signedInSession(backend);
+    expect(session.addresses.single.isDefault, isTrue);
+
+    await session.addAddress(
+      const AddressDraft(address: '3 Avenue Kasa-Vubu', lat: -4.317, lng: 15.301, label: 'Work'),
+    );
+
+    expect(session.addresses, hasLength(2));
+    expect(session.addresses.where((a) => a.isDefault).map((a) => a.address), ['3 Avenue Kasa-Vubu']);
+  });
+
   test('choosing a different address changes where the order goes', () async {
     final session = await signedInSession(backend);
     await session.addAddress(
