@@ -646,5 +646,8 @@
     "There are no driver terms to accept yet.": "Il n'y a pas encore de conditions à accepter.",
     "The terms were updated while you were reading them. Read the new version and accept it.": "Les conditions ont été mises à jour pendant votre lecture. Lisez la nouvelle version et acceptez-la.",
     "This version name is already used.": "Ce nom de version est déjà utilisé.",
-    "This version is already published.": "Cette version est déjà publiée."
+    "This version is already published.": "Cette version est déjà publiée.",
+    "Support replied": "L’assistance a répondu",
+    "Support answered your request :reference.": "L’assistance a répondu à votre demande :reference.",
+    "This request is closed. Send a new one if you still need help.": "Cette demande est close. Envoyez-en une nouvelle si vous avez encore besoin d’aide."
 }

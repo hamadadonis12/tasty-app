@@ -41,6 +41,13 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('order')->middleware('throttle:account-actions')->name('orders.rating.store');
         Route::post('orders/{order}/help', [CustomerEngagementController::class, 'help'])
             ->whereUuid('order')->middleware(['throttle:account-actions', 'idempotency'])->name('orders.help');
+        // Contact us, and the customer's requests with support's replies (TL-011).
+        Route::get('support/cases', [CustomerEngagementController::class, 'supportCases'])->name('support.cases.index');
+        Route::post('support/cases', [CustomerEngagementController::class, 'openSupportCase'])
+            ->middleware(['throttle:account-actions', 'idempotency'])->name('support.cases.store');
+        Route::get('support/cases/{case}', [CustomerEngagementController::class, 'supportCase'])->whereUuid('case')->name('support.cases.show');
+        Route::post('support/cases/{case}/messages', [CustomerEngagementController::class, 'addSupportMessage'])
+            ->whereUuid('case')->middleware(['throttle:account-actions', 'idempotency'])->name('support.cases.messages.store');
         Route::get('dispute-reasons', [CustomerEngagementController::class, 'disputeReasons'])->name('dispute-reasons');
         Route::post('orders/{order}/disputes', [CustomerEngagementController::class, 'openDispute'])
             ->whereUuid('order')->middleware(['throttle:account-actions', 'idempotency'])->name('orders.disputes.store');

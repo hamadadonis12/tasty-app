@@ -739,6 +739,8 @@
   "ops.add": "Add",
   "ops.addDistrict": "Add district",
   "ops.addNote": "Add note",
+  "ops.replyToCustomer": "Reply to the customer",
+  "ops.replyHint": "Seen by the customer in the app and sent to their phone. Notes stay with staff.",
   "ops.adjustment.correction": "Correction",
   "ops.adjustment.bonus": "Bonus",
   "ops.adjustment.penalty": "Penalty",

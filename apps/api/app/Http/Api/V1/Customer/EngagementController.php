@@ -143,6 +143,48 @@ final class EngagementController extends Controller
         return ApiResponse::data(['applied' => true], status: 201);
     }
 
+    // --- Support requests (TL-011) -------------------------------------------
+
+    /** The customer's own requests to support, newest first. */
+    public function supportCases(Request $request, SupportCases $cases): JsonResponse
+    {
+        $this->customer($request);
+
+        return ApiResponse::paginated($cases->forRequester($request->user()));
+    }
+
+    /** One request and its conversation with support. */
+    public function supportCase(Request $request, string $case, SupportCases $cases): JsonResponse
+    {
+        $this->customer($request);
+
+        return ApiResponse::data($cases->requesterCase($request->user(), $case));
+    }
+
+    /** "Contact us": a message to support, about one of their orders or not. */
+    public function openSupportCase(Request $request, SupportCases $cases): JsonResponse
+    {
+        $validated = $request->validate([
+            'topic' => ['required', Rule::in(SupportCases::CUSTOMER_TOPICS)],
+            'message' => ['required', 'string', 'min:3', 'max:1000'],
+            'order_id' => ['nullable', 'uuid'],
+        ]);
+
+        $order = isset($validated['order_id']) ? $this->ownOrder($request, (string) $validated['order_id']) : null;
+        $case = $cases->openForCustomer($request->user(), (string) $validated['topic'], (string) $validated['message'], $order);
+
+        return ApiResponse::data($cases->requesterCase($request->user(), (string) $case->getAttribute('public_id')), status: 201);
+    }
+
+    /** The customer writes again on their own open request. */
+    public function addSupportMessage(Request $request, string $case, SupportCases $cases): JsonResponse
+    {
+        $validated = $request->validate(['message' => ['required', 'string', 'min:1', 'max:1000']]);
+        $this->customer($request);
+
+        return ApiResponse::data($cases->addRequesterMessage($request->user(), $case, (string) $validated['message']));
+    }
+
     // --- Helpers --------------------------------------------------------------
 
     private function withinWindow(mixed $deliveredAt): bool
