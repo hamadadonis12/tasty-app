@@ -185,7 +185,14 @@ class ImmersiveHomeScreen extends StatelessWidget {
           ),
           // No Luxe upsell: the subscription it sold ("30 days free, then
           // 32 000 FC / month") has no backend.
-          const SliverToBoxAdapter(child: SizedBox(height: 32)),
+          //
+          // Room for what floats over the bottom of the list: the tab bar
+          // and the order card (HomeShell extends the body behind both and
+          // reports their height as the bottom padding), so the last
+          // restaurant can always be scrolled clear of them.
+          SliverToBoxAdapter(
+            child: SizedBox(height: 32 + MediaQuery.paddingOf(context).bottom),
+          ),
         ],
         ),
       ),
