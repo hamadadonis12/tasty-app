@@ -661,6 +661,22 @@ class FakeAuthRepository implements AuthRepository {
       isDefault: makeDefault,
     );
 
+    // As the API does: a new default takes the flag off the old one.
+    if (makeDefault) {
+      for (var i = 0; i < backend.addresses.length; i++) {
+        final a = backend.addresses[i];
+        if (!a.isDefault) continue;
+        backend.addresses[i] = CustomerAddress(
+          id: a.id,
+          label: a.label,
+          address: a.address,
+          lat: a.lat,
+          lng: a.lng,
+          instructions: a.instructions,
+        );
+      }
+    }
+
     backend.addresses.add(address);
     return Success(address);
   }

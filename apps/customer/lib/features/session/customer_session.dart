@@ -747,6 +747,10 @@ class CustomerSession extends ChangeNotifier {
       _point = DeliveryPoint.fromAddress(address);
       notifyListeners();
       unawaited(refreshDiscovery());
+      // A new default takes the flag off the old one on the server; read the
+      // list back, as makeDefaultAddress does, so two are never shown as
+      // the default.
+      if (address.isDefault) await refreshAddresses();
     }
 
     return result;
