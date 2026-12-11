@@ -1704,4 +1704,8 @@ const frenchStrings = <String, String>{
       '1 plat convient à votre régime',
   '{count} dishes fit your diet':
       '{count} plats conviennent à votre régime',
+  'Search the menu':
+      'Chercher dans le menu',
+  'No dish called "{query}" here':
+      'Aucun plat « {query} » ici',
 };

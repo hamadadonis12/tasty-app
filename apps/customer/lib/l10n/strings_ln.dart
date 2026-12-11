@@ -78,4 +78,6 @@ const lingalaStrings = <String, String>{
   'Rated {rating}. Show ratings': 'Note {rating}. Lakisa ba note',
   '1 dish fits your diet': 'Bilei 1 ekokani na régime na yo',
   '{count} dishes fit your diet': 'Bilei {count} ekokani na régime na yo',
+  'Search the menu': 'Luka na menu',
+  'No dish called "{query}" here': 'Bilei « {query} » ezali awa te',
 };

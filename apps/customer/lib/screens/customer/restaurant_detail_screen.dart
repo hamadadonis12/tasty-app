@@ -21,6 +21,7 @@ import '../../domain/models/catalogue_models.dart';
 import '../../domain/models/checkout_models.dart';
 import '../../features/catalogue/branch_state_label.dart';
 import '../../features/catalogue/catalogue_assembler.dart';
+import '../../features/catalogue/search_text.dart';
 import '../../features/session/customer_services.dart';
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
@@ -234,6 +235,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     _tabs.dispose();
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -294,22 +296,54 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     });
   }
 
+  // --- Search inside the menu (plan R3) --------------------------------------
+
+  /// The search field is open over the menu.
+  bool _searching = false;
+  String _menuQuery = '';
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  void _openSearch() {
+    HapticFeedback.selectionClick();
+    if (_tab != 0) _selectTab(0);
+    setState(() => _searching = true);
+    // The field pinned under the tabs, the photo folded away.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final pin = _pinOffset();
+      if (!mounted || !_scroll.hasClients || pin == null || _scroll.offset >= pin) return;
+      _scroll.jumpTo(pin.clamp(0.0, _scroll.position.maxScrollExtent).toDouble());
+    });
+  }
+
+  void _closeSearch() {
+    HapticFeedback.selectionClick();
+    _searchCtrl.clear();
+    setState(() {
+      _searching = false;
+      _menuQuery = '';
+    });
+  }
+
   /// Group the menu by category, once per menu.
   void _groupMenu(Restaurant shown) {
-    final signature = _menuSignature(shown);
+    final query = _menuQuery.trim();
+    final signature = Object.hash(_menuSignature(shown), query);
     if (_groupedFor == signature) return;
     _groupedFor = signature;
     final order = <String>[];
     final byCategory = <String, List<MenuItem>>{};
     // What this branch sells most, first (plan R4): at most six, in the
-    // order the API ranks them. Nothing when it sends none.
-    final popular = popularDishes(shown);
+    // order the API ranks them. Nothing when it sends none, or while the
+    // customer searches.
+    final popular = query.isEmpty ? popularDishes(shown) : const <MenuItem>[];
     final popularName = tr('Popular');
     if (popular.isNotEmpty) {
       order.add(popularName);
       byCategory[popularName] = popular;
     }
     for (final item in shown.menu) {
+      // Name and description, accents forgiven (plan R3).
+      if (query.isNotEmpty && !SearchText.matches('${item.name} ${item.description}', query)) continue;
       var cat = item.category.isEmpty ? tr('Menu') : item.category;
       // A kitchen's own "Popular" category stays apart from ours.
       if (popular.isNotEmpty && cat == popularName) cat = '$cat ';
@@ -397,8 +431,11 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   }
 
   /// The height pinned above the menu: app bar, tab bar, category chips.
-  double get _menuPinned =>
-      _collapsedAppBar + _tabBarHeight + (_order.length > 1 ? _categoryBarHeight : 0);
+  double get _menuPinned => _collapsedAppBar + _tabBarHeight + _menuBarHeight;
+
+  /// The bar pinned under the tabs on the Menu tab: the search field while
+  /// searching, else the category chips when there are several.
+  double get _menuBarHeight => _searching || _order.length > 1 ? _categoryBarHeight : 0;
 
   /// The highlighted chip follows the section on screen.
   void _onScroll() {
@@ -571,6 +608,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                   Navigator.of(context).maybePop();
                 }, label: tr('Back')),
                 actions: [
+                  // Search inside the menu (plan R3).
+                  if (shown.menu.isNotEmpty)
+                    KeyedSubtree(
+                      key: const Key('menu-search'),
+                      child: _circleButton(Icons.search, _openSearch, label: tr('Search the menu')),
+                    ),
                   // Saves the restaurant (audit G-103); the heart used to do
                   // nothing on this page.
                   ListenableBuilder(
@@ -845,8 +888,41 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
       ];
     }
 
+    final query = _menuQuery.trim();
     return [
-      if (_order.length > 1)
+      if (_searching)
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _TabBarDelegate(
+            height: _categoryBarHeight,
+            child: Container(
+              color: scheme.surface,
+              padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage, vertical: 4),
+              child: TextField(
+                key: const Key('menu-search-field'),
+                controller: _searchCtrl,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                onChanged: (value) => setState(() => _menuQuery = value),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: tr('Search the menu'),
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: IconButton(
+                    key: const Key('menu-search-close'),
+                    tooltip: tr('Close'),
+                    icon: const Icon(Icons.close),
+                    onPressed: _closeSearch,
+                  ),
+                  filled: true,
+                  fillColor: scheme.surfaceContainerLow,
+                  border: OutlineInputBorder(borderRadius: TastyRadii.fullRadius, borderSide: BorderSide.none),
+                ),
+              ),
+            ),
+          ),
+        )
+      else if (_order.length > 1)
         SliverPersistentHeader(
           pinned: true,
           delegate: _TabBarDelegate(
@@ -862,7 +938,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
         ),
       SliverToBoxAdapter(
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: math.max(0.0, minHeight - (_order.length > 1 ? _categoryBarHeight : 0))),
+          constraints: BoxConstraints(minHeight: math.max(0.0, minHeight - _menuBarHeight)),
           child: Padding(
             // Clear the bag pill, which sits above the nav inset.
             padding: EdgeInsets.fromLTRB(
@@ -874,8 +950,19 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Nothing on this menu answers the search (plan R3).
+                if (query.isNotEmpty && _order.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: TastySpacing.stackLg),
+                    child: Text(
+                      tr('No dish called "{query}" here', {'query': query}),
+                      key: const Key('menu-search-empty'),
+                      textAlign: TextAlign.center,
+                      style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ),
                 // Meal deals at their bundle price (audit G-125).
-                if (shown.combos.isNotEmpty) ...[
+                if (shown.combos.isNotEmpty && query.isEmpty) ...[
                   CombosSection(
                     combos: shown.combos,
                     currency: shown.currency,

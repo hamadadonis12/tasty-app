@@ -251,6 +251,29 @@ void main() {
   });
 
   group('the restaurant page', () {
+    testWidgets('the magnifier filters the menu by name as you type, and says when nothing matches (R3)', (tester) async {
+      await pump(tester, RestaurantDetailScreen(restaurant: await burgerLab()), size: const Size(390, 844));
+
+      await tester.tap(find.byKey(const Key('menu-search')));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const Key('menu-search-field')), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('menu-search-field')), 'wing');
+      await tester.pump();
+      expect(find.text('Bone-in Wings'), findsOneWidget);
+      expect(find.text('Cheese Burger EK'), findsNothing);
+
+      await tester.enterText(find.byKey(const Key('menu-search-field')), 'pizza');
+      await tester.pump();
+      expect(find.text('No dish called "pizza" here'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('menu-search-close')));
+      await tester.pump();
+      expect(find.byKey(const Key('menu-search-field')), findsNothing);
+      expect(find.text('Cheese Burger EK'), findsOneWidget);
+    });
+
     testWidgets('the header says rating, time window and fee in one line; the rating opens its sheet (R5)', (tester) async {
       backend.ratingByBranch['branch-burger'] = (average: 4.6, count: 120);
       backend.deliveryFeeByBranch['branch-burger'] = 200000;
