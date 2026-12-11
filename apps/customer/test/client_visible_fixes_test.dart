@@ -1,6 +1,7 @@
 import 'package:customer/domain/models/checkout_models.dart';
 import 'package:customer/domain/models/order_models.dart';
 import 'package:customer/features/checkout/checkout_controller.dart';
+import 'package:customer/features/support/support_screens.dart';
 import 'package:customer/features/tracking/live_tracking_screen.dart';
 import 'package:customer/features/session/customer_services.dart';
 import 'package:customer/screens/customer/account_profile_screen.dart';
@@ -337,6 +338,16 @@ void main() {
       expect(find.text('My favorites'), findsNothing);
       expect(find.text('Promotions'), findsNothing);
       expect(find.text('Gold'), findsNothing);
+
+      // Nothing that only an account can do (TL-032), and no tier (TL-039).
+      expect(find.byKey(const Key('account-log-out')), findsNothing);
+      expect(find.byKey(const Key('account-download-data')), findsNothing);
+      expect(find.byKey(const Key('account-personal-information')), findsNothing);
+      expect(find.byKey(const Key('delete-account')), findsNothing);
+      expect(find.byKey(const Key('account-tier')), findsNothing);
+      expect(find.text('No account yet'), findsNothing);
+      // Favourites are real now, and kept for a guest too (TL-048).
+      expect(find.byKey(const Key('account-favourites')), findsOneWidget);
     });
 
     testWidgets('a customer sees their real points and order count',
@@ -349,6 +360,8 @@ void main() {
 
       expect(find.byKey(const Key('account-stats')), findsOneWidget);
       expect(find.text('320'), findsOneWidget);
+      // The loyalty API's tier, as Rewards names it (TL-039).
+      expect(find.text('Bronze member'), findsOneWidget);
       expect(find.textContaining('12 450'), findsNothing);
       // One saved address in the fake, not a fixed "3".
       expect(find.text('3'), findsNothing);
@@ -529,21 +542,23 @@ void main() {
       await pump(tester, const HelpSupportScreen());
 
       expect(find.text('Live chat'), findsNothing);
-      expect(find.textContaining('90'), findsNothing);
       expect(find.textContaining('wallet'), findsNothing);
       expect(find.textContaining('credit you'), findsNothing);
-      expect(find.textContaining('7 days'), findsNothing);
+      // The whole number and address, not "+243 …" (TL-012).
+      expect(find.text('+243 89 700 5500'), findsOneWidget);
+      expect(find.text('support@tastylife.cd'), findsOneWidget);
+      expect(find.text('+243 …'), findsNothing);
 
       await tester.ensureVisible(find.text('Get help'));
       await tester.tap(find.text('Get help'));
       await tester.pumpAndSettle();
 
-      // The real support line, with the order's reference to quote - not a
-      // "reported" message for a report that went nowhere.
-      expect(find.text('+243 89 700 5500'), findsOneWidget);
+      // A form to say what is wrong, about that order (TL-011) - not a
+      // reference in a toast that disappears.
+      expect(find.byType(ContactSupportScreen), findsOneWidget);
       final reference = CustomerServices.instance.orders.orders.first.reference;
       expect(find.textContaining(reference), findsOneWidget);
-      expect(find.textContaining('Reported'), findsNothing);
+      expect(find.byKey(const Key('support-message')), findsOneWidget);
     });
 
     testWidgets('notifications: an honest empty state, nothing seeded',

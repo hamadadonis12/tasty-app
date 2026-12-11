@@ -4616,6 +4616,24 @@
                                                                         ]
                                                                     }
                                                                 },
+                                                                "dietary_preferences": {
+                                                                    "type": "object",
+                                                                    "description": "What they told us they eat, or do not (TL-005).",
+                                                                    "properties": {
+                                                                        "dietary": {
+                                                                            "type": "array",
+                                                                            "items": {}
+                                                                        },
+                                                                        "allergens": {
+                                                                            "type": "array",
+                                                                            "items": {}
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "dietary",
+                                                                        "allergens"
+                                                                    ]
+                                                                },
                                                                 "loyalty": {
                                                                     "type": "array",
                                                                     "items": {
@@ -4642,6 +4660,7 @@
                                                                 "profile",
                                                                 "addresses",
                                                                 "orders",
+                                                                "dietary_preferences",
                                                                 "loyalty"
                                                             ]
                                                         }
@@ -11823,6 +11842,285 @@
                 "responses": {
                     "204": {
                         "description": "No content"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
+        "/customer/dietary-preferences": {
+            "get": {
+                "operationId": "customer.dietary-preferences.show",
+                "tags": [
+                    "DietaryPreference"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "dietary": {
+                                                                    "type": "array",
+                                                                    "items": {}
+                                                                },
+                                                                "allergens": {
+                                                                    "type": "array",
+                                                                    "items": {}
+                                                                },
+                                                                "options": {
+                                                                    "type": "object",
+                                                                    "description": "The choices, in the reader's language.",
+                                                                    "properties": {
+                                                                        "dietary": {
+                                                                            "type": "array",
+                                                                            "items": {}
+                                                                        },
+                                                                        "allergens": {
+                                                                            "type": "array",
+                                                                            "items": {}
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "dietary",
+                                                                        "allergens"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "dietary",
+                                                                "allergens",
+                                                                "options"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            },
+            "put": {
+                "operationId": "customer.dietary-preferences.update",
+                "tags": [
+                    "DietaryPreference"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "dietary": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "enum": [
+                                                "vegetarian",
+                                                "vegan",
+                                                "halal",
+                                                "gluten_free",
+                                                "no_pork",
+                                                "no_alcohol",
+                                                "not_spicy"
+                                            ]
+                                        },
+                                        "maxItems": 7
+                                    },
+                                    "allergens": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "enum": [
+                                                "gluten",
+                                                "crustaceans",
+                                                "eggs",
+                                                "fish",
+                                                "peanuts",
+                                                "soy",
+                                                "milk",
+                                                "tree_nuts",
+                                                "celery",
+                                                "mustard",
+                                                "sesame",
+                                                "sulphites",
+                                                "lupin",
+                                                "molluscs"
+                                            ]
+                                        },
+                                        "maxItems": 14
+                                    }
+                                },
+                                "required": [
+                                    "dietary",
+                                    "allergens"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "dietary": {
+                                                                    "type": "array",
+                                                                    "items": {}
+                                                                },
+                                                                "allergens": {
+                                                                    "type": "array",
+                                                                    "items": {}
+                                                                },
+                                                                "options": {
+                                                                    "type": "object",
+                                                                    "description": "The choices, in the reader's language.",
+                                                                    "properties": {
+                                                                        "dietary": {
+                                                                            "type": "array",
+                                                                            "items": {}
+                                                                        },
+                                                                        "allergens": {
+                                                                            "type": "array",
+                                                                            "items": {}
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "dietary",
+                                                                        "allergens"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "dietary",
+                                                                "allergens",
+                                                                "options"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
@@ -23304,6 +23602,397 @@
                                                                 "respond_by"
                                                             ]
                                                         }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                }
+            }
+        },
+        "/customer/support/cases": {
+            "get": {
+                "operationId": "customer.support.cases.index",
+                "summary": "The customer's own requests to support, newest first",
+                "tags": [
+                    "Engagement"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "array",
+                                            "items": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            },
+            "post": {
+                "operationId": "customer.support.cases.store",
+                "summary": "\"Contact us\": a message to support, about one of their orders or not",
+                "tags": [
+                    "Engagement"
+                ],
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "topic": {
+                                        "type": "string",
+                                        "enum": [
+                                            "order_late",
+                                            "order_wrong",
+                                            "payment",
+                                            "account",
+                                            "other"
+                                        ]
+                                    },
+                                    "message": {
+                                        "type": "string",
+                                        "minLength": 3,
+                                        "maxLength": 1000
+                                    },
+                                    "order_id": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "uuid"
+                                    }
+                                },
+                                "required": [
+                                    "topic",
+                                    "message"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": [
+                                                        "string",
+                                                        "array"
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
+        "/customer/support/cases/{case}": {
+            "get": {
+                "operationId": "customer.support.cases.show",
+                "summary": "One request and its conversation with support",
+                "tags": [
+                    "Engagement"
+                ],
+                "parameters": [
+                    {
+                        "name": "case",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": [
+                                                        "string",
+                                                        "array"
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                }
+            }
+        },
+        "/customer/support/cases/{case}/messages": {
+            "post": {
+                "operationId": "customer.support.cases.messages.store",
+                "summary": "The customer writes again on their own open request",
+                "tags": [
+                    "Engagement"
+                ],
+                "parameters": [
+                    {
+                        "name": "case",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "message": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1000
+                                    }
+                                },
+                                "required": [
+                                    "message"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": [
+                                                        "string",
+                                                        "array"
                                                     ]
                                                 },
                                                 "meta": {
@@ -54139,7 +54828,8 @@
                                             "assign",
                                             "acknowledge",
                                             "resolve",
-                                            "note"
+                                            "note",
+                                            "reply"
                                         ]
                                     },
                                     "team": {
@@ -54175,6 +54865,7 @@
                                             "string",
                                             "null"
                                         ],
+                                        "description": "A note stays with staff; a reply goes to the customer who asked (TL-011).",
                                         "maxLength": 2000
                                     }
                                 },

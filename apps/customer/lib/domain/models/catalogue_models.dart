@@ -343,6 +343,7 @@ class MenuItemDto {
     this.outOfStockUntil,
     this.allergens = const [],
     this.dietary = const [],
+    this.markCodes = const [],
     this.photoUrls = const [],
     this.servingTimes = const [],
     this.availableFrom,
@@ -362,6 +363,7 @@ class MenuItemDto {
       availableFrom: DateTime.tryParse(json['available_from'] as String? ?? ''),
       allergens: _labels(json['allergens']),
       dietary: _labels(json['dietary']),
+      markCodes: [..._codes(json['allergens']), ..._codes(json['dietary'])],
       photoUrls: ((json['photos'] as List?) ?? const [])
           .whereType<Map>()
           .map((e) => e['url'])
@@ -407,6 +409,10 @@ class MenuItemDto {
   final List<String> allergens;
   final List<String> dietary;
 
+  /// The same marks as codes (peanuts, halal, contains_pork...), to check a
+  /// dish against the customer's dietary preferences (TL-005).
+  final List<String> markCodes;
+
   /// Photos beyond the cover.
   final List<String> photoUrls;
 
@@ -419,6 +425,14 @@ class MenuItemDto {
 
   /// Sold out (or out of stock), as opposed to not served at this hour.
   bool get soldOut => !available && availableFrom == null;
+
+  static List<String> _codes(Object? raw) {
+    return ((raw as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => e['code'])
+        .whereType<String>()
+        .toList(growable: false);
+  }
 
   static List<String> _labels(Object? raw) {
     return ((raw as List?) ?? const [])

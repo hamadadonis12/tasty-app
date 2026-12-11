@@ -19,7 +19,8 @@ import '../../l10n/tr.dart';
 ///
 /// [categoryLabel] is the human-friendly title shown in the app bar
 /// ("Healthy", "Late Night"). [tags] is the list of cuisine / mood tags
-/// any of which is enough to match a restaurant (case-insensitive).
+/// any of which is enough to match a restaurant (case-insensitive); none
+/// lists every restaurant that delivers to the customer.
 class CategoryRestaurantsScreen extends StatelessWidget {
   const CategoryRestaurantsScreen({
     super.key,
@@ -31,7 +32,9 @@ class CategoryRestaurantsScreen extends StatelessWidget {
   final List<String> tags;
 
   List<Restaurant> _matches() {
+    // No tags: every restaurant that delivers here, for "See All" (TL-053).
     return CustomerServices.instance.catalogue.restaurants.where((r) {
+      if (tags.isEmpty) return true;
       // Codes and names, accents and hyphens forgiven (QA TL-024).
       final hay = '${r.cuisine} ${r.tags.join(' ')} ${r.name}';
       return tags.any((t) => SearchText.matches(hay, t));

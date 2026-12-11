@@ -14,6 +14,7 @@ use App\Http\Api\V1\Admin\FinanceController as AdminFinanceController;
 use App\Http\Api\V1\Admin\GrowthController as AdminGrowthController;
 use App\Http\Api\V1\Admin\SupportController as AdminSupportController;
 use App\Http\Api\V1\Customer\CatalogueController as CustomerCatalogueController;
+use App\Http\Api\V1\Customer\DietaryPreferenceController as CustomerDietaryPreferenceController;
 use App\Http\Api\V1\Customer\EngagementController as CustomerEngagementController;
 use App\Http\Api\V1\Owner\FinanceController as OwnerFinanceController;
 use App\Http\Api\V1\Owner\MenuDetailsController as OwnerMenuDetailsController;
@@ -41,6 +42,17 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('order')->middleware('throttle:account-actions')->name('orders.rating.store');
         Route::post('orders/{order}/help', [CustomerEngagementController::class, 'help'])
             ->whereUuid('order')->middleware(['throttle:account-actions', 'idempotency'])->name('orders.help');
+        // Dietary preferences and allergies, kept with the account (TL-005).
+        Route::get('dietary-preferences', [CustomerDietaryPreferenceController::class, 'show'])->name('dietary-preferences.show');
+        Route::put('dietary-preferences', [CustomerDietaryPreferenceController::class, 'update'])
+            ->middleware('throttle:account-actions')->name('dietary-preferences.update');
+        // Contact us, and the customer's requests with support's replies (TL-011).
+        Route::get('support/cases', [CustomerEngagementController::class, 'supportCases'])->name('support.cases.index');
+        Route::post('support/cases', [CustomerEngagementController::class, 'openSupportCase'])
+            ->middleware(['throttle:account-actions', 'idempotency'])->name('support.cases.store');
+        Route::get('support/cases/{case}', [CustomerEngagementController::class, 'supportCase'])->whereUuid('case')->name('support.cases.show');
+        Route::post('support/cases/{case}/messages', [CustomerEngagementController::class, 'addSupportMessage'])
+            ->whereUuid('case')->middleware(['throttle:account-actions', 'idempotency'])->name('support.cases.messages.store');
         Route::get('dispute-reasons', [CustomerEngagementController::class, 'disputeReasons'])->name('dispute-reasons');
         Route::post('orders/{order}/disputes', [CustomerEngagementController::class, 'openDispute'])
             ->whereUuid('order')->middleware(['throttle:account-actions', 'idempotency'])->name('orders.disputes.store');

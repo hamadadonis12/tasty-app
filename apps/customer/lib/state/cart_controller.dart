@@ -139,6 +139,9 @@ class CartController extends ChangeNotifier {
   final Set<String> _favoriteRestaurantIds = <String>{};
   bool isFavorite(String restaurantId) => _favoriteRestaurantIds.contains(restaurantId);
   int get favoriteCount => _favoriteRestaurantIds.length;
+
+  /// The favourite restaurants' ids, for the Favourites list (TL-048).
+  List<String> get favoriteIds => List.unmodifiable(_favoriteRestaurantIds);
   void toggleFavorite(String restaurantId) {
     final nowFavourite = _favoriteRestaurantIds.add(restaurantId);
     if (!nowFavourite) {
@@ -180,6 +183,13 @@ class CartController extends ChangeNotifier {
     while (_recentSearches.length > 6) {
       _recentSearches.removeLast();
     }
+    notifyListeners();
+  }
+
+  /// Forget this phone's recent searches (TL-057).
+  void clearRecentSearches() {
+    if (_recentSearches.isEmpty) return;
+    _recentSearches.clear();
     notifyListeners();
   }
 
@@ -282,6 +292,33 @@ class CartController extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  /// Change a line already in the bag (TL-051): its options or quantity.
+  /// Kept in its place; if it now matches another line, the two become one.
+  void replace(CartItem old, CartItem updated) {
+    final index = _items.indexOf(old);
+    if (index == -1) {
+      add(updated);
+      return;
+    }
+    _items.removeAt(index);
+    final same = _items.indexWhere(
+      (e) => !e.isCombo && e.menuItemId != null && e.menuItemId == updated.menuItemId && _sameModifiers(e.modifierIds, updated.modifierIds),
+    );
+    if (same == -1) {
+      _items.insert(index, updated.quantity > maxQuantity ? updated.copyWith(quantity: maxQuantity) : updated);
+    } else {
+      final total = _items[same].quantity + updated.quantity;
+      _items[same] = _items[same].copyWith(quantity: total > maxQuantity ? maxQuantity : total);
+    }
+    notifyListeners();
+  }
+
+  /// The bag as it was, to put back after Clear (TL-051).
+  Map<String, dynamic> snapshot() => basketToJson();
+
+  /// Undo a Clear: the bag comes back as it was, if nothing was added since.
+  void restore(Map<String, dynamic> snapshot) => restoreBasket(snapshot);
 
   /// The most of one line an order may carry - the API's own limit (audit
   /// NF-094). Going past it used to end in a vague "check the highlighted

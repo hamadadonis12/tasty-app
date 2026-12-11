@@ -123,10 +123,13 @@ final class AccountDeletionTest extends TestCase
     public function everything_that_identifies_the_customer_is_gone(): void
     {
         DeviceToken::create(['user_id' => $this->customer->user_id, 'token' => 'phone', 'platform' => 'ios', 'app' => 'customer', 'last_seen_at' => now()]);
+        $this->customer->forceFill(['dietary_preferences' => ['halal'], 'avoid_allergens' => ['peanuts']])->save();
 
         $this->deleteAccount()->assertNoContent();
 
         $customer = $this->customer->fresh();
+        $this->assertSame([], $customer->getAttribute('dietary_preferences'));
+        $this->assertSame([], $customer->getAttribute('avoid_allergens'));
         $this->assertSame('Deleted customer', $customer->name);
         $this->assertNull($customer->first_name);
         $this->assertNull($customer->email);

@@ -251,8 +251,8 @@ class _CartsButton extends StatelessWidget {
         return Semantics(
           button: true,
           label: count > 0
-              ? (count == 1 ? tr('Cart, 1 item') : tr('Cart, {count} items', {'count': count}))
-              : tr('Cart, empty'),
+              ? (count == 1 ? tr('Bag, 1 item') : tr('Bag, {count} items', {'count': count}))
+              : tr('Bag, empty'),
           child: InkWell(
             borderRadius: TastyRadii.mdRadius,
             onTap: onTap,
@@ -313,7 +313,7 @@ class _CartsButton extends StatelessWidget {
                     if (showLabel) ...[
                       const SizedBox(height: 2),
                       Text(
-                        tr('Cart'),
+                        tr('Bag'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: text.labelMedium?.copyWith(

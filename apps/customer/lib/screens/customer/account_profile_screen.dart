@@ -1,10 +1,11 @@
-import 'dart:convert';
-
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../features/account/data_export.dart';
 import '../../features/account/delete_account_flow.dart';
+import '../../features/account/dietary_preferences_screen.dart';
+import '../../features/favourites/favourites_screen.dart';
+import '../../features/support/support_screens.dart';
 import '../../features/auth/auth_gate.dart';
 import '../../features/auth/sign_in_invitation.dart';
 import '../../features/session/customer_services.dart';
@@ -22,42 +23,23 @@ import 'profile_photo_picker.dart';
 import 'settings_screen.dart';
 import '../../l10n/tr.dart';
 
-/// "Download my data" (audit G-128): everything held about the customer,
-/// shown as text they can copy and keep.
+/// "Download my data" (audit G-128): a readable summary, to share or save
+/// as a PDF (TL-042). It used to be raw JSON with internal ids.
 Future<void> _exportData(BuildContext context) async {
   final messenger = ScaffoldMessenger.of(context);
+  final navigator = Navigator.of(context);
   final result = await CustomerServices.instance.session.exportData();
   if (!context.mounted) return;
 
   final failure = result.failureOrNull;
-  if (failure != null) {
-    messenger.showSnackBar(SnackBar(content: Text(failure.message)));
+  final data = result.valueOrNull;
+  if (failure != null || data == null) {
+    messenger.showSnackBar(SnackBar(content: Text(failure?.message ?? tr('Something went wrong. Please try again.'))));
     return;
   }
 
-  final text = const JsonEncoder.withIndent('  ').convert(result.valueOrNull);
-  await showDialog<void>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(tr('Your data')),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: SingleChildScrollView(
-          child: SelectableText(text, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: text));
-            if (ctx.mounted) Navigator.pop(ctx);
-            messenger.showSnackBar(SnackBar(content: Text(tr('Copied. Paste it somewhere safe to keep it.'))));
-          },
-          child: Text(tr('Copy all')),
-        ),
-        FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close'))),
-      ],
-    ),
+  await navigator.push(
+    MaterialPageRoute(builder: (_) => DataExportScreen(summary: DataExportSummary.fromJson(data))),
   );
 }
 
@@ -106,8 +88,9 @@ class AccountProfileScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: scheme.surface,
+      // No back arrow on the Profile tab, where there is nothing to go back
+      // to (TL-053); the app bar adds one when this screen is pushed.
       appBar: AppBar(
-        leading: const BackButton(),
         title: Text(tr('Account')),
         actions: [
           IconButton(
@@ -118,7 +101,14 @@ class AccountProfileScreen extends StatelessWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(TastySpacing.marginPage),
+        // The last rows clear the floating tab bar (TL-043): the bar's height
+        // is in the bottom padding the tab shell gives this screen.
+        padding: EdgeInsets.fromLTRB(
+          TastySpacing.marginPage,
+          TastySpacing.marginPage,
+          TastySpacing.marginPage,
+          TastySpacing.marginPage + MediaQuery.paddingOf(context).bottom + TastySpacing.stackLg,
+        ),
         children: [
           // A guest has no profile to show. Saying so, with a way in, beats a
           // card full of blanks where an account would be.
@@ -180,129 +170,158 @@ class AccountProfileScreen extends StatelessWidget {
                     style: text.titleLarge,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: TastyColors.warningContainer,
-                    borderRadius: TastyRadii.fullRadius,
-                  ),
-                  child: Text(
-                    AppState.instance.memberTier ?? tr('No account yet'),
-                    style: text.labelSmall?.copyWith(
-                      color: TastyColors.onWarningContainer,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                // The tier from the loyalty API, the same name Rewards and
+                // Home show; a guest has none (TL-039).
+                ListenableBuilder(
+                  listenable: AppState.instance,
+                  builder: (ctx, _) {
+                    final tier = AppState.instance.memberTier;
+                    if (tier == null) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Container(
+                        key: const Key('account-tier'),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: TastyColors.warningContainer,
+                          borderRadius: TastyRadii.fullRadius,
+                        ),
+                        child: Text(
+                          tier,
+                          style: text.labelSmall?.copyWith(
+                            color: TastyColors.onWarningContainer,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 const _AccountStats(),
               ],
             ),
           ),
           const SizedBox(height: TastySpacing.sectionGap),
-          _Group('ACCOUNT', [
-            _Tile(
-              icon: Icons.person_outline,
-              title: tr('Personal information'),
-              onTap: () => _push(context, const EditProfileScreen()),
-            ),
-            // The customer's own saved addresses, counted from the session.
-            ListenableBuilder(
-              listenable: AppState.instance,
-              builder: (context, _) {
-                final count = AppState.instance.isAuthenticated
-                    ? AppState.instance.addresses.length
-                    : 0;
-                return _Tile(
-                  icon: Icons.location_on_outlined,
-                  title: tr('Saved addresses'),
-                  value: count > 0 ? '$count' : null,
-                  onTap: () =>
-                      _push(context, const DeliveryAddressSetupScreen()),
-                );
-              },
-            ),
-            // No "Payment methods" / wallet entry: the API has no wallet and
-            // no saved payment methods, so that screen could only show an
-            // invented balance and invented cards. The network is chosen at
-            // checkout.
-          ]),
-          _Group('ACTIVITY', [
-            _Tile(
-              icon: Icons.receipt_long_outlined,
-              title: tr('Order history'),
-              onTap: () => _push(context, const CustomerOrderHistoryScreen()),
-            ),
-            // No "My favorites" or "Promotions": the API has neither, and both
-            // screens were fixed lists - the same favourites and the same
-            // promo codes for every customer, codes the server never applies.
-            _Tile(
-              icon: Icons.workspace_premium_outlined,
-              title: tr('Loyalty & Rewards'),
-              onTap: () => _push(context, const CustomerRewardsScreen()),
-            ),
-          ]),
-          _Group('PREFERENCES', [
-            ListenableBuilder(
-              listenable: AppState.instance,
-              builder: (context, _) => _Tile(
-                icon: Icons.language,
-                title: tr('Language'),
-                value: AppState.instance.language.label,
-                onTap: () => _push(context, const LanguageSettingsScreen()),
-              ),
-            ),
-            ListenableBuilder(
-              listenable: AppState.instance,
-              builder: (context, _) => _Tile(
-                icon: Icons.dark_mode_outlined,
-                title: tr('Appearance'),
-                value: AppState.instance.themeModeLabel,
-                onTap: () => _push(context, const AppearanceSettingsScreen()),
-              ),
-            ),
-            _Tile(
-              icon: Icons.notifications_outlined,
-              title: tr('Notifications'),
-              onTap: () => _push(context, const NotificationsScreen()),
-            ),
-          ]),
-          _Group('OTHER', [
-            _Tile(
-              icon: Icons.help_outline,
-              title: tr('Help & support'),
-              onTap: () => _push(context, const HelpSupportScreen()),
-            ),
-            _Tile(
-              icon: Icons.gavel,
-              title: tr('Legal'),
-              onTap: () => _push(context, const LegalScreen()),
-            ),
-            if (CustomerServices.instance.session.isAuthenticated) ...[
-              _Tile(
-                icon: Icons.download_outlined,
-                title: tr('Download my data'),
-                onTap: () => _exportData(context),
-              ),
-            ],
-            _Tile(
-              icon: Icons.logout,
-              title: tr('Log out'),
-              danger: true,
-              onTap: () => _confirmLogout(context),
-            ),
-            if (CustomerServices.instance.session.isAuthenticated)
-              _Tile(
-                key: const Key('delete-account'),
-                icon: Icons.delete_forever_outlined,
-                title: tr('Delete my account'),
-                danger: true,
-                onTap: () => confirmDeleteAccount(context),
-              ),
-          ]),
+          // Rebuilt when the customer signs in or out, so a guest never sees
+          // account-only rows (TL-032).
+          ListenableBuilder(
+            listenable: AppState.instance,
+            builder: (context, _) {
+              final signedIn = AppState.instance.isAuthenticated;
+              return Column(
+                children: [
+                  _Group(tr('ACCOUNT'), [
+                    if (signedIn)
+                      _Tile(
+                        key: const Key('account-personal-information'),
+                        icon: Icons.person_outline,
+                        title: tr('Personal information'),
+                        onTap: () => _push(context, const EditProfileScreen()),
+                      ),
+                    // The customer's own saved addresses, counted from the session.
+                    _Tile(
+                      icon: Icons.location_on_outlined,
+                      title: tr('Saved addresses'),
+                      value: signedIn && AppState.instance.addresses.isNotEmpty ? '${AppState.instance.addresses.length}' : null,
+                      onTap: () => _push(context, const DeliveryAddressSetupScreen()),
+                    ),
+                    // No "Payment methods" / wallet entry: the API has no wallet and
+                    // no saved payment methods. The network is chosen at checkout.
+                  ]),
+                  _Group(tr('ACTIVITY'), [
+                    _Tile(
+                      icon: Icons.receipt_long_outlined,
+                      title: tr('Order history'),
+                      onTap: () => _push(context, const CustomerOrderHistoryScreen()),
+                    ),
+                    // The restaurants hearted, kept with the account or, for a
+                    // guest, on this phone (TL-048).
+                    _Tile(
+                      key: const Key('account-favourites'),
+                      icon: Icons.favorite_border,
+                      title: tr('Favourites'),
+                      onTap: () => _push(context, const FavouritesScreen()),
+                    ),
+                    _Tile(
+                      icon: Icons.workspace_premium_outlined,
+                      title: tr('Loyalty & Rewards'),
+                      onTap: () => _push(context, const CustomerRewardsScreen()),
+                    ),
+                  ]),
+                  _Group(tr('PREFERENCES'), [
+                    _Tile(
+                      icon: Icons.language,
+                      title: tr('Language'),
+                      value: AppState.instance.language.label,
+                      onTap: () => _push(context, const LanguageSettingsScreen()),
+                    ),
+                    _Tile(
+                      icon: Icons.dark_mode_outlined,
+                      title: tr('Appearance'),
+                      value: AppState.instance.themeModeLabel,
+                      onTap: () => _push(context, const AppearanceSettingsScreen()),
+                    ),
+                    // What the customer eats or avoids (TL-005).
+                    _Tile(
+                      key: const Key('account-dietary'),
+                      icon: Icons.eco_outlined,
+                      title: tr('Dietary preferences'),
+                      onTap: () => _push(context, const DietaryPreferencesScreen()),
+                    ),
+                    // The inbox, with the switches at its top (TL-055).
+                    _Tile(
+                      icon: Icons.notifications_outlined,
+                      title: tr('Notifications'),
+                      onTap: () => _push(context, const NotificationsScreen()),
+                    ),
+                  ]),
+                  _Group(tr('OTHER'), [
+                    _Tile(
+                      icon: Icons.help_outline,
+                      title: tr('Help & support'),
+                      onTap: () => _push(context, const HelpSupportScreen()),
+                    ),
+                    if (signedIn)
+                      _Tile(
+                        key: const Key('account-my-requests'),
+                        icon: Icons.forum_outlined,
+                        title: tr('My requests'),
+                        onTap: () => _push(context, const SupportRequestsScreen()),
+                      ),
+                    _Tile(
+                      icon: Icons.gavel,
+                      title: tr('Legal'),
+                      onTap: () => _push(context, const LegalScreen()),
+                    ),
+                    // Account-only actions: a guest has nothing to download, sign
+                    // out of or delete (TL-032).
+                    if (signedIn) ...[
+                      _Tile(
+                        key: const Key('account-download-data'),
+                        icon: Icons.download_outlined,
+                        title: tr('Download my data'),
+                        onTap: () => _exportData(context),
+                      ),
+                      _Tile(
+                        key: const Key('account-log-out'),
+                        icon: Icons.logout,
+                        title: tr('Log out'),
+                        danger: true,
+                        onTap: () => _confirmLogout(context),
+                      ),
+                      _Tile(
+                        key: const Key('delete-account'),
+                        icon: Icons.delete_forever_outlined,
+                        title: tr('Delete my account'),
+                        danger: true,
+                        onTap: () => confirmDeleteAccount(context),
+                      ),
+                    ],
+                  ]),
+                ],
+              );
+            },
+          ),
         ],
       ),
     );

@@ -38,6 +38,9 @@ class Customer extends Model
             'phone_verified_at' => 'datetime',
             // Encrypted, looked up through phone_hash (tracker G-71).
             'phone' => EncryptedText::class,
+            // Codes, never sentences (TL-005).
+            'dietary_preferences' => 'array',
+            'avoid_allergens' => 'array',
         ];
     }
 

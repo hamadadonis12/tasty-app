@@ -208,7 +208,8 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
       await _session.useTemporaryPoint(
         lat: point.lat,
         lng: point.lng,
-        label: tr('Pinned location'),
+        // Translated when shown, in whatever language is chosen then (TL-001).
+        label: DeliveryPoint.pinnedLocation,
         line: line,
         instructions: notes,
       );

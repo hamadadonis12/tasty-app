@@ -11,6 +11,7 @@ person.
 | Whose | What | Where | Protection at rest | Kept |
 |---|---|---|---|---|
 | Customers | First and last name, phone, email | `customers` | **Phone encrypted** (APP_KEY), found through a keyed fingerprint (`phone_hash`, BLIND_INDEX_KEY); name and email: database access only (below) | While the account exists; removed when the customer deletes it |
+| Customers | Dietary preferences and allergies they chose to save (TL-005) | `customers.dietary_preferences`, `customers.avoid_allergens` | Codes only; database access only (below) | While the account exists; emptied when the customer deletes it |
 | Customers | Saved addresses, delivery instructions, map point | `customer_addresses` | **Street, building, flat, floor, landmark and directions encrypted**; commune, neighbourhood and map point readable (dispatch and zones compute with them) | Same |
 | Customers | Delivery address of each order | `orders.address_snapshot` | **The same parts encrypted** inside the JSON | With the order; reduced to the commune when the account is deleted |
 | Customers | Payment: method and last 4 digits only, never a full number | `payments` | Disk | With the order (accounts) |

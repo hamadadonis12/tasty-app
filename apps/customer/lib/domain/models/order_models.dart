@@ -274,6 +274,11 @@ class PricedLine {
   final int lineTotalCentimes;
   final String? notes;
   final List<PricedModifier> modifiers;
+
+  /// The menu's dish or meal deal, for "Reorder" (TL-060); null when it has
+  /// since been taken off the menu.
+  final String? itemId;
+  final String? comboId;
 }
 
 @immutable
@@ -690,9 +695,13 @@ class OrderLine {
     required this.lineTotalCentimes,
     this.notes,
     this.modifiers = const [],
+    this.itemId,
+    this.comboId,
   });
 
   factory OrderLine.fromJson(Map<String, dynamic> json) => OrderLine(
+        itemId: json['item_id'] as String?,
+        comboId: json['combo_id'] as String?,
         name: json['name'] as String? ?? '',
         quantity: json['quantity'] as int? ?? 0,
         unitPriceCentimes: json['unit_price_centimes'] as int? ?? 0,
@@ -820,17 +829,23 @@ class LoyaltyBalance {
     required this.points,
     required this.valueCentimes,
     required this.centimesPerPoint,
+    this.tierName,
   });
 
   factory LoyaltyBalance.fromJson(Map<String, dynamic> json) => LoyaltyBalance(
         points: json['points'] as int? ?? 0,
         valueCentimes: json['value_centimes'] as int? ?? 0,
         centimesPerPoint: json['centimes_per_point'] as int? ?? 100,
+        tierName: (json['tier'] as Map?)?['name'] as String?,
       );
 
   final int points;
   final int valueCentimes;
   final int centimesPerPoint;
+
+  /// The customer's tier, in their language (G-127): the one name used
+  /// for their membership everywhere (TL-039).
+  final String? tierName;
 }
 
 @immutable

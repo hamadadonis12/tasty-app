@@ -156,7 +156,7 @@ void main() {
         ));
         await tester.pump();
       });
-      expect(find.textContaining('Add to Cart'), findsOneWidget);
+      expect(find.textContaining('Add to bag'), findsOneWidget);
       expect(find.textContaining('Closed now'), findsNothing);
 
       final opensAt = DateTime.now().add(const Duration(hours: 1));
@@ -171,7 +171,7 @@ void main() {
         await tester.pump();
       });
       expect(find.text('Closed now · opens at ${BranchStateText.hhmm(opensAt)}'), findsOneWidget);
-      expect(find.textContaining('Add to Cart'), findsNothing);
+      expect(find.textContaining('Add to bag'), findsNothing);
     });
   });
 

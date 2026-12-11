@@ -60,11 +60,17 @@ class OrdersController extends ChangeNotifier {
 
   bool get hasMore => _total != null && _orders.length < _total!;
 
-  /// Orders still on their way, newest first.
-  List<CustomerOrder> get active => _orders.where((o) => o.isActive).toList();
+  /// Orders still to come, newest first: on their way, and ordered for
+  /// later and not yet sent (TL-037). A scheduled order used to be listed
+  /// under "Past orders" before it had even been cooked.
+  List<CustomerOrder> get active => _orders.where(isOpen).toList();
 
   /// Orders that are done, however they ended.
-  List<CustomerOrder> get past => _orders.where((o) => !o.isActive).toList();
+  List<CustomerOrder> get past => _orders.where((o) => !isOpen(o)).toList();
+
+  /// Not finished: on its way, or waiting for its time.
+  static bool isOpen(CustomerOrder o) =>
+      o.isActive || (o.isScheduled && o.status != 'cancelled' && o.status != 'delivered');
 
   Future<void> load({bool reset = true}) async {
     if (isGuest) {

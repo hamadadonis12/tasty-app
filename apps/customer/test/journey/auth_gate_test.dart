@@ -80,7 +80,23 @@ void main() {
       expect(find.text('Create account'), findsOneWidget);
       expect(find.byKey(const Key('auth-gate-close')), findsOneWidget);
       // Said out loud, because it is the thing the customer is worried about.
-      expect(find.textContaining('Your cart is saved'), findsOneWidget);
+      expect(find.textContaining('Your bag is saved'), findsOneWidget);
+    });
+
+    testWidgets('with an empty bag it does not talk about an order (TL-032)', (tester) async {
+      CartController.instance.clear();
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(child: FilledButton(onPressed: () => showAuthGate(context), child: const Text('Open'))),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('place this order'), findsNothing);
+      expect(find.textContaining('see your orders'), findsOneWidget);
     });
 
     testWidgets('closing it leaves the cart exactly as it was', (tester) async {
@@ -116,7 +132,8 @@ void main() {
       await tester.tap(find.byKey(const Key('auth-primary-signInCode')));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('auth-gate-error')), findsOneWidget);
+      // Under the code field itself (TL-027).
+      expect(find.text('That code is not correct.'), findsOneWidget);
       expect(session.isGuest, isTrue);
       expect(cartCount(), before, reason: 'a mistyped code cost the customer their cart');
 
@@ -322,7 +339,7 @@ void main() {
       await tester.tap(find.byKey(const Key('auth-primary-signUpCode')));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('auth-gate-error')), findsOneWidget);
+      expect(find.text('That code is not correct.'), findsOneWidget);
       expect(cartCount(), before);
 
       // Correcting the code is enough; nothing else has to be re-entered.
@@ -349,8 +366,32 @@ void main() {
       await tester.tap(find.byKey(const Key('auth-primary-signUpDetails')));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('auth-gate-error')), findsOneWidget);
+      // Every missing part at once, each under its field (TL-027).
+      expect(find.text('Enter your first name.'), findsOneWidget);
+      expect(find.text('Enter your last name.'), findsOneWidget);
+      expect(find.text('Enter an email address we can send receipts to.'), findsOneWidget);
+      expect(find.byKey(const Key('auth-terms-error')), findsOneWidget);
+      // The number was fine, so it is not marked.
+      expect(find.text('Enter your mobile number, for example 089 123 4567.'), findsNothing);
       // No code was requested for a registration that cannot complete.
+      expect(backend.calls, isNot(contains('beginSignup')));
+    });
+
+    testWidgets('a bad email is caught and the mobile field takes digits only (TL-027)', (tester) async {
+      await openGate(tester);
+      await tester.tap(find.text('Create account'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const Key('auth-email')), 'abc@');
+      await tester.enterText(find.byKey(const Key('auth-phone')), '12ab3');
+      expect(find.text('123'), findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(const Key('auth-primary-signUpDetails')));
+      await tester.tap(find.byKey(const Key('auth-primary-signUpDetails')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Enter an email address we can send receipts to.'), findsOneWidget);
+      expect(find.text('Enter your mobile number, for example 089 123 4567.'), findsOneWidget);
       expect(backend.calls, isNot(contains('beginSignup')));
     });
   });

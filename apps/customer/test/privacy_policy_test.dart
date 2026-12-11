@@ -16,14 +16,18 @@ import 'support/fake_backend.dart';
 /// The privacy policy is in the app, in both languages, and is the same text
 /// the stores link to (RM-42, RM-05).
 void main() {
+  // The published copy keeps the owner's to-do markers until the company
+  // details are filled in (TL-025, RM-05); the app never shows them.
+  String orMarker(String value, String marker) => value.isEmpty ? '[FILL IN: $marker]' : value;
   String fill(String text) => text
-      .replaceAll('{controller}', PrivacyPolicy.controller)
-      .replaceAll('{address}', PrivacyPolicy.address)
-      .replaceAll('{email}', PrivacyPolicy.email);
+      .replaceAll('{controller}', orMarker(PrivacyPolicy.controller, 'legal entity name'))
+      .replaceAll('{address}', orMarker(PrivacyPolicy.address, 'registered address'))
+      .replaceAll('{email}', orMarker(PrivacyPolicy.email, 'privacy contact email'));
 
   group('the text', () {
     test('every section reads in French', () {
       expect(frenchStrings[PrivacyPolicy.updated], isNotNull);
+      expect(frenchStrings[PrivacyPolicy.rightsWithoutEmail], isNotNull);
       for (final (title, body) in PrivacyPolicy.english) {
         expect(frenchStrings[title], isNotNull, reason: 'no French for "$title"');
         expect(frenchStrings[body], isNotNull, reason: 'no French for the "$title" text');
@@ -78,7 +82,8 @@ void main() {
     void expectPolicyOpen() {
       expect(find.byType(PrivacyPolicyScreen), findsOneWidget);
       expect(find.text(PrivacyPolicy.sections.first.$1), findsOneWidget);
-      expect(find.textContaining(PrivacyPolicy.controller), findsOneWidget);
+      // No template text reaches the customer (TL-025).
+      expect(find.textContaining('FILL IN'), findsNothing);
     }
 
     testWidgets('shows every section', (tester) async {

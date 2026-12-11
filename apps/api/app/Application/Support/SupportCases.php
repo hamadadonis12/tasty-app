@@ -6,6 +6,7 @@ namespace App\Application\Support;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Cities\CityDirectory;
+use App\Application\Realtime\EventBus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Branch;
@@ -18,6 +19,7 @@ use App\Models\SupportSlaTarget;
 use App\Models\SupportTeam;
 use App\Models\User;
 use Illuminate\Database\QueryException;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -37,12 +39,18 @@ final class SupportCases
 
     public const PRIORITIES = ['urgent', 'high', 'normal', 'low'];
 
+    /** What a customer may write to support about (TL-011). */
+    public const CUSTOMER_TOPICS = ['order_late', 'order_wrong', 'payment', 'account', 'other'];
+
+    /** The steps of a case its requester sees: their own messages and support's replies. */
+    private const REQUESTER_VISIBLE = ['customer_message', 'replied'];
+
     /** Used when the targets table is empty, so a case can always open. */
     private const FALLBACK_TARGETS = [
         'urgent' => [5, 60], 'high' => [15, 240], 'normal' => [60, 1440], 'low' => [240, 4320],
     ];
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly EventBus $events) {}
 
     /**
      * @param  array{order?: ?Order, delivery?: ?Delivery, dispute?: ?Dispute}  $about
@@ -175,6 +183,158 @@ final class SupportCases
 
             return $case;
         });
+    }
+
+    /**
+     * A customer writes to support from the app (TL-011): about one of their
+     * orders, or about anything else.
+     */
+    public function openForCustomer(User $requester, string $topic, string $message, ?Order $order): SupportCase
+    {
+        return $this->open('customer', $topic, $topic === 'order_late' ? 'high' : 'normal',
+            $requester, $message, 'customer-care', ['order' => $order]);
+    }
+
+    /**
+     * The requests a person sent, newest first, as they see them.
+     *
+     * @return LengthAwarePaginator<int, array<string, mixed>>
+     */
+    public function forRequester(User $requester, int $perPage = 20): LengthAwarePaginator
+    {
+        $page = SupportCase::where('requester_id', $requester->id)
+            ->where('source', 'customer')
+            ->with('order:id,public_id,reference,restaurant_name')
+            ->withCount(['events as replies_count' => fn ($q) => $q->where('action', 'replied')])
+            ->orderByDesc('opened_at')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        $page->setCollection($page->getCollection()->map(fn (SupportCase $case): array => $this->presentForRequester($case)));
+
+        return $page;
+    }
+
+    /**
+     * One request with its conversation, for the person who sent it.
+     *
+     * @return array<string, mixed>
+     */
+    public function requesterCase(User $requester, string $publicId): array
+    {
+        $case = $this->ownCase($requester, $publicId);
+
+        return $this->presentForRequester($case) + ['messages' => $this->conversation($case)];
+    }
+
+    /**
+     * The requester adds to their own request. A closed one is not reopened:
+     * they are asked to send a new one, so it reaches someone.
+     *
+     * @return array<string, mixed>
+     */
+    public function addRequesterMessage(User $requester, string $publicId, string $message): array
+    {
+        $case = $this->ownCase($requester, $publicId);
+
+        if ($case->getAttribute('status') === 'resolved') {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['message' => [__('This request is closed. Send a new one if you still need help.')]]);
+        }
+
+        $this->event($case, 'customer_message', $requester, $message);
+
+        return $this->requesterCase($requester, $publicId);
+    }
+
+    /**
+     * Support answers the customer who asked (TL-011). Seen in the app and
+     * sent to their phone; the first answer stops the response clock.
+     */
+    public function reply(SupportCase $case, User $actor, string $message): SupportCaseEvent
+    {
+        $event = DB::transaction(function () use ($case, $actor, $message): SupportCaseEvent {
+            if ($case->getAttribute('status') === 'open') {
+                $case->forceFill(['status' => 'acknowledged', 'first_response_at' => now()])->save();
+            }
+
+            return $this->event($case, 'replied', $actor, $message);
+        });
+
+        $requesterId = $case->getAttribute('requester_id');
+        if ($requesterId !== null && $case->getAttribute('source') === 'customer') {
+            $this->events->notify((int) $requesterId, 'customer', [
+                EventBus::translatable('Support replied'),
+                EventBus::translatable('Support answered your request :reference.'),
+            ], ['reference' => (string) $case->getAttribute('reference')], [
+                'type' => 'support.replied',
+                'case_id' => (string) $case->getAttribute('public_id'),
+            ]);
+        }
+
+        return $event;
+    }
+
+    private function ownCase(User $requester, string $publicId): SupportCase
+    {
+        return SupportCase::where('public_id', $publicId)
+            ->where('requester_id', $requester->id)
+            ->where('source', 'customer')
+            ->with('order:id,public_id,reference,restaurant_name')
+            ->withCount(['events as replies_count' => fn ($q) => $q->where('action', 'replied')])
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+    }
+
+    /**
+     * Allow-listed: no team, assignee, priority, targets or staff notes.
+     *
+     * @return array<string, mixed>
+     */
+    private function presentForRequester(SupportCase $case): array
+    {
+        $order = $case->getRelationValue('order');
+
+        return [
+            'id' => $case->getAttribute('public_id'),
+            'reference' => $case->getAttribute('reference'),
+            'topic' => $case->getAttribute('topic_code'),
+            // open | acknowledged (support has answered or is on it) | resolved
+            'status' => $case->getAttribute('status'),
+            'message' => $case->getAttribute('message'),
+            'order' => $order instanceof Order ? [
+                'id' => $order->public_id,
+                'reference' => $order->reference,
+                'restaurant' => $order->restaurant_name,
+            ] : null,
+            'replies' => (int) $case->getAttribute('replies_count'),
+            'opened_at' => $case->getAttribute('opened_at')?->toIso8601String(),
+            'resolved_at' => $case->getAttribute('resolved_at')?->toIso8601String(),
+        ];
+    }
+
+    /** @return list<array{from: string, body: string, at: ?string}> */
+    private function conversation(SupportCase $case): array
+    {
+        $messages = [];
+        $first = $case->getAttribute('message');
+        if (is_string($first) && $first !== '') {
+            $messages[] = ['from' => 'you', 'body' => $first, 'at' => $case->getAttribute('opened_at')?->toIso8601String()];
+        }
+
+        $events = SupportCaseEvent::where('support_case_id', $case->getKey())
+            ->whereIn('action', self::REQUESTER_VISIBLE)
+            ->whereNotNull('note')
+            ->orderBy('occurred_at')->orderBy('id')
+            ->get();
+
+        foreach ($events as $event) {
+            $messages[] = [
+                'from' => $event->getAttribute('action') === 'replied' ? 'support' : 'you',
+                'body' => (string) $event->getAttribute('note'),
+                'at' => $event->getAttribute('occurred_at')?->toIso8601String(),
+            ];
+        }
+
+        return $messages;
     }
 
     public function note(SupportCase $case, User $actor, string $note): SupportCaseEvent

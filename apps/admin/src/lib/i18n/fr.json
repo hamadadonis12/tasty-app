@@ -739,6 +739,8 @@
   "ops.add": "Ajouter",
   "ops.addDistrict": "Ajouter un quartier",
   "ops.addNote": "Ajouter une note",
+  "ops.replyToCustomer": "Répondre au client",
+  "ops.replyHint": "Visible par le client dans l’application et envoyé sur son téléphone. Les notes restent internes.",
   "ops.adjustment.correction": "Correction",
   "ops.adjustment.bonus": "Prime",
   "ops.adjustment.penalty": "Pénalité",

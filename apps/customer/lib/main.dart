@@ -21,6 +21,7 @@ import 'services/order_push_update.dart';
 import 'services/order_widget.dart';
 import 'services/store_link.dart';
 import 'l10n/tr.dart';
+import 'state/favourites_store.dart';
 import 'state/app_state.dart';
 import 'state/basket_store.dart';
 import 'state/cart_controller.dart';
@@ -61,6 +62,8 @@ void main() async {
   await AppState.instance.restoreLanguage();
   // The basket survives Android closing the app (audit CA-20).
   await BasketStore().attach(CartController.instance);
+  // A guest's favourites survive a restart too (TL-048).
+  await GuestFavouritesStore().attach(CartController.instance, isGuest: () => !AppState.instance.isAuthenticated);
   // Lock-screen live order card. Tapping it (or its "Track order" action)
   // opens the tracker. Permission is requested later, at order placement.
   // Kept in step with the real order by the tracking screen and live

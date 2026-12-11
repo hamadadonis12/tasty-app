@@ -155,6 +155,20 @@ jobs:
           print("Build settings:", ", ".join(sorted(defines)))
           PY
 
+      # No template text may reach a customer (TL-025): the app also refuses
+      # to start, but a build that cannot be used should fail here.
+      - name: No placeholder text in the app
+        if: steps.setup.outputs.sign == 'true'
+        run: |
+          set -euo pipefail
+          if grep -rn --include='*.dart' -e '\[FILL IN' -e 'FILL IN:' "apps/$APP/lib"; then
+            echo "::error::Placeholder text is left in apps/$APP/lib. For the customer app, fill in lib/config/company_details.dart."
+            exit 1
+          fi
+          if [ "$APP" = customer ] && grep -qE "(legalEntityName|registeredAddress|privacyContactEmail) = '';" apps/customer/lib/config/company_details.dart; then
+            echo "::warning::The company details in apps/customer/lib/config/company_details.dart are not filled in: the privacy policy shows no company name, address or privacy email (RM-05)."
+          fi
+
       - name: Build the signed APK and App Bundle
         if: steps.setup.outputs.sign == 'true'
         working-directory: apps/${{ env.APP }}
