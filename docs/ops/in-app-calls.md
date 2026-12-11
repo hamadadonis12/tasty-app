@@ -132,13 +132,26 @@ one without showing a call.
    TURN_MAX_PORT=49360
    # Only behind a NAT (the public address is not on the server's own card):
    TURN_EXTERNAL_IP=
+   # TURN over TLS, for networks that let only web traffic out (some
+   # offices, hotels): 5349, with TURN_HOST one of the names Caddy serves.
+   TURN_TLS_PORT=5349
    ```
 
    The API reads `TURN_HOST`, `TURN_PORT`, `TURN_SECRET` and
    `TURN_CREDENTIAL_TTL_SECONDS` (default 5400; must stay longer than the
    longest call plus the ringing). Optional: `CALLS_STUN_URLS` (extra STUN
    servers), `CALLS_RING_SECONDS`, `CALLS_WINDOW_MINUTES_AFTER`,
-   `CALLS_MAX_MINUTES`, `TURN_TLS_PORT` (0: no `turns:`; see "Not done yet").
+   `CALLS_MAX_MINUTES`. With `TURN_TLS_PORT` above 0 the API also gives the
+   phones a `turns:` address on that port.
+
+   **TURN over TLS** reuses Caddy's certificate: the relay reads it from
+   Caddy's data volume (read-only), so `TURN_HOST` must be a name Caddy
+   already serves with HTTPS, for example the API's. The relay starts as
+   root only to read the private key and then runs as `nobody`. When Caddy
+   renews the certificate the relay restarts by itself within 10 minutes; a
+   call in progress reconnects. Without a certificate for `TURN_HOST` the
+   relay stops at start-up and says so in its log. Leave `TURN_TLS_PORT=0`
+   on a server whose Caddy has no certificates (staging on the shared host).
 3. **Firewall** (Ansible): `tastylife_turn_enabled: true` in the inventory,
    ports equal to the settings above. It opens:
 
@@ -146,6 +159,7 @@ one without showing a call.
    | --- | --- | --- |
    | 3478 (`TURN_PORT`) | UDP and TCP | STUN and TURN |
    | 49160-49360 (`TURN_MIN_PORT`-`TURN_MAX_PORT`) | UDP | relayed sound; each relayed call uses about two ports, so 200 ports carry about 100 relayed calls at once |
+   | 5349 (`TURN_TLS_PORT`, when above 0; `tastylife_turn_tls_port`) | TCP | TURN over TLS |
 
    coturn runs on the server's own network (`network_mode: host`, like the
    admin VPN); Docker publishes no port for it, so the host firewall is what
@@ -259,10 +273,6 @@ CallKit), `apps/*/lib/features/calls`.
 
 ## Not done yet
 
-- **TURN over TLS** (`turns:` on port 443 or 5349), for networks that block
-  everything but web traffic. coturn needs a certificate for `TURN_HOST`
-  (for example Caddy's, mounted read-only); then set `TURN_TLS_PORT`, drop
-  `--no-tls` and open the port.
 - The customer's in-app call button shows while the order is on its way;
   after delivery only the driver can call back (the server allows both for 30
   minutes).

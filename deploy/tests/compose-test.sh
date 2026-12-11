@@ -139,14 +139,24 @@ else:
     if "--static-auth-secret" in script or "--use-auth-secret" not in script:
         failures.append("the call relay's secret is on its command line, or shared-secret passwords are off")
     for needed in ("--denied-peer-ip=10.0.0.0-10.255.255.255", "--denied-peer-ip=192.168.0.0-192.168.255.255",
-                   "--denied-peer-ip=172.16.0.0-172.31.255.255", "--denied-peer-ip=127.0.0.0-127.255.255.255", "--no-cli"):
+                   "--denied-peer-ip=172.16.0.0-172.31.255.255", "--denied-peer-ip=127.0.0.0-127.255.255.255"):
         if needed not in script:
             failures.append(f"the call relay is started without {needed}")
+    # coturn 4.18 refuses the old --no-dtls and --no-cli; both are off unless
+    # asked for, so they must not be asked for.
+    for refused in ("--no-dtls", "--no-cli", "--cli ", "--dtls "):
+        if refused in script + " ":
+            failures.append(f"the call relay is started with {refused.strip()}")
+    if "--proc-user=nobody" not in script:
+        failures.append("the call relay keeps root after start-up")
+    if not any(str(v).startswith("caddy-data:/caddy-data:ro") for v in turn.get("volumes") or []) and \
+            not any(isinstance(v, dict) and v.get("source") == "caddy-data" and v.get("read_only") for v in turn.get("volumes") or []):
+        failures.append("the call relay does not read Caddy's certificates read-only")
     if not turn.get("image", "").startswith("coturn/coturn:") or turn["image"].endswith(":latest"):
         failures.append("the call relay's image is not a pinned coturn release")
 for name in ("app", "worker", "scheduler"):
     env = production[name]["environment"]
-    for setting in ("TURN_HOST", "TURN_SECRET", "TURN_PORT", "TURN_CREDENTIAL_TTL_SECONDS"):
+    for setting in ("TURN_HOST", "TURN_SECRET", "TURN_PORT", "TURN_TLS_PORT", "TURN_CREDENTIAL_TTL_SECONDS"):
         if setting not in env:
             failures.append(f"{name} does not get {setting}")
 if production["push-notifications"]["environment"].get("APNS_VOIP_ENABLED") != "false":

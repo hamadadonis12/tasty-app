@@ -129,6 +129,9 @@ x-api-env: &api-env
   FEATURE_IN_APP_CALLS_PERCENT: ${FEATURE_IN_APP_CALLS_PERCENT:-100}
   TURN_HOST: ${TURN_HOST:-}
   TURN_PORT: ${TURN_PORT:-3478}
+  # TURN over TLS ("turns:"), for networks that let only web traffic out;
+  # 0 is off (docs/ops/in-app-calls.md).
+  TURN_TLS_PORT: ${TURN_TLS_PORT:-0}
   TURN_SECRET: ${TURN_SECRET:-}
   TURN_CREDENTIAL_TTL_SECONDS: ${TURN_CREDENTIAL_TTL_SECONDS:-5400}
   LOG_SLACK_WEBHOOK_URL: ${LOG_SLACK_WEBHOOK_URL:-}
@@ -653,6 +656,14 @@ services:
       # Only behind a NAT (the server's public address is not on its own
       # network card): "public-address" or "public-address/private-address".
       TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
+      # TURN over TLS on this port (5349 is the usual one), with Caddy's
+      # certificate for TURN_HOST, read from Caddy's data; 0 is off.
+      TURN_TLS_PORT: ${TURN_TLS_PORT:-0}
+    # Started as root only to read Caddy's private key (readable by root
+    # alone); the relay drops to nobody once it has opened its ports.
+    user: "0:0"
+    volumes:
+      - caddy-data:/caddy-data:ro
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -666,13 +677,30 @@ services:
         printf 'static-auth-secret=%s\n' "$$TURN_SECRET" > "$$conf"
         set -- -c "$$conf"
         if [ -n "$$TURN_EXTERNAL_IP" ]; then set -- "$$@" --external-ip="$$TURN_EXTERNAL_IP"; fi
-        exec turnserver "$$@" \
-          --log-file=stdout --simple-log --no-cli \
+        tls=$${TURN_TLS_PORT:-0}
+        if [ "$$tls" != "0" ]; then
+          cert=$$(find /caddy-data/caddy/certificates -name "$$TURN_HOST.crt" 2>/dev/null | head -n 1)
+          key=$${cert%.crt}.key
+          if [ -z "$$cert" ] || [ ! -r "$$key" ]; then
+            echo "coturn: no certificate for $$TURN_HOST in Caddy's data. TURN over TLS needs a TURN_HOST that Caddy serves, or TURN_TLS_PORT=0 (docs/ops/in-app-calls.md)." >&2
+            exit 1
+          fi
+          cp "$$cert" /tmp/turn.crt
+          cp "$$key" /tmp/turn.key
+          set -- "$$@" --tls-listening-port="$$tls" --cert=/tmp/turn.crt --pkey=/tmp/turn.key
+        else
+          set -- "$$@" --no-tls
+        fi
+        # coturn 4.18: DTLS and the admin CLI are off unless asked for; the
+        # old options that turned them off now stop it from starting.
+        set -- "$$@" \
+          --proc-user=nobody --proc-group=nogroup \
+          --log-file=stdout --simple-log \
           --listening-port="$$TURN_PORT" \
           --min-port="$$TURN_MIN_PORT" --max-port="$$TURN_MAX_PORT" \
           --realm="$$TURN_HOST" --server-name="$$TURN_HOST" \
           --use-auth-secret --fingerprint --stale-nonce=600 \
-          --no-tls --no-dtls --no-tcp-relay --no-multicast-peers \
+          --no-tcp-relay --no-multicast-peers \
           --no-software-attribute \
           --user-quota=8 --total-quota=1000 --max-bps=64000 \
           --denied-peer-ip=0.0.0.0-0.255.255.255 \
@@ -687,6 +715,22 @@ services:
           --denied-peer-ip=::1 \
           --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
           --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+        # With TLS: when Caddy renews the certificate, stop the relay, so
+        # Docker starts it again with the new one (a call in progress
+        # reconnects). The relay itself stays process 1, as without TLS.
+        if [ "$$tls" != "0" ]; then
+          (
+            seen=$$(cat "$$cert" "$$key" | cksum)
+            while sleep 600; do
+              if [ "$$(cat "$$cert" "$$key" | cksum)" != "$$seen" ]; then
+                echo "coturn: certificate renewed, restarting" >&2
+                kill -TERM 1
+                exit 0
+              fi
+            done
+          ) &
+        fi
+        exec turnserver "$$@"
     stop_grace_period: 10s
     restart: unless-stopped
 
