@@ -327,6 +327,10 @@ final class CustomerOrderEndpointTest extends TestCase
         $this->assertSame('Lab Classic', $response->json('data.items.0.name'));
         $this->assertSame('Extra cheese', $response->json('data.items.0.modifiers.0.name'));
         $this->assertSame('h3_grid_rings_demo_placeholder', $response->json('data.totals.delivery_fee_basis'));
+        // The menu's ids, so Reorder can fill the bag again (TL-060).
+        $this->assertSame($this->cheese->public_id, $response->json('data.items.0.modifiers.0.id'));
+        $this->assertSame($this->burger->public_id, $response->json('data.items.0.item_id'));
+        $this->assertNull($response->json('data.items.0.combo_id'));
     }
 
     #[Test]

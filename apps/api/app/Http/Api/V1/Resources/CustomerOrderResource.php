@@ -12,6 +12,7 @@ use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 use App\Models\DeliveryFailure;
 use App\Models\Order;
+use Illuminate\Support\Facades\DB;
 
 /**
  * An order as the customer who placed it sees it.
@@ -106,10 +107,20 @@ final class CustomerOrderResource
     /** The full receipt. */
     public static function make(Order $order): array
     {
+        // The menu's own ids, so "Reorder" can put the same dishes and options
+        // back in the bag (TL-060). Null for a dish or option since removed.
+        $itemIds = DB::table('menu_items')->whereIn('id', $order->items->pluck('menu_item_id')->filter()->all())->pluck('public_id', 'id');
+        $comboIds = DB::table('menu_combos')->whereIn('id', $order->items->pluck('menu_combo_id')->filter()->all())->pluck('public_id', 'id');
+        $modifierIds = DB::table('menu_item_modifiers')
+            ->whereIn('id', $order->items->flatMap(fn ($item) => $item->modifiers->pluck('menu_item_modifier_id'))->filter()->all())
+            ->pluck('public_id', 'id');
+
         return self::summary($order) + [
             'address' => $order->address_snapshot,
 
             'items' => $order->items->map(fn ($item): array => [
+                'item_id' => $itemIds[$item->getAttribute('menu_item_id')] ?? null,
+                'combo_id' => $comboIds[$item->getAttribute('menu_combo_id')] ?? null,
                 'name' => $item->name,
                 'quantity' => $item->quantity,
                 'unit_price_centimes' => $item->unit_price_centimes,
@@ -120,6 +131,7 @@ final class CustomerOrderResource
                     'item_id' => $c['item_id'] ?? null, 'name' => $c['name'] ?? '', 'quantity' => (int) ($c['quantity'] ?? 1),
                 ], is_array($item->getAttribute('components')) ? $item->getAttribute('components') : []),
                 'modifiers' => $item->modifiers->map(fn ($modifier): array => [
+                    'id' => $modifierIds[$modifier->getAttribute('menu_item_modifier_id')] ?? null,
                     'name' => $modifier->name,
                     'price_delta_centimes' => $modifier->price_delta_centimes,
                 ])->values()->all(),

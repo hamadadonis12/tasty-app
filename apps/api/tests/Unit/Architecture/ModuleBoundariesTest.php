@@ -138,6 +138,7 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Customer/AddressController.php' => 'Customers',
         'Api/V1/Customer/AuthController.php' => 'Customers',
         'Api/V1/Customer/CatalogueController.php' => 'Catalogue',
+        'Api/V1/Customer/DietaryPreferenceController.php' => 'Customers',
         'Api/V1/Customer/DiscoveryController.php' => 'Catalogue',
         'Api/V1/Customer/EngagementController.php' => 'Customers',
         'Api/V1/Customer/FavouriteController.php' => 'Customers',
