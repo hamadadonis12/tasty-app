@@ -87,6 +87,9 @@ final class AccountDeletion
                 'phone' => null,
                 'phone_verified_at' => null,
                 'default_address_id' => null,
+                // What they eat or avoid goes too (TL-005).
+                'dietary_preferences' => [],
+                'avoid_allergens' => [],
             ])->save();
 
             OtpCode::wherePhone(array_values($phones))->delete();

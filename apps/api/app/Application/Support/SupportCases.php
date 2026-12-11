@@ -18,8 +18,8 @@ use App\Models\SupportCaseEvent;
 use App\Models\SupportSlaTarget;
 use App\Models\SupportTeam;
 use App\Models\User;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\QueryException;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
