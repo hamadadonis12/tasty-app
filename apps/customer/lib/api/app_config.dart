@@ -33,7 +33,10 @@ class AppConfig {
       ),
       showSimulatedOtp: bool.fromEnvironment('CUSTOMER_SHOW_SIMULATED_OTP'),
       developmentTools: bool.fromEnvironment('CUSTOMER_DEV_TOOLS'),
-      googleMapsConfigured: bool.fromEnvironment('GOOGLE_MAPS_CONFIGURED'),
+      // Either flag, or the key itself in the build's settings file, which
+      // Android's Gradle build also reads (QA TL-016).
+      googleMapsConfigured: bool.fromEnvironment('GOOGLE_MAPS_CONFIGURED') ||
+          String.fromEnvironment('GOOGLE_MAPS_API_KEY') != '',
       simulateLocation: bool.fromEnvironment('CUSTOMER_SIMULATE_LOCATION'),
       liveUpdates: bool.fromEnvironment('LIVE_UPDATES', defaultValue: true),
     );
@@ -73,6 +76,9 @@ class AppConfig {
   ///
   /// Passed at build time:
   ///   --dart-define=GOOGLE_MAPS_CONFIGURED=true
+  /// or GOOGLE_MAPS_API_KEY in the --dart-define-from-file settings, which
+  /// Android's build also uses as the key. iPhones still read the key from
+  /// ios/Flutter/Maps.xcconfig (docs/ops/mobile-release.md).
   final bool googleMapsConfigured;
 
   /// Whether this build stands in a fixed test point (Gombe, Kinshasa) for

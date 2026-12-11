@@ -55,6 +55,13 @@ Passing `-PrequireGoogleMaps` makes a missing key fail the build instead —
 for a release that is supposed to have one. Without that flag a keyless build
 is a supported configuration, not an error.
 
+The key can also travel in the build's settings file
+(`--dart-define-from-file=config/staging.json` with `GOOGLE_MAPS_API_KEY`,
+QA TL-016): Gradle reads it from there, and the Dart side then knows a key
+is present without `GOOGLE_MAPS_CONFIGURED`. Order of precedence:
+`local.properties`, the `GOOGLE_MAPS_API_KEY` environment variable, the
+settings file.
+
 See `android/local.properties.example`.
 
 ## iOS

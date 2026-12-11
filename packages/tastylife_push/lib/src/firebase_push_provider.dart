@@ -10,7 +10,9 @@ import 'push_provider.dart';
 ///
 /// Taken from the Firebase console (Project settings > Your apps), one app
 /// per store build. Nothing is committed: a build without them simply has no
-/// push.
+/// push - unless it was given the platform's own Firebase files instead
+/// (google-services.json, GoogleService-Info.plist; see [start] and
+/// docs/ops/mobile-release.md).
 ///
 ///   FIREBASE_PROJECT_ID, FIREBASE_MESSAGING_SENDER_ID,
 ///   FIREBASE_ANDROID_API_KEY, FIREBASE_ANDROID_APP_ID,
@@ -43,6 +45,36 @@ class FirebaseSettings {
   final String iosApiKey;
   final String iosAppId;
   final String iosBundleId;
+
+  /// Start Firebase for this build (QA TL-023), and say whether it runs.
+  ///
+  /// With the --dart-define settings when the build has them; otherwise
+  /// from the platform's own files, when the build was given them:
+  /// android/app/google-services.json (read by android/app/build.gradle.kts)
+  /// or GoogleService-Info.plist in the Xcode project. Never throws: a
+  /// build with neither runs on without push or crash reports.
+  Future<bool> start({TargetPlatform? platform}) async {
+    if (kIsWeb) return false;
+    final target = platform ?? defaultTargetPlatform;
+    final options = optionsFor(target);
+    final hasNativeFiles = target == TargetPlatform.android || target == TargetPlatform.iOS;
+    if (options == null && !hasNativeFiles) return false;
+
+    try {
+      if (Firebase.apps.isNotEmpty) return true;
+      if (options != null) {
+        await Firebase.initializeApp(options: options);
+      } else {
+        // The default app from the platform's own Firebase files; throws
+        // when the build has none.
+        await Firebase.initializeApp();
+      }
+      return true;
+    } catch (e) {
+      debugPrint('Firebase could not start; push is off: $e');
+      return false;
+    }
+  }
 
   /// The options for this platform, or null when this build has none.
   FirebaseOptions? optionsFor(TargetPlatform platform) {
@@ -82,14 +114,9 @@ class FirebasePushProvider implements PushProvider {
   /// Starts Firebase with this build's settings; null when the build has
   /// none or Firebase cannot start, so the app runs on without push.
   static Future<FirebasePushProvider?> start(FirebaseSettings settings) async {
-    if (kIsWeb) return null;
-    final options = settings.optionsFor(defaultTargetPlatform);
-    if (options == null) return null;
+    if (!await settings.start()) return null;
 
     try {
-      if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp(options: options);
-      }
       final messaging = FirebaseMessaging.instance;
       // iPhones: show notifications that arrive while the app is open too.
       await messaging.setForegroundNotificationPresentationOptions(alert: true, badge: true, sound: true);
