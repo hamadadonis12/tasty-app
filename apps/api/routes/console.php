@@ -31,6 +31,9 @@ Schedule::command('dispatch:measure-demand')->everyMinute()->withoutOverlapping(
  */
 Schedule::command('partners:webhooks --once')->everyMinute()->withoutOverlapping(5)->runInBackground();
 
+// In-app calls that rang out or ran too long are closed (docs/ops/in-app-calls.md).
+Schedule::command('calls:expire')->everyMinute()->withoutOverlapping(5);
+
 // Drivers whose app went quiet stop showing as online (audit NF-044).
 Schedule::command('drivers:offline-when-silent')->everyFiveMinutes()->withoutOverlapping(10);
 

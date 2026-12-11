@@ -766,3 +766,6 @@ require __DIR__.'/api_admin_network.php';
 
 // "Show number": customers' and drivers' full phone numbers, audited.
 require __DIR__.'/api_admin_contacts.php';
+
+// In-app calls between customer and driver (docs/ops/in-app-calls.md).
+require __DIR__.'/api_calls.php';

@@ -98,6 +98,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/AnalyticsController.php' => 'Reporting',
         // Messages to many people (G-127, #51).
         'Api/V1/Admin/BroadcastController.php' => 'Notifications',
+        // An order's in-app calls, for support (docs/ops/in-app-calls.md).
+        'Api/V1/Admin/CallLogController.php' => 'Fulfilment',
         'Api/V1/Admin/AuditController.php' => 'Platform',
         'Api/V1/Admin/CatalogueController.php' => 'Catalogue',
         'Api/V1/Admin/CityController.php' => 'Platform',
@@ -134,6 +136,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Auth/LoginController.php' => 'Identity',
         'Api/V1/Auth/PasswordController.php' => 'Identity',
         'Api/V1/Auth/TwoFactorController.php' => 'Identity',
+        // In-app calls between an order's customer and its driver.
+        'Api/V1/Calls/CallController.php' => 'Fulfilment',
         'Api/V1/Concerns/RequiresPermission.php' => 'Identity',
         'Api/V1/Customer/AddressController.php' => 'Customers',
         'Api/V1/Customer/AuthController.php' => 'Customers',

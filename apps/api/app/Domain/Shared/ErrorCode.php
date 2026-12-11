@@ -77,6 +77,8 @@ enum ErrorCode: string
     case SlotUnavailable = 'SLOT_UNAVAILABLE';
     case TipNotAllowed = 'TIP_NOT_ALLOWED';
     case ProofPhotoRequired = 'PROOF_PHOTO_REQUIRED';
+    // In-app calls (docs/ops/in-app-calls.md): details.reason says why.
+    case CallNotAllowed = 'CALL_NOT_ALLOWED';
 
     // --- Transport-level refusals that used to surface as 500 ---------------
     case CsrfTokenMismatch = 'CSRF_TOKEN_MISMATCH';
@@ -128,6 +130,7 @@ enum ErrorCode: string
             self::SlotUnavailable,
             self::TipNotAllowed,
             self::ProofPhotoRequired,
+            self::CallNotAllowed,
             self::AccountDeleted => 409,
             self::HandoverLocked => 423,
             self::RateLimited => 429,
@@ -197,6 +200,7 @@ enum ErrorCode: string
             self::SlotUnavailable => __('That time is not available. Choose another time.'),
             self::TipNotAllowed => __('A tip cannot be added to this order.'),
             self::ProofPhotoRequired => __('Take a photo of the delivery before finishing it.'),
+            self::CallNotAllowed => __('This call cannot be made right now.'),
             self::CsrfTokenMismatch => __('This page has expired. Reload it and try again.'),
             self::PayloadTooLarge => __('That file is too large.'),
             self::Maintenance => __('TastyLife is being updated. Please try again in a few minutes.'),

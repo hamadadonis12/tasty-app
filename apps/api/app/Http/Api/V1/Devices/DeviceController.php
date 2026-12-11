@@ -95,7 +95,7 @@ final class DeviceController extends Controller
         if (! empty($validated['install_id'])) {
             // The phone stays on record; it just stops receiving this
             // account's notifications.
-            (clone $own)->where('install_id', $validated['install_id'])->update(['token' => null, 'push_service' => null]);
+            (clone $own)->where('install_id', $validated['install_id'])->update(['token' => null, 'push_service' => null, 'voip_token' => null]);
         }
 
         if (! empty($validated['token'])) {
