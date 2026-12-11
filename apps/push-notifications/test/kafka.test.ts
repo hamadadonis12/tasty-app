@@ -29,6 +29,7 @@ test('notifications in, one result per phone out, bad messages set aside', { ski
     fcmCredentialsPath: '',
     hms: { appId: '', clientId: '', clientSecret: '' },
     apns: { keyPath: '', keyId: '', teamId: '', bundleId: 'com.tastylife.customer', production: true },
+    apnsVoip: { enabled: false, customerBundleId: 'com.tastylife.customer', driverBundleId: 'com.tastylife.driver' },
     sentry: { dsn: '', release: 'test', environment: 'test', tracesSampleRate: 0 },
   };
 

@@ -3,8 +3,11 @@ import type { Logger } from './log.ts';
 import type { SendOutcome, Sender } from './senders/types.ts';
 
 export interface DeliverOptions {
-  /** apns is optional: without it, Live Activity updates fail with a reason. */
-  senders: Record<Exclude<PushService, 'apns'>, Sender> & { apns?: Sender };
+  /**
+   * apns and apns_voip are optional: without them, Live Activity updates and
+   * iPhone call rings fail with a reason.
+   */
+  senders: Record<Exclude<PushService, 'apns' | 'apns_voip'>, Sender> & { apns?: Sender; apns_voip?: Sender };
   log: Logger;
   /** Waits between attempts on a passing problem. Three attempts in all. */
   retryDelaysMs?: number[];
@@ -55,7 +58,7 @@ export async function deliver(notification: Notification, options: DeliverOption
       for (let i = 0; i <= delays.length; i++) {
         attempts++;
         try {
-          outcome = await sender.send({ delivery: d, data: notification.data, expiresAt: notification.expires_at });
+          outcome = await sender.send({ delivery: d, app: notification.app, data: notification.data, expiresAt: notification.expires_at });
         } catch (e) {
           outcome = { status: 'retry', error: e instanceof Error ? e.message : String(e) };
         }

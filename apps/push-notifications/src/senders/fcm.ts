@@ -1,5 +1,5 @@
 import { createSign } from 'node:crypto';
-import { isDeliveryOffer, safeFetch, secondsLeft, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
+import { isCallEnded, isDeliveryOffer, isIncomingCall, safeFetch, secondsLeft, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
 
 /**
  * Firebase Cloud Messaging, HTTP v1. Sends to iPhones (through Apple's
@@ -114,7 +114,25 @@ export class FcmSender implements Sender {
    * Both expire with the offer: an offer arriving after it has gone is noise.
    */
   private message({ delivery, data, expiresAt }: PushMessage): Record<string, unknown> {
-    if (!isDeliveryOffer(data)) {
+    /*
+     * An in-app call stopped ringing (docs/ops/in-app-calls.md): silent, so
+     * the app, woken, takes its incoming call screen down. Never shown.
+     */
+    if (isCallEnded(data)) {
+      const ttl = secondsLeft(expiresAt, this.now());
+      return {
+        token: delivery.token,
+        data,
+        android: { priority: 'high', ...(ttl === null ? {} : { ttl: `${ttl}s` }) },
+        apns: { headers: { 'apns-priority': '5', 'apns-push-type': 'background' }, payload: { aps: { 'content-available': 1 } } },
+      };
+    }
+
+    // A ringing call is sent like an offer, below: Android data only at high
+    // priority (the app shows a full-screen incoming call), an iPhone
+    // without a PushKit token a time-sensitive alert; both expire with the
+    // ringing.
+    if (!isDeliveryOffer(data) && !isIncomingCall(data)) {
       return {
         token: delivery.token,
         notification: { title: delivery.title, body: delivery.body },
