@@ -257,6 +257,7 @@ It is not a language preference of the person (tracker N-10, rule in
 | `currency` | character(3) |  | `'CDF'::bpchar` |
 | `busy_extra_minutes` | smallint |  | `'0'::smallint` |
 | `busy_until` | timestamp(0) with time zone | yes |  |
+| `public_phone` | character varying(32) | yes |  |
 
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
 - Rule: `CHECK ((((lat >= ('-90'::integer)::numeric) AND (lat <= (90)::numeric)) AND ((lng >= ('-180'::integer)::numeric) AND (lng <= (180)::numeric)))) NOT VALID`
@@ -456,6 +457,8 @@ It is not a language preference of the person (tracker N-10, rule in
 | `notify_order_updates` | boolean |  | `true` |
 | `notify_offers` | boolean |  | `false` |
 | `phone_hash` | character(64) | yes |  |
+| `dietary_preferences` | jsonb |  | `'[]'::jsonb` |
+| `avoid_allergens` | jsonb |  | `'[]'::jsonb` |
 
 - Link: `FOREIGN KEY (default_address_id) REFERENCES customer_addresses(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL`

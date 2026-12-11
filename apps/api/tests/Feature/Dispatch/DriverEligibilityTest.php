@@ -115,6 +115,9 @@ final class DriverEligibilityTest extends TestCase
     public function a_stale_location_excludes_the_driver_at_the_ttl_boundary(): void
     {
         $ttl = (int) config('dispatch.location_ttl_seconds');
+        // The clock stands still, so a slow machine cannot push the "one
+        // second inside" driver over the line between setup and the check.
+        $this->freezeTime();
 
         // One second inside the window: still dispatchable.
         $fresh = $this->readyDriver($ttl - 1);
