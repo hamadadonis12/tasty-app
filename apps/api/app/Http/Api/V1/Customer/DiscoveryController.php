@@ -58,6 +58,16 @@ final class DiscoveryController extends Controller
 
     /**
      * Restaurants that can reach this point.
+     *
+     * Each row carries what delivery to this point costs, priced as
+     * `cart/validate` prices it for an address here (same fee rule, same
+     * distance), so the fee on the row is the one checkout charges:
+     * `delivery_fee_centimes` (the quote's delivery fee; a busy-time fee is
+     * a separate checkout line while it applies), `free_delivery_over_centimes`
+     * (null: no fee rule makes delivery free above an amount today) and
+     * `small_order_threshold_centimes` (below this subtotal a small-order fee
+     * is added; null when none applies). Each is null when it cannot be
+     * priced. `logo_url` and `cover_url` are https links, or null.
      */
     public function restaurants(Request $request): JsonResponse
     {
@@ -191,10 +201,20 @@ final class DiscoveryController extends Controller
         (new EloquentCollection($results->pluck('branch')->all()))->load(['restaurant.cuisines', 'restaurant.tags', 'district']);
         $city = app(CityDirectory::class)->forCell($cell);
 
+        // What delivery here costs from each branch, as checkout prices it
+        // (plan F3). Cached with the list: a fee rule change empties it.
+        $fees = app(StorefrontFees::class)->toCell($results->pluck('branch')->all(), $cell);
+
         return [
             'h3_cell' => $cell,
             'city' => CataloguePresenter::city($city),
-            'restaurants' => $results->map(fn (array $row): array => CataloguePresenter::storefront($this->restaurantOf($row['branch']), $row['branch']) + [
+            'restaurants' => $results->map(fn (array $row): array => CataloguePresenter::storefront($this->restaurantOf($row['branch']), $row['branch']) + ($fees[(int) $row['branch']->getKey()] ?? [
+                'delivery_fee_centimes' => null,
+                'free_delivery_over_centimes' => null,
+                'small_order_threshold_centimes' => null,
+            ]) + [
+                'logo_url' => CataloguePresenter::pictureUrl($row['branch']->restaurant->getAttribute('logo_path')),
+                'cover_url' => CataloguePresenter::pictureUrl($row['branch']->restaurant->getAttribute('cover_path')),
                 'id' => $row['branch']->restaurant->public_id,
                 'branch_id' => $row['branch']->public_id,
                 'name' => $row['branch']->restaurant->name,
@@ -219,6 +239,11 @@ final class DiscoveryController extends Controller
 
     /**
      * The menu for one branch, as it stands for this customer's location.
+     *
+     * `branch` carries what delivery to this point costs, priced as the
+     * restaurant list and `cart/validate` price it: `delivery_fee_centimes`,
+     * `free_delivery_over_centimes` and `small_order_threshold_centimes`
+     * (see the restaurant list).
      */
     public function menu(Request $request, string $branch): JsonResponse
     {
@@ -252,12 +277,12 @@ final class DiscoveryController extends Controller
         // The branch's state is worked out on every request, outside the
         // cache: opening time and the end of a pause change it with no
         // write to bump the cache (customer app audit P0 item 1).
-        $this->addBranchState($payload, $model);
+        $this->addBranchState($payload, $model, $this->serviceability->cellFor($validated['lat'], $validated['lng']));
 
         return ApiResponse::data($payload);
     }
 
-    private function addBranchState(mixed &$payload, Branch $model): void
+    private function addBranchState(mixed &$payload, Branch $model, string $cell): void
     {
         if (is_array($payload) && is_array($payload['branch'] ?? null)) {
             $payload['branch']['state'] = app(BranchState::class)->describe($model);
@@ -265,6 +290,9 @@ final class DiscoveryController extends Controller
             // Outside the cache too: an owner changing the hours or a fee
             // rule writes nothing that would empty it.
             $payload['branch'] += $this->storefrontInfo($model);
+            // Delivery to this customer's point, as the restaurant list and
+            // checkout price it (plan F3, R2, R5).
+            $payload['branch'] += app(StorefrontFees::class)->toCell([$model], $cell)[(int) $model->getKey()];
         }
 
         if (is_array($payload) && is_array($payload['restaurant'] ?? null)) {
@@ -322,6 +350,9 @@ final class DiscoveryController extends Controller
                 'id' => $model->restaurant->public_id,
                 'name' => $model->restaurant->name,
                 'description' => $model->restaurant->description,
+                // https links, or null (plan §6).
+                'logo_url' => CataloguePresenter::pictureUrl($model->restaurant->getAttribute('logo_path')),
+                'cover_url' => CataloguePresenter::pictureUrl($model->restaurant->getAttribute('cover_path')),
             ],
             'branch' => [
                 'id' => $model->public_id,
