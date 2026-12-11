@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Resources;
 
 use App\Application\Deliveries\FailedDeliveries;
+use App\Application\Orders\OrderArrival;
 use App\Application\Orders\OrderTips;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
@@ -165,6 +166,15 @@ final class CustomerOrderResource
             // for an order left at the door.
             'leave_at_door' => (bool) $order->getAttribute('leave_at_door'),
             'proof_of_delivery' => self::proofOfDelivery($order),
+
+            /*
+             * The arrival window from the delivery's own estimate
+             * ("11:45 - 12:00") and whether it is still on time; null until
+             * a delivery has an estimate, for a pickup, and once it is over.
+             */
+            'arrival' => OrderArrival::for($order),
+            // The restaurant's slug, for the logo bundled with the app.
+            'restaurant_slug' => $order->branch?->restaurant?->slug,
 
             'cancelled_at' => $order->cancelled_at?->toIso8601String(),
             // Translated from a fixed list; a restaurant's own words are

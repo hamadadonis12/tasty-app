@@ -433,26 +433,40 @@ final class CartAndOrderTest extends TestCase
     }
 
     #[Test]
-    public function a_second_order_while_one_is_on_the_way_is_refused_by_name(): void
+    public function one_order_more_than_the_cap_is_refused_by_name(): void
     {
+        config(['orders.max_active_per_customer' => 1]);
+
         $first = $this->orders->place($this->customer, $this->branch, $this->address, [$this->line()], 'first');
 
         try {
             $this->orders->place($this->customer, $this->branch, $this->address, [$this->line()], 'second');
-            $this->fail('A second live order should be refused.');
+            $this->fail('An order beyond the cap should be refused.');
         } catch (DomainException $e) {
             // Named, and carrying the order already in flight, so the app can
             // offer to open it rather than just saying no.
             $this->assertSame('ORDER_ALREADY_ACTIVE', $e->errorCode->value);
             $this->assertSame($first->public_id, $e->details['order_id']);
+            $this->assertSame(1, $e->details['limit']);
         }
 
         $this->assertSame(1, Order::count());
     }
 
     #[Test]
+    public function a_few_orders_may_be_on_the_way_at_once(): void
+    {
+        $this->orders->place($this->customer, $this->branch, $this->address, [$this->line()], 'first');
+        $this->orders->place($this->customer, $this->branch, $this->address, [$this->line()], 'second');
+
+        $this->assertSame(2, Order::count());
+    }
+
+    #[Test]
     public function a_cancelled_order_does_not_block_the_next_one(): void
     {
+        config(['orders.max_active_per_customer' => 1]);
+
         $first = $this->orders->place($this->customer, $this->branch, $this->address, [$this->line()], 'first');
         $first->forceFill(['status' => 'cancelled'])->save();
 

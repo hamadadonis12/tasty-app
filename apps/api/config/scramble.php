@@ -81,11 +81,13 @@ cannot be ordered until the customer resolves it. Nothing is silently dropped
 or substituted: that would mean sending someone food they did not choose at a
 price they were never shown.
 
-A customer may have one order in flight at a time; a second is refused with
-`ORDER_ALREADY_ACTIVE`, which carries the live order so the app can offer to
-open it. This is a v1 product rule rather than a safety constraint - the
-Customer app has a single tracking surface - and it is enforced in one place so
-it can be relaxed without touching anything else.
+A customer may have a few orders on the way at once (`orders.max_active_per_customer`,
+3 by default). One more is refused with `ORDER_ALREADY_ACTIVE`, which carries
+the newest live order and the list of them so the app can offer to open them;
+`POST /customer/cart/validate` reports the same thing beforehand as a
+`changes` entry of type `active_order_limit`. Orders for later do not count
+until they go to the restaurant. A repeated Confirm is never a second order:
+the Idempotency-Key returns the first.
 
 Points are earned only once an order has been confirmed delivered by the
 backend, never at checkout, and never more than once per order.

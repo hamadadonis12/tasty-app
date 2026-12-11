@@ -646,5 +646,6 @@
     "There are no driver terms to accept yet.": "Il n'y a pas encore de conditions à accepter.",
     "The terms were updated while you were reading them. Read the new version and accept it.": "Les conditions ont été mises à jour pendant votre lecture. Lisez la nouvelle version et acceptez-la.",
     "This version name is already used.": "Ce nom de version est déjà utilisé.",
-    "This version is already published.": "Cette version est déjà publiée."
+    "This version is already published.": "Cette version est déjà publiée.",
+    "You already have an order on the way. You can order again once it has arrived.|You already have :count orders on the way. You can order again once one of them has arrived.": "Vous avez déjà une commande en route. Vous pourrez commander à nouveau une fois qu'elle sera arrivée.|Vous avez déjà :count commandes en route. Vous pourrez commander à nouveau dès que l'une d'elles sera arrivée."
 }

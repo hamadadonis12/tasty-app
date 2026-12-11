@@ -40,6 +40,16 @@ return [
     'idempotency_window_minutes' => (int) env('ORDER_IDEMPOTENCY_WINDOW_MINUTES', 10),
 
     /*
+     * How many orders one customer may have on the way at the same time.
+     *
+     * Several at once, as on other delivery apps (breakfast for the office
+     * and lunch for home). Beyond this the next order is refused with
+     * ORDER_ALREADY_ACTIVE, and the price check says so before Confirm.
+     * Orders for later do not count until they go to the restaurant.
+     */
+    'max_active_per_customer' => (int) env('ORDER_MAX_ACTIVE_PER_CUSTOMER', 3),
+
+    /*
      * An order the restaurant has not accepted within this many minutes is
      * cancelled automatically and the customer's points are returned.
      */

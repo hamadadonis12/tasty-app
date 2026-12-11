@@ -143,7 +143,8 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
      * prove nothing about the database at all - it would pass against code
      * with no concurrency control whatsoever.
      */
-    private function startServer(): void
+    /** @param  array<string, string>  $extraEnv */
+    private function startServer(array $extraEnv = []): void
     {
         $config = config('database.connections.pgsql');
 
@@ -162,7 +163,7 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
             'CACHE_STORE' => 'array',
             'SESSION_DRIVER' => 'array',
             'QUEUE_CONNECTION' => 'sync',
-        ];
+        ] + $extraEnv;
 
         // ffi.enable=preload blocks FFI under every web SAPI, so without -d the
         // server answers 503 to anything touching H3 while the identical code
@@ -490,15 +491,18 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
     }
 
     #[Test]
-    public function simultaneous_different_orders_do_not_both_get_through(): void
+    public function simultaneous_different_orders_cannot_both_pass_the_cap(): void
     {
-        $this->startServer();
+        // The cap at one, so the race is on its last place: a customer may
+        // have a few orders on the way (3 by default), but two checkouts at
+        // the same instant must not both squeeze past the count.
+        $this->startServer(['ORDER_MAX_ACTIVE_PER_CUSTOMER' => '1']);
 
         $url = $this->baseUrl().'/api/v1/customer/orders';
 
         // Two genuinely different requests at once - not a retry. One must win
-        // and the other must be told why, rather than both landing and leaving
-        // the customer with two orders they did not intend.
+        // and the other must be told why, rather than both landing past the
+        // limit.
         $race = $this->raceUntilOverlapping([
             [$url, $this->token, 'key-a', $this->payload(1)],
             [$url, $this->token, 'key-b', $this->payload(3)],
