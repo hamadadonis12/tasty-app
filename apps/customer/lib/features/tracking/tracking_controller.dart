@@ -259,7 +259,10 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
 
         // The lock-screen card says what this screen says (CA-10); a
         // finished order takes it away.
-        await _card?.show(_order, tracking);
+        // With a few orders on the way, the notification card stays on the
+        // newest; this order keeps its own Live Activity either way.
+        final newest = _session.activeOrder;
+        await _card?.show(_order, tracking, primary: newest == null || newest.id == _order?.id);
       },
       (failure) async {
         /*

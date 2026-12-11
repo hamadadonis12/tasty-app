@@ -55,10 +55,17 @@ class LiveActivityMirror implements LiveOrderMirror {
   final Future<void> Function(String orderId) forgetToken;
 
   bool? _supported;
-  String? _activeOrderId;
 
-  /// The order whose card is on the lock screen, or null.
-  String? get activeOrderId => _activeOrderId;
+  /// The orders with a card on the lock screen, oldest first: one Live
+  /// Activity per order, so a customer with a few orders on the way sees
+  /// each (HungerStation pass).
+  final Set<String> _activeOrderIds = <String>{};
+
+  /// The newest order with a card on the lock screen, or null.
+  String? get activeOrderId => _activeOrderIds.isEmpty ? null : _activeOrderIds.last;
+
+  /// Every order with a card on the lock screen.
+  Set<String> get activeOrderIds => Set.unmodifiable(_activeOrderIds);
 
   @override
   Future<bool> show(LiveOrderCardContent content) async {
@@ -69,15 +76,13 @@ class LiveActivityMirror implements LiveOrderMirror {
 
     final state = content.toActivityState();
 
-    if (_activeOrderId == content.orderId) {
+    if (_activeOrderIds.contains(content.orderId)) {
       await _invoke<void>('update', {'orderId': content.orderId, 'state': state});
       return true;
     }
 
-    // Another order's card: that one is over as far as this phone knows.
-    final previous = _activeOrderId;
-    if (previous != null) await clear(previous);
-
+    // Another order gets a card of its own; the others stay until their
+    // orders end.
     final started = await _invoke<bool>('start', {
           'orderId': content.orderId,
           'reference': content.reference,
@@ -89,14 +94,14 @@ class LiveActivityMirror implements LiveOrderMirror {
         }) ??
         false;
 
-    if (started) _activeOrderId = content.orderId;
+    if (started) _activeOrderIds.add(content.orderId);
     return started;
   }
 
   @override
   Future<void> clear(String orderId, {LiveOrderCardContent? last}) async {
     if (!_isIos()) return;
-    if (_activeOrderId == orderId) _activeOrderId = null;
+    _activeOrderIds.remove(orderId);
 
     await _invoke<void>('end', {
       'orderId': orderId,
@@ -122,7 +127,7 @@ class LiveActivityMirror implements LiveOrderMirror {
         final token = args['token'];
         if (token is String && token.isNotEmpty) await sendToken(orderId, token);
       case 'ended':
-        if (_activeOrderId == orderId) _activeOrderId = null;
+        _activeOrderIds.remove(orderId);
         await forgetToken(orderId);
     }
     return null;

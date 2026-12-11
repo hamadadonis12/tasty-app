@@ -151,11 +151,11 @@ class CustomerLiveUpdates extends ChangeNotifier with WidgetsBindingObserver {
       do {
         _refreshAgain = false;
         await _session.refreshActiveOrder();
-        final active = _session.activeOrder;
+        final active = _session.activeOrders;
         final card = _card;
         if (card == null || _disposed) continue;
 
-        if (active == null) {
+        if (active.isEmpty) {
           // The server says nothing is on its way any more (a failed read
           // leaves the last order in place, so this is an answer): the order
           // on the card was delivered or cancelled.
@@ -163,8 +163,27 @@ class CustomerLiveUpdates extends ChangeNotifier with WidgetsBindingObserver {
           continue;
         }
 
-        final tracking = await _session.ordering.tracking(active.id);
-        await card.show(active, tracking.valueOrNull);
+        // An order no longer on its way ended: its card says how, then goes
+        // (HungerStation pass: the others stay).
+        if (_session.activeOrderFailure == null) {
+          final live = {for (final o in active) o.id};
+          for (final gone in card.shownOrderIds.where((id) => !live.contains(id)).toList()) {
+            final ended = await _session.ordering.order(gone);
+            final order = ended.valueOrNull;
+            if (order != null && (order.status == 'delivered' || order.status == 'cancelled')) {
+              await card.show(order, null);
+            } else {
+              await card.clearOrder(gone);
+            }
+          }
+        }
+
+        // Every order on its way, the newest last so the notification card
+        // and the home screen widgets end on it.
+        for (final order in active.reversed) {
+          final tracking = await _session.ordering.tracking(order.id);
+          await card.show(order, tracking.valueOrNull, primary: order.id == active.first.id);
+        }
       } while (_refreshAgain && !_disposed);
     } finally {
       _refreshing = false;

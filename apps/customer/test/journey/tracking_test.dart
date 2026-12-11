@@ -68,7 +68,7 @@ void main() {
       expect(tracking.hasOrder, isTrue);
       expect(tracking.order!.reference, isNotEmpty);
       // Restored by asking, which is what makes it survive a restart.
-      expect(backend.calls, contains('activeOrder'));
+      expect(backend.calls, contains('activeOrders'));
       expect(backend.calls, contains('tracking'));
     });
 

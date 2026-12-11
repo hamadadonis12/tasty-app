@@ -193,6 +193,18 @@ class CheckoutController extends ChangeNotifier {
   ApiFailure? get failure => _failure;
   CustomerOrder? get order => _order;
   ServiceableRestaurant? get branch => _branch;
+
+  /// Where a pickup is collected (TL-050): the branch's address from its
+  /// menu, or from the restaurant list.
+  String? get branchAddress {
+    final fromMenu = _menu?.address?.trim();
+    if (fromMenu != null && fromMenu.isNotEmpty) return fromMenu;
+    final fromList = _branch?.address?.trim();
+    return fromList == null || fromList.isEmpty ? null : fromList;
+  }
+
+  /// How long the kitchen takes, from the branch's menu, for "ready in about".
+  int? get preparationMinutes => _menu?.preparationMinutes;
   int get loyaltyPoints => _loyaltyPoints;
 
   List<CartChange> get changes => _quote?.changes ?? const [];
@@ -569,6 +581,9 @@ class CheckoutController extends ChangeNotifier {
 
     final key = _keyFor_(branch!.branchId, lines, point);
     final quote = _quote;
+    // The orders already on their way, so a lost answer is not mistaken for
+    // one of them (a customer may have a few at once).
+    _knownActive = {for (final o in _session.activeOrders) o.id};
 
     final result = await _session.ordering.placeOrder(
       branchId: branch.branchId,
@@ -657,6 +672,9 @@ class CheckoutController extends ChangeNotifier {
 
   Map<String, dynamic>? _placedBasket;
 
+  /// The orders on their way when Confirm was tapped.
+  Set<String> _knownActive = const {};
+
   /// After an unpaid mobile-money order was cancelled: the basket comes back
   /// and checkout starts again, so the customer can pay another way (cash,
   /// another network) without rebuilding it (customer app audit P0 item 5).
@@ -694,8 +712,17 @@ class CheckoutController extends ChangeNotifier {
   /// and the customer is shown their order rather than invited to place a
   /// second one.
   Future<CustomerOrder?> recoverAfterLostResponse() async {
-    final result = await _session.ordering.activeOrder();
-    final order = result.valueOrNull;
+    final result = await _session.ordering.activeOrders();
+    CustomerOrder? order;
+    // The newest order that was not already on its way before Confirm:
+    // with a few orders at once, the newest one could be an older order
+    // presented as the one just placed.
+    for (final candidate in result.valueOrNull ?? const <CustomerOrder>[]) {
+      if (!_knownActive.contains(candidate.id)) {
+        order = candidate;
+        break;
+      }
+    }
 
     if (order != null) {
       _order = order;

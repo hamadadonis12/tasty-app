@@ -365,8 +365,12 @@ abstract class OrderingRepository {
 
   Future<Result<Paged<CustomerOrder>>> history({int page = 1, int perPage = 20});
 
-  /// The one order still on its way, or null. Null is a normal answer.
+  /// The newest order still on its way, or null. Null is a normal answer.
   Future<Result<CustomerOrder?>> activeOrder();
+
+  /// Every order on its way, newest first; empty when there is none. A
+  /// customer may have a few at once (HungerStation pass).
+  Future<Result<List<CustomerOrder>>> activeOrders();
 
   /// Cancel an order the restaurant has not accepted yet (audit CA-11).
   Future<Result<CustomerOrder>> cancelOrder(String orderId, {required String idempotencyKey});
