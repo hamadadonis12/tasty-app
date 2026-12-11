@@ -15186,7 +15186,7 @@
         "/customer/branches/{branch}/menu": {
             "get": {
                 "operationId": "customer.menu",
-                "description": "`branch` carries what delivery to this point costs, priced as the\nrestaurant list and `cart/validate` price it: `delivery_fee_centimes`,\n`free_delivery_over_centimes` and `small_order_threshold_centimes`\n(see the restaurant list).",
+                "description": "`branch` carries what delivery to this point costs, priced as the\nrestaurant list and `cart/validate` price it: `delivery_fee_centimes`,\n`free_delivery_over_centimes` and `small_order_threshold_centimes`\n(see the restaurant list). `popular_item_ids` lists up to six dishes of\nthis menu, most ordered here over the last 30 days first, that can be\nordered now; empty with no history.",
                 "summary": "The menu for one branch, as it stands for this customer's location",
                 "tags": [
                     "Discovery"

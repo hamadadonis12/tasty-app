@@ -12,6 +12,7 @@ use App\Application\Menus\MenuSchedule;
 use App\Application\Restaurants\BranchState;
 use App\Application\Restaurants\StorefrontFees;
 use App\Domain\Menus\Availability;
+use App\Domain\Menus\PopularDishes;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Resources\CataloguePresenter;
@@ -29,6 +30,7 @@ use App\Support\SearchText;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Browsing, for guests and signed-in customers alike.
@@ -39,6 +41,12 @@ use Illuminate\Http\Request;
  */
 final class DiscoveryController extends Controller
 {
+    /** Dishes in a menu's "Popular" section (plan R4). */
+    private const POPULAR_COUNT = 6;
+
+    /** How long a branch's order ranking is kept. */
+    private const POPULAR_SECONDS = 3600;
+
     public function __construct(
         private readonly ServiceabilityService $serviceability,
         private readonly CatalogueCache $cache,
@@ -243,7 +251,9 @@ final class DiscoveryController extends Controller
      * `branch` carries what delivery to this point costs, priced as the
      * restaurant list and `cart/validate` price it: `delivery_fee_centimes`,
      * `free_delivery_over_centimes` and `small_order_threshold_centimes`
-     * (see the restaurant list).
+     * (see the restaurant list). `popular_item_ids` lists up to six dishes of
+     * this menu, most ordered here over the last 30 days first, that can be
+     * ordered now; empty with no history.
      */
     public function menu(Request $request, string $branch): JsonResponse
     {
@@ -345,7 +355,7 @@ final class DiscoveryController extends Controller
             ->orderBy('position')
             ->get();
 
-        return [
+        $payload = [
             'restaurant' => [
                 'id' => $model->restaurant->public_id,
                 'name' => $model->restaurant->name,
@@ -431,6 +441,65 @@ final class DiscoveryController extends Controller
                     })->values()->all(),
             ])->values()->all(),
         ];
+
+        $payload['popular_item_ids'] = $this->popularItemIds($model, $categories, $payload['categories']);
+
+        return $payload;
+    }
+
+    /**
+     * The "Popular" section (plan R4): up to six of the branch's most
+     * ordered dishes over the last 30 days that are on this menu and can be
+     * ordered now, most ordered first, as menu item ids. Empty with no
+     * order history.
+     *
+     * The ranking comes from the orders (Ordering's data, asked through
+     * PopularDishes) and is kept for an hour; which of those dishes are
+     * available is read from this menu, so a sold-out dish drops out with
+     * the menu's own cache.
+     *
+     * @param  EloquentCollection<int, MenuCategory>  $categories
+     * @param  list<array<string, mixed>>  $shown  the categories as this menu shows them
+     * @return list<string>
+     */
+    private function popularItemIds(Branch $model, EloquentCollection $categories, array $shown): array
+    {
+        $ranked = Cache::remember(
+            "menu:popular:{$model->id}",
+            self::POPULAR_SECONDS,
+            fn (): array => app(PopularDishes::class)->mostOrdered((int) $model->id, now()->subDays(30), 30),
+        );
+
+        $publicIds = [];
+        foreach ($categories as $category) {
+            foreach ($category->items as $item) {
+                $publicIds[(int) $item->getKey()] = (string) $item->public_id;
+            }
+        }
+
+        $available = [];
+        foreach ($shown as $category) {
+            foreach ($category['items'] as $item) {
+                if ($item['available'] === true) {
+                    $available[(string) $item['id']] = true;
+                }
+            }
+        }
+
+        $popular = [];
+        foreach ($ranked as $id) {
+            $publicId = $publicIds[(int) $id] ?? null;
+
+            if ($publicId !== null && isset($available[$publicId]) && ! in_array($publicId, $popular, true)) {
+                $popular[] = $publicId;
+            }
+
+            if (count($popular) === self::POPULAR_COUNT) {
+                break;
+            }
+        }
+
+        return $popular;
     }
 
     private function restaurantOf(Branch $branch): Restaurant

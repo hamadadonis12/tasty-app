@@ -1467,7 +1467,9 @@ export interface paths {
          * @description `branch` carries what delivery to this point costs, priced as the
          *     restaurant list and `cart/validate` price it: `delivery_fee_centimes`,
          *     `free_delivery_over_centimes` and `small_order_threshold_centimes`
-         *     (see the restaurant list).
+         *     (see the restaurant list). `popular_item_ids` lists up to six dishes of
+         *     this menu, most ordered here over the last 30 days first, that can be
+         *     ordered now; empty with no history.
          */
         get: operations["customer.menu"];
         put?: never;
