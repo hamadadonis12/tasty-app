@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -70,12 +71,21 @@ final class DemoEndpointAbsentInProductionTest extends TestCase
             // Pinned too, so a developer's .env with localhost cannot leak in.
             'CORS_ALLOWED_ORIGINS' => 'https://restaurant.example.test,https://admin.example.test',
             'SANCTUM_STATEFUL_DOMAINS' => 'restaurant.example.test,admin.example.test',
+            // And it refuses to start with sign-in codes shown (QA TL-059),
+            // which a developer's .env turns on.
+            'OTP_EXPOSE_IN_RESPONSES' => 'false',
+            'OTP_DEMO_ACCEPT_ANY_CODE' => 'false',
         ] as $key => $value) {
             $this->before[$key] ??= getenv($key);
             putenv("{$key}={$value}");
             $_ENV[$key] = $value;
             $_SERVER[$key] = $value;
         }
+
+        // A fresh reader of the environment: the shared one lets .env
+        // overwrite any value an earlier test's application loaded from it,
+        // so the pins above lost to .env whenever this ran after another test.
+        Env::enablePutenv();
 
         $app = require __DIR__.'/../../../../bootstrap/app.php';
         $app->make(Kernel::class)->bootstrap();

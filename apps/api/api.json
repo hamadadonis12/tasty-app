@@ -5346,6 +5346,9 @@
                                                                         "timezone": {
                                                                             "type": "string"
                                                                         },
+                                                                        "public_phone": {
+                                                                            "description": "The number customers see on the restaurant page (QA TL-029)."
+                                                                        },
                                                                         "preparation_minutes": {
                                                                             "type": "integer"
                                                                         },
@@ -5396,6 +5399,7 @@
                                                                         "address",
                                                                         "status",
                                                                         "timezone",
+                                                                        "public_phone",
                                                                         "preparation_minutes",
                                                                         "busy",
                                                                         "effective_preparation_minutes",
@@ -5530,6 +5534,9 @@
                                                                 "timezone": {
                                                                     "type": "string"
                                                                 },
+                                                                "public_phone": {
+                                                                    "description": "The number customers see on the restaurant page (QA TL-029)."
+                                                                },
                                                                 "preparation_minutes": {
                                                                     "type": "integer"
                                                                 },
@@ -5580,6 +5587,7 @@
                                                                 "address",
                                                                 "status",
                                                                 "timezone",
+                                                                "public_phone",
                                                                 "preparation_minutes",
                                                                 "busy",
                                                                 "effective_preparation_minutes",
@@ -5717,6 +5725,9 @@
                                                                 "timezone": {
                                                                     "type": "string"
                                                                 },
+                                                                "public_phone": {
+                                                                    "description": "The number customers see on the restaurant page (QA TL-029)."
+                                                                },
                                                                 "preparation_minutes": {
                                                                     "type": "integer"
                                                                 },
@@ -5767,6 +5778,7 @@
                                                                 "address",
                                                                 "status",
                                                                 "timezone",
+                                                                "public_phone",
                                                                 "preparation_minutes",
                                                                 "busy",
                                                                 "effective_preparation_minutes",
@@ -5874,6 +5886,9 @@
                                                                 "timezone": {
                                                                     "type": "string"
                                                                 },
+                                                                "public_phone": {
+                                                                    "description": "The number customers see on the restaurant page (QA TL-029)."
+                                                                },
                                                                 "preparation_minutes": {
                                                                     "type": "integer"
                                                                 },
@@ -5924,6 +5939,7 @@
                                                                 "address",
                                                                 "status",
                                                                 "timezone",
+                                                                "public_phone",
                                                                 "preparation_minutes",
                                                                 "busy",
                                                                 "effective_preparation_minutes",
@@ -38542,6 +38558,14 @@
                                         ],
                                         "maxLength": 32
                                     },
+                                    "public_phone": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Shown to customers on the restaurant page (QA TL-029); left\nempty, no number is shown.",
+                                        "maxLength": 32
+                                    },
                                     "preparation_minutes": {
                                         "type": [
                                             "integer",
@@ -38595,6 +38619,9 @@
                                                                 "timezone": {
                                                                     "type": "string"
                                                                 },
+                                                                "public_phone": {
+                                                                    "description": "The number customers see on the restaurant page (QA TL-029)."
+                                                                },
                                                                 "preparation_minutes": {
                                                                     "type": "integer"
                                                                 },
@@ -38645,6 +38672,7 @@
                                                                 "address",
                                                                 "status",
                                                                 "timezone",
+                                                                "public_phone",
                                                                 "preparation_minutes",
                                                                 "busy",
                                                                 "effective_preparation_minutes",
@@ -39830,6 +39858,10 @@
                                                                 "timezone": {
                                                                     "type": "string"
                                                                 },
+                                                                "utc_offset_minutes": {
+                                                                    "type": "integer",
+                                                                    "description": "The restaurant clock's offset now, so a phone on another clock\ncan say \"Kinshasa time\" beside the slots (QA TL-052)."
+                                                                },
                                                                 "slot_minutes": {
                                                                     "type": "integer"
                                                                 },
@@ -39850,6 +39882,7 @@
                                                                 "enabled",
                                                                 "fulfilment",
                                                                 "timezone",
+                                                                "utc_offset_minutes",
                                                                 "slot_minutes",
                                                                 "max_days_ahead",
                                                                 "lead_minutes",
@@ -51235,8 +51268,11 @@
                                                                                 "timezone": {
                                                                                     "type": "string"
                                                                                 },
+                                                                                "public_phone": {
+                                                                                    "description": "The number customers see on the restaurant page (QA TL-029)."
+                                                                                },
                                                                                 "preparation_minutes": {
-                                                                                    "type": "string"
+                                                                                    "type": "integer"
                                                                                 },
                                                                                 "busy": {
                                                                                     "type": [
@@ -51285,6 +51321,7 @@
                                                                                 "address",
                                                                                 "status",
                                                                                 "timezone",
+                                                                                "public_phone",
                                                                                 "preparation_minutes",
                                                                                 "busy",
                                                                                 "effective_preparation_minutes",
@@ -51401,6 +51438,9 @@
                                                                 "timezone": {
                                                                     "type": "string"
                                                                 },
+                                                                "public_phone": {
+                                                                    "description": "The number customers see on the restaurant page (QA TL-029)."
+                                                                },
                                                                 "preparation_minutes": {
                                                                     "type": "integer"
                                                                 },
@@ -51451,6 +51491,7 @@
                                                                 "address",
                                                                 "status",
                                                                 "timezone",
+                                                                "public_phone",
                                                                 "preparation_minutes",
                                                                 "busy",
                                                                 "effective_preparation_minutes",

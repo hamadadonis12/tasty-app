@@ -9,10 +9,12 @@ use App\Application\Customers\CatalogueCache;
 use App\Application\Devices\PushResultHandler;
 use App\Application\Notifications\BroadcastAudience;
 use App\Application\Payments\PaymentOptions;
+use App\Application\Pricing\StorefrontFeeQuote;
 use App\Application\Realtime\StaffBranches;
 use App\Application\Reporting\BroadcastRecipients;
 use App\Application\Reporting\DriverPayoutDestinations;
 use App\Application\Restaurants\RestaurantAccess;
+use App\Application\Restaurants\StorefrontFees;
 use App\Application\Settlements\DriverAdjustmentLedger;
 use App\Application\Settlements\DriverCashLedger;
 use App\Application\Settlements\PayoutDestinations;
@@ -104,6 +106,8 @@ class AppServiceProvider extends ServiceProvider
         // Which branches' realtime feeds a restaurant member may join
         // (G-181): the feed asks through its own port; Catalogue answers.
         $this->app->bind(StaffBranches::class, RestaurantAccess::class);
+        // The restaurant page's fees come from Ordering's pricing (QA TL-029).
+        $this->app->bind(StorefrontFees::class, StorefrontFeeQuote::class);
 
         // Where a driver's statement is paid (G-121): Payments asks through
         // its own port; Reporting answers from the Drivers module.

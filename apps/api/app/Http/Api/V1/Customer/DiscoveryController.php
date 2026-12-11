@@ -9,8 +9,8 @@ use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\ServiceabilityService;
 use App\Application\Menus\MenuImages;
 use App\Application\Menus\MenuSchedule;
-use App\Application\Pricing\DeliveryPricing;
 use App\Application\Restaurants\BranchState;
+use App\Application\Restaurants\StorefrontFees;
 use App\Domain\Menus\Availability;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -89,11 +89,6 @@ final class DiscoveryController extends Controller
         // Accents, apostrophes, plurals and spaces forgiven (QA TL-045).
         $words = SearchText::words((string) $validated['q']);
 
-        // Only punctuation typed: nothing to look for.
-        if ($words === []) {
-            return ApiResponse::data(['restaurants' => [], 'dishes' => []]);
-        }
-
         /*
          * The branches that reach this point, as plain values: restaurant id
          * => [branch id, branch public id, restaurant public id, name,
@@ -102,7 +97,9 @@ final class DiscoveryController extends Controller
          * @var array<int, array{branch_id: int, branch: string, restaurant: string, name: string, orderable: bool, known_as: string}> $reach
          */
         $reach = [];
-        foreach ($this->serviceability->serviceableBranches($validated['lat'], $validated['lng']) as $row) {
+        // Only punctuation typed: nothing to look for, so nothing is in reach.
+        $branches = $words === [] ? [] : $this->serviceability->serviceableBranches($validated['lat'], $validated['lng']);
+        foreach ($branches as $row) {
             $branch = $row['branch'];
             $restaurant = $branch->getRelationValue('restaurant');
             if (! $restaurant instanceof Restaurant) {
@@ -286,18 +283,7 @@ final class DiscoveryController extends Controller
     private function storefrontInfo(Branch $model): array
     {
         $timezone = (string) ($model->getAttribute('timezone') ?: app(CityDirectory::class)->timezone((int) $model->getAttribute('city_id')));
-        $currency = (string) ($model->getAttribute('currency') ?? 'CDF');
-
-        try {
-            // Zero rings: the fee next door, the least anyone pays.
-            $fees = app(DeliveryPricing::class)->fees($model, 0, PHP_INT_MAX, $currency);
-            $feeFrom = $fees['delivery_fee_centimes'];
-            $minimum = $fees['minimum_order_centimes'];
-        } catch (\Throwable) {
-            // No exchange rate for a fee in another currency: say nothing
-            // rather than a wrong amount. Checkout still prices it.
-            [$feeFrom, $minimum] = [null, null];
-        }
+        $fees = app(StorefrontFees::class)->for($model);
 
         $phone = trim((string) $model->getAttribute('public_phone'));
 
@@ -313,8 +299,8 @@ final class DiscoveryController extends Controller
                     'closes' => substr((string) $h->closes_at, 0, 5),
                 ])->values()->all(),
             'timezone' => $timezone,
-            'minimum_order_centimes' => $minimum,
-            'delivery_fee_from_centimes' => $feeFrom,
+            'minimum_order_centimes' => $fees['minimum_order_centimes'],
+            'delivery_fee_from_centimes' => $fees['delivery_fee_from_centimes'],
         ];
     }
 
