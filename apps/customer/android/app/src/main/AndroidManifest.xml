@@ -9,8 +9,17 @@
          ACCESS_BACKGROUND_LOCATION nor a foreground service is declared. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
-    <!-- Voice search (speech_to_text) -->
+    <!-- Voice search (speech_to_text), and in-app calls with the driver -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- In-app calls (docs/ops/in-app-calls.md): earpiece or speaker
+         (flutter_webrtc); an incoming call that rings, vibrates and opens
+         full screen on a locked phone (flutter_callkit_incoming). From
+         Android 14 full screen also needs the customer's permission; without
+         it the call shows as a ringing notification. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- Lock-screen live order tracking (flutter_local_notifications).
          POST_NOTIFICATIONS is runtime-requested on Android 13+ when the
          customer places their first order. -->

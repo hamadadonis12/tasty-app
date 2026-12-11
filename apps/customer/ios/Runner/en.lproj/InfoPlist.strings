@@ -1,0 +1,2 @@
+/* Permission texts in English (Info.plist has the same). Add this folder to the Runner target in Xcode. */
+"NSMicrophoneUsageDescription" = "TastyLife uses the microphone so you can talk to your driver in an in-app call, and search for food with your voice.";

@@ -127,7 +127,15 @@ class CustomerLiveUpdates extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
+  /// In-app calls (docs/ops/in-app-calls.md, features/calls): told about
+  /// call events on the customer's channel. Null in tests and without calls.
+  static void Function(String type, Map<String, dynamic> data)? onCallEvent;
+
   void _onEvent(String type, Map<String, dynamic> data) {
+    if (type.startsWith('call.')) {
+      onCallEvent?.call(type, data);
+      return;
+    }
     if (type != 'order.changed' && !type.startsWith('delivery.')) return;
 
     final orderId = data['order_id'];
