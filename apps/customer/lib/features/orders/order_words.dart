@@ -19,6 +19,14 @@ class OrderWords {
 
   static bool isMobileMoney(String? code) => code != null && code != 'cash';
 
+  /// The heading over the order's address, by where the order is (TL-041):
+  /// a cancelled or not yet delivered order was never "delivered to".
+  static String addressHeading(CustomerOrder order) => switch (order.status) {
+        'delivered' => tr('Delivered to'),
+        'cancelled' => tr('Address'),
+        _ => tr('Delivering to'),
+      };
+
   /// Why the order was cancelled, from the API's fixed list of reasons, in
   /// the customer's language. Null for an order that was not cancelled.
   static String? cancellationReason(CustomerOrder order) {
