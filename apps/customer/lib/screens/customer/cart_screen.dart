@@ -91,11 +91,8 @@ Future<void> editBagLine(BuildContext context, CartItem line) async {
     messenger.showSnackBar(SnackBar(content: Text(tr('This dish is not on the menu right now.'))));
     return;
   }
-  await Navigator.of(context).push(
-    MaterialPageRoute(
-      builder: (_) => CustomizeOrderScreen(item: item, restaurantName: restaurant.name, restaurant: restaurant, editLine: line),
-    ),
-  );
+  // The same sheet as on the menu, with the line's choices filled in (plan O6).
+  await showOptionsSheet(context, item: item, restaurant: restaurant, editLine: line);
 }
 
 /// "Add more items" (plan B1): back to the bag's restaurant. When its menu
@@ -184,9 +181,7 @@ const _sideWords = {
 Future<void> addAlsoLike(BuildContext context, Restaurant restaurant, MenuItem item) async {
   HapticFeedback.selectionClick();
   if (item.modifiers.any((g) => g.required || g.minSelect > 0)) {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => CustomizeOrderScreen(item: item, restaurantName: restaurant.name, restaurant: restaurant),
-    ));
+    await showOptionsSheet(context, item: item, restaurant: restaurant);
     return;
   }
   CartController.instance.add(CartItem(

@@ -135,7 +135,7 @@ void main() {
       expect(find.byKey(const Key('history-help-o-2')), findsOneWidget);
       // On its way: the sentence and the window, no "Order again".
       expect(find.byKey(const Key('history-live-o-3')), findsOneWidget);
-      expect(find.text('Your order is on the way'), findsOneWidget);
+      expect(find.text('Your order is on its way'), findsOneWidget);
       expect(find.byKey(const Key('history-window-o-3')), findsOneWidget);
       expect(find.byKey(const Key('history-order-again-o-3')), findsNothing);
 

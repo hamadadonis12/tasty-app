@@ -23,8 +23,7 @@ import '../../l10n/tr.dart';
 /// visible behind it.
 ///
 /// [editLine] opens a line already in the bag with its choices filled in
-/// (plan O6; the bag still pushes [CustomizeOrderScreen] as a page until it
-/// calls this). [allowScheduling] lets a closed restaurant's dishes go in the
+/// (plan O6: the bag's Edit opens this sheet). [allowScheduling] lets a closed restaurant's dishes go in the
 /// bag for an order later (plan R7).
 Future<void> showOptionsSheet(
   BuildContext context, {

@@ -1872,4 +1872,9 @@ const frenchStrings = <String, String>{
       'Chercher dans le menu',
   'No dish called "{query}" here':
       'Aucun plat « {query} » ici',
+  // One stage wording (plan T3), as the server words them
+  'A driver is on the way to the restaurant':
+      'Un livreur est en route vers le restaurant',
+  'Your order is on its way':
+      'Votre commande est en route',
 };

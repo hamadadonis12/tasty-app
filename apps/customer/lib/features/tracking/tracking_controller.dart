@@ -206,8 +206,14 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
 
   String get statusLabel => orderStatusLabel(_order, _tracking);
 
-  /// The order's state in words, from what the backend said. Shared with the
-  /// lock-screen card (CA-10), so the two never word the same stage apart.
+  /// The order's state in one sentence: the tracking headline, the Home
+  /// card (ActiveOrderCard.sentence) and the lock-screen card (CA-10) all
+  /// use this, so no two places word the same stage apart (plan T3).
+  ///
+  /// Once a driver has the order, the delivery's own label from the server
+  /// is used ("Your driver is at the restaurant", "Your driver has arrived");
+  /// before that, and where only the order is known, the order's status.
+  /// The two agree on the stages both can see.
   static String orderStatusLabel(CustomerOrder? order, OrderTracking? t) {
     // A finished order says so (audit NF-088): a cancelled order whose
     // delivery was still moving used to keep showing "Heading to you".
@@ -221,21 +227,31 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
 
     // Mobile money not paid yet: the restaurant has not got it, so it is
     // not "sent to the restaurant" (customer app audit P0 item 6).
-    if (!finished && order != null && order.canPayNow) return tr('Waiting for payment');
+    if (!finished && order != null && (order.canPayNow || (order.awaitingPayment && order.status != 'cancelled'))) {
+      return tr('Waiting for payment');
+    }
 
-    // Otherwise the delivery's own label when there is a delivery, the
-    // order's status if not. Both are the backend's words.
     if (!finished && t?.stageLabel != null) return t!.stageLabel!;
+
+    // The restaurant by name when it is known; the sentences without a name
+    // otherwise (never "Waiting for The restaurant ...").
+    final restaurant = (order?.restaurant ?? '').trim();
+    final named = restaurant.isNotEmpty;
+    final pickup = order?.isPickup ?? false;
 
     return switch (orderStatus) {
       // Ordered for later: the restaurant gets it in time (G-124).
       'scheduled' => tr('Scheduled'),
+      'placed' when named => tr('Waiting for {restaurant} to accept your order', {'restaurant': restaurant}),
       'placed' => tr('Sent to the restaurant'),
-      'accepted' => tr('The restaurant is preparing your order'),
-      'preparing' => tr('Being prepared'),
-      'ready' => tr('Ready, waiting for a driver'),
-      'dispatched' => tr('A driver is on the way to collect it'),
-      'picked_up' => tr('On the way to you'),
+      'accepted' || 'preparing' when named => tr('{restaurant} is preparing your order', {'restaurant': restaurant}),
+      'accepted' || 'preparing' => tr('The restaurant is preparing your order'),
+      'ready' when pickup && named => tr('Your order is ready to collect at {restaurant}', {'restaurant': restaurant}),
+      'ready' when pickup => tr('Ready to collect'),
+      'ready' => tr('Your order is ready for its driver'),
+      // The server's words for these stages (DeliveryStage::customerLabel).
+      'dispatched' => tr('A driver is on the way to the restaurant'),
+      'picked_up' => tr('Your order is on its way'),
       'delivered' => tr('Delivered'),
       'cancelled' => tr('Cancelled'),
       _ => tr('Following your order'),

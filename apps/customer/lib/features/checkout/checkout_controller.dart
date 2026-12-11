@@ -11,6 +11,7 @@ import '../../state/cart_controller.dart';
 import 'checkout_memory.dart';
 import 'idempotency_key.dart';
 import '../../l10n/tr.dart';
+import '../../widgets/eta_window_text.dart';
 
 /// Where checkout has got to.
 enum CheckoutStage {
@@ -98,14 +99,12 @@ class CheckoutController extends ChangeNotifier {
   // --- The window for "as soon as possible" (plan F2, C2) ---------------------
 
   /// "20–30 min" from one estimate: the estimate less and plus 5 minutes,
-  /// each to the nearest 5. The rule the restaurant rows and the menu use,
-  /// so the promise does not change from screen to screen.
+  /// each to the nearest 5. Worked out by [EtaWindow], the rule the
+  /// restaurant rows and the menu use, so the promise does not change from
+  /// screen to screen.
   static (int, int)? etaWindow(int? minutes) {
-    if (minutes == null || minutes <= 0) return null;
-    int nearest5(int m) => ((m + 2) ~/ 5) * 5;
-    final low = nearest5(minutes - 5) < 5 ? 5 : nearest5(minutes - 5);
-    final high = nearest5(minutes + 5);
-    return (low, high > low ? high : low + 5);
+    final b = EtaWindow.bounds(minutes);
+    return b == null ? null : (b.low, b.high);
   }
 
   /// The window for now: delivered after the delivery estimate, ready to
