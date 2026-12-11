@@ -33,7 +33,10 @@ class AppConfig {
       ),
       showSimulatedOtp: bool.fromEnvironment('CUSTOMER_SHOW_SIMULATED_OTP'),
       developmentTools: bool.fromEnvironment('CUSTOMER_DEV_TOOLS'),
-      googleMapsConfigured: bool.fromEnvironment('GOOGLE_MAPS_CONFIGURED'),
+      // Either flag, or the key itself in the build's settings file, which
+      // Android's Gradle build also reads (QA TL-016).
+      googleMapsConfigured: bool.fromEnvironment('GOOGLE_MAPS_CONFIGURED') ||
+          String.fromEnvironment('GOOGLE_MAPS_API_KEY') != '',
       simulateLocation: bool.fromEnvironment('CUSTOMER_SIMULATE_LOCATION'),
       liveUpdates: bool.fromEnvironment('LIVE_UPDATES', defaultValue: true),
     );
@@ -73,6 +76,9 @@ class AppConfig {
   ///
   /// Passed at build time:
   ///   --dart-define=GOOGLE_MAPS_CONFIGURED=true
+  /// or GOOGLE_MAPS_API_KEY in the --dart-define-from-file settings, which
+  /// Android's build also uses as the key. iPhones still read the key from
+  /// ios/Flutter/Maps.xcconfig (docs/ops/mobile-release.md).
   final bool googleMapsConfigured;
 
   /// Whether this build stands in a fixed test point (Gombe, Kinshasa) for
@@ -90,10 +96,21 @@ class AppConfig {
   /// Why this build must not run, or null (audits CA-12, DA-02): a store
   /// build that talks to its server over plain http, or to this machine,
   /// would send passwords and codes in the clear - or reach nothing.
-  static String? releaseProblem(String apiBaseUrl, {bool release = kReleaseMode}) {
+  ///
+  /// A production release that would show sign-in codes on screen is
+  /// refused too (QA TL-059): anyone could sign in to any phone number.
+  static String? releaseProblem(
+    String apiBaseUrl, {
+    bool release = kReleaseMode,
+    bool showSimulatedOtp = const bool.fromEnvironment('CUSTOMER_SHOW_SIMULATED_OTP'),
+    String environment = const String.fromEnvironment('APP_ENVIRONMENT', defaultValue: 'production'),
+  }) {
     if (!release) return null;
     if (!apiBaseUrl.startsWith('https://')) {
       return 'This build has no secure server address. Rebuild with --dart-define=API_BASE_URL=https://...';
+    }
+    if (showSimulatedOtp && environment == 'production') {
+      return 'This build would show sign-in codes on screen. Rebuild without --dart-define=CUSTOMER_SHOW_SIMULATED_OTP=true.';
     }
     return null;
   }

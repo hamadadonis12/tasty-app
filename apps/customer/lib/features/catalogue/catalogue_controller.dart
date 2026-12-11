@@ -7,6 +7,7 @@ import '../../domain/models/catalogue_models.dart';
 import '../../models/restaurant.dart' as local;
 import '../session/customer_session.dart';
 import 'catalogue_assembler.dart';
+import 'search_text.dart';
 
 /// What the customer can order from, right now, where they are.
 ///
@@ -101,10 +102,10 @@ class CatalogueController extends ChangeNotifier {
   }
 
   List<local.Restaurant> forTag(String tag) {
-    final needle = tag.toLowerCase();
-
+    // The restaurant's cuisine and tag codes and names, compared in plain
+    // form (QA TL-024): "cafe" finds "Café", "late-night" finds "Late night".
     return restaurants
-        .where((r) => r.tags.contains(needle) || r.cuisine.toLowerCase().contains(needle))
+        .where((r) => SearchText.matches('${r.cuisine} ${r.tags.join(' ')}', tag))
         .toList(growable: false);
   }
 

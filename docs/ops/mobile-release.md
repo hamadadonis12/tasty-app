@@ -22,6 +22,90 @@ app and a version.
 Without the signing secrets it stops with a notice; it never produces a
 debug-signed "release".
 
+## A customer build for testers, step by step (Mac developer)
+
+The outside tester's staging APK (1.1.0 build 11) would not start on x86_64
+phones, was signed with the public debug key, had no Firebase and no Maps
+key, showed 1.0.0 in Settings and put the sign-in code on screen (QA TL-013,
+TL-022, TL-023, TL-016, TL-026, TL-059). All of these come from how the APK
+was built. Build it like this instead.
+
+**Once, on the Mac:**
+
+1. **Upload key**: get `tastylife-upload.jks` and its passwords from the
+   password manager (or create it, "The Android upload key" below) and write
+   `apps/customer/android/key.properties`:
+
+   ```properties
+   storeFile=/Users/you/tastylife-upload.jks
+   storePassword=...
+   keyAlias=upload
+   keyPassword=...
+   ```
+
+   A release build without it stops with "android/key.properties is
+   missing"; with a value missing or a wrong path it says which. Never pass
+   `-PallowDebugSigning` for a build that leaves the team.
+2. **Build settings file**: copy `apps/customer/config/example.json` to
+   `apps/customer/config/staging.json` (git-ignored) and fill it in:
+   `API_BASE_URL`, `APP_ENVIRONMENT=staging`, `GOOGLE_MAPS_API_KEY` (the
+   staging key, restricted to `com.tastylife.customer` and the upload key's
+   SHA-1: `keytool -list -v -keystore ~/tastylife-upload.jks -alias upload`),
+   and either the `FIREBASE_*` values or step 3.
+3. **Firebase files** (instead of the `FIREBASE_*` values, either works):
+   Firebase console > Project settings > the customer Android app >
+   download `google-services.json` into `apps/customer/android/app/`; the
+   iOS app's `GoogleService-Info.plist` into `apps/customer/ios/Runner/` and
+   add it to the Runner target in Xcode (Copy Bundle Resources). Both are
+   git-ignored. The app starts Firebase from the `FIREBASE_*` values when it
+   has them, otherwise from these files.
+4. **iPhone Maps key**: also put the key in `apps/customer/ios/Flutter/Maps.xcconfig`
+   (`GOOGLE_MAPS_API_KEY = ...`, git-ignored): iOS reads it from there,
+   Android from the settings file.
+
+**Each build:**
+
+```bash
+cd apps/customer
+flutter pub get            # once after pulling: package_info_plus is now listed directly
+(cd ios && pod install)    # iPhone only; commit the updated ios/Podfile.lock
+flutter build apk --release \
+  --build-name 1.1.0 --build-number 12 \
+  --dart-define-from-file=config/staging.json
+```
+
+- Do **not** pass `--target-platform` (the default includes x86_64). If you
+  must, include `android-x64`; Gradle then packs native code only for the
+  CPUs listed, so an x86_64 phone never finds a folder without Flutter.
+- `--build-name/--build-number` is what Settings and the licences page now
+  show ("1.1.0 (12)"); raise the build number every time.
+- Never add `CUSTOMER_SHOW_SIMULATED_OTP=true` to a build for outside
+  testers: it shows the sign-in code on screen. A build with
+  `APP_ENVIRONMENT=production` refuses to start with it, and the production
+  API refuses to start with `OTP_EXPOSE_IN_RESPONSES` or
+  `OTP_DEMO_ACCEPT_ANY_CODE` on. For an outside tester on staging, set
+  `OTP_EXPOSE_IN_RESPONSES=false` on staging and give the tester a real
+  number with a working SMS provider, or a demo number you read the code
+  for from the logs.
+- To make a missing Maps key stop the build: add `-PrequireGoogleMaps`.
+
+**Check the APK before sending it:**
+
+```bash
+APK=build/app/outputs/flutter-apk/app-release.apk
+keytool -printcert -jarfile $APK | grep -i owner     # must not say CN=Android Debug
+unzip -l $APK | grep libflutter.so                   # one per CPU folder: arm64-v8a, armeabi-v7a, x86_64
+unzip -p $APK resources.arsc | strings | grep -c google_app_id   # 1 or more with google-services.json
+```
+
+**CI** (`.github/workflows/mobile-release.yml`, Actions > Mobile release >
+Run workflow, or a `customer-v1.2.0` tag) does the same from secrets: the
+upload key, `CUSTOMER_GOOGLE_SERVICES_JSON_BASE64` (`base64 -w0
+google-services.json`) or the `FIREBASE_*` values, `GOOGLE_MAPS_API_KEY`;
+it fails a debug-signed APK or a CPU folder without `libflutter.so`, and
+warns when there is no Firebase at all. These builds are production
+builds (`APP_ENVIRONMENT=production`).
+
 ## What the owner must provide
 
 GitHub > Settings > Environments > **mobile-release** (create it): add
@@ -44,6 +128,7 @@ Actions.
 | `FIREBASE_CUSTOMER_ANDROID_APP_ID`, `FIREBASE_DRIVER_ANDROID_APP_ID` | variables | The Android app ids registered in Firebase |
 | `HMS_CUSTOMER_APP_ID`, `HMS_DRIVER_APP_ID` | variables | AppGallery Connect |
 | `GOOGLE_MAPS_API_KEY` | secret | Customer app maps; restrict it to the app's package and signing certificate |
+| `CUSTOMER_GOOGLE_SERVICES_JSON_BASE64`, `DRIVER_GOOGLE_SERVICES_JSON_BASE64` | secrets | Optional, instead of the `FIREBASE_*` values: `base64 -w0 google-services.json` of that app (QA TL-023) |
 | `SUPPORT_PHONE` | variable | The number the apps' Help screens call |
 | `APP_STORE_ID` | variable | The customer app's number in App Store Connect (`https://apps.apple.com/app/id<number>`), passed as `--dart-define=APP_STORE_ID=...` to the iPhone build. Without it an iPhone told to update has no button to the App Store; Android needs nothing (Google Play by `com.tastylife.customer`) |
 
@@ -210,7 +295,8 @@ builds without those settings send nothing: collection is off in
 `AndroidManifest.xml` (`firebase_crashlytics_collection_enabled`) and
 `Info.plist` (`FirebaseCrashlyticsCollectionEnabled`), and
 `lib/services/crash_reporting.dart` turns it on only under those conditions.
-No `google-services.json` or `GoogleService-Info.plist` is needed. No user id
+Or, instead of those values, the app's `google-services.json` /
+`GoogleService-Info.plist` (above, QA TL-023). No user id
 is set: a report carries the error, the app version, the phone model and
 system and Crashlytics' random installation id, as the privacy policy says.
 

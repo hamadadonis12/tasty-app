@@ -50,3 +50,8 @@ app.*.map.json
 # See docs/demo/google-maps-setup.md.
 /android/local.properties
 /ios/Flutter/Maps.xcconfig
+
+# Build settings files for --dart-define-from-file (QA TL-016, TL-023):
+# API address, Firebase and Maps keys. Only the example is committed.
+/config/*.json
+!/config/example.json

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Application\Cities\CityDirectory;
 use App\Application\Deliveries\FailedDeliveries;
 use App\Application\Orders\OrderArrival;
 use App\Application\Orders\OrderTips;
@@ -13,6 +14,7 @@ use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 use App\Models\DeliveryFailure;
 use App\Models\Order;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
 /**
@@ -52,6 +54,10 @@ final class CustomerOrderResource
             // Ordered for later (G-124): the slot chosen, and whether it is
             // still waiting to go to the restaurant. Free to cancel until then.
             'scheduled_for' => $order->getAttribute('scheduled_for')?->toIso8601String(),
+            // The same slot on the restaurant's clock, as the time picker
+            // showed it (QA TL-052): a phone set to another time zone must
+            // not move 13:00 to 14:00.
+            'scheduled_local' => self::scheduledLocal($order),
             'is_scheduled' => $order->isScheduled(),
             'released_at' => $order->getAttribute('released_at')?->toIso8601String(),
             'can_cancel' => in_array($order->status, [OrderStatus::Scheduled, OrderStatus::Placed], true),
@@ -166,6 +172,11 @@ final class CustomerOrderResource
                 // Taken off after ordering (audit G-131).
                 'adjusted_centimes' => (int) ($order->getAttribute('adjusted_centimes') ?? 0),
                 'total_centimes' => $order->total_centimes,
+                // The driver's tip and what the customer hands over or pays
+                // in all, so the order page, the receipt and checkout show
+                // the same amount (QA TL-058).
+                'tip_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),
+                'amount_due_centimes' => OrderTips::amountDue($order),
 
                 'currency' => $order->currency ?? 'CDF',
             ],
@@ -300,6 +311,26 @@ final class CustomerOrderResource
         ];
 
         return $tracking;
+    }
+
+    /**
+     * The chosen slot on the branch's clock, or null for an order for now.
+     *
+     * @return array{date: string, time: string, timezone: string}|null
+     */
+    private static function scheduledLocal(Order $order): ?array
+    {
+        $for = $order->getAttribute('scheduled_for');
+
+        if ($for === null) {
+            return null;
+        }
+
+        $branch = $order->getRelationValue('branch') ?? $order->branch;
+        $timezone = (string) ($branch?->getAttribute('timezone') ?: app(CityDirectory::class)->timezone($branch === null ? null : (int) $branch->getAttribute('city_id')));
+        $local = CarbonImmutable::instance($for)->setTimezone($timezone);
+
+        return ['date' => $local->format('Y-m-d'), 'time' => $local->format('H:i'), 'timezone' => $timezone];
     }
 
     private static function firstName(?string $name): ?string

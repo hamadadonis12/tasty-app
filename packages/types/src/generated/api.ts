@@ -7228,6 +7228,8 @@ export interface operations {
                                 address: string;
                                 status: string;
                                 timezone: string;
+                                /** @description The number customers see on the restaurant page (QA TL-029). */
+                                public_phone: unknown;
                                 preparation_minutes: number;
                                 /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
                                 busy: {
@@ -7308,6 +7310,8 @@ export interface operations {
                             address: string;
                             status: string;
                             timezone: string;
+                            /** @description The number customers see on the restaurant page (QA TL-029). */
+                            public_phone: unknown;
                             preparation_minutes: number;
                             /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
                             busy: {
@@ -7389,6 +7393,8 @@ export interface operations {
                             address: string;
                             status: string;
                             timezone: string;
+                            /** @description The number customers see on the restaurant page (QA TL-029). */
+                            public_phone: unknown;
                             preparation_minutes: number;
                             /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
                             busy: {
@@ -7457,6 +7463,8 @@ export interface operations {
                             address: string;
                             status: string;
                             timezone: string;
+                            /** @description The number customers see on the restaurant page (QA TL-029). */
+                            public_phone: unknown;
                             preparation_minutes: number;
                             /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
                             busy: {
@@ -21174,6 +21182,11 @@ export interface operations {
                     lat: number;
                     lng: number;
                     contact_phone?: string | null;
+                    /**
+                     * @description Shown to customers on the restaurant page (QA TL-029); left
+                     *     empty, no number is shown.
+                     */
+                    public_phone?: string | null;
                     preparation_minutes?: number | null;
                 };
             };
@@ -21191,6 +21204,8 @@ export interface operations {
                             address: string;
                             status: string;
                             timezone: string;
+                            /** @description The number customers see on the restaurant page (QA TL-029). */
+                            public_phone: unknown;
                             preparation_minutes: number;
                             /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
                             busy: {
@@ -21594,6 +21609,11 @@ export interface operations {
                             /** @enum {string} */
                             fulfilment: "pickup" | "delivery";
                             timezone: string;
+                            /**
+                             * @description The restaurant clock's offset now, so a phone on another clock
+                             *     can say "Kinshasa time" beside the slots (QA TL-052).
+                             */
+                            utc_offset_minutes: number;
                             slot_minutes: number;
                             max_days_ahead: number;
                             /** @description Preparation (busy mode included) plus travel: the least notice. */
@@ -25921,7 +25941,9 @@ export interface operations {
                                 address: string;
                                 status: string;
                                 timezone: string;
-                                preparation_minutes: string;
+                                /** @description The number customers see on the restaurant page (QA TL-029). */
+                                public_phone: unknown;
+                                preparation_minutes: number;
                                 /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
                                 busy: {
                                     extra_minutes: number;
@@ -25982,6 +26004,8 @@ export interface operations {
                             address: string;
                             status: string;
                             timezone: string;
+                            /** @description The number customers see on the restaurant page (QA TL-029). */
+                            public_phone: unknown;
                             preparation_minutes: number;
                             /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
                             busy: {

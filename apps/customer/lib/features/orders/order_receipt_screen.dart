@@ -110,7 +110,7 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                     if (order.scheduledFor != null) ...[
                       const SizedBox(height: TastySpacing.stackSm),
                       Text(
-                        tr('For {time}', {'time': _when(context, order.scheduledFor!)}),
+                        tr('For {time}', {'time': OrderWords.scheduledWhen(order)}),
                         key: const Key('receipt-scheduled-for'),
                         style: text.titleSmall,
                       ),
@@ -242,13 +242,19 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                           tr('{loyaltyPointsRedeemed} points', {'loyaltyPointsRedeemed': order.totals!.loyaltyPointsRedeemed}),
                           '−${_money(order.totals!.discountCentimes)}',
                         ),
+                      // A tip chosen at checkout is paid with the order:
+                      // above the total, and in it, so this page says the
+                      // same amount checkout did (QA TL-058). All of it is
+                      // the driver's.
+                      if (order.tipCentimes > 0 && order.amountDue > order.totalCentimes)
+                        _row(context, tr('Tip for your driver'), formatMoney(order.tipCentimes, order.currency)),
                       const SizedBox(height: TastySpacing.stackSm),
-                      _row(context, tr('Total'), _money(order.totals!.totalCentimes), emphasis: true),
+                      _row(context, tr('Total'), _money(order.amountDue), emphasis: true),
                       // How it is paid (TL-041).
                       if (order.paymentMethod != null)
                         _row(context, tr('Payment'), OrderWords.paymentMethod(order.paymentMethod)),
-                      // All of it the driver's, not part of the total (#54).
-                      if (order.tipCentimes > 0)
+                      // A tip given after delivery was paid on its own.
+                      if (order.tipCentimes > 0 && order.amountDue <= order.totalCentimes)
                         _row(context, tr('Tip for your driver'), formatMoney(order.tipCentimes, order.currency)),
                       if (order.totals!.deliveryFeeIsPlaceholder) ...[
                         const SizedBox(height: TastySpacing.stackSm),
@@ -280,6 +286,7 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                           'delivery': tr('Delivery'),
                           'discount': tr('Points discount'),
                           'total': tr('Total'),
+                          'tip': tr('Tip for your driver'),
                         },
                       ),
                     ),
@@ -372,12 +379,6 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
       SnackBar(content: Text(tr('Thank you. All of your tip goes to your driver.'))),
     );
     await _load();
-  }
-
-  static String _when(BuildContext context, DateTime at) {
-    final local = at.toLocal();
-    final l = MaterialLocalizations.of(context);
-    return '${l.formatMediumDate(local)} ${l.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
   }
 
   static String _dateLabel(BuildContext context, CustomerOrder order) {

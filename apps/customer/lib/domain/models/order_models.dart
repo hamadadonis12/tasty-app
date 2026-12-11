@@ -315,6 +315,9 @@ class CustomerOrder {
     this.adjustments = const [],
     this.deliveryFailureMessage,
     this.scheduledFor,
+    this.scheduledLocalDate,
+    this.scheduledLocalTime,
+    this.scheduledTimezone,
     this.isScheduled = false,
     this.canCancel,
     this.tipCentimes = 0,
@@ -340,6 +343,7 @@ class CustomerOrder {
         ? (json['delivery_failure'] as Map).cast<String, dynamic>()
         : null;
     final tip = json['tip'] is Map ? (json['tip'] as Map).cast<String, dynamic>() : null;
+    final local = json['scheduled_local'] is Map ? (json['scheduled_local'] as Map).cast<String, dynamic>() : null;
     final proof = json['proof_of_delivery'] is Map
         ? (json['proof_of_delivery'] as Map).cast<String, dynamic>()
         : null;
@@ -353,6 +357,10 @@ class CustomerOrder {
       restaurantSlug: json['restaurant_slug'] as String?,
       // Ordered for later (G-124).
       scheduledFor: _parseDate(json['scheduled_for']),
+      // The same time on the restaurant's clock (QA TL-052).
+      scheduledLocalDate: local?['date'] as String?,
+      scheduledLocalTime: local?['time'] as String?,
+      scheduledTimezone: local?['timezone'] as String?,
       isScheduled: json['is_scheduled'] as bool? ?? json['status'] == 'scheduled',
       canCancel: json['can_cancel'] as bool?,
       // The driver's tip and what is paid in all (tracker #54).
@@ -445,6 +453,28 @@ class CustomerOrder {
 
   /// The time chosen for an order for later (G-124), or null for "now".
   final DateTime? scheduledFor;
+
+  /// The chosen time on the restaurant's clock, as the time picker showed
+  /// it (QA TL-052): "2026-12-11", "13:00", "Africa/Kinshasa". Null from an
+  /// API that does not send it, or for an order for now.
+  final String? scheduledLocalDate;
+  final String? scheduledLocalTime;
+  final String? scheduledTimezone;
+
+  /// Whether the phone keeps a different clock from the restaurant at the
+  /// chosen time - then the time is labelled with the restaurant's city.
+  bool get scheduledOnOtherClock {
+    final at = scheduledFor;
+    final date = scheduledLocalDate;
+    final time = scheduledLocalTime;
+    if (at == null || date == null || time == null) return false;
+    final wall = DateTime.tryParse('${date}T$time:00Z');
+    if (wall == null) return false;
+    return wall.difference(at.toUtc()) != at.toLocal().timeZoneOffset;
+  }
+
+  /// "Kinshasa", from "Africa/Kinshasa".
+  String? get scheduledCity => scheduledTimezone?.split('/').last.replaceAll('_', ' ');
 
   /// Ordered for later and not yet sent to the restaurant.
   final bool isScheduled;

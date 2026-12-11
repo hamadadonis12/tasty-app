@@ -23,8 +23,88 @@ val localProperties = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
+/*
+ * The --dart-define values of this build, as Flutter hands them to Gradle
+ * (the "dart-defines" property: comma-separated, each base64 "NAME=value").
+ * Read so one settings file - `--dart-define-from-file=config/staging.json`
+ * - can carry the Maps key too (QA TL-016).
+ */
+val dartDefines: Map<String, String> =
+    (project.findProperty("dart-defines") as String?)
+        ?.split(",")
+        ?.mapNotNull { entry ->
+            runCatching { String(java.util.Base64.getDecoder().decode(entry), Charsets.UTF_8) }.getOrNull()
+        }
+        ?.mapNotNull { pair -> pair.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }
+        ?.toMap()
+        ?: emptyMap()
+
 val googleMapsApiKey: String =
-    (localProperties.getProperty("GOOGLE_MAPS_API_KEY") ?: System.getenv("GOOGLE_MAPS_API_KEY") ?: "")
+    localProperties.getProperty("GOOGLE_MAPS_API_KEY")?.takeIf { it.isNotBlank() }
+        ?: System.getenv("GOOGLE_MAPS_API_KEY")?.takeIf { it.isNotBlank() }
+        ?: dartDefines["GOOGLE_MAPS_API_KEY"]
+        ?: ""
+
+/*
+ * Firebase from android/app/google-services.json (QA TL-023), when the
+ * build was given one: from CI (the CUSTOMER_GOOGLE_SERVICES_JSON_BASE64
+ * secret) or put there by hand on a developer's machine. Never committed
+ * (android/.gitignore).
+ *
+ * Read here rather than with the com.google.gms.google-services plugin, so
+ * the build needs no extra plugin: the same string resources the plugin
+ * writes (google_app_id, google_api_key, gcm_defaultSenderId, project_id,
+ * google_storage_bucket) for this app's package, which Firebase starts from
+ * when the app has no --dart-define Firebase settings
+ * (packages/tastylife_push FirebaseSettings.start).
+ */
+val firebaseResources: Map<String, String> = run {
+    val file = project.file("google-services.json")
+    if (!file.exists()) return@run emptyMap()
+
+    @Suppress("UNCHECKED_CAST")
+    val json = groovy.json.JsonSlurper().parse(file) as Map<String, Any?>
+    val projectInfo = json["project_info"] as? Map<String, Any?> ?: emptyMap()
+    val clients = json["client"] as? List<Map<String, Any?>> ?: emptyList()
+    val client = clients.firstOrNull { c ->
+        val info = c["client_info"] as? Map<String, Any?>
+        val android = info?.get("android_client_info") as? Map<String, Any?>
+        android?.get("package_name") == "com.tastylife.customer"
+    } ?: throw GradleException(
+        "android/app/google-services.json has no Android app com.tastylife.customer. " +
+            "Download the file of the customer app from the Firebase console.",
+    )
+    val info = client["client_info"] as Map<String, Any?>
+    val apiKey = (client["api_key"] as? List<Map<String, Any?>>)?.firstOrNull()?.get("current_key") as? String
+
+    listOfNotNull(
+        (info["mobilesdk_app_id"] as? String)?.let { "google_app_id" to it },
+        apiKey?.let { "google_api_key" to it },
+        apiKey?.let { "google_crash_reporting_api_key" to it },
+        (projectInfo["project_number"] as? String)?.let { "gcm_defaultSenderId" to it },
+        (projectInfo["project_id"] as? String)?.let { "project_id" to it },
+        (projectInfo["storage_bucket"] as? String)?.let { "google_storage_bucket" to it },
+    ).toMap()
+}
+
+/*
+ * The CPU types this APK carries native code for (QA TL-013).
+ *
+ * Exactly the ones Flutter built its engine for (`--target-platform`;
+ * by default arm, arm64 and x64). A plugin that ships x86_64 libraries into
+ * an APK built without Flutter's x86_64 engine made Android pick the x86_64
+ * folder on emulators and Chromebooks and then find no Flutter engine: the
+ * app closed at once. Now such an APK has no x86_64 folder, and those
+ * devices run its ARM code instead; the default build includes x86_64.
+ */
+val flutterAbis: List<String> = run {
+    val abiFor = mapOf("android-arm" to "armeabi-v7a", "android-arm64" to "arm64-v8a", "android-x64" to "x86_64")
+    val targets = (project.findProperty("target-platform") as String?)
+        ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
+        ?: listOf("android-arm", "android-arm64", "android-x64")
+    targets.mapNotNull { abiFor[it] }.ifEmpty { abiFor.values.toList() }
+}
+val splitPerAbi = (project.findProperty("split-per-abi") as String?) == "true"
 
 android {
     namespace = "com.tastylife.customer"
@@ -51,6 +131,23 @@ android {
 
         // Substituted into AndroidManifest.xml, so the key is never in source.
         manifestPlaceholders["googleMapsApiKey"] = googleMapsApiKey
+
+        // Firebase from google-services.json, when there is one (TL-023).
+        firebaseResources.forEach { (name, value) -> resValue("string", name, value) }
+
+        // Native code only for the CPUs Flutter built for (TL-013). Not with
+        // --split-per-abi, where Flutter makes one APK per CPU itself.
+        if (!splitPerAbi) {
+            ndk {
+                abiFilters.clear()
+                abiFilters.addAll(flutterAbis)
+            }
+        }
+    }
+
+    // Needed for the Firebase resources above.
+    buildFeatures {
+        resValues = true
     }
 
     /*
@@ -64,6 +161,18 @@ android {
     val keyFile = rootProject.file("key.properties")
     if (keyFile.exists()) {
         keyFile.inputStream().use { keyProperties.load(it) }
+
+        // A key.properties with a value missing, or pointing at no file,
+        // says so plainly (QA TL-022) instead of an obscure signing error.
+        val missing = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+            .filter { keyProperties.getProperty(it).isNullOrBlank() }
+        if (missing.isNotEmpty()) {
+            throw GradleException("android/key.properties is missing ${missing.joinToString()}. See docs/ops/mobile-release.md.")
+        }
+        val store = file(keyProperties.getProperty("storeFile"))
+        if (!store.exists()) {
+            throw GradleException("android/key.properties points at ${store.path}, which does not exist. See docs/ops/mobile-release.md.")
+        }
     }
 
     signingConfigs {
@@ -114,12 +223,23 @@ dependencies {
 // -PallowDebugSigning (Gradle property). Debug builds are unaffected.
 val releaseKeyMissing = !rootProject.file("key.properties").exists()
 val debugSigningAllowed = project.hasProperty("allowDebugSigning")
+// -PrequireGoogleMaps: a release that must have maps stops without a key
+// (QA TL-016; docs/demo/google-maps-setup.md).
+val mapsRequired = project.hasProperty("requireGoogleMaps")
 tasks.configureEach {
     if ((name == "packageRelease" || name == "signReleaseBundle") && releaseKeyMissing && !debugSigningAllowed) {
         doFirst {
             throw GradleException(
                 "android/key.properties is missing: a release build would be signed with the public debug key. " +
                     "Add the upload key (docs/ops/mobile-release.md) or pass -PallowDebugSigning for a local test build.",
+            )
+        }
+    }
+    if ((name == "packageRelease" || name == "signReleaseBundle") && mapsRequired && googleMapsApiKey.isBlank()) {
+        doFirst {
+            throw GradleException(
+                "No Google Maps key: set GOOGLE_MAPS_API_KEY in android/local.properties, the environment or the " +
+                    "--dart-define file (docs/ops/mobile-release.md).",
             )
         }
     }

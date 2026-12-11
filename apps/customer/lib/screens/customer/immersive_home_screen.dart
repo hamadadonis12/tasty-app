@@ -406,13 +406,14 @@ class _PromoStories extends StatelessWidget {
       'Salads',
       'assets/restaurants/buffalo-chicken-salad.jpg',
       true,
-      tags: ['salads', 'burgers'],
+      // Restaurants with a salads section, not every burger place.
+      tags: ['salads'],
     ),
     _PromoItem(
       'Desserts',
       'assets/restaurants/tacos-glaces.jpg',
       false,
-      tags: ['dessert', 'cafe'],
+      tags: ['desserts'],
     ),
     _PromoItem(
       'Crêpes',

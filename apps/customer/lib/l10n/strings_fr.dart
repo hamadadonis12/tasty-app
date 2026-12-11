@@ -82,6 +82,8 @@ const frenchStrings = <String, String>{
   'Choose a time': 'Choisir une heure',
   'Choose an amount.': 'Choisissez un montant.',
   'For {time}': 'Pour {time}',
+  '{city} time': 'heure de {city}',
+  'Times are {city} time.': 'Heures de {city}.',
   'It has not gone to the restaurant yet, so nothing is charged. A payment already made is refunded.': 'Elle n\'a pas encore été envoyée au restaurant : rien n\'est facturé. Un paiement déjà effectué est remboursé.',
   'Keep it': 'La garder',
   'Leave it at the door': 'La laisser devant la porte',

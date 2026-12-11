@@ -416,6 +416,31 @@ final class OtpService
     }
 
     /**
+     * A production server refuses to start with either sign-in shortcut
+     * switched on (QA TL-059).
+     *
+     * Both are already ignored there (exposeCode, demoModeAllowed); this
+     * makes the mistake loud instead of silent, so a settings file copied
+     * from staging is caught at the deploy rather than trusted. Called when
+     * the application boots.
+     */
+    public static function refuseUnsafeProductionSettings(): void
+    {
+        if (! app()->environment('production')) {
+            return;
+        }
+
+        $on = array_keys(array_filter([
+            'OTP_EXPOSE_IN_RESPONSES' => (bool) config('otp.expose_in_responses'),
+            'OTP_DEMO_ACCEPT_ANY_CODE' => (bool) config('otp.demo_accept_any_code'),
+        ]));
+
+        if ($on !== []) {
+            throw new \RuntimeException(implode(' and ', $on).' must be false in production: sign-in codes would be shown or not checked. Remove it from the production settings.');
+        }
+    }
+
+    /**
      * Demo sign-in is never honoured in production, whatever the setting says.
      *
      * A production server holds real customers; accepting any code there lets
