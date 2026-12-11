@@ -434,7 +434,8 @@ class _PromoStories extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     return SizedBox(
-      height: 110,
+      // Taller with the label when the type is large, so it is not cut.
+      height: 110 + (textScaleOf(context) - 1).clamp(0.0, 1.5) * 16,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(
@@ -550,14 +551,12 @@ class _SectionHeader extends StatelessWidget {
               children: [
                 Text(title, style: text.titleMedium),
                 const SizedBox(height: 4),
-                Row(
-                  children: [
-                    if (trailing != null) ...[
-                      trailing!,
-                      const SizedBox(width: TastySpacing.stackSm),
-                    ],
-                    seeAll,
-                  ],
+                // Wraps to a second line rather than run off the edge.
+                Wrap(
+                  spacing: TastySpacing.stackSm,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [?trailing, seeAll],
                 ),
               ],
             );
