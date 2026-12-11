@@ -1700,4 +1700,8 @@ const frenchStrings = <String, String>{
       'Noté {rating}',
   'Rated {rating}. Show ratings':
       'Noté {rating}. Voir les notes',
+  '1 dish fits your diet':
+      '1 plat convient à votre régime',
+  '{count} dishes fit your diet':
+      '{count} plats conviennent à votre régime',
 };

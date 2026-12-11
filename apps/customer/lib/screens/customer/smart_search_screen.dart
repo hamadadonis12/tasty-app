@@ -16,6 +16,7 @@ import '../../models/restaurant.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import 'customize_order_screen.dart';
+import 'find_my_craving_screen.dart';
 import 'restaurant_detail_screen.dart';
 import '../../features/catalogue/search_text.dart';
 import '../../l10n/tr.dart';
@@ -363,6 +364,46 @@ class _IdleState extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.all(TastySpacing.marginPage),
           children: [
+            // Find My Craving lives here now that Home is one list (plan
+            // F2): the place to go when you do not know what you want.
+            Material(
+              color: scheme.primary.withValues(alpha: 0.12),
+              borderRadius: TastyRadii.lgRadius,
+              child: InkWell(
+                key: const Key('search-find-my-craving'),
+                borderRadius: TastyRadii.lgRadius,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FindMyCravingScreen()));
+                },
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 56),
+                  child: Padding(
+                    padding: const EdgeInsets.all(TastySpacing.stackMd),
+                    child: Row(
+                      children: [
+                        Icon(Icons.auto_awesome, color: scheme.primary),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(tr('Find My Craving'), style: text.titleSmall),
+                              Text(
+                                tr('Pick a mood and see restaurants that match.'),
+                                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: TastySpacing.stackLg),
             // No dietary chips: the menu API carries no dietary data, so
             // they filtered nothing.
             // Recent searches
@@ -491,11 +532,14 @@ class _ResultTile extends StatelessWidget {
             // (TL-053); it used to open the restaurant at the top. A dish
             // only the server found opens its restaurant, whose menu has the
             // dish's options.
+            // The dish opens as the same sheet as on the menu (plan O1).
+            if (dish != null && hit.fromMenu) {
+              showOptionsSheet(context, item: dish, restaurant: hit.restaurant);
+              return;
+            }
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => dish != null && hit.fromMenu
-                    ? CustomizeOrderScreen(item: dish, restaurantName: hit.restaurant.name, restaurant: hit.restaurant)
-                    : RestaurantDetailScreen(restaurant: hit.restaurant),
+                builder: (_) => RestaurantDetailScreen(restaurant: hit.restaurant),
               ),
             );
           },

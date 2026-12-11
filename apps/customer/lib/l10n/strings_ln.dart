@@ -76,4 +76,6 @@ const lingalaStrings = <String, String>{
   'Free delivery over {amount}': 'Livraison ofele soki eleki {amount}',
   'Rated {rating}': 'Note {rating}',
   'Rated {rating}. Show ratings': 'Note {rating}. Lakisa ba note',
+  '1 dish fits your diet': 'Bilei 1 ekokani na régime na yo',
+  '{count} dishes fit your diet': 'Bilei {count} ekokani na régime na yo',
 };

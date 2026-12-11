@@ -1,6 +1,8 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../domain/models/engagement_models.dart';
+import '../../features/account/dietary_preferences_screen.dart';
 import '../../features/session/customer_services.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
@@ -58,30 +60,89 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
     'Late night': 'late-night',
   };
 
-  void _findCraving() {
+  /// Only restaurants with a dish that fits the customer's diet (TL-005),
+  /// while this is on; a chip turns it off.
+  bool _dietOnly = true;
+
+  /// The menus are being read to check them against the diet.
+  bool _checking = false;
+
+  /// How many matching restaurants the diet left out.
+  int _hidden = 0;
+
+  /// The most restaurants whose menus are read for one search.
+  static const _menusChecked = 12;
+
+  @override
+  void initState() {
+    super.initState();
+    DietaryPreferencesStore.instance.load();
+  }
+
+  /// The customer's dietary preferences, when they have saved some.
+  DietaryPreferences? get _diet {
+    final diet = DietaryPreferencesStore.instance.current;
+    return diet == null || diet.isEmpty ? null : diet;
+  }
+
+  /// How many dishes on [r]'s menu fit [diet], reading the menu if needed.
+  Future<int> _fitting(Restaurant r, DietaryPreferences diet) async {
+    var menu = r.menu;
+    final branchId = r.branchId;
+    if (menu.isEmpty && branchId != null) {
+      menu = (await CustomerServices.instance.catalogue.loadMenu(branchId))?.menu ?? const [];
+    }
+    return menu.where((d) => d.available && diet.fits(d.markCodes)).length;
+  }
+
+  Future<void> _findCraving() async {
     HapticFeedback.mediumImpact();
-    final out = <_Recommendation>[];
+    final candidates = <(Restaurant, List<String>)>[];
     for (final r in CustomerServices.instance.catalogue.restaurants) {
       final hay = '${r.cuisine} ${r.tags.join(' ')}';
       final matches = _selected
           .where((mood) => SearchText.matches(hay, _moodCodes[mood] ?? mood))
           .map(tr)
           .toList();
-      if (matches.isNotEmpty || _selected.isEmpty) {
-        out.add(
-          _Recommendation(
-            restaurant: r,
-            reason: _selected.isEmpty
-                ? tr('In {district} · {etaRange}', {'district': r.district, 'etaRange': r.etaRange})
-                : tr('Matches your {moods} mood · {etaRange}', {'moods': matches.join(', '), 'etaRange': r.etaRange}),
-          ),
-        );
-      }
+      if (matches.isNotEmpty || _selected.isEmpty) candidates.add((r, matches));
     }
-    out.sort((a, b) => b.restaurant.rating.compareTo(a.restaurant.rating));
+    candidates.sort((a, b) => b.$1.rating.compareTo(a.$1.rating));
+
+    String reason(Restaurant r, List<String> matches) => _selected.isEmpty
+        ? tr('In {district} · {etaRange}', {'district': r.district, 'etaRange': r.etaRange})
+        : tr('Matches your {moods} mood · {etaRange}', {'moods': matches.join(', '), 'etaRange': r.etaRange});
+
+    final diet = _diet;
+    if (diet == null || !_dietOnly) {
+      setState(() {
+        _searched = true;
+        _hidden = 0;
+        _recs = [
+          for (final (r, matches) in candidates.take(5)) _Recommendation(restaurant: r, reason: reason(r, matches)),
+        ];
+      });
+      return;
+    }
+
+    // Each menu is read to find a dish that fits (TL-005): a restaurant
+    // whose every dish is off the customer's diet is not recommended.
+    setState(() => _checking = true);
+    final checked = candidates.take(_menusChecked).toList();
+    final counts = await Future.wait([for (final (r, _) in checked) _fitting(r, diet)]);
+    if (!mounted) return;
+    final kept = <_Recommendation>[];
+    for (var i = 0; i < checked.length; i++) {
+      final (r, matches) = checked[i];
+      final n = counts[i];
+      if (n == 0) continue;
+      final fits = n == 1 ? tr('1 dish fits your diet') : tr('{count} dishes fit your diet', {'count': n});
+      kept.add(_Recommendation(restaurant: r, reason: '${reason(r, matches)} · $fits'));
+    }
     setState(() {
+      _checking = false;
       _searched = true;
-      _recs = out.take(5).toList();
+      _hidden = checked.length - kept.length;
+      _recs = kept.take(5).toList();
     });
   }
 
@@ -168,12 +229,40 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
           const SizedBox(height: TastySpacing.sectionGap),
 
           FilledButton.icon(
-            onPressed: _findCraving,
-            icon: const Icon(Icons.auto_awesome),
+            key: const Key('craving-find'),
+            onPressed: _checking ? null : _findCraving,
+            icon: _checking
+                ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.auto_awesome),
             label: Text(tr('Find my craving')),
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
             ),
+          ),
+          // The customer's diet, applied (TL-005), with a way to see all.
+          ListenableBuilder(
+            listenable: DietaryPreferencesStore.instance,
+            builder: (context, _) {
+              if (_diet == null) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: TastySpacing.stackMd),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FilterChip(
+                    key: const Key('craving-diet-only'),
+                    avatar: const Icon(Icons.eco_outlined, size: 18),
+                    label: Text(_dietOnly && _hidden > 0
+                        ? tr('Fits my diet · {count} hidden', {'count': _hidden})
+                        : tr('Fits my diet')),
+                    selected: _dietOnly,
+                    onSelected: (on) {
+                      setState(() => _dietOnly = on);
+                      if (_searched) _findCraving();
+                    },
+                  ),
+                ),
+              );
+            },
           ),
           const SizedBox(height: TastySpacing.sectionGap),
 
