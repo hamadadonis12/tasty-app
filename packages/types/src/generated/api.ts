@@ -3560,11 +3560,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The order on its way, if there is one, and any other
-         * @description Usually one. An order for later released while another is on its way
-         *     makes two (G-124): the one that most recently went to its restaurant
-         *     is `data`, and `meta.also_active` lists the others, so the app can
-         *     point to them instead of hiding them.
+         * The orders on their way, if there are any
+         * @description A customer may have a few at once (orders.max_active_per_customer),
+         *     and an order for later released while another is on its way adds one
+         *     (G-124). The one that most recently went to its restaurant is `data`;
+         *     `meta.orders` has all of them in full, newest first, and
+         *     `meta.also_active` names the others for older apps.
          */
         get: operations["customer.orders.active"];
         put?: never;
@@ -21531,7 +21532,7 @@ export interface operations {
                                 item: "Frais de livraison";
                                 /** @constant */
                                 detail: "Le total a changé depuis que vous l’avez vu.";
-                            })[];
+                            } | null)[];
                             /** @description Anything that changed needs the customer to look before they pay. */
                             orderable: boolean;
                             /** @description Null when the cart cannot be ordered as it stands. */
