@@ -1627,4 +1627,13 @@ const frenchStrings = <String, String>{
       'Les appels ne sont pas disponibles pour le moment.',
   'Allow the microphone in your phone settings to make calls.':
       'Autorisez le micro dans les réglages du téléphone pour passer des appels.',
+  // Account & shell
+  'Add an address':
+      'Ajouter une adresse',
+  'No saved addresses yet.':
+      'Aucune adresse enregistrée pour l\'instant.',
+  'Delete this address?':
+      'Supprimer cette adresse ?',
+  'Delete':
+      'Supprimer',
 };

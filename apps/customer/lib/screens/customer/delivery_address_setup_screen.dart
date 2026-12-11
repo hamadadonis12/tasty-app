@@ -23,13 +23,24 @@ import '../../l10n/tr.dart';
 /// A guest can choose a point and browse from it. Nothing is saved for them,
 /// and nothing on this screen says it was.
 class DeliveryAddressSetupScreen extends StatefulWidget {
-  const DeliveryAddressSetupScreen({super.key, this.onConfirm, this.mapBuilder});
+  const DeliveryAddressSetupScreen({super.key, this.onConfirm, this.mapBuilder, this.editAddressId, this.addNew = false});
 
   /// Called once the choice is made. Without it the screen closes itself.
   final VoidCallback? onConfirm;
 
   /// For tests: a map surface that can be driven without Google Maps.
   final PinMapBuilder? mapBuilder;
+
+  /// Opened from Profile › Saved addresses (TL-038) to change this saved
+  /// address, rather than the one being delivered to.
+  final String? editAddressId;
+
+  /// Opened from Profile › Saved addresses to add one: a blank form, saved
+  /// to the account. The list is the screen underneath, so it is not
+  /// repeated here.
+  final bool addNew;
+
+  bool get _fromSavedList => editAddressId != null || addNew;
 
   @override
   State<DeliveryAddressSetupScreen> createState() => _DeliveryAddressSetupScreenState();
@@ -61,9 +72,14 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
   void initState() {
     super.initState();
     final current = _session.deliveryPoint;
-    final saved = _addressById(current?.addressId);
+    final chosen = widget.editAddressId == null ? null : _addressById(widget.editAddressId);
+    final saved = widget.addNew ? null : chosen ?? _addressById(current?.addressId);
 
-    if (current != null) _point = MapPoint(current.lat, current.lng);
+    if (chosen != null) {
+      _point = MapPoint(chosen.lat, chosen.lng);
+    } else if (current != null) {
+      _point = MapPoint(current.lat, current.lng);
+    }
     _camera = _point ??
         (_session.addresses.isEmpty
             ? ServiceCity.all.first.centre
@@ -71,8 +87,12 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
 
     _editingId = saved?.id;
     _label = _labels.contains(saved?.label) ? saved!.label! : 'Home';
-    _line = TextEditingController(text: saved?.address ?? (current != null && !current.isSaved ? current.line : ''));
-    _notes = TextEditingController(text: current?.instructions ?? '');
+    _line = TextEditingController(
+      text: saved?.address ?? (!widget.addNew && current != null && !current.isSaved ? current.line : ''),
+    );
+    _notes = TextEditingController(
+      text: chosen != null ? (chosen.instructions ?? '') : (widget.addNew ? '' : current?.instructions ?? ''),
+    );
   }
 
   @override
@@ -263,9 +283,18 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
+    final editing = widget.editAddressId == null ? null : _addressById(_editingId);
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppBar(title: Text(tr('Delivery location'))),
+      appBar: AppBar(
+        title: Text(
+          widget.addNew
+              ? tr('Add an address')
+              : editing != null
+              ? tr('Edit {addressLabel}', {'addressLabel': addressLabelText(editing.label)})
+              : tr('Delivery location'),
+        ),
+      ),
       body: ListenableBuilder(
         listenable: _session,
         builder: (context, _) {
@@ -342,7 +371,8 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
               ),
               const SizedBox(height: TastySpacing.stackMd),
               if (signedIn) ...[
-                if (_editingId == null)
+                // Adding from Saved addresses always saves it.
+                if (_editingId == null && !widget.addNew)
                   SwitchListTile(
                     key: const Key('address-save-to-account'),
                     contentPadding: EdgeInsets.zero,
@@ -395,7 +425,7 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
                             : tr('Update & deliver here'),
                       ),
               ),
-              if (signedIn) ...[
+              if (signedIn && !widget._fromSavedList) ...[
                 const SizedBox(height: TastySpacing.sectionGap),
                 _SavedAddresses(
                   addresses: _session.addresses,
