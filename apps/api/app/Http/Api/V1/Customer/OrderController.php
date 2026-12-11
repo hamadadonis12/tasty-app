@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Customer;
 
 use App\Application\Cities\CityDirectory;
-use App\Application\Customers\ActiveOrderLimit;
 use App\Application\Customers\CartValidator;
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Customers\OrderPlacement;
 use App\Application\Customers\QuoteBook;
 use App\Application\Growth\DiscountCodes;
+use App\Application\Orders\ActiveOrderLimit;
 use App\Application\Orders\OrderScheduling;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Orders\OrderTips;

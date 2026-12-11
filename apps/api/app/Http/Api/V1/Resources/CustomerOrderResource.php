@@ -13,6 +13,7 @@ use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 use App\Models\DeliveryFailure;
 use App\Models\Order;
+use Carbon\CarbonInterface;
 
 /**
  * An order as the customer who placed it sees it.
@@ -90,6 +91,28 @@ final class CustomerOrderResource
             // open while operations decide; then the order is cancelled.
             'status' => $failure->status,
         ];
+    }
+
+    /**
+     * The arrival window on the customer's order card: from the live
+     * delivery's estimate, only while the order is on its way to an address.
+     *
+     * @return array{from: string, to: string, eta_at: string, status: 'on_time'|'late'}|null
+     */
+    public static function arrival(Order $order, ?CarbonInterface $now = null): ?array
+    {
+        if ($order->status->isTerminal() || $order->isScheduled()) {
+            return null;
+        }
+
+        if (($order->getAttribute('fulfilment') ?? 'delivery') === 'pickup') {
+            return null;
+        }
+
+        $delivery = $order->getRelationValue('delivery');
+        $eta = $delivery instanceof Delivery ? $delivery->getAttribute('dropoff_eta_at') : null;
+
+        return OrderArrival::window($eta instanceof CarbonInterface ? $eta : null, $now);
     }
 
     /** @return array<string, mixed>|null */
@@ -172,7 +195,7 @@ final class CustomerOrderResource
              * ("11:45 - 12:00") and whether it is still on time; null until
              * a delivery has an estimate, for a pickup, and once it is over.
              */
-            'arrival' => OrderArrival::for($order),
+            'arrival' => self::arrival($order),
             // The restaurant's slug, for the logo bundled with the app.
             'restaurant_slug' => $order->branch?->restaurant?->slug,
 

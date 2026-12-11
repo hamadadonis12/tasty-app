@@ -7,6 +7,7 @@ namespace App\Application\Customers;
 use App\Application\Events\DomainEvents;
 use App\Application\Growth\DiscountCodes;
 use App\Application\Menus\BranchStock;
+use App\Application\Orders\ActiveOrderLimit;
 use App\Application\Orders\OrderPayments;
 use App\Application\Orders\OrderScheduling;
 use App\Application\Orders\OrderTips;

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Orders;
 
-use App\Application\Orders\OrderArrival;
 use App\Domain\Orders\OrderStatus;
+use App\Http\Api\V1\Resources\CustomerOrderResource;
 use App\Models\Delivery;
 use App\Models\Order;
 use Carbon\CarbonImmutable;
@@ -38,7 +38,7 @@ final class OrderArrivalTest extends TestCase
     #[Test]
     public function the_window_is_fifteen_minutes_on_five_minute_marks_around_the_estimate(): void
     {
-        $arrival = OrderArrival::for(
+        $arrival = CustomerOrderResource::arrival(
             $this->order(OrderStatus::PickedUp, '2026-12-11T11:52:30+00:00'),
             CarbonImmutable::parse('2026-12-11T11:30:00+00:00'),
         );
@@ -52,7 +52,7 @@ final class OrderArrivalTest extends TestCase
     #[Test]
     public function past_the_end_of_the_window_it_is_running_late(): void
     {
-        $arrival = OrderArrival::for(
+        $arrival = CustomerOrderResource::arrival(
             $this->order(OrderStatus::PickedUp, '2026-12-11T11:52:00+00:00'),
             CarbonImmutable::parse('2026-12-11T12:01:00+00:00'),
         );
@@ -63,13 +63,13 @@ final class OrderArrivalTest extends TestCase
     #[Test]
     public function no_estimate_means_no_window_rather_than_an_invented_one(): void
     {
-        $this->assertNull(OrderArrival::for($this->order(OrderStatus::Preparing, null)));
+        $this->assertNull(CustomerOrderResource::arrival($this->order(OrderStatus::Preparing, null)));
     }
 
     #[Test]
     public function a_finished_order_or_a_pickup_has_no_window(): void
     {
-        $this->assertNull(OrderArrival::for($this->order(OrderStatus::Delivered, '2026-12-11T11:52:00+00:00')));
-        $this->assertNull(OrderArrival::for($this->order(OrderStatus::Ready, '2026-12-11T11:52:00+00:00', 'pickup')));
+        $this->assertNull(CustomerOrderResource::arrival($this->order(OrderStatus::Delivered, '2026-12-11T11:52:00+00:00')));
+        $this->assertNull(CustomerOrderResource::arrival($this->order(OrderStatus::Ready, '2026-12-11T11:52:00+00:00', 'pickup')));
     }
 }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Application\Customers;
+namespace App\Application\Orders;
 
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
