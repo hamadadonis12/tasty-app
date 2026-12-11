@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../models/restaurant.dart';
 import 'restaurant_detail_screen.dart';
+import '../../features/catalogue/search_text.dart';
 import '../../l10n/tr.dart';
 
 /// `find_my_craving` — HungerStation-style mood-driven AI discovery
@@ -41,14 +42,31 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
     ('🌙', 'Late night'),
   ];
 
+  /// The cuisine or tag code each mood looks for (QA TL-044). Codes, not
+  /// words, so a mood finds the same restaurants in every language; the
+  /// API's reference lists hold every one of them.
+  static const _moodCodes = <String, String>{
+    'Spicy': 'spicy',
+    'Healthy': 'healthy',
+    'Comfort': 'comfort',
+    'Cheap': 'cheap-eats',
+    'Date night': 'date-night',
+    'Café': 'cafe',
+    'Italian': 'italian',
+    'Local DRC': 'congolese',
+    'Asian': 'asian',
+    'Late night': 'late-night',
+  };
+
   void _findCraving() {
     HapticFeedback.mediumImpact();
-    final selectedLower = _selected.map((s) => s.toLowerCase()).toList();
     final out = <_Recommendation>[];
     for (final r in CustomerServices.instance.catalogue.restaurants) {
-      final hay = '${r.cuisine} ${r.tags.join(' ')} ${r.district}'
-          .toLowerCase();
-      final matches = selectedLower.where(hay.contains).toList();
+      final hay = '${r.cuisine} ${r.tags.join(' ')}';
+      final matches = _selected
+          .where((mood) => SearchText.matches(hay, _moodCodes[mood] ?? mood))
+          .map(tr)
+          .toList();
       if (matches.isNotEmpty || _selected.isEmpty) {
         out.add(
           _Recommendation(

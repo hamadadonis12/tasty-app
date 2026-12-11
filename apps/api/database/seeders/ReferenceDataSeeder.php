@@ -33,12 +33,20 @@ final class ReferenceDataSeeder extends Seeder
         ['pizza', 'Pizza', 'Pizza'], ['chicken', 'Chicken', 'Poulet'], ['seafood', 'Seafood', 'Fruits de mer'],
         ['lebanese', 'Lebanese', 'Libanaise'], ['indian', 'Indian', 'Indienne'], ['chinese', 'Chinese', 'Chinoise'],
         ['breakfast', 'Breakfast', 'Petit-déjeuner'], ['desserts', 'Desserts', 'Desserts'], ['drinks', 'Drinks', 'Boissons'],
+        // The app's own categories and moods match on these codes (QA
+        // TL-024, TL-044): Home's Shawarma, Salads and Crêpes circles,
+        // Explore's Cafés tile, Find My Craving's Italian and Asian.
+        ['shawarma', 'Shawarma', 'Shawarma'], ['salads', 'Salads', 'Salades'], ['crepes', 'Crêpes & waffles', 'Crêpes et gaufres'],
+        ['italian', 'Italian', 'Italienne'], ['asian', 'Asian', 'Asiatique'], ['cafe', 'Café', 'Café'],
     ];
 
     public const TAGS = [
         ['family-friendly', 'Family friendly', 'Familial'], ['late-night', 'Late night', 'Tard le soir'],
         ['quick-bite', 'Quick bite', 'Sur le pouce'], ['healthy', 'Healthy', 'Sain'],
         ['local-favourite', 'Local favourite', 'Incontournable local'], ['halal', 'Halal', 'Halal'],
+        // Moods (QA TL-044).
+        ['spicy', 'Spicy', 'Épicé'], ['comfort', 'Comfort food', 'Réconfortant'],
+        ['cheap-eats', 'Cheap eats', 'Petits prix'], ['date-night', 'Date night', 'En amoureux'],
     ];
 
     public const TIERS = [['bronze', 'Bronze', 'Bronze', 0, 100], ['silver', 'Silver', 'Argent', 500, 125], ['gold', 'Gold', 'Or', 2000, 150]];

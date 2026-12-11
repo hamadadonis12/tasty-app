@@ -10,6 +10,7 @@ import '../../models/restaurant.dart';
 import '../../state/cart_controller.dart';
 import 'restaurant_detail_screen.dart';
 import '../../widgets/listenable_selector.dart';
+import '../../features/catalogue/search_text.dart';
 import '../../l10n/tr.dart';
 
 /// Lightweight "all restaurants in category X" screen. Used by the home
@@ -30,10 +31,10 @@ class CategoryRestaurantsScreen extends StatelessWidget {
   final List<String> tags;
 
   List<Restaurant> _matches() {
-    final lowered = tags.map((t) => t.toLowerCase()).toList();
     return CustomerServices.instance.catalogue.restaurants.where((r) {
-      final hay = '${r.cuisine} ${r.tags.join(' ')} ${r.name}'.toLowerCase();
-      return lowered.any(hay.contains);
+      // Codes and names, accents and hyphens forgiven (QA TL-024).
+      final hay = '${r.cuisine} ${r.tags.join(' ')} ${r.name}';
+      return tags.any((t) => SearchText.matches(hay, t));
     }).toList()..sort((a, b) => b.rating.compareTo(a.rating));
   }
 

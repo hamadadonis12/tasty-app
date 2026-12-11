@@ -13,6 +13,7 @@ import '../../models/restaurant.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import 'restaurant_detail_screen.dart';
+import '../../features/catalogue/search_text.dart';
 import '../../l10n/tr.dart';
 
 /// `smart_search_experience` — global search across dishes + restaurants.
@@ -148,17 +149,17 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
 
   List<_SearchHit> get _hits {
     if (_query.isEmpty) return const [];
-    final q = _query.toLowerCase();
+    final q = _query;
     final out = <_SearchHit>[];
     for (final r in CustomerServices.instance.catalogue.restaurants) {
-      final hay = '${r.name} ${r.cuisine} ${r.district} ${r.tags.join(' ')}'
-          .toLowerCase();
-      if (hay.contains(q)) {
+      // Accents, apostrophes, hyphens and plurals forgiven, as the server
+      // does (QA TL-045): "shawarma" finds Shawar'Mama, "crêpes" a crêpe.
+      final hay = '${r.name} ${r.cuisine} ${r.district} ${r.tags.join(' ')}';
+      if (SearchText.matches(hay, q)) {
         out.add(_SearchHit.restaurant(r));
       }
       for (final m in r.menu) {
-        if (m.name.toLowerCase().contains(q) ||
-            m.description.toLowerCase().contains(q)) {
+        if (SearchText.matches('${m.name} ${m.description} ${m.category}', q)) {
           out.add(_SearchHit.dish(r, m));
         }
       }

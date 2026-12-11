@@ -27,6 +27,8 @@ final class BranchResource
             'address' => $branch->address,
             'status' => $branch->status,
             'timezone' => $branch->timezone,
+            // The number customers see on the restaurant page (QA TL-029).
+            'public_phone' => $branch->getAttribute('public_phone'),
             'preparation_minutes' => $branch->preparation_minutes,
             // Busy mode (audit G-131): extra minutes on top, until a time.
             'busy' => $branch->isBusy() ? [
