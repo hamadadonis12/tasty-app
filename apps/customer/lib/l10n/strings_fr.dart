@@ -1162,4 +1162,114 @@ const frenchStrings = <String, String>{
       'Votre paiement de {amount} sera remboursé sur votre compte {method}.',
   'mobile money':
       'mobile money',
+  // Customer app HungerStation pass and QA report (TL-029, TL-033, TL-038,
+  // TL-041, TL-047, TL-050).
+  'About':
+      'À propos',
+  'Add or change an address':
+      'Ajouter ou modifier une adresse',
+  'Arriving between {from} and {to}':
+      'Arrivée entre {from} et {to}',
+  'Checking your order is taking too long. Check your connection and try again.':
+      'La vérification de votre commande prend trop de temps. Vérifiez votre connexion et réessayez.',
+  'Checking your order…':
+      'Vérification de votre commande…',
+  'Closed':
+      'Fermé',
+  'Collect it at':
+      'À récupérer chez',
+  'Deliver to':
+      'Livrer à',
+  'Delivering to':
+      'Livraison à',
+  'Delivery fee':
+      'Frais de livraison',
+  'Discount':
+      'Réduction',
+  'Follow your order':
+      'Suivez votre commande',
+  'Free delivery':
+      'Livraison gratuite',
+  'Friday':
+      'Vendredi',
+  'From {amount}, worked out for your address at checkout':
+      'À partir de {amount}, calculés pour votre adresse au paiement',
+  'Get directions':
+      'Itinéraire',
+  'It has not gone to the restaurant yet, so nothing is charged.':
+      'Elle n\'a pas encore été envoyée au restaurant, rien n\'est donc facturé.',
+  'Minimum order':
+      'Commande minimum',
+  'Monday':
+      'Lundi',
+  'No details yet.':
+      'Pas encore de détails.',
+  'No maps app could open the directions.':
+      'Aucune application de cartes n\'a pu ouvrir l\'itinéraire.',
+  'Now':
+      'En ce moment',
+  'Open now':
+      'Ouvert maintenant',
+  'Opening hours':
+      'Heures d\'ouverture',
+  'Order {current} of {count}':
+      'Commande {current} sur {count}',
+  'Other charges':
+      'Autres frais',
+  'Other savings':
+      'Autres réductions',
+  'Pay in cash when you collect your order':
+      'Payez en espèces quand vous récupérez votre commande',
+  'Payment':
+      'Paiement',
+  'Phone':
+      'Téléphone',
+  'Pick-up place':
+      'Lieu de retrait',
+  'Pick-up time':
+      'Heure de retrait',
+  'Ready in about {minutes} min':
+      'Prête dans environ {minutes} min',
+  'Running late':
+      'En retard',
+  'Saturday':
+      'Samedi',
+  'See my orders':
+      'Voir mes commandes',
+  'Sending your order to {restaurant}…':
+      'Envoi de votre commande à {restaurant}…',
+  'Sending your order…':
+      'Envoi de votre commande…',
+  'Still working: the connection is slow. Please keep the app open.':
+      'Toujours en cours : la connexion est lente. Gardez l\'application ouverte.',
+  'Sunday':
+      'Dimanche',
+  'That is more than your food ({amount}). Tap Add tip again to confirm.':
+      'C\'est plus que votre repas ({amount}). Touchez « Ajouter le pourboire » à nouveau pour confirmer.',
+  'The most you can tip is {amount}.':
+      'Le pourboire maximum est de {amount}.',
+  'The time you chose is not offered for this address. Choose another time.':
+      'L\'heure choisie n\'est pas proposée pour cette adresse. Choisissez une autre heure.',
+  'This is taking too long. If your order goes through we will open it. Check your connection, then tap Confirm Order to keep waiting - you will not get two orders.':
+      'Cela prend trop de temps. Si votre commande passe, nous l\'ouvrirons. Vérifiez votre connexion, puis touchez « Confirmer la commande » pour continuer d\'attendre : vous ne recevrez pas deux commandes.',
+  'Thursday':
+      'Jeudi',
+  'Tuesday':
+      'Mardi',
+  'Waiting for your payment':
+      'En attente de votre paiement',
+  'Waiting for {restaurant} to accept your order':
+      'En attente de l\'acceptation de {restaurant}',
+  'Wednesday':
+      'Mercredi',
+  'You already have the most orders on the way at once.':
+      'Vous avez déjà le nombre maximum de commandes en route.',
+  'Your order is on the way':
+      'Votre commande est en route',
+  'Your order is ready for its driver':
+      'Votre commande est prête pour le livreur',
+  'Your order is ready to collect at {restaurant}':
+      'Votre commande est prête à récupérer chez {restaurant}',
+  '{restaurant} is preparing your order':
+      '{restaurant} prépare votre commande',
 };

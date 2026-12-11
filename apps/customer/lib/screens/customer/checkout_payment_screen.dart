@@ -17,6 +17,7 @@ import '../../features/checkout/checkout_issues.dart';
 import '../../features/session/customer_session.dart';
 import '../../features/checkout/order_payment.dart';
 import '../../features/checkout/pay_step.dart';
+import '../../features/location/address_map_preview.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../state/cart_controller.dart';
@@ -45,7 +46,13 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   /// is asynchronous, and without it a double tap placed two orders.
   bool _placing = false;
   String? _placeError;
-  final _instructionsCtrl = TextEditingController();
+
+  /// The note for the driver typed here, kept while the app runs (TL-041,
+  /// TL-047): leaving checkout and coming back used to lose it. Cleared once
+  /// an order is placed.
+  static String _instructionsDraft = '';
+  late final TextEditingController _instructionsCtrl = TextEditingController(text: _instructionsDraft)
+    ..addListener(() => _instructionsDraft = _instructionsCtrl.text);
   final _discountCtrl = TextEditingController();
 
   /// The number a mobile-money payment is asked from: the account's own,
@@ -126,8 +133,13 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
         if (mounted) Navigator.of(context).maybePop();
         return;
       case CheckoutFix.changeAddress:
+        await _editAddress();
+        return;
+      case CheckoutFix.trackOrders:
+        // The orders already on their way (HungerStation pass).
+        final newest = CustomerServices.instance.session.activeOrder;
         await Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const DeliveryAddressSetupScreen()),
+          MaterialPageRoute(builder: (_) => LiveTrackingScreen(orderId: newest?.id)),
         );
         if (!mounted) return;
       case CheckoutFix.pickUp:
@@ -146,6 +158,132 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     _checkout.prepare();
   }
 
+  /// Change where the order goes, then show it and price it again (TL-038,
+  /// TL-047): the card used to keep the old street until a restart.
+  Future<void> _editAddress() async {
+    HapticFeedback.lightImpact();
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const DeliveryAddressSetupScreen()),
+    );
+    if (!mounted) return;
+    await _afterAddressChange();
+  }
+
+  /// The customer's saved addresses, one tap each, from checkout (TL-038).
+  Future<void> _pickSavedAddress() async {
+    final session = CustomerServices.instance.session;
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        final selected = session.deliveryPoint?.addressId;
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(sheetContext).size.height * 0.7),
+            child: ListView(
+              key: const Key('checkout-saved-addresses'),
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 0, TastySpacing.marginPage, TastySpacing.marginPage),
+              children: [
+                Text(tr('Deliver to'), style: Theme.of(sheetContext).textTheme.titleMedium),
+                const SizedBox(height: TastySpacing.stackSm),
+                for (final a in session.addresses)
+                  ListTile(
+                    key: Key('checkout-saved-address-${a.id}'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      a.id == selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                      color: a.id == selected ? Theme.of(sheetContext).colorScheme.primary : null,
+                    ),
+                    title: Text(addressLabelText(a.label)),
+                    subtitle: Text(a.address, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    trailing: a.isDefault ? const Icon(Icons.star_rounded, size: 18) : null,
+                    onTap: () => Navigator.of(sheetContext).pop(a.id),
+                  ),
+                ListTile(
+                  key: const Key('checkout-new-address'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.add_location_alt_outlined),
+                  title: Text(tr('Add or change an address')),
+                  onTap: () => Navigator.of(sheetContext).pop(''),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!mounted || chosen == null) return;
+    if (chosen.isEmpty) {
+      await _editAddress();
+      return;
+    }
+    HapticFeedback.selectionClick();
+    await session.selectAddress(chosen);
+    if (!mounted) return;
+    await _afterAddressChange();
+  }
+
+  /// A new address: price it again and ask for its times, keeping the time
+  /// chosen for later when it is still offered (TL-047), and saying so when
+  /// it is not instead of quietly switching to "as soon as possible".
+  Future<void> _afterAddressChange() async {
+    final hadTime = _checkout.scheduledFor;
+    setState(() => _placeError = null);
+    await _checkout.prepare();
+    await _checkout.loadSlots();
+    if (!mounted) return;
+    if (hadTime != null && _checkout.scheduledFor == null) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(tr('The time you chose is not offered for this address. Choose another time.'))),
+      );
+    }
+  }
+
+  // --- The wait on Confirm (HungerStation pass) ------------------------------
+
+  /// Checking the price before the sign-in step.
+  bool _checking = false;
+
+  /// The request in flight, kept so a second tap after the time-out waits
+  /// for the same order instead of starting another.
+  Future<void>? _inFlight;
+  DateTime? _waitStarted;
+  Timer? _waitTicker;
+
+  /// After this the button says the connection is slow.
+  static const _slowAfter = Duration(seconds: 8);
+
+  /// After this the button stops waiting and says what to do. Each request
+  /// already gives up after 15 seconds; this bounds the whole confirmation.
+  static const _giveUpAfter = Duration(seconds: 45);
+
+  bool get _slow => _waitStarted != null && DateTime.now().difference(_waitStarted!) >= _slowAfter;
+
+  void _startWaitClock() {
+    _waitStarted ??= DateTime.now();
+    _waitTicker ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _stopWaitClock() {
+    _waitTicker?.cancel();
+    _waitTicker = null;
+    _waitStarted = null;
+  }
+
+  /// What the button says while it waits.
+  String get _waitLabel {
+    if (_checking || _checkout.stage == CheckoutStage.preparing) return tr('Checking your order…');
+    final restaurant = _checkout.branch?.name;
+    return restaurant == null || restaurant.isEmpty
+        ? tr('Sending your order…')
+        : tr('Sending your order to {restaurant}…', {'restaurant': restaurant});
+  }
+
   /// Each network's colour. No account number is shown - the customer's
   /// number is asked for when a payment is actually started, and inventing a
   /// masked one here would suggest an account that was never linked.
@@ -157,6 +295,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
 
   @override
   void dispose() {
+    _stopWaitClock();
     _instructionsCtrl.dispose();
     _discountCtrl.dispose();
     _phoneCtrl.dispose();
@@ -182,8 +321,10 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     try {
       await _confirmOrderSteps();
     } catch (_) {
-      if (!mounted || !_placing) return;
+      if (!mounted) return;
+      _stopWaitClock();
       setState(() {
+        _checking = false;
         _placing = false;
         _placeError = tr('We could not place your order. Check your connection and tap Confirm Order to try again.');
       });
@@ -191,15 +332,34 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   }
 
   Future<void> _confirmOrderSteps() async {
-    if (_placing) return;
+    if (_placing || _checking) return;
 
     final session = CustomerServices.instance.session;
 
     // Problems are known before anyone signs in (customer app audit P0
     // item 4): a guest used to do the whole SMS sign-in only to be told
-    // the restaurant was closed.
-    if (!_checkout.hasFreshQuote) await _checkout.prepare();
-    if (!mounted) return;
+    // the restaurant was closed. The button says it is checking meanwhile.
+    if (!_checkout.hasFreshQuote && _inFlight == null) {
+      setState(() {
+        _checking = true;
+        _placeError = null;
+      });
+      _startWaitClock();
+      try {
+        await _checkout.prepare().timeout(_giveUpAfter);
+      } on TimeoutException {
+        if (!mounted) return;
+        _stopWaitClock();
+        setState(() {
+          _checking = false;
+          _placeError = tr('Checking your order is taking too long. Check your connection and try again.');
+        });
+        return;
+      }
+      if (!mounted) return;
+      _stopWaitClock();
+      setState(() => _checking = false);
+    }
     if (_issues.isNotEmpty) {
       setState(() => _placeError = null);
       return;
@@ -225,6 +385,40 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       _placeError = null;
     });
 
+    // A real wait with an end (HungerStation pass): the button says what it
+    // is doing, says when the connection is slow, and after a while stops
+    // waiting with a message instead of spinning on. An answer that comes
+    // later still opens the order.
+    final work = _inFlight ??= _placeSafely().whenComplete(() => _inFlight = null);
+    _startWaitClock();
+    try {
+      await work.timeout(_giveUpAfter);
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _placing = false;
+        _placeError = tr('This is taking too long. If your order goes through we will open it. Check your connection, then tap Confirm Order to keep waiting - you will not get two orders.');
+      });
+    } finally {
+      _stopWaitClock();
+    }
+  }
+
+  /// [_placeSteps], with anything unexpected turned into a message: it may
+  /// finish after the button has stopped waiting, when nobody else catches.
+  Future<void> _placeSafely() async {
+    try {
+      await _placeSteps();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _placing = false;
+        _placeError = tr('We could not place your order. Check your connection and tap Confirm Order to try again.');
+      });
+    }
+  }
+
+  Future<void> _placeSteps() async {
     // The note typed here goes with the order (the API's
     // delivery_instructions); empty keeps the saved address's own note.
     _checkout.setDeliveryInstructions(_instructionsCtrl.text);
@@ -303,6 +497,9 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       }
     }
 
+    // There is an order now: the note went with it.
+    _instructionsDraft = '';
+
     // Mobile money: the order waits for its payment, which is asked for
     // right here (tracker RM-21). The bottom bar becomes the payment step.
     final order = _checkout.order;
@@ -321,7 +518,8 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       return;
     }
 
-    await _openPlaced();
+    // Not awaited: the new screen stays open long after this wait is over.
+    unawaited(_openPlaced());
   }
 
   /// Ask the customer's phone to pay, and go to the order once it has.
@@ -406,7 +604,9 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       context: context,
       builder: (_) => _TipAmountDialog(
         initialFrancs: _checkout.tipCentimes ~/ 100,
-        maxLabel: formatMoney(options.maxCentimes, options.currency),
+        maxCentimes: options.maxCentimes,
+        foodCentimes: _quote?.subtotalCentimes ?? _localSubtotalCentimes,
+        money: (centimes) => formatMoney(centimes, options.currency),
         unit: options.currency == 'USD' ? r'$' : 'FC',
       ),
     );
@@ -472,8 +672,10 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   Future<void> _openTracking() async {
     // Straight to live tracking, replacing checkout: there is no separate
     // "Order Confirmed" page to step through, and Back cannot return to a
-    // checkout that has already been placed.
-    await Navigator.of(context).pushReplacement(
+    // checkout that has already been placed - nor to the bag it emptied
+    // (TL-041): Back from tracking goes home, where the order card is.
+    final self = ModalRoute.of(context);
+    await Navigator.of(context).pushAndRemoveUntil(
       PageRouteBuilder(
         transitionDuration: TastyMotion.durationMd,
         pageBuilder: (_, _, _) => LiveTrackingScreen(
@@ -483,6 +685,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
         transitionsBuilder: (_, anim, _, child) =>
             FadeTransition(opacity: anim, child: child),
       ),
+      (route) => route.isFirst && route != self,
     );
 
     if (mounted) setState(() => _placing = false);
@@ -556,14 +759,21 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
             listenable: _checkout,
             builder: (context, _) {
               if (_checkout.isPickup) {
+                // Where and when to collect it (TL-050), not only "you
+                // collect it".
                 return Padding(
                   padding: const EdgeInsets.only(bottom: TastySpacing.sectionGap),
-                  child: Text(
-                    tr('You collect it at {restaurant}. No delivery fee.', {
-                      'restaurant': _checkout.branch?.name ?? tr('the restaurant'),
-                    }),
-                    key: const Key('checkout-pickup-note'),
-                    style: text.bodyMedium,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _SectionHeader(icon: Icons.storefront, label: tr('Pick-up place')),
+                      const SizedBox(height: TastySpacing.stackSm),
+                      _PickupCard(
+                        restaurant: _checkout.branch?.name ?? tr('the restaurant'),
+                        branch: _checkout.branch?.branchName,
+                        address: _checkout.branchAddress,
+                      ),
+                    ],
                   ),
                 );
               }
@@ -573,14 +783,34 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                 children: [
                   _SectionHeader(icon: Icons.location_on, label: tr('Delivery Address')),
                   const SizedBox(height: TastySpacing.stackSm),
-                  _AddressCard(controller: _instructionsCtrl),
+                  // Follows the session, so the address picked or edited
+                  // shows at once (TL-038, TL-047).
+                  ListenableBuilder(
+                    listenable: CustomerServices.instance.session,
+                    builder: (context, _) => _AddressCard(
+                      controller: _instructionsCtrl,
+                      point: CustomerServices.instance.session.deliveryPoint,
+                      savedCount: CustomerServices.instance.session.isAuthenticated
+                          ? CustomerServices.instance.session.addresses.length
+                          : 0,
+                      onEdit: _editAddress,
+                      onPickSaved: _pickSavedAddress,
+                    ),
+                  ),
                   const SizedBox(height: TastySpacing.sectionGap),
                 ],
               );
             },
           ),
 
-          _SectionHeader(icon: Icons.schedule, label: tr('Delivery Time')),
+          ListenableBuilder(
+            listenable: _checkout,
+            builder: (context, _) => _SectionHeader(
+              icon: Icons.schedule,
+              // A pickup is collected, not delivered (TL-050).
+              label: _checkout.isPickup ? tr('Pick-up time') : tr('Delivery Time'),
+            ),
+          ),
           const SizedBox(height: TastySpacing.stackSm),
           // Now, or a time for later (tracker G-124). Later is offered only
           // when the API has times for this branch and address; the
@@ -588,7 +818,9 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
           ListenableBuilder(
             listenable: _checkout,
             builder: (context, _) {
-              final eta = _checkout.branch?.etaMinutes;
+              // Ready to collect after the kitchen's time; delivered after
+              // the delivery estimate.
+              final eta = _checkout.isPickup ? _checkout.preparationMinutes : _checkout.branch?.etaMinutes;
               final slot = _checkout.scheduledSlot;
               final locked = _checkout.order != null || _placing || _checkout.isBusy;
               return Column(
@@ -599,6 +831,8 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                     title: tr('ASAP'),
                     sub: eta == null || eta <= 0
                         ? null
+                        : _checkout.isPickup
+                        ? tr('Ready in about {minutes} min', {'minutes': eta})
                         : tr('About {minutes} min', {'minutes': eta}),
                     selected: slot == null,
                     onTap: !_checkout.slots.offered || locked || slot == null
@@ -645,6 +879,8 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                         label: m.label.isEmpty ? tr('Cash') : m.label,
                         sub: m.prepaid
                             ? tr('Pay now from your phone')
+                            : _checkout.isPickup
+                            ? tr('Pay in cash when you collect your order')
                             : tr('Pay in cash when you get your order'),
                         icon: m.prepaid ? Icons.smartphone : Icons.payments_outlined,
                         brandColor: _brandColors[m.id],
@@ -927,6 +1163,24 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                 ),
                 const SizedBox(height: TastySpacing.stackSm),
               ],
+              // What the total is made of, from the server's price, right
+              // above the button that charges it (HungerStation pass): the
+              // bag shows the food, Confirm the food plus fees.
+              if (_quote != null && _issues.isEmpty) ...[
+                _ConfirmSummary(quote: _quote!, pickup: _checkout.isPickup, money: _fc),
+                const SizedBox(height: TastySpacing.stackSm),
+              ],
+              // Said while the button waits longer than it should.
+              if ((_placing || _checking) && _slow)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: TastySpacing.stackSm),
+                  child: Text(
+                    tr('Still working: the connection is slow. Please keep the app open.'),
+                    key: const Key('checkout-slow'),
+                    textAlign: TextAlign.center,
+                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                ),
               // Not repeated under the problems card, which already says it.
               if (_placeError != null && _issues.isEmpty)
                 Padding(
@@ -947,17 +1201,34 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
               FilledButton(
                 key: const Key('checkout-confirm'),
                 // Not while the problems above stand: each has its own fix.
-                onPressed: _placing || _issues.isNotEmpty ? null : _confirmOrder,
+                onPressed: _placing || _checking || _issues.isNotEmpty ? null : _confirmOrder,
                 style: FilledButton.styleFrom(
                   backgroundColor: scheme.primaryContainer,
                   foregroundColor: scheme.onPrimaryContainer,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
-                child: _placing
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                // Waiting is a state with words, not a bare spinner: what is
+                // happening now, with a small progress mark beside it.
+                child: _placing || _checking
+                    ? Row(
+                        key: const Key('checkout-waiting'),
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            height: 16,
+                            width: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: scheme.onPrimaryContainer),
+                          ),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              _waitLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.titleSmall?.copyWith(color: scheme.onPrimaryContainer),
+                            ),
+                          ),
+                        ],
                       )
                     : ListenableBuilder(
                         listenable: Listenable.merge([
@@ -1137,6 +1408,80 @@ class _SavingsCard extends StatelessWidget {
   }
 }
 
+/// The total, line by line, above Confirm: items, each fee, tax, savings,
+/// the tip, and the total - the server's numbers, and the same total as on
+/// the button. Anything the server charges that has no line of its own here
+/// still shows, as "Other charges", so the lines always add up.
+class _ConfirmSummary extends StatelessWidget {
+  const _ConfirmSummary({required this.quote, required this.pickup, required this.money});
+
+  final CartValidation quote;
+  final bool pickup;
+  final String Function(int centimes) money;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final items = quote.lines.fold<int>(0, (sum, l) => sum + l.quantity);
+    final taxAdded = quote.taxInclusive ? 0 : quote.taxCentimes;
+    final savings = quote.codeDiscountCentimes + quote.pointsDiscountCentimes;
+    final listed = quote.subtotalCentimes +
+        (pickup ? 0 : quote.deliveryFeeCentimes) +
+        quote.busyFeeCentimes +
+        quote.smallOrderFeeCentimes +
+        taxAdded -
+        savings +
+        quote.tipCentimes;
+    final other = quote.payableCentimes - listed;
+
+    Widget row(String label, String value, {Key? key, bool strong = false}) {
+      final style = strong
+          ? text.titleSmall?.copyWith(fontWeight: FontWeight.w800)
+          : text.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+      return Padding(
+        key: key,
+        padding: const EdgeInsets.symmetric(vertical: 1),
+        child: Row(
+          children: [
+            Expanded(child: Text(label, style: style)),
+            Text(value, style: style?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      key: const Key('checkout-confirm-summary'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        row(
+          items == 1 ? tr('1 item') : tr('{count} items', {'count': items}),
+          money(quote.subtotalCentimes),
+          key: const Key('confirm-summary-items'),
+        ),
+        if (!pickup)
+          row(tr('Delivery fee'), money(quote.deliveryFeeCentimes), key: const Key('confirm-summary-delivery')),
+        if (quote.busyFeeCentimes > 0) row(tr('Busy-time delivery fee'), money(quote.busyFeeCentimes)),
+        if (quote.smallOrderFeeCentimes > 0) row(tr('Small order fee'), money(quote.smallOrderFeeCentimes)),
+        if (quote.taxCentimes > 0)
+          row(
+            quote.taxInclusive
+                ? tr('{label} included', {'label': quote.taxLabel ?? tr('Tax')})
+                : (quote.taxLabel ?? tr('Tax')),
+            money(quote.taxCentimes),
+            key: const Key('confirm-summary-tax'),
+          ),
+        if (savings > 0) row(tr('Discount'), '−${money(savings)}', key: const Key('confirm-summary-discount')),
+        if (quote.tipCentimes > 0) row(tr('Tip for your driver'), money(quote.tipCentimes)),
+        if (other > 0) row(tr('Other charges'), money(other), key: const Key('confirm-summary-other')),
+        if (other < 0) row(tr('Other savings'), '−${money(-other)}', key: const Key('confirm-summary-other')),
+        row(tr('Total'), money(quote.payableCentimes), key: const Key('confirm-summary-total'), strong: true),
+      ],
+    );
+  }
+}
+
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader({required this.icon, required this.label});
   final IconData icon;
@@ -1155,13 +1500,37 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
+/// Where the order goes: a small map of the point (or the plain band
+/// without a Maps key), its label and street, a way to the saved addresses,
+/// and the note for the driver.
 class _AddressCard extends StatelessWidget {
-  const _AddressCard({required this.controller});
+  const _AddressCard({
+    required this.controller,
+    required this.point,
+    required this.savedCount,
+    required this.onEdit,
+    required this.onPickSaved,
+  });
+
   final TextEditingController controller;
+  final DeliveryPoint? point;
+
+  /// How many addresses the account has saved; 0 for a guest.
+  final int savedCount;
+  final VoidCallback onEdit;
+  final VoidCallback onPickSaved;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final p = point;
+    final label = p == null
+        ? tr('Choose delivery location')
+        : p.isSaved
+        ? addressLabelText(p.label)
+        : p.label;
+    final line = p?.line.trim() ?? '';
     return Container(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
@@ -1169,39 +1538,23 @@ class _AddressCard extends StatelessWidget {
         boxShadow: TastyShadows.ambient,
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Stack(
             children: [
-              // Address band
+              // A small still map of the point (HungerStation pass); the
+              // plain band with a pin only for a build without a Maps key.
               ClipRRect(
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(TastyRadii.xxl),
                 ),
-                child: SizedBox(
-                  height: 100,
-                  width: double.infinity,
-                  // A plain band, not a photo (audit NF-097): a food picture
-                  // with a pin on it read as a map of the address.
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          scheme.surfaceContainer,
-                          scheme.primaryContainer.withValues(alpha: 0.25),
-                        ],
+                child: p == null
+                    ? const SizedBox(height: 110, width: double.infinity, child: AddressMapPlaceholder())
+                    : AddressMapPreview(
+                        lat: p.lat,
+                        lng: p.lng,
+                        placeholder: const AddressMapPlaceholder(),
                       ),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned.fill(
-                child: Center(
-                  child: Icon(
-                    Icons.location_on,
-                    color: scheme.primary,
-                    size: 32,
-                  ),
-                ),
               ),
               Positioned(
                 top: 10,
@@ -1210,21 +1563,18 @@ class _AddressCard extends StatelessWidget {
                   color: Colors.white,
                   borderRadius: TastyRadii.fullRadius,
                   child: InkWell(
+                    key: const Key('checkout-address-edit'),
                     borderRadius: TastyRadii.fullRadius,
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const DeliveryAddressSetupScreen(),
-                        ),
-                      );
-                    },
+                    onTap: onEdit,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 6,
                       ),
-                      child: Text(tr('Edit'), style: text.labelMedium),
+                      child: Text(
+                        tr('Edit'),
+                        style: text.labelMedium?.copyWith(color: Colors.black87),
+                      ),
                     ),
                   ),
                 ),
@@ -1250,10 +1600,11 @@ class _AddressCard extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.home, color: scheme.primary, size: 12),
+                          Icon(p?.isSaved ?? false ? Icons.home : Icons.place, color: scheme.primary, size: 12),
                           const SizedBox(width: 4),
                           Text(
-                            AppState.instance.addressLabel,
+                            label,
+                            key: const Key('checkout-address-label'),
                             style: text.labelSmall?.copyWith(
                               color: scheme.primary,
                               fontWeight: FontWeight.w700,
@@ -1262,12 +1613,26 @@ class _AddressCard extends StatelessWidget {
                         ],
                       ),
                     ),
+                    const Spacer(),
+                    // The saved addresses, one tap away (TL-038).
+                    if (savedCount > 0)
+                      TextButton(
+                        key: const Key('checkout-address-saved'),
+                        onPressed: onPickSaved,
+                        child: Text(tr('Saved addresses')),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                // The chosen delivery point, as the session holds it. No
-                // fixed district line under it.
-                Text(AppState.instance.addressLine, style: text.titleSmall),
+                // The chosen delivery point, as the session holds it now.
+                if (line.isNotEmpty)
+                  Text(
+                    line,
+                    key: const Key('checkout-address-line'),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleSmall,
+                  ),
                 const SizedBox(height: TastySpacing.stackMd),
                 Text(
                   tr('Delivery Instructions (Optional)'),
@@ -1277,10 +1642,13 @@ class _AddressCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 TextField(
+                  key: const Key('checkout-instructions'),
                   controller: controller,
+                  maxLength: 200,
                   decoration: InputDecoration(
                     hintText: tr('e.g. Ring the bell twice'),
                     isDense: true,
+                    counterText: '',
                   ),
                 ),
               ],
@@ -1292,16 +1660,88 @@ class _AddressCard extends StatelessWidget {
   }
 }
 
-/// The delivery-time card. Only ASAP exists, so it is always the selection
-/// and there is nothing to tap.
+/// Where to collect a pickup order (TL-050): the restaurant, its address
+/// and a way to get directions. The time to come is under "Pick-up time".
+class _PickupCard extends StatelessWidget {
+  const _PickupCard({required this.restaurant, this.branch, this.address});
+
+  final String restaurant;
+  final String? branch;
+  final String? address;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final where = [restaurant, if ((branch ?? '').isNotEmpty && branch != restaurant) branch!].join(' · ');
+    final hasAddress = (address ?? '').trim().isNotEmpty;
+    return Container(
+      key: const Key('checkout-pickup-card'),
+      padding: const EdgeInsets.all(TastySpacing.stackMd),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.xxlRadius,
+        boxShadow: TastyShadows.ambient,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(where, style: text.titleSmall),
+          if (hasAddress) ...[
+            const SizedBox(height: 4),
+            Text(address!.trim(), key: const Key('checkout-pickup-address'), style: text.bodyMedium),
+          ],
+          const SizedBox(height: 6),
+          Text(
+            tr('You collect it at {restaurant}. No delivery fee.', {'restaurant': restaurant}),
+            key: const Key('checkout-pickup-note'),
+            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 6),
+          TextButton.icon(
+            key: const Key('checkout-pickup-directions'),
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            icon: const Icon(Icons.directions_outlined, size: 18),
+            label: Text(tr('Get directions')),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.maybeOf(context);
+              final opened = await openDirections(query: [restaurant, if (hasAddress) address!.trim()].join(', '));
+              if (!opened) {
+                messenger?.showSnackBar(SnackBar(content: Text(tr('No maps app could open the directions.'))));
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The amount of a tip, typed in whole units of the order's currency
 /// (tracker #54): francs, or dollars. Owns its text field, so the field
 /// outlives the dialog's closing animation.
+///
+/// Never cut down without a word (TL-033): over the limit the dialog says
+/// what the limit is and stays open; a tip larger than the food is asked
+/// about once more before it is added.
 class _TipAmountDialog extends StatefulWidget {
-  const _TipAmountDialog({required this.initialFrancs, required this.maxLabel, required this.unit});
+  const _TipAmountDialog({
+    required this.initialFrancs,
+    required this.maxCentimes,
+    required this.foodCentimes,
+    required this.money,
+    required this.unit,
+  });
 
   final int initialFrancs;
-  final String maxLabel;
+
+  /// The API's limit; 0 when it sets none.
+  final int maxCentimes;
+
+  /// What the food costs, to ask before a tip larger than it.
+  final int foodCentimes;
+
+  final String Function(int centimes) money;
 
   /// "FC" or "\$".
   final String unit;
@@ -1315,26 +1755,84 @@ class _TipAmountDialogState extends State<_TipAmountDialog> {
     text: widget.initialFrancs > 0 ? '${widget.initialFrancs}' : '',
   );
 
+  String? _error;
+
+  /// The amount the customer was asked to confirm, above the food's price.
+  int? _confirming;
+
   @override
   void dispose() {
     _amount.dispose();
     super.dispose();
   }
 
+  void _save() {
+    final units = int.tryParse(_amount.text.trim()) ?? 0;
+    final centimes = units * 100;
+    final max = widget.maxCentimes;
+
+    if (max > 0 && centimes > max) {
+      setState(() {
+        _confirming = null;
+        _error = tr('The most you can tip is {amount}.', {'amount': widget.money(max)});
+      });
+      return;
+    }
+
+    if (centimes > 0 && widget.foodCentimes > 0 && centimes > widget.foodCentimes && _confirming != units) {
+      setState(() {
+        _error = null;
+        _confirming = units;
+      });
+      return;
+    }
+
+    Navigator.of(context).pop(units);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final confirming = _confirming;
     return AlertDialog(
       title: Text(tr('Tip your driver')),
-      content: TextField(
-        key: const Key('tip-amount'),
-        controller: _amount,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: InputDecoration(
-          suffixText: widget.unit,
-          helperText: tr('Up to {amount}', {'amount': widget.maxLabel}),
-        ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const Key('tip-amount'),
+            controller: _amount,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: (_) {
+              if (_error != null || _confirming != null) {
+                setState(() {
+                  _error = null;
+                  _confirming = null;
+                });
+              }
+            },
+            decoration: InputDecoration(
+              suffixText: widget.unit,
+              helperText: widget.maxCentimes > 0
+                  ? tr('Up to {amount}', {'amount': widget.money(widget.maxCentimes)})
+                  : null,
+              errorText: _error,
+            ),
+          ),
+          if (confirming != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              tr('That is more than your food ({amount}). Tap Add tip again to confirm.', {
+                'amount': widget.money(widget.foodCentimes),
+              }),
+              key: const Key('tip-amount-large'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.error),
+            ),
+          ],
+        ],
       ),
       actions: [
         TextButton(
@@ -1343,7 +1841,7 @@ class _TipAmountDialogState extends State<_TipAmountDialog> {
         ),
         FilledButton(
           key: const Key('tip-amount-save'),
-          onPressed: () => Navigator.of(context).pop(int.tryParse(_amount.text.trim()) ?? 0),
+          onPressed: _save,
           child: Text(tr('Add tip')),
         ),
       ],

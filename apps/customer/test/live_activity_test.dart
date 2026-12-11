@@ -102,13 +102,21 @@ void main() {
       expect(mirror.activeOrderId, 'order-1');
     });
 
-    test('a different order ends the old card first', () async {
+    test('a second order on its way gets a card of its own, and the first stays', () async {
       await mirror.show(content());
       await mirror.show(content(orderId: 'order-2'));
+      await mirror.show(content(stage: 'picked_up/arrived'));
 
-      expect(calls.map((c) => c.method), ['isSupported', 'start', 'end', 'start']);
-      expect((calls[2].arguments as Map)['orderId'], 'order-1');
-      expect(forgotten, ['order-1']);
+      expect(calls.map((c) => c.method), ['isSupported', 'start', 'start', 'update']);
+      expect((calls[2].arguments as Map)['orderId'], 'order-2');
+      expect((calls[3].arguments as Map)['orderId'], 'order-1');
+      expect(forgotten, isEmpty);
+      expect(mirror.activeOrderIds, {'order-1', 'order-2'});
+
+      // One ending leaves the other.
+      await mirror.clear('order-1', last: content(status: 'delivered'));
+      expect(mirror.activeOrderIds, {'order-2'});
+      expect(mirror.activeOrderId, 'order-2');
     });
 
     test('the end of an order shows how it ended for a while, then the API forgets the card', () async {

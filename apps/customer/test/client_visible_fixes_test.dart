@@ -82,13 +82,14 @@ void main() {
 
       // The fake prices one burger at 850 000 centimes plus a 150 000 fee.
       expect(find.text('8 500 FC'), findsWidgets);
-      expect(find.text('1 500 FC'), findsOneWidget);
+      // The fee in the order summary and in the lines above Confirm.
+      expect(find.text('1 500 FC'), findsNWidgets(2));
       expect(
         tester.widget<Text>(find.byKey(const Key('checkout-total'))).data,
         '10 000 FC',
       );
-      expect(find.textContaining('10 000 FC'), findsNWidgets(2),
-          reason: 'the total and the Confirm button');
+      expect(find.textContaining('10 000 FC'), findsNWidgets(3),
+          reason: 'the total, the lines above Confirm and the Confirm button');
 
       // No dollars anywhere, and no tip the server would never charge.
       for (final s in visibleText(tester)) {

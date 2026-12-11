@@ -168,8 +168,8 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                       Text(tr('Collected at the restaurant'), key: const Key('receipt-pickup'), style: text.bodyMedium),
                     ],
                     const SizedBox(height: TastySpacing.gutterCard),
-                    if (order.addressLine != null) ...[
-                      Text(tr('Delivered to'), style: text.labelMedium),
+                    if (order.addressLine != null && !order.isPickup) ...[
+                      Text(OrderWords.addressHeading(order), key: const Key('receipt-address-heading'), style: text.labelMedium),
                       Text(order.addressLine!, style: text.bodyMedium),
                       if (order.address?['instructions'] != null)
                         Text(
@@ -244,6 +244,9 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                         ),
                       const SizedBox(height: TastySpacing.stackSm),
                       _row(context, tr('Total'), _money(order.totals!.totalCentimes), emphasis: true),
+                      // How it is paid (TL-041).
+                      if (order.paymentMethod != null)
+                        _row(context, tr('Payment'), OrderWords.paymentMethod(order.paymentMethod)),
                       // All of it the driver's, not part of the total (#54).
                       if (order.tipCentimes > 0)
                         _row(context, tr('Tip for your driver'), formatMoney(order.tipCentimes, order.currency)),
@@ -270,7 +273,9 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                           'restaurant': tr('Restaurant'),
                           'date': tr('Date'),
                           'status': tr('Status'),
-                          'deliveredTo': tr('Delivered to'),
+                          'deliveredTo': OrderWords.addressHeading(order),
+                          'payment': tr('Payment'),
+                          'paymentMethod': OrderWords.paymentMethod(order.paymentMethod),
                           'subtotal': tr('Subtotal'),
                           'delivery': tr('Delivery'),
                           'discount': tr('Points discount'),
@@ -319,7 +324,12 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(tr('Cancel this order?')),
-        content: Text(tr('It has not gone to the restaurant yet, so nothing is charged. A payment already made is refunded.')),
+        // A refund is mentioned only when something was paid (TL-041).
+        content: Text(
+          order.paidAt != null
+              ? tr('It has not gone to the restaurant yet, so nothing is charged. A payment already made is refunded.')
+              : tr('It has not gone to the restaurant yet, so nothing is charged.'),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(tr('Keep it'))),
           FilledButton(

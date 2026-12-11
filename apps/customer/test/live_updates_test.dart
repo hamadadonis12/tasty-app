@@ -98,7 +98,7 @@ void main() {
     await settle();
 
     expect(changes, [order.id]);
-    expect(backend.calls, contains('activeOrder'));
+    expect(backend.calls, contains('activeOrders'));
     expect(backend.calls, contains('tracking'));
     expect(surface.updates, isNotEmpty);
 

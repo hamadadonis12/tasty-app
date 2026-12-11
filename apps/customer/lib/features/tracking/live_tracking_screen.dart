@@ -12,6 +12,7 @@ import '../orders/pay_now.dart';
 import '../session/customer_services.dart';
 import '../../services/live_order_card.dart';
 import 'customer_map.dart';
+import '../location/address_map_preview.dart';
 import 'tracking_controller.dart';
 import '../../l10n/tr.dart';
 
@@ -248,14 +249,23 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           // Another order on its way at the same time (G-124): an order
           // for later released while this one was being delivered.
           ..._alsoOnItsWay(context, order),
-          const SizedBox(height: TastySpacing.gutterCard),
-          CustomerMap(markers: _markers()),
+          // Collected at the restaurant (TL-050): where, with directions.
+          if (order.isPickup && order.status != 'cancelled') ...[
+            const SizedBox(height: TastySpacing.gutterCard),
+            _pickupCard(context, order),
+          ],
+          // A cancelled order has nothing to show on a map (TL-041).
+          if (order.status != 'cancelled') ...[
+            const SizedBox(height: TastySpacing.gutterCard),
+            CustomerMap(markers: _markers()),
+          ],
           const SizedBox(height: TastySpacing.gutterCard),
           if (_tracking.driverFirstName != null && !_tracking.isFinished) ...[
             _driver(context),
             const SizedBox(height: TastySpacing.gutterCard),
           ],
-          if (!_tracking.isFinished) ...[
+          // No driver hands a pickup over, so no handover code (TL-050).
+          if (!_tracking.isFinished && !order.isPickup) ...[
             _handoverCard(context),
             const SizedBox(height: TastySpacing.gutterCard),
           ],
@@ -337,12 +347,67 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     );
   }
 
+  /// Where to collect a pickup order (TL-050): the restaurant, its address
+  /// and directions to it.
+  Widget _pickupCard(BuildContext context, CustomerOrder order) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final t = _tracking.tracking;
+    final restaurant = t?.pickupRestaurant ?? order.restaurant ?? tr('the restaurant');
+    final address = (t?.pickupAddress ?? '').trim();
+    return Container(
+      key: const Key('tracking-pickup'),
+      padding: const EdgeInsets.all(TastySpacing.gutterCard),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.xxlRadius,
+        boxShadow: TastyShadows.ambient,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('Collect it at'), style: text.labelMedium),
+          const SizedBox(height: 4),
+          Text([restaurant, if ((order.branch ?? '').isNotEmpty && order.branch != restaurant) order.branch!].join(' · '),
+              style: text.titleSmall),
+          if (address.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(address, key: const Key('tracking-pickup-address'), style: text.bodyMedium),
+          ],
+          const SizedBox(height: 6),
+          TextButton.icon(
+            key: const Key('tracking-pickup-directions'),
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            icon: const Icon(Icons.directions_outlined, size: 18),
+            label: Text(tr('Get directions')),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.maybeOf(context);
+              final opened = await openDirections(
+                lat: t?.pickupLat,
+                lng: t?.pickupLng,
+                query: [restaurant, if (address.isNotEmpty) address].join(', '),
+              );
+              if (!opened) {
+                messenger?.showSnackBar(SnackBar(content: Text(tr('No maps app could open the directions.'))));
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   /// The customer's other orders on their way, each a tap away (G-124).
   List<Widget> _alsoOnItsWay(BuildContext context, CustomerOrder order) {
-    final active = CustomerServices.instance.session.activeOrder;
+    final active = CustomerServices.instance.session.activeOrders;
+    final seen = <String>{order.id};
     final others = <ActiveOrderRef>[
-      if (active != null && active.id != order.id) ActiveOrderRef(id: active.id, reference: active.reference),
-      ...?active?.alsoActive.where((other) => other.id != order.id),
+      for (final o in active)
+        if (seen.add(o.id)) ActiveOrderRef(id: o.id, reference: o.reference),
+      // Named only by reference, from an API that does not send them all.
+      for (final o in active)
+        for (final ref in o.alsoActive)
+          if (seen.add(ref.id)) ref,
     ];
 
     if (others.isEmpty) return const [];

@@ -151,7 +151,7 @@ class CustomerSession extends ChangeNotifier {
   List<CustomerAddress> _addresses = const [];
   DeliveryPoint? _point;
   LoyaltyBalance? _loyaltyBalance;
-  CustomerOrder? _activeOrder;
+  List<CustomerOrder> _activeOrders = const [];
 
   DiscoveryStatus _discoveryStatus = DiscoveryStatus.idle;
   List<ServiceableRestaurant> _restaurants = const [];
@@ -178,7 +178,12 @@ class CustomerSession extends ChangeNotifier {
   /// sign in where a balance would be, not a zero.
   LoyaltyBalance? get loyaltyBalance => _loyaltyBalance;
 
-  CustomerOrder? get activeOrder => _activeOrder;
+  /// The newest order on its way, or null.
+  CustomerOrder? get activeOrder => _activeOrders.isEmpty ? null : _activeOrders.first;
+
+  /// Every order on its way, newest first (HungerStation pass: a customer
+  /// may have a few at once). Empty when the server says nothing is.
+  List<CustomerOrder> get activeOrders => List.unmodifiable(_activeOrders);
 
   DiscoveryStatus get discoveryStatus => _discoveryStatus;
   List<ServiceableRestaurant> get restaurants => List.unmodifiable(_restaurants);
@@ -827,15 +832,15 @@ class CustomerSession extends ChangeNotifier {
 
   Future<void> refreshActiveOrder() async {
     if (!isAuthenticated) {
-      _activeOrder = null;
+      _activeOrders = const [];
       return;
     }
 
-    final result = await _ordering.activeOrder();
+    final result = await _ordering.activeOrders();
 
     result.fold(
-      (order) {
-        _activeOrder = order;
+      (orders) {
+        _activeOrders = List.unmodifiable(orders);
         _activeOrderFailure = null;
         notifyListeners();
       },
@@ -850,8 +855,15 @@ class CustomerSession extends ChangeNotifier {
   ApiFailure? get activeOrderFailure => _activeOrderFailure;
 
   /// Remember the order that was just placed without another round trip.
+  ///
+  /// Put first, beside the orders already on their way: placing one more
+  /// does not hide the others.
   void adoptPlacedOrder(CustomerOrder order) {
-    _activeOrder = order;
+    _activeOrders = List.unmodifiable([
+      order,
+      for (final other in _activeOrders)
+        if (other.id != order.id) other,
+    ]);
     notifyListeners();
   }
 
@@ -932,7 +944,7 @@ class CustomerSession extends ChangeNotifier {
     _profile = null;
     _addresses = const [];
     _loyaltyBalance = null;
-    _activeOrder = null;
+    _activeOrders = const [];
     _status = SessionStatus.guest;
 
     /*

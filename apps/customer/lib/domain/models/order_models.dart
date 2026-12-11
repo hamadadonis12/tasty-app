@@ -331,6 +331,8 @@ class CustomerOrder {
     this.paymentDueAt,
     this.paidAt,
     this.cancellationCode,
+    this.arrival,
+    this.restaurantSlug,
   });
 
   factory CustomerOrder.fromJson(Map<String, dynamic> json) {
@@ -343,6 +345,12 @@ class CustomerOrder {
         : null;
 
     return CustomerOrder(
+      // When it should arrive, as the server worked it out from the
+      // delivery's estimate (HungerStation pass); null when there is none.
+      arrival: json['arrival'] is Map
+          ? ArrivalWindow.fromJson((json['arrival'] as Map).cast<String, dynamic>())
+          : null,
+      restaurantSlug: json['restaurant_slug'] as String?,
       // Ordered for later (G-124).
       scheduledFor: _parseDate(json['scheduled_for']),
       isScheduled: json['is_scheduled'] as bool? ?? json['status'] == 'scheduled',
@@ -490,6 +498,12 @@ class CustomerOrder {
   /// Why it was cancelled, as a fixed code (customer app audit P0 item 7).
   final String? cancellationCode;
 
+  /// The server's arrival window and whether it is on time, or null.
+  final ArrivalWindow? arrival;
+
+  /// The restaurant's slug, for the logo bundled with the app.
+  final String? restaurantSlug;
+
   /// Waiting for a payment that can still be made now.
   bool get canPayNow => awaitingPayment && status != 'cancelled' && amountDue > 0;
 
@@ -507,6 +521,37 @@ class CustomerOrder {
       tipCanAddUntil != null &&
       now.isBefore(tipCanAddUntil!) &&
       (tipOptions?.offered ?? false);
+}
+
+/// When an order should reach the customer: a short window ("11:45 – 12:00")
+/// from the delivery's own estimate, and whether it is still on time. Worked
+/// out by the server so every app shows the same two times; the app never
+/// invents one.
+@immutable
+class ArrivalWindow {
+  const ArrivalWindow({required this.from, required this.to, this.status});
+
+  /// Null when either time is missing or unreadable: no window is shown.
+  static ArrivalWindow? fromJson(Map<String, dynamic> json) {
+    final from = _parseDate(json['from']);
+    final to = _parseDate(json['to']);
+    if (from == null || to == null) return null;
+    final status = json['status'];
+    return ArrivalWindow(
+      from: from,
+      to: to,
+      status: status == 'on_time' || status == 'late' ? status as String : null,
+    );
+  }
+
+  final DateTime from;
+  final DateTime to;
+
+  /// 'on_time', 'late', or null when the server did not say.
+  final String? status;
+
+  bool get isLate => status == 'late';
+  bool get isOnTime => status == 'on_time';
 }
 
 /// Another order on its way, named by the active-order answer (G-124).
@@ -663,6 +708,7 @@ class OrderTracking {
     this.pickupLat,
     this.pickupLng,
     this.pickupRestaurant,
+    this.pickupAddress,
     this.dropoffLat,
     this.dropoffLng,
     this.dropoffAddress,
@@ -695,6 +741,7 @@ class OrderTracking {
       pickupLat: _toDoubleOrNull(pickup['lat']),
       pickupLng: _toDoubleOrNull(pickup['lng']),
       pickupRestaurant: pickup['restaurant'] as String?,
+      pickupAddress: pickup['address'] as String?,
       dropoffLat: _toDoubleOrNull(dropoff['lat']),
       dropoffLng: _toDoubleOrNull(dropoff['lng']),
       dropoffAddress: dropoff['address'] as String?,
@@ -723,6 +770,9 @@ class OrderTracking {
   final double? pickupLat;
   final double? pickupLng;
   final String? pickupRestaurant;
+
+  /// The restaurant's address: where a pickup order is collected (TL-050).
+  final String? pickupAddress;
   final double? dropoffLat;
   final double? dropoffLng;
   final String? dropoffAddress;

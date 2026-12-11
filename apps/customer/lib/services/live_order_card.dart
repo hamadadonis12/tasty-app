@@ -119,25 +119,36 @@ class LiveOrderCard {
   LiveOrderSurface _surface;
   final DateTime Function() _clock;
   List<LiveOrderMirror> _mirrors;
-  bool _surfaceShowing = false;
 
-  String? _shownOrderId;
-  String? _shownStage;
+  /// Every order the card currently shows somewhere, with its last stage.
+  /// A customer may have a few orders on the way at once (HungerStation
+  /// pass): each gets its own Live Activity; the phone's notification card
+  /// shows one of them, the newest.
+  final Map<String, String> _stages = <String, String>{};
+
+  /// The order on the notification card, or null.
+  String? _surfaceOrderId;
   bool _asked = false;
 
-  /// The order the card is showing, or null.
-  String? get shownOrderId => _shownOrderId;
+  /// The order on the notification card, or else the last one shown
+  /// elsewhere; null when nothing is shown.
+  String? get shownOrderId => _surfaceOrderId ?? (_stages.isEmpty ? null : _stages.keys.last);
+
+  /// Every order shown, on the notification card or a Live Activity.
+  Set<String> get shownOrderIds => _stages.keys.toSet();
 
   /// Bring the card up to date with [order] and its [tracking].
   ///
-  /// A finished order removes the card. A different order replaces it.
-  Future<void> show(CustomerOrder? order, OrderTracking? tracking) async {
+  /// A finished order removes its card. [primary] is the newest order on its
+  /// way: the notification card always follows it; another order takes the
+  /// notification card only when it shows nothing else.
+  Future<void> show(CustomerOrder? order, OrderTracking? tracking, {bool primary = true}) async {
     if (order == null) return;
 
     final content = contentFor(order, tracking, now: _clock());
 
     if (content == null) {
-      if (_shownOrderId == order.id) await clear(last: finalContentFor(order, tracking));
+      if (_stages.containsKey(order.id)) await clearOrder(order.id, last: finalContentFor(order, tracking));
       return;
     }
 
@@ -148,9 +159,8 @@ class LiveOrderCard {
       await _surface.requestPermission();
     }
 
-    final alert = _shownOrderId != content.orderId || _shownStage != content.stage;
-    _shownOrderId = content.orderId;
-    _shownStage = content.stage;
+    final alert = _stages[content.orderId] != content.stage;
+    _stages[content.orderId] = content.stage;
 
     // The Live Activity and the widgets first. Where a Live Activity now
     // shows the order (an iPhone), the notification would only repeat it.
@@ -164,14 +174,18 @@ class LiveOrderCard {
     }
 
     if (shownElsewhere) {
-      if (_surfaceShowing) {
-        _surfaceShowing = false;
+      if (_surfaceOrderId == content.orderId) {
+        _surfaceOrderId = null;
         await _surface.clear();
       }
       return;
     }
 
-    _surfaceShowing = true;
+    // One notification card: the newest order's.
+    final onSurface = _surfaceOrderId;
+    if (!primary && onSurface != null && onSurface != content.orderId) return;
+
+    _surfaceOrderId = content.orderId;
     await _surface.update(
       restaurantName: content.restaurantName,
       headline: content.headline,
@@ -184,15 +198,32 @@ class LiveOrderCard {
     );
   }
 
-  /// Remove the card: the order ended ([last] is how it ended), or the
-  /// customer signed out.
+  /// Remove the card: one order ended ([last] is how it ended), or, with no
+  /// [last], the customer signed out and every order's card goes.
   Future<void> clear({LiveOrderCardContent? last}) async {
-    final orderId = _shownOrderId;
-    if (orderId == null) return;
-    _shownOrderId = null;
-    _shownStage = null;
-    _surfaceShowing = false;
+    if (last != null) return clearOrder(last.orderId, last: last);
+
+    final ids = _stages.keys.toList();
+    if (ids.isEmpty) return;
+    _stages.clear();
+    _surfaceOrderId = null;
     await _surface.clear();
+    for (final id in ids) {
+      await _clearMirrors(id, null);
+    }
+  }
+
+  /// Remove one order's card, leaving the others' (HungerStation pass).
+  Future<void> clearOrder(String orderId, {LiveOrderCardContent? last}) async {
+    if (_stages.remove(orderId) == null) return;
+    if (_surfaceOrderId == orderId) {
+      _surfaceOrderId = null;
+      await _surface.clear();
+    }
+    await _clearMirrors(orderId, last);
+  }
+
+  Future<void> _clearMirrors(String orderId, LiveOrderCardContent? last) async {
     for (final mirror in _mirrors) {
       try {
         await mirror.clear(orderId, last: last);

@@ -45,7 +45,7 @@ void main() {
       expect(session.profile, isNotNull);
       expect(session.addresses, isNotEmpty);
       // The order on its way is shown again too.
-      expect(backend.calls, contains('activeOrder'));
+      expect(backend.calls, contains('activeOrders'));
     });
 
     testWidgets('it is tried again on a timer, without the customer doing anything', (tester) async {

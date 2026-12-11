@@ -7,6 +7,7 @@ namespace App\Application\Customers;
 use App\Application\Events\DomainEvents;
 use App\Application\Growth\DiscountCodes;
 use App\Application\Menus\BranchStock;
+use App\Application\Orders\ActiveOrderLimit;
 use App\Application\Orders\OrderPayments;
 use App\Application\Orders\OrderScheduling;
 use App\Application\Orders\OrderTips;
@@ -46,16 +47,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class OrderPlacement
 {
-    /** Statuses that mean an order is still on its way. */
-    private const ACTIVE = [
-        OrderStatus::Placed,
-        OrderStatus::Accepted,
-        OrderStatus::Preparing,
-        OrderStatus::Ready,
-        OrderStatus::Dispatched,
-        OrderStatus::PickedUp,
-    ];
-
     public function __construct(
         private readonly CartValidator $cart,
         private readonly LoyaltyLedger $loyalty,
@@ -67,6 +58,7 @@ final class OrderPlacement
         private readonly OrderScheduling $scheduling,
         private readonly OrderTips $tips,
         private readonly H3Index $h3,
+        private readonly ActiveOrderLimit $activeLimit,
     ) {}
 
     /**
@@ -171,7 +163,7 @@ final class OrderPlacement
              * The customer row is locked for the rest of the transaction.
              *
              * It serialises everything that is per-customer and racy at once:
-             * the duplicate-order check, the one-active-order rule and the
+             * the duplicate-order check, the active-order cap and the
              * points balance. Two checkouts from the same account queue behind
              * each other; two different customers never touch.
              */
@@ -186,33 +178,20 @@ final class OrderPlacement
             }
 
             /*
-             * One order on the way at a time.
+             * A few orders on the way at once, like other delivery apps
+             * (customer app HungerStation pass): the cap is
+             * orders.max_active_per_customer (3 by default). Checked here,
+             * under the customer lock, before anything is priced, so two
+             * checkouts at the same moment cannot both pass the count. A
+             * repeated Confirm is not a second order: the idempotency key
+             * above already returned the first one.
              *
-             * Checked here, under the customer lock, before anything is
-             * priced. The app shows a single live order and tracks a single
-             * driver, so a second concurrent order would have nowhere to
-             * appear - and a customer who taps Confirm again because the first
-             * order has not shown up yet should be told why, not given two.
-             *
-             * A product rule rather than a safety one: it is enforced in this
-             * one place and can be relaxed without touching anything else.
-             */
-            /*
              * An order for later (G-124) is not "on the way" yet: it does
-             * not block ordering now, and is not blocked by an order on the
-             * way. A customer may have a few waiting at once.
+             * not count, and is not blocked by orders on the way. A customer
+             * may have a few waiting at once.
              */
             if ($scheduledFor === null) {
-                $active = Order::where('customer_id', $customer->id)
-                    ->whereIn('status', array_map(fn (OrderStatus $s): string => $s->value, self::ACTIVE))
-                    ->first();
-
-                if ($active !== null) {
-                    throw DomainException::of(ErrorCode::OrderAlreadyActive, [
-                        'order_id' => $active->public_id,
-                        'reference' => $active->reference,
-                    ]);
-                }
+                $this->activeLimit->assertRoom($customer);
             } else {
                 $waiting = Order::where('customer_id', $customer->id)->where('status', OrderStatus::Scheduled->value)->count();
                 $limit = max(1, (int) config('orders.scheduling.max_waiting_per_customer', 3));

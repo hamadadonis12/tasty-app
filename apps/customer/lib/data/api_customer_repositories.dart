@@ -753,6 +753,32 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
   }
 
   @override
+  Future<Result<List<CustomerOrder>>> activeOrders() async {
+    final result = await _client.get('/customer/orders/active');
+
+    return result.fold(
+      (json) {
+        final data = json['data'];
+        if (data is! Map) return const Success<List<CustomerOrder>>(<CustomerOrder>[]);
+        final meta = json['meta'] is Map ? (json['meta'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
+        final first = CustomerOrder.fromJson({
+          ...data.cast<String, dynamic>(),
+          'also_active': meta['also_active'],
+        });
+        // Every order in full, newest first, from an API that sends them
+        // (meta.orders); only the newest from one that does not.
+        final full = ((meta['orders'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => CustomerOrder.fromJson(e.cast<String, dynamic>()))
+            .where((o) => o.id.isNotEmpty && o.id != first.id)
+            .toList();
+        return Success<List<CustomerOrder>>([first, ...full]);
+      },
+      (failure) => Failure<List<CustomerOrder>>(failure),
+    );
+  }
+
+  @override
   Future<Result<CustomerOrder>> order(String orderId) async {
     return map(await _client.get('/customer/orders/$orderId'), CustomerOrder.fromJson);
   }
