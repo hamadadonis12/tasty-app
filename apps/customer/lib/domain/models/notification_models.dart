@@ -11,6 +11,8 @@ class InboxNotification {
     required this.body,
     required this.read,
     required this.createdAt,
+    this.orderId,
+    this.supportCaseId,
   });
 
   factory InboxNotification.fromJson(Map<String, dynamic> json) => InboxNotification(
@@ -20,6 +22,8 @@ class InboxNotification {
         body: json['body'] as String? ?? '',
         read: json['read'] as bool? ?? false,
         createdAt: DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal() ?? DateTime.now(),
+        orderId: (json['data'] as Map?)?['order_id'] as String?,
+        supportCaseId: (json['data'] as Map?)?['case_id'] as String?,
       );
 
   final String id;
@@ -28,6 +32,12 @@ class InboxNotification {
   final String body;
   final bool read;
   final DateTime createdAt;
+
+  /// The order it is about, to open when tapped (TL-055).
+  final String? orderId;
+
+  /// The request to support it answers (TL-011).
+  final String? supportCaseId;
 }
 
 /// What the customer wants to be told about (audit G-112).

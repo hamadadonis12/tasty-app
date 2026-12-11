@@ -45,6 +45,14 @@ abstract class EngagementRepository {
     required String idempotencyKey,
   });
 
+  /// The customer's dietary preferences and allergies (TL-005).
+  Future<Result<DietaryPreferences>> dietaryPreferences();
+
+  Future<Result<DietaryPreferences>> saveDietaryPreferences({
+    required Set<String> dietary,
+    required Set<String> allergens,
+  });
+
   /// Write again on an open request.
   Future<Result<SupportRequest>> addToSupportRequest(
     String id, {
@@ -201,6 +209,30 @@ class ApiEngagementRepository implements EngagementRepository {
     return result.fold(
       (json) => Success(SupportRequest.fromJson(_data(json))),
       (failure) => Failure<SupportRequest>(failure),
+    );
+  }
+
+  @override
+  Future<Result<DietaryPreferences>> dietaryPreferences() async {
+    final result = await _client.get('/customer/dietary-preferences');
+    return result.fold(
+      (json) => Success(DietaryPreferences.fromJson(_data(json))),
+      (failure) => Failure<DietaryPreferences>(failure),
+    );
+  }
+
+  @override
+  Future<Result<DietaryPreferences>> saveDietaryPreferences({
+    required Set<String> dietary,
+    required Set<String> allergens,
+  }) async {
+    final result = await _client.put('/customer/dietary-preferences', body: {
+      'dietary': dietary.toList(),
+      'allergens': allergens.toList(),
+    });
+    return result.fold(
+      (json) => Success(DietaryPreferences.fromJson(_data(json))),
+      (failure) => Failure<DietaryPreferences>(failure),
     );
   }
 }

@@ -32,10 +32,29 @@ class _CustomerOrderHistoryScreenState extends State<CustomerOrderHistoryScreen>
     super.initState();
     CustomerServices.instance.orders.load();
     _scroll.addListener(_onScroll);
+    CustomerServices.instance.session.addListener(_onSessionChanged);
+  }
+
+  /// The Orders tab is built once, when the app opens, and used to keep the
+  /// list it read then: an order placed later said "No orders yet" there
+  /// while Profile > Order history showed it (TL-037). A new order on its
+  /// way now reads the list again.
+  String? _seenActive;
+
+  void _onSessionChanged() {
+    final session = CustomerServices.instance.session;
+    final active = session.activeOrder?.id;
+    if (active == _seenActive) return;
+    _seenActive = active;
+    final orders = CustomerServices.instance.orders;
+    if (active != null && !orders.isLoading && !orders.orders.any((o) => o.id == active)) {
+      orders.load();
+    }
   }
 
   @override
   void dispose() {
+    CustomerServices.instance.session.removeListener(_onSessionChanged);
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
     super.dispose();
@@ -111,7 +130,8 @@ class _CustomerOrderHistoryScreenState extends State<CustomerOrderHistoryScreen>
               padding: const EdgeInsets.all(TastySpacing.marginPage),
               children: [
                 if (orders.active.isNotEmpty) ...[
-                  _heading(context, tr('On its way')),
+                  // Active and scheduled orders first (TL-037).
+                  _heading(context, tr('Active')),
                   for (final order in orders.active)
                     _OrderCard(
                       order: order,

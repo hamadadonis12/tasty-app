@@ -108,7 +108,7 @@ void main() {
       for (final width in [320.0, 390.0]) {
         await pumpHeader(tester, width: width, scale: scale);
 
-        for (final label in ['Cart']) {
+        for (final label in ['Bag']) {
           final target = find.byWidgetPredicate(
             (w) =>
                 w is Semantics &&
@@ -153,10 +153,10 @@ void main() {
     // No balance at all, squeezed or otherwise.
     expect(find.textContaining('45.8k'), findsNothing);
     expect(find.textContaining('…'), findsNothing);
-    expect(find.text('Cart'), findsNothing, reason: 'icon-only in compact');
+    expect(find.text('Bag'), findsNothing, reason: 'icon-only in compact');
 
     // The cart is still present, labelled and reachable.
-    for (final label in ['Cart']) {
+    for (final label in ['Bag']) {
       final action = find.byWidgetPredicate(
         (w) =>
             w is Semantics && (w.properties.label?.startsWith(label) ?? false),

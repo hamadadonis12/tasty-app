@@ -334,4 +334,24 @@ class FakeEngagement implements EngagementRepository {
     requests[i] = updated;
     return Success(updated);
   }
+
+  /// Dietary preferences (TL-005).
+  DietaryPreferences diet = const DietaryPreferences(
+    dietaryOptions: [('vegetarian', 'Vegetarian'), ('halal', 'Halal'), ('no_pork', 'No pork')],
+    allergenOptions: [('peanuts', 'Peanuts'), ('milk', 'Milk')],
+  );
+
+  @override
+  Future<Result<DietaryPreferences>> dietaryPreferences() async => Success(diet);
+
+  @override
+  Future<Result<DietaryPreferences>> saveDietaryPreferences({required Set<String> dietary, required Set<String> allergens}) async {
+    diet = DietaryPreferences(
+      dietary: dietary,
+      allergens: allergens,
+      dietaryOptions: diet.dietaryOptions,
+      allergenOptions: diet.allergenOptions,
+    );
+    return Success(diet);
+  }
 }

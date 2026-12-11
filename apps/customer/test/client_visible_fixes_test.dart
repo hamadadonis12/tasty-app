@@ -337,6 +337,16 @@ void main() {
       expect(find.text('My favorites'), findsNothing);
       expect(find.text('Promotions'), findsNothing);
       expect(find.text('Gold'), findsNothing);
+
+      // Nothing that only an account can do (TL-032), and no tier (TL-039).
+      expect(find.byKey(const Key('account-log-out')), findsNothing);
+      expect(find.byKey(const Key('account-download-data')), findsNothing);
+      expect(find.byKey(const Key('account-personal-information')), findsNothing);
+      expect(find.byKey(const Key('delete-account')), findsNothing);
+      expect(find.byKey(const Key('account-tier')), findsNothing);
+      expect(find.text('No account yet'), findsNothing);
+      // Favourites are real now, and kept for a guest too (TL-048).
+      expect(find.byKey(const Key('account-favourites')), findsOneWidget);
     });
 
     testWidgets('a customer sees their real points and order count',
@@ -349,6 +359,8 @@ void main() {
 
       expect(find.byKey(const Key('account-stats')), findsOneWidget);
       expect(find.text('320'), findsOneWidget);
+      // The loyalty API's tier, as Rewards names it (TL-039).
+      expect(find.text('Bronze member'), findsOneWidget);
       expect(find.textContaining('12 450'), findsNothing);
       // One saved address in the fake, not a fixed "3".
       expect(find.text('3'), findsNothing);

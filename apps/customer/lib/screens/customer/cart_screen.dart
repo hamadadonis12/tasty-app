@@ -4,15 +4,73 @@ import 'package:flutter/material.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
+import '../../features/session/customer_services.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import 'checkout_payment_screen.dart';
+import 'customize_order_screen.dart';
 import '../../l10n/tr.dart';
 
 /// Cart bag — listing every line in [CartController], stepper to adjust,
 /// swipe / icon to remove. Sticky "Checkout · subtotal" CTA at the bottom.
 ///
 /// Empty-state when the cart is empty.
+///
+/// Clear asks first and can be undone; tapping a dish opens its options to
+/// change them (TL-051).
+Future<void> confirmClearBag(BuildContext context) async {
+  final cart = CartController.instance;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr('Empty your bag?')),
+      content: Text(tr('Everything in your bag is taken out. You can undo this straight after.')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Keep'))),
+        FilledButton(key: const Key('bag-clear-confirm'), onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Empty bag'))),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+
+  final before = cart.snapshot();
+  HapticFeedback.lightImpact();
+  cart.clear();
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      key: const Key('bag-cleared'),
+      content: Text(tr('Your bag is empty')),
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 6),
+      action: SnackBarAction(label: tr('Undo'), onPressed: () => cart.restore(before)),
+    ),
+  );
+}
+
+/// Open a line's dish with its options chosen, to change them (TL-051).
+Future<void> editBagLine(BuildContext context, CartItem line) async {
+  final cart = CartController.instance;
+  final branchId = cart.branchId;
+  final messenger = ScaffoldMessenger.of(context);
+  if (line.isCombo || branchId == null || line.menuItemId == null) {
+    messenger.showSnackBar(SnackBar(content: Text(tr('This item has no options to change.'))));
+    return;
+  }
+
+  final restaurant = await CustomerServices.instance.catalogue.loadMenu(branchId);
+  final item = restaurant?.menu.where((m) => m.id == line.menuItemId).firstOrNull;
+  if (!context.mounted) return;
+  if (restaurant == null || item == null) {
+    messenger.showSnackBar(SnackBar(content: Text(tr('This dish is not on the menu right now.'))));
+    return;
+  }
+  await Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => CustomizeOrderScreen(item: item, restaurantName: restaurant.name, restaurant: restaurant, editLine: line),
+    ),
+  );
+}
+
 class CartScreen extends StatelessWidget {
   const CartScreen({super.key});
 
@@ -36,10 +94,8 @@ class CartScreen extends StatelessWidget {
             builder: (_, _) => cart.items.isEmpty
                 ? const SizedBox.shrink()
                 : TextButton(
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      cart.clear();
-                    },
+                    key: const Key('bag-clear'),
+                    onPressed: () => confirmClearBag(context),
                     child: Text(tr('Clear')),
                   ),
           ),
@@ -61,9 +117,16 @@ class CartScreen extends StatelessWidget {
               TastySpacing.marginPage,
               140,
             ),
-            itemCount: cart.items.length,
+            // The restaurant first: one bag is one restaurant (TL-051).
+            itemCount: cart.items.length + 1,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (_, i) => _LineRow(index: i, item: cart.items[i]),
+            itemBuilder: (_, i) => i == 0
+                ? Text(
+                    tr('From {restaurant}', {'restaurant': cart.restaurantName ?? tr('This restaurant')}),
+                    key: const Key('bag-restaurant'),
+                    style: text.titleSmall,
+                  )
+                : _LineRow(index: i - 1, item: cart.items[i - 1]),
           );
         },
       ),
@@ -135,9 +198,15 @@ class _LineRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final cart = CartController.instance;
-    return Container(
+    return Material(
+      color: scheme.surfaceContainerLowest,
+      borderRadius: TastyRadii.xlRadius,
+      child: InkWell(
+      key: Key('bag-line-$index'),
+      borderRadius: TastyRadii.xlRadius,
+      onTap: () => editBagLine(context, item),
+      child: Container(
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
         borderRadius: TastyRadii.xlRadius,
         boxShadow: TastyShadows.ambient,
       ),
@@ -166,9 +235,16 @@ class _LineRow extends StatelessWidget {
                 if (item.modifier != null)
                   Text(
                     item.modifier!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: text.labelMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
+                  ),
+                if (!item.isCombo)
+                  Text(
+                    tr('Tap to change'),
+                    style: text.labelSmall?.copyWith(color: scheme.primary),
                   ),
                 const SizedBox(height: 4),
                 Text(
@@ -227,6 +303,8 @@ class _LineRow extends StatelessWidget {
           ),
         ],
       ),
+      ),
+      ),
     );
   }
 }
@@ -269,7 +347,8 @@ class _EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: TastySpacing.stackLg),
             FilledButton.icon(
-              onPressed: () => Navigator.of(context).maybePop(),
+              // To the restaurants, not back to the last menu (TL-053).
+              onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
               icon: const Icon(Icons.explore_outlined),
               label: Text(tr('Browse restaurants')),
               style: FilledButton.styleFrom(

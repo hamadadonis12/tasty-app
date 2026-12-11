@@ -28,20 +28,20 @@ Future<bool> bindBasketTo(BuildContext context, Restaurant restaurant, {CartCont
   final replace = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(tr('Start a new basket?')),
-      content: Text(tr('Your basket has items from {restaurant}. One order comes from one restaurant.', {
+      title: Text(tr('Start a new bag?')),
+      content: Text(tr('Your bag has items from {restaurant}. One order comes from one restaurant.', {
         'restaurant': basket.restaurantName ?? tr('another restaurant'),
       })),
       actions: [
         TextButton(
           key: const Key('keep-basket'),
           onPressed: () => Navigator.pop(ctx, false),
-          child: Text(tr('Keep my basket')),
+          child: Text(tr('Keep my bag')),
         ),
         FilledButton(
           key: const Key('replace-basket'),
           onPressed: () => Navigator.pop(ctx, true),
-          child: Text(tr('Start new basket')),
+          child: Text(tr('Start a new bag')),
         ),
       ],
     ),

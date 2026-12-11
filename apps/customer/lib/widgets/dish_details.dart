@@ -143,7 +143,7 @@ class CombosSection extends StatelessWidget {
     );
 
     messenger?.showSnackBar(
-      SnackBar(content: Text(tr('{item} added to your basket', {'item': combo.name}))),
+      SnackBar(content: Text(tr('{item} added to your bag', {'item': combo.name}))),
     );
   }
 

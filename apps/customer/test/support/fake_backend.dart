@@ -1110,6 +1110,9 @@ class FakeOrderingRepository implements OrderingRepository {
       items: lines
           .map(
             (l) => OrderLine(
+              itemId: l.isCombo ? null : l.itemId,
+              comboId: l.comboId,
+              modifiers: [for (final id in l.modifierIds) PricedModifier(id: id, name: id, priceDeltaCentimes: 0)],
               name: backend.nameOfLine(l),
               quantity: l.quantity,
               unitPriceCentimes: backend.priceOfLine(l),
@@ -1275,6 +1278,7 @@ class FakeLoyaltyRepository implements LoyaltyRepository {
         points: backend.loyaltyPoints,
         valueCentimes: backend.loyaltyPoints * 100,
         centimesPerPoint: 100,
+        tierName: 'Bronze',
       ),
     );
   }

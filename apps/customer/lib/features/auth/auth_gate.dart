@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../../api/api_error.dart';
 import '../../domain/repositories/customer_repositories.dart';
 import '../../screens/customer/privacy_policy_screen.dart';
+import '../../state/cart_controller.dart';
 import '../session/customer_services.dart';
 import '../session/customer_session.dart';
 import 'phone_number.dart';
@@ -75,6 +76,36 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
   final _floor = TextEditingController();
   final _landmark = TextEditingController();
   bool _acceptedTerms = false;
+
+  /// What is wrong with each field, shown under it - all at once (TL-027).
+  /// Keyed by the API's field names: phone, first_name, last_name, email,
+  /// terms, code, address.
+  final Map<String, String> _fieldErrors = {};
+
+  /// Where each field is, to bring the first wrong one into view.
+  final Map<String, GlobalKey> _fieldKeys = {
+    for (final f in ['phone', 'first_name', 'last_name', 'email', 'terms', 'code', 'address']) f: GlobalKey(),
+  };
+
+  /// Show these errors under their fields and scroll to the first.
+  void _showFieldErrors(Map<String, String> errors) {
+    setState(() {
+      _fieldErrors
+        ..clear()
+        ..addAll(errors);
+    });
+    const order = ['first_name', 'last_name', 'email', 'phone', 'address', 'terms', 'code'];
+    final first = order.firstWhere(errors.containsKey, orElse: () => '');
+    if (first.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _fieldKeys[first]?.currentContext;
+      if (context != null && context.mounted) {
+        Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 250), alignment: 0.2);
+      }
+    });
+  }
+
+  static final _emailShape = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
   OtpChallenge? _challenge;
   Timer? _resendTimer;
@@ -151,6 +182,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
     setState(() {
       _busy = true;
       _error = null;
+      _fieldErrors.clear();
     });
 
     try {
@@ -161,6 +193,19 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
   }
 
   void _fail(ApiFailure failure, {String? field}) {
+    // The server's words for a field go under that field (TL-027).
+    final known = <String, String>{
+      for (final entry in failure.fieldErrors.entries)
+        if (_fieldKeys.containsKey(entry.key) && entry.value.isNotEmpty) entry.key: entry.value.first,
+    };
+    if (known.isNotEmpty) {
+      _showFieldErrors(known);
+      if (known.length == failure.fieldErrors.length) {
+        setState(() => _error = null);
+        return;
+      }
+    }
+
     var message = failure.firstErrorFor(field ?? '') ?? failure.firstFieldError ?? failure.message;
 
     // The server's own words, and how long to wait when it said (RM-41):
@@ -182,7 +227,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
         final phone = PhoneNumber.tryParse(_phone.text);
 
         if (phone == null) {
-          setState(() => _error = tr('Enter your mobile number, for example 089 123 4567.'));
+          _showFieldErrors({'phone': tr('Enter your mobile number, for example 089 123 4567.')});
           return;
         }
 
@@ -243,23 +288,17 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
   Future<void> _requestSignUpCode() => _run(() async {
         final phone = PhoneNumber.tryParse(_phone.text);
 
-        if (phone == null) {
-          setState(() => _error = tr('Enter your mobile number, for example 089 123 4567.'));
-          return;
-        }
-
-        if (_firstName.text.trim().isEmpty || _lastName.text.trim().isEmpty) {
-          setState(() => _error = tr('Tell us your name so the driver knows who to ask for.'));
-          return;
-        }
-
-        if (!_email.text.contains('@')) {
-          setState(() => _error = tr('Enter an email address we can send receipts to.'));
-          return;
-        }
-
-        if (!_acceptedTerms) {
-          setState(() => _error = tr('Please accept the terms and privacy policy to create an account.'));
+        // Every problem at once, each under its own field (TL-027). It used
+        // to stop at the first and show it below the form, off screen.
+        final errors = <String, String>{
+          if (_firstName.text.trim().isEmpty) 'first_name': tr('Enter your first name.'),
+          if (_lastName.text.trim().isEmpty) 'last_name': tr('Enter your last name.'),
+          if (!_emailShape.hasMatch(_email.text.trim())) 'email': tr('Enter an email address we can send receipts to.'),
+          if (phone == null) 'phone': tr('Enter your mobile number, for example 089 123 4567.'),
+          if (!_acceptedTerms) 'terms': tr('Please accept the terms and privacy policy to create an account.'),
+        };
+        if (errors.isNotEmpty || phone == null) {
+          _showFieldErrors(errors);
           return;
         }
 
@@ -352,7 +391,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
         }
 
         if (_addressLine.text.trim().isEmpty) {
-          setState(() => _error = tr('Enter a street or landmark.'));
+          _showFieldErrors({'address': tr('Enter a street or landmark.')});
           return;
         }
 
@@ -401,8 +440,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: TastySpacing.stackMd),
-            ..._body(),
+            // Above the form, where it is seen without scrolling (TL-027).
             if (_error != null) ...[
               const SizedBox(height: TastySpacing.stackSm),
               Text(
@@ -412,6 +450,8 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
                 textAlign: TextAlign.center,
               ),
             ],
+            const SizedBox(height: TastySpacing.stackMd),
+            ..._body(),
           ],
         ),
       ),
@@ -427,8 +467,11 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
       };
 
   String get _subtitle => switch (_step) {
-        // Said plainly: the cart is not going anywhere.
-        _Step.choose => tr('Sign in to place this order. Your cart is saved.'),
+        // Said plainly: the bag is not going anywhere. With nothing in it,
+        // there is no order to talk about (TL-032).
+        _Step.choose => CartController.instance.items.isEmpty
+            ? tr('Sign in to see your orders, keep your addresses and collect points.')
+            : tr('Sign in to place this order. Your bag is saved.'),
         _Step.signInPhone => tr('We will text you a code.'),
         _Step.signInCode || _Step.signUpCode =>
           tr('Sent to {text}.', {'text': PhoneNumber.tryParse(_phone.text)?.formatted ?? _phone.text}),
@@ -453,7 +496,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
             ),
           ],
         _Step.signInPhone => [
-            _field(_phone, tr('Mobile number'), keyboard: TextInputType.phone, key: 'auth-phone'),
+            _field(_phone, tr('Mobile number'), keyboard: TextInputType.phone, key: 'auth-phone', field: 'phone'),
             const SizedBox(height: TastySpacing.stackMd),
             _primary(tr('Send code'), _requestSignInCode),
             _switchTo(tr('New to TastyLife?'), tr('Create account'), _Step.signUpDetails),
@@ -461,13 +504,13 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
         _Step.signInCode => [..._codeBody(_verifySignIn, _requestSignInCode)],
         _Step.signUpCode => [..._codeBody(_verifySignUp, _requestSignUpCode)],
         _Step.signUpDetails => [
-            _field(_firstName, tr('First name'), key: 'auth-first-name'),
+            _field(_firstName, tr('First name'), key: 'auth-first-name', field: 'first_name'),
             const SizedBox(height: TastySpacing.stackSm),
-            _field(_lastName, tr('Last name'), key: 'auth-last-name'),
+            _field(_lastName, tr('Last name'), key: 'auth-last-name', field: 'last_name'),
             const SizedBox(height: TastySpacing.stackSm),
-            _field(_email, tr('Email'), keyboard: TextInputType.emailAddress, key: 'auth-email'),
+            _field(_email, tr('Email'), keyboard: TextInputType.emailAddress, key: 'auth-email', field: 'email'),
             const SizedBox(height: TastySpacing.stackSm),
-            _field(_phone, tr('Mobile number'), keyboard: TextInputType.phone, key: 'auth-phone'),
+            _field(_phone, tr('Mobile number'), keyboard: TextInputType.phone, key: 'auth-phone', field: 'phone'),
             const SizedBox(height: TastySpacing.stackSm),
             _field(_addressLine, tr('Street or landmark'), key: 'auth-address'),
             const SizedBox(height: TastySpacing.stackSm),
@@ -481,13 +524,27 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
             _field(_landmark, tr('Nearby landmark (optional)'), key: 'auth-landmark'),
             const SizedBox(height: TastySpacing.stackSm),
             // Recorded with the account (audit G-116).
-            CheckboxListTile(
-              key: const Key('auth-accept-terms'),
-              value: _acceptedTerms,
-              onChanged: (v) => setState(() => _acceptedTerms = v ?? false),
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: EdgeInsets.zero,
-              title: Text(tr('I accept the terms of use and the privacy policy')),
+            KeyedSubtree(
+              key: _fieldKeys['terms'],
+              child: CheckboxListTile(
+                key: const Key('auth-accept-terms'),
+                value: _acceptedTerms,
+                onChanged: (v) => setState(() {
+                  _acceptedTerms = v ?? false;
+                  _fieldErrors.remove('terms');
+                }),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                isError: _fieldErrors.containsKey('terms'),
+                title: Text(tr('I accept the terms of use and the privacy policy')),
+                subtitle: _fieldErrors['terms'] == null
+                    ? null
+                    : Text(
+                        _fieldErrors['terms']!,
+                        key: const Key('auth-terms-error'),
+                        style: TextStyle(color: Theme.of(context).colorScheme.error),
+                      ),
+              ),
             ),
             // Readable before agreeing, without losing what was typed (RM-42).
             Align(
@@ -505,7 +562,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
             _switchTo(tr('Already have an account?'), tr('Sign in'), _Step.signInPhone),
           ],
         _Step.signUpAddress => [
-            _field(_addressLine, tr('Street or landmark'), key: 'auth-address'),
+            _field(_addressLine, tr('Street or landmark'), key: 'auth-address', field: 'address'),
             const SizedBox(height: TastySpacing.stackSm),
             _field(_commune, tr('Commune or neighbourhood (optional)'), key: 'auth-commune'),
             const SizedBox(height: TastySpacing.stackMd),
@@ -519,7 +576,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
     return [
       if (challenge != null && challenge.simulated) _simulatedNotice(challenge),
       // The phone offers the code from the SMS (audit CA-20).
-      _field(_code, tr('Six-digit code'), keyboard: TextInputType.number, key: 'auth-code', autofill: const [AutofillHints.oneTimeCode]),
+      _field(_code, tr('Six-digit code'), keyboard: TextInputType.number, key: 'auth-code', field: 'code', autofill: const [AutofillHints.oneTimeCode]),
       const SizedBox(height: TastySpacing.stackMd),
       _primary(tr('Verify'), verify),
       const SizedBox(height: TastySpacing.stackSm),
@@ -628,15 +685,31 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
     String label, {
     TextInputType? keyboard,
     String? key,
+    String? field,
     Iterable<String>? autofill,
   }) {
-    return TextField(
+    final numbersOnly = keyboard == TextInputType.phone || keyboard == TextInputType.number;
+    final input = TextField(
       key: key == null ? null : Key(key),
       controller: controller,
       keyboardType: keyboard,
       autofillHints: autofill,
       textInputAction: TextInputAction.next,
-      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      // A phone number or a code takes digits (and + and spaces for a
+      // number), not letters (TL-027).
+      inputFormatters: numbersOnly
+          ? [FilteringTextInputFormatter.allow(keyboard == TextInputType.phone ? RegExp(r'[0-9+ ]') : RegExp(r'[0-9]'))]
+          : null,
+      onChanged: field == null || !_fieldErrors.containsKey(field)
+          ? null
+          : (_) => setState(() => _fieldErrors.remove(field)),
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+        errorText: field == null ? null : _fieldErrors[field],
+        errorMaxLines: 3,
+      ),
     );
+    return field == null ? input : KeyedSubtree(key: _fieldKeys[field], child: input);
   }
 }

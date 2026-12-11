@@ -1288,4 +1288,184 @@ const frenchStrings = <String, String>{
       'Vos messages et nos réponses sont conservés avec votre compte. Vous pouvez aussi nous appeler ou nous écrire par e-mail.',
   'Your request':
       'Votre demande',
+  '1 order':
+      '1 commande',
+  '{count} orders':
+      '{count} commandes',
+  'Add to bag  ·  {amount}':
+      'Ajouter au sac  ·  {amount}',
+  'Update bag  ·  {amount}':
+      'Mettre à jour le sac  ·  {amount}',
+  'Bag':
+      'Sac',
+  'Bag, 1 item':
+      'Sac, 1 article',
+  'Bag, empty':
+      'Sac, vide',
+  'Bag, {count} items':
+      'Sac, {count} articles',
+  'Celery':
+      'Céleri',
+  'Crustaceans':
+      'Crustacés',
+  'Eggs':
+      'Œufs',
+  'Fish':
+      'Poisson',
+  'Gluten':
+      'Gluten',
+  'Lupin':
+      'Lupin',
+  'Milk':
+      'Lait',
+  'Molluscs':
+      'Mollusques',
+  'Mustard':
+      'Moutarde',
+  'Peanuts':
+      'Arachides',
+  'Sesame':
+      'Sésame',
+  'Soy':
+      'Soja',
+  'Sulphites':
+      'Sulfites',
+  'Tree nuts':
+      'Fruits à coque',
+  'Vegetarian':
+      'Végétarien',
+  'Vegan':
+      'Végétalien',
+  'Halal':
+      'Halal',
+  'Gluten-free':
+      'Sans gluten',
+  'No pork':
+      'Sans porc',
+  'No alcohol':
+      'Sans alcool',
+  'Not spicy':
+      'Pas épicé',
+  'Continue':
+      'Continuer',
+  'Could not open that here. Please try again.':
+      'Impossible d’ouvrir cela ici. Veuillez réessayer.',
+  'Dietary preferences':
+      'Préférences alimentaires',
+  'Earned: {points}':
+      'Gagnés : {points}',
+  'Used: {points}':
+      'Utilisés : {points}',
+  'Email: {value}':
+      'E-mail : {value}',
+  'Mobile number: {value}':
+      'Numéro de mobile : {value}',
+  'Name: {value}':
+      'Nom : {value}',
+  'Empty bag':
+      'Vider le sac',
+  'Empty your bag?':
+      'Vider votre sac ?',
+  'Everything in your bag is taken out. You can undo this straight after.':
+      'Tout ce qui est dans votre sac est retiré. Vous pourrez annuler juste après.',
+  'Enter your first name.':
+      'Entrez votre prénom.',
+  'Enter your last name.':
+      'Entrez votre nom.',
+  'Everything TastyLife keeps about your account, in short. Share or save it as a PDF to keep a copy.':
+      'Tout ce que TastyLife conserve sur votre compte, en bref. Partagez-le ou enregistrez-le en PDF pour en garder une copie.',
+  'Fits my diet':
+      'Adapté à mon régime',
+  'Fits my diet · {count} hidden':
+      'Adapté à mon régime · {count} masqués',
+  'I am allergic to':
+      'Je suis allergique à',
+  'I eat':
+      'Je mange',
+  'Keep':
+      'Garder',
+  'Keep my bag':
+      'Garder mon sac',
+  'Listening… say a dish or a restaurant':
+      'J’écoute… dites un plat ou un restaurant',
+  'Microphone access is off for TastyLife. Turn it on in your phone\'s settings to search by voice.':
+      'L’accès au micro est désactivé pour TastyLife. Activez-le dans les réglages de votre téléphone pour chercher à la voix.',
+  'None':
+      'Aucun',
+  'Prepared on {date}':
+      'Préparé le {date}',
+  'Save':
+      'Enregistrer',
+  'Say a dish or a restaurant. TastyLife needs the microphone only while you search by voice; your phone turns what you say into text.':
+      'Dites un plat ou un restaurant. TastyLife n’utilise le micro que pendant la recherche vocale ; votre téléphone transforme ce que vous dites en texte.',
+  'Search by voice':
+      'Chercher à la voix',
+  'Search shows the dishes that fit, from what each restaurant says about its dishes. Always check with the restaurant if an allergy is serious.':
+      'La recherche montre les plats adaptés, d’après ce que chaque restaurant indique sur ses plats. En cas d’allergie grave, vérifiez toujours auprès du restaurant.',
+  'Share or save as PDF':
+      'Partager ou enregistrer en PDF',
+  'Sign in to place this order. Your bag is saved.':
+      'Connectez-vous pour passer cette commande. Votre sac est conservé.',
+  'Sign in to save your dietary preferences':
+      'Connectez-vous pour enregistrer vos préférences alimentaires',
+  'Sign in to see your orders, keep your addresses and collect points.':
+      'Connectez-vous pour voir vos commandes, garder vos adresses et cumuler des points.',
+  'Start a new bag':
+      'Commencer un nouveau sac',
+  'Start a new bag?':
+      'Commencer un nouveau sac ?',
+  'Stop':
+      'Arrêter',
+  'Tap to change':
+      'Touchez pour modifier',
+  'They are kept with your account and used when you search.':
+      'Elles sont conservées avec votre compte et utilisées quand vous cherchez.',
+  'This dish is not on the menu right now.':
+      'Ce plat n’est pas à la carte en ce moment.',
+  'This item has no options to change.':
+      'Cet article n’a pas d’options à modifier.',
+  'This phone has no speech recognition. Type your search instead.':
+      'Ce téléphone n’a pas de reconnaissance vocale. Tapez plutôt votre recherche.',
+  'Undo':
+      'Annuler',
+  'Voice search stopped. Tap the microphone to try again.':
+      'La recherche vocale s’est arrêtée. Touchez le micro pour réessayer.',
+  'We did not catch that. Tap the microphone and try again.':
+      'Nous n’avons pas compris. Touchez le micro et réessayez.',
+  'Your TastyLife data':
+      'Vos données TastyLife',
+  'Your bag has items from {restaurant}. One order comes from one restaurant.':
+      'Votre sac contient des articles de {restaurant}. Une commande vient d’un seul restaurant.',
+  'Your details':
+      'Vos informations',
+  'Your dietary preferences are saved.':
+      'Vos préférences alimentaires sont enregistrées.',
+  '{item} added to your bag':
+      '{item} ajouté à votre sac',
+  'Active':
+      'En cours',
+  'Favourites':
+      'Favoris',
+  'No favourites yet':
+      'Aucun favori pour l’instant',
+  'Tap the heart on a restaurant to keep it here.':
+      'Touchez le cœur d’un restaurant pour le garder ici.',
+  '1 favourite does not deliver to where you are now.':
+      '1 favori ne livre pas là où vous êtes en ce moment.',
+  '{count} favourites do not deliver to where you are now.':
+      '{count} favoris ne livrent pas là où vous êtes en ce moment.',
+  'ACTIVITY':
+      'ACTIVITÉ',
+  'OTHER':
+      'AUTRE',
+  'Added to your bag. Not available now: {items}.':
+      'Ajouté à votre sac. Indisponible en ce moment : {items}.',
+  'None of these dishes can be ordered right now.':
+      'Aucun de ces plats ne peut être commandé en ce moment.',
+  'Sign in to keep your details':
+      'Connectez-vous pour garder vos informations',
+  'Your first name and your last name can each have up to {max} characters.':
+      'Votre prénom et votre nom peuvent chacun compter jusqu’à {max} caractères.',
+  'Your name and email are saved with your account.':
+      'Votre nom et votre e-mail sont enregistrés avec votre compte.',
 };

@@ -75,6 +75,7 @@ class MenuItem {
     this.availabilityNote,
     this.allergens = const [],
     this.dietary = const [],
+    this.markCodes = const [],
     this.gallery = const [],
     this.servingNote,
     this.availableFrom,
@@ -122,6 +123,10 @@ class MenuItem {
   /// Allergens and dietary marks, in the customer's language (audit G-125).
   final List<String> allergens;
   final List<String> dietary;
+
+  /// Allergen and dietary marks as codes, for the customer's preferences
+  /// (TL-005).
+  final List<String> markCodes;
 
   /// Photos of the dish beyond the cover.
   final List<String> gallery;

@@ -137,6 +137,7 @@ class CatalogueAssembler {
       category: categoryName,
       allergens: item.allergens,
       dietary: item.dietary,
+      markCodes: item.markCodes,
       gallery: item.photoUrls,
       servingNote: servingNote(item.servingTimes),
       // No badge: "#1 THIS MONTH" and "HOUSE FAVOURITE" were claims about
