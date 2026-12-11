@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:liquid_glass_widgets/widgets/surfaces/shared/tab_bar_bottom_internal.dart' show kBottomBarGlassDefaults;
 
 import 'account_profile_screen.dart';
 import 'immersive_home_screen.dart';
@@ -35,6 +36,38 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   late int _index = widget.initialIndex.clamp(0, _tabs.length - 1);
+
+  /// The tabs open before this one since Home, most recent last. Android
+  /// Back walks back through them and then to Home (TL-053); on Home it
+  /// leaves the app, as Back does in any Android app. It used to leave the
+  /// app from every tab.
+  final List<int> _visited = [];
+
+  void _selectTab(int i) {
+    if (i == _index) return;
+    setState(() {
+      _visited.remove(i);
+      if (i == 0) {
+        _visited.clear();
+      } else if (_index != 0) {
+        _visited.add(_index);
+      }
+      _index = i;
+    });
+  }
+
+  void _back() {
+    setState(() => _index = _visited.isEmpty ? 0 : _visited.removeLast());
+  }
+
+  /// The glass under the tab labels, tinted from the theme (TL-028). Dark
+  /// mode kept the package's white tint while the labels turned white, so
+  /// they sat white on a light-grey pane over the food photos.
+  static LiquidGlassSettings _barGlass(ColorScheme scheme) => kBottomBarGlassDefaults.copyWith(
+    glassColor: scheme.brightness == Brightness.dark
+        ? scheme.surfaceContainerHigh.withValues(alpha: 0.85)
+        : scheme.surfaceContainerLowest.withValues(alpha: 0.24),
+  );
 
   /// The active-order bar and the order list follow the server (audit
   /// CA-25): they were read only at launch, sign-in or after ordering, so a
@@ -102,11 +135,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       // Let tab content scroll behind the translucent nav so the frosted
       // glass has live content to blur (iOS "Liquid Glass" behaviour).
       extendBody: true,
-      body: IndexedStack(index: _index, children: _tabs),
+      body: PopScope(
+        // Back on any tab but Home goes back a tab instead of closing the app.
+        canPop: _index == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _back();
+        },
+        child: IndexedStack(index: _index, children: _tabs),
+      ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -149,8 +190,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             selectedIndex: _index,
             onTabSelected: (i) {
               HapticFeedback.selectionClick();
-              setState(() => _index = i);
+              _selectTab(i);
             },
+            // The theme's ink, in both themes (TL-028), as its navigation
+            // bar has it: the open tab in full ink, the others muted.
+            settings: _barGlass(scheme),
+            selectedIconColor: scheme.onSurface,
+            selectedLabelColor: scheme.onSurface,
+            unselectedIconColor: scheme.onSurfaceVariant,
+            unselectedLabelColor: scheme.onSurfaceVariant,
             tabs: [
               GlassTab(
                 icon: Icon(Icons.home_outlined),

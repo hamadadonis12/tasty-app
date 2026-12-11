@@ -37,4 +37,9 @@ const lingalaStrings = <String, String>{
   'Your bag is empty': 'Sakosi na yo ezali pamba',
   'Home': 'Ndako',
   'Choose your language': 'Pona lokota na yo',
+  // Account & shell
+  'Add an address': 'Bakisa adresse',
+  'No saved addresses yet.': 'Adresse moko te ebombami naino.',
+  'Delete this address?': 'Olongola adresse oyo?',
+  'Delete': 'Longola',
 };
