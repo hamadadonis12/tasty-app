@@ -25,7 +25,9 @@
       "type": "string",
       "enum": [
         "fcm",
-        "hms"
+        "hms",
+        "apns",
+        "apns_voip"
       ]
     },
     "status": {

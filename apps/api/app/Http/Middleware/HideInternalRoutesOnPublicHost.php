@@ -37,7 +37,11 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class HideInternalRoutesOnPublicHost
 {
-    private const INTERNAL = ['api/v1/admin', 'api/v1/admin/*', 'api/v1/system/metrics'];
+    private const INTERNAL = [
+        'api/v1/admin', 'api/v1/admin/*', 'api/v1/system/metrics',
+        // The admin console's address check, asked by Caddy (docs/ops/admin-vpn.md).
+        'api/v1/admin-gate', 'api/v1/admin-gate/*',
+    ];
 
     /** Names that only resolve inside a cluster or a machine. */
     private const INTERNAL_SUFFIXES = ['.svc', '.svc.cluster.local', '.cluster.local', '.internal', '.localhost'];

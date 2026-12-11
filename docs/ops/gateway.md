@@ -11,7 +11,7 @@ already does in front of every request. `deploy/Caddyfile` is the gateway:
 | HTTPS, certificates, HTTP/3 | Caddy, automatic |
 | Routing by host and path | Sites for the API, restaurant portal, admin console; `/app/*` to Reverb; `/storage/*` from disk |
 | Hiding internal endpoints | `/api/v1/admin/*` and `/api/v1/system/metrics` answer 404 from the internet (the console and Prometheus reach them on the private network) |
-| Who may reach the admin console | `ADMIN_ALLOWED_IPS` |
+| Who may reach the admin console | `ADMIN_ALLOWED_IPS` and the admin VPN straight in; any other address asked of the API (`forward_auth`), which also knows the addresses added in the console - see [admin-vpn.md](admin-vpn.md). Only the admin console is limited by address |
 | **Rate limits per address**, before PHP runs | SMS-code endpoints `OTP_RATE_PER_MINUTE` (6), sign-in and code checks `AUTH_RATE_PER_MINUTE` (20), portal sign-in forms (20), everything else `API_RATE_PER_MINUTE` (600). These sit **in front of** the API's own limits per account and per phone number (`config/services.php`), which stay the precise ones |
 | **Bot and abuse blocking** | `deploy/caddy/blocklist.caddy`: `BLOCKED_IPS`, scanner paths (`/.env`, `/wp-admin`, ...), attack-tool user agents, requests with no user agent |
 | **Request size limits** | 1 MB for API requests, 10 MB for menu photo and driver document uploads, 2 MB for portal forms (nginx and PHP repeat the 10 MB limit) |

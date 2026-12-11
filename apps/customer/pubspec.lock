@@ -137,6 +137,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.0"
+  dart_webrtc:
+    dependency: transitive
+    description:
+      name: dart_webrtc
+      sha256: bf1e7e199af4668f874b4e49fa3cecc5ef6cbc374966ea41668d1bab62c924a2
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.9.0"
   dbus:
     dependency: transitive
     description:
@@ -317,6 +325,14 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  flutter_callkit_incoming:
+    dependency: transitive
+    description:
+      name: flutter_callkit_incoming
+      sha256: "2d47db2e8d32d333e0352d37b0a4e643f606a54f8a541db17af7c42f18c58318"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.1.6"
   flutter_driver:
     dependency: transitive
     description: flutter
@@ -457,6 +473,14 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  flutter_webrtc:
+    dependency: transitive
+    description:
+      name: flutter_webrtc
+      sha256: be21e23bface65e18ed01ee912c6f2d5619f3fcee630755a2d76a2c22509d1af
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.7.0"
   fuchsia_remote_debug_protocol:
     dependency: transitive
     description: flutter
@@ -771,6 +795,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.23.0"
+  logger:
+    dependency: transitive
+    description:
+      name: logger
+      sha256: "2a0dc097e7b01d942475bdd552356db2d0f768b05540bd4b2b53f1840f2239a7"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.8.0"
   logging:
     dependency: transitive
     description:
@@ -828,7 +860,7 @@ packages:
     source: hosted
     version: "2.2.0"
   package_info_plus:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: package_info_plus
       sha256: "127e1751e37ffb2ff4658beeaca77bad0c27bf5f932bd3a501c2296926d4b481"
@@ -1136,6 +1168,21 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.3.1"
+  synchronized:
+    dependency: transitive
+    description:
+      name: synchronized
+      sha256: "3f8b360310b57da8e8e01834f2a8d79568d55f0b14c2b150553830750692e03f"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.6.1+2"
+  tastylife_calls:
+    dependency: "direct main"
+    description:
+      path: "../../packages/tastylife_calls"
+      relative: true
+    source: path
+    version: "1.0.0"
   tastylife_push:
     dependency: "direct main"
     description:
@@ -1279,6 +1326,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.2.0"
+  webrtc_interface:
+    dependency: transitive
+    description:
+      name: webrtc_interface
+      sha256: f2ccdcb0a6f6cce9f202836dd5ddef3fc22b5e8506b25f92bb13c0a72bd16cc7
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.6.0"
   win32:
     dependency: transitive
     description:

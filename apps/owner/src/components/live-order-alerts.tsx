@@ -2,29 +2,32 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { pendingOrders, type PendingOrder } from "@/lib/actions";
 import {
+  checkSoundAllowed,
   chime,
   readBlocked,
   readSound,
   subscribeBlocked,
+  shouldRingAgain,
   subscribeSound,
   unlockSound,
 } from "@/lib/chime";
 import { money } from "@/lib/format";
+import { coalesce, concernsOrders, pollDelay } from "@/lib/live";
 import { useT } from "./i18n-provider";
-
-/** How often the kitchen asks for new orders while the page is in front. */
-const POLL_MS = 8000;
+import { useLiveUpdates } from "./use-live-updates";
 
 /**
- * And while it is in the background (audit OP-11). Every 8 s from every open
- * tab all shift was tens of thousands of requests; a hidden tab still rings,
- * just a little later.
+ * How soon after a live update the kitchen checks: changes that arrive
+ * together are one check.
  */
-const HIDDEN_POLL_MS = 30000;
+const LIVE_CHECK_MS = 750;
+
+/** While an order waits to be accepted, the chime repeats this often. */
+const RING_AGAIN_MS = 15000;
 
 /** Checks that fail in a row before the kitchen is warned (audit NF-120). */
 const FAILURES_BEFORE_WARNING = 2;
@@ -32,8 +35,10 @@ const FAILURES_BEFORE_WARNING = 2;
 /**
  * Tells the kitchen the moment an order arrives.
  *
- * Every few seconds it asks the API for orders still waiting to be accepted at
- * the branch on screen. A new one rings a chime (see the header's sound
+ * It asks the API for orders still waiting to be accepted at the branch on
+ * screen - at once when the live-update server says an order changed
+ * (tracker G-20), and on a timer as well: every 8 s (30 s in a background
+ * tab) without the live connection, every 30 s (60 s) with it. A new one rings a chime (see the header's sound
  * button), flashes the browser tab and shows a banner with a link to it; the
  * banner stays while anything is waiting, so an order cannot sit unseen just
  * because the chime was missed.
@@ -56,7 +61,30 @@ export function LiveOrderAlerts() {
   const soundBlocked = useSyncExternalStore(subscribeBlocked, readBlocked, () => false);
 
   const seen = useRef<Set<string> | null>(null);
+  const lastRing = useRef(0);
   const pathRef = useRef(pathname);
+
+  // The check below, reachable from the live-update handler.
+  const tickRef = useRef<(() => Promise<void>) | null>(null);
+  const soon = useRef<ReturnType<typeof coalesce> | null>(null);
+  const onLive = useCallback((type: string) => {
+    if (concernsOrders(type)) soon.current?.trigger();
+  }, []);
+  const connected = useLiveUpdates(onLive);
+  const connectedRef = useRef(connected);
+
+  useEffect(() => {
+    connectedRef.current = connected;
+  }, [connected]);
+
+  useEffect(() => {
+    const pending = coalesce(() => void tickRef.current?.(), LIVE_CHECK_MS);
+    soon.current = pending;
+    return () => {
+      pending.cancel();
+      soon.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     pathRef.current = pathname;
@@ -64,6 +92,7 @@ export function LiveOrderAlerts() {
 
   // The first click or key press anywhere allows sound for the rest of the shift.
   useEffect(() => {
+    checkSoundAllowed();
     const unlock = () => void unlockSound();
     window.addEventListener("pointerdown", unlock);
     window.addEventListener("keydown", unlock);
@@ -125,7 +154,14 @@ export function LiveOrderAlerts() {
         if (arrived.length > 0) {
           arrived.forEach((o) => seen.current!.add(o.id));
           setFresh(new Set(arrived.map((o) => o.id)));
-          if (readSound()) chime();
+          if (readSound()) {
+            chime();
+            lastRing.current = Date.now();
+          }
+        } else if (readSound() && shouldRingAgain(orders.length, lastRing.current, Date.now(), RING_AGAIN_MS)) {
+          // Still waiting: ring again until someone accepts it.
+          chime();
+          lastRing.current = Date.now();
         }
       }
 
@@ -137,12 +173,14 @@ export function LiveOrderAlerts() {
       }
     };
 
+    tickRef.current = tick;
+
     let timer: number | undefined;
     const schedule = () => {
       timer = window.setTimeout(async () => {
         await tick();
         if (!cancelled) schedule();
-      }, document.visibilityState === "visible" ? POLL_MS : HIDDEN_POLL_MS);
+      }, pollDelay(document.visibilityState === "visible", connectedRef.current));
     };
 
     // Coming back to the tab checks at once.
@@ -154,6 +192,7 @@ export function LiveOrderAlerts() {
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      tickRef.current = null;
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
@@ -191,9 +230,22 @@ export function LiveOrderAlerts() {
     );
   }
 
-  if (pending.length === 0) return null;
+  const soundBar =
+    soundOn && soundBlocked ? (
+      <button
+        type="button"
+        onClick={() => void unlockSound().then(chime)}
+        className="block w-full border-t border-amber-300 bg-amber-100 px-4 py-2.5 text-center text-sm font-semibold text-amber-950 hover:bg-amber-200"
+      >
+        {t("live.tapForSound")}
+      </button>
+    ) : null;
+
+  if (pending.length === 0) return soundBar;
 
   return (
+    <>
+    {soundBar}
     <div className="border-t border-brand/30 bg-brand/10">
       <div
         role="status"
@@ -224,16 +276,8 @@ export function LiveOrderAlerts() {
             </li>
           ))}
         </ul>
-        {soundOn && soundBlocked && (
-          <button
-            type="button"
-            onClick={() => void unlockSound().then(chime)}
-            className="ml-auto rounded-lg bg-ink px-2.5 py-1 text-sm font-medium text-white"
-          >
-            {t("live.enableSound")}
-          </button>
-        )}
       </div>
     </div>
+    </>
   );
 }

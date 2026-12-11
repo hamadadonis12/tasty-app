@@ -53,6 +53,9 @@ final class FinancePresenter
             'status' => $s->getAttribute('status'),
             'paid_at' => $s->getAttribute('paid_at')?->toIso8601String(),
             'payment_reference' => $s->getAttribute('payment_reference'),
+            // Where a driver's pay goes, masked ("M-Pesa ••• 4521"); null for
+            // a restaurant, or a driver with no verified account (G-121).
+            'payout_destination' => $s->getAttribute('payout_destination'),
             'created_at' => $s->getAttribute('created_at')?->toIso8601String(),
         ];
 

@@ -47,7 +47,9 @@ return [
     |
     */
 
-    'encrypt' => env('SESSION_ENCRYPT', false),
+    // Encrypted in production by default (G-71): a session holds who is
+    // signed in, and Redis is not where that should be readable.
+    'encrypt' => (bool) env('SESSION_ENCRYPT', env('APP_ENV') === 'production'),
 
     /*
     |--------------------------------------------------------------------------

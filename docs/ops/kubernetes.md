@@ -85,7 +85,10 @@ helm upgrade --install prod deploy/helm/tastylife -n tastylife \
 ```
 
 `ingress.adminAllowedSourceRanges` is required (the chart refuses to render
-without it; `0.0.0.0/0` opens the admin console on purpose). The chart also
+without it; `0.0.0.0/0` opens the admin console on purpose). It is the only
+admin address control on Kubernetes: the admin VPN, the console's Network
+access list and "Request access" are single-server features (Caddy and Docker
+Compose; [admin-vpn.md](admin-vpn.md#kubernetes) says why). The chart also
 installs NetworkPolicies (`networkPolicy.*`): set the namespace labels of your
 ingress controller and Prometheus, or turn them off with
 `networkPolicy.enabled=false` on a cluster that does not enforce them.

@@ -55,9 +55,9 @@ jobs:
             # docs/events holds the message schemas both sides test against
             # (audit G-95): a change to one alone runs both contract tests.
             api: ['apps/api/**', 'docs/events/**']
-            driver: ['apps/driver/**', 'packages/tastylife_push/**', 'packages/design-tokens/**']
-            customer: ['apps/customer/**', 'packages/tastylife_push/**', 'packages/design-tokens/**']
-            android: ['apps/customer/**', 'apps/driver/**', 'packages/tastylife_push/**', 'packages/design-tokens/**']
+            driver: ['apps/driver/**', 'packages/tastylife_push/**', 'packages/tastylife_calls/**', 'packages/design-tokens/**']
+            customer: ['apps/customer/**', 'packages/tastylife_push/**', 'packages/tastylife_calls/**', 'packages/design-tokens/**']
+            android: ['apps/customer/**', 'apps/driver/**', 'packages/tastylife_push/**', 'packages/tastylife_calls/**', 'packages/design-tokens/**']
             driver_backend: ['apps/api/**', 'apps/driver/**', 'scripts/driver-integration.sh']
             design_tokens: ['packages/design-tokens/**']
             portals: ['apps/admin/**', 'apps/owner/**', 'packages/types/**', 'apps/api/api.json', 'pnpm-lock.yaml', 'package.json', 'pnpm-workspace.yaml', '.nvmrc', 'scripts/ci/**']
@@ -101,25 +101,19 @@ jobs:
           POSTGRES_DB: tastylife_test
           POSTGRES_USER: tastylife
           POSTGRES_PASSWORD: tastylife_local_dev
-        ports: ['5432:5432']
+        # No fixed ports (G-165): Docker picks a free one on the runner, and
+        # the "Service ports" step below hands it to every later step.
+        ports: ['5432']
         options: >-
           --health-cmd "pg_isready -U tastylife"
           --health-interval 5s --health-timeout 5s --health-retries 10
 
       redis:
         image: redis:8-alpine
-        ports: ['6379:6379']
+        ports: ['6379']
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 5s --health-retries 10
-
-      # Push notifications go through Kafka; the round-trip tests use it.
-      kafka:
-        image: apache/kafka:3.9.1
-        ports: ['9092:9092']
-        options: >-
-          --health-cmd "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092"
-          --health-interval 10s --health-timeout 10s --health-retries 15 --health-start-period 20s
 
     defaults:
       run:
@@ -127,6 +121,18 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Service ports
+        run: |
+          echo "DB_PORT=${{ job.services.postgres.ports['5432'] }}" >> "$GITHUB_ENV"
+          echo "REDIS_PORT=${{ job.services.redis.ports['6379'] }}" >> "$GITHUB_ENV"
+
+      # Push notifications go through Kafka; the round-trip tests use it.
+      # Started here rather than as a service so it can announce the port it
+      # was given (scripts/ci-kafka.sh); sets KAFKA_TEST_BROKERS.
+      - name: Kafka
+        working-directory: .
+        run: scripts/ci-kafka.sh
 
       # H3 is built from source rather than taken from the bundled binary, so
       # CI exercises the same library the container image ships.
@@ -225,7 +231,8 @@ jobs:
       - name: Tests
         env:
           H3_LIBRARY_PATH: /usr/local/lib/libh3.so
-          KAFKA_TEST_BROKERS: localhost:9092
+          # The race tests start their own servers on free ports and fail,
+          # never skip, if they cannot (G-165).
         # 512M, set in phpunit.xml rather than here so a local run matches CI.
         # Generating the OpenAPI document walks every route and request class
         # and does not fit in PHP's 128M default; it is a bounded cost that
@@ -279,9 +286,10 @@ jobs:
         run: |
           php artisan migrate:fresh --force
           php artisan demo:seed
-          php -S 127.0.0.1:8000 -t public public/index.php > /tmp/api-serve.log 2>&1 &
-          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8000/api/v1/health >/dev/null && break; sleep 1; done
-          k6 run -q -e BASE_URL=http://127.0.0.1:8000 -e RUN_ID=ci-${{ github.run_id }} ../../loadtest/smoke.js || { tail -50 /tmp/api-serve.log; exit 1; }
+          port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+          php -S "127.0.0.1:$port" -t public public/index.php > /tmp/api-serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs "http://127.0.0.1:$port/api/v1/health" >/dev/null && break; sleep 1; done
+          k6 run -q -e BASE_URL="http://127.0.0.1:$port" -e RUN_ID=ci-${{ github.run_id }} ../../loadtest/smoke.js || { tail -50 /tmp/api-serve.log; exit 1; }
 
   driver:
     name: Driver app — analyze and test
@@ -303,6 +311,13 @@ jobs:
       # The phone identity and push code both apps share.
       - name: Shared push package
         working-directory: packages/tastylife_push
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+      # In-app calls, shared by both apps (docs/ops/in-app-calls.md).
+      - name: Shared calls package
+        working-directory: packages/tastylife_calls
         run: |
           flutter pub get
           flutter analyze
@@ -372,14 +387,14 @@ jobs:
           POSTGRES_DB: tastylife
           POSTGRES_USER: tastylife
           POSTGRES_PASSWORD: tastylife_local_dev
-        ports: ['5432:5432']
+        ports: ['5432']
         options: >-
           --health-cmd "pg_isready -U tastylife"
           --health-interval 5s --health-timeout 5s --health-retries 10
 
       redis:
         image: redis:8-alpine
-        ports: ['6379:6379']
+        ports: ['6379']
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 5s --health-retries 10
@@ -397,6 +412,16 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # Ports Docker picked (G-165), and a free one for the API the script
+      # serves.
+      - name: Service ports
+        run: |
+          {
+            echo "DB_PORT=${{ job.services.postgres.ports['5432'] }}"
+            echo "REDIS_PORT=${{ job.services.redis.ports['6379'] }}"
+            echo "PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+          } >> "$GITHUB_ENV"
 
       - name: Build and install H3
         run: |
@@ -522,15 +547,11 @@ jobs:
     needs: changes
     if: needs.changes.outputs.push_service == 'true'
     runs-on: ubuntu-latest
-    services:
-      kafka:
-        image: apache/kafka:3.9.1
-        ports: ['9092:9092']
-        options: >-
-          --health-cmd "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092"
-          --health-interval 10s --health-timeout 10s --health-retries 15 --health-start-period 20s
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # On a port the system picks (G-165); sets KAFKA_TEST_BROKERS.
+      - name: Kafka
+        run: scripts/ci-kafka.sh
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -538,8 +559,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter push-notifications
       - working-directory: apps/push-notifications
-        env:
-          KAFKA_TEST_BROKERS: localhost:9092
         run: |
           pnpm typecheck
           pnpm test
@@ -618,7 +637,7 @@ jobs:
           POSTGRES_USER: tastylife
           POSTGRES_PASSWORD: tastylife_local_dev
           POSTGRES_DB: postgres
-        ports: ['5432:5432']
+        ports: ['5432']
         options: >-
           --health-cmd "pg_isready -U tastylife"
           --health-interval 5s --health-timeout 5s --health-retries 10
@@ -640,8 +659,8 @@ jobs:
 
       - name: Shell scripts (bash -n, shellcheck)
         run: |
-          for f in deploy/*.sh deploy/tl deploy/tests/*.sh deploy/monitoring/*.sh scripts/ops/*.sh scripts/*.sh; do bash -n "$f"; done
-          shellcheck -x -S warning deploy/*.sh deploy/tl deploy/tests/*.sh deploy/monitoring/*.sh scripts/*.sh
+          for f in deploy/*.sh deploy/tl deploy/tests/*.sh deploy/monitoring/*.sh deploy/vpn/*.sh scripts/ops/*.sh scripts/*.sh; do bash -n "$f"; done
+          shellcheck -x -S warning deploy/*.sh deploy/tl deploy/tests/*.sh deploy/monitoring/*.sh deploy/vpn/*.sh scripts/*.sh
           shellcheck -S warning -s sh deploy/monitoring/alertmanager/entrypoint.sh
 
       - name: YAML
@@ -678,15 +697,39 @@ jobs:
       - name: Caddy edge (validate, headers, block list, limits)
         run: deploy/tests/caddy-test.sh
 
+      - name: Admin VPN (scripts, image)
+        run: |
+          deploy/tests/vpn-test.sh
+          docker build -q -t tastylife-vpn:ci deploy/vpn
+          docker run --rm --entrypoint sh tastylife-vpn:ci -c 'wg --version && qrencode --version && dnsmasq --version | head -1 && iptables-nft --version && iptables-legacy --version && ip -V'
+
       - name: Off-site backup round trip and restore drill
         env:
           PGHOST: 127.0.0.1
+          # The port Docker picked for the service (G-165).
+          PGPORT: ${{ job.services.postgres.ports['5432'] }}
           PGUSER: tastylife
           PGPASSWORD: tastylife_local_dev
         run: deploy/tests/offsite-backup-test.sh
 
+      - name: Point-in-time recovery scripts (archive command, restore choice)
+        run: deploy/tests/pitr-test.sh
+
       - name: Staging releases only commits on main
         run: deploy/tests/ci-release-test.sh
+
+  # release.sh and rollback.sh, run for real against a stand-in for Docker
+  # (G-165): a healthy release, an unhealthy one undone by itself, one that
+  # falls over while watched, and manual rollbacks. No daemon needed.
+  rollback:
+    name: Platform — release and rollback
+    needs: changes
+    if: needs.changes.outputs.ops == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Release, automatic rollback, manual rollback
+        run: deploy/tests/rollback-test.sh
 
   secrets:
     name: Secret scan

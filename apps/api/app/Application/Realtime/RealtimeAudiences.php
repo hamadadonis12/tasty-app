@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Realtime;
 
-use App\Application\Restaurants\RestaurantAccess;
+use App\Domain\Accounts\Permission;
 use App\Models\Customer;
 use App\Models\Driver;
 use App\Models\RestaurantUser;
@@ -33,7 +33,7 @@ use Illuminate\Support\Facades\Cache;
  */
 final class RealtimeAudiences
 {
-    public function __construct(private readonly RestaurantAccess $access) {}
+    public function __construct(private readonly StaffBranches $access) {}
 
     /** @return array<int, array{0: string, 1: int}> */
     public function for(User $user): array
@@ -57,6 +57,26 @@ final class RealtimeAudiences
     private static function key(int $userId): string
     {
         return "realtime:audiences:{$userId}";
+    }
+
+    /**
+     * The operations console's channel (G-20): told that an order or a
+     * delivery moved, never which one or whose (see EventBus::publish).
+     */
+    public const OPERATIONS_CHANNEL = 'operations';
+
+    /**
+     * Whether this account may hear the operations channel: an administrator
+     * who may see the pages it refreshes - the dashboard, deliveries or
+     * dispatch. Not cached: it is asked once per socket subscription.
+     */
+    public function hearsOperations(User $user): bool
+    {
+        return $user->hasAnyPermission(
+            Permission::AdminDashboardView->value,
+            Permission::AdminDeliveryView->value,
+            Permission::AdminDispatchView->value,
+        );
     }
 
     public function includes(User $user, string $type, int $id): bool
@@ -92,7 +112,7 @@ final class RealtimeAudiences
             }
         }
 
-        foreach ($this->access->branchesFor($user)->pluck('id') as $branchId) {
+        foreach ($this->access->branchIdsFor($user) as $branchId) {
             $audiences[] = ['branch', (int) $branchId];
         }
 

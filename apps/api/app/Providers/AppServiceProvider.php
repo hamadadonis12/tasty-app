@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Application\Accounts\OtpService;
 use App\Application\Customers\CatalogueCache;
-use App\Application\Customers\OtpService;
 use App\Application\Devices\PushResultHandler;
 use App\Application\Notifications\BroadcastAudience;
 use App\Application\Payments\PaymentOptions;
+use App\Application\Pricing\StorefrontFeeQuote;
+use App\Application\Realtime\StaffBranches;
 use App\Application\Reporting\BroadcastRecipients;
+use App\Application\Reporting\DriverPayoutDestinations;
+use App\Application\Restaurants\RestaurantAccess;
+use App\Application\Restaurants\StorefrontFees;
 use App\Application\Settlements\DriverAdjustmentLedger;
 use App\Application\Settlements\DriverCashLedger;
+use App\Application\Settlements\PayoutDestinations;
 use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DriverAdjustments;
@@ -96,6 +102,16 @@ class AppServiceProvider extends ServiceProvider
         // asks through its own port; Reporting, which may read customers and
         // drivers, answers. See BroadcastAudience.
         $this->app->bind(BroadcastAudience::class, BroadcastRecipients::class);
+
+        // Which branches' realtime feeds a restaurant member may join
+        // (G-181): the feed asks through its own port; Catalogue answers.
+        $this->app->bind(StaffBranches::class, RestaurantAccess::class);
+        // The restaurant page's fees come from Ordering's pricing (QA TL-029).
+        $this->app->bind(StorefrontFees::class, StorefrontFeeQuote::class);
+
+        // Where a driver's statement is paid (G-121): Payments asks through
+        // its own port; Reporting answers from the Drivers module.
+        $this->app->bind(PayoutDestinations::class, DriverPayoutDestinations::class);
 
         /*
          * Lingala and Kikongo fall back to French, not English. See the class.
@@ -269,12 +285,18 @@ class AppServiceProvider extends ServiceProvider
         // production server, even with --force: each drops every table.
         DB::prohibitDestructiveCommands($this->app->isProduction());
 
+        // Sign-in codes are never shown or skipped in production (QA TL-059).
+        OtpService::refuseUnsafeProductionSettings();
+
         // Sign-in tokens come from the cache on most requests (audit G-90).
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
 
         // A queued job's error reports carry the id of the request that
         // queued it, like its log lines do (audits G-73, G-23).
         Context::hydrated(fn (Repository $context) => Trace::restored($context));
+
+        // One module telling another (G-181, G-97): see ModuleListeners.
+        ModuleListeners::register();
 
         $this->limitQueryTime();
         $this->routeJobsToTheirQueues();
@@ -662,6 +684,19 @@ class AppServiceProvider extends ServiceProvider
 
         // Every API request, per account or per IP for guests. Configurable so
         // a staging target can be load-tested from one machine.
+        /*
+         * In-app calls (docs/ops/in-app-calls.md). Starting one: a few a
+         * minute and a ceiling per hour, so "Call" cannot become a way to
+         * pester someone. Connecting one: the two phones swap messages and
+         * read the call about once a second for its first seconds.
+         */
+        RateLimiter::for('calls-start', fn (Request $request) => [
+            Limit::perMinute(4)->by('calls-start:'.self::who($request)),
+            Limit::perHour(30)->by('calls-start-hour:'.self::who($request)),
+        ]);
+        RateLimiter::for('calls-signal', fn (Request $request) => Limit::perMinute(150)
+            ->by('calls-signal:'.self::who($request)));
+
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute((int) config('services.rate_limits.api_per_minute'))
             ->by(self::who($request)));
     }

@@ -58,14 +58,15 @@ void main() {
   }
 
   group('what the assembler carries through', () {
-    test('a menu item keeps the backend id and finds its picture by key', () {
+    test('a menu item keeps the backend id and its key, and no bundled photo', () {
       final item = CatalogueAssembler.menuItem(FakeBackend.burger, 'Burgers', 'burger-lab');
 
       // The id is the backend's, not the local catalogue's.
       expect(item.id, 'item-burger');
       expect(item.assetKey, 'bl-cheese-burger-ek');
-      // And the photograph was found by that key.
-      expect(item.image, contains('cheese-burger-ek'));
+      // No photo of its own, so none: the key no longer finds a bundled
+      // photo of somebody else's food (RM-39).
+      expect(item.image, isEmpty);
       expect(item.priceCentimes, 850000);
     });
 

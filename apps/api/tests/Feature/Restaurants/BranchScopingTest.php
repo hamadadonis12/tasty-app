@@ -47,19 +47,17 @@ final class BranchScopingTest extends TestCase
         ]);
 
         $this->burgerLabOwner = User::factory()->owner()->create();
-        RestaurantUser::create([
+        RestaurantUser::factory()->owner()->create([
             'restaurant_id' => $this->burgerLab->id,
             'user_id' => $this->burgerLabOwner->id,
-            'role' => 'owner',
         ]);
 
         $rival = Restaurant::factory()->create(['name' => "Shawar'Mama"]);
         $this->rivalBranch = Branch::factory()->create(['restaurant_id' => $rival->id, 'name' => 'Bandal']);
         $this->rivalOwner = User::factory()->owner()->create();
-        RestaurantUser::create([
+        RestaurantUser::factory()->owner()->create([
             'restaurant_id' => $rival->id,
             'user_id' => $this->rivalOwner->id,
-            'role' => 'owner',
         ]);
     }
 
@@ -122,10 +120,9 @@ final class BranchScopingTest extends TestCase
     public function staff_scoped_to_one_branch_do_not_learn_the_other_exists(): void
     {
         $staff = User::factory()->staff()->create();
-        $membership = RestaurantUser::create([
+        $membership = RestaurantUser::factory()->staff()->create([
             'restaurant_id' => $this->burgerLab->id,
             'user_id' => $staff->id,
-            'role' => 'staff',
         ]);
         $membership->branches()->attach($this->gombe->id);
 

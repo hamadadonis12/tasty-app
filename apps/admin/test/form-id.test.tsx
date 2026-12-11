@@ -63,3 +63,19 @@ describe("a form's own id", () => {
     assert.notEqual(sent(one), sent(two));
   });
 });
+
+describe("random ids on plain HTTP", () => {
+  it("still make an id when crypto.randomUUID is missing (not HTTPS)", async () => {
+    const { randomId } = await import("../src/lib/random-id.ts");
+    const original = globalThis.crypto.randomUUID;
+    Object.defineProperty(globalThis.crypto, "randomUUID", { value: undefined, configurable: true });
+    try {
+      const a = randomId();
+      const b = randomId();
+      assert.match(a, /^[a-z0-9]+-[a-z0-9]+$/);
+      assert.notEqual(a, b);
+    } finally {
+      Object.defineProperty(globalThis.crypto, "randomUUID", { value: original, configurable: true });
+    }
+  });
+});

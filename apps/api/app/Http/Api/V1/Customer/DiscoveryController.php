@@ -9,6 +9,8 @@ use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\ServiceabilityService;
 use App\Application\Menus\MenuImages;
 use App\Application\Menus\MenuSchedule;
+use App\Application\Restaurants\BranchState;
+use App\Application\Restaurants\StorefrontFees;
 use App\Domain\Menus\Availability;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -16,11 +18,14 @@ use App\Http\Api\V1\Resources\CataloguePresenter;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\BranchHour;
 use App\Models\BranchMenuItem;
+use App\Models\Cuisine;
 use App\Models\MenuCategory;
 use App\Models\MenuCombo;
 use App\Models\MenuItem;
 use App\Models\Restaurant;
+use App\Support\SearchText;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -81,18 +86,20 @@ final class DiscoveryController extends Controller
             'q' => ['required', 'string', 'min:2', 'max:60'],
         ]);
 
-        $term = trim((string) $validated['q']);
-        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term).'%';
+        // Accents, apostrophes, plurals and spaces forgiven (QA TL-045).
+        $words = SearchText::words((string) $validated['q']);
 
         /*
          * The branches that reach this point, as plain values: restaurant id
          * => [branch id, branch public id, restaurant public id, name,
-         * orderable].
+         * orderable, words it is known by].
          *
-         * @var array<int, array{branch_id: int, branch: string, restaurant: string, name: string, orderable: bool}> $reach
+         * @var array<int, array{branch_id: int, branch: string, restaurant: string, name: string, orderable: bool, known_as: string}> $reach
          */
         $reach = [];
-        foreach ($this->serviceability->serviceableBranches($validated['lat'], $validated['lng']) as $row) {
+        // Only punctuation typed: nothing to look for, so nothing is in reach.
+        $branches = $words === [] ? [] : $this->serviceability->serviceableBranches($validated['lat'], $validated['lng']);
+        foreach ($branches as $row) {
             $branch = $row['branch'];
             $restaurant = $branch->getRelationValue('restaurant');
             if (! $restaurant instanceof Restaurant) {
@@ -104,12 +111,27 @@ final class DiscoveryController extends Controller
                 'restaurant' => (string) $restaurant->getAttribute('public_id'),
                 'name' => (string) $restaurant->getAttribute('name'),
                 'orderable' => (bool) data_get($row, 'orderable', false),
+                'known_as' => '',
             ];
+        }
+
+        // A restaurant is found by its name and by its cuisines and tags, in
+        // both languages and by code: "shawarma", "desserts", "late night"
+        // (QA TL-024, TL-044).
+        if ($reach !== []) {
+            Restaurant::query()->whereIn('id', array_keys($reach))->with(['cuisines', 'tags'])->get()
+                ->each(function (Restaurant $restaurant) use (&$reach): void {
+                    $labels = [];
+                    foreach ([...$restaurant->cuisines->where('active', true), ...$restaurant->tags->where('active', true)] as $entry) {
+                        $labels[] = $entry->getAttribute('code').' '.$entry->getAttribute('name_en').' '.$entry->getAttribute('name_fr');
+                    }
+                    $reach[(int) $restaurant->getKey()]['known_as'] = implode(' ', $labels);
+                });
         }
 
         $restaurants = [];
         foreach ($reach as $r) {
-            if (count($restaurants) < 20 && mb_stripos($r['name'], $term) !== false) {
+            if (count($restaurants) < 20 && SearchText::matches($r['name'].' '.$r['known_as'], $words)) {
                 $restaurants[] = ['id' => $r['restaurant'], 'branch_id' => $r['branch'], 'name' => $r['name'], 'orderable' => $r['orderable']];
             }
         }
@@ -119,7 +141,15 @@ final class DiscoveryController extends Controller
             $items = MenuItem::query()
                 ->join('menu_categories', 'menu_categories.id', '=', 'menu_items.menu_category_id')
                 ->whereIn('menu_categories.restaurant_id', array_keys($reach))
-                ->where(fn ($q) => $q->where('menu_items.name', 'ilike', $like)->orWhere('menu_items.description', 'ilike', $like))
+                // The dish's name, description, section ("Crepes") and
+                // marks ("spicy", "vegetarian"), compared in plain form.
+                ->where(function ($q) use ($words): void {
+                    $text = SearchText::compactSql("menu_items.name || ' ' || coalesce(menu_items.description, '') || ' ' || menu_categories.name || ' ' || coalesce(menu_items.dietary::text, '')");
+                    foreach ($words as $word) {
+                        // Letters and digits only, by construction.
+                        $q->whereRaw("{$text} like ?", ['%'.$word.'%']);
+                    }
+                })
                 ->orderBy('menu_items.name')
                 ->limit(40)
                 ->get(['menu_items.id', 'menu_items.public_id', 'menu_items.name', 'menu_items.price_centimes', 'menu_categories.restaurant_id']);
@@ -174,6 +204,10 @@ final class DiscoveryController extends Controller
                 'address' => $row['branch']->address,
                 'is_open' => $row['is_open'],
                 'next_opening_at' => $row['next_opening_at'],
+                // One state for the labels on cards, the restaurant page and
+                // dish pages: open, busy, paused, closed, closed_today or
+                // unavailable, with when it reopens and the extra wait.
+                'state' => $row['state'],
                 // Coverage, opening hours and restaurant status, already
                 // combined - the app renders this rather than deciding it.
                 'orderable' => $row['orderable'],
@@ -209,11 +243,65 @@ final class DiscoveryController extends Controller
 
         // Coverage above is per customer and never cached; the menu below is
         // per branch and is.
-        return ApiResponse::data($this->cache->remember(
+        $payload = $this->cache->remember(
             "menu:{$model->id}",
             CatalogueCache::MENU_SECONDS,
             fn (): array => $this->menuPayload($model),
-        ));
+        );
+
+        // The branch's state is worked out on every request, outside the
+        // cache: opening time and the end of a pause change it with no
+        // write to bump the cache (customer app audit P0 item 1).
+        $this->addBranchState($payload, $model);
+
+        return ApiResponse::data($payload);
+    }
+
+    private function addBranchState(mixed &$payload, Branch $model): void
+    {
+        if (is_array($payload) && is_array($payload['branch'] ?? null)) {
+            $payload['branch']['state'] = app(BranchState::class)->describe($model);
+            // What the restaurant page shows before checkout (QA TL-029).
+            // Outside the cache too: an owner changing the hours or a fee
+            // rule writes nothing that would empty it.
+            $payload['branch'] += $this->storefrontInfo($model);
+        }
+
+        if (is_array($payload) && is_array($payload['restaurant'] ?? null)) {
+            $model->restaurant->loadMissing('cuisines');
+            $payload['restaurant']['cuisines'] = $model->restaurant->cuisines->where('active', true)
+                ->map(fn (Cuisine $c): array => CataloguePresenter::listEntry($c))->values()->all();
+        }
+    }
+
+    /**
+     * Phone, opening hours, time zone, minimum order and the lowest delivery
+     * fee of a branch (QA TL-029).
+     *
+     * @return array{phone: ?string, opening_hours: list<array{day: int, opens: string, closes: string}>, timezone: string, minimum_order_centimes: ?int, delivery_fee_from_centimes: ?int}
+     */
+    private function storefrontInfo(Branch $model): array
+    {
+        $timezone = (string) ($model->getAttribute('timezone') ?: app(CityDirectory::class)->timezone((int) $model->getAttribute('city_id')));
+        $fees = app(StorefrontFees::class)->for($model);
+
+        $phone = trim((string) $model->getAttribute('public_phone'));
+
+        return [
+            // Only the number the restaurant chose to show customers.
+            'phone' => $phone === '' ? null : $phone,
+            // ISO days (Monday = 1), on the branch's own clock; a day may
+            // have several services.
+            'opening_hours' => $model->hours()->orderBy('weekday')->orderBy('opens_at')->get()
+                ->map(fn (BranchHour $h): array => [
+                    'day' => (int) $h->weekday + 1,
+                    'opens' => substr((string) $h->opens_at, 0, 5),
+                    'closes' => substr((string) $h->closes_at, 0, 5),
+                ])->values()->all(),
+            'timezone' => $timezone,
+            'minimum_order_centimes' => $fees['minimum_order_centimes'],
+            'delivery_fee_from_centimes' => $fees['delivery_fee_from_centimes'],
+        ];
     }
 
     private function menuPayload(Branch $model): array
@@ -272,7 +360,7 @@ final class DiscoveryController extends Controller
                         $setting = $item->branchSettings->firstWhere('branch_id', $model->id);
                         $item->setRelation('category', $c);
 
-                        return ($item instanceof MenuItem ? CataloguePresenter::itemDetails($item, $model) : []) + [
+                        return CataloguePresenter::itemDetails($item, $model) + [
                             'id' => $item->public_id,
                             'name' => $item->name,
                             // The handle the app hangs bundled artwork on. A
@@ -286,9 +374,16 @@ final class DiscoveryController extends Controller
                             // Not served at this hour counts as unavailable
                             // (audit G-125); serving_times says when it is.
                             'available' => ($setting === null ? true : $setting->isOrderable())
-                                && (! $item instanceof MenuItem || app(MenuSchedule::class)->isServedNow($item, $model)),
-                            'availability' => ($setting?->availability ?? Availability::Available)->value,
+                                && app(MenuSchedule::class)->isServedNow($item, $model),
+                            'availability' => ($setting->availability ?? Availability::Available)->value,
                             'out_of_stock_until' => $setting?->out_of_stock_until?->toIso8601String(),
+                            // In stock but not served at this hour: when it
+                            // next is, so the app says "Available from 07:00"
+                            // rather than "Sold out" (customer app audit P0
+                            // item 3). Null when it is served now, or sold out.
+                            'available_from' => ($setting === null || $setting->isOrderable())
+                                ? app(MenuSchedule::class)->nextServedAt($item, $model)?->toIso8601String()
+                                : null,
                             'modifier_groups' => $item->modifierGroups->map(fn ($g): array => [
                                 'id' => $g->public_id,
                                 'name' => $g->name,

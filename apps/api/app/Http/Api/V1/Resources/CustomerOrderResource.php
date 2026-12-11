@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Application\Cities\CityDirectory;
 use App\Application\Deliveries\FailedDeliveries;
+use App\Application\Orders\OrderArrival;
 use App\Application\Orders\OrderTips;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
@@ -12,6 +14,9 @@ use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 use App\Models\DeliveryFailure;
 use App\Models\Order;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
 
 /**
  * An order as the customer who placed it sees it.
@@ -50,6 +55,10 @@ final class CustomerOrderResource
             // Ordered for later (G-124): the slot chosen, and whether it is
             // still waiting to go to the restaurant. Free to cancel until then.
             'scheduled_for' => $order->getAttribute('scheduled_for')?->toIso8601String(),
+            // The same slot on the restaurant's clock, as the time picker
+            // showed it (QA TL-052): a phone set to another time zone must
+            // not move 13:00 to 14:00.
+            'scheduled_local' => self::scheduledLocal($order),
             'is_scheduled' => $order->isScheduled(),
             'released_at' => $order->getAttribute('released_at')?->toIso8601String(),
             'can_cancel' => in_array($order->status, [OrderStatus::Scheduled, OrderStatus::Placed], true),
@@ -91,6 +100,28 @@ final class CustomerOrderResource
         ];
     }
 
+    /**
+     * The arrival window on the customer's order card: from the live
+     * delivery's estimate, only while the order is on its way to an address.
+     *
+     * @return array{from: string, to: string, eta_at: string, status: 'on_time'|'late'}|null
+     */
+    public static function arrival(Order $order, ?CarbonInterface $now = null): ?array
+    {
+        if ($order->status->isTerminal() || $order->isScheduled()) {
+            return null;
+        }
+
+        if (($order->getAttribute('fulfilment') ?? 'delivery') === 'pickup') {
+            return null;
+        }
+
+        $delivery = $order->getRelationValue('delivery');
+        $eta = $delivery instanceof Delivery ? $delivery->getAttribute('dropoff_eta_at') : null;
+
+        return OrderArrival::window($eta instanceof CarbonInterface ? $eta : null, $now);
+    }
+
     /** @return array<string, mixed>|null */
     private static function proofOfDelivery(Order $order): ?array
     {
@@ -106,10 +137,20 @@ final class CustomerOrderResource
     /** The full receipt. */
     public static function make(Order $order): array
     {
+        // The menu's own ids, so "Reorder" can put the same dishes and options
+        // back in the bag (TL-060). Null for a dish or option since removed.
+        $itemIds = DB::table('menu_items')->whereIn('id', $order->items->pluck('menu_item_id')->filter()->all())->pluck('public_id', 'id');
+        $comboIds = DB::table('menu_combos')->whereIn('id', $order->items->pluck('menu_combo_id')->filter()->all())->pluck('public_id', 'id');
+        $modifierIds = DB::table('menu_item_modifiers')
+            ->whereIn('id', $order->items->flatMap(fn ($item) => $item->modifiers->pluck('menu_item_modifier_id'))->filter()->all())
+            ->pluck('public_id', 'id');
+
         return self::summary($order) + [
             'address' => $order->address_snapshot,
 
             'items' => $order->items->map(fn ($item): array => [
+                'item_id' => $itemIds[$item->getAttribute('menu_item_id')] ?? null,
+                'combo_id' => $comboIds[$item->getAttribute('menu_combo_id')] ?? null,
                 'name' => $item->name,
                 'quantity' => $item->quantity,
                 'unit_price_centimes' => $item->unit_price_centimes,
@@ -120,6 +161,7 @@ final class CustomerOrderResource
                     'item_id' => $c['item_id'] ?? null, 'name' => $c['name'] ?? '', 'quantity' => (int) ($c['quantity'] ?? 1),
                 ], is_array($item->getAttribute('components')) ? $item->getAttribute('components') : []),
                 'modifiers' => $item->modifiers->map(fn ($modifier): array => [
+                    'id' => $modifierIds[$modifier->getAttribute('menu_item_modifier_id')] ?? null,
                     'name' => $modifier->name,
                     'price_delta_centimes' => $modifier->price_delta_centimes,
                 ])->values()->all(),
@@ -142,6 +184,11 @@ final class CustomerOrderResource
                 // Taken off after ordering (audit G-131).
                 'adjusted_centimes' => (int) ($order->getAttribute('adjusted_centimes') ?? 0),
                 'total_centimes' => $order->total_centimes,
+                // The driver's tip and what the customer hands over or pays
+                // in all, so the order page, the receipt and checkout show
+                // the same amount (QA TL-058).
+                'tip_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),
+                'amount_due_centimes' => OrderTips::amountDue($order),
 
                 'currency' => $order->currency ?? 'CDF',
             ],
@@ -165,6 +212,15 @@ final class CustomerOrderResource
             // for an order left at the door.
             'leave_at_door' => (bool) $order->getAttribute('leave_at_door'),
             'proof_of_delivery' => self::proofOfDelivery($order),
+
+            /*
+             * The arrival window from the delivery's own estimate
+             * ("11:45 - 12:00") and whether it is still on time; null until
+             * a delivery has an estimate, for a pickup, and once it is over.
+             */
+            'arrival' => self::arrival($order),
+            // The restaurant's slug, for the logo bundled with the app.
+            'restaurant_slug' => $order->branch?->restaurant?->slug,
 
             'cancelled_at' => $order->cancelled_at?->toIso8601String(),
             // Translated from a fixed list; a restaurant's own words are
@@ -267,6 +323,26 @@ final class CustomerOrderResource
         ];
 
         return $tracking;
+    }
+
+    /**
+     * The chosen slot on the branch's clock, or null for an order for now.
+     *
+     * @return array{date: string, time: string, timezone: string}|null
+     */
+    private static function scheduledLocal(Order $order): ?array
+    {
+        $for = $order->getAttribute('scheduled_for');
+
+        if ($for === null) {
+            return null;
+        }
+
+        $branch = $order->getRelationValue('branch') ?? $order->branch;
+        $timezone = (string) ($branch?->getAttribute('timezone') ?: app(CityDirectory::class)->timezone($branch === null ? null : (int) $branch->getAttribute('city_id')));
+        $local = CarbonImmutable::instance($for)->setTimezone($timezone);
+
+        return ['date' => $local->format('Y-m-d'), 'time' => $local->format('H:i'), 'timezone' => $timezone];
     }
 
     private static function firstName(?string $name): ?string

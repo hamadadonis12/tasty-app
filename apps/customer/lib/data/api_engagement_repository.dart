@@ -30,6 +30,35 @@ abstract class EngagementRepository {
   Future<Result<ReferralStatus>> referral();
 
   Future<Result<void>> applyReferralCode(String code);
+
+  /// The customer's requests to support, newest first (TL-011).
+  Future<Result<List<SupportRequest>>> supportRequests();
+
+  /// One request with its conversation.
+  Future<Result<SupportRequest>> supportRequest(String id);
+
+  /// "Contact us": a message to support, about one order or not.
+  Future<Result<SupportRequest>> contactSupport({
+    required String topic,
+    required String message,
+    String? orderId,
+    required String idempotencyKey,
+  });
+
+  /// The customer's dietary preferences and allergies (TL-005).
+  Future<Result<DietaryPreferences>> dietaryPreferences();
+
+  Future<Result<DietaryPreferences>> saveDietaryPreferences({
+    required Set<String> dietary,
+    required Set<String> allergens,
+  });
+
+  /// Write again on an open request.
+  Future<Result<SupportRequest>> addToSupportRequest(
+    String id, {
+    required String message,
+    required String idempotencyKey,
+  });
 }
 
 class ApiEngagementRepository implements EngagementRepository {
@@ -125,5 +154,85 @@ class ApiEngagementRepository implements EngagementRepository {
   Future<Result<void>> applyReferralCode(String code) async {
     final result = await _client.post('/customer/referral', body: {'code': code.trim()});
     return result.fold((_) => const Success<void>(null), (failure) => Failure<void>(failure));
+  }
+
+  @override
+  Future<Result<List<SupportRequest>>> supportRequests() async {
+    final result = await _client.get('/customer/support/cases');
+    return result.fold(
+      (json) => Success(((json['data'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => SupportRequest.fromJson(e.cast<String, dynamic>()))
+          .toList(growable: false)),
+      (failure) => Failure<List<SupportRequest>>(failure),
+    );
+  }
+
+  @override
+  Future<Result<SupportRequest>> supportRequest(String id) async {
+    final result = await _client.get('/customer/support/cases/$id');
+    return result.fold(
+      (json) => Success(SupportRequest.fromJson(_data(json))),
+      (failure) => Failure<SupportRequest>(failure),
+    );
+  }
+
+  @override
+  Future<Result<SupportRequest>> contactSupport({
+    required String topic,
+    required String message,
+    String? orderId,
+    required String idempotencyKey,
+  }) async {
+    final result = await _client.post(
+      '/customer/support/cases',
+      body: {'topic': topic, 'message': message.trim(), 'order_id': ?orderId},
+      idempotencyKey: idempotencyKey,
+    );
+    return result.fold(
+      (json) => Success(SupportRequest.fromJson(_data(json))),
+      (failure) => Failure<SupportRequest>(failure),
+    );
+  }
+
+  @override
+  Future<Result<SupportRequest>> addToSupportRequest(
+    String id, {
+    required String message,
+    required String idempotencyKey,
+  }) async {
+    final result = await _client.post(
+      '/customer/support/cases/$id/messages',
+      body: {'message': message.trim()},
+      idempotencyKey: idempotencyKey,
+    );
+    return result.fold(
+      (json) => Success(SupportRequest.fromJson(_data(json))),
+      (failure) => Failure<SupportRequest>(failure),
+    );
+  }
+
+  @override
+  Future<Result<DietaryPreferences>> dietaryPreferences() async {
+    final result = await _client.get('/customer/dietary-preferences');
+    return result.fold(
+      (json) => Success(DietaryPreferences.fromJson(_data(json))),
+      (failure) => Failure<DietaryPreferences>(failure),
+    );
+  }
+
+  @override
+  Future<Result<DietaryPreferences>> saveDietaryPreferences({
+    required Set<String> dietary,
+    required Set<String> allergens,
+  }) async {
+    final result = await _client.put('/customer/dietary-preferences', body: {
+      'dietary': dietary.toList(),
+      'allergens': allergens.toList(),
+    });
+    return result.fold(
+      (json) => Success(DietaryPreferences.fromJson(_data(json))),
+      (failure) => Failure<DietaryPreferences>(failure),
+    );
   }
 }

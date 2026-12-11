@@ -12,8 +12,11 @@ use App\Domain\Orders\OrderStatus;
 use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
+use App\Models\Delivery;
+use App\Models\DeliveryFailure;
 use App\Models\LoyaltyEntry;
 use App\Models\Order;
+use App\Models\RiskFlag;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -106,16 +109,18 @@ final class CustomerLookupTest extends TestCase
     }
 
     #[Test]
-    public function full_contact_details_are_on_the_customers_own_page_and_viewing_them_is_audited(): void
+    public function the_full_email_is_on_the_customers_own_page_and_viewing_it_is_audited(): void
     {
-        // PR #60 review, NF-169.
+        // PR #60 review, NF-169. The phone number stays masked: "Show
+        // number" asks for it (PhoneRevealTest).
         $didier = $this->customer(['name' => 'Didier Mbuyi', 'phone' => '+243891234567', 'email' => 'didier@example.cd']);
 
         foreach (range(1, 3) as $_) {
-            $this->actingAs($this->admin)->getJson("/api/v1/admin/customers/{$didier->public_id}")
+            $page = $this->actingAs($this->admin)->getJson("/api/v1/admin/customers/{$didier->public_id}")
                 ->assertOk()
-                ->assertJsonPath('data.phone', '+243891234567')
+                ->assertJsonPath('data.phone', '••••••••4567')
                 ->assertJsonPath('data.email', 'didier@example.cd');
+            $this->assertStringNotContainsString('891234567', (string) $page->getContent());
         }
 
         // Once per administrator and customer, not on every reload.
@@ -129,6 +134,91 @@ final class CustomerLookupTest extends TestCase
     }
 
     #[Test]
+    public function nf169_the_account_search_masks_customers_and_matches_their_phone_only_whole(): void
+    {
+        $didier = $this->customer(['name' => 'Didier Mbuyi', 'phone' => '+243891234567', 'email' => 'didier@example.cd']);
+        $didier->user->forceFill(['phone' => '+243891234567', 'email' => 'didier@example.cd'])->save();
+        $didier->user->assignRole('customer');
+        $owner = User::factory()->owner()->create(['name' => 'Owner Kasa', 'phone' => '+243811112222', 'email' => 'owner@burgerlab.test']);
+
+        // Part of a customer's number finds nobody: with the last digits
+        // shown, it would let anyone rebuild the number a digit at a time.
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/accounts?search=2438912')->assertOk()->assertJsonCount(0, 'data');
+
+        // The whole number finds them, masked.
+        $found = $this->actingAs($this->admin)->getJson('/api/v1/admin/accounts?search='.urlencode('+243891234567'))->assertOk();
+        $this->assertSame([$didier->user->public_id], array_column($found->json('data'), 'id'));
+        $found->assertJsonPath('data.0.phone', '••••••••4567')
+            ->assertJsonPath('data.0.email', 'd•••@example.cd')
+            ->assertJsonPath('data.0.contact_masked', true);
+        $this->assertStringNotContainsString('891234567', (string) $found->getContent());
+        $this->assertStringNotContainsString('didier@', (string) $found->getContent());
+
+        // By name too, still masked.
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/accounts?search=didier')
+            ->assertOk()->assertJsonPath('data.0.phone', '••••••••4567');
+
+        // Staff are shown in full. Their number too is stored encrypted
+        // (G-71), so it is matched whole: part of it finds nobody.
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/accounts?search=1111222')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/accounts?search='.urlencode('+243811112222'))->assertOk()
+            ->assertJsonPath('data.0.id', $owner->public_id)
+            ->assertJsonPath('data.0.phone', '+243811112222')
+            ->assertJsonPath('data.0.email', 'owner@burgerlab.test')
+            ->assertJsonPath('data.0.contact_masked', false);
+
+        $this->assertSame(0, AuditLog::where('action', 'customer.contact_viewed')->count());
+    }
+
+    #[Test]
+    public function nf169_risk_flags_show_the_customers_number_masked_with_a_way_to_their_page(): void
+    {
+        $didier = $this->customer(['name' => 'Didier Mbuyi', 'phone' => '+243891234567']);
+        RiskFlag::create([
+            'rule' => 'cancellations', 'subject_type' => 'customer', 'subject_key' => 'customer:'.$didier->id,
+            'customer_id' => $didier->id, 'status' => 'open',
+        ]);
+
+        $list = $this->actingAs($this->admin)->getJson('/api/v1/admin/risk/flags')->assertOk()
+            ->assertJsonPath('data.0.customer.phone', '••••••••4567')
+            ->assertJsonPath('data.0.customer.id', $didier->public_id);
+        $this->assertStringNotContainsString('891234567', (string) $list->getContent());
+        $this->assertSame(0, AuditLog::where('action', 'customer.contact_viewed')->count());
+    }
+
+    #[Test]
+    public function nf169_a_failed_delivery_shows_the_number_masked_in_the_list_and_on_its_own_page(): void
+    {
+        $didier = $this->customer(['name' => 'Didier Mbuyi', 'phone' => '+243891234567']);
+        $order = Order::factory()->create(['customer_id' => $didier->id]);
+        $delivery = Delivery::query()->create([
+            'order_id' => $order->id, 'stage' => 'offerPending', 'branch_h3' => '8a2a1072b59ffff', 'customer_h3' => '8a2a1072b59ffff', 'payout_centimes' => 150000,
+        ]);
+        $failure = DeliveryFailure::create([
+            'delivery_id' => $delivery->id, 'order_id' => $order->id, 'reason' => 'customer_unreachable',
+            'food_instruction' => 'return', 'reported_at' => now(),
+        ]);
+
+        $list = $this->actingAs($this->admin)->getJson('/api/v1/admin/delivery-failures')->assertOk()
+            ->assertJsonPath('data.0.order.customer_phone', '••••••••4567');
+        $this->assertStringNotContainsString('891234567', (string) $list->getContent());
+        $this->assertSame(0, AuditLog::where('action', 'customer.contact_viewed')->count());
+
+        // Masked on the failure's own page too: support calling the
+        // customer presses "Show number", which asks the order's
+        // customer-phone route (PhoneRevealTest).
+        $page = $this->actingAs($this->admin)->getJson("/api/v1/admin/delivery-failures/{$failure->public_id}")->assertOk()
+            ->assertJsonPath('data.id', $failure->public_id)
+            ->assertJsonPath('data.order.id', $order->public_id)
+            ->assertJsonPath('data.order.customer_phone', '••••••••4567');
+        $this->assertStringNotContainsString('891234567', (string) $page->getContent());
+        $this->assertSame(0, AuditLog::where('action', 'customer.contact_viewed')->count());
+
+        // Only for those who may see deliveries.
+        $this->actingAs(User::factory()->owner()->create())->getJson("/api/v1/admin/delivery-failures/{$failure->public_id}")->assertForbidden();
+    }
+
+    #[Test]
     public function the_customer_page_has_everything_support_needs(): void
     {
         $customer = $this->customer(['name' => 'Didier Mbuyi', 'notify_offers' => true]);
@@ -136,7 +226,7 @@ final class CustomerLookupTest extends TestCase
         $delivered = Order::factory()->create(['customer_id' => $customer->id, 'status' => OrderStatus::Delivered, 'delivered_at' => now()]);
         Order::factory()->create(['customer_id' => $customer->id, 'status' => OrderStatus::Cancelled, 'cancelled_at' => now()]);
         Order::factory()->create();
-        LoyaltyEntry::create(['customer_id' => $customer->id, 'reason' => 'earned', 'points' => 110, 'order_id' => $delivered->id, 'occurred_at' => now()]);
+        LoyaltyEntry::factory()->create(['customer_id' => $customer->id, 'reason' => 'earned', 'points' => 110, 'order_id' => $delivered->id]);
 
         DB::table('disputes')->insert([
             'public_id' => (string) Str::uuid(), 'order_id' => $delivered->id, 'opened_by_party' => 'customer',
@@ -231,9 +321,15 @@ final class CustomerLookupTest extends TestCase
         // PR #60 review: the page showed "item_taken_off".
         $customer = $this->customer();
         $order = Order::factory()->create(['customer_id' => $customer->id]);
-        LoyaltyEntry::create(['customer_id' => $customer->id, 'reason' => 'reversed', 'points' => 40, 'order_id' => $order->id,
-            'note' => LoyaltyLedger::PARTIAL_RETURN_NOTE, 'occurred_at' => now()->subMinute()]);
-        LoyaltyEntry::create(['customer_id' => $customer->id, 'reason' => 'adjustment', 'points' => 5, 'note' => 'Typed by support', 'occurred_at' => now()]);
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $customer->id,
+            'reason' => 'reversed',
+            'points' => 40,
+            'order_id' => $order->id,
+            'note' => LoyaltyLedger::PARTIAL_RETURN_NOTE,
+            'occurred_at' => now()->subMinute(),
+        ]);
+        LoyaltyEntry::factory()->create(['customer_id' => $customer->id, 'reason' => 'adjustment', 'points' => 5, 'note' => 'Typed by support']);
 
         $this->actingAs($this->admin)->getJson("/api/v1/admin/customers/{$customer->public_id}/loyalty")
             ->assertOk()
@@ -401,7 +497,8 @@ final class CustomerLookupTest extends TestCase
         $plan = fn (string $q): string => collect(DB::select('explain '.app(CustomerDirectory::class)->query(['q' => $q])->toRawSql()))
             ->map(fn ($row): string => (string) ((array) $row)['QUERY PLAN'])->implode("\n");
 
-        $this->assertStringContainsString('customers_phone_index', $plan('0891234567'));
+        // Through the keyed fingerprint: the number itself is encrypted (G-71).
+        $this->assertStringContainsString('customers_phone_hash_unique', $plan('0891234567'));
         $this->assertTrue(CustomerDirectory::containsSearch(), 'pg_trgm is enabled by the migration.');
         $this->assertMatchesRegularExpression('/customers_(name|email)_trgm_index/', $plan('mbuyi'));
     }

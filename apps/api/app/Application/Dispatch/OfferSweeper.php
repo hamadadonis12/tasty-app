@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace App\Application\Dispatch;
 
-use App\Application\Orders\OrderStateMachine;
+use App\Application\Drivers\DriverAvailability;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
-use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Events\DeliveryFoundNoDriver;
 use App\Models\Delivery;
 use App\Models\DispatchOffer;
 use App\Models\Driver;
-use App\Models\Order;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -37,6 +36,7 @@ final class OfferSweeper
     public function __construct(
         private readonly DispatchService $dispatch,
         private readonly EventBus $events,
+        private readonly DriverAvailability $availability,
     ) {}
 
     /**
@@ -77,8 +77,8 @@ final class OfferSweeper
                 if ($updated > 0) {
                     // Their waiting time is kept, not restarted (G-175).
                     $missedBy = $offer->getRelationValue('driver');
-                    if ($missedBy instanceof Driver && $missedBy->getAttribute('idle_since') === null) {
-                        $missedBy->forceFill(['idle_since' => now()])->save();
+                    if ($missedBy instanceof Driver) {
+                        $this->availability->freeKeepingPlace($missedBy);
                     }
 
                     $driver = $offer->getRelationValue('driver');
@@ -133,37 +133,26 @@ final class OfferSweeper
 
         foreach ($stuck as $delivery) {
             $this->safely(function () use ($delivery): void {
-                $order = Order::query()->find($delivery->order_id);
-
-                if ($order === null || ! $order->status->canTransitionTo(OrderStatus::Cancelled)) {
-                    return;
-                }
-
-                Log::warning('No driver accepted a ready order; cancelling it.', [
-                    'order_id' => $order->id,
-                    'delivery_id' => $delivery->id,
-                ]);
-
                 try {
-                    app(OrderStateMachine::class)->transition(
-                        $order,
-                        OrderStatus::Cancelled,
-                        // A code, worded when shown (audit NF-054).
-                        reason: 'no_driver_accepted',
-                        code: CancellationReason::NoDriver,
+                    DB::transaction(function () use ($delivery): void {
                         /*
-                         * Checked again once the delivery and the order are
-                         * locked (review F3): a driver who accepted after the
-                         * select keeps the job. The transition locks the
-                         * delivery before calling this, so the read below
-                         * sees the accept that committed.
+                         * Checked again with the delivery locked (review F3):
+                         * a driver who accepted after the select keeps the
+                         * job. Acceptance takes this same row first, so once
+                         * it is held the delivery cannot change under us.
                          */
-                        guard: fn (Order $current): bool => $current->status === OrderStatus::Ready
-                            && Delivery::query()->whereKey($delivery->id)
-                                ->whereNull('driver_id')
-                                ->where('stage', DeliveryStage::OfferPending->value)
-                                ->exists(),
-                    );
+                        $waiting = Delivery::query()->whereKey($delivery->id)
+                            ->whereNull('driver_id')
+                            ->where('stage', DeliveryStage::OfferPending->value)
+                            ->lockForUpdate()
+                            ->exists();
+
+                        // Ordering cancels its own order (G-181), in this
+                        // transaction, if it is still ready.
+                        if ($waiting) {
+                            event(new DeliveryFoundNoDriver((int) $delivery->order_id, (int) $delivery->id));
+                        }
+                    });
                 } catch (DomainException $e) {
                     // A driver took it in the meantime: nothing to cancel.
                     if ($e->errorCode !== ErrorCode::InvalidStageTransition) {

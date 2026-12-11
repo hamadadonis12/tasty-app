@@ -78,9 +78,11 @@ elif [[ " $(tl_setting ADMIN_ALLOWED_IPS) " == *" 0.0.0.0/0 "* ]]; then
 fi
 
 # Generated once and kept in the plain settings file, so nobody has to
-# remember them: the app's limited database account (audits G-70, N-02) and
-# the monitoring accounts. With SOPS, add them to the encrypted file instead.
-for generated in APP_DB_PASSWORD MONITOR_DB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+# remember them: the app's limited database account (audits G-70, N-02),
+# the monitoring accounts and the key of the phone number fingerprints
+# (G-71: lose it and nobody can be found by phone - it is in every backup
+# of the settings, and must stay with them). With SOPS, add them to the encrypted file instead.
+for generated in APP_DB_PASSWORD MONITOR_DB_PASSWORD GRAFANA_ADMIN_PASSWORD BLIND_INDEX_KEY; do
     if [ -z "$(tl_setting "$generated")" ]; then
         if [ "$TL_ENV_FILE" = "$TL_ENV_BASE" ]; then
             echo "$generated=$(openssl rand -hex 24)" >> "$TL_ENV_BASE"
@@ -90,6 +92,30 @@ for generated in APP_DB_PASSWORD MONITOR_DB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
         fi
     fi
 done
+
+# The admin VPN's own key (docs/ops/admin-vpn.md), made once like the
+# passwords above. Any 32 random bytes are a valid WireGuard private key.
+if tl_profile_enabled vpn && [ -z "$(tl_setting WG_SERVER_PRIVATE_KEY)" ]; then
+    if [ "$TL_ENV_FILE" = "$TL_ENV_BASE" ]; then
+        echo "WG_SERVER_PRIVATE_KEY=$(openssl rand -base64 32)" >> "$TL_ENV_BASE"
+        echo "Created WG_SERVER_PRIVATE_KEY in $TL_ENV_BASE."
+    else
+        tl_die "The VPN is on but WG_SERVER_PRIVATE_KEY is missing from the encrypted settings. Add one (openssl rand -base64 32): sops $TL_ENV_BASE.sops"
+    fi
+fi
+
+# The call relay's shared secret (docs/ops/in-app-calls.md), made once.
+if tl_profile_enabled calls; then
+    [ -n "$(tl_setting TURN_HOST)" ] || tl_die "The call relay is on (COMPOSE_PROFILES has calls) but TURN_HOST is empty: set the name phones reach it by."
+    if [ -z "$(tl_setting TURN_SECRET)" ]; then
+        if [ "$TL_ENV_FILE" = "$TL_ENV_BASE" ]; then
+            echo "TURN_SECRET=$(openssl rand -hex 32)" >> "$TL_ENV_BASE"
+            echo "Created TURN_SECRET in $TL_ENV_BASE."
+        else
+            tl_die "The call relay is on but TURN_SECRET is missing from the encrypted settings. Add one (openssl rand -hex 32): sops $TL_ENV_BASE.sops"
+        fi
+    fi
+fi
 
 if tl_profile_enabled monitoring && [ -z "$(tl_setting METRICS_TOKEN)" ]; then
     tl_die "Monitoring is on (COMPOSE_PROFILES) but METRICS_TOKEN is empty; Prometheus could not read the API's metrics."
@@ -102,7 +128,11 @@ export IMAGE_TAG="$tag"
 
 if [ -n "$(tl_setting IMAGE_PREFIX)" ]; then
     tl_log "Pulling release $tag from $(tl_setting IMAGE_PREFIX)"
-    "${TL_COMPOSE[@]}" pull --quiet migrate app web owner admin push-notifications caddy
+    "${TL_COMPOSE[@]}" pull --quiet migrate app web owner admin push-notifications caddy postgres
+    # The admin VPN's image is always built here (docs/ops/admin-vpn.md).
+    if tl_profile_enabled vpn; then
+        "${TL_COMPOSE[@]}" build vpn
+    fi
 else
     tl_log "Building release $tag"
     "${TL_COMPOSE[@]}" build
@@ -134,6 +164,24 @@ for svc in "${TL_INFRA_SERVICES[@]}"; do
     mapfile -t ids < <(tl_service_ids "$svc")
     tl_wait_healthy 180 "${ids[@]}" || tl_die "$svc is not healthy; nothing was changed."
 done
+
+# PostgreSQL is never restarted by a release - except once, to take up
+# encrypted connections and WAL archiving (trackers G-71, G-68), which only
+# a restart can switch on, and when point-in-time recovery is switched on or
+# off (its settings reach the database container only when it starts). The API's DB_SSLMODE=require needs it. About ten
+# seconds of failed requests; the release says so.
+pg_setting() {
+    "${TL_COMPOSE[@]}" exec -T postgres psql -U tastylife -d tastylife -Atc "show $1" 2>/dev/null | tr -d '[:space:]'
+}
+pitr_wanted="$(tl_setting PITR_ENABLED)"
+pitr_running="$("${TL_COMPOSE[@]}" exec -T postgres printenv PITR_ENABLED 2>/dev/null | tr -d '[:space:]' || true)"
+if [ "$(pg_setting ssl)" != "on" ] || [ "$(pg_setting archive_mode)" != "on" ] || [ "${pitr_wanted:-false}" != "${pitr_running:-false}" ]; then
+    tl_log "PostgreSQL: one restart to take up encrypted connections, WAL archiving or a change of PITR_ENABLED"
+    "${TL_COMPOSE[@]}" up -d --no-build --force-recreate --no-deps postgres
+    mapfile -t ids < <(tl_service_ids postgres)
+    tl_wait_healthy 180 "${ids[@]}" || tl_die "postgres did not come back after the restart. See docs/ops/incident-response.md."
+    [ "$(pg_setting ssl)" = "on" ] || tl_die "postgres restarted without encrypted connections; the API could not connect. Nothing else was changed."
+fi
 
 # --- 3. Migrations, with the new code, while the old code serves --------------
 
@@ -192,6 +240,21 @@ else
     fi
 fi
 
+# The admin VPN: started if it is not running. Not restarted by a release
+# unless its own files changed, so connected administrators stay connected
+# (docs/ops/admin-vpn.md).
+if tl_profile_enabled vpn; then
+    tl_log "vpn: making sure the admin VPN runs"
+    "${TL_COMPOSE[@]}" up -d --no-deps --no-build vpn || echo "WARNING: the admin VPN did not start: deploy/tl logs vpn. The release continues."
+fi
+
+# The call relay: started if it is not running, and restarted when its
+# settings changed. Calls already relayed reconnect on their own.
+if tl_profile_enabled calls; then
+    tl_log "coturn: making sure the call relay runs"
+    "${TL_COMPOSE[@]}" up -d --no-deps --no-build coturn || echo "WARNING: the call relay did not start: deploy/tl logs coturn. Calls between phones on mobile data may not connect. The release continues."
+fi
+
 tl_record_release "$tag" "release${ROLLBACK_REASON:+ }${ROLLBACK_REASON:-}"
 
 # --- 6. Watch it -----------------------------------------------------------------
@@ -203,8 +266,11 @@ fi
 
 # Images older than the last five releases go, so the disk does not fill.
 mapfile -t keep < <(tail -n 5 "$TL_STATE_DIR/history" | awk '{print $2}' | sort -u)
-for repo in tastylife-api tastylife-api-web tastylife-push tastylife-restaurant-portal tastylife-admin tastylife-caddy; do
-    docker images --format '{{.Repository}}:{{.Tag}}' | grep -E "(^|/)$repo:" | while read -r image; do
+for repo in tastylife-api tastylife-api-web tastylife-push tastylife-restaurant-portal tastylife-admin tastylife-caddy tastylife-postgres; do
+    # A repository with no image left must not fail a release that is
+    # already live (set -o pipefail would turn grep's "nothing found" into
+    # an exit code; found by deploy/tests/rollback-test.sh, G-165).
+    { docker images --format '{{.Repository}}:{{.Tag}}' | grep -E "(^|/)$repo:" || true; } | while read -r image; do
         image_tag="${image##*:}"
         if ! printf '%s\n' "${keep[@]}" "$tag" "prod" | grep -qxF "$image_tag"; then
             docker rmi "$image" >/dev/null 2>&1 || true

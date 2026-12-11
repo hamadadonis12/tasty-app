@@ -7,6 +7,7 @@ namespace App\Application\Customers;
 use App\Application\Cities\CityDirectory;
 use App\Application\Promotions\ExploreRanking;
 use App\Application\Restaurants\BranchSchedule;
+use App\Application\Restaurants\BranchState;
 use App\Domain\Promotions\PromotionPlacement;
 use App\Domain\Providers\H3Index;
 use App\Domain\Providers\RouteEstimator;
@@ -32,6 +33,7 @@ final class ServiceabilityService
         private readonly BranchSchedule $schedule,
         private readonly ExploreRanking $ranking,
         private readonly RouteEstimator $routes,
+        private readonly BranchState $state,
     ) {}
 
     /**
@@ -45,7 +47,7 @@ final class ServiceabilityService
     /**
      * Branches that cover this point, ordered for Explore.
      *
-     * @return Collection<int, array{branch: Branch, promoted: bool, priority: ?int, is_open: bool, next_opening_at: ?string, eta: array}>
+     * @return Collection<int, array{branch: Branch, promoted: bool, priority: ?int, is_open: bool, next_opening_at: ?string, state: array{code: string, opens_at: ?string, extra_minutes: ?int}, orderable: bool, eta: array{minutes: float, estimator: string, simulated: bool}}>
      */
     public function serviceableBranches(float $lat, float $lng, ?PromotionPlacement $placement = null): Collection
     {
@@ -105,6 +107,7 @@ final class ServiceabilityService
         return $ordered->map(function (array $row) use ($cell): array {
             $branch = $row['branch'];
             $isOpen = $this->schedule->isOpen($branch);
+            $nextOpening = $isOpen ? null : $this->schedule->nextOpeningAt($branch);
             $estimate = $this->routes->estimate($branch->h3_cell, $cell);
 
             return [
@@ -112,9 +115,10 @@ final class ServiceabilityService
                 'promoted' => $row['promoted'],
                 'priority' => $row['priority'],
                 'is_open' => $isOpen,
-                'next_opening_at' => $isOpen
-                    ? null
-                    : $this->schedule->nextOpeningAt($branch)?->toIso8601String(),
+                'next_opening_at' => $nextOpening?->toIso8601String(),
+                // One plain state for the app's labels (customer app audit
+                // P0 item 1): open, busy, paused, closed, closed_today.
+                'state' => $this->state->describe($branch, $isOpen, $nextOpening),
                 // Orderable is coverage *and* open *and* the restaurant being
                 // active - all three, decided here rather than in three places.
                 'orderable' => $isOpen && $row['orderable'],

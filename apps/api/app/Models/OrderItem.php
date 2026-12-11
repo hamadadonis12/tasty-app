@@ -38,11 +38,13 @@ class OrderItem extends Model
         ];
     }
 
+    /** @return BelongsTo<Order, $this> */
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
     }
 
+    /** @return HasMany<OrderItemModifier, $this> */
     public function modifiers(): HasMany
     {
         return $this->hasMany(OrderItemModifier::class);

@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../domain/models/delivery_models.dart';
 import '../../ui/driver_ui.dart';
+import '../../ui/map_sheet.dart';
 import '../session/driver_session.dart';
 import 'failed_delivery_sheet.dart';
 import '../../l10n/app_localizations.dart';
@@ -254,11 +255,12 @@ class _HandoverSheetState extends State<HandoverSheet> {
                 const SizedBox(height: 12),
                 Text(l.leaveAtDoorHint, style: const TextStyle(fontSize: 13, height: 1.35)),
                 const SizedBox(height: 6),
-                FilledButton.tonalIcon(
+                // Completes the delivery with no code, so it is a swipe: a
+                // stray tap cannot do it (map-first redesign).
+                SwipeToConfirm(
                   key: const Key('handover-leave-at-door'),
-                  onPressed: _submitting || _photographing ? null : _leaveAtDoor,
-                  icon: const Icon(Icons.door_front_door_outlined),
-                  label: Text(l.leaveAtDoor),
+                  label: l.leaveAtDoor,
+                  onConfirmed: _submitting || _photographing ? null : _leaveAtDoor,
                 ),
               ],
               const SizedBox(height: 16),

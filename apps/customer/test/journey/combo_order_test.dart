@@ -173,7 +173,7 @@ void main() {
       expect(cart.items.single.comboId, 'combo-deal');
       expect(cart.items.single.price, 9000);
       expect(cart.branchId, 'branch-burger');
-      expect(find.text('Burger deal added to your basket'), findsOneWidget);
+      expect(find.text('Burger deal added to your bag'), findsOneWidget);
     });
 
     testWidgets('a basket from another restaurant is not mixed in', (tester) async {
@@ -185,7 +185,7 @@ void main() {
       await tester.tap(find.byKey(const Key('add-combo-combo-deal')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Start a new basket?'), findsOneWidget);
+      expect(find.text('Start a new bag?'), findsOneWidget);
       await tester.tap(find.byKey(const Key('keep-basket')));
       await tester.pumpAndSettle();
 

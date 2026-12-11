@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { API_BASE_URL, SESSION_COOKIE } from "@/lib/api";
+import { traceHeaders } from "@/lib/trace";
 
 /**
  * A settlement statement as a PDF or CSV (audit G-110).
@@ -22,7 +23,7 @@ export async function GET(
   }
 
   const upstream = await fetch(`${API_BASE_URL}/admin/statements/${statement}/download?format=${format}`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: "*/*" },
+    headers: { ...(await traceHeaders()), Authorization: `Bearer ${token}`, Accept: "*/*" },
     cache: "no-store",
     signal: AbortSignal.timeout(30_000),
   }).catch(() => null);

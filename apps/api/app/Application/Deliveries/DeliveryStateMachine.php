@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace App\Application\Deliveries;
 
 use App\Application\Audit\AuditLogger;
-use App\Application\Customers\LoyaltyLedger;
+use App\Application\Drivers\DriverAvailability;
 use App\Application\Events\DomainEvents;
-use App\Application\Growth\Referrals;
-use App\Application\Orders\OrderStateMachine;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
-use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Events\DeliveryCancelledByOperations;
+use App\Events\DeliveryDelivered;
+use App\Events\DeliveryPickedUp;
 use App\Models\Delivery;
 use App\Models\DeliveryEvent;
 use App\Models\DispatchOffer;
@@ -36,9 +36,8 @@ final class DeliveryStateMachine
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly EventBus $events,
-        private readonly OrderStateMachine $orders,
-        private readonly LoyaltyLedger $loyalty,
         private readonly DomainEvents $domainEvents,
+        private readonly DriverAvailability $availability,
     ) {}
 
     /**
@@ -181,7 +180,7 @@ final class DeliveryStateMachine
             $this->domainEvents->deliveryStageChanged($delivery, $from->value, DeliveryStage::Delivered->value, 'driver');
 
             // Back in the queue for the next order.
-            $driver->forceFill(['idle_since' => now()])->save();
+            $this->availability->freeFromNow($driver);
 
             return $delivery->fresh();
         });
@@ -223,15 +222,12 @@ final class DeliveryStateMachine
             $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Cancelled->value);
             $this->domainEvents->deliveryStageChanged($delivery, $from->value, DeliveryStage::Cancelled->value, 'admin');
 
-            $delivery->driver?->forceFill(['idle_since' => now()])->save();
+            $this->availability->freeFromNow($delivery->driver);
 
             // The order goes with it: a cancelled delivery used to leave the
             // order stuck at dispatched or picked up for ever (audit G-133).
-            $order = Order::query()->find($delivery->order_id);
-
-            if ($order !== null && $order->status->canTransitionTo(OrderStatus::Cancelled)) {
-                $this->orders->transition($order, OrderStatus::Cancelled, $actor, $reason);
-            }
+            // Ordering cancels its own order, in this transaction (G-181).
+            event(new DeliveryCancelledByOperations((int) $delivery->order_id, (int) $actor->id, $reason));
 
             // Written inside the transaction, so an un-audited intervention is
             // not representable: if this fails, the cancellation rolls back.
@@ -307,7 +303,7 @@ final class DeliveryStateMachine
                 'cancellation_reason' => $reason,
             ])->save();
 
-            $previousDriver?->forceFill(['idle_since' => now()])->save();
+            $this->availability->freeFromNow($previousDriver);
 
             // Anyone still being asked about the old delivery is released.
             DispatchOffer::where('delivery_id', $delivery->id)
@@ -348,54 +344,17 @@ final class DeliveryStateMachine
      * Keep the order in step with the delivery.
      *
      * The two are separate records - the kitchen owns one, the road owns the
-     * other - but they describe the same job, and letting them drift means the
-     * restaurant's screen still says Ready while the food is in the customer's
-     * hands. That is exactly what happened before this existed: the delivery
-     * reached Delivered and the order never moved off Ready.
-     *
-     * Only forward moves are attempted, and an illegal one is ignored rather
-     * than thrown: the delivery has already happened, and refusing to record
-     * it because the order was in an unexpected state would lose the fact that
-     * matters most.
+     * other - but they describe the same job. Ordering moves its order (and
+     * awards loyalty points on delivery) when told, inside this transaction
+     * (tracker G-181; Orders/OrderFollowsDelivery).
      */
     private function syncOrder(Delivery $delivery, DeliveryStage $stage): void
     {
-        $target = match ($stage) {
-            DeliveryStage::PickedUp => OrderStatus::PickedUp,
-            DeliveryStage::Delivered => OrderStatus::Delivered,
+        match ($stage) {
+            DeliveryStage::PickedUp => event(new DeliveryPickedUp((int) $delivery->order_id)),
+            DeliveryStage::Delivered => event(new DeliveryDelivered((int) $delivery->order_id)),
             default => null,
         };
-
-        if ($target === null) {
-            return;
-        }
-
-        $order = $delivery->order;
-
-        if (! $order->status->canTransitionTo($target)) {
-            return;
-        }
-
-        $this->orders->transition($order, $target);
-
-        /*
-         * Points are awarded here and nowhere else.
-         *
-         * Earning on delivery rather than on placement means an order that is
-         * cancelled after payment never earned anything - the alternative is
-         * clawing points back from someone who did nothing wrong. This runs
-         * inside the same transaction as the stage change, and the ledger's
-         * unique index on order_id makes a retried completion award once.
-         */
-        if ($target === OrderStatus::Delivered) {
-            $this->loyalty->earnForDelivered($order->fresh());
-            // A referred customer's first delivery rewards their referrer
-            // (audit G-127), in the same transaction.
-            $delivered = $order->fresh();
-            if ($delivered instanceof Order) {
-                app(Referrals::class)->orderDelivered($delivered);
-            }
-        }
     }
 
     private function apply(Delivery $delivery, DeliveryStage $to): void

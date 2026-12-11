@@ -173,6 +173,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin-gate/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the address may use the admin console: 204 yes, 403 no
+         * @description Asked by Caddy for each request to the admin console from an address
+         *     that is not a fixed one or the VPN. Fast: one cache read.
+         */
+        get: operations["admin-gate.check"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin-gate/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** "Request access": the same answer whatever the email */
+        post: operations["admin-gate.request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin-gate/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The emailed link, opened: a button to confirm. A page rather than doing
+         *     it at once, because mail filters open links to check them
+         */
+        get: operations["admin-gate.confirm.show"];
+        put?: never;
+        post: operations["admin-gate.confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/analytics": {
         parameters: {
             query?: never;
@@ -577,6 +635,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/orders/{order}/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The customer calls the driver of their order */
+        post: operations["customer.orders.calls.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/driver/delivery/{delivery}/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The driver calls the customer of their delivery */
+        post: operations["driver.delivery.calls.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The call ringing for me, or the one I am in. `data` is null when there
+         *     is none. An app opened from a call notification asks here
+         */
+        get: operations["calls.current"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["calls.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["calls.accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["calls.decline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hang up. `reason`: hangup (default), failed (could not connect) or network (lost) */
+        post: operations["calls.end"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call}/signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The other side's WebRTC messages after `after` (a message id), with
+         *     the call's state. Read about once a second while connecting
+         */
+        get: operations["calls.signals.index"];
+        put?: never;
+        /**
+         * Send WebRTC messages to the other side: `signals` is a list of up to
+         *     30 {kind: offer|answer|candidate, payload: string}
+         */
+        post: operations["calls.signals.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{order}/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.orders.calls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/cities": {
         parameters: {
             query?: never;
@@ -787,6 +1004,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/orders/{order}/customer-phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The phone number of the customer who placed this order */
+        post: operations["admin.orders.customer-phone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/customers/{customer}/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A customer's phone number, from their page */
+        post: operations["admin.customers.phone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/{driver}/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A driver's phone number, from the driver's page */
+        post: operations["admin.drivers.phone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/customers": {
         parameters: {
             query?: never;
@@ -815,9 +1083,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One customer, with their full phone number and email. Viewing them is
-         *     on the audit trail (NF-169): once per administrator and customer every
-         *     ten minutes, not on every reload of the page
+         * One customer, with their full email and their phone number masked.
+         *     Viewing the email is on the audit trail (NF-169): once per
+         *     administrator and customer every ten minutes, not on every reload of
+         *     the page. The full phone number is behind "Show number"
+         *     (ContactRevealController), audited on every press
          */
         get: operations["admin.customers.show"];
         put?: never;
@@ -1016,6 +1286,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/delivery-failures/{failure}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One failed delivery. The customer's phone number is masked here as in
+         *     the list (NF-169); support presses "Show number" to call them, which
+         *     asks the order's customer-phone route (ContactRevealController): its
+         *     own permission, every look audited
+         */
+        get: operations["admin.delivery-failures.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/delivery-failures/{failure}/resolve": {
         parameters: {
             query?: never;
@@ -1076,6 +1368,22 @@ export interface paths {
         put?: never;
         post: operations["devices.store"];
         delete: operations["devices.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/dietary-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customer.dietary-preferences.show"];
+        put: operations["customer.dietary-preferences.update"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1337,6 +1645,75 @@ export interface paths {
         put?: never;
         /** Approve, reject or suspend */
         post: operations["admin.drivers.kyc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/driver/agreement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["driver.agreement.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/driver/agreement/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the version shown. The version read is sent back, so a newer
+         *     one published meanwhile is not accepted unseen
+         */
+        post: operations["driver.agreement.accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/agreements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.drivers.agreements.index"];
+        put?: never;
+        post: operations["admin.drivers.agreements.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/agreements/{agreement}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a draft in force: every driver must accept it before going online */
+        post: operations["admin.drivers.agreements.publish"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1643,6 +2020,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/driver/payout-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["driver.payout-account.show"];
+        put?: never;
+        /** A new payout account: checked by TastyLife, used 24 hours later at the earliest */
+        post: operations["driver.payout-account.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/payout-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Changes waiting for a check, oldest first; or every account with ?status=all */
+        get: operations["admin.drivers.payout-accounts.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/payout-accounts/{account}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The full details, for checking them with the driver or the network. Audited */
+        get: operations["admin.drivers.payout-accounts.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/payout-accounts/{account}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.drivers.payout-accounts.verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/payout-accounts/{account}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.drivers.payout-accounts.reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/{driver}/payout-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One driver's accounts, newest first, and which one is in use */
+        get: operations["admin.drivers.payout-accounts.for-driver"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/driver/profile": {
         parameters: {
             query?: never;
@@ -1752,6 +2229,58 @@ export interface paths {
         put?: never;
         /** "Get help" on an order: a support case with a response target */
         post: operations["customer.orders.help"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/support/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The customer's own requests to support, newest first */
+        get: operations["customer.support.cases.index"];
+        put?: never;
+        /** "Contact us": a message to support, about one of their orders or not */
+        post: operations["customer.support.cases.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/support/cases/{case}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One request and its conversation with support */
+        get: operations["customer.support.cases.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/support/cases/{case}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The customer writes again on their own open request */
+        post: operations["customer.support.cases.messages.store"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2468,6 +2997,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/orders/{order}/live-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["customer.orders.live-activity.store"];
+        post?: never;
+        /** The card was ended on the phone: stop sending to it */
+        delete: operations["customer.orders.live-activity.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -2897,6 +3443,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.network.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many confirmed requests wait for a decision: the console's notice */
+        get: operations["admin.network.waiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/allowances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.network.allowances.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/allowances/{allowance}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop allowing an address. The entry is kept, marked removed */
+        delete: operations["admin.network.allowances.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/requests/{accessRequest}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.network.requests.approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/requests/{accessRequest}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.network.requests.deny"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/driver/notifications": {
         parameters: {
             query?: never;
@@ -3143,11 +3787,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The order on its way, if there is one, and any other
-         * @description Usually one. An order for later released while another is on its way
-         *     makes two (G-124): the one that most recently went to its restaurant
-         *     is `data`, and `meta.also_active` lists the others, so the app can
-         *     point to them instead of hiding them.
+         * The orders on their way, if there are any
+         * @description A customer may have a few at once (orders.max_active_per_customer),
+         *     and an order for later released while another is on its way adds one
+         *     (G-124). The one that most recently went to its restaurant is `data`;
+         *     `meta.orders` has all of them in full, newest first, and
+         *     `meta.also_active` names the others for older apps.
          */
         get: operations["customer.orders.active"];
         put?: never;
@@ -4439,6 +5084,7 @@ export interface components {
                 push_token?: string | null;
                 /** @enum {string|null} */
                 push_service?: "fcm" | "hms" | null;
+                voip_token?: string | null;
                 model?: string | null;
                 os_version?: string | null;
                 app_version?: string | null;
@@ -4623,12 +5269,15 @@ export interface operations {
                             name: string;
                             /**
                              * @description Null for an address nobody can receive mail at (a driver's or
-                             *     a customer's placeholder).
+                             *     a customer's placeholder). Masked for a customer.
                              */
                             email: string | null;
                             /** @description For a driver, the email given when applying. Never verified. */
                             contact_email: string | null;
+                            /** @description Masked for a customer: "••••••••4567". */
                             phone: string | null;
+                            /** @description Whether the phone and email above are masked (a customer's). */
+                            contact_masked: boolean;
                             /** @enum {string|null} */
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
                             suspended: boolean;
@@ -4692,12 +5341,15 @@ export interface operations {
                             name: string;
                             /**
                              * @description Null for an address nobody can receive mail at (a driver's or
-                             *     a customer's placeholder).
+                             *     a customer's placeholder). Masked for a customer.
                              */
                             email: string | null;
                             /** @description For a driver, the email given when applying. Never verified. */
                             contact_email: string | null;
+                            /** @description Masked for a customer: "••••••••4567". */
                             phone: string | null;
+                            /** @description Whether the phone and email above are masked (a customer's). */
+                            contact_masked: boolean;
                             /** @enum {string|null} */
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
                             suspended: boolean;
@@ -4780,12 +5432,15 @@ export interface operations {
                             name: string;
                             /**
                              * @description Null for an address nobody can receive mail at (a driver's or
-                             *     a customer's placeholder).
+                             *     a customer's placeholder). Masked for a customer.
                              */
                             email: string | null;
                             /** @description For a driver, the email given when applying. Never verified. */
                             contact_email: string | null;
+                            /** @description Masked for a customer: "••••••••4567". */
                             phone: string | null;
+                            /** @description Whether the phone and email above are masked (a customer's). */
+                            contact_masked: boolean;
                             /** @enum {string|null} */
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
                             suspended: boolean;
@@ -5096,6 +5751,7 @@ export interface operations {
                         data: string | {
                             id: string;
                             label: string | null;
+                            /** @description Never empty in the database; the cast reads it nullable (G-71). */
                             address: string;
                             commune: string | null;
                             neighbourhood: string | null;
@@ -5163,6 +5819,7 @@ export interface operations {
                         data: string | {
                             id: string;
                             label: string | null;
+                            /** @description Never empty in the database; the cast reads it nullable (G-71). */
                             address: string;
                             commune: string | null;
                             neighbourhood: string | null;
@@ -5270,6 +5927,7 @@ export interface operations {
                         data: string | {
                             id: string;
                             label: string | null;
+                            /** @description Never empty in the database; the cast reads it nullable (G-71). */
                             address: string;
                             commune: string | null;
                             neighbourhood: string | null;
@@ -5336,6 +5994,7 @@ export interface operations {
                         data: string | {
                             id: string;
                             label: string | null;
+                            /** @description Never empty in the database; the cast reads it nullable (G-71). */
                             address: string;
                             commune: string | null;
                             neighbourhood: string | null;
@@ -5379,6 +6038,187 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    "admin-gate.check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never> | string;
+                };
+            };
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin-gate.request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never> | string;
+                };
+            };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            /** @constant */
+                            state: "sent";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            /** @constant */
+                            state: "limited";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+        };
+    };
+    "admin-gate.confirm.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never> | {
+                        data: string | {
+                            /** @constant */
+                            state: "confirm";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    } | string;
+                };
+            };
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            /** @constant */
+                            state: "invalid";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+        };
+    };
+    "admin-gate.confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never> | string | {
+                        data: string | {
+                            /** @constant */
+                            state: "confirmed";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            /** @constant */
+                            state: "limited";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
             };
         };
     };
@@ -5592,6 +6432,7 @@ export interface operations {
                         push_token?: string | null;
                         /** @enum {string|null} */
                         push_service?: "fcm" | "hms" | null;
+                        voip_token?: string | null;
                         model?: string | null;
                         os_version?: string | null;
                         app_version?: string | null;
@@ -5651,6 +6492,7 @@ export interface operations {
                         push_token?: string | null;
                         /** @enum {string|null} */
                         push_service?: "fcm" | "hms" | null;
+                        voip_token?: string | null;
                         model?: string | null;
                         os_version?: string | null;
                         app_version?: string | null;
@@ -5808,6 +6650,7 @@ export interface operations {
                         push_token?: string | null;
                         /** @enum {string|null} */
                         push_service?: "fcm" | "hms" | null;
+                        voip_token?: string | null;
                         model?: string | null;
                         os_version?: string | null;
                         app_version?: string | null;
@@ -5842,6 +6685,7 @@ export interface operations {
                             address: {
                                 id: string;
                                 label: string | null;
+                                /** @description Never empty in the database; the cast reads it nullable (G-71). */
                                 address: string;
                                 commune: string | null;
                                 neighbourhood: string | null;
@@ -5915,6 +6759,7 @@ export interface operations {
                             addresses: {
                                 id: string;
                                 label: string | null;
+                                /** @description Never empty in the database; the cast reads it nullable (G-71). */
                                 address: string;
                                 commune: string | null;
                                 neighbourhood: string | null;
@@ -6003,6 +6848,7 @@ export interface operations {
                             addresses: {
                                 id: string;
                                 label: string | null;
+                                /** @description Never empty in the database; the cast reads it nullable (G-71). */
                                 address: string;
                                 commune: string | null;
                                 neighbourhood: string | null;
@@ -6300,6 +7146,11 @@ export interface operations {
                                 currency: unknown;
                                 items: string;
                             }[];
+                            /** @description What they told us they eat, or do not (TL-005). */
+                            dietary_preferences: {
+                                dietary: unknown[];
+                                allergens: unknown[];
+                            };
                             loyalty: {
                                 reason: unknown;
                                 points: number;
@@ -6613,6 +7464,8 @@ export interface operations {
                                 address: string;
                                 status: string;
                                 timezone: string;
+                                /** @description The number customers see on the restaurant page (QA TL-029). */
+                                public_phone: unknown;
                                 preparation_minutes: number;
                                 /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
                                 busy: {
@@ -6693,6 +7546,8 @@ export interface operations {
                             address: string;
                             status: string;
                             timezone: string;
+                            /** @description The number customers see on the restaurant page (QA TL-029). */
+                            public_phone: unknown;
                             preparation_minutes: number;
                             /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
                             busy: {
@@ -6774,6 +7629,8 @@ export interface operations {
                             address: string;
                             status: string;
                             timezone: string;
+                            /** @description The number customers see on the restaurant page (QA TL-029). */
+                            public_phone: unknown;
                             preparation_minutes: number;
                             /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
                             busy: {
@@ -6842,6 +7699,8 @@ export interface operations {
                             address: string;
                             status: string;
                             timezone: string;
+                            /** @description The number customers see on the restaurant page (QA TL-029). */
+                            public_phone: unknown;
                             preparation_minutes: number;
                             /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
                             busy: {
@@ -7167,6 +8026,989 @@ export interface operations {
                         message: string;
                     };
                 };
+            };
+        };
+    };
+    "customer.orders.calls.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            status: string;
+                            /**
+                             * @description Whether I started it or am being called.
+                             * @enum {string}
+                             */
+                            direction: "outgoing" | "incoming";
+                            /** @constant */
+                            me: "customer";
+                            other: {
+                                /** @enum {string} */
+                                role: "driver" | "customer";
+                                first_name: string;
+                            };
+                            delivery_id: string | null;
+                            order_id: string | null;
+                            order_reference: string;
+                            ringing_until: string;
+                            answered_at: string | null;
+                            ended_at: string | null;
+                            end_reason: unknown;
+                            duration_seconds: unknown;
+                            connection: {
+                                ice_servers: ({
+                                    urls: unknown[];
+                                } | {
+                                    urls: [
+                                        string,
+                                        string
+                                    ];
+                                    username: string;
+                                    credential: string;
+                                })[];
+                                expires_at: string;
+                                relay: boolean;
+                            } | {
+                                ice_servers: {
+                                    urls: unknown[];
+                                }[];
+                                expires_at: null;
+                                relay: boolean;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "driver.delivery.calls.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            status: string;
+                            /**
+                             * @description Whether I started it or am being called.
+                             * @enum {string}
+                             */
+                            direction: "outgoing" | "incoming";
+                            /** @constant */
+                            me: "driver";
+                            other: {
+                                /** @enum {string} */
+                                role: "driver" | "customer";
+                                first_name: string;
+                            };
+                            delivery_id: string | null;
+                            order_id: string | null;
+                            order_reference: string;
+                            ringing_until: string;
+                            answered_at: string | null;
+                            ended_at: string | null;
+                            end_reason: unknown;
+                            duration_seconds: unknown;
+                            connection: {
+                                ice_servers: ({
+                                    urls: unknown[];
+                                } | {
+                                    urls: [
+                                        string,
+                                        string
+                                    ];
+                                    username: string;
+                                    credential: string;
+                                })[];
+                                expires_at: string;
+                                relay: boolean;
+                            } | {
+                                ice_servers: {
+                                    urls: unknown[];
+                                }[];
+                                expires_at: null;
+                                relay: boolean;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "calls.current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | null | {
+                            id: string;
+                            status: string;
+                            /**
+                             * @description Whether I started it or am being called.
+                             * @enum {string}
+                             */
+                            direction: "outgoing" | "incoming";
+                            me: string | null;
+                            other: {
+                                /** @enum {string} */
+                                role: "driver" | "customer";
+                                first_name: string;
+                            };
+                            delivery_id: string | null;
+                            order_id: string | null;
+                            order_reference: string;
+                            ringing_until: string;
+                            answered_at: string | null;
+                            ended_at: string | null;
+                            end_reason: unknown;
+                            duration_seconds: unknown;
+                            connection: {
+                                ice_servers: ({
+                                    urls: unknown[];
+                                } | {
+                                    urls: [
+                                        string,
+                                        string
+                                    ];
+                                    username: string;
+                                    credential: string;
+                                })[];
+                                expires_at: string;
+                                relay: boolean;
+                            } | {
+                                ice_servers: {
+                                    urls: unknown[];
+                                }[];
+                                expires_at: null;
+                                relay: boolean;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "calls.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            status: string;
+                            /**
+                             * @description Whether I started it or am being called.
+                             * @enum {string}
+                             */
+                            direction: "outgoing" | "incoming";
+                            me: string | null;
+                            other: {
+                                /** @enum {string} */
+                                role: "driver" | "customer";
+                                first_name: string;
+                            };
+                            delivery_id: string | null;
+                            order_id: string | null;
+                            order_reference: string;
+                            ringing_until: string;
+                            answered_at: string | null;
+                            ended_at: string | null;
+                            end_reason: unknown;
+                            duration_seconds: unknown;
+                            connection: {
+                                ice_servers: ({
+                                    urls: unknown[];
+                                } | {
+                                    urls: [
+                                        string,
+                                        string
+                                    ];
+                                    username: string;
+                                    credential: string;
+                                })[];
+                                expires_at: string;
+                                relay: boolean;
+                            } | {
+                                ice_servers: {
+                                    urls: unknown[];
+                                }[];
+                                expires_at: null;
+                                relay: boolean;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "calls.accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            status: string;
+                            /**
+                             * @description Whether I started it or am being called.
+                             * @enum {string}
+                             */
+                            direction: "outgoing" | "incoming";
+                            me: string | null;
+                            other: {
+                                /** @enum {string} */
+                                role: "driver" | "customer";
+                                first_name: string;
+                            };
+                            delivery_id: string | null;
+                            order_id: string | null;
+                            order_reference: string;
+                            ringing_until: string;
+                            answered_at: string | null;
+                            ended_at: string | null;
+                            end_reason: unknown;
+                            duration_seconds: unknown;
+                            connection: {
+                                ice_servers: ({
+                                    urls: unknown[];
+                                } | {
+                                    urls: [
+                                        string,
+                                        string
+                                    ];
+                                    username: string;
+                                    credential: string;
+                                })[];
+                                expires_at: string;
+                                relay: boolean;
+                            } | {
+                                ice_servers: {
+                                    urls: unknown[];
+                                }[];
+                                expires_at: null;
+                                relay: boolean;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "calls.decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            status: string;
+                            /**
+                             * @description Whether I started it or am being called.
+                             * @enum {string}
+                             */
+                            direction: "outgoing" | "incoming";
+                            me: string | null;
+                            other: {
+                                /** @enum {string} */
+                                role: "driver" | "customer";
+                                first_name: string;
+                            };
+                            delivery_id: string | null;
+                            order_id: string | null;
+                            order_reference: string;
+                            ringing_until: string;
+                            answered_at: string | null;
+                            ended_at: string | null;
+                            end_reason: unknown;
+                            duration_seconds: unknown;
+                            connection: {
+                                ice_servers: ({
+                                    urls: unknown[];
+                                } | {
+                                    urls: [
+                                        string,
+                                        string
+                                    ];
+                                    username: string;
+                                    credential: string;
+                                })[];
+                                expires_at: string;
+                                relay: boolean;
+                            } | {
+                                ice_servers: {
+                                    urls: unknown[];
+                                }[];
+                                expires_at: null;
+                                relay: boolean;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "calls.end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string|null} */
+                    reason?: "hangup" | "failed" | "network" | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            status: string;
+                            /**
+                             * @description Whether I started it or am being called.
+                             * @enum {string}
+                             */
+                            direction: "outgoing" | "incoming";
+                            me: string | null;
+                            other: {
+                                /** @enum {string} */
+                                role: "driver" | "customer";
+                                first_name: string;
+                            };
+                            delivery_id: string | null;
+                            order_id: string | null;
+                            order_reference: string;
+                            ringing_until: string;
+                            answered_at: string | null;
+                            ended_at: string | null;
+                            end_reason: unknown;
+                            duration_seconds: unknown;
+                            connection: {
+                                ice_servers: ({
+                                    urls: unknown[];
+                                } | {
+                                    urls: [
+                                        string,
+                                        string
+                                    ];
+                                    username: string;
+                                    credential: string;
+                                })[];
+                                expires_at: string;
+                                relay: boolean;
+                            } | {
+                                ice_servers: {
+                                    urls: unknown[];
+                                }[];
+                                expires_at: null;
+                                relay: boolean;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "calls.signals.index": {
+        parameters: {
+            query?: {
+                after?: number | null;
+            };
+            header?: never;
+            path: {
+                call: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            call: {
+                                id: string;
+                                status: string;
+                                /**
+                                 * @description Whether I started it or am being called.
+                                 * @enum {string}
+                                 */
+                                direction: "outgoing" | "incoming";
+                                me: string | null;
+                                other: {
+                                    /** @enum {string} */
+                                    role: "driver" | "customer";
+                                    first_name: string;
+                                };
+                                delivery_id: string | null;
+                                order_id: string | null;
+                                order_reference: string;
+                                ringing_until: string;
+                                answered_at: string | null;
+                                ended_at: string | null;
+                                end_reason: unknown;
+                                duration_seconds: unknown;
+                                connection: {
+                                    ice_servers: ({
+                                        urls: unknown[];
+                                    } | {
+                                        urls: [
+                                            string,
+                                            string
+                                        ];
+                                        username: string;
+                                        credential: string;
+                                    })[];
+                                    expires_at: string;
+                                    relay: boolean;
+                                } | {
+                                    ice_servers: {
+                                        urls: unknown[];
+                                    }[];
+                                    expires_at: null;
+                                    relay: boolean;
+                                };
+                            };
+                            signals: {
+                                id: number;
+                                kind: string;
+                                payload: string;
+                            }[];
+                            last_id: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "calls.signals.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    signals: {
+                        /** @enum {string} */
+                        kind: "offer" | "answer" | "candidate";
+                        payload: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            accepted: number;
+                            last_id: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.orders.calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            /** @description 'customer' or 'driver' */
+                            caller: string;
+                            caller_name: string;
+                            callee_name: string;
+                            status: string;
+                            end_reason: unknown;
+                            ended_by: unknown;
+                            started_at: string | null;
+                            answered_at: string | null;
+                            ended_at: string | null;
+                            duration_seconds: unknown;
+                        }[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -8121,6 +9963,156 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.orders.customer-phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            phone: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.customers.phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            phone: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.drivers.phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                driver: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            phone: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "admin.customers.index": {
         parameters: {
             query?: {
@@ -9009,6 +11001,86 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.delivery-failures.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                failure: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            reason: string;
+                            /** @enum {string} */
+                            customer_message: "Votre livreur a attendu à votre adresse mais n'a pas pu vous joindre." | "Votre livreur n'a pas trouvé votre adresse." | "La commande a été refusée à la porte." | "Votre livreur n'a pas pu atteindre votre adresse en sécurité." | "Votre livreur n'a pas pu vous remettre votre commande.";
+                            note: string | null;
+                            has_photo: boolean;
+                            lat: number | null;
+                            lng: number | null;
+                            food_instruction: string;
+                            reported_at: string;
+                            status: string;
+                            resolution_note: string | null;
+                            refund_due: boolean;
+                            resolved_at: string | null;
+                            resolved_by: unknown;
+                            driver: unknown;
+                            order: {
+                                id: string;
+                                reference: string;
+                                /** @enum {string} */
+                                status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
+                                restaurant: string | null;
+                                customer_name: unknown;
+                                /** @description "••••••••4567"; in full only through "Show number". */
+                                customer_phone: string | null;
+                                total_centimes: number;
+                                /** @enum {string} */
+                                payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
+                            } | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "admin.delivery-failures.resolve": {
         parameters: {
             query?: never;
@@ -9064,7 +11136,8 @@ export interface operations {
                                 status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
                                 restaurant: string | null;
                                 customer_name: unknown;
-                                customer_phone: unknown;
+                                /** @description "••••••••4567"; in full only through "Show number". */
+                                customer_phone: string | null;
                                 total_centimes: number;
                                 /** @enum {string} */
                                 payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
@@ -9283,6 +11356,124 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "customer.dietary-preferences.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            dietary: unknown[];
+                            allergens: unknown[];
+                            /** @description The choices, in the reader's language. */
+                            options: {
+                                dietary: unknown[];
+                                allergens: unknown[];
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "customer.dietary-preferences.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    dietary: ("vegetarian" | "vegan" | "halal" | "gluten_free" | "no_pork" | "no_alcohol" | "not_spicy")[];
+                    allergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soy" | "milk" | "tree_nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            dietary: unknown[];
+                            allergens: unknown[];
+                            /** @description The choices, in the reader's language. */
+                            options: {
+                                dietary: unknown[];
+                                allergens: unknown[];
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "customer.serviceability": {
@@ -9989,6 +12180,10 @@ export interface operations {
                         data: string | {
                             id: string;
                             name: string;
+                            /**
+                             * @description Masked ("••••••••4567"); in full only through "Show number"
+                             *     (ContactRevealController), which is audited.
+                             */
                             phone: string | null;
                             /**
                              * @description The email given when applying. Never verified: contact details,
@@ -10050,6 +12245,18 @@ export interface operations {
                                 signed_up_on: boolean;
                                 last_seen_at: string | null;
                             }[];
+                            agreement: {
+                                version_in_force: string | null;
+                                accepted_version: string | null;
+                                accepted_at: string | null;
+                                accepted_ip: string | null;
+                                accepted_device: string | null;
+                                must_accept: boolean;
+                            };
+                            payout_account: {
+                                in_use: string | null;
+                                waiting: string | null;
+                            };
                             documents: {
                                 id: string;
                                 type: string;
@@ -10057,12 +12264,21 @@ export interface operations {
                                 reviewed_at: string | null;
                                 /** @description When it runs out (audit G-121). */
                                 expires_on: string | null;
+                                /**
+                                 * @description The file is deleted a set time after the decision (G-71);
+                                 *     the record of it stays.
+                                 */
+                                file_removed_at: string | null;
                                 /** @description A reference for the reviewer to open, not the file itself. */
                                 reference: string;
                             }[];
                         } | {
                             id: string;
                             name: string;
+                            /**
+                             * @description Masked ("••••••••4567"); in full only through "Show number"
+                             *     (ContactRevealController), which is audited.
+                             */
                             phone: string | null;
                             /**
                              * @description The email given when applying. Never verified: contact details,
@@ -10288,6 +12504,10 @@ export interface operations {
                         data: string | {
                             id: string;
                             name: string;
+                            /**
+                             * @description Masked ("••••••••4567"); in full only through "Show number"
+                             *     (ContactRevealController), which is audited.
+                             */
                             phone: string | null;
                             /**
                              * @description The email given when applying. Never verified: contact details,
@@ -10349,6 +12569,18 @@ export interface operations {
                                 signed_up_on: boolean;
                                 last_seen_at: string | null;
                             }[];
+                            agreement: {
+                                version_in_force: string | null;
+                                accepted_version: string | null;
+                                accepted_at: string | null;
+                                accepted_ip: string | null;
+                                accepted_device: string | null;
+                                must_accept: boolean;
+                            };
+                            payout_account: {
+                                in_use: string | null;
+                                waiting: string | null;
+                            };
                             documents: {
                                 id: string;
                                 type: string;
@@ -10356,12 +12588,21 @@ export interface operations {
                                 reviewed_at: string | null;
                                 /** @description When it runs out (audit G-121). */
                                 expires_on: string | null;
+                                /**
+                                 * @description The file is deleted a set time after the decision (G-71);
+                                 *     the record of it stays.
+                                 */
+                                file_removed_at: string | null;
                                 /** @description A reference for the reviewer to open, not the file itself. */
                                 reference: string;
                             }[];
                         } | {
                             id: string;
                             name: string;
+                            /**
+                             * @description Masked ("••••••••4567"); in full only through "Show number"
+                             *     (ContactRevealController), which is audited.
+                             */
                             phone: string | null;
                             /**
                              * @description The email given when applying. Never verified: contact details,
@@ -10439,6 +12680,307 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "driver.agreement.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            /** @description Null while no terms have ever been published: nothing to accept. */
+                            agreement: {
+                                version: string;
+                                title: string;
+                                body: string;
+                                language: string;
+                                published_at: string | null;
+                            } | null;
+                            accepted: boolean;
+                            accepted_at: string | null;
+                            must_accept: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "driver.agreement.accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            version: string;
+                            accepted: boolean;
+                            accepted_at: string;
+                            must_accept: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.drivers.agreements.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[][];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.drivers.agreements.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: string;
+                    title: string;
+                    body: string;
+                    /** @enum {string|null} */
+                    language?: "fr" | "en" | "ln" | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            version: string;
+                            title: string;
+                            body: string;
+                            language: string;
+                            /** @enum {string} */
+                            status: "in_force" | "superseded" | "draft";
+                            published_at: string | null;
+                            created_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.drivers.agreements.publish": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                agreement: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            version: string;
+                            title: string;
+                            body: string;
+                            language: string;
+                            /** @enum {string} */
+                            status: "in_force" | "superseded" | "draft";
+                            published_at: string | null;
+                            created_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     "driver.delivery.current": {
@@ -11628,6 +14170,8 @@ export interface operations {
                             expires_on: string | null;
                             uploaded_at: string | null;
                             reviewed_at: string | null;
+                            /** @description Deleted a set time after the decision (G-71). */
+                            file_removed_at: string | null;
                         }[];
                         meta: unknown[];
                     } | {
@@ -11694,6 +14238,8 @@ export interface operations {
                             expires_on: string | null;
                             uploaded_at: string | null;
                             reviewed_at: string | null;
+                            /** @description Deleted a set time after the decision (G-71). */
+                            file_removed_at: string | null;
                         };
                         meta: unknown[];
                     } | {
@@ -12434,6 +14980,457 @@ export interface operations {
             };
         };
     };
+    "driver.payout-account.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            in_use: {
+                                id: string;
+                                method: string;
+                                network: string | null;
+                                label: string;
+                                state: string;
+                                submitted_at: string;
+                                verified_at: string | null;
+                                usable_from: string;
+                            } | null;
+                            waiting: {
+                                id: string;
+                                method: string;
+                                network: string | null;
+                                label: string;
+                                state: string;
+                                submitted_at: string;
+                                verified_at: string | null;
+                                usable_from: string;
+                            } | null;
+                            /** @description The last change refused, with why, until a newer one is given. */
+                            rejected: unknown[] | null;
+                            networks: {
+                                code: string;
+                                name: string;
+                            }[];
+                            /** @constant */
+                            hold_hours: 24;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "driver.payout-account.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    method: "mobile_money" | "bank";
+                    /** @enum {string|null} */
+                    network?: "mpesa" | "orange_money" | "airtel_money" | "afrimoney" | null;
+                    phone?: string | null;
+                    bank_name?: string | null;
+                    account_number?: string | null;
+                    holder_name: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            in_use: {
+                                id: string;
+                                method: string;
+                                network: string | null;
+                                label: string;
+                                state: string;
+                                submitted_at: string;
+                                verified_at: string | null;
+                                usable_from: string;
+                            } | null;
+                            waiting: {
+                                id: string;
+                                method: string;
+                                network: string | null;
+                                label: string;
+                                state: string;
+                                submitted_at: string;
+                                verified_at: string | null;
+                                usable_from: string;
+                            } | null;
+                            /** @description The last change refused, with why, until a newer one is given. */
+                            rejected: unknown[] | null;
+                            networks: {
+                                code: string;
+                                name: string;
+                            }[];
+                            /** @constant */
+                            hold_hours: 24;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.drivers.payout-accounts.index": {
+        parameters: {
+            query?: {
+                status?: "pending" | "verified" | "rejected" | "withdrawn" | "all" | null;
+                per_page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.drivers.payout-accounts.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.drivers.payout-accounts.verify": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.drivers.payout-accounts.reject": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.drivers.payout-accounts.for-driver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                driver: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            [key: string]: unknown;
+                        }[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "driver.profile": {
         parameters: {
             query?: never;
@@ -12484,6 +15481,16 @@ export interface operations {
                              *     out and keep the driver offline (audit G-121).
                              */
                             document_expiry: string;
+                            /**
+                             * @description Terms to accept before going online, and where pay goes, masked
+                             *     (tracker G-121). The app opens the terms screen when
+                             *     must_accept is true.
+                             */
+                            agreement: {
+                                version_in_force: string | null;
+                                must_accept: string;
+                            };
+                            payout_account: string | null;
                         };
                         meta: unknown[];
                     } | {
@@ -12566,6 +15573,16 @@ export interface operations {
                              *     out and keep the driver offline (audit G-121).
                              */
                             document_expiry: string;
+                            /**
+                             * @description Terms to accept before going online, and where pay goes, masked
+                             *     (tracker G-121). The app opens the terms screen when
+                             *     must_accept is true.
+                             */
+                            agreement: {
+                                version_in_force: string | null;
+                                must_accept: string;
+                            };
+                            payout_account: string | null;
                         };
                         meta: unknown[];
                     } | {
@@ -12750,6 +15767,7 @@ export interface operations {
                         push_token?: string | null;
                         /** @enum {string|null} */
                         push_service?: "fcm" | "hms" | null;
+                        voip_token?: string | null;
                         model?: string | null;
                         os_version?: string | null;
                         app_version?: string | null;
@@ -12800,6 +15818,16 @@ export interface operations {
                                  *     out and keep the driver offline (audit G-121).
                                  */
                                 document_expiry: string;
+                                /**
+                                 * @description Terms to accept before going online, and where pay goes, masked
+                                 *     (tracker G-121). The app opens the terms screen when
+                                 *     must_accept is true.
+                                 */
+                                agreement: {
+                                    version_in_force: string | null;
+                                    must_accept: string;
+                                };
+                                payout_account: string | null;
                             };
                             token: string;
                         };
@@ -12996,6 +16024,247 @@ export interface operations {
                             status: unknown;
                             respond_by: string | null;
                         };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customer.support.cases.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "customer.support.cases.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    topic: "order_late" | "order_wrong" | "payment" | "account" | "other";
+                    message: string;
+                    /** Format: uuid */
+                    order_id?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customer.support.cases.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "customer.support.cases.messages.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                case: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    message: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
                         meta: unknown[];
                     } | {
                         data: {
@@ -13948,6 +17217,11 @@ export interface operations {
                             status: unknown;
                             paid_at: string | null;
                             payment_reference: unknown;
+                            /**
+                             * @description Where a driver's pay goes, masked ("M-Pesa ••• 4521"); null for
+                             *     a restaurant, or a driver with no verified account (G-121).
+                             */
+                            payout_destination: unknown;
                             created_at: string | null;
                             lines: {
                                 kind: unknown;
@@ -14726,6 +18000,11 @@ export interface operations {
                             status: unknown;
                             paid_at: string | null;
                             payment_reference: unknown;
+                            /**
+                             * @description Where a driver's pay goes, masked ("M-Pesa ••• 4521"); null for
+                             *     a restaurant, or a driver with no verified account (G-121).
+                             */
+                            payout_destination: unknown;
                             created_at: string | null;
                             lines: {
                                 kind: unknown;
@@ -14872,6 +18151,11 @@ export interface operations {
                             status: unknown;
                             paid_at: string | null;
                             payment_reference: unknown;
+                            /**
+                             * @description Where a driver's pay goes, masked ("M-Pesa ••• 4521"); null for
+                             *     a restaurant, or a driver with no verified account (G-121).
+                             */
+                            payout_destination: unknown;
                             created_at: string | null;
                             lines: {
                                 kind: unknown;
@@ -16004,6 +19288,113 @@ export interface operations {
             };
         };
     };
+    "customer.orders.live-activity.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description APNs tokens are hexadecimal. */
+                    token: string;
+                    install_id?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customer.orders.live-activity.destroy": {
+        parameters: {
+            query?: {
+                token?: string | null;
+                install_id?: string | null;
+            };
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "auth.login": {
         parameters: {
             query?: never;
@@ -16024,6 +19415,7 @@ export interface operations {
                         push_token?: string | null;
                         /** @enum {string|null} */
                         push_service?: "fcm" | "hms" | null;
+                        voip_token?: string | null;
                         model?: string | null;
                         os_version?: string | null;
                         app_version?: string | null;
@@ -16113,6 +19505,7 @@ export interface operations {
                         push_token?: string | null;
                         /** @enum {string|null} */
                         push_service?: "fcm" | "hms" | null;
+                        voip_token?: string | null;
                         model?: string | null;
                         os_version?: string | null;
                         app_version?: string | null;
@@ -18268,6 +21661,436 @@ export interface operations {
             404: components["responses"]["ModelNotFoundException"];
         };
     };
+    "admin.network.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            /** @description The address this request came from, as the API sees it. */
+                            your_address: string | null;
+                            /** @description Off only where no fixed addresses are set (a laptop). */
+                            enforced: boolean;
+                            vpn_range: string | null;
+                            /** @description The server's fixed addresses (ADMIN_ALLOWED_IPS): changed in its settings only. */
+                            fixed_ranges: string[];
+                            allowances: {
+                                id: string;
+                                cidr: string;
+                                label: string;
+                                /** @description manual | vpn | request */
+                                source: string;
+                                added_by: string | null;
+                                created_at: string | null;
+                                expires_at: string | null;
+                                revoked_at: string | null;
+                                revoked_by: string | null;
+                                revoke_reason: string | null;
+                                in_force: boolean;
+                                /** @description It holds the VPN's range: the last such entry cannot be removed. */
+                                covers_vpn: boolean;
+                            }[];
+                            /** @description The last ones removed or ended, newest first. */
+                            ended: {
+                                id: string;
+                                cidr: string;
+                                label: string;
+                                /** @description manual | vpn | request */
+                                source: string;
+                                added_by: string | null;
+                                created_at: string | null;
+                                expires_at: string | null;
+                                revoked_at: string | null;
+                                revoked_by: string | null;
+                                revoke_reason: string | null;
+                                in_force: boolean;
+                                /** @description It holds the VPN's range: the last such entry cannot be removed. */
+                                covers_vpn: boolean;
+                            }[];
+                            waiting: {
+                                id: string;
+                                status: string;
+                                address: string;
+                                user_agent: string | null;
+                                requester: {
+                                    id: string | null;
+                                    name: string;
+                                    email: string;
+                                };
+                                /** @description Nobody decides on their own request. */
+                                is_yours: boolean;
+                                requested_at: string | null;
+                                confirmed_at: string | null;
+                                decided_at: string | null;
+                                decided_by: string | null;
+                                decision_reason: string | null;
+                            }[];
+                            /** @description Decided or expired in the last week, newest first. */
+                            recent: {
+                                id: string;
+                                status: string;
+                                address: string;
+                                user_agent: string | null;
+                                requester: {
+                                    id: string | null;
+                                    name: string;
+                                    email: string;
+                                };
+                                /** @description Nobody decides on their own request. */
+                                is_yours: boolean;
+                                requested_at: string | null;
+                                confirmed_at: string | null;
+                                decided_at: string | null;
+                                decided_by: string | null;
+                                decision_reason: string | null;
+                            }[];
+                            durations: unknown[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+        };
+    };
+    "admin.network.waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            count: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+        };
+    };
+    "admin.network.allowances.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cidr: string;
+                    label: string;
+                    /** Format: date-time */
+                    expires_at?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            cidr: string;
+                            label: string;
+                            /** @description manual | vpn | request */
+                            source: string;
+                            added_by: string | null;
+                            created_at: string | null;
+                            expires_at: string | null;
+                            revoked_at: string | null;
+                            revoked_by: string | null;
+                            revoke_reason: string | null;
+                            in_force: boolean;
+                            /** @description It holds the VPN's range: the last such entry cannot be removed. */
+                            covers_vpn: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.network.allowances.destroy": {
+        parameters: {
+            query?: {
+                reason?: string | null;
+            };
+            header?: never;
+            path: {
+                allowance: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            cidr: string;
+                            label: string;
+                            /** @description manual | vpn | request */
+                            source: string;
+                            added_by: string | null;
+                            created_at: string | null;
+                            expires_at: string | null;
+                            revoked_at: string | null;
+                            revoked_by: string | null;
+                            revoke_reason: string | null;
+                            in_force: boolean;
+                            /** @description It holds the VPN's range: the last such entry cannot be removed. */
+                            covers_vpn: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.network.requests.approve": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                accessRequest: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    duration: "24h" | "7d" | "permanent";
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            status: string;
+                            address: string;
+                            user_agent: string | null;
+                            requester: {
+                                id: string | null;
+                                name: string;
+                                email: string;
+                            };
+                            /** @description Nobody decides on their own request. */
+                            is_yours: boolean;
+                            requested_at: string | null;
+                            confirmed_at: string | null;
+                            decided_at: string | null;
+                            decided_by: string | null;
+                            decision_reason: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.network.requests.deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accessRequest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            status: string;
+                            address: string;
+                            user_agent: string | null;
+                            requester: {
+                                id: string | null;
+                                name: string;
+                                email: string;
+                            };
+                            /** @description Nobody decides on their own request. */
+                            is_yours: boolean;
+                            requested_at: string | null;
+                            confirmed_at: string | null;
+                            decided_at: string | null;
+                            decided_by: string | null;
+                            decision_reason: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "driver.notifications.index": {
         parameters: {
             query?: {
@@ -18940,6 +22763,11 @@ export interface operations {
                     lat: number;
                     lng: number;
                     contact_phone?: string | null;
+                    /**
+                     * @description Shown to customers on the restaurant page (QA TL-029); left
+                     *     empty, no number is shown.
+                     */
+                    public_phone?: string | null;
                     preparation_minutes?: number | null;
                 };
             };
@@ -18957,6 +22785,8 @@ export interface operations {
                             address: string;
                             status: string;
                             timezone: string;
+                            /** @description The number customers see on the restaurant page (QA TL-029). */
+                            public_phone: unknown;
                             preparation_minutes: number;
                             /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
                             busy: {
@@ -19298,7 +23128,7 @@ export interface operations {
                                 item: "Frais de livraison";
                                 /** @constant */
                                 detail: "Le total a changé depuis que vous l’avez vu.";
-                            })[];
+                            } | null)[];
                             /** @description Anything that changed needs the customer to look before they pay. */
                             orderable: boolean;
                             /** @description Null when the cart cannot be ordered as it stands. */
@@ -19360,6 +23190,11 @@ export interface operations {
                             /** @enum {string} */
                             fulfilment: "pickup" | "delivery";
                             timezone: string;
+                            /**
+                             * @description The restaurant clock's offset now, so a phone on another clock
+                             *     can say "Kinshasa time" beside the slots (QA TL-052).
+                             */
+                            utc_offset_minutes: number;
                             slot_minutes: number;
                             max_days_ahead: number;
                             /** @description Preparation (busy mode included) plus travel: the least notice. */
@@ -20553,7 +24388,11 @@ export interface operations {
                             scheduled_for: string | null;
                             customer: {
                                 name: string;
-                                phone: string;
+                                /**
+                                 * @description Masked ("••••••••4567"); in full only through "Show number"
+                                 *     (ContactRevealController), which is audited.
+                                 */
+                                phone: string | null;
                             } | null;
                             delivery_area: string;
                             /** @enum {string} */
@@ -20621,7 +24460,8 @@ export interface operations {
                                     status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
                                     restaurant: string | null;
                                     customer_name: unknown;
-                                    customer_phone: unknown;
+                                    /** @description "••••••••4567"; in full only through "Show number". */
+                                    customer_phone: string | null;
                                     total_centimes: number;
                                     /** @enum {string} */
                                     payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
@@ -23682,7 +27522,9 @@ export interface operations {
                                 address: string;
                                 status: string;
                                 timezone: string;
-                                preparation_minutes: string;
+                                /** @description The number customers see on the restaurant page (QA TL-029). */
+                                public_phone: unknown;
+                                preparation_minutes: number;
                                 /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
                                 busy: {
                                     extra_minutes: number;
@@ -23743,6 +27585,8 @@ export interface operations {
                             address: string;
                             status: string;
                             timezone: string;
+                            /** @description The number customers see on the restaurant page (QA TL-029). */
+                            public_phone: unknown;
                             preparation_minutes: number;
                             /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
                             busy: {
@@ -24405,8 +28249,11 @@ export interface operations {
                             } | null;
                             status: string;
                             customer: {
+                                /** @description The customer's page, where the full number is shown (audited). */
+                                id: string;
                                 name: unknown;
-                                phone: unknown;
+                                /** @description Masked as in every list (NF-169): "••••••••4567". */
+                                phone: string | null;
                                 joined_at: string | null;
                             } | null;
                             driver: {
@@ -24999,12 +28846,13 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    action: "assign" | "acknowledge" | "resolve" | "note";
+                    action: "assign" | "acknowledge" | "resolve" | "note" | "reply";
                     team?: string | null;
                     /** Format: uuid */
                     assignee_id?: string | null;
                     /** @enum {string|null} */
                     resolution_code?: "answered" | "fixed" | "duplicate" | "no_response" | "other" | null;
+                    /** @description A note stays with staff; a reply goes to the customer who asked (TL-011). */
                     note?: string | null;
                 };
             };

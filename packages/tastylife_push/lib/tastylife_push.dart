@@ -14,5 +14,7 @@ export 'src/crash_reporter.dart';
 export 'src/device_identity.dart';
 export 'src/device_registrar.dart';
 export 'src/firebase_push_provider.dart';
+// For a background message handler (FirebasePushProvider.onBackgroundMessage).
+export 'package:firebase_messaging/firebase_messaging.dart' show RemoteMessage;
 export 'src/huawei_push_provider.dart';
 export 'src/push_provider.dart';

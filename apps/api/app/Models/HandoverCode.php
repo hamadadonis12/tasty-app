@@ -34,6 +34,7 @@ class HandoverCode extends Model
         ];
     }
 
+    /** @return BelongsTo<Delivery, $this> */
     public function delivery(): BelongsTo
     {
         return $this->belongsTo(Delivery::class);

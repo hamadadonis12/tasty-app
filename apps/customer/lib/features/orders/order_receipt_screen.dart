@@ -7,6 +7,8 @@ import '../../features/checkout/idempotency_key.dart';
 import '../../services/receipt_pdf.dart';
 import '../session/customer_services.dart';
 import 'order_rating_card.dart';
+import 'order_words.dart';
+import 'pay_now.dart';
 import 'tip_payment.dart';
 import '../../l10n/tr.dart';
 import '../../state/app_state.dart';
@@ -86,16 +88,29 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                     // neither a date nor a status.
                     const SizedBox(height: TastySpacing.stackSm),
                     Text(
-                      '${_dateLabel(context, order)} · ${_statusLabel(order.status)}',
+                      '${_dateLabel(context, order)} · ${order.canPayNow ? tr('Waiting for payment') : _statusLabel(order.status)}',
                       key: const Key('receipt-date-status'),
                       style: text.bodyMedium,
                     ),
+                    // Not paid yet: pay from here (customer app audit P0
+                    // item 6).
+                    if (order.canPayNow) ...[
+                      const SizedBox(height: TastySpacing.stackSm),
+                      Text(
+                        tr('The restaurant gets your order once it is paid.'),
+                        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: PayNowButton(order: order, onDone: _load),
+                      ),
+                    ],
                     // Ordered for later (tracker G-124): the time chosen, and
                     // a free cancellation until it goes to the restaurant.
                     if (order.scheduledFor != null) ...[
                       const SizedBox(height: TastySpacing.stackSm),
                       Text(
-                        tr('For {time}', {'time': _when(context, order.scheduledFor!)}),
+                        tr('For {time}', {'time': OrderWords.scheduledWhen(order)}),
                         key: const Key('receipt-scheduled-for'),
                         style: text.titleSmall,
                       ),
@@ -153,8 +168,8 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                       Text(tr('Collected at the restaurant'), key: const Key('receipt-pickup'), style: text.bodyMedium),
                     ],
                     const SizedBox(height: TastySpacing.gutterCard),
-                    if (order.addressLine != null) ...[
-                      Text(tr('Delivered to'), style: text.labelMedium),
+                    if (order.addressLine != null && !order.isPickup) ...[
+                      Text(OrderWords.addressHeading(order), key: const Key('receipt-address-heading'), style: text.labelMedium),
                       Text(order.addressLine!, style: text.bodyMedium),
                       if (order.address?['instructions'] != null)
                         Text(
@@ -227,10 +242,19 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                           tr('{loyaltyPointsRedeemed} points', {'loyaltyPointsRedeemed': order.totals!.loyaltyPointsRedeemed}),
                           '−${_money(order.totals!.discountCentimes)}',
                         ),
+                      // A tip chosen at checkout is paid with the order:
+                      // above the total, and in it, so this page says the
+                      // same amount checkout did (QA TL-058). All of it is
+                      // the driver's.
+                      if (order.tipCentimes > 0 && order.amountDue > order.totalCentimes)
+                        _row(context, tr('Tip for your driver'), formatMoney(order.tipCentimes, order.currency)),
                       const SizedBox(height: TastySpacing.stackSm),
-                      _row(context, tr('Total'), _money(order.totals!.totalCentimes), emphasis: true),
-                      // All of it the driver's, not part of the total (#54).
-                      if (order.tipCentimes > 0)
+                      _row(context, tr('Total'), _money(order.amountDue), emphasis: true),
+                      // How it is paid (TL-041).
+                      if (order.paymentMethod != null)
+                        _row(context, tr('Payment'), OrderWords.paymentMethod(order.paymentMethod)),
+                      // A tip given after delivery was paid on its own.
+                      if (order.tipCentimes > 0 && order.amountDue <= order.totalCentimes)
                         _row(context, tr('Tip for your driver'), formatMoney(order.tipCentimes, order.currency)),
                       if (order.totals!.deliveryFeeIsPlaceholder) ...[
                         const SizedBox(height: TastySpacing.stackSm),
@@ -255,11 +279,14 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                           'restaurant': tr('Restaurant'),
                           'date': tr('Date'),
                           'status': tr('Status'),
-                          'deliveredTo': tr('Delivered to'),
+                          'deliveredTo': OrderWords.addressHeading(order),
+                          'payment': tr('Payment'),
+                          'paymentMethod': OrderWords.paymentMethod(order.paymentMethod),
                           'subtotal': tr('Subtotal'),
                           'delivery': tr('Delivery'),
                           'discount': tr('Points discount'),
                           'total': tr('Total'),
+                          'tip': tr('Tip for your driver'),
                         },
                       ),
                     ),
@@ -275,11 +302,20 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                     ],
                     // Rate it once it has arrived (audit G-111).
                     if (order.status == 'delivered') OrderRatingCard(orderId: order.id),
-                    if (order.cancellationReason != null) ...[
+                    // Why, in plain words from the reason's code, and what
+                    // happens to the money (customer app audit P0 item 7).
+                    if (OrderWords.cancellationReason(order) != null) ...[
                       const SizedBox(height: TastySpacing.gutterCard),
                       Text(
-                        tr('Cancelled: {cancellationReason}', {'cancellationReason': order.cancellationReason}),
+                        tr('Cancelled: {cancellationReason}', {'cancellationReason': OrderWords.cancellationReason(order)}),
+                        key: const Key('receipt-cancel-reason'),
                         style: text.bodyMedium?.copyWith(color: scheme.error),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        OrderWords.moneyAfterCancel(order),
+                        key: const Key('receipt-cancel-money'),
+                        style: text.bodyMedium,
                       ),
                     ],
                   ],
@@ -295,7 +331,12 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(tr('Cancel this order?')),
-        content: Text(tr('It has not gone to the restaurant yet, so nothing is charged. A payment already made is refunded.')),
+        // A refund is mentioned only when something was paid (TL-041).
+        content: Text(
+          order.paidAt != null
+              ? tr('It has not gone to the restaurant yet, so nothing is charged. A payment already made is refunded.')
+              : tr('It has not gone to the restaurant yet, so nothing is charged.'),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(tr('Keep it'))),
           FilledButton(
@@ -338,12 +379,6 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
       SnackBar(content: Text(tr('Thank you. All of your tip goes to your driver.'))),
     );
     await _load();
-  }
-
-  static String _when(BuildContext context, DateTime at) {
-    final local = at.toLocal();
-    final l = MaterialLocalizations.of(context);
-    return '${l.formatMediumDate(local)} ${l.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
   }
 
   static String _dateLabel(BuildContext context, CustomerOrder order) {

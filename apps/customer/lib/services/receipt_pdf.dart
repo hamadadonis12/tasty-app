@@ -66,7 +66,9 @@ Future<void> shareOrderReceiptPdf(
           _metaRow(labels['restaurant']!, order.restaurant ?? title),
           _metaRow(labels['date']!, dateLabel),
           _metaRow(labels['status']!, statusLabel),
-          if (order.addressLine != null) _metaRow(labels['deliveredTo']!, order.addressLine!),
+          if (order.addressLine != null && !order.isPickup) _metaRow(labels['deliveredTo']!, order.addressLine!),
+          if (order.paymentMethod != null && labels['payment'] != null)
+            _metaRow(labels['payment']!, labels['paymentMethod'] ?? order.paymentMethod!),
           pw.SizedBox(height: 12),
           for (final line in order.items) ...[
             pw.Row(
@@ -84,9 +86,12 @@ Future<void> shareOrderReceiptPdf(
           if (totals != null) ...[
             pw.Divider(color: PdfColors.grey300),
             _metaRow(labels['subtotal']!, fc(totals.subtotalCentimes)),
-            _metaRow(labels['delivery']!, fc(totals.deliveryFeeCentimes)),
+            if (!order.isPickup) _metaRow(labels['delivery']!, fc(totals.deliveryFeeCentimes)),
             if (totals.discountCentimes > 0) _metaRow(labels['discount']!, '-${fc(totals.discountCentimes)}'),
-            _metaRow(labels['total']!, fc(totals.totalCentimes)),
+            // The tip chosen at checkout is in the amount paid (QA TL-058).
+            if (order.amountDue > order.totalCentimes && labels['tip'] != null)
+              _metaRow(labels['tip']!, fc(order.amountDue - order.totalCentimes)),
+            _metaRow(labels['total']!, fc(order.amountDue)),
           ],
         ],
       ),

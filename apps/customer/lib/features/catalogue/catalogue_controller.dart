@@ -7,6 +7,7 @@ import '../../domain/models/catalogue_models.dart';
 import '../../models/restaurant.dart' as local;
 import '../session/customer_session.dart';
 import 'catalogue_assembler.dart';
+import 'search_text.dart';
 
 /// What the customer can order from, right now, where they are.
 ///
@@ -28,8 +29,18 @@ class CatalogueController extends ChangeNotifier {
   final CustomerSession _session;
 
   final Map<String, BranchMenu> _menus = {};
+  final Map<String, DateTime> _menuReadAt = {};
   final Map<String, ApiFailure> _menuFailures = {};
   final Set<String> _loading = {};
+
+  /// How long a menu is trusted before it is read again (customer app audit
+  /// P0 item 2). Menus used to be kept for the whole session, so a dish sold
+  /// out, or a kitchen paused at 11:00, still looked the same at 11:40.
+  static const menuMaxAge = Duration(minutes: 3);
+
+  /// The clock, replaceable in tests.
+  @visibleForTesting
+  DateTime Function() clock = DateTime.now;
 
   String? _lastPointKey;
 
@@ -53,6 +64,7 @@ class CatalogueController extends ChangeNotifier {
     if (_pointKey != _lastPointKey) {
       _lastPointKey = _pointKey;
       _menus.clear();
+      _menuReadAt.clear();
       _menuFailures.clear();
     }
 
@@ -82,7 +94,7 @@ class CatalogueController extends ChangeNotifier {
     assembled.sort((a, b) {
       if (a.promoted != b.promoted) return a.promoted ? -1 : 1;
       // Then the ones that can actually take an order now.
-      if (a.orderable != b.orderable) return a.orderable ? -1 : 1;
+      if (a.canOrder != b.canOrder) return a.canOrder ? -1 : 1;
       return a.name.compareTo(b.name);
     });
 
@@ -90,10 +102,10 @@ class CatalogueController extends ChangeNotifier {
   }
 
   List<local.Restaurant> forTag(String tag) {
-    final needle = tag.toLowerCase();
-
+    // The restaurant's cuisine and tag codes and names, compared in plain
+    // form (QA TL-024): "cafe" finds "Café", "late-night" finds "Late night".
     return restaurants
-        .where((r) => r.tags.contains(needle) || r.cuisine.toLowerCase().contains(needle))
+        .where((r) => SearchText.matches('${r.cuisine} ${r.tags.join(' ')}', tag))
         .toList(growable: false);
   }
 
@@ -109,12 +121,25 @@ class CatalogueController extends ChangeNotifier {
 
   ApiFailure? menuFailure(String branchId) => _menuFailures[branchId];
 
-  /// Load one branch's menu, or return what is already cached.
-  Future<local.Restaurant?> loadMenu(String branchId) async {
+  /// Whether this branch's menu was read recently enough to show as it is.
+  bool isMenuFresh(String branchId) {
+    final at = _menuReadAt[branchId];
+    return _menus.containsKey(branchId) && at != null && clock().difference(at) < menuMaxAge;
+  }
+
+  /// The menu as last read, while a newer one is asked for.
+  BranchMenu? cachedMenu(String branchId) => _menus[branchId];
+
+  /// Load one branch's menu, or return what is already cached and fresh.
+  ///
+  /// [force] reads it again even when it is fresh (pull to refresh). While
+  /// a stale menu is being read again the old one stays on screen; a failed
+  /// read keeps it too, rather than emptying the page.
+  Future<local.Restaurant?> loadMenu(String branchId, {bool force = false}) async {
     final point = _session.deliveryPoint;
     if (point == null) return null;
 
-    if (_menus.containsKey(branchId)) return byBranchId(branchId);
+    if (!force && isMenuFresh(branchId)) return byBranchId(branchId);
     if (_loading.contains(branchId)) return byBranchId(branchId);
 
     _loading.add(branchId);
@@ -147,7 +172,10 @@ class CatalogueController extends ChangeNotifier {
     }
 
     result.fold(
-      (menu) => _menus[branchId] = menu,
+      (menu) {
+        _menus[branchId] = menu;
+        _menuReadAt[branchId] = clock();
+      },
       (failure) => _menuFailures[branchId] = failure,
     );
 
@@ -156,5 +184,33 @@ class CatalogueController extends ChangeNotifier {
     return byBranchId(branchId);
   }
 
+  /// Whether the last read of this menu was refused because the branch does
+  /// not reach the customer's address.
+  bool isOutOfZone(String branchId) {
+    final failure = _menuFailures[branchId];
+    return failure != null &&
+        (failure.code == ApiErrorCode.outsideDeliveryArea || failure.hint == 'out_of_coverage');
+  }
+
   Future<void> refresh() => _session.refreshDiscovery();
+
+  /// Read the restaurant list and every menu already opened again, keeping
+  /// what is on screen meanwhile (customer app audit P0 item 2): on return
+  /// to the app, on a pull to refresh, and before checkout.
+  Future<void> refreshAll() async {
+    if (_session.deliveryPoint == null) return;
+    await Future.wait<Object?>([
+      _session.refreshDiscovery(quiet: true),
+      for (final branchId in _menus.keys.toList()) loadMenu(branchId, force: true),
+    ]);
+  }
+
+  /// Read one branch again: the list (for its state) and its menu.
+  Future<void> refreshBranch(String branchId) async {
+    if (_session.deliveryPoint == null) return;
+    await Future.wait<Object?>([
+      _session.refreshDiscovery(quiet: true),
+      loadMenu(branchId, force: true),
+    ]);
+  }
 }

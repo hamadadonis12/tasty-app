@@ -40,6 +40,9 @@ final class DeviceRegistry
             $prefix.'platform' => [$needed, Rule::in(['ios', 'android', 'huawei', 'web'])],
             $prefix.'push_token' => ['nullable', 'string', 'max:512'],
             $prefix.'push_service' => ['nullable', Rule::in(['fcm', 'hms'])],
+            // An iPhone's call push token (PushKit), for in-app calls with the
+            // app closed (docs/ops/in-app-calls.md). Empty forgets it.
+            $prefix.'voip_token' => ['nullable', 'string', 'max:512', 'regex:/^[A-Fa-f0-9]*$/'],
             $prefix.'model' => ['nullable', 'string', 'max:80'],
             $prefix.'os_version' => ['nullable', 'string', 'max:40'],
             $prefix.'app_version' => ['nullable', 'string', 'max:20'],
@@ -67,6 +70,14 @@ final class DeviceRegistry
                     ->update(['token' => null]);
             }
 
+            // The same for the call push token: one phone rings for one account.
+            $voip = isset($device['voip_token']) && $device['voip_token'] !== '' ? (string) $device['voip_token'] : null;
+            if ($voip !== null) {
+                DeviceToken::where('voip_token', $voip)
+                    ->where(fn ($q) => $q->where('app', '!=', $app)->orWhere('install_id', '!=', (string) $device['install_id'])->orWhereNull('install_id'))
+                    ->update(['voip_token' => null]);
+            }
+
             $record = DeviceToken::firstOrNew(['app' => $app, 'install_id' => (string) $device['install_id']]);
 
             // The same install signing in to another account starts afresh:
@@ -81,6 +92,10 @@ final class DeviceRegistry
                 'push_service' => $token !== null
                     ? ($device['push_service'] ?? ($device['platform'] === 'huawei' ? 'hms' : 'fcm'))
                     : $previous('push_service'),
+                // Sent only by apps that make calls; absent keeps the one held.
+                'voip_token' => array_key_exists('voip_token', $device)
+                    ? (((string) $device['voip_token']) !== '' && $device['platform'] === 'ios' ? (string) $device['voip_token'] : null)
+                    : $previous('voip_token'),
                 'model' => $device['model'] ?? $previous('model'),
                 'os_version' => $device['os_version'] ?? $previous('os_version'),
                 'app_version' => $device['app_version'] ?? $previous('app_version'),

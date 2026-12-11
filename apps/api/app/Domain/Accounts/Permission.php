@@ -58,6 +58,13 @@ enum Permission: string
     case AdminDriverKycReview = 'admin.driver.kyc.review';
     case AdminDriverKycDecide = 'admin.driver.kyc.decide';
 
+    // Driver agreements and payout accounts (tracker G-121). Publishing the
+    // terms every driver must accept is a legal act; seeing a driver's full
+    // mobile money or bank number, and confirming it, is a money one. Both
+    // are kept apart from seeing the roster.
+    case AdminDriverAgreementManage = 'admin.driver.agreement.manage';
+    case AdminDriverPayoutVerify = 'admin.driver.payout.verify';
+
     case AdminOrderView = 'admin.order.view';
     case AdminDeliveryView = 'admin.delivery.view';
     case AdminDispatchView = 'admin.dispatch.view';
@@ -93,8 +100,14 @@ enum Permission: string
     // this; administrators given single permissions do not get it with
     // admin.data.export.
     case AdminCustomerContactExport = 'admin.customer.contact.export';
+    // A customer's or driver's full phone number on the console's pages.
+    // They are shown masked; "Show number" needs this and is audited.
+    case AdminContactReveal = 'admin.contact.reveal';
     // Partner apps, API keys and webhooks (tracker G-126).
     case AdminPartnerManage = 'admin.partner.manage';
+    // Which network addresses may use the admin console, and deciding on
+    // "Request access" (docs/ops/admin-vpn.md).
+    case AdminNetworkManage = 'admin.network.manage';
 
     public function describe(): string
     {
@@ -120,6 +133,8 @@ enum Permission: string
             self::AdminDriverLiveLocation => 'Watch driver positions on the operations map',
             self::AdminDriverKycReview => __('View driver identity documents'),
             self::AdminDriverKycDecide => 'Approve, reject or suspend drivers',
+            self::AdminDriverAgreementManage => __('Publish the driver agreement'),
+            self::AdminDriverPayoutVerify => __('See and verify where drivers are paid'),
             self::AdminOrderView => __('View customers and orders'),
             self::AdminDeliveryView => __('View deliveries and their history'),
             self::AdminDispatchView => __('View dispatch offers and attempts'),
@@ -141,7 +156,9 @@ enum Permission: string
             self::AdminDataExport => __('Download lists as spreadsheet files'),
             self::AdminBroadcastSend => __('Send messages to many customers or drivers'),
             self::AdminCustomerContactExport => __('Include customers\' phone numbers and emails in downloaded lists'),
+            self::AdminContactReveal => __('See a customer\'s or driver\'s full phone number'),
             self::AdminPartnerManage => __('Manage partner apps, API keys and webhooks'),
+            self::AdminNetworkManage => __('Decide which network addresses may use the admin console'),
         };
     }
 }

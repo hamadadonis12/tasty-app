@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { API_BASE_URL, SESSION_COOKIE } from "@/lib/api";
+import { traceHeaders } from "@/lib/trace";
 
 /**
  * A driver's photo of a failed delivery (audit G-131), opened through the
@@ -21,7 +22,7 @@ export async function GET(
   }
 
   const upstream = await fetch(`${API_BASE_URL}/admin/delivery-failures/${failure}/evidence`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: "*/*" },
+    headers: { ...(await traceHeaders()), Authorization: `Bearer ${token}`, Accept: "*/*" },
     cache: "no-store",
     signal: AbortSignal.timeout(30_000),
   }).catch(() => null);

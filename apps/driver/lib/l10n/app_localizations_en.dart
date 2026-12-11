@@ -784,4 +784,244 @@ class AppLocalizationsEn extends AppLocalizations {
   String groupedOfferPlain(String reference) {
     return 'A second order on your way: it joins $reference.';
   }
+
+  @override
+  String get driverTermsTitle => 'Driver terms';
+
+  @override
+  String get driverTermsIntro => 'Read the terms you work under. You need to accept them to go online.';
+
+  @override
+  String driverTermsVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get acceptDriverTerms => 'I have read and accept these terms';
+
+  @override
+  String get driverTermsAccepted => 'You have accepted these terms.';
+
+  @override
+  String get driverTermsNone => 'There are no terms to accept yet.';
+
+  @override
+  String get driverTermsBanner => 'New driver terms: read and accept them to go online.';
+
+  @override
+  String get driverTermsRead => 'Read the terms';
+
+  @override
+  String get payoutTitle => 'Where I am paid';
+
+  @override
+  String payoutIntro(int hours) {
+    return 'Your earnings are paid to this account. A new one is checked by TastyLife and used $hours hours after the change at the earliest.';
+  }
+
+  @override
+  String get payoutInUse => 'Paid to';
+
+  @override
+  String get payoutNone => 'No account checked yet. Add one so you can be paid.';
+
+  @override
+  String payoutWaitingCheck(String label) {
+    return '$label is waiting for TastyLife to check it.';
+  }
+
+  @override
+  String payoutWaitingHold(String label, String date) {
+    return '$label is checked and will be used from $date.';
+  }
+
+  @override
+  String payoutRejected(String label, String reason) {
+    return '$label was not accepted: $reason';
+  }
+
+  @override
+  String get payoutChange => 'Change payout account';
+
+  @override
+  String get payoutMobileMoney => 'Mobile money';
+
+  @override
+  String get payoutBank => 'Bank account';
+
+  @override
+  String get payoutNetwork => 'Network';
+
+  @override
+  String get payoutPhone => 'Mobile money number';
+
+  @override
+  String get payoutBankName => 'Bank';
+
+  @override
+  String get payoutAccountNumber => 'Account number';
+
+  @override
+  String get payoutHolderName => 'Name on the account';
+
+  @override
+  String get payoutSave => 'Send for checking';
+
+  @override
+  String get payoutSent => 'Sent. TastyLife will check it; until then you are paid to your current account.';
+
+  @override
+  String get payoutFillAll => 'Fill in every field.';
+
+  @override
+  String get openMenu => 'Open the menu';
+
+  @override
+  String get mapStraightLine => 'The line on the map goes straight to the stop; it is not the road route. Use Navigate for that.';
+
+  @override
+  String get mapNoPosition => 'Your position is not known yet.';
+
+  @override
+  String get mapYou => 'You';
+
+  @override
+  String get navigate => 'Navigate';
+
+  @override
+  String get call => 'Call';
+
+  @override
+  String get help => 'Help';
+
+  @override
+  String get helpTitle => 'Help with this delivery';
+
+  @override
+  String get openInWaze => 'Open in Waze instead';
+
+  @override
+  String get wazeCouldNotOpen => 'Waze could not be opened on this phone.';
+
+  @override
+  String get stepGoToRestaurant => 'Go to the restaurant';
+
+  @override
+  String get stepAtRestaurant => 'At the restaurant';
+
+  @override
+  String get stepPickedUp => 'Picked up';
+
+  @override
+  String get stepGoToCustomer => 'Go to the customer';
+
+  @override
+  String get stepArrived => 'Arrived';
+
+  @override
+  String get stepHandoverCode => 'Handover code';
+
+  @override
+  String stepProgress(int current, int total, String name) {
+    return 'Step $current of $total: $name';
+  }
+
+  @override
+  String get swipeToConfirm => 'Swipe to confirm';
+
+  @override
+  String get showDetails => 'Show details';
+
+  @override
+  String get hideDetails => 'Hide details';
+
+  @override
+  String offerPickupDistance(String distance) {
+    return '$distance from you, in a straight line';
+  }
+
+  @override
+  String get callCustomerInApp => 'Call the customer in the app (free)';
+
+  @override
+  String callCalling(String name) {
+    return 'Calling $name…';
+  }
+
+  @override
+  String callIsCalling(String name) {
+    return '$name is calling';
+  }
+
+  @override
+  String get callConnecting => 'Connecting…';
+
+  @override
+  String get callReconnecting => 'Reconnecting…';
+
+  @override
+  String get callPoorNetwork => 'Poor connection: the sound may cut out.';
+
+  @override
+  String get callNoRelay => 'Calls may not connect on mobile data right now.';
+
+  @override
+  String get callPrivateNote => 'Free call over the internet. Phone numbers stay private.';
+
+  @override
+  String get callAnswer => 'Answer';
+
+  @override
+  String get callDecline => 'Decline';
+
+  @override
+  String get callMute => 'Mute';
+
+  @override
+  String get callUnmute => 'Unmute';
+
+  @override
+  String get callSpeaker => 'Speaker';
+
+  @override
+  String get callHangUp => 'End';
+
+  @override
+  String get callClose => 'Close';
+
+  @override
+  String get callByPhone => 'Call by phone instead';
+
+  @override
+  String get callTheCustomer => 'The customer';
+
+  @override
+  String get callEndedHungUp => 'Call ended';
+
+  @override
+  String get callEndedByOther => 'The other person hung up.';
+
+  @override
+  String get callEndedDeclined => 'Call declined';
+
+  @override
+  String get callEndedRemoteDeclined => 'Your call was declined.';
+
+  @override
+  String get callEndedNoAnswer => 'No answer.';
+
+  @override
+  String get callEndedMissed => 'Missed call';
+
+  @override
+  String get callEndedCancelled => 'The caller hung up.';
+
+  @override
+  String get callEndedFailed => 'The call could not connect. Check your signal and try again.';
+
+  @override
+  String get callEndedUnavailable => 'Calls are not available right now.';
+
+  @override
+  String get callEndedMicrophone => 'Allow the microphone in your phone settings to make calls.';
 }

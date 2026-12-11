@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../domain/repositories/customer_repositories.dart';
 import '../features/session/customer_session.dart';
 import 'cart_controller.dart';
+import 'favourites_store.dart';
 import '../l10n/tr.dart';
 
 /// Format an integer Franc amount with thin-space thousands separators, e.g.
@@ -157,9 +158,19 @@ class AppState extends ChangeNotifier {
    * phone - or the same phone signed into another account - starts clean.
    */
   Future<void> _loadFavourites() async {
-    final result = await _session?.favourites();
+    final session = _session;
+    // What was favourited as a guest joins the account (TL-048), rather than
+    // being replaced by it.
+    final asGuest = CartController.instance.favoriteIds;
+    final result = await session?.favourites();
     final ids = result?.valueOrNull;
-    if (ids != null) CartController.instance.replaceFavorites(ids);
+    if (ids == null || session == null) return;
+    final added = asGuest.where((id) => !ids.contains(id)).toList();
+    for (final id in added) {
+      unawaited(session.setFavourite(id, favourite: true));
+    }
+    CartController.instance.replaceFavorites([...ids, ...added]);
+    unawaited(GuestFavouritesStore().clear());
   }
 
   void _onSessionChanged() {
@@ -187,7 +198,14 @@ class AppState extends ChangeNotifier {
 
   /// Null for a guest. Screens show "Sign in to earn points" rather than a
   /// tier nobody was awarded.
-  String? get memberTier => isAuthenticated ? tr('TastyLife member') : null;
+  ///
+  /// One name everywhere (TL-039): the tier the loyalty API gives, the same
+  /// one Rewards shows, or nothing until it has been read.
+  String? get memberTier {
+    if (!isAuthenticated) return null;
+    final tier = _session?.loyaltyBalance?.tierName;
+    return tier == null || tier.isEmpty ? null : tr('{tier} member', {'tier': tier});
+  }
 
   /// Local file path of a photo the customer picked (image_picker).
   String? _avatarFilePath;

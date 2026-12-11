@@ -7,7 +7,6 @@ namespace App\Http\Api\V1\Owner;
 use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
 use App\Application\Realtime\RealtimeAudiences;
-use App\Application\Restaurants\RestaurantAccess;
 use App\Domain\Accounts\Permission;
 use App\Domain\Accounts\Role;
 use App\Domain\Shared\ErrorCode;
@@ -29,7 +28,6 @@ final class StaffController extends Controller
     use ResolvesOwnerBranch;
 
     public function __construct(
-        private readonly RestaurantAccess $access,
         private readonly AuditLogger $audit,
     ) {}
 

@@ -208,7 +208,8 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
       await _session.useTemporaryPoint(
         lat: point.lat,
         lng: point.lng,
-        label: tr('Pinned location'),
+        // Translated when shown, in whatever language is chosen then (TL-001).
+        label: DeliveryPoint.pinnedLocation,
         line: line,
         instructions: notes,
       );
@@ -316,6 +317,9 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
                 key: const Key('address-line'),
                 controller: _line,
                 textInputAction: TextInputAction.next,
+                // A street, building or landmark, not a paragraph (TL-047):
+                // a 300-character line used to fill the checkout card.
+                maxLength: 120,
                 decoration: InputDecoration(
                   labelText: saving
                       ? tr('Street, building or landmark')

@@ -21,6 +21,11 @@
          permission, which the dashboard asks for. -->
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <!-- In-app calls with the customer (docs/ops/in-app-calls.md): the
+         microphone, and earpiece or speaker (flutter_webrtc). The incoming
+         call screen uses the full-screen permission above. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
 
     <application
         android:label="TastyLife Driver"
@@ -28,6 +33,14 @@
         android:fullBackupContent="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- The Google Maps key, substituted from android/local.properties at
+             build time, as in the customer app. Empty in a build that has
+             none, in which case the app shows its own drawn map rather than
+             the grey watermarked rectangle a keyless map produces.
+             See docs/map-first.md. -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${googleMapsApiKey}"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"

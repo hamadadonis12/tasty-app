@@ -38,7 +38,8 @@ final class CustomerResource
         return [
             'id' => $address->public_id,
             'label' => $address->label,
-            'address' => $address->address,
+            // Never empty in the database; the cast reads it nullable (G-71).
+            'address' => (string) $address->address,
             'commune' => $address->commune,
             'neighbourhood' => $address->neighbourhood,
             'building' => $address->building,

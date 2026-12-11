@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Driver;
 
+use App\Application\Accounts\OtpService;
 use App\Application\Audit\AuditLogger;
-use App\Application\Customers\OtpService;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Shared\ErrorCode;
@@ -106,7 +106,7 @@ final class DriverPasswordController extends Controller
 
     private function driverFor(PhoneNumber $phone): ?User
     {
-        $user = User::where('phone', $phone->e164)->first();
+        $user = User::wherePhone($phone->e164)->first();
 
         return $user !== null && Driver::where('user_id', $user->id)->exists() && $user->suspended_at === null ? $user : null;
     }

@@ -47,46 +47,55 @@ class Driver extends Model
         return $this->belongsTo(City::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return HasMany<DriverVehicle, $this> */
     public function vehicles(): HasMany
     {
         return $this->hasMany(DriverVehicle::class);
     }
 
+    /** @return HasOne<DriverVehicle, $this> */
     public function activeVehicle(): HasOne
     {
         return $this->hasOne(DriverVehicle::class)->where('active', true);
     }
 
+    /** @return HasMany<DriverDocument, $this> */
     public function documents(): HasMany
     {
         return $this->hasMany(DriverDocument::class);
     }
 
+    /** @return HasMany<DriverKycEvent, $this> */
     public function kycEvents(): HasMany
     {
         return $this->hasMany(DriverKycEvent::class)->orderBy('occurred_at');
     }
 
+    /** @return HasMany<DriverLocation, $this> */
     public function locations(): HasMany
     {
         return $this->hasMany(DriverLocation::class);
     }
 
+    /** @return BelongsTo<DriverLocation, $this> */
     public function currentLocation(): BelongsTo
     {
         return $this->belongsTo(DriverLocation::class, 'current_location_id');
     }
 
+    /** @return HasMany<Delivery, $this> */
     public function deliveries(): HasMany
     {
         return $this->hasMany(Delivery::class);
     }
 
+    /** @return HasMany<DriverEarning, $this> */
     public function earnings(): HasMany
     {
         return $this->hasMany(DriverEarning::class);

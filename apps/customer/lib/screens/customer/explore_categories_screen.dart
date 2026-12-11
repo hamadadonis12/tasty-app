@@ -26,7 +26,7 @@ class ExploreCategoriesScreen extends StatelessWidget {
     _CategoryItem(
       'Burgers',
       'assets/restaurants/cheese-burger.jpg',
-      tag: 'burger',
+      tag: 'burgers',
     ),
     _CategoryItem(
       'Shawarma',
@@ -51,7 +51,7 @@ class ExploreCategoriesScreen extends StatelessWidget {
     _CategoryItem(
       'Desserts',
       'assets/restaurants/tacos-glaces.jpg',
-      tag: 'dessert',
+      tag: 'desserts',
     ),
     _CategoryItem(
       'Cafés',
@@ -61,7 +61,8 @@ class ExploreCategoriesScreen extends StatelessWidget {
     _CategoryItem(
       'Late Night',
       'assets/restaurants/crepe-au-chocolat.jpg',
-      tag: 'comfort',
+      // The late-night tag, not "comfort" (QA TL-024).
+      tag: 'late-night',
     ),
   ];
 
@@ -125,6 +126,12 @@ class ExploreCategoriesScreen extends StatelessWidget {
               final asCards =
                   AppState.instance.restaurantLayout ==
                   RestaurantListLayout.card;
+              // Only cuisines somebody near here serves (QA TL-024); all of
+              // them while nothing is loaded, so the page is never blank.
+              final catalogue = CustomerServices.instance.catalogue;
+              final items = catalogue.restaurants.isEmpty
+                  ? _items
+                  : _items.where((c) => catalogue.forTag(c.tag).isNotEmpty).toList();
               return SliverPadding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: TastySpacing.marginPage,
@@ -139,8 +146,8 @@ class ExploreCategoriesScreen extends StatelessWidget {
                               childAspectRatio: 0.95,
                             ),
                         delegate: SliverChildBuilderDelegate(
-                          (_, i) => _items[i],
-                          childCount: _items.length,
+                          (_, i) => items[i],
+                          childCount: items.length,
                         ),
                       )
                     : SliverList(
@@ -149,9 +156,9 @@ class ExploreCategoriesScreen extends StatelessWidget {
                             padding: const EdgeInsets.only(
                               bottom: TastySpacing.stackMd,
                             ),
-                            child: _CategoryRow(item: _items[i]),
+                            child: _CategoryRow(item: items[i]),
                           ),
-                          childCount: _items.length,
+                          childCount: items.length,
                         ),
                       ),
               );

@@ -10,6 +10,7 @@ use App\Application\Customers\LoyaltyLedger;
 use App\Application\Customers\OrderPlacement;
 use App\Application\Customers\QuoteBook;
 use App\Application\Growth\DiscountCodes;
+use App\Application\Orders\ActiveOrderLimit;
 use App\Application\Orders\OrderScheduling;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Orders\OrderTips;
@@ -110,6 +111,20 @@ final class OrderController extends Controller
          */
         $user = $request->user();
         $customer = $user === null ? null : Customer::query()->where('user_id', $user->id)->first();
+
+        /*
+         * Already as many orders on the way as allowed: said here, with the
+         * other problems, so checkout shows it before Confirm rather than
+         * after a long wait on the button. Placing repeats the check under
+         * the customer lock. An order for later does not count.
+         */
+        $limitChange = $customer === null || $schedule !== null ? null : app(ActiveOrderLimit::class)->change($customer);
+
+        if ($limitChange !== null) {
+            $result['changes'][] = $limitChange;
+            $result['orderable'] = false;
+        }
+
         $quote = app(QuoteBook::class)->issue($customer, $branch, $validated['lines'], $result);
         $discount = $this->discountPreview($request, $validated['discount_code'] ?? null, $branch, $result);
         $loyalty = $this->loyaltyPreview($customer, (int) ($validated['loyalty_points'] ?? 0), $result, $discount);
@@ -311,6 +326,9 @@ final class OrderController extends Controller
             'enabled' => $enabled,
             'fulfilment' => $pickup ? CartValidator::PICKUP : CartValidator::DELIVERY,
             'timezone' => $timezone,
+            // The restaurant clock's offset now, so a phone on another clock
+            // can say "Kinshasa time" beside the slots (QA TL-052).
+            'utc_offset_minutes' => (int) CarbonImmutable::now($timezone)->utcOffset(),
             'slot_minutes' => OrderScheduling::slotMinutes(),
             'max_days_ahead' => (int) config('orders.scheduling.max_days_ahead', 3),
             // Preparation (busy mode included) plus travel: the least notice.
@@ -340,21 +358,22 @@ final class OrderController extends Controller
     }
 
     /**
-     * The order on its way, if there is one, and any other.
+     * The orders on their way, if there are any.
      *
-     * Usually one. An order for later released while another is on its way
-     * makes two (G-124): the one that most recently went to its restaurant
-     * is `data`, and `meta.also_active` lists the others, so the app can
-     * point to them instead of hiding them.
+     * A customer may have a few at once (orders.max_active_per_customer),
+     * and an order for later released while another is on its way adds one
+     * (G-124). The one that most recently went to its restaurant is `data`;
+     * `meta.orders` has all of them in full, newest first, and
+     * `meta.also_active` names the others for older apps.
      */
     public function active(Request $request): JsonResponse
     {
         $orders = Order::where('customer_id', $this->customer($request)->id)
             ->whereNotIn('status', ['delivered', 'cancelled', OrderStatus::Scheduled->value])
-            ->with(['items.modifiers', 'branch.restaurant'])
+            ->with(['items.modifiers', 'branch.restaurant', 'delivery'])
             ->orderByRaw('coalesce(released_at, placed_at) desc')
             ->orderByDesc('id')
-            ->limit(5)
+            ->limit(max(5, ActiveOrderLimit::limit() + 2))
             ->get();
         $order = $orders->first();
 
@@ -365,6 +384,12 @@ final class OrderController extends Controller
                 'id' => $o->public_id,
                 'reference' => $o->reference,
             ])->values()->all(),
+            /*
+             * Every order on its way, newest first, in full (customer app
+             * HungerStation pass): the home screen shows a card for each
+             * without asking for them one by one. The first is `data`.
+             */
+            'orders' => $orders->map(fn (Order $o): array => CustomerOrderResource::make($o))->values()->all(),
         ]);
     }
 

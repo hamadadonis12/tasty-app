@@ -327,11 +327,11 @@ void main() {
       await settle(tester, 8);
     }
 
-    final addToCart = find.textContaining('Add to Cart');
+    final addToCart = find.textContaining('Add to bag');
     expect(
       await scrollTo(tester, addToCart, tries: 10),
       isTrue,
-      reason: 'the customise sheet never showed its Add to Cart button',
+      reason: 'the customise sheet never showed its Add to bag button',
     );
 
     await tester.tap(addToCart.first, warnIfMissed: false);
@@ -340,14 +340,14 @@ void main() {
     expect(
       CartController.instance.items,
       isNotEmpty,
-      reason: 'tapping Add to Cart did not add the line',
+      reason: 'tapping Add to bag did not add the line',
     );
 
     final line = CartController.instance.items.single;
     // The line carries the backend's ids, which is what makes it orderable.
     expect(line.menuItemId, isNotNull);
     expect(CartController.instance.branchId, isNotNull);
-    step('4. Customised "${line.name}" and added it by tapping Add to Cart; '
+    step('4. Customised "${line.name}" and added it by tapping Add to bag; '
         'the line carries backend item id ${line.menuItemId} and '
         '${line.modifierIds.length} option id(s)');
 

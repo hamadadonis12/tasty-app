@@ -46,6 +46,9 @@ class DriverSession extends ChangeNotifier {
           onEvents: _onRealtimeEvents,
           onStatusChanged: _onSyncStatus,
           isIdle: () => !isOnline && delivery == null,
+          // The live-update socket (G-20), found through the feed. Not in
+          // widget tests, which run no poller at all (see [pollingEnabled]).
+          liveApiBaseUrl: pollingEnabled && config.liveUpdates ? config.apiBaseUrl : null,
         );
   }
 
@@ -407,6 +410,25 @@ class DriverSession extends ChangeNotifier {
 
   Future<Result<List<DriverDocumentStatus>>> documents() => _repository.documents();
 
+  /// The driver terms in force (tracker G-121).
+  Future<Result<DriverAgreement?>> agreement() => _repository.agreement();
+
+  /// Accept the version shown, then read the profile again so the
+  /// dashboard stops asking.
+  Future<Result<void>> acceptAgreement(String version) async {
+    final result = await _repository.acceptAgreement(version);
+    if (result.isSuccess) {
+      await _refreshProfile();
+      notifyListeners();
+    }
+    return result;
+  }
+
+  Future<Result<PayoutAccountSummary>> payoutAccount() => _repository.payoutAccount();
+
+  Future<Result<PayoutAccountSummary>> submitPayoutAccount(PayoutAccountInput input) =>
+      _repository.submitPayoutAccount(input, idempotencyKey: _newIdempotencyKey());
+
   Future<Result<DriverDocumentStatus>> uploadDocument(String type, List<int> bytes, String filename) =>
       _repository.uploadDocument(type, bytes, filename);
 
@@ -559,7 +581,15 @@ class DriverSession extends ChangeNotifier {
         // off shift (DA-12), and the first offer should not wait for it.
         if (profile.isOnline) _sync.wake();
         await _refreshAuthoritativeState();
-      }, (failure) async => _fail(failure));
+      }, (failure) async {
+        _fail(failure);
+        // New terms to accept (tracker G-121): read the profile again so the
+        // dashboard shows them.
+        if (failure.details['agreement_required'] == true) {
+          await _refreshProfile();
+          notifyListeners();
+        }
+      });
 
       return true;
     });
@@ -1328,7 +1358,15 @@ class DriverSession extends ChangeNotifier {
     _sync.start();
   }
 
+  /// In-app calls (docs/ops/in-app-calls.md, features/calls): told when a
+  /// call event arrives on the feed. Null in tests and without calls.
+  static void Function()? onCallEvents;
+
   void _onRealtimeEvents(Set<String> types) {
+    // A call ringing, answered or ended says nothing about deliveries.
+    if (types.any((type) => type.startsWith('call.'))) onCallEvents?.call();
+    if (types.every((type) => type.startsWith('call.'))) return;
+
     // Deliberately coarse: any of these means the server's picture has moved,
     // and the cheapest correct response is to ask it again rather than try to
     // apply a payload we were careful not to trust.

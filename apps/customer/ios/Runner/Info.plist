@@ -10,8 +10,20 @@
 	<string>$(GOOGLE_MAPS_API_KEY)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>TastyLife uses your location to show which restaurants deliver to you and to follow your order on the map. We only ask while you are using the app.</string>
+	<!-- French in fr.lproj/InfoPlist.strings. -->
 	<key>NSMicrophoneUsageDescription</key>
-	<string>TastyLife uses the microphone so you can search for food with your voice.</string>
+	<string>TastyLife uses the microphone so you can talk to your driver in an in-app call, and search for food with your voice.</string>
+	<!-- In-app calls (docs/ops/in-app-calls.md): "voip" lets a call ring
+	     with the app closed (Apple PushKit, AppDelegate.swift), "audio" keeps
+	     the call's sound going when the screen locks, and
+	     "remote-notification" wakes the app for a call that stopped ringing.
+	     Xcode: Signing & Capabilities > Background Modes shows the same. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>voip</string>
+		<string>audio</string>
+		<string>remote-notification</string>
+	</array>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>TastyLife uses speech recognition to turn your voice into a search.</string>
 	<key>NSCameraUsageDescription</key>
@@ -20,6 +32,26 @@
 	<string>TastyLife uses your photo library so you can choose a profile photo.</string>
 	<key>FirebaseCrashlyticsCollectionEnabled</key>
 	<false/>
+	<!-- The order card on the lock screen and in the Dynamic Island
+	     (LiveActivityBridge.swift, the OrderWidgets extension). -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<!-- Links from the Live Activity and the widget: tastylife://open/order/<id>
+	     and tastylife://open/home, handed to Flutter as routes
+	     (lib/services/order_deep_link.dart). -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.tastylife.customer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>tastylife</string>
+			</array>
+		</dict>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

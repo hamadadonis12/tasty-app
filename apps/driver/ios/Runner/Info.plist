@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Substituted from ios/Flutter/Maps.xcconfig, which is not committed.
+	     Empty or unsubstituted in a build with no key, in which case
+	     AppDelegate does not initialise the Maps SDK and the app shows its
+	     own drawn map. See docs/map-first.md. -->
+	<key>GoogleMapsApiKey</key>
+	<string>$(GOOGLE_MAPS_API_KEY)</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
@@ -71,6 +77,20 @@
 	<string>TastyLife uses the camera so you can photograph your identity documents when you apply to drive, and to take a photo when a delivery cannot be completed.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>TastyLife uses your photo library so you can choose a photo of your identity documents when you apply to drive.</string>
+	<!-- In-app calls with the customer; French in fr.lproj/InfoPlist.strings. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>TastyLife Driver uses the microphone so you can talk to the customer in an in-app call.</string>
+	<!-- In-app calls (docs/ops/in-app-calls.md): "voip" lets a call ring
+	     with the app closed (Apple PushKit, AppDelegate.swift), "audio" keeps
+	     the call's sound going when the screen locks, and
+	     "remote-notification" wakes the app for a call that stopped ringing.
+	     Xcode: Signing & Capabilities > Background Modes shows the same. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>voip</string>
+		<string>audio</string>
+		<string>remote-notification</string>
+	</array>
 	<!-- Only the operating system's own encryption is used: the TestFlight export-compliance answer. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>

@@ -37,6 +37,9 @@ final class WebhookSender
 {
     public const SIGNATURE_HEADER = 'TastyLife-Signature';
 
+    /** pg advisory lock namespace for "an endpoint is being sent to": "WHEP". */
+    public const ENDPOINT_LOCK_NAMESPACE = 0x57484550;
+
     public function __construct(private readonly WebhookUrlGuard $urls) {}
 
     /**
@@ -47,9 +50,18 @@ final class WebhookSender
      * transaction) with a lease long enough for its request, so two
      * workers - the partner-webhooks container and the scheduler's safety
      * net - can never hold the same delivery at once, and nothing waits in a
-     * worker's memory while its lease runs out. The result is written only if
-     * the lease is still this worker's (a guarded update): a worker that lost
-     * its lease changes nothing.
+     * worker's memory while its lease runs out. The lease is renewed right
+     * before the requests go out, after the name lookups, which the partner
+     * controls and which can be slow: a delivery whose lease ran out during
+     * them may already be another worker's, and is not sent (code review of
+     * hagob-code, finding 4). The result is written only if the lease is
+     * still this worker's (a guarded update): a worker that lost its lease
+     * changes nothing.
+     *
+     * While an endpoint is in a wave, this worker holds a session advisory
+     * lock on it (taken without waiting); another worker skips that endpoint
+     * for the round instead of sending to it at the same time, so one
+     * address never gets two requests at once, whichever worker sends.
      *
      * A wave takes the oldest due delivery of up to `concurrency` different
      * endpoints and sends them together, so a wave lasts as long as its
@@ -71,36 +83,27 @@ final class WebhookSender
         $handled = 0;
         $used = [];
         $resting = [];
+        // Endpoints another worker is sending to: left to it this round.
+        $busy = [];
 
         while ($handled < $limit) {
             /** @var array<int, array{0: PartnerWebhookDelivery, 1: Carbon, 2: PartnerWebhookEndpoint}> $wave endpoint id => claim */
             $wave = [];
 
-            while (count($wave) < $parallel && $handled < $limit) {
-                $full = array_keys(array_filter($used, fn (int $n): bool => $n >= $perEndpoint));
-                $claimed = $this->claimOne(array_values(array_unique(array_merge($resting, $full, array_keys($wave)))));
-
-                if ($claimed === null) {
-                    break;
+            try {
+                $results = $this->fillAndSend($wave, $parallel, $limit, $handled, $used, $resting, $perEndpoint, $busy);
+            } finally {
+                // The endpoint locks are this session's until released.
+                foreach (array_keys($wave) as $endpointId) {
+                    self::releaseEndpoint($endpointId);
                 }
-
-                $handled++;
-
-                // Set aside while claiming: its app may no longer receive it.
-                if ($claimed === self::SET_ASIDE) {
-                    continue;
-                }
-
-                $endpointId = $claimed[2]->id;
-                $wave[$endpointId] = $claimed;
-                $used[$endpointId] = ($used[$endpointId] ?? 0) + 1;
             }
 
-            if ($wave === []) {
+            if ($results === null) {
                 break;
             }
 
-            foreach ($this->sendWave($wave) as $endpointId => $ok) {
+            foreach ($results as $endpointId => $ok) {
                 if ($ok) {
                     $sent++;
                 } else {
@@ -111,6 +114,40 @@ final class WebhookSender
         }
 
         return ['sent' => $sent, 'failed' => $failed];
+    }
+
+    /**
+     * Claims one wave into $wave and sends it; null when nothing was due.
+     *
+     * @param  array<int, array{0: PartnerWebhookDelivery, 1: Carbon, 2: PartnerWebhookEndpoint}>  $wave  filled here
+     * @param  array<int, int>  $used
+     * @param  list<int>  $resting
+     * @param  list<int>  $busy
+     * @return array<int, bool>|null
+     */
+    private function fillAndSend(array &$wave, int $parallel, int $limit, int &$handled, array &$used, array $resting, int $perEndpoint, array &$busy): ?array
+    {
+        while (count($wave) < $parallel && $handled < $limit) {
+            $full = array_keys(array_filter($used, fn (int $n): bool => $n >= $perEndpoint));
+            $claimed = $this->claimOne(array_values(array_unique(array_merge($resting, $full, array_keys($wave)))), $busy);
+
+            if ($claimed === null) {
+                break;
+            }
+
+            $handled++;
+
+            // Set aside while claiming: its app may no longer receive it.
+            if ($claimed === self::SET_ASIDE) {
+                continue;
+            }
+
+            $endpointId = $claimed[2]->id;
+            $wave[$endpointId] = $claimed;
+            $used[$endpointId] = ($used[$endpointId] ?? 0) + 1;
+        }
+
+        return $wave === [] ? null : $this->sendWave($wave);
     }
 
     /** The signature header for a body, as a partner checks it. */
@@ -144,12 +181,59 @@ final class WebhookSender
      * longer receive - the scope or the restaurant was taken away since - is
      * set aside as dead, with why, and never sent or tried again.
      *
+     * The endpoint's advisory lock is taken before the lease: an endpoint
+     * another worker is sending to is added to $busy and the next one is
+     * tried. The caller releases the lock after the wave.
+     *
      * @param  list<int>  $skip  endpoint ids
+     * @param  list<int>  $busy  endpoint ids another worker holds; added to here
      * @return array{0: PartnerWebhookDelivery, 1: Carbon, 2: PartnerWebhookEndpoint}|self::SET_ASIDE|null
      */
-    private function claimOne(array $skip): array|string|null
+    private function claimOne(array $skip, array &$busy): array|string|null
     {
-        return DB::transaction(function () use ($skip): array|string|null {
+        while (true) {
+            $claimed = $this->claimFrom(array_values(array_unique(array_merge($skip, $busy))));
+
+            if (is_int($claimed)) {
+                $busy[] = $claimed;
+
+                continue;
+            }
+
+            return $claimed;
+        }
+    }
+
+    /**
+     * One try at claimOne: the claim, set aside, nothing due, or the id of
+     * an endpoint another worker holds.
+     *
+     * @param  list<int>  $skip  endpoint ids
+     * @return array{0: PartnerWebhookDelivery, 1: Carbon, 2: PartnerWebhookEndpoint}|self::SET_ASIDE|int|null
+     */
+    private function claimFrom(array $skip): array|string|int|null
+    {
+        $held = null;
+
+        try {
+            return $this->claimIn($skip, $held);
+        } catch (Throwable $e) {
+            // Not leased after all: the endpoint is free again.
+            if ($held !== null) {
+                self::releaseEndpoint($held);
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * @param  list<int>  $skip
+     * @return array{0: PartnerWebhookDelivery, 1: Carbon, 2: PartnerWebhookEndpoint}|self::SET_ASIDE|int|null
+     */
+    private function claimIn(array $skip, ?int &$held): array|string|int|null
+    {
+        return DB::transaction(function () use ($skip, &$held): array|string|int|null {
             $delivery = PartnerWebhookDelivery::query()
                 ->whereIn('status', [PartnerWebhookDelivery::PENDING, PartnerWebhookDelivery::FAILED])
                 ->where('next_attempt_at', '<=', now())
@@ -181,12 +265,43 @@ final class WebhookSender
                 return self::SET_ASIDE;
             }
 
+            if (! self::holdEndpoint($endpoint->id)) {
+                return $endpoint->id;
+            }
+            $held = $endpoint->id;
+
             // Whole microseconds dropped, so the token compares equal once stored.
             $lease = now()->addSeconds(self::leaseSeconds())->startOfSecond();
             $delivery->forceFill(['next_attempt_at' => $lease])->save();
 
             return [$delivery, $lease, $endpoint];
         });
+    }
+
+    /** Takes the endpoint's session advisory lock, without waiting. */
+    private static function holdEndpoint(int $endpointId): bool
+    {
+        return (bool) DB::selectOne('select pg_try_advisory_lock(?, ?) as ok', [self::ENDPOINT_LOCK_NAMESPACE, $endpointId])?->ok;
+    }
+
+    private static function releaseEndpoint(int $endpointId): void
+    {
+        DB::selectOne('select pg_advisory_unlock(?, ?) as ok', [self::ENDPOINT_LOCK_NAMESPACE, $endpointId]);
+    }
+
+    /**
+     * Renews a lease just before its request goes out. False when the lease
+     * is no longer this worker's: it ran out during the name lookups and
+     * another worker may have claimed the delivery since.
+     */
+    private function renew(PartnerWebhookDelivery $delivery, Carbon $lease, Carbon $renewed): bool
+    {
+        return PartnerWebhookDelivery::query()
+            ->whereKey($delivery->id)
+            ->whereIn('status', [PartnerWebhookDelivery::PENDING, PartnerWebhookDelivery::FAILED])
+            ->where('attempts', $delivery->attempts)
+            ->where('next_attempt_at', $lease)
+            ->update(['next_attempt_at' => $renewed]) === 1;
     }
 
     /**
@@ -209,6 +324,22 @@ final class WebhookSender
                 $results[$endpointId] = $this->record($delivery, $lease, $endpoint, null, (string) (collect($e->details['url'] ?? [])->first() ?? $e->getMessage()), 0);
             } catch (Throwable $e) {
                 $results[$endpointId] = $this->record($delivery, $lease, $endpoint, null, mb_substr($e->getMessage(), 0, 500), 0);
+            }
+        }
+
+        // The lookups took as long as the partners' name servers chose:
+        // renew each lease now, and drop a delivery whose lease was lost.
+        $renewed = now()->addSeconds(self::leaseSeconds())->startOfSecond();
+        foreach (array_keys($targets) as $endpointId) {
+            [$delivery, $lease, $endpoint] = $wave[$endpointId];
+
+            if ($this->renew($delivery, $lease, $renewed)) {
+                $wave[$endpointId] = [$delivery, $renewed, $endpoint];
+            } else {
+                Log::warning('A webhook lease ran out before its request was sent; left to the worker that holds it now.', [
+                    'delivery' => $delivery->public_id,
+                ]);
+                unset($targets[$endpointId]);
             }
         }
 

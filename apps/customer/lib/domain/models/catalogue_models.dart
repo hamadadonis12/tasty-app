@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'branch_status.dart';
+
 /// A restaurant that can reach the chosen point, as the backend ranked it.
 ///
 /// Identified by [slug] for anything the app looks up locally - bundled logos
@@ -27,6 +29,7 @@ class ServiceableRestaurant {
     this.ratingAverage,
     this.ratingCount = 0,
     this.currency = 'CDF',
+    this.branchState,
   });
 
   factory ServiceableRestaurant.fromJson(Map<String, dynamic> json) {
@@ -53,6 +56,9 @@ class ServiceableRestaurant {
       ratingAverage: (rating['average'] as num?)?.toDouble(),
       ratingCount: (rating['count'] as num?)?.toInt() ?? 0,
       currency: json['currency'] as String? ?? 'CDF',
+      // One state for the labels (customer app audit P0 item 1), or worked
+      // out from the yes/no fields when the API sends none.
+      branchState: json['state'] is Map ? BranchStatus.fromApi(json['state']) : null,
     );
   }
 
@@ -96,6 +102,19 @@ class ServiceableRestaurant {
 
   /// The currency every price from this branch is in (audit G-40).
   final String currency;
+
+  /// The API's `state`, when it sent one.
+  final BranchStatus? branchState;
+
+  /// Open, busy, paused, closed... as the server decided it, or worked out
+  /// from is_open, orderable and next_opening_at for an API without it.
+  BranchStatus get status =>
+      branchState ??
+      BranchStatus.derive(
+        isOpen: isOpen,
+        orderable: orderable,
+        opensAt: DateTime.tryParse(nextOpeningAt ?? ''),
+      );
 }
 
 /// A cuisine or tag: a stable code to match on and a name to show.
@@ -169,6 +188,12 @@ class BranchMenu {
     this.preparationMinutes,
     this.combos = const [],
     this.currency = 'CDF',
+    this.status,
+    this.phone,
+    this.openingHours = const [],
+    this.minimumOrderCentimes,
+    this.deliveryFeeFromCentimes,
+    this.cuisines = const [],
   });
 
   factory BranchMenu.fromJson(Map<String, dynamic> json) {
@@ -184,6 +209,25 @@ class BranchMenu {
       address: branch['address'] as String?,
       preparationMinutes: branch['preparation_minutes'] as int?,
       currency: branch['currency'] as String? ?? 'CDF',
+      // The restaurant page's Info tab (TL-029). Each is optional: a row
+      // with nothing to say is not shown.
+      phone: (branch['phone'] as String?)?.trim(),
+      openingHours: ((branch['opening_hours'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => OpeningHours.fromJson(e.cast<String, dynamic>()))
+          .whereType<OpeningHours>()
+          .toList(growable: false),
+      minimumOrderCentimes: branch['minimum_order_centimes'] as int?,
+      deliveryFeeFromCentimes: branch['delivery_fee_from_centimes'] as int?,
+      cuisines: ((restaurant['cuisines'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => CatalogueEntry.fromJson(e.cast<String, dynamic>()))
+          .toList(growable: false),
+      // Worked out on every request, so fresher than the restaurant list.
+      // Null from an API that sends neither a state nor busy mode.
+      status: branch['state'] is Map || branch['busy'] == true
+          ? BranchStatus.fromApi(branch['state'], busy: branch['busy'] == true)
+          : null,
       combos: ((json['combos'] as List?) ?? const [])
           .whereType<Map>()
           .map((e) => ComboDto.fromJson(e.cast<String, dynamic>()))
@@ -206,6 +250,25 @@ class BranchMenu {
   final List<ComboDto> combos;
   final String currency;
 
+  /// The branch's state when the menu was read (customer app audit P0 item 1).
+  final BranchStatus? status;
+
+  /// The restaurant's public phone number, when the API sends one (TL-029).
+  final String? phone;
+
+  /// When the branch is open, by day, in its own time (TL-029).
+  final List<OpeningHours> openingHours;
+
+  /// The smallest order the branch takes, when it has one.
+  final int? minimumOrderCentimes;
+
+  /// The lowest delivery fee, shown as "from" (the real one is priced at
+  /// checkout for the address).
+  final int? deliveryFeeFromCentimes;
+
+  /// The restaurant's cuisines, in the customer's language.
+  final List<CatalogueEntry> cuisines;
+
   Iterable<MenuItemDto> get allItems => categories.expand((c) => c.items);
 
   MenuItemDto? itemById(String id) {
@@ -222,6 +285,27 @@ class BranchMenu {
     }
     return null;
   }
+}
+
+/// One opening period of a branch: a day (1 Monday ... 7 Sunday) and two
+/// times as the branch's clock shows them ("08:00", "22:00").
+@immutable
+class OpeningHours {
+  const OpeningHours({required this.day, required this.opens, required this.closes});
+
+  /// Null for an entry without a day 1-7 or without both times.
+  static OpeningHours? fromJson(Map<String, dynamic> json) {
+    final day = json['day'];
+    final opens = json['opens'];
+    final closes = json['closes'];
+    if (day is! int || day < 1 || day > 7 || opens is! String || closes is! String) return null;
+    if (opens.isEmpty || closes.isEmpty) return null;
+    return OpeningHours(day: day, opens: opens, closes: closes);
+  }
+
+  final int day;
+  final String opens;
+  final String closes;
 }
 
 @immutable
@@ -259,8 +343,10 @@ class MenuItemDto {
     this.outOfStockUntil,
     this.allergens = const [],
     this.dietary = const [],
+    this.markCodes = const [],
     this.photoUrls = const [],
     this.servingTimes = const [],
+    this.availableFrom,
   });
 
   factory MenuItemDto.fromJson(Map<String, dynamic> json) {
@@ -274,8 +360,10 @@ class MenuItemDto {
       available: json['available'] as bool? ?? true,
       availability: json['availability'] as String?,
       outOfStockUntil: json['out_of_stock_until'] as String?,
+      availableFrom: DateTime.tryParse(json['available_from'] as String? ?? ''),
       allergens: _labels(json['allergens']),
       dietary: _labels(json['dietary']),
+      markCodes: [..._codes(json['allergens']), ..._codes(json['dietary'])],
       photoUrls: ((json['photos'] as List?) ?? const [])
           .whereType<Map>()
           .map((e) => e['url'])
@@ -321,11 +409,30 @@ class MenuItemDto {
   final List<String> allergens;
   final List<String> dietary;
 
+  /// The same marks as codes (peanuts, halal, contains_pork...), to check a
+  /// dish against the customer's dietary preferences (TL-005).
+  final List<String> markCodes;
+
   /// Photos beyond the cover.
   final List<String> photoUrls;
 
   /// When it is served; empty means whenever the branch is open.
   final List<ServingTime> servingTimes;
+
+  /// In stock but not served at this hour: when it next is (customer app
+  /// audit P0 item 3).
+  final DateTime? availableFrom;
+
+  /// Sold out (or out of stock), as opposed to not served at this hour.
+  bool get soldOut => !available && availableFrom == null;
+
+  static List<String> _codes(Object? raw) {
+    return ((raw as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => e['code'])
+        .whereType<String>()
+        .toList(growable: false);
+  }
 
   static List<String> _labels(Object? raw) {
     return ((raw as List?) ?? const [])

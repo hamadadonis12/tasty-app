@@ -44,6 +44,7 @@ final class SettlementGenerator
         private readonly Commission $commission,
         private readonly AuditLogger $audit,
         private readonly DriverCashLedger $cash,
+        private readonly PayoutDestinations $destinations,
     ) {}
 
     /**
@@ -254,6 +255,9 @@ final class SettlementGenerator
                     'period_start' => $start,
                     'period_end' => $end,
                     'status' => 'issued',
+                    // Where a driver's pay goes, masked, as it stands today
+                    // (tracker G-121); written again when it is paid.
+                    'payout_destination' => $party === 'driver' ? $this->destinations->forDriver($partyId) : null,
                 ]);
 
                 $t = $fill($statement);
@@ -393,16 +397,22 @@ final class SettlementGenerator
                 throw DomainException::of(ErrorCode::StatementAlreadyPaid);
             }
 
+            $destination = $locked->getAttribute('party_type') === 'driver'
+                ? $this->destinations->forDriver((int) $locked->getAttribute('driver_id'))
+                : $locked->getAttribute('payout_destination');
+
             $locked->forceFill([
                 'status' => 'paid',
                 'paid_at' => now(),
                 'paid_by' => $actor->id,
                 'payment_reference' => $reference,
                 'payment_note' => $note,
+                // The account it was actually paid to (tracker G-121).
+                'payout_destination' => $destination,
             ])->save();
 
             $this->audit->record('settlement.marked_paid', $locked, $actor, $note, ['status' => 'issued'], [
-                'status' => 'paid', 'payment_reference' => $reference,
+                'status' => 'paid', 'payment_reference' => $reference, 'payout_destination' => $destination,
                 'net_minor' => $locked->getAttribute('net_minor'), 'currency' => $locked->getAttribute('currency'),
             ]);
 

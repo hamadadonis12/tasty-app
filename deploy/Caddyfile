@@ -67,7 +67,8 @@
 
 # A portal: a Next.js server behind a strict content policy (audit G-72).
 # Pages load scripts and styles only from the portal itself (Next.js inlines
-# its bootstrap, hence 'unsafe-inline'), images also from the API's storage.
+# its bootstrap, hence 'unsafe-inline'), images also from the API's storage,
+# and open one connection to the live-update server on the API's address (G-20).
 (portal) {
 	import common
 	header X-Frame-Options DENY
@@ -76,7 +77,7 @@
 	# upstream answered). Driver documents opened in the admin console are
 	# files, not pages, and keep the browser's own viewer working.
 	@page not path /documents/*
-	header @page >Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://{$API_HOST}; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+	header @page >Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://{$API_HOST}; font-src 'self' data:; connect-src 'self' wss://{$API_HOST}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
 
 	# Sign-in, password and invitation forms post here: few per address.
 	rate_limit {
@@ -110,20 +111,83 @@
 
 # --- Admin console -----------------------------------------------------------
 
-# The admin console only from approved addresses (audit NF-140): the office,
-# the VPN. Set ADMIN_ALLOWED_IPS in deploy/.env, e.g. "41.243.12.0/24 10.8.0.0/16".
-{$ADMIN_HOST} {
-	import portal
-
-	@outsider not remote_ip {$ADMIN_ALLOWED_IPS}
-	respond @outsider "Not available from this network." 403
-
+(admin_console) {
 	reverse_proxy admin:3000 {
 		import proxy_retry
 		transport http {
 			dial_timeout 2s
 			response_header_timeout 30s
 		}
+	}
+}
+
+# The API, asked on the private network about who may use the admin console
+# (docs/ops/admin-vpn.md). By its internal name, as the console itself asks,
+# so the API's own guard for internal routes lets it through (NF-163).
+(admin_gate_upstream) {
+	header_up Host web
+	header_up -X-Forwarded-Host
+	transport http {
+		dial_timeout 2s
+		response_header_timeout 10s
+	}
+}
+
+# The admin console only from approved addresses (audit NF-140;
+# docs/ops/admin-vpn.md). Only the admin console: the restaurant portal, the
+# apps and the API are not limited by address.
+#
+#  1. The office and other fixed addresses (ADMIN_ALLOWED_IPS in deploy/.env,
+#     e.g. "41.243.12.0/24") and the admin VPN (ADMIN_VPN_RANGE): straight in,
+#     even when the API is down.
+#  2. Anyone else: Caddy asks the API first (forward_auth). The API also
+#     knows the addresses administrators added in the console, and those
+#     approved after a "Request access", each until its end date; a change
+#     there applies at once, without a reload. Not allowed: the API's answer
+#     is shown - a page that says so and offers "Request access".
+#  3. That page's two forms (/_access/request, /_access/confirm) work from
+#     any address, with few tries per address.
+#
+# The address checked is the connection's own: no trusted_proxies here, so a
+# client's X-Forwarded-For is never believed, and Caddy sends the API and the
+# console the real one.
+{$ADMIN_HOST} {
+	import portal
+
+	rate_limit {
+		zone admin_access {
+			match {
+				method POST
+				path /_access/request /_access/confirm
+			}
+			key {client_ip}
+			events 10
+			window 1m
+		}
+	}
+
+	@access path /_access/request /_access/confirm
+	handle @access {
+		# /_access/request -> /api/v1/admin-gate/request (the query is kept).
+		# Caddy runs rewrite before uri, whatever the order written here.
+		rewrite * /api/v1/admin-gate{path}
+		uri replace /admin-gate/_access/ /admin-gate/
+		reverse_proxy web:8080 {
+			import admin_gate_upstream
+		}
+	}
+
+	@known remote_ip {$ADMIN_ALLOWED_IPS} {$ADMIN_VPN_RANGE:10.8.0.0/24}
+	handle @known {
+		import admin_console
+	}
+
+	handle {
+		forward_auth web:8080 {
+			uri /api/v1/admin-gate/check
+			import admin_gate_upstream
+		}
+		import admin_console
 	}
 }
 
@@ -194,12 +258,13 @@
 	}
 
 	# The admin API is for the admin console, which reaches it on the private
-	# network. From the internet it does not exist (audit NF-140).
+	# network. From the internet it does not exist (audit NF-140). Nor does
+	# the admin console's address check, which only Caddy asks (admin-gate).
 	#
 	# A `handle` block, not a bare `respond`: Caddy runs handle blocks before
 	# respond, so the catch-all `handle` below used to take these requests
 	# first and pass them to the API. deploy/tests/caddy-test.sh checks it.
-	@adminApi path /api/v1/admin /api/v1/admin/*
+	@adminApi path /api/v1/admin /api/v1/admin/* /api/v1/admin-gate /api/v1/admin-gate/*
 	handle @adminApi {
 		respond 404
 	}
@@ -216,8 +281,8 @@
 		file_server
 	}
 
-	# Live updates for the customer and driver apps: long-lived connections,
-	# no read timeout.
+	# Live updates for the customer and driver apps and the two portals
+	# (G-20): long-lived connections, no read timeout.
 	handle /app/* {
 		reverse_proxy reverb:8085 {
 			import proxy_retry

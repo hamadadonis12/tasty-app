@@ -14,6 +14,7 @@ use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\RiskFlag;
+use App\Support\Security\ContactMask;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -159,8 +160,11 @@ final class RiskController extends Controller
             'details' => $flag->details,
             'status' => $flag->status,
             'customer' => $flag->customer === null ? null : [
+                // The customer's page, where the full number is shown (audited).
+                'id' => (string) $flag->customer->getAttribute('public_id'),
                 'name' => $flag->customer->getAttribute('name'),
-                'phone' => $flag->customer->getAttribute('phone'),
+                // Masked as in every list (NF-169): "••••••••4567".
+                'phone' => ContactMask::phone($flag->customer->getAttribute('phone')),
                 'joined_at' => $flag->customer->getAttribute('created_at')?->toIso8601String(),
             ],
             'driver' => $flag->driver === null ? null : [

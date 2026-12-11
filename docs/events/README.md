@@ -83,7 +83,7 @@ The wire format between the API and `apps/push-notifications`.
 
 | Topic | Writer → reader | Schema | Key |
 |---|---|---|---|
-| `push.notifications` | API (`SendPushNotification`) → service | `push.notification.v1.schema.json` | `user:<id>` |
+| `push.notifications` | API (`SendPushNotification`, `SendLiveActivityUpdate`, `SendCallPush`) → service | `push.notification.v1.schema.json` | `user:<id>` |
 | `push.results` | service → API (`php artisan push:results`) | `push.result.v1.schema.json` | device id |
 | `push.notifications.dead` | service | the unreadable message as received | as received |
 

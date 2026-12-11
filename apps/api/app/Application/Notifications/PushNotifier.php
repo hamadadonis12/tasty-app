@@ -6,6 +6,13 @@ namespace App\Application\Notifications;
 
 use App\Application\Features\FeatureFlags;
 use App\Domain\Orders\OrderStatus;
+use App\Events\CallRinging;
+use App\Events\CallStopped;
+use App\Events\DeliveryShown;
+use App\Events\OfferMade;
+use App\Events\OrderStatusShown;
+use App\Events\PushRequested;
+use App\Jobs\SendCallPush;
 use App\Jobs\SendPushNotification;
 use App\Models\Delivery;
 use App\Models\Driver;
@@ -28,7 +35,93 @@ use Illuminate\Support\Str;
  */
 final class PushNotifier
 {
-    public function __construct(private readonly FeatureFlags $flags) {}
+    public function __construct(
+        private readonly FeatureFlags $flags,
+        private readonly LiveActivities $liveActivities,
+    ) {}
+
+    /**
+     * The order or its delivery moved: its iPhone Live Activities follow,
+     * whatever the customer's push settings - the card is one they started
+     * themselves, and it says nothing a notification would not.
+     */
+    public function liveActivity(Order $order): void
+    {
+        $this->liveActivities->refresh($order);
+    }
+
+    /*
+     * What the realtime feed announces (tracker G-181). The feed, a platform
+     * service, used to call this class; it now announces, and Notifications
+     * decides here what reaches a locked phone. In-process and at once,
+     * inside whatever transaction the announcement was made in; the pushes
+     * themselves are still queued after the commit.
+     */
+
+    public function onPushRequested(PushRequested $event): void
+    {
+        $this->notify($event->userId, $event->app, $event->message, $event->replace, $event->data, $event->inbox);
+    }
+
+    public function onOfferMade(OfferMade $event): void
+    {
+        $driver = Driver::query()->find($event->driverId);
+        $delivery = Delivery::query()->find($event->deliveryId);
+
+        if ($driver !== null && $delivery !== null) {
+            $this->offerCreated($driver, $delivery);
+        }
+    }
+
+    /**
+     * An in-app call rings the other person's phones, even with the app
+     * closed (docs/ops/in-app-calls.md). Not kept in the inbox, and like
+     * every push it obeys the push-notifications switch.
+     */
+    public function onCallRinging(CallRinging $event): void
+    {
+        if (! $this->flags->active('push-notifications', User::find($event->calleeUserId))) {
+            return;
+        }
+
+        DB::afterCommit(fn () => SendCallPush::dispatch($event->calleeUserId, $event->app, 'call.incoming', [
+            'call_id' => $event->callId,
+            'caller' => $event->callerRole,
+            'caller_name' => $event->callerName,
+            'order_reference' => $event->orderReference,
+        ], $event->ringingUntil));
+    }
+
+    /** The call stopped ringing: phones still showing it take it down. */
+    public function onCallStopped(CallStopped $event): void
+    {
+        if (! $this->flags->active('push-notifications', User::find($event->calleeUserId))) {
+            return;
+        }
+
+        DB::afterCommit(fn () => SendCallPush::dispatch($event->calleeUserId, $event->app, 'call.ended', [
+            'call_id' => $event->callId,
+            'status' => $event->status,
+        ], now()->addMinutes(2)->toIso8601String()));
+    }
+
+    public function onDeliveryShown(DeliveryShown $event): void
+    {
+        $order = Order::query()->find($event->orderId);
+
+        if ($order !== null) {
+            $this->liveActivity($order);
+        }
+    }
+
+    public function onOrderStatusShown(OrderStatusShown $event): void
+    {
+        $order = Order::query()->find($event->orderId);
+
+        if ($order !== null) {
+            $this->orderChanged($order, $event->to);
+        }
+    }
 
     public function orderChanged(Order $order, string $to): void
     {
@@ -43,6 +136,7 @@ final class PushNotifier
         };
 
         $this->sendOrderMessage($order, $to, $message);
+        $this->liveActivity($order);
     }
 
     /**
@@ -93,6 +187,19 @@ final class PushNotifier
 
         $replace = ['restaurant' => $order->branch->restaurant->name, 'reference' => $order->reference];
         $data = ['type' => 'order.changed', 'order_id' => $order->public_id, 'status' => $to];
+
+        /*
+         * What the Android app needs to bring its lock-screen card and home
+         * screen widget up to date while it is closed: the restaurant, the
+         * reference, and the delivery's estimate and driver when there are
+         * any. The customer's own order only.
+         */
+        $data += array_filter([
+            'restaurant' => (string) $replace['restaurant'],
+            'reference' => (string) $order->reference,
+            'eta_at' => (string) LiveActivities::eta($order)?->toIso8601String(),
+            'driver' => LiveActivities::driverFirstName($order),
+        ], fn (string $value): bool => $value !== '');
 
         // Kept in the inbox whatever the push settings (audit G-112).
         $this->keep((int) $userId, $message, $replace, $data);

@@ -794,4 +794,244 @@ class AppLocalizationsFr extends AppLocalizations {
   String groupedOfferPlain(String reference) {
     return 'Une deuxième commande sur votre route : elle s’ajoute à $reference.';
   }
+
+  @override
+  String get driverTermsTitle => 'Conditions des livreurs';
+
+  @override
+  String get driverTermsIntro => 'Lisez les conditions dans lesquelles vous travaillez. Vous devez les accepter pour vous mettre en ligne.';
+
+  @override
+  String driverTermsVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get acceptDriverTerms => 'J\'ai lu et j\'accepte ces conditions';
+
+  @override
+  String get driverTermsAccepted => 'Vous avez accepté ces conditions.';
+
+  @override
+  String get driverTermsNone => 'Il n\'y a pas encore de conditions à accepter.';
+
+  @override
+  String get driverTermsBanner => 'Nouvelles conditions des livreurs : lisez-les et acceptez-les pour vous mettre en ligne.';
+
+  @override
+  String get driverTermsRead => 'Lire les conditions';
+
+  @override
+  String get payoutTitle => 'Où je suis payé';
+
+  @override
+  String payoutIntro(int hours) {
+    return 'Vos gains sont versés sur ce compte. Un nouveau compte est vérifié par TastyLife et utilisé au plus tôt $hours heures après le changement.';
+  }
+
+  @override
+  String get payoutInUse => 'Payé sur';
+
+  @override
+  String get payoutNone => 'Aucun compte vérifié pour l\'instant. Ajoutez-en un pour être payé.';
+
+  @override
+  String payoutWaitingCheck(String label) {
+    return '$label attend la vérification de TastyLife.';
+  }
+
+  @override
+  String payoutWaitingHold(String label, String date) {
+    return '$label est vérifié et sera utilisé à partir du $date.';
+  }
+
+  @override
+  String payoutRejected(String label, String reason) {
+    return '$label n\'a pas été accepté : $reason';
+  }
+
+  @override
+  String get payoutChange => 'Changer de compte de paiement';
+
+  @override
+  String get payoutMobileMoney => 'Mobile money';
+
+  @override
+  String get payoutBank => 'Compte bancaire';
+
+  @override
+  String get payoutNetwork => 'Réseau';
+
+  @override
+  String get payoutPhone => 'Numéro mobile money';
+
+  @override
+  String get payoutBankName => 'Banque';
+
+  @override
+  String get payoutAccountNumber => 'Numéro de compte';
+
+  @override
+  String get payoutHolderName => 'Nom du titulaire du compte';
+
+  @override
+  String get payoutSave => 'Envoyer pour vérification';
+
+  @override
+  String get payoutSent => 'Envoyé. TastyLife va le vérifier ; d\'ici là, vous êtes payé sur votre compte actuel.';
+
+  @override
+  String get payoutFillAll => 'Remplissez tous les champs.';
+
+  @override
+  String get openMenu => 'Ouvrir le menu';
+
+  @override
+  String get mapStraightLine => 'La ligne sur la carte va tout droit jusqu\'à l\'arrêt ; ce n\'est pas la route. Utilisez Itinéraire pour cela.';
+
+  @override
+  String get mapNoPosition => 'Votre position n\'est pas encore connue.';
+
+  @override
+  String get mapYou => 'Vous';
+
+  @override
+  String get navigate => 'Itinéraire';
+
+  @override
+  String get call => 'Appeler';
+
+  @override
+  String get help => 'Aide';
+
+  @override
+  String get helpTitle => 'Aide pour cette livraison';
+
+  @override
+  String get openInWaze => 'Ouvrir plutôt dans Waze';
+
+  @override
+  String get wazeCouldNotOpen => 'Waze n\'a pas pu être ouvert sur ce téléphone.';
+
+  @override
+  String get stepGoToRestaurant => 'Aller au restaurant';
+
+  @override
+  String get stepAtRestaurant => 'Au restaurant';
+
+  @override
+  String get stepPickedUp => 'Commande récupérée';
+
+  @override
+  String get stepGoToCustomer => 'Aller chez le client';
+
+  @override
+  String get stepArrived => 'Arrivé';
+
+  @override
+  String get stepHandoverCode => 'Code de remise';
+
+  @override
+  String stepProgress(int current, int total, String name) {
+    return 'Étape $current sur $total : $name';
+  }
+
+  @override
+  String get swipeToConfirm => 'Glissez pour confirmer';
+
+  @override
+  String get showDetails => 'Afficher les détails';
+
+  @override
+  String get hideDetails => 'Masquer les détails';
+
+  @override
+  String offerPickupDistance(String distance) {
+    return 'À $distance de vous, à vol d\'oiseau';
+  }
+
+  @override
+  String get callCustomerInApp => 'Appeler le client dans l’application (gratuit)';
+
+  @override
+  String callCalling(String name) {
+    return 'Appel vers $name…';
+  }
+
+  @override
+  String callIsCalling(String name) {
+    return '$name vous appelle';
+  }
+
+  @override
+  String get callConnecting => 'Connexion…';
+
+  @override
+  String get callReconnecting => 'Reconnexion…';
+
+  @override
+  String get callPoorNetwork => 'Connexion faible : le son peut couper.';
+
+  @override
+  String get callNoRelay => 'Les appels risquent de ne pas passer sur les données mobiles pour le moment.';
+
+  @override
+  String get callPrivateNote => 'Appel gratuit par internet. Les numéros restent privés.';
+
+  @override
+  String get callAnswer => 'Répondre';
+
+  @override
+  String get callDecline => 'Refuser';
+
+  @override
+  String get callMute => 'Couper le micro';
+
+  @override
+  String get callUnmute => 'Activer le micro';
+
+  @override
+  String get callSpeaker => 'Haut-parleur';
+
+  @override
+  String get callHangUp => 'Raccrocher';
+
+  @override
+  String get callClose => 'Fermer';
+
+  @override
+  String get callByPhone => 'Appeler par téléphone';
+
+  @override
+  String get callTheCustomer => 'Le client';
+
+  @override
+  String get callEndedHungUp => 'Appel terminé';
+
+  @override
+  String get callEndedByOther => 'Votre correspondant a raccroché.';
+
+  @override
+  String get callEndedDeclined => 'Appel refusé';
+
+  @override
+  String get callEndedRemoteDeclined => 'Votre appel a été refusé.';
+
+  @override
+  String get callEndedNoAnswer => 'Pas de réponse.';
+
+  @override
+  String get callEndedMissed => 'Appel manqué';
+
+  @override
+  String get callEndedCancelled => 'L’appelant a raccroché.';
+
+  @override
+  String get callEndedFailed => 'L’appel n’a pas pu passer. Vérifiez votre réseau et réessayez.';
+
+  @override
+  String get callEndedUnavailable => 'Les appels ne sont pas disponibles pour le moment.';
+
+  @override
+  String get callEndedMicrophone => 'Autorisez le micro dans les réglages du téléphone pour passer des appels.';
 }

@@ -3,13 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../config/company_details.dart';
 import '../../domain/models/order_models.dart';
+import '../../features/support/support_screens.dart';
 import '../../features/session/customer_services.dart';
 import '../../state/app_state.dart';
 import '../../l10n/tr.dart';
 
-/// `help_support` — search field, top FAQs, "Contact us" CTAs (chat,
-/// call, email), and "Order issue?" deep link.
+/// `help_support` — search field, top FAQs, "Contact us" (a message to
+/// support in the app, my requests, call, email), and "Order issue?".
 ///
 /// Every interactive element produces feedback so the customer can
 /// "test like it's live": search filters the FAQ list inline, channel
@@ -185,79 +187,12 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     );
   }
 
-  /// Help with one order.
-  ///
-  /// A support case is opened for the order (audit G-129) and the customer
-  /// is told its reference. The phone line is offered as well, and is what
-  /// they get if the request cannot be sent.
-  Future<void> _openOrderIssueSheet(CustomerOrder order) async {
-    final engagement = CustomerServices.instance.engagement;
-
-    if (engagement != null) {
-      final topic = await showModalBottomSheet<String>(
-        context: context,
-        showDragHandle: true,
-        builder: (ctx) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                key: const Key('help-topic-order_late'),
-                leading: const Icon(Icons.schedule),
-                title: Text(tr('My order is late')),
-                onTap: () => Navigator.pop(ctx, 'order_late'),
-              ),
-              ListTile(
-                key: const Key('help-topic-order_wrong'),
-                leading: const Icon(Icons.report_outlined),
-                title: Text(tr('Something is wrong with my order')),
-                onTap: () => Navigator.pop(ctx, 'order_wrong'),
-              ),
-              ListTile(
-                key: const Key('help-topic-payment'),
-                leading: const Icon(Icons.payments_outlined),
-                title: Text(tr('A problem with payment')),
-                onTap: () => Navigator.pop(ctx, 'payment'),
-              ),
-              ListTile(
-                key: const Key('help-topic-call'),
-                leading: const Icon(Icons.call),
-                title: Text(tr('Call us')),
-                onTap: () => Navigator.pop(ctx, 'call'),
-              ),
-            ],
-          ),
-        ),
-      );
-
-      if (!mounted || topic == null) return;
-
-      if (topic != 'call') {
-        final result = await engagement.askForHelp(
-          order.id,
-          topic: topic,
-          idempotencyKey: 'help-${order.id}-$topic',
-        );
-        if (!mounted) return;
-
-        final reference = result.valueOrNull;
-        if (reference != null) {
-          _toast(tr('Support has your request ({reference}) and will contact you.', {'reference': reference}));
-          return;
-        }
-      }
-    }
-
-    if (!mounted) return;
-
-    _openChannel(
-      tr('Call us'),
-      _supportPhone,
-      Icons.call,
-      note: tr('Give support your order reference: {reference}.', {
-        'reference': order.reference,
-      }),
-      open: _telUri,
+  /// Help with one order: the message form with the order chosen (TL-011).
+  /// It used to send a fixed reason and show the reference in a toast that
+  /// vanished after four seconds.
+  void _openOrderHelp(CustomerOrder order) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ContactSupportScreen(order: order)),
     );
   }
 
@@ -320,36 +255,68 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
           const SizedBox(height: TastySpacing.sectionGap),
           Text(tr('Contact us'), style: text.titleSmall),
           const SizedBox(height: TastySpacing.stackSm),
-          Row(
-            children: [
-              Expanded(
-                child: _Channel(
-                  icon: Icons.call,
-                  label: tr('Call us'),
-                  sub: '+243 …',
-                  onTap: () => _openChannel(
-                    tr('Call us'),
-                    _supportPhone,
-                    Icons.call,
-                    open: _telUri,
+          // Write to support in the app and read the answer here (TL-011).
+          FilledButton.icon(
+            key: const Key('help-send-message'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ContactSupportScreen()),
+            ),
+            icon: const Icon(Icons.chat_bubble_outline),
+            label: Text(tr('Send us a message')),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          ),
+          const SizedBox(height: TastySpacing.stackSm),
+          // Full number and address, on rows that wrap (TL-012): the tiles
+          // used to cut them to "+243 …" and "support@…".
+          Container(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLowest,
+              borderRadius: TastyRadii.xlRadius,
+              boxShadow: TastyShadows.ambient,
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                children: [
+                  ListTile(
+                    key: const Key('help-my-requests'),
+                    leading: Icon(Icons.forum_outlined, color: scheme.primary),
+                    title: Text(tr('My requests')),
+                    subtitle: Text(tr('Your messages and our answers')),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SupportRequestsScreen()),
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _Channel(
-                  icon: Icons.mail_outline,
-                  label: tr('Email'),
-                  sub: 'support@…',
-                  onTap: () => _openChannel(
-                    tr('Email'),
-                    _supportEmail,
-                    Icons.mail_outline,
-                    open: Uri(scheme: 'mailto', path: _supportEmail),
+                  ListTile(
+                    key: const Key('help-call'),
+                    leading: Icon(Icons.call, color: scheme.primary),
+                    title: Text(tr('Call us')),
+                    subtitle: Text(CompanyDetails.supportPhone),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _openChannel(
+                      tr('Call us'),
+                      CompanyDetails.supportPhone,
+                      Icons.call,
+                      open: CompanyDetails.supportPhoneUri,
+                    ),
                   ),
-                ),
+                  ListTile(
+                    key: const Key('help-email'),
+                    leading: Icon(Icons.mail_outline, color: scheme.primary),
+                    title: Text(tr('Email')),
+                    subtitle: Text(CompanyDetails.supportEmail),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _openChannel(
+                      tr('Email'),
+                      CompanyDetails.supportEmail,
+                      Icons.mail_outline,
+                      open: Uri(scheme: 'mailto', path: CompanyDetails.supportEmail),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
           const SizedBox(height: TastySpacing.sectionGap),
           Text(tr('Order issue?'), style: text.titleSmall),
@@ -401,7 +368,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     TextButton(
                       onPressed: lastOrder == null
                           ? null
-                          : () => _openOrderIssueSheet(lastOrder),
+                          : () => _openOrderHelp(lastOrder),
                       child: Text(tr('Get help')),
                     ),
                   ],
@@ -490,19 +457,14 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
   }
 }
 
-/// The support line. Confirm with the business before launch.
-const _supportPhone = '+243 89 700 5500';
-const _supportEmail = 'support@tastylife.cd';
-final _telUri = Uri(scheme: 'tel', path: _supportPhone.replaceAll(' ', ''));
-
-/// Only answers that are true of the app and API today. Removed: late-order
-/// credits, wallet refunds "within 1 hour", scheduling, cash and tiers - none
-/// of which the backend does.
+/// Shown until the server's answers arrive, and if they cannot be read.
+/// The same answers the server starts with (TL-049): only what is true of
+/// the app and the API today.
 List<(String, String)> get _faqs => <(String, String)>[
   (
     tr('How do I track my order?'),
     tr(
-      'Open Orders and tap the order on its way. Its status updates live as the restaurant and the driver move it along.',
+      'While your order is on its way it is at the top of the Orders tab, and in the bar above the tabs. Tap it to follow it live as the restaurant and the driver move it along.',
     ),
   ),
   (
@@ -512,57 +474,45 @@ List<(String, String)> get _faqs => <(String, String)>[
     ),
   ),
   (
-    tr('Which mobile-money services work?'),
+    tr('How can I pay?'),
     tr(
-      'You can always pay the driver in cash. M-Pesa, Orange Money and Airtel Money are offered at checkout when they are available; a mobile-money order goes to the restaurant once it is paid.',
+      'Checkout shows the ways to pay that work for your order. You can always pay in cash: to the driver when your order arrives, or at the counter when you collect it. Mobile money (M-Pesa, Orange Money, Airtel Money) is shown at checkout only where it is available; a mobile-money order goes to the restaurant once it is paid.',
+    ),
+  ),
+  (
+    tr('Can I cancel my order?'),
+    tr(
+      'Yes, from the order page, until the restaurant accepts it. An order for later can be cancelled until it is sent to the restaurant. After that, ask for help on the order from Help & support.',
+    ),
+  ),
+  (
+    tr('How do refunds work?'),
+    tr(
+      'If an order is cancelled before it reaches you, you do not pay for it. Paid in cash: there is nothing to refund. Paid by mobile money: the refund starts automatically and goes back to the number that paid. Points you used are given back. If a refund has not arrived after 7 days, send us a message with your order reference.',
+    ),
+  ),
+  (
+    tr('Something is wrong with my order'),
+    tr(
+      'Open Help & support and tap Send us a message. Choose the order, say what went wrong and send. You get a request reference, and our answer appears under My requests and as a notification.',
+    ),
+  ),
+  (
+    tr('Can I collect my order myself?'),
+    tr(
+      'Yes, where the restaurant offers it: choose Pick up at checkout. There is no delivery fee. You are told when it is ready; show your order reference at the counter.',
+    ),
+  ),
+  (
+    tr('Can I order for later?'),
+    tr(
+      'Yes: at checkout choose Schedule for later and pick a time. The order is sent to the restaurant shortly before that time, and you can cancel it until then.',
+    ),
+  ),
+  (
+    tr('How do I change my details or delete my account?'),
+    tr(
+      'Open Profile, then Personal information to change your name and email. Your phone number is how you sign in, so send us a message to change it. Delete my account is at the end of Profile and in Settings.',
     ),
   ),
 ];
-
-class _Channel extends StatelessWidget {
-  const _Channel({
-    required this.icon,
-    required this.label,
-    required this.sub,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String label;
-  final String sub;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Material(
-      color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
-      child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
-        onTap: () {
-          HapticFeedback.lightImpact();
-          onTap();
-        },
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            borderRadius: TastyRadii.xlRadius,
-            boxShadow: TastyShadows.ambient,
-          ),
-          child: Column(
-            children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: scheme.primary.withValues(alpha: 0.12),
-                child: Icon(icon, color: scheme.primary, size: 18),
-              ),
-              const SizedBox(height: 6),
-              Text(label, style: text.labelMedium),
-              Text(sub, style: text.labelSmall),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

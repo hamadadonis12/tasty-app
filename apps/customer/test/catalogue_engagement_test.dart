@@ -290,4 +290,68 @@ class FakeEngagement implements EngagementRepository {
     appliedCode = code;
     return const Success<void>(null);
   }
+
+  /// Requests to support (TL-011).
+  final List<SupportRequest> requests = [];
+  String? lastTopic;
+  String? lastOrderId;
+
+  @override
+  Future<Result<List<SupportRequest>>> supportRequests() async => Success(List.of(requests));
+
+  @override
+  Future<Result<SupportRequest>> supportRequest(String id) async => Success(requests.firstWhere((r) => r.id == id));
+
+  @override
+  Future<Result<SupportRequest>> contactSupport({required String topic, required String message, String? orderId, required String idempotencyKey}) async {
+    lastTopic = topic;
+    lastOrderId = orderId;
+    final request = SupportRequest(
+      id: 'case-${requests.length + 1}',
+      reference: 'SC-TEST000${requests.length + 1}',
+      topic: topic,
+      status: 'open',
+      message: message,
+      orderId: orderId,
+      messages: [SupportMessage(fromSupport: false, body: message)],
+    );
+    requests.insert(0, request);
+    return Success(request);
+  }
+
+  @override
+  Future<Result<SupportRequest>> addToSupportRequest(String id, {required String message, required String idempotencyKey}) async {
+    final i = requests.indexWhere((r) => r.id == id);
+    final old = requests[i];
+    final updated = SupportRequest(
+      id: old.id,
+      reference: old.reference,
+      topic: old.topic,
+      status: old.status,
+      message: old.message,
+      messages: [...old.messages, SupportMessage(fromSupport: false, body: message)],
+    );
+    requests[i] = updated;
+    return Success(updated);
+  }
+
+  /// Dietary preferences (TL-005).
+  DietaryPreferences diet = const DietaryPreferences(
+    dietaryOptions: [('vegetarian', 'Vegetarian'), ('halal', 'Halal'), ('no_pork', 'No pork')],
+    allergenOptions: [('peanuts', 'Peanuts'), ('milk', 'Milk')],
+  );
+
+  @override
+  Future<Result<DietaryPreferences>> dietaryPreferences() async => Success(diet);
+
+  @override
+  Future<Result<DietaryPreferences>> saveDietaryPreferences({required Set<String> dietary, required Set<String> allergens}) async {
+    diet = DietaryPreferences(
+      dietary: dietary,
+      allergens: allergens,
+      dietaryOptions: diet.dietaryOptions,
+      allergenOptions: diet.allergenOptions,
+    );
+    return Success(diet);
+  }
 }

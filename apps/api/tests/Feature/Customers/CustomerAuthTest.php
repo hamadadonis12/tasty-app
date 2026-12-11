@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Customers;
 
+use App\Application\Accounts\OtpService;
 use App\Application\Customers\CustomerAuthService;
-use App\Application\Customers\OtpService;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Providers\SmsSender;
@@ -462,7 +462,7 @@ final class CustomerAuthTest extends TestCase
         $free = $this->withToken($result['token'])->patchJson('/api/v1/customer/me', ['email' => 'nobody@example.test'])->assertOk();
 
         $this->assertSame(array_keys($taken->json('data.customer')), array_keys($free->json('data.customer')));
-        $this->assertSame('someone@example.test', Customer::where('phone', '+243850000077')->value('email'));
+        $this->assertSame('someone@example.test', Customer::wherePhone('+243850000077')->value('email'));
     }
 
     #[Test]

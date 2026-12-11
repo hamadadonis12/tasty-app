@@ -10,6 +10,8 @@ import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/restaurant.dart';
+import '../../domain/models/branch_status.dart';
+import '../../features/catalogue/branch_state_label.dart';
 import '../../features/catalogue/catalogue_state_view.dart';
 import '../../features/session/customer_services.dart';
 import '../../state/app_state.dart';
@@ -17,10 +19,13 @@ import '../../state/cart_controller.dart';
 import '../../domain/models/order_models.dart';
 import '../../widgets/tasty_location_header.dart';
 import 'category_restaurants_screen.dart';
-import 'explore_categories_screen.dart';
 import 'find_my_craving_screen.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/rewards/rewards_screen.dart';
+import '../../features/orders/order_history_screen.dart';
+import '../../features/orders/reorder.dart';
+import '../../widgets/basket_guard.dart';
+import 'cart_screen.dart';
 import 'restaurant_detail_screen.dart';
 import 'smart_search_screen.dart';
 import '../../widgets/listenable_selector.dart';
@@ -40,7 +45,14 @@ class ImmersiveHomeScreen extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: scheme.surface,
-      body: CustomScrollView(
+      // Pull down to read the restaurants and their state again (customer
+      // app audit P0 item 2).
+      body: RefreshIndicator(
+        key: const Key('home-refresh'),
+        onRefresh: CustomerServices.instance.catalogue.refreshAll,
+        child: CustomScrollView(
+        // Scrollable even when the content is short, so a pull always works.
+        physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           const SliverToBoxAdapter(child: TastyLocationHeader()),
           const SliverToBoxAdapter(
@@ -99,9 +111,11 @@ class ImmersiveHomeScreen extends StatelessWidget {
           SliverToBoxAdapter(
             child: _SectionHeader(
               title: tr('Delivering to you'),
+              // Every restaurant that delivers here, as the title says, not
+              // the cuisine list (TL-053).
               onSeeAll: () => Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => const ExploreCategoriesScreen(),
+                  builder: (_) => CategoryRestaurantsScreen(categoryLabel: tr('Delivering to you'), tags: const []),
                 ),
               ),
             ),
@@ -128,7 +142,11 @@ class ImmersiveHomeScreen extends StatelessWidget {
                 CustomerServices.instance.orders,
               ]),
               builder: (context, _) {
-                final previous = CustomerServices.instance.orders.past;
+                // Only orders that arrived: a cancelled one is not something
+                // to have again (TL-060).
+                final previous = CustomerServices.instance.orders.past
+                    .where((o) => o.status == 'delivered')
+                    .toList();
 
                 if (!CustomerServices.instance.session.isAuthenticated ||
                     previous.isEmpty) {
@@ -137,11 +155,13 @@ class ImmersiveHomeScreen extends StatelessWidget {
 
                 return Column(
                   children: [
+                    // "See All" opens the customer's orders, not the cuisine
+                    // list (TL-053).
                     _SectionHeader(
                       title: tr('Order Again'),
                       onSeeAll: () => Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => const ExploreCategoriesScreen(),
+                          builder: (_) => const CustomerOrderHistoryScreen(),
                         ),
                       ),
                     ),
@@ -162,7 +182,7 @@ class ImmersiveHomeScreen extends StatelessWidget {
               trailing: const BrowseLayoutToggle(),
               onSeeAll: () => Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => const ExploreCategoriesScreen(),
+                  builder: (_) => CategoryRestaurantsScreen(categoryLabel: tr('All Restaurants'), tags: const []),
                 ),
               ),
             ),
@@ -176,8 +196,16 @@ class ImmersiveHomeScreen extends StatelessWidget {
           ),
           // No Luxe upsell: the subscription it sold ("30 days free, then
           // 32 000 FC / month") has no backend.
-          const SliverToBoxAdapter(child: SizedBox(height: 32)),
+          //
+          // Room for what floats over the bottom of the list: the tab bar
+          // and the order card (HomeShell extends the body behind both and
+          // reports their height as the bottom padding), so the last
+          // restaurant can always be scrolled clear of them.
+          SliverToBoxAdapter(
+            child: SizedBox(height: 32 + MediaQuery.paddingOf(context).bottom),
+          ),
         ],
+        ),
       ),
     );
   }
@@ -326,10 +354,10 @@ class _CinematicHero extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 tr('Search burgers, shawarma, crêpes…'),
+                                // Full-strength muted ink: readable on the
+                                // light and the dark pane (TL-028).
                                 style: text.bodyMedium?.copyWith(
-                                  color: scheme.onSurface.withValues(
-                                    alpha: 0.65,
-                                  ),
+                                  color: scheme.onSurfaceVariant,
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -389,13 +417,14 @@ class _PromoStories extends StatelessWidget {
       'Salads',
       'assets/restaurants/buffalo-chicken-salad.jpg',
       true,
-      tags: ['salads', 'burgers'],
+      // Restaurants with a salads section, not every burger place.
+      tags: ['salads'],
     ),
     _PromoItem(
       'Desserts',
       'assets/restaurants/tacos-glaces.jpg',
       false,
-      tags: ['dessert', 'cafe'],
+      tags: ['desserts'],
     ),
     _PromoItem(
       'Crêpes',
@@ -624,8 +653,9 @@ class _LoyaltyProgressCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             Flexible(
+                              // The same tier name as Profile and Rewards (TL-039).
                               child: Text(
-                                tr('TastyLife member'),
+                                state.memberTier ?? tr('TastyLife member'),
                                 style: text.titleSmall,
                               ),
                             ),
@@ -771,6 +801,7 @@ class _RestaurantWideCard extends StatelessWidget {
                   children: [
                     TastyFoodImage(
                       path: restaurant.heroImage,
+                      logoAsset: restaurant.logoAsset,
                       fit: BoxFit.cover,
                       errorBuilder: _imageFallback,
                     ),
@@ -841,6 +872,12 @@ class _RestaurantWideCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
+                          // Busy, closed, paused... (customer app audit P0
+                          // item 1). Nothing when it is simply open.
+                          if (restaurant.status.state != BranchState.open) ...[
+                            const SizedBox(height: 4),
+                            BranchStateChip(status: restaurant.status),
+                          ],
                           const SizedBox(height: 4),
                           Row(
                             children: [
@@ -976,6 +1013,10 @@ class _RestaurantRow extends StatelessWidget {
                 '${restaurant.cuisine} · ${restaurant.district}',
                 style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
+              if (restaurant.status.state != BranchState.open) ...[
+                const SizedBox(height: 4),
+                BranchStateChip(status: restaurant.status),
+              ],
               const SizedBox(height: 6),
               _stats(scheme, text),
             ],
@@ -1021,6 +1062,10 @@ class _RestaurantRow extends StatelessWidget {
           '${restaurant.cuisine} · ${restaurant.district}',
           style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
         ),
+        if (restaurant.status.state != BranchState.open) ...[
+          const SizedBox(height: 4),
+          BranchStateChip(status: restaurant.status),
+        ],
         const SizedBox(height: 8),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -1217,6 +1262,7 @@ class _RestaurantCard extends StatelessWidget {
                 children: [
                   TastyFoodImage(
                     path: image,
+                    logoAsset: restaurant.logoAsset,
                     fit: BoxFit.cover,
                     errorBuilder: _imageFallback,
                   ),
@@ -1403,33 +1449,10 @@ class _OrderAgainRow extends StatelessWidget {
               children: [dish, from],
             );
             final reorder = FilledButton.tonal(
+              key: Key('reorder-${order.id}'),
               onPressed: () {
                 HapticFeedback.mediumImpact();
-
-                // The same kitchen, if it can reach the customer now. Saying
-                // so beats opening some other restaurant.
-                final catalogue = CustomerServices.instance.catalogue;
-                final branchId = order.branchId;
-                final same = branchId == null ? null : catalogue.byBranchId(branchId);
-
-                if (same == null) {
-                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        tr('{restaurant} is not delivering to you right now.', {
-                          'restaurant': order.restaurant ?? tr('This restaurant'),
-                        }),
-                      ),
-                    ),
-                  );
-                  return;
-                }
-
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => RestaurantDetailScreen(restaurant: same),
-                  ),
-                );
+                reorderFromHome(context, order);
               },
               style: FilledButton.styleFrom(
                 minimumSize: const Size(0, 36),
@@ -1493,10 +1516,14 @@ class _GlassPanel extends StatelessWidget {
       borderRadius: borderRadius,
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        // The glass follows the theme (TL-028): a light pane in dark mode
+        // held light grey text on near-white, which could not be read.
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.7),
+            color: Theme.of(context).brightness == Brightness.dark
+                ? Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: 0.85)
+                : Colors.white.withValues(alpha: 0.7),
             borderRadius: borderRadius,
             border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
           ),
@@ -1529,4 +1556,49 @@ String homeGreeting(DateTime now, String firstName) {
   return name.isEmpty
       ? greeting
       : tr('{greeting}, {name}', {'greeting': greeting, 'name': name});
+}
+
+/// "Reorder" (TL-060): the same dishes and options go back in the bag, from
+/// today's menu, and the bag opens. What cannot be had now is said, by name.
+/// It used to open the restaurant with an empty bag.
+Future<void> reorderFromHome(BuildContext context, CustomerOrder order) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final navigator = Navigator.of(context);
+  final catalogue = CustomerServices.instance.catalogue;
+  final branchId = order.branchId;
+  final name = order.restaurant ?? tr('This restaurant');
+
+  void say(String message) => messenger?.showSnackBar(SnackBar(content: Text(message)));
+
+  // The same kitchen, if it can reach the customer now. Saying so beats
+  // opening some other restaurant.
+  if (branchId == null || catalogue.byBranchId(branchId) == null) {
+    say(tr('{restaurant} is not delivering to you right now.', {'restaurant': name}));
+    return;
+  }
+
+  final receipt = order.items.isEmpty ? await CustomerServices.instance.orders.receipt(order.id) : order;
+  final restaurant = await catalogue.loadMenu(branchId);
+  if (!context.mounted) return;
+  if (receipt == null || restaurant == null) {
+    say(tr('Something went wrong. Please try again.'));
+    return;
+  }
+  if (!restaurant.canOrder) {
+    navigator.push(MaterialPageRoute(builder: (_) => RestaurantDetailScreen(restaurant: restaurant)));
+    return;
+  }
+  if (!await bindBasketTo(context, restaurant)) return;
+  if (!context.mounted) return;
+
+  final outcome = reorderInto(CartController.instance, receipt, restaurant);
+  if (outcome.added == 0) {
+    say(tr('None of these dishes can be ordered right now.'));
+    navigator.push(MaterialPageRoute(builder: (_) => RestaurantDetailScreen(restaurant: restaurant)));
+    return;
+  }
+  if (outcome.missing.isNotEmpty) {
+    say(tr('Added to your bag. Not available now: {items}.', {'items': outcome.missing.join(', ')}));
+  }
+  navigator.push(MaterialPageRoute(builder: (_) => const CartScreen()));
 }

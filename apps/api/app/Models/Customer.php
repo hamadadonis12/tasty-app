@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Casts\EncryptedText;
+use App\Models\Concerns\HasEncryptedPhone;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,11 +13,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
+/**
+ * Typed here because the static analyser misses this column, added to an
+ * existing table; the database has it as an optional varchar (tracker G-60).
+ *
+ * @property string|null $email
+ */
 class Customer extends Model
 {
-    use HasFactory;
+    use HasEncryptedPhone, HasFactory;
 
     protected $guarded = [];
+
+    protected $hidden = ['phone_hash'];
 
     protected static function booted(): void
     {
@@ -24,14 +34,23 @@ class Customer extends Model
 
     protected function casts(): array
     {
-        return ['phone_verified_at' => 'datetime'];
+        return [
+            'phone_verified_at' => 'datetime',
+            // Encrypted, looked up through phone_hash (tracker G-71).
+            'phone' => EncryptedText::class,
+            // Codes, never sentences (TL-005).
+            'dietary_preferences' => 'array',
+            'avoid_allergens' => 'array',
+        ];
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<CustomerAddress, $this> */
     public function defaultAddress(): BelongsTo
     {
         return $this->belongsTo(CustomerAddress::class, 'default_address_id');
@@ -42,11 +61,13 @@ class Customer extends Model
         return $this->phone_verified_at !== null;
     }
 
+    /** @return HasMany<CustomerAddress, $this> */
     public function addresses(): HasMany
     {
         return $this->hasMany(CustomerAddress::class);
     }
 
+    /** @return HasMany<Order, $this> */
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);

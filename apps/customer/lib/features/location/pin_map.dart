@@ -182,7 +182,7 @@ class _MapUnavailable extends StatelessWidget {
           children: [
             Icon(Icons.map_outlined, size: 28, color: scheme.onSurfaceVariant),
             const SizedBox(height: TastySpacing.stackSm),
-            Text(tr('Map unavailable in this build'), style: text.titleSmall, textAlign: TextAlign.center),
+            Text(tr('The map is not available right now'), style: text.titleSmall, textAlign: TextAlign.center),
             const SizedBox(height: TastySpacing.stackSm),
             Text(
               tr('Use your location or one of your saved addresses instead.'),

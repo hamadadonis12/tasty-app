@@ -46,48 +46,63 @@ class Delivery extends Model
         ];
     }
 
+    /** @return BelongsTo<Order, $this> */
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
     }
 
+    /** @return BelongsTo<Driver, $this> */
     public function driver(): BelongsTo
     {
         return $this->belongsTo(Driver::class);
     }
 
+    /** @return HasMany<DeliveryEvent, $this> */
     public function events(): HasMany
     {
         return $this->hasMany(DeliveryEvent::class)->orderBy('occurred_at');
     }
 
+    /** @return HasMany<DispatchOffer, $this> */
     public function offers(): HasMany
     {
         return $this->hasMany(DispatchOffer::class);
     }
 
+    /** @return HasMany<DispatchAttempt, $this> */
     public function attempts(): HasMany
     {
         return $this->hasMany(DispatchAttempt::class);
     }
 
+    /** @return HasOne<HandoverCode, $this> */
     public function handoverCode(): HasOne
     {
         return $this->hasOne(HandoverCode::class);
     }
 
+    /** @return HasMany<HandoverAttempt, $this> */
     public function handoverAttempts(): HasMany
     {
         return $this->hasMany(HandoverAttempt::class);
     }
 
-    /** What the trip paid. */
+    /**
+     * What the trip paid.
+     *
+     * @return HasOne<DriverEarning, $this>
+     */
     public function earning(): HasOne
     {
         return $this->hasOne(DriverEarning::class)->where('kind', DriverEarning::DELIVERY);
     }
 
-    /** The customer's tip, once it is the driver's (tracker #54). */
+    /**
+     * The customer's tip, once it is the driver's (tracker #54).
+     *
+     * @return HasOne<DriverEarning, $this>
+     */
     public function tipEarning(): HasOne
     {
         return $this->hasOne(DriverEarning::class)->where('kind', DriverEarning::TIP);
@@ -130,7 +145,11 @@ class Delivery extends Model
         return $stage instanceof DeliveryStage ? $stage : DeliveryStage::from((string) $stage);
     }
 
-    /** The delivery this one was added to, when carried as a group (G-124). */
+    /**
+     * The delivery this one was added to, when carried as a group (G-124).
+     *
+     * @return BelongsTo<self, $this>
+     */
     public function groupedWith(): BelongsTo
     {
         return $this->belongsTo(self::class, 'grouped_with_delivery_id');

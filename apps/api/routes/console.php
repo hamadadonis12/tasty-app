@@ -31,6 +31,9 @@ Schedule::command('dispatch:measure-demand')->everyMinute()->withoutOverlapping(
  */
 Schedule::command('partners:webhooks --once')->everyMinute()->withoutOverlapping(5)->runInBackground();
 
+// In-app calls that rang out or ran too long are closed (docs/ops/in-app-calls.md).
+Schedule::command('calls:expire')->everyMinute()->withoutOverlapping(5);
+
 // Drivers whose app went quiet stop showing as online (audit NF-044).
 Schedule::command('drivers:offline-when-silent')->everyFiveMinutes()->withoutOverlapping(10);
 
@@ -113,6 +116,13 @@ Schedule::command('deliveries:prune-proof-photos')->dailyAt('03:30')->timezone('
 
 // Unused checkout quotes (audit G-119).
 Schedule::command('orders:prune-quotes')->dailyAt('03:15')->timezone('UTC')->withoutOverlapping(60);
+
+// Identity document files a set time after the review decision (G-71).
+Schedule::command('drivers:prune-documents')->dailyAt('03:45')->timezone('UTC')->withoutOverlapping(60);
+
+// Phone numbers and addresses still in plain text, from a container of the
+// previous release during a deploy (G-71). Finds nothing on most runs.
+Schedule::command('privacy:encrypt-contacts')->hourly()->withoutOverlapping(60);
 /*
  * Money and support (audit G-110, G-123, G-129): weekly settlement
  * statements on Monday morning, yesterday's reconciliation each night, and
@@ -121,6 +131,9 @@ Schedule::command('orders:prune-quotes')->dailyAt('03:15')->timezone('UTC')->wit
 Schedule::command('settlements:generate')->weeklyOn(1, '03:00')->timezone('Africa/Kinshasa')->withoutOverlapping(60);
 Schedule::command('reconciliation:daily')->dailyAt('04:00')->timezone('Africa/Kinshasa')->withoutOverlapping(60);
 Schedule::command('support:flag-breaches')->everyFiveMinutes()->withoutOverlapping(10);
+// Admin console addresses past their end date, and stale access requests
+// (docs/ops/admin-vpn.md). The check itself already ignores them.
+Schedule::command('admin-network:expire')->everyFiveMinutes()->withoutOverlapping(10);
 // Dead push tokens are forgotten once their window is judged (PR #50 review 2).
 Schedule::command('push:settle-results')->everyFiveMinutes()->withoutOverlapping(10);
 

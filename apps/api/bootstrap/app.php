@@ -14,6 +14,7 @@ use App\Http\Middleware\HideInternalRoutesOnPublicHost;
 use App\Http\Middleware\MarkDeprecated;
 use App\Http\Middleware\RecordRequestMetrics;
 use App\Http\Middleware\RememberPhoneLanguage;
+use App\Http\Middleware\RequireAllowedAdminNetwork;
 use App\Http\Middleware\RequireFeature;
 use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\ResolvesDriver;
@@ -53,6 +54,9 @@ return Application::configure(basePath: dirname(__DIR__))
         channels: __DIR__.'/../routes/channels.php',
         health: '/up',
     )
+    // Listeners are listed by hand, in the order they run
+    // (App\Providers\ModuleListeners, tracker G-181), not discovered.
+    ->withEvents(discover: false)
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->api(prepend: [
             RecordRequestMetrics::class,
@@ -122,6 +126,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureAccountIsActive::class,
             'driver' => ResolvesDriver::class,
             'admin-two-factor' => RequireTwoFactorForAdmins::class,
+            // The admin API only from an address allowed into the admin
+            // console (docs/ops/admin-vpn.md).
+            'admin-network' => RequireAllowedAdminNetwork::class,
             'feature' => RequireFeature::class,
             'deprecated' => MarkDeprecated::class,
             'idempotency' => EnforcesIdempotency::class,

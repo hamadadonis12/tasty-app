@@ -83,21 +83,14 @@ final class ConcurrentAcceptanceTest extends TestCase
         $first = Driver::factory()->readyInGombe()->create();
         $second = Driver::factory()->readyInGombe()->create();
 
-        $delivery = Delivery::create([
+        $delivery = Delivery::factory()->create([
             'order_id' => $order->id,
-            'stage' => 'offerPending',
-            'branch_h3' => $branch->h3_cell,
-            'customer_h3' => $order->address->h3_cell,
-            'payout_centimes' => 250000,
         ]);
 
-        $make = fn (Driver $d, int $rank): DispatchOffer => DispatchOffer::create([
+        $make = fn (Driver $d, int $rank): DispatchOffer => DispatchOffer::factory()->create([
             'delivery_id' => $delivery->id,
             'driver_id' => $d->id,
-            'status' => 'offered',
             'rank' => $rank,
-            'expires_at' => now()->addSeconds(45),
-            'offered_at' => now(),
         ]);
 
         return [$delivery, $make($first, 1), $make($second, 2)];
@@ -246,13 +239,10 @@ final class ConcurrentAcceptanceTest extends TestCase
         $make = function () use ($branch, $driver): Delivery {
             $order = Order::factory()->ready()->create(['branch_id' => $branch->id]);
 
-            return Delivery::create([
+            return Delivery::factory()->create([
                 'order_id' => $order->id,
                 'driver_id' => $driver->id,
                 'stage' => 'toRestaurant',
-                'branch_h3' => $branch->h3_cell,
-                'customer_h3' => $order->address->h3_cell,
-                'payout_centimes' => 250000,
             ]);
         };
 
@@ -279,13 +269,10 @@ final class ConcurrentAcceptanceTest extends TestCase
         $driver = Driver::factory()->readyInGombe()->create();
 
         $first = Order::factory()->ready()->create(['branch_id' => $branch->id]);
-        $delivery = Delivery::create([
+        $delivery = Delivery::factory()->create([
             'order_id' => $first->id,
             'driver_id' => $driver->id,
             'stage' => 'toRestaurant',
-            'branch_h3' => $branch->h3_cell,
-            'customer_h3' => $first->address->h3_cell,
-            'payout_centimes' => 250000,
         ]);
 
         $delivery->forceFill(['stage' => 'delivered', 'delivered_at' => now()])->save();
@@ -293,13 +280,10 @@ final class ConcurrentAcceptanceTest extends TestCase
         // The partial index excludes terminal stages, so the same driver can
         // take another job immediately.
         $second = Order::factory()->ready()->create(['branch_id' => $branch->id]);
-        $next = Delivery::create([
+        $next = Delivery::factory()->create([
             'order_id' => $second->id,
             'driver_id' => $driver->id,
             'stage' => 'assigned',
-            'branch_h3' => $branch->h3_cell,
-            'customer_h3' => $second->address->h3_cell,
-            'payout_centimes' => 250000,
         ]);
 
         $this->assertNotNull($next->id);

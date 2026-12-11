@@ -4,6 +4,9 @@ Reads notifications from Kafka and sends them to phones:
 
 - **Firebase Cloud Messaging** for iPhones and Android phones
 - **Huawei Push Kit** for Huawei phones without Google services
+- **Apple (APNs) directly** for iPhone Live Activities only: the order card on
+  the lock screen and in the Dynamic Island while the app is closed, which
+  Firebase cannot send
 
 The API never talks to Firebase or Huawei. It writes one message per person to
 `push.notifications`, already translated for each of their phones. This
@@ -32,6 +35,14 @@ API worker ──► push.notifications ──► this service ──► Firebas
   screen where Android allows. iPhones get a time-sensitive alert with sound.
   Huawei phones get the notification on the app's `delivery_offers` channel.
   All of them expire with the offer (its `expires_at`, set by the API).
+- **Live Activities** (deliveries with service `apns`, data `type`
+  `live_activity`, written by the API's `SendLiveActivityUpdate`) go to
+  Apple over HTTP/2 with push type `liveactivity` and topic
+  `<bundle>.push-type.liveactivity`, signed with the token key (.p8). The
+  payload is `aps.event` (`update` or `end`), `aps.timestamp`,
+  `aps.content-state` (the app's Swift `ContentState`, as the API built it)
+  and, at the end, `aps.dismissal-date`. A card Apple no longer knows (410)
+  is reported `unregistered` and the API forgets it.
 - **No keys, no sending.** Without Firebase or Huawei keys, that provider's
   notifications are written to the log and reported delivered, so the rest of
   the chain can be tried first.
@@ -54,6 +65,11 @@ The message formats are JSON Schemas in [docs/events](../../docs/events);
 | `KAFKA_BROKERS` | (required) | e.g. `kafka:9092` |
 | `FCM_CREDENTIALS` | | Path to the Firebase service-account JSON |
 | `HMS_APP_ID`, `HMS_CLIENT_ID`, `HMS_CLIENT_SECRET` | | Huawei AppGallery Connect app credentials |
+| `APNS_KEY_PATH`, `APNS_KEY_ID`, `APNS_TEAM_ID` | | Apple token key (.p8) for Live Activities; off when empty |
+| `APNS_BUNDLE_ID` | `com.tastylife.customer` | The Customer app's bundle id |
+| `APNS_ENVIRONMENT` | `production` | `sandbox` for builds run from Xcode |
+| `APNS_VOIP_ENABLED` | `false` | In-app calls ring on iPhones through Apple PushKit (same key as above); `true` once both apps have the Voice over IP capability ([in-app-calls.md](../../docs/ops/in-app-calls.md)) |
+| `APNS_VOIP_CUSTOMER_BUNDLE_ID`, `APNS_VOIP_DRIVER_BUNDLE_ID` | `APNS_BUNDLE_ID`, `com.tastylife.driver` | Each app's bundle id; the topic is `<bundle id>.voip` |
 | `PUSH_TOPIC` / `PUSH_RESULTS_TOPIC` / `PUSH_DEAD_LETTER_TOPIC` | `push.notifications` / `push.results` / `push.notifications.dead` | |
 | `KAFKA_GROUP_ID` | `push-notifications` | Run more copies with the same group to share the work |
 | `KAFKA_PARTITIONS`, `KAFKA_REPLICATION_FACTOR` | 3, 1 | Used when creating missing topics |

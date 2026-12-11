@@ -1,0 +1,6 @@
+# Gitleaks findings checked by hand and known to be safe (one fingerprint a line:
+# commit:file:rule:line). Keep a reason next to each.
+
+# 2026-11-30, deploy/.env.example: the sslip.io host name api.2-25-17-109.sslip.io,
+# read as a generic API key. A public address, not a secret.
+c4d599e4fbe8931772425ae390507bf53fede327:deploy/.env.example:generic-api-key:7

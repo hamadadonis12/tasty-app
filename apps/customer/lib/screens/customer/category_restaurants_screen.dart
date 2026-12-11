@@ -10,6 +10,7 @@ import '../../models/restaurant.dart';
 import '../../state/cart_controller.dart';
 import 'restaurant_detail_screen.dart';
 import '../../widgets/listenable_selector.dart';
+import '../../features/catalogue/search_text.dart';
 import '../../l10n/tr.dart';
 
 /// Lightweight "all restaurants in category X" screen. Used by the home
@@ -18,7 +19,8 @@ import '../../l10n/tr.dart';
 ///
 /// [categoryLabel] is the human-friendly title shown in the app bar
 /// ("Healthy", "Late Night"). [tags] is the list of cuisine / mood tags
-/// any of which is enough to match a restaurant (case-insensitive).
+/// any of which is enough to match a restaurant (case-insensitive); none
+/// lists every restaurant that delivers to the customer.
 class CategoryRestaurantsScreen extends StatelessWidget {
   const CategoryRestaurantsScreen({
     super.key,
@@ -30,10 +32,12 @@ class CategoryRestaurantsScreen extends StatelessWidget {
   final List<String> tags;
 
   List<Restaurant> _matches() {
-    final lowered = tags.map((t) => t.toLowerCase()).toList();
+    // No tags: every restaurant that delivers here, for "See All" (TL-053).
     return CustomerServices.instance.catalogue.restaurants.where((r) {
-      final hay = '${r.cuisine} ${r.tags.join(' ')} ${r.name}'.toLowerCase();
-      return lowered.any(hay.contains);
+      if (tags.isEmpty) return true;
+      // Codes and names, accents and hyphens forgiven (QA TL-024).
+      final hay = '${r.cuisine} ${r.tags.join(' ')} ${r.name}';
+      return tags.any((t) => SearchText.matches(hay, t));
     }).toList()..sort((a, b) => b.rating.compareTo(a.rating));
   }
 
@@ -152,6 +156,7 @@ class _RestaurantTile extends StatelessWidget {
                     children: [
                       TastyFoodImage(path: 
                         restaurant.heroImage,
+                        logoAsset: restaurant.logoAsset,
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) =>
                             Container(color: scheme.surfaceContainer),

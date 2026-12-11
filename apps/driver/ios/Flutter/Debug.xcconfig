@@ -1,1 +1,5 @@
 #include "Generated.xcconfig"
+// The Google Maps key, if this machine has one. Optional include (#include?)
+// so a checkout with no key still builds - the app then shows its own drawn
+// map. Never committed; see docs/map-first.md.
+#include? "Maps.xcconfig"

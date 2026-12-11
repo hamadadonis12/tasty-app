@@ -8,19 +8,15 @@ use App\Application\Customers\LoyaltyLedger;
 use App\Application\Events\DomainEvents;
 use App\Application\Growth\DiscountCodes;
 use App\Application\Menus\BranchStock;
-use App\Application\Payments\PaymentService;
 use App\Application\Realtime\EventBus;
 use App\Application\Risk\RiskRules;
-use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Events\OrderBecameReady;
-use App\Models\Delivery;
-use App\Models\DeliveryEvent;
-use App\Models\DispatchOffer;
-use App\Models\Driver;
+use App\Events\OrderCancelled;
+use App\Events\OrderCancelling;
 use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\User;
@@ -66,18 +62,16 @@ final class OrderStateMachine
             /*
              * One lock order everywhere (audit G-97, docs/architecture/
              * locking.md): delivery rows first, then the order, then offers
-             * and drivers. A cancellation touches the order's delivery, so it
-             * takes the delivery lock before the order's - the order an
-             * offer acceptance takes them in. Taken the other way round, a
-             * driver accepting while the restaurant cancelled deadlocked and
-             * one of the two failed with a server error.
+             * and drivers. A cancellation touches the order's delivery, so
+             * Fulfilment takes the delivery lock before the order's - the
+             * order an offer acceptance takes them in. Taken the other way
+             * round, a driver accepting while the restaurant cancelled
+             * deadlocked and one of the two failed with a server error.
+             * Fulfilment owns those rows, so it is told rather than reached
+             * into (tracker G-97): its listener only locks.
              */
             if ($to === OrderStatus::Cancelled) {
-                Delivery::where('order_id', $order->id)
-                    ->whereNotIn('stage', [DeliveryStage::Delivered->value, DeliveryStage::Cancelled->value, DeliveryStage::Reassigned->value])
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->pluck('id');
+                event(new OrderCancelling($order->id));
             }
 
             // Locked for the duration: two staff tapping "Ready" at once must
@@ -162,7 +156,6 @@ final class OrderStateMachine
                 /** @var OrderStatus $previous cast by the model, see Order::casts() */
                 $previous = $from;
                 $this->returnStock($order, $previous);
-                $this->closeLiveDeliveries($order, $actor, $reason);
 
                 // Points spent on an order that did not happen go back to the
                 // customer (audit G-135).
@@ -170,9 +163,13 @@ final class OrderStateMachine
                 // A discount code's use is given back (audit G-127).
                 app(DiscountCodes::class)->release($order);
 
-                // And money: a waiting payment is stopped, a completed one
-                // flagged for refund (audit NF-022).
-                app(PaymentService::class)->orderCancelled($order);
+                /*
+                 * The other modules follow, in this transaction (tracker
+                 * G-97, G-181): Fulfilment closes the delivery and frees its
+                 * driver (audit G-133), Payments stops a waiting payment or
+                 * flags a completed one for refund (audit NF-022).
+                 */
+                event(new OrderCancelled($order->id, $actor?->id, $reason));
             }
 
             $this->events->orderChanged($order, $from->value, $to->value);
@@ -197,61 +194,6 @@ final class OrderStateMachine
 
             return $order->fresh();
         });
-    }
-
-    /**
-     * A cancelled order takes its delivery with it.
-     *
-     * Before this, cancelling an order left its delivery open: drivers kept
-     * being offered it and could be paid for food nobody wanted (audit G-133,
-     * N-04). Open offers are closed and the driver is freed at once.
-     */
-    private function closeLiveDeliveries(Order $order, ?User $actor, ?string $reason): void
-    {
-        $live = Delivery::where('order_id', $order->id)
-            ->whereNotIn('stage', [DeliveryStage::Delivered->value, DeliveryStage::Cancelled->value, DeliveryStage::Reassigned->value])
-            ->lockForUpdate()
-            ->get();
-
-        foreach ($live as $delivery) {
-            /** @var DeliveryStage $from */
-            $from = $delivery->stage;
-
-            $delivery->forceFill([
-                'stage' => DeliveryStage::Cancelled,
-                'cancelled_at' => now(),
-                'cancellation_reason' => $reason ?? 'order_cancelled',
-            ])->save();
-
-            DeliveryEvent::create([
-                'delivery_id' => $delivery->id,
-                'from_stage' => $from->value,
-                'to_stage' => DeliveryStage::Cancelled->value,
-                'actor_type' => $actor === null ? 'system' : 'user',
-                'actor_id' => $actor?->id,
-                'actor_user_id' => $actor?->id,
-                // A code; the order's own history carries its reason (NF-054).
-                'reason' => 'order_cancelled',
-                'occurred_at' => now(),
-            ]);
-
-            $offered = DispatchOffer::where('delivery_id', $delivery->id)->where('status', 'offered');
-            $askedDrivers = (clone $offered)->pluck('driver_id');
-            $offered->update(['status' => 'expired', 'responded_at' => now(), 'updated_at' => now()]);
-
-            // Drivers who were being asked are free for other orders at once,
-            // and told, so the offer leaves their screen (audit NF-043).
-            Driver::whereIn('id', $askedDrivers)->update(['idle_since' => now()]);
-
-            foreach (Driver::whereIn('id', $askedDrivers)->get() as $asked) {
-                $this->events->offerTaken($asked, $delivery);
-            }
-
-            $delivery->driver?->forceFill(['idle_since' => now()])->save();
-
-            $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Cancelled->value);
-            $this->domainEvents->deliveryStageChanged($delivery, $from->value, DeliveryStage::Cancelled->value, $actor === null ? 'system' : 'admin');
-        }
     }
 
     /**

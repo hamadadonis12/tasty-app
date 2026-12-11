@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ApiError, type ApiErrorCode } from "./errors";
 import { getLocale } from "./i18n/server";
 import { signoutUrl } from "./signout-proof";
+import { traceHeaders } from "./trace";
 
 /**
  * The one place this portal talks to TastyLife.
@@ -83,6 +84,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       method: options.method ?? "GET",
       headers: {
         Accept: "application/json",
+        ...(await traceHeaders()),
         ...(await forwardedFor()),
         // The API answers in this language, so its messages match the page.
         "Accept-Language": await getLocale(),
@@ -141,6 +143,7 @@ export async function apiPage<T>(
     method: options.method ?? "GET",
     headers: {
       Accept: "application/json",
+        ...(await traceHeaders()),
       ...(await forwardedFor()),
       "Accept-Language": await getLocale(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),

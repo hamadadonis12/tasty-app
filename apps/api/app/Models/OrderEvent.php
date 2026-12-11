@@ -28,6 +28,7 @@ class OrderEvent extends Model
         return ['occurred_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<Order, $this> */
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);

@@ -5,7 +5,8 @@ import '../l10n/tr.dart';
 ///
 /// The files are extracted from the partners' own logo sheet (`LOGOS.pdf`) and
 /// stored under `assets/logos/` as **local assets**, so branding renders with
-/// no network — same rule the food photography follows (see [TastyFoodAssets]).
+/// no network. They also stand in for a restaurant without photos (see
+/// [TastyBrandPlaceholder]).
 ///
 /// Identity is keyed by the stable restaurant **id**, never by display name:
 /// the names carry typographic apostrophes (`Shawar’Mama`, `N’ice Cream`) and

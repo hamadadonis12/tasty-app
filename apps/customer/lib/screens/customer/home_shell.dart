@@ -1,13 +1,12 @@
 import 'dart:async';
 
-import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'account_profile_screen.dart';
 import 'immersive_home_screen.dart';
-import '../../domain/models/order_models.dart';
+import '../../features/orders/active_order_card.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/orders/order_history_screen.dart';
@@ -20,9 +19,9 @@ import '../../l10n/tr.dart';
 ///
 /// Wraps the existing tab-content screens in an [IndexedStack] so each tab
 /// preserves its scroll position and state when the user switches away
-/// and back. When an order is in progress, a slim active-order bar sits
-/// above the bottom nav so customers can jump back to the tracker from
-/// any tab (PRD FR-C-011).
+/// and back. While orders are on their way, a floating card for each sits
+/// above the bottom nav so customers can jump back to the tracker from any
+/// tab (PRD FR-C-011; HungerStation pass).
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, this.initialIndex = 0});
 
@@ -79,13 +78,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   /// again, the token kept fresh (RM-41), then the orders read.
   Future<void> _onResumed() async {
     await CustomerServices.instance.session.onAppResumed();
+    // Restaurants and open menus read again (customer app audit P0 item 2):
+    // a kitchen that opened, paused or got busy while the app was away
+    // used to keep its old state until the app restarted.
+    unawaited(CustomerServices.instance.catalogue.refreshAll());
     await _refreshOrders();
   }
 
   Future<void> _refreshOrders({bool onlyWhileActive = false}) async {
     final session = CustomerServices.instance.session;
     if (!session.isAuthenticated) return;
-    if (onlyWhileActive && session.activeOrder == null) return;
+    if (onlyWhileActive && session.activeOrders.isEmpty) return;
     await session.refreshActiveOrder();
     if (!onlyWhileActive) await CustomerServices.instance.orders.load();
   }
@@ -116,25 +119,27 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               return UpdateBanner(session: session);
             },
           ),
-          // Slim active-order bar floats just above the glass tab bar.
-          //
-          // Driven by the backend's active order, not by a locally simulated
-          // one: if the server says nothing is on its way, nothing is.
+          // The orders on their way, as a floating card above the glass tab
+          // bar (HungerStation pass): one card, or a pager with dots when
+          // there are a few. Driven by the backend's orders, not by a
+          // locally simulated one: if the server says nothing is on its
+          // way, nothing is. The tab content scrolls behind it and the home
+          // list leaves room for it (extendBody reports its height).
           ListenableBuilder(
             listenable: CustomerServices.instance.session,
             builder: (context, _) {
-              final order = CustomerServices.instance.session.activeOrder;
-              if (order == null) return const SizedBox.shrink();
-              return _ActiveOrderBar(
-                order: order,
-                onTap: () {
-                  HapticFeedback.mediumImpact();
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const LiveTrackingScreen(),
-                    ),
-                  );
-                },
+              final orders = CustomerServices.instance.session.activeOrders;
+              if (orders.isEmpty) return const SizedBox.shrink();
+              return SafeArea(
+                top: false,
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: ActiveOrdersPager(
+                    orders: orders,
+                    onOpen: (order) => _openOrder(order.id),
+                  ),
+                ),
               );
             },
           ),
@@ -170,73 +175,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ActiveOrderBar extends StatelessWidget {
-  const _ActiveOrderBar({required this.order, required this.onTap});
-
-  /// The backend's order. Nothing here is computed on the device - no stage
-  /// advanced by a timer, no driver name, and no handover code, which is a
-  /// credential and belongs on the tracking screen behind its own request.
-  final CustomerOrder order;
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-
-    final label = switch (order.status) {
-      'placed' => order.restaurant == null
-          ? tr('Sent to the restaurant')
-          : tr('Sent to {name}', {'name': order.restaurant}),
-      'accepted' || 'preparing' => tr('Your order is being prepared'),
-      'ready' => tr('Ready, waiting for a driver'),
-      'dispatched' => tr('A driver is collecting your order'),
-      'picked_up' => tr('On the way to you'),
-      _ => tr('Tap to follow your order'),
-    };
-
-    final icon = switch (order.status) {
-      'accepted' || 'preparing' => Icons.restaurant_menu,
-      'dispatched' || 'picked_up' => Icons.pedal_bike,
-      _ => Icons.receipt_long,
-    };
-
-    return Material(
-      color: scheme.primaryContainer,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: TastySpacing.marginPage,
-            vertical: 10,
-          ),
-          child: Row(
-            children: [
-              Icon(icon, size: 18, color: scheme.onPrimaryContainer),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.labelLarge?.copyWith(color: scheme.onPrimaryContainer),
-                ),
-              ),
-              Text(
-                order.reference,
-                style: text.labelSmall?.copyWith(color: scheme.onPrimaryContainer),
-              ),
-              const SizedBox(width: 6),
-              Icon(Icons.chevron_right, size: 18, color: scheme.onPrimaryContainer),
-            ],
-          ),
-        ),
       ),
     );
   }

@@ -327,6 +327,10 @@ final class CustomerOrderEndpointTest extends TestCase
         $this->assertSame('Lab Classic', $response->json('data.items.0.name'));
         $this->assertSame('Extra cheese', $response->json('data.items.0.modifiers.0.name'));
         $this->assertSame('h3_grid_rings_demo_placeholder', $response->json('data.totals.delivery_fee_basis'));
+        // The menu's ids, so Reorder can fill the bag again (TL-060).
+        $this->assertSame($this->cheese->public_id, $response->json('data.items.0.modifiers.0.id'));
+        $this->assertSame($this->burger->public_id, $response->json('data.items.0.item_id'));
+        $this->assertNull($response->json('data.items.0.combo_id'));
     }
 
     #[Test]
@@ -430,9 +434,9 @@ final class CustomerOrderEndpointTest extends TestCase
     #[Test]
     public function a_retry_does_not_write_a_second_history_event_or_spend_points_twice(): void
     {
-        LoyaltyEntry::create([
-            'customer_id' => $this->customer->id, 'reason' => 'bonus',
-            'points' => 1000, 'occurred_at' => now(),
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $this->customer->id,
+            'points' => 1000,
         ]);
 
         BranchMenuItem::create([
@@ -523,15 +527,104 @@ final class CustomerOrderEndpointTest extends TestCase
     }
 
     #[Test]
-    public function a_second_order_while_one_is_on_the_way_refuses_with_its_own_code(): void
+    public function a_second_and_third_order_on_the_way_are_allowed(): void
     {
-        $first = $this->place('first')->assertCreated();
+        // Several at once, like other delivery apps: a different key is a
+        // different order.
+        $this->place('first')->assertCreated();
+        $this->place('second')->assertCreated();
+        $this->place('third')->assertCreated();
 
-        $response = $this->place('second')->assertStatus(409);
+        $this->assertSame(3, Order::count());
+    }
+
+    #[Test]
+    public function one_more_than_the_cap_refuses_with_its_own_code_and_the_live_orders(): void
+    {
+        config(['orders.max_active_per_customer' => 2]);
+
+        $first = $this->place('first')->assertCreated();
+        $second = $this->place('second')->assertCreated();
+
+        $response = $this->place('third')->assertStatus(409);
 
         $this->assertSame('ORDER_ALREADY_ACTIVE', $response->json('error.code'));
-        // Carrying the live order, so the app can offer to open it.
-        $this->assertSame($first->json('data.id'), $response->json('error.details.order_id'));
+        // A sentence the customer can read, with the number in it.
+        $this->assertStringContainsString('2', (string) $response->json('error.message'));
+        // The newest live order, so the app can offer to open it, and all of them.
+        $this->assertSame($second->json('data.id'), $response->json('error.details.order_id'));
+        $this->assertSame(2, $response->json('error.details.limit'));
+        $this->assertSame(
+            [$second->json('data.id'), $first->json('data.id')],
+            array_column((array) $response->json('error.details.orders'), 'id'),
+        );
+        $this->assertSame(2, Order::count());
+    }
+
+    #[Test]
+    public function a_delivered_order_frees_a_place_under_the_cap(): void
+    {
+        config(['orders.max_active_per_customer' => 1]);
+
+        $first = $this->place('first')->assertCreated();
+        $this->place('second')->assertStatus(409);
+
+        Order::where('public_id', $first->json('data.id'))->update(['status' => 'delivered']);
+
+        $this->place('second')->assertCreated();
+    }
+
+    #[Test]
+    public function a_double_tap_at_the_cap_is_still_the_same_order_not_a_refusal(): void
+    {
+        config(['orders.max_active_per_customer' => 1]);
+
+        $first = $this->place('same')->assertCreated();
+
+        // The repeated Confirm carries the same key: it is answered with the
+        // order it already made, not refused for being one too many.
+        $again = $this->place('same')->assertSuccessful();
+
+        $this->assertSame($first->json('data.id'), $again->json('data.id'));
+        $this->assertSame(1, Order::count());
+    }
+
+    #[Test]
+    public function the_price_check_says_beforehand_when_the_cap_is_reached(): void
+    {
+        config(['orders.max_active_per_customer' => 1]);
+
+        $live = $this->place('first')->assertCreated();
+
+        $response = $this->postJson('/api/v1/customer/cart/validate', [
+            'branch_id' => $this->branch->public_id,
+            'address_id' => $this->addressId,
+            'lines' => $this->cart(),
+        ], $this->headers())->assertOk();
+
+        // Shown with the other problems before Confirm, not after it.
+        $this->assertFalse($response->json('data.orderable'));
+        $this->assertNull($response->json('data.quote'));
+        $change = collect((array) $response->json('data.changes'))->firstWhere('type', 'active_order_limit');
+        $this->assertNotNull($change);
+        $this->assertNotSame('', $change['detail']);
+        $this->assertSame(1, $change['limit']);
+        $this->assertSame($live->json('data.id'), $change['orders'][0]['id']);
+    }
+
+    #[Test]
+    public function the_price_check_says_nothing_about_the_cap_below_it(): void
+    {
+        $this->place('first')->assertCreated();
+
+        $response = $this->postJson('/api/v1/customer/cart/validate', [
+            'branch_id' => $this->branch->public_id,
+            'address_id' => $this->addressId,
+            'lines' => $this->cart(),
+        ], $this->headers())->assertOk();
+
+        $this->assertTrue($response->json('data.orderable'));
+        $this->assertNull(collect((array) $response->json('data.changes'))->firstWhere('type', 'active_order_limit'));
     }
 
     #[Test]
@@ -612,6 +705,26 @@ final class CustomerOrderEndpointTest extends TestCase
     }
 
     #[Test]
+    public function every_order_on_its_way_comes_back_in_full_newest_first(): void
+    {
+        $first = $this->place('first')->assertCreated();
+        $second = $this->place('second')->assertCreated();
+        Order::where('public_id', $first->json('data.id'))->update(['placed_at' => now()->subMinutes(5)]);
+
+        $response = $this->getJson('/api/v1/customer/orders/active', $this->headers())->assertOk();
+
+        $this->assertSame($second->json('data.id'), $response->json('data.id'));
+        $this->assertSame(
+            [$second->json('data.id'), $first->json('data.id')],
+            array_column((array) $response->json('meta.orders'), 'id'),
+        );
+        // In full: what the home card shows for each.
+        $this->assertSame($first->json('data.reference'), $response->json('meta.orders.1.reference'));
+        $this->assertArrayHasKey('arrival', $response->json('meta.orders.1'));
+        $this->assertSame($first->json('data.id'), $response->json('meta.also_active.0.id'));
+    }
+
+    #[Test]
     public function another_customers_order_is_indistinguishable_from_one_that_does_not_exist(): void
     {
         $mine = $this->place('k')->assertCreated();
@@ -648,13 +761,10 @@ final class CustomerOrderEndpointTest extends TestCase
         $driver = Driver::factory()->readyInGombe()->create();
         $driver->user->forceFill(['name' => 'Papy Ndala'])->save();
 
-        $delivery = Delivery::create([
+        $delivery = Delivery::factory()->create([
             'order_id' => $order->id,
             'driver_id' => $driver->id,
             'stage' => 'toCustomer',
-            'branch_h3' => $this->branch->h3_cell,
-            'customer_h3' => $order->address->h3_cell,
-            'payout_centimes' => 250000,
         ]);
 
         $during = $this->getJson('/api/v1/customer/orders/'.$placed->json('data.id').'/tracking', $this->headers())
@@ -683,13 +793,10 @@ final class CustomerOrderEndpointTest extends TestCase
         $order = Order::sole();
         $driver = Driver::factory()->readyInGombe()->create();
 
-        Delivery::create([
+        Delivery::factory()->create([
             'order_id' => $order->id,
             'driver_id' => $driver->id,
             'stage' => 'toCustomer',
-            'branch_h3' => $this->branch->h3_cell,
-            'customer_h3' => $order->address->h3_cell,
-            'payout_centimes' => 250000,
         ]);
 
         $body = $this->getJson('/api/v1/customer/orders/'.$placed->json('data.id').'/tracking', $this->headers())
@@ -758,15 +865,16 @@ final class CustomerOrderEndpointTest extends TestCase
     #[Test]
     public function the_ledger_explains_the_balance_and_shows_nobody_elses(): void
     {
-        LoyaltyEntry::create([
-            'customer_id' => $this->customer->id, 'reason' => 'bonus',
-            'points' => 500, 'note' => 'Welcome', 'occurred_at' => now(),
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $this->customer->id,
+            'points' => 500,
+            'note' => 'Welcome',
         ]);
 
         [$other] = $this->register('+243850000002', 'b@example.test');
-        LoyaltyEntry::create([
-            'customer_id' => $other->id, 'reason' => 'bonus',
-            'points' => 9999, 'occurred_at' => now(),
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $other->id,
+            'points' => 9999,
         ]);
 
         $response = $this->getJson('/api/v1/customer/loyalty/ledger', $this->headers())->assertOk();

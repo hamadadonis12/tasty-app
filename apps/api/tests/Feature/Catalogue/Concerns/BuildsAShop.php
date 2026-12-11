@@ -68,7 +68,7 @@ trait BuildsAShop
         $this->address = CustomerAddress::factory()->at(...self::HOME)->create(['customer_id' => $this->customer->id]);
 
         $this->owner = User::factory()->owner()->create();
-        RestaurantUser::create(['restaurant_id' => $this->restaurant->id, 'user_id' => $this->owner->id, 'role' => 'owner']);
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $this->restaurant->id, 'user_id' => $this->owner->id]);
     }
 
     protected function customerUser(?Customer $customer = null): User
@@ -108,12 +108,10 @@ trait BuildsAShop
 
         $driver ??= Driver::factory()->approved()->create();
 
-        Delivery::create([
+        Delivery::factory()->create([
             'order_id' => $order->id,
             'driver_id' => $driver->id,
             'stage' => DeliveryStage::Delivered,
-            'branch_h3' => $this->branch->h3_cell,
-            'customer_h3' => $this->branch->h3_cell,
             'payout_centimes' => 200000,
             'delivered_at' => now()->subMinutes(5),
         ]);

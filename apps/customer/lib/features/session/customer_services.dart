@@ -8,6 +8,9 @@ import '../../api/app_config.dart';
 import '../../data/api_customer_repositories.dart';
 import '../../data/api_engagement_repository.dart';
 import '../../data/token_store.dart';
+import '../../services/customer_live_updates.dart';
+import '../../services/live_activity.dart';
+import '../../services/live_order_card.dart';
 import '../../services/location_provider.dart';
 import '../../state/local_store.dart';
 import '../catalogue/catalogue_controller.dart';
@@ -28,6 +31,8 @@ class CustomerServices {
     this.client,
     this.devices,
     this.engagement,
+    this.live,
+    this.liveActivity,
   });
 
   /// The real thing: secure storage, HTTP, the device's GPS.
@@ -81,12 +86,54 @@ class CustomerServices {
       }
     });
 
+    // Live updates (G-20): where the socket is comes from the event feed,
+    // and joining a channel is signed by the API with the usual token.
+    final live = config.liveUpdates
+        ? (CustomerLiveUpdates(
+            session: session,
+            apiBaseUrl: config.apiBaseUrl,
+            card: LiveOrderCard.instance,
+            readFeed: () async {
+              final result = await client.get('/events', query: const {'limit': '1'});
+              final data = result.valueOrNull?['data'];
+              return data is Map ? data.cast<String, dynamic>() : null;
+            },
+            authorise: (socketId, channel) async {
+              final result = await client.post(
+                '/broadcasting/auth',
+                body: {'socket_id': socketId, 'channel_name': channel},
+              );
+              // Not the usual envelope: the live-update server's own shape.
+              final auth = result.valueOrNull?['auth'];
+              return auth is String && auth.isNotEmpty ? auth : null;
+            },
+          )..attach())
+        : null;
+
+    // The iPhone's Live Activity hands its push token to the API, so the
+    // card stays current while the app is closed.
+    final liveActivity = LiveActivityMirror(
+      sendToken: (orderId, token) async {
+        await client.put('/customer/orders/$orderId/live-activity', body: {
+          'token': token,
+          'install_id': await tokens.installId(),
+        });
+      },
+      forgetToken: (orderId) async {
+        await client.delete('/customer/orders/$orderId/live-activity', body: {
+          'install_id': await tokens.installId(),
+        });
+      },
+    );
+
     return CustomerServices(
       config: config,
       session: session,
       client: client,
       devices: devices,
       engagement: ApiEngagementRepository(client: client),
+      live: live,
+      liveActivity: liveActivity,
     );
   }
 
@@ -96,6 +143,14 @@ class CustomerServices {
 
   /// This phone and its push notifications; null in tests.
   final DeviceRegistrar? devices;
+
+  /// Live updates from the live-update server (G-20); null in tests and
+  /// when the build turned them off.
+  final CustomerLiveUpdates? live;
+
+  /// The iPhone's Live Activity (the order on the lock screen and in the
+  /// Dynamic Island); null in tests.
+  final LiveActivityMirror? liveActivity;
 
   /// Ratings, help articles and requests, referrals (audits G-111, G-129,
   /// G-127). Null in tests that do not install one; screens then fall back
@@ -133,6 +188,7 @@ class CustomerServices {
     _instance?._catalogue?.dispose();
     _instance?._orders?.dispose();
     _instance?._rewards?.dispose();
+    _instance?.live?.dispose();
     _instance?.client?.close();
     _instance = null;
   }

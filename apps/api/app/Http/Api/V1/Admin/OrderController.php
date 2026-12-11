@@ -26,6 +26,7 @@ use App\Models\OrderEvent;
 use App\Models\OrderItem;
 use App\Models\RiskFlag;
 use App\Models\User;
+use App\Support\Security\ContactMask;
 use App\Support\SystemText;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -167,7 +168,9 @@ final class OrderController extends Controller
             ...self::row($model),
             'customer' => $customer === null ? null : [
                 'name' => $customer->getAttribute('name'),
-                'phone' => $customer->getAttribute('phone'),
+                // Masked ("••••••••4567"); in full only through "Show number"
+                // (ContactRevealController), which is audited.
+                'phone' => ContactMask::phone($customer->getAttribute('phone')),
             ],
             'delivery_area' => $model->dropoffArea(),
             'payment_state' => $model->paymentState(),

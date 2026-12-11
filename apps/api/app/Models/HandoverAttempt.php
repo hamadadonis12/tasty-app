@@ -28,6 +28,7 @@ class HandoverAttempt extends Model
         return ['attempted_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<Delivery, $this> */
     public function delivery(): BelongsTo
     {
         return $this->belongsTo(Delivery::class);

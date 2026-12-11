@@ -1443,6 +1443,450 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A second order on your way: it joins {reference}.'**
   String groupedOfferPlain(String reference);
+
+  /// Driver terms
+  ///
+  /// In en, this message translates to:
+  /// **'Driver terms'**
+  String get driverTermsTitle;
+
+  /// Read the terms you work under. You need to accept them to go online.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the terms you work under. You need to accept them to go online.'**
+  String get driverTermsIntro;
+
+  /// Version {version}
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String driverTermsVersion(String version);
+
+  /// I have read and accept these terms
+  ///
+  /// In en, this message translates to:
+  /// **'I have read and accept these terms'**
+  String get acceptDriverTerms;
+
+  /// You have accepted these terms.
+  ///
+  /// In en, this message translates to:
+  /// **'You have accepted these terms.'**
+  String get driverTermsAccepted;
+
+  /// There are no terms to accept yet.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no terms to accept yet.'**
+  String get driverTermsNone;
+
+  /// New driver terms: read and accept them to go online.
+  ///
+  /// In en, this message translates to:
+  /// **'New driver terms: read and accept them to go online.'**
+  String get driverTermsBanner;
+
+  /// Read the terms
+  ///
+  /// In en, this message translates to:
+  /// **'Read the terms'**
+  String get driverTermsRead;
+
+  /// Where I am paid
+  ///
+  /// In en, this message translates to:
+  /// **'Where I am paid'**
+  String get payoutTitle;
+
+  /// Your earnings are paid to this account. A new one is checked by TastyLife and used {hours} hours after the change at the earliest.
+  ///
+  /// In en, this message translates to:
+  /// **'Your earnings are paid to this account. A new one is checked by TastyLife and used {hours} hours after the change at the earliest.'**
+  String payoutIntro(int hours);
+
+  /// Paid to
+  ///
+  /// In en, this message translates to:
+  /// **'Paid to'**
+  String get payoutInUse;
+
+  /// No account checked yet. Add one so you can be paid.
+  ///
+  /// In en, this message translates to:
+  /// **'No account checked yet. Add one so you can be paid.'**
+  String get payoutNone;
+
+  /// {label} is waiting for TastyLife to check it.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} is waiting for TastyLife to check it.'**
+  String payoutWaitingCheck(String label);
+
+  /// {label} is checked and will be used from {date}.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} is checked and will be used from {date}.'**
+  String payoutWaitingHold(String label, String date);
+
+  /// {label} was not accepted: {reason}
+  ///
+  /// In en, this message translates to:
+  /// **'{label} was not accepted: {reason}'**
+  String payoutRejected(String label, String reason);
+
+  /// Change payout account
+  ///
+  /// In en, this message translates to:
+  /// **'Change payout account'**
+  String get payoutChange;
+
+  /// Mobile money
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile money'**
+  String get payoutMobileMoney;
+
+  /// Bank account
+  ///
+  /// In en, this message translates to:
+  /// **'Bank account'**
+  String get payoutBank;
+
+  /// Network
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get payoutNetwork;
+
+  /// Mobile money number
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile money number'**
+  String get payoutPhone;
+
+  /// Bank
+  ///
+  /// In en, this message translates to:
+  /// **'Bank'**
+  String get payoutBankName;
+
+  /// Account number
+  ///
+  /// In en, this message translates to:
+  /// **'Account number'**
+  String get payoutAccountNumber;
+
+  /// Name on the account
+  ///
+  /// In en, this message translates to:
+  /// **'Name on the account'**
+  String get payoutHolderName;
+
+  /// Send for checking
+  ///
+  /// In en, this message translates to:
+  /// **'Send for checking'**
+  String get payoutSave;
+
+  /// Sent. TastyLife will check it; until then you are paid to your current account.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent. TastyLife will check it; until then you are paid to your current account.'**
+  String get payoutSent;
+
+  /// Fill in every field.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in every field.'**
+  String get payoutFillAll;
+
+  /// Open the menu
+  ///
+  /// In en, this message translates to:
+  /// **'Open the menu'**
+  String get openMenu;
+
+  /// The line on the map goes straight to the stop; it is not the road route. Use Navigate for that.
+  ///
+  /// In en, this message translates to:
+  /// **'The line on the map goes straight to the stop; it is not the road route. Use Navigate for that.'**
+  String get mapStraightLine;
+
+  /// Your position is not known yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your position is not known yet.'**
+  String get mapNoPosition;
+
+  /// You
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get mapYou;
+
+  /// Navigate
+  ///
+  /// In en, this message translates to:
+  /// **'Navigate'**
+  String get navigate;
+
+  /// Call
+  ///
+  /// In en, this message translates to:
+  /// **'Call'**
+  String get call;
+
+  /// Help
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get help;
+
+  /// Help with this delivery
+  ///
+  /// In en, this message translates to:
+  /// **'Help with this delivery'**
+  String get helpTitle;
+
+  /// Open in Waze instead
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Waze instead'**
+  String get openInWaze;
+
+  /// Waze could not be opened on this phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Waze could not be opened on this phone.'**
+  String get wazeCouldNotOpen;
+
+  /// Go to the restaurant
+  ///
+  /// In en, this message translates to:
+  /// **'Go to the restaurant'**
+  String get stepGoToRestaurant;
+
+  /// At the restaurant
+  ///
+  /// In en, this message translates to:
+  /// **'At the restaurant'**
+  String get stepAtRestaurant;
+
+  /// Picked up
+  ///
+  /// In en, this message translates to:
+  /// **'Picked up'**
+  String get stepPickedUp;
+
+  /// Go to the customer
+  ///
+  /// In en, this message translates to:
+  /// **'Go to the customer'**
+  String get stepGoToCustomer;
+
+  /// Arrived
+  ///
+  /// In en, this message translates to:
+  /// **'Arrived'**
+  String get stepArrived;
+
+  /// Handover code
+  ///
+  /// In en, this message translates to:
+  /// **'Handover code'**
+  String get stepHandoverCode;
+
+  /// Step {current} of {total}: {name}
+  ///
+  /// In en, this message translates to:
+  /// **'Step {current} of {total}: {name}'**
+  String stepProgress(int current, int total, String name);
+
+  /// Swipe to confirm
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe to confirm'**
+  String get swipeToConfirm;
+
+  /// Show details
+  ///
+  /// In en, this message translates to:
+  /// **'Show details'**
+  String get showDetails;
+
+  /// Hide details
+  ///
+  /// In en, this message translates to:
+  /// **'Hide details'**
+  String get hideDetails;
+
+  /// {distance} from you, in a straight line
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} from you, in a straight line'**
+  String offerPickupDistance(String distance);
+
+  /// Call the customer in the app (free)
+  ///
+  /// In en, this message translates to:
+  /// **'Call the customer in the app (free)'**
+  String get callCustomerInApp;
+
+  /// Calling {name}…
+  ///
+  /// In en, this message translates to:
+  /// **'Calling {name}…'**
+  String callCalling(String name);
+
+  /// {name} is calling
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is calling'**
+  String callIsCalling(String name);
+
+  /// Connecting…
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get callConnecting;
+
+  /// Reconnecting…
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting…'**
+  String get callReconnecting;
+
+  /// Poor connection: the sound may cut out.
+  ///
+  /// In en, this message translates to:
+  /// **'Poor connection: the sound may cut out.'**
+  String get callPoorNetwork;
+
+  /// Calls may not connect on mobile data right now.
+  ///
+  /// In en, this message translates to:
+  /// **'Calls may not connect on mobile data right now.'**
+  String get callNoRelay;
+
+  /// Free call over the internet. Phone numbers stay private.
+  ///
+  /// In en, this message translates to:
+  /// **'Free call over the internet. Phone numbers stay private.'**
+  String get callPrivateNote;
+
+  /// Answer
+  ///
+  /// In en, this message translates to:
+  /// **'Answer'**
+  String get callAnswer;
+
+  /// Decline
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get callDecline;
+
+  /// Mute
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get callMute;
+
+  /// Unmute
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get callUnmute;
+
+  /// Speaker
+  ///
+  /// In en, this message translates to:
+  /// **'Speaker'**
+  String get callSpeaker;
+
+  /// End
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get callHangUp;
+
+  /// Close
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get callClose;
+
+  /// Call by phone instead
+  ///
+  /// In en, this message translates to:
+  /// **'Call by phone instead'**
+  String get callByPhone;
+
+  /// The customer
+  ///
+  /// In en, this message translates to:
+  /// **'The customer'**
+  String get callTheCustomer;
+
+  /// Call ended
+  ///
+  /// In en, this message translates to:
+  /// **'Call ended'**
+  String get callEndedHungUp;
+
+  /// The other person hung up.
+  ///
+  /// In en, this message translates to:
+  /// **'The other person hung up.'**
+  String get callEndedByOther;
+
+  /// Call declined
+  ///
+  /// In en, this message translates to:
+  /// **'Call declined'**
+  String get callEndedDeclined;
+
+  /// Your call was declined.
+  ///
+  /// In en, this message translates to:
+  /// **'Your call was declined.'**
+  String get callEndedRemoteDeclined;
+
+  /// No answer.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer.'**
+  String get callEndedNoAnswer;
+
+  /// Missed call
+  ///
+  /// In en, this message translates to:
+  /// **'Missed call'**
+  String get callEndedMissed;
+
+  /// The caller hung up.
+  ///
+  /// In en, this message translates to:
+  /// **'The caller hung up.'**
+  String get callEndedCancelled;
+
+  /// The call could not connect. Check your signal and try again.
+  ///
+  /// In en, this message translates to:
+  /// **'The call could not connect. Check your signal and try again.'**
+  String get callEndedFailed;
+
+  /// Calls are not available right now.
+  ///
+  /// In en, this message translates to:
+  /// **'Calls are not available right now.'**
+  String get callEndedUnavailable;
+
+  /// Allow the microphone in your phone settings to make calls.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow the microphone in your phone settings to make calls.'**
+  String get callEndedMicrophone;
 }
 
 class _AppLocalizationsDelegate

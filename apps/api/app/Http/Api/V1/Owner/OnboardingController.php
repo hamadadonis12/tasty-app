@@ -73,6 +73,9 @@ final class OnboardingController extends Controller
             'lat' => ['required', 'numeric', 'between:-90,90'],
             'lng' => ['required', 'numeric', 'between:-180,180'],
             'contact_phone' => ['nullable', 'string', 'max:32'],
+            // Shown to customers on the restaurant page (QA TL-029); left
+            // empty, no number is shown.
+            'public_phone' => ['nullable', 'string', 'max:32'],
             'preparation_minutes' => ['nullable', 'integer', 'between:5,180'],
         ]);
 
@@ -94,6 +97,7 @@ final class OnboardingController extends Controller
             'status' => 'active',
             'preparation_minutes' => (int) ($validated['preparation_minutes'] ?? 20),
             'contact_phone' => $validated['contact_phone'] ?? null,
+            'public_phone' => $validated['public_phone'] ?? null,
         ]);
 
         $this->audit->record('branch.created', $branch, $this->user($request), after: [

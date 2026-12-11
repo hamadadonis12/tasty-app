@@ -1,7 +1,10 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../domain/models/notification_models.dart';
 import '../../features/session/customer_services.dart';
+import '../../features/support/support_screens.dart';
+import '../../features/tracking/live_tracking_screen.dart';
 import '../../l10n/tr.dart';
 
 /// `notifications_updates` — live log of every notification the user has
@@ -20,6 +23,8 @@ class NotificationEvent {
     required this.iconFontFamily,
     required this.timestamp,
     this.isOrderEvent = false,
+    this.orderId,
+    this.supportCaseId,
   });
 
   final String id;
@@ -31,6 +36,10 @@ class NotificationEvent {
 
   /// Pinned to Today whatever its date.
   final bool isOrderEvent;
+
+  /// What tapping it opens (TL-055): the order, or the request to support.
+  final String? orderId;
+  final String? supportCaseId;
 }
 
 class NotificationsScreen extends StatefulWidget {
@@ -47,10 +56,87 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   /// and before it has loaded.
   List<NotificationEvent>? _remote;
 
+  /// The switches, here where people look for them (TL-055); they were only
+  /// in Settings, behind the gear. Null for a guest or until loaded.
+  NotificationSettings? _settings;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    final session = CustomerServices.instance.session;
+    if (!session.isAuthenticated) return;
+    final settings = (await session.notificationSettings()).valueOrNull;
+    if (mounted && settings != null) setState(() => _settings = settings);
+  }
+
+  Future<void> _setSettings({bool? orderUpdates, bool? offers}) async {
+    final result = await CustomerServices.instance.session
+        .updateNotificationSettings(orderUpdates: orderUpdates, offers: offers);
+    final saved = result.valueOrNull;
+    if (!mounted) return;
+    if (saved != null) {
+      setState(() => _settings = saved);
+    } else {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(result.failureOrNull?.message ?? tr('Not saved. Try again.'))),
+      );
+    }
+  }
+
+  /// Tapping a notification opens what it is about (TL-055); it used to
+  /// only mark it read.
+  void _open(NotificationEvent event) {
+    _markRead(event.id);
+    final orderId = event.orderId;
+    final caseId = event.supportCaseId;
+    if (orderId != null) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => LiveTrackingScreen(orderId: orderId)));
+    } else if (caseId != null) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => SupportRequestScreen(id: caseId)));
+    }
+  }
+
+  Widget _settingsCard(BuildContext context) {
+    final settings = _settings;
+    if (settings == null) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      key: const Key('inbox-settings'),
+      margin: const EdgeInsets.only(top: TastySpacing.stackMd),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.xlRadius,
+        boxShadow: TastyShadows.ambient,
+      ),
+      // The switches' ripple shows on the card, not under it.
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: TastyRadii.xlRadius,
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            SwitchListTile(
+              key: const Key('inbox-notify-orders'),
+              value: settings.orderUpdates,
+              onChanged: (v) => _setSettings(orderUpdates: v),
+              title: Text(tr('Order updates')),
+              subtitle: Text(tr('When your order is accepted, on its way and delivered')),
+            ),
+            SwitchListTile(
+              key: const Key('inbox-notify-offers'),
+              value: settings.offers,
+              onChanged: (v) => _setSettings(offers: v),
+              title: Text(tr('Offers and news')),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _load() async {
@@ -71,6 +157,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             iconCodePoint: Icons.receipt_long.codePoint,
             iconFontFamily: Icons.receipt_long.fontFamily,
             timestamp: n.createdAt,
+            orderId: n.orderId,
+            supportCaseId: n.supportCaseId,
           ),
       ];
       _readIds.addAll(items.where((n) => n.read).map((n) => n.id));
@@ -152,6 +240,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             return ListView(
               padding: const EdgeInsets.all(TastySpacing.marginPage),
               children: [
+                _settingsCard(context),
+                const SizedBox(height: TastySpacing.stackMd),
                 _EmptyNote(
                   key: const Key('notifications-empty'),
                   text: tr('No notifications yet.\nYour order updates are on the Orders tab.'),
@@ -191,6 +281,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               horizontal: TastySpacing.marginPage,
             ),
             children: [
+              _settingsCard(context),
               _SectionLabel(tr('TODAY')),
               if (todayItems.isEmpty)
                 _EmptyNote(text: tr('No new notifications today.'))
@@ -201,7 +292,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     child: _Item(
                       event: n,
                       unread: !_readIds.contains(n.id),
-                      onTap: () => _markRead(n.id),
+                      onTap: () => _open(n),
                     ),
                   ),
               if (weekItems.isNotEmpty) ...[
@@ -212,7 +303,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     child: _Item(
                       event: n,
                       unread: !_readIds.contains(n.id),
-                      onTap: () => _markRead(n.id),
+                      onTap: () => _open(n),
                     ),
                   ),
               ],
@@ -224,7 +315,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     child: _Item(
                       event: n,
                       unread: !_readIds.contains(n.id),
-                      onTap: () => _markRead(n.id),
+                      onTap: () => _open(n),
                     ),
                   ),
               ],

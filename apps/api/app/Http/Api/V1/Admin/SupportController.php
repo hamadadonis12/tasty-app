@@ -78,11 +78,12 @@ final class SupportController extends Controller
     {
         $this->requirePermission($request, Permission::AdminSupportManage);
         $validated = $request->validate([
-            'action' => ['required', Rule::in(['assign', 'acknowledge', 'resolve', 'note'])],
+            'action' => ['required', Rule::in(['assign', 'acknowledge', 'resolve', 'note', 'reply'])],
             'team' => ['nullable', 'string', 'max:40'],
             'assignee_id' => ['nullable', 'uuid'],
             'resolution_code' => ['required_if:action,resolve', 'nullable', Rule::in(['answered', 'fixed', 'duplicate', 'no_response', 'other'])],
-            'note' => ['required_if:action,note', 'nullable', 'string', 'max:2000'],
+            // A note stays with staff; a reply goes to the customer who asked (TL-011).
+            'note' => ['required_if:action,note', 'required_if:action,reply', 'nullable', 'string', 'max:2000'],
         ]);
 
         $model = $this->find($case);
@@ -95,6 +96,7 @@ final class SupportController extends Controller
             'acknowledge' => $cases->acknowledge($model, $actor, $validated['note'] ?? null),
             'resolve' => $cases->resolve($model, $actor, (string) $validated['resolution_code'], $validated['note'] ?? null),
             'note' => $cases->note($model, $actor, (string) $validated['note']),
+            'reply' => $cases->reply($model, $actor, (string) $validated['note']),
             default => null,
         };
 

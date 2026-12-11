@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Cities\CityDirectory;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchRanker;
 use App\Application\Dispatch\DispatchService;
@@ -24,9 +25,13 @@ use App\Domain\Restaurants\RestaurantStatus;
 use App\Models\Branch;
 use App\Models\BranchHour;
 use App\Models\BranchMenuItem;
+use App\Models\Cuisine;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Models\Delivery;
+use App\Models\DeliveryZone;
+use App\Models\DeliveryZoneCell;
+use App\Models\District;
 use App\Models\Driver;
 use App\Models\DriverDocument;
 use App\Models\DriverLocation;
@@ -40,6 +45,7 @@ use App\Models\OrderItem;
 use App\Models\Promotion;
 use App\Models\Restaurant;
 use App\Models\RestaurantUser;
+use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
@@ -68,6 +74,63 @@ final class DemoSeeder extends Seeder
     private const KINTAMBO = [-4.3300, 15.2900];      // ring 1 from Gombe
 
     private const NGALIEMA = [-4.3400, 15.2800];      // ring 2 from Gombe
+
+    /** North of this the demo zones stop: the river, then Brazzaville. */
+    private const RIVER_LATITUDE = -4.300;
+
+    /** What each restaurant says about itself (QA TL-029). */
+    private const STORY = [
+        'burger-lab' => 'Smash burgers, wings and salads, made to order.',
+        'shawarmama' => 'Shawarma, grills and sandwiches, Lebanese style.',
+        'nice-cream' => 'Ice cream tacos and pistachio desserts.',
+        'chocolate-sarayi' => 'Crêpes, waffles, pancakes and French pastries.',
+    ];
+
+    /** The dishes' descriptions, by asset key (QA TL-029). */
+    private const DESCRIPTIONS = [
+        'bl-cheese-burger-ek' => 'Double smash patty, molten cheddar, house sauce',
+        'bl-cheese-burger' => 'Classic single patty, cheddar, lettuce, onion',
+        'bl-swiss-mushroom-burger' => 'Swiss cheese, sauteed mushrooms, caramelised onion',
+        'bl-crispy-chicken-burger' => 'Buttermilk chicken, cheese, garlic mayo, fries',
+        'bl-bone-in-wings' => 'Glazed wings, fries, three dips',
+        'bl-boneless-wings' => 'Crispy boneless bites, BBQ and sweet chilli',
+        'bl-buffalo-chicken-salad' => 'Buffalo chicken, blue cheese, bacon, ranch',
+        'sm-plateau-mix-shawarma' => 'Chicken and beef wraps, fries, pickles, garlic sauce',
+        'sm-shawarma-boeuf-riz' => 'Beef shawarma, spiced rice, onion salad, sauce',
+        'sm-poulet-grille-riz' => 'Half grilled chicken, spiced rice, tomato sauce',
+        'sm-sandwich-shawarma-poulet' => 'Chicken shawarma, pickles, garlic sauce, saj bread',
+        'sm-sandwich-chimichurri' => 'Steak, rocket, mustard, chimichurri, baguette',
+        'sm-tacos-a-la-viande' => 'Grilled beef tacos, cheese sauce, seasoned fries',
+        'sm-tartine-halloumi' => 'Grilled halloumi, tomato, pesto, toasted bread',
+        'sm-salade-de-saumon' => 'Smoked salmon, apple, walnut, parmesan, leaves',
+        'nc-tacos-glaces' => 'Ice cream tacos, pistachio cream, strawberries',
+        'nc-speciale-aux-pistaches' => 'Pistachio cream crepe roll, crushed pistachios',
+        'cs-crepe-au-chocolat' => 'Folded crepe, milk and white chocolate drizzle',
+        'cs-crepe-fettuccine-crunch' => 'Ribboned crepe, praline crumble, ice cream',
+        'cs-crepe-roulee-speculoos' => 'Rolled crepe, speculoos spread, biscuit crumb',
+        'cs-gaufre-aux-speculoos' => 'Belgian waffle, speculoos crumble, white chocolate',
+        'cs-gaufre-speciale' => 'Waffle, banana, chocolate drizzle, ice cream',
+        'cs-gaufres-aux-oreos' => 'Waffle, chocolate spread, crushed Oreos',
+        'cs-pancake-crunch' => 'Stacked pancakes, chocolate sauce, hazelnut crunch',
+        'cs-pain-au-chocolat' => 'All-butter viennoiserie, dark chocolate batons',
+        'cs-saint-honore' => 'Caramel choux, vanilla cream, puff pastry',
+    ];
+
+    /** Dietary marks on some dishes, so "spicy" or "vegetarian" finds dishes too. */
+    private const DIETARY = [
+        'bl-bone-in-wings' => ['spicy'],
+        'bl-boneless-wings' => ['spicy'],
+        'bl-buffalo-chicken-salad' => ['spicy'],
+        'sm-plateau-mix-shawarma' => ['halal'],
+        'sm-shawarma-boeuf-riz' => ['halal', 'spicy'],
+        'sm-sandwich-shawarma-poulet' => ['halal'],
+        'sm-tartine-halloumi' => ['vegetarian'],
+        'nc-tacos-glaces' => ['vegetarian'],
+        'nc-speciale-aux-pistaches' => ['vegetarian'],
+        'cs-crepe-au-chocolat' => ['vegetarian'],
+        'cs-gaufre-speciale' => ['vegetarian'],
+        'cs-pain-au-chocolat' => ['vegetarian'],
+    ];
 
     public function run(): void
     {
@@ -149,6 +212,23 @@ final class DemoSeeder extends Seeder
         $this->menu($niceCream, [$niceCreamGombe]);
         $this->menu($chocolateSarayi, [$sarayiNgaliema]);
 
+        // What the customer app browses by (QA TL-024, TL-044, TL-029,
+        // TL-046): cuisines, moods, communes, a public phone and delivery
+        // zones that stay on the Kinshasa side of the river.
+        $this->call(ReferenceDataSeeder::class);
+        $this->storefronts([
+            'burger-lab' => [$burgerLab, ['burgers', 'chicken', 'salads'], ['comfort', 'quick-bite', 'late-night', 'family-friendly', 'spicy']],
+            'shawarmama' => [$shawarmama, ['shawarma', 'lebanese', 'grill', 'salads'], ['halal', 'cheap-eats', 'quick-bite', 'spicy', 'local-favourite']],
+            'nice-cream' => [$niceCream, ['desserts', 'cafe'], ['date-night', 'late-night']],
+            'chocolate-sarayi' => [$chocolateSarayi, ['crepes', 'desserts', 'cafe', 'breakfast'], ['date-night', 'comfort', 'family-friendly']],
+        ]);
+        foreach ([
+            [$gombe, 'gombe'], [$limete, 'limete'], [$bandal, 'bandalungwa'],
+            [$niceCreamGombe, 'gombe'], [$sarayiNgaliema, 'ngaliema'],
+        ] as [$branch, $commune]) {
+            $this->zoneAndDistrict($branch, $commune);
+        }
+
         $this->availabilityExamples($burgerLab, $gombe);
 
         $drivers = $this->drivers();
@@ -175,6 +255,59 @@ final class DemoSeeder extends Seeder
         $this->summary($password);
     }
 
+    /**
+     * Each restaurant's cuisines and tags (moods), linked by code.
+     *
+     * @param  array<string, array{0: Restaurant, 1: list<string>, 2: list<string>}>  $storefronts
+     */
+    private function storefronts(array $storefronts): void
+    {
+        foreach ($storefronts as [$restaurant, $cuisines, $tags]) {
+            $restaurant->cuisines()->sync(Cuisine::whereIn('code', $cuisines)->pluck('id')->all());
+            $restaurant->tags()->sync(Tag::whereIn('code', $tags)->pluck('id')->all());
+        }
+    }
+
+    /**
+     * A branch's commune, a number customers may call, and a delivery zone.
+     *
+     * The zone is the cells within the old unzoned reach, minus everything
+     * north of latitude 4.30 S - the river and Brazzaville on the other bank.
+     * An unzoned branch reaches every cell within that distance, which from
+     * Gombe takes in central Brazzaville (QA TL-046): there, the app now
+     * correctly says nobody delivers yet.
+     */
+    private function zoneAndDistrict(Branch $branch, string $commune): void
+    {
+        $h3 = app(H3Index::class);
+        $resolution = (int) config('dispatch.h3.resolution');
+        $kinshasa = app(CityDirectory::class)->default();
+
+        $zone = DeliveryZone::updateOrCreate(
+            ['name' => "{$branch->restaurant->name} {$branch->name}"],
+            ['active' => true, 'city_id' => $kinshasa->getKey()],
+        );
+        $zone->cells()->delete();
+
+        $origin = $h3->latLngToCell((float) $branch->lat, (float) $branch->lng, $resolution);
+        $rows = [];
+        foreach ($h3->gridDisk($origin, (int) config('orders.unzoned_max_rings')) as $cell) {
+            [$lat] = $h3->cellToLatLng($cell);
+            if ($lat <= self::RIVER_LATITUDE) {
+                $rows[] = ['delivery_zone_id' => $zone->id, 'h3_cell' => $cell, 'created_at' => now(), 'updated_at' => now()];
+            }
+        }
+        foreach (array_chunk($rows, 500) as $chunk) {
+            DeliveryZoneCell::insert($chunk);
+        }
+
+        $branch->forceFill([
+            'delivery_zone_id' => $zone->id,
+            'district_id' => District::where('code', $commune)->value('id'),
+            'public_phone' => '+243 82 000 00'.str_pad((string) ($branch->id % 100), 2, '0', STR_PAD_LEFT),
+        ])->save();
+    }
+
     private function account(string $email, string $name, Role $role, string $password, ?string $phone = null): User
     {
         $user = User::updateOrCreate(
@@ -191,7 +324,7 @@ final class DemoSeeder extends Seeder
     {
         return Restaurant::updateOrCreate(
             ['slug' => $slug],
-            ['name' => $name, 'status' => RestaurantStatus::Active, 'description' => "{$name} — Kinshasa"],
+            ['name' => $name, 'status' => RestaurantStatus::Active, 'description' => self::STORY[$slug] ?? $name],
         );
     }
 
@@ -330,7 +463,10 @@ final class DemoSeeder extends Seeder
                 $item = MenuItem::updateOrCreate(
                     ['menu_category_id' => $category->id, 'name' => $itemName],
                     [
-                        'description' => "{$itemName} — {$restaurant->name}",
+                        // Real words, not "Cheese Burger EK — Burger Lab"
+                        // (QA TL-029): the same ones the app's catalogue had.
+                        'description' => self::DESCRIPTIONS[$assetKey] ?? $itemName,
+                        'dietary' => self::DIETARY[$assetKey] ?? [],
                         'price_centimes' => $price,
                         'asset_key' => $assetKey,
                         'position' => $itemPosition++,
@@ -486,15 +622,14 @@ final class DemoSeeder extends Seeder
         VehicleType $vehicle,
         ?string $plate,
     ): Driver {
-        $user = User::updateOrCreate(
-            ['phone' => $phone],
-            [
-                'name' => $name,
-                'email' => Str::slug($name).'@drivers.tastylife.test',
-                'password' => (string) config('demo.password'),
-                'email_verified_at' => now(),
-            ],
-        );
+        // Found by the phone's fingerprint: the number is encrypted (G-71).
+        $user = User::wherePhone($phone)->first() ?? new User(['phone' => $phone]);
+        $user->forceFill([
+            'name' => $name,
+            'email' => Str::slug($name).'@drivers.tastylife.test',
+            'password' => (string) config('demo.password'),
+            'email_verified_at' => now(),
+        ])->save();
         $user->syncRoles([Role::Driver->value]);
 
         $driver = Driver::updateOrCreate(
@@ -531,11 +666,14 @@ final class DemoSeeder extends Seeder
 
     private function customer(string $name, string $phone, array $point, string $address): CustomerAddress
     {
-        $customer = Customer::updateOrCreate(['phone' => $phone], ['name' => $name]);
+        $customer = Customer::wherePhone($phone)->first() ?? new Customer(['phone' => $phone]);
+        $customer->fill(['name' => $name])->save();
 
+        // By label: the address itself is encrypted (G-71) and cannot be
+        // matched in the database.
         return CustomerAddress::updateOrCreate(
-            ['customer_id' => $customer->id, 'address' => $address],
-            ['label' => 'Home', 'lat' => $point[0], 'lng' => $point[1], 'instructions' => 'Blue gate, ask for the concierge'],
+            ['customer_id' => $customer->id, 'label' => 'Home'],
+            ['address' => $address, 'lat' => $point[0], 'lng' => $point[1], 'instructions' => 'Blue gate, ask for the concierge'],
         );
     }
 
@@ -567,10 +705,10 @@ final class DemoSeeder extends Seeder
             OrderItem::create([
                 'order_id' => $order->id,
                 'menu_item_id' => $item?->id,
-                'name' => $item?->name ?? 'Cheese Burger EK',
-                'unit_price_centimes' => $item?->price_centimes ?? 3375000,
+                'name' => $item->name ?? 'Cheese Burger EK',
+                'unit_price_centimes' => $item->price_centimes ?? 3375000,
                 'quantity' => 1,
-                'line_total_centimes' => $item?->price_centimes ?? 3375000,
+                'line_total_centimes' => $item->price_centimes ?? 3375000,
                 'notes' => 'No pickles',
             ]);
 

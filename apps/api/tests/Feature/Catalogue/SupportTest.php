@@ -49,8 +49,12 @@ final class SupportTest extends TestCase
     {
         $driver = Driver::factory()->approved()->online()->create();
         $order = Order::factory()->create(['branch_id' => $this->branch->id, 'customer_id' => $this->customer->id, 'status' => 'picked_up']);
-        $delivery = Delivery::create(['order_id' => $order->id, 'driver_id' => $driver->id, 'stage' => DeliveryStage::Arrived,
-            'branch_h3' => $this->branch->h3_cell, 'customer_h3' => $this->branch->h3_cell, 'payout_centimes' => 200000]);
+        $delivery = Delivery::factory()->create([
+            'order_id' => $order->id,
+            'driver_id' => $driver->id,
+            'stage' => DeliveryStage::Arrived,
+            'payout_centimes' => 200000,
+        ]);
 
         $first = $this->actingAs($driver->user)->postJson("/api/v1/driver/delivery/{$delivery->public_id}/help", ['reason' => 'Gate locked'],
             ['Idempotency-Key' => 'h-1'])->assertOk()->json('data.case_reference');
@@ -132,26 +136,39 @@ final class SupportTest extends TestCase
     }
 
     #[Test]
+    public function help_answers_match_the_app(): void
+    {
+        // No internal "demo mode" wording, and the questions customers ask
+        // most are answered (TL-031, TL-049).
+        $this->assertSame(0, HelpArticle::where('body_en', 'like', '%demo mode%')->count());
+        $this->assertSame(0, HelpArticle::where('body_fr', 'like', '%mode démo%')->count());
+        foreach (['refunds', 'cancel-order', 'order-problem', 'pick-up', 'order-for-later'] as $slug) {
+            $this->assertTrue(HelpArticle::where('slug', $slug)->where('published', true)->exists(), $slug);
+        }
+        $this->getJson('/api/v1/customer/help/articles?q=refund')->assertOk()->assertJsonPath('data.0.title', 'How do refunds work?');
+    }
+
+    #[Test]
     public function help_articles_are_shown_in_the_customers_language_and_only_when_published(): void
     {
-        $this->getJson('/api/v1/customer/help/articles')->assertOk()->assertJsonCount(3, 'data')
+        $this->getJson('/api/v1/customer/help/articles')->assertOk()->assertJsonCount(9, 'data')
             ->assertJsonPath('data.0.title', 'How do I track my order?');
         $this->getJson('/api/v1/customer/help/articles', ['Accept-Language' => 'fr'])->assertOk()
             ->assertJsonPath('data.0.title', 'Comment suivre ma commande ?');
 
         $id = $this->actingAs($this->admin)->postJson('/api/v1/admin/help-articles', [
-            'slug' => 'cash', 'category' => 'payments', 'title_en' => 'Can I pay cash?', 'title_fr' => 'Puis-je payer en espèces ?',
-            'body_en' => 'Yes, to the driver.', 'body_fr' => 'Oui, au livreur.',
+            'slug' => 'brazzaville', 'category' => 'delivery', 'title_en' => 'Do you deliver in Brazzaville?', 'title_fr' => 'Livrez-vous à Brazzaville ?',
+            'body_en' => 'Not yet.', 'body_fr' => 'Pas encore.',
         ])->assertCreated()->json('data.id');
 
         // A draft is not shown.
-        $this->getJson('/api/v1/customer/help/articles?q=cash')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/customer/help/articles?q=brazzaville')->assertOk()->assertJsonCount(0, 'data');
 
         $this->actingAs($this->admin)->patchJson("/api/v1/admin/help-articles/{$id}", ['published' => true])->assertOk();
-        $this->getJson('/api/v1/customer/help/articles?q=espèces', ['Accept-Language' => 'fr'])->assertOk()
-            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.body', 'Oui, au livreur.');
+        $this->getJson('/api/v1/customer/help/articles?q=brazzaville', ['Accept-Language' => 'fr'])->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.body', 'Pas encore.');
 
-        $this->assertSame(4, HelpArticle::count());
+        $this->assertSame(10, HelpArticle::count());
         $this->actingAs($this->owner)->getJson('/api/v1/admin/help-articles')->assertForbidden();
     }
 }

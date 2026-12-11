@@ -1,1027 +1,1380 @@
 {
-    "@@locale": "en",
-    "appTitle": "TastyLife Driver",
-    "@appTitle": {
-        "description": "TastyLife Driver"
-    },
-    "networkError": "Something went wrong. Please try again.",
-    "@networkError": {
-        "description": "Something went wrong. Please try again."
-    },
-    "networkTimeout": "The connection timed out. Check your signal and try again.",
-    "@networkTimeout": {
-        "description": "The connection timed out. Check your signal and try again."
-    },
-    "networkOffline": "No connection. We will keep trying.",
-    "@networkOffline": {
-        "description": "No connection. We will keep trying."
-    },
-    "signInNoSession": "Sign-in did not return a session. Please try again.",
-    "@signInNoSession": {
-        "description": "Sign-in did not return a session. Please try again."
-    },
-    "customer": "Customer",
-    "@customer": {
-        "description": "Customer"
-    },
-    "customerAddress": "Customer address",
-    "@customerAddress": {
-        "description": "Customer address"
-    },
-    "vehicle": "Vehicle",
-    "@vehicle": {
-        "description": "Vehicle"
-    },
-    "password": "Password",
-    "@password": {
-        "description": "Password"
-    },
-    "hidePassword": "Hide password",
-    "@hidePassword": {
-        "description": "Hide password"
-    },
-    "showPassword": "Show password",
-    "@showPassword": {
-        "description": "Show password"
-    },
-    "enterPassword": "Enter your password",
-    "@enterPassword": {
-        "description": "Enter your password"
-    },
-    "signIn": "Sign in",
-    "@signIn": {
-        "description": "Sign in"
-    },
-    "signInTrouble": "Having trouble? Contact TastyLife operations.",
-    "@signInTrouble": {
-        "description": "Having trouble? Contact TastyLife operations."
-    },
-    "signInIntro": "Sign in with the phone number registered with TastyLife.",
-    "@signInIntro": {
-        "description": "Sign in with the phone number registered with TastyLife."
-    },
-    "phoneNumber": "Phone number",
-    "@phoneNumber": {
-        "description": "Phone number"
-    },
-    "enterPhone": "Enter your phone number",
-    "@enterPhone": {
-        "description": "Enter your phone number"
-    },
-    "welcome": "Welcome",
-    "@welcome": {
-        "description": "Welcome"
-    },
-    "hello": "Hello, {name}",
-    "@hello": {
-        "description": "Hello, {name}",
-        "placeholders": {
-            "name": {
-                "type": "String"
-            }
-        }
-    },
-    "accountOnHold": "Account on hold",
-    "@accountOnHold": {
-        "description": "Account on hold"
-    },
-    "verificationInProgress": "Verification in progress",
-    "@verificationInProgress": {
-        "description": "Verification in progress"
-    },
-    "cannotGoOnline": "You cannot go online until this is resolved.",
-    "@cannotGoOnline": {
-        "description": "You cannot go online until this is resolved."
-    },
-    "statusOffline": "Offline",
-    "@statusOffline": {
-        "description": "Offline"
-    },
-    "statusOnlineWaiting": "Online — waiting for an order",
-    "@statusOnlineWaiting": {
-        "description": "Online — waiting for an order"
-    },
-    "onlineHint": "You will be offered orders near you. Keep the app open.",
-    "@onlineHint": {
-        "description": "You will be offered orders near you. Keep the app open."
-    },
-    "offlineHint": "Go online to start receiving orders.",
-    "@offlineHint": {
-        "description": "Go online to start receiving orders."
-    },
-    "goOffline": "Go offline",
-    "@goOffline": {
-        "description": "Go offline"
-    },
-    "goOnline": "Go online",
-    "@goOnline": {
-        "description": "Go online"
-    },
-    "locationPermissionNeeded": "Location permission needed",
-    "@locationPermissionNeeded": {
-        "description": "Location permission needed"
-    },
-    "locationPermissionNeededDetail": "TastyLife needs your location to offer you nearby orders.",
-    "@locationPermissionNeededDetail": {
-        "description": "TastyLife needs your location to offer you nearby orders."
-    },
-    "locationBlocked": "Location permission blocked",
-    "@locationBlocked": {
-        "description": "Location permission blocked"
-    },
-    "locationBlockedDetail": "Open Settings and allow location for TastyLife Driver.",
-    "@locationBlockedDetail": {
-        "description": "Open Settings and allow location for TastyLife Driver."
-    },
-    "locationOff": "Location is switched off",
-    "@locationOff": {
-        "description": "Location is switched off"
-    },
-    "locationOffDetail": "Turn on location services to receive orders.",
-    "@locationOffDetail": {
-        "description": "Turn on location services to receive orders."
-    },
-    "locationSearching": "Looking for your location",
-    "@locationSearching": {
-        "description": "Looking for your location"
-    },
-    "locationSearchingDetail": "We could not get a position. Move somewhere with a clearer view of the sky.",
-    "@locationSearchingDetail": {
-        "description": "We could not get a position. Move somewhere with a clearer view of the sky."
-    },
-    "locationStale": "Location is out of date",
-    "@locationStale": {
-        "description": "Location is out of date"
-    },
-    "locationStaleDetail": "Your last position is too old to receive orders. Refresh to send a new one.",
-    "@locationStaleDetail": {
-        "description": "Your last position is too old to receive orders. Refresh to send a new one."
-    },
-    "locationFresh": "Location is up to date",
-    "@locationFresh": {
-        "description": "Location is up to date"
-    },
-    "simulatedLocation": "Development build: using a fixed Kinshasa location, not this device.",
-    "@simulatedLocation": {
-        "description": "Development build: using a fixed Kinshasa location, not this device."
-    },
-    "refreshLocation": "Refresh location",
-    "@refreshLocation": {
-        "description": "Refresh location"
-    },
-    "earnings": "Earnings",
-    "@earnings": {
-        "description": "Earnings"
-    },
-    "signOut": "Sign out",
-    "@signOut": {
-        "description": "Sign out"
-    },
-    "offlineBanner": "You are offline. We will keep trying, and refresh everything from the server as soon as you are back.",
-    "@offlineBanner": {
-        "description": "You are offline. We will keep trying, and refresh everything from the server as soon as you are back."
-    },
-    "estimatedArrival": "Estimated arrival",
-    "@estimatedArrival": {
-        "description": "Estimated arrival"
-    },
-    "order": "Order",
-    "@order": {
-        "description": "Order"
-    },
-    "noInstructions": "No special instructions",
-    "@noInstructions": {
-        "description": "No special instructions"
-    },
-    "youEarn": "You earn",
-    "@youEarn": {
-        "description": "You earn"
-    },
-    "onCompletion": "On completion",
-    "@onCompletion": {
-        "description": "On completion"
-    },
-    "currentStep": "Current step",
-    "@currentStep": {
-        "description": "Current step"
-    },
-    "deliverTo": "Deliver to",
-    "@deliverTo": {
-        "description": "Deliver to"
-    },
-    "area": "Area",
-    "@area": {
-        "description": "Area"
-    },
-    "fullAddressLater": "The full address appears once you have collected the order.",
-    "@fullAddressLater": {
-        "description": "The full address appears once you have collected the order."
-    },
-    "address": "Address",
-    "@address": {
-        "description": "Address"
-    },
-    "instructions": "Instructions",
-    "@instructions": {
-        "description": "Instructions"
-    },
-    "enterCustomerCode": "Enter the customer code",
-    "@enterCustomerCode": {
-        "description": "Enter the customer code"
-    },
-    "verificationLocked": "Verification is locked after too many incorrect codes. Contact TastyLife operations to continue.",
-    "@verificationLocked": {
-        "description": "Verification is locked after too many incorrect codes. Contact TastyLife operations to continue."
-    },
-    "openRestaurantInMaps": "Open the restaurant in Google Maps",
-    "@openRestaurantInMaps": {
-        "description": "Open the restaurant in Google Maps"
-    },
-    "openCustomerInMaps": "Open the customer in Google Maps",
-    "@openCustomerInMaps": {
-        "description": "Open the customer in Google Maps"
-    },
-    "noMapLocation": "There is no map location for this stop yet.",
-    "@noMapLocation": {
-        "description": "There is no map location for this stop yet."
-    },
-    "mapsCouldNotOpen": "Google Maps could not be opened on this phone.",
-    "@mapsCouldNotOpen": {
-        "description": "Google Maps could not be opened on this phone."
-    },
-    "delivery": "Delivery",
-    "@delivery": {
-        "description": "Delivery"
-    },
-    "offlineDeliverySafe": "You are offline. Your delivery is safe — we will refresh it from the server when you reconnect.",
-    "@offlineDeliverySafe": {
-        "description": "You are offline. Your delivery is safe — we will refresh it from the server when you reconnect."
-    },
-    "pickUp": "Pick up",
-    "@pickUp": {
-        "description": "Pick up"
-    },
-    "restaurant": "Restaurant",
-    "@restaurant": {
-        "description": "Restaurant"
-    },
-    "recentDeliveries": "Recent deliveries",
-    "@recentDeliveries": {
-        "description": "Recent deliveries"
-    },
-    "noDeliveriesYet": "No deliveries yet",
-    "@noDeliveriesYet": {
-        "description": "No deliveries yet"
-    },
-    "completedDeliveriesAppear": "Completed deliveries will appear here.",
-    "@completedDeliveriesAppear": {
-        "description": "Completed deliveries will appear here."
-    },
-    "today": "Today",
-    "@today": {
-        "description": "Today"
-    },
-    "thisWeek": "This week",
-    "@thisWeek": {
-        "description": "This week"
-    },
-    "totalEarned": "Total earned",
-    "@totalEarned": {
-        "description": "Total earned"
-    },
-    "customerCode": "Customer code",
-    "@customerCode": {
-        "description": "Customer code"
-    },
-    "customerCodeIntro": "Ask the customer to read out the code from their app, then enter it here.",
-    "@customerCodeIntro": {
-        "description": "Ask the customer to read out the code from their app, then enter it here."
-    },
-    "attemptsLeft": "{count, plural, =1{1 attempt left} other{{count} attempts left}}",
-    "@attemptsLeft": {
-        "description": "{count, plural, =1{1 attempt left} other{{count} attempts left}}",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "confirmDelivery": "Confirm delivery",
-    "@confirmDelivery": {
-        "description": "Confirm delivery"
-    },
-    "notNow": "Not now",
-    "@notNow": {
-        "description": "Not now"
-    },
-    "distanceFromRestaurant": "Distance from the restaurant",
-    "@distanceFromRestaurant": {
-        "description": "Distance from the restaurant"
-    },
-    "zones": "{count, plural, =1{1 zone} other{{count} zones}}",
-    "@zones": {
-        "description": "{count, plural, =1{1 zone} other{{count} zones}}",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "offerEstimateNote": "Distance and times are estimated from zones, not road routing. The full address appears once you collect the order.",
-    "@offerEstimateNote": {
-        "description": "Distance and times are estimated from zones, not road routing. The full address appears once you collect the order."
-    },
-    "items": "Items",
-    "@items": {
-        "description": "Items"
-    },
-    "reference": "Reference",
-    "@reference": {
-        "description": "Reference"
-    },
-    "acceptOrder": "Accept order",
-    "@acceptOrder": {
-        "description": "Accept order"
-    },
-    "decline": "Decline",
-    "@decline": {
-        "description": "Decline"
-    },
-    "newOrder": "New order",
-    "@newOrder": {
-        "description": "New order"
-    },
-    "kitchenNeedsAbout": "Kitchen needs about",
-    "@kitchenNeedsAbout": {
-        "description": "Kitchen needs about"
-    },
-    "minutes": "{count} min",
-    "@minutes": {
-        "description": "{count} min",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "offerExpired": "That offer expired.",
-    "@offerExpired": {
-        "description": "That offer expired."
-    },
-    "sessionEnded": "Your session has ended",
-    "@sessionEnded": {
-        "description": "Your session has ended"
-    },
-    "signInAgain": "Please sign in again to continue.",
-    "@signInAgain": {
-        "description": "Please sign in again to continue."
-    },
-    "navigationLimitation": "TastyLife keeps your delivery open while you navigate. Your position may stop updating while you are in Google Maps — it is sent again as soon as you come back.",
-    "@navigationLimitation": {
-        "description": "TastyLife keeps your delivery open while you navigate. Your position may stop updating while you are in Google Maps — it is sent again as soon as you come back."
-    },
-    "dismiss": "Dismiss",
-    "@dismiss": {
-        "description": "Dismiss"
-    },
-    "secondsToRespond": "{seconds} seconds left to respond",
-    "@secondsToRespond": {
-        "description": "{seconds} seconds left to respond",
-        "placeholders": {
-            "seconds": {
-                "type": "int"
-            }
-        }
-    },
-    "estimateOnly": "Estimate only. {detail}",
-    "@estimateOnly": {
-        "description": "Estimate only. {detail}",
-        "placeholders": {
-            "detail": {
-                "type": "String"
-            }
-        }
-    },
-    "travelApproximate": "Travel times are approximate, not road routing.",
-    "@travelApproximate": {
-        "description": "Travel times are approximate, not road routing."
-    },
-    "estimatedNotRouting": "Estimated, not road routing.",
-    "@estimatedNotRouting": {
-        "description": "Estimated, not road routing."
-    },
-    "language": "Language",
-    "@language": {
-        "description": "Language"
-    },
-    "oneDelivery": "1 delivery",
-    "@oneDelivery": {
-        "description": "1 delivery"
-    },
-    "manyDeliveries": "{count} deliveries",
-    "@manyDeliveries": {
-        "description": "{count} deliveries",
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "deliveredEarned": "Delivered. You earned {amount}.",
-    "@deliveredEarned": {
-        "description": "Delivered. You earned {amount}.",
-        "placeholders": {
-            "amount": {
-                "type": "String"
-            }
-        }
-    },
-    "loadMore": "Load more",
-    "@loadMore": {
-        "description": "Load more"
-    },
-    "updateRequiredTitle": "Please update the app",
-    "@updateRequiredTitle": {
-        "description": "Please update the app"
-    },
-    "updateRequiredBody": "This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working.",
-    "@updateRequiredBody": {
-        "description": "This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working."
-    },
-    "callRestaurant": "Call the restaurant",
-    "@callRestaurant": {
-        "description": "Call the restaurant"
-    },
-    "callCustomer": "Call the customer",
-    "@callCustomer": {
-        "description": "Call the customer"
-    },
-    "callOperations": "Call operations",
-    "@callOperations": {
-        "description": "Call operations"
-    },
-    "askOperationsForHelp": "Ask operations for help",
-    "@askOperationsForHelp": {
-        "description": "Ask operations for help"
-    },
-    "helpRequested": "Operations have been told",
-    "@helpRequested": {
-        "description": "Operations have been told"
-    },
-    "handoverStuck": "Customer cannot show the code?",
-    "@handoverStuck": {
-        "description": "Customer cannot show the code?"
-    },
-    "handoverStuckLocked": "The code is locked after too many tries. Operations can unlock it.",
-    "@handoverStuckLocked": {
-        "description": "The code is locked after too many tries. Operations can unlock it."
-    },
-    "couldNotCall": "This phone cannot place the call. The number is {number}.",
-    "@couldNotCall": {
-        "description": "This phone cannot place the call. The number is {number}.",
-        "placeholders": {
-            "number": {
-                "type": "String"
-            }
-        }
-    },
-    "cashToCollect": "Collect in cash",
-    "@cashToCollect": {
-        "description": "Collect in cash"
-    },
-    "applyToDrive": "New driver? Apply to drive",
-    "@applyToDrive": {
-        "description": "New driver? Apply to drive"
-    },
-    "fullName": "Full name",
-    "@fullName": {
-        "description": "Full name"
-    },
-    "enterYourName": "Enter your full name.",
-    "@enterYourName": {
-        "description": "Enter your full name."
-    },
-    "mobileNumber": "Mobile number",
-    "@mobileNumber": {
-        "description": "Mobile number"
-    },
-    "enterYourPhone": "Enter your mobile number.",
-    "@enterYourPhone": {
-        "description": "Enter your mobile number."
-    },
-    "emailOptional": "Email (optional)",
-    "@emailOptional": {
-        "description": "Email (optional)"
-    },
-    "choosePassword": "Choose a password",
-    "@choosePassword": {
-        "description": "Choose a password"
-    },
-    "passwordRule": "At least 12 characters, with letters and numbers.",
-    "@passwordRule": {
-        "description": "At least 12 characters, with letters and numbers."
-    },
-    "vehicleMoto": "Motorbike",
-    "@vehicleMoto": {
-        "description": "Motorbike"
-    },
-    "vehicleBicycle": "Bicycle",
-    "@vehicleBicycle": {
-        "description": "Bicycle"
-    },
-    "vehicleCar": "Car",
-    "@vehicleCar": {
-        "description": "Car"
-    },
-    "plateOptional": "Number plate (optional)",
-    "@plateOptional": {
-        "description": "Number plate (optional)"
-    },
-    "vehicleModelOptional": "Vehicle model (optional)",
-    "@vehicleModelOptional": {
-        "description": "Vehicle model (optional)"
-    },
-    "sendCode": "Send me a code",
-    "@sendCode": {
-        "description": "Send me a code"
-    },
-    "codeSentToPhone": "We sent a code to your phone by text message. Enter it to create your account.",
-    "@codeSentToPhone": {
-        "description": "We sent a code to your phone by text message. Enter it to create your account."
-    },
-    "code": "Code",
-    "@code": {
-        "description": "Code"
-    },
-    "createAccount": "Create my account",
-    "@createAccount": {
-        "description": "Create my account"
-    },
-    "myDocuments": "My documents",
-    "@myDocuments": {
-        "description": "My documents"
-    },
-    "documentsIntro": "Send a clear photo of each document. TastyLife checks them before you can go online.",
-    "@documentsIntro": {
-        "description": "Send a clear photo of each document. TastyLife checks them before you can go online."
-    },
-    "couldNotOpenCamera": "The camera or photos could not be opened.",
-    "@couldNotOpenCamera": {
-        "description": "The camera or photos could not be opened."
-    },
-    "documentIdCard": "Identity card",
-    "@documentIdCard": {
-        "description": "Identity card"
-    },
-    "documentLicence": "Driving licence",
-    "@documentLicence": {
-        "description": "Driving licence"
-    },
-    "documentPhoto": "Photo of you",
-    "@documentPhoto": {
-        "description": "Photo of you"
-    },
-    "documentInsurance": "Insurance (optional)",
-    "@documentInsurance": {
-        "description": "Insurance (optional)"
-    },
-    "documentApproved": "Approved",
-    "@documentApproved": {
-        "description": "Approved"
-    },
-    "documentRejected": "Refused - please send it again",
-    "@documentRejected": {
-        "description": "Refused - please send it again"
-    },
-    "documentWaiting": "Sent - being checked",
-    "@documentWaiting": {
-        "description": "Sent - being checked"
-    },
-    "documentNotSent": "Not sent yet",
-    "@documentNotSent": {
-        "description": "Not sent yet"
-    },
-    "takePhoto": "Take a photo",
-    "@takePhoto": {
-        "description": "Take a photo"
-    },
-    "chooseFromPhotos": "Choose from photos",
-    "@chooseFromPhotos": {
-        "description": "Choose from photos"
-    },
-    "deliveryCancelled": "Delivery {reference} was cancelled.",
-    "@deliveryCancelled": {
-        "description": "Delivery {reference} was cancelled.",
-        "placeholders": {
-            "reference": {
-                "type": "String"
-            }
-        }
-    },
-    "deliveryReassigned": "Delivery {reference} was given to another driver.",
-    "@deliveryReassigned": {
-        "description": "Delivery {reference} was given to another driver.",
-        "placeholders": {
-            "reference": {
-                "type": "String"
-            }
-        }
-    },
-    "endedReason": "Reason: {reason}",
-    "@endedReason": {
-        "description": "Reason: {reason}",
-        "placeholders": {
-            "reason": {
-                "type": "String"
-            }
-        }
-    },
-    "endedWithFood": "You have the food. Keep it safe and call operations for what to do with it.",
-    "@endedWithFood": {
-        "description": "You have the food. Keep it safe and call operations for what to do with it."
-    },
-    "understood": "Understood",
-    "@understood": {
-        "description": "Understood"
-    },
-    "thisMonth": "This month",
-    "@thisMonth": {
-        "description": "This month"
-    },
-    "earningsLoadFailed": "Earnings could not be loaded.",
-    "@earningsLoadFailed": {
-        "description": "Earnings could not be loaded."
-    },
-    "pullToRetry": "Pull down to try again.",
-    "@pullToRetry": {
-        "description": "Pull down to try again."
-    },
-    "locationNeededToGoOnline": "Your location is needed to go online. Turn it on, then try again.",
-    "@locationNeededToGoOnline": {
-        "description": "Your location is needed to go online. Turn it on, then try again."
-    },
-    "openSettings": "Open settings",
-    "@openSettings": {
-        "description": "Open settings"
-    },
-    "forgotPassword": "Forgot password?",
-    "@forgotPassword": {
-        "description": "Forgot password?"
-    },
-    "forgotPasswordIntro": "Enter the phone number you sign in with. We will text you a code.",
-    "@forgotPasswordIntro": {
-        "description": "Enter the phone number you sign in with. We will text you a code."
-    },
-    "forgotPasswordCodeSent": "If this number belongs to a driver, a code is on its way. Enter it and choose a new password.",
-    "@forgotPasswordCodeSent": {
-        "description": "If this number belongs to a driver, a code is on its way. Enter it and choose a new password."
-    },
-    "smsCode": "Code from the SMS",
-    "@smsCode": {
-        "description": "Code from the SMS"
-    },
-    "newPassword": "New password",
-    "@newPassword": {
-        "description": "New password"
-    },
-    "setNewPassword": "Set new password",
-    "@setNewPassword": {
-        "description": "Set new password"
-    },
-    "passwordResetDone": "Your password is set. Sign in with it now.",
-    "@passwordResetDone": {
-        "description": "Your password is set. Sign in with it now."
-    },
-    "twoStepCodeNeeded": "Enter the code from your authenticator app.",
-    "@twoStepCodeNeeded": {
-        "description": "Enter the code from your authenticator app."
-    },
-    "twoStepTitle": "Two-step sign-in",
-    "@twoStepTitle": {
-        "description": "Two-step sign-in"
-    },
-    "twoStepCodeLabel": "Code from the app, or a recovery code",
-    "@twoStepCodeLabel": {
-        "description": "Code from the app, or a recovery code"
-    },
-    "twoStepEnterCode": "Enter the code",
-    "@twoStepEnterCode": {
-        "description": "Enter the code"
-    },
-    "twoStepConfirm": "Confirm",
-    "@twoStepConfirm": {
-        "description": "Confirm"
-    },
-    "twoStepStartAgain": "Back to phone and password",
-    "@twoStepStartAgain": {
-        "description": "Back to phone and password"
-    },
-    "pendingActionRefused": "Not sent: {message}",
-    "@pendingActionRefused": {
-        "description": "Not sent: {message}",
-        "placeholders": {
-            "message": {
-                "type": "String"
-            }
-        }
-    },
-    "pendingTitle": "Waiting for signal",
-    "@pendingTitle": {
-        "description": "Waiting for signal"
-    },
-    "pendingExplain": "Saved on this phone. Sent automatically, in this order, as soon as there is signal. The delivery is not updated until then.",
-    "@pendingExplain": {
-        "description": "Saved on this phone. Sent automatically, in this order, as soon as there is signal. The delivery is not updated until then."
-    },
-    "pendingSending": "Sending…",
-    "@pendingSending": {
-        "description": "Sending…"
-    },
-    "pendingSendNow": "Try now",
-    "@pendingSendNow": {
-        "description": "Try now"
-    },
-    "pendingHandover": "Customer’s code",
-    "@pendingHandover": {
-        "description": "Customer’s code"
-    },
-    "pendingHelp": "Request for help",
-    "@pendingHelp": {
-        "description": "Request for help"
-    },
-    "pendingStage": "Next step",
-    "@pendingStage": {
-        "description": "Next step"
-    },
-    "handoverCodeSaved": "No signal. The code is saved and will be sent as soon as there is signal. The delivery is not confirmed yet.",
-    "@handoverCodeSaved": {
-        "description": "No signal. The code is saved and will be sent as soon as there is signal. The delivery is not confirmed yet."
-    },
-    "cannotDeliver": "I can't hand this order over",
-    "@cannotDeliver": {
-        "description": "I can't hand this order over"
-    },
-    "failedTitle": "What went wrong?",
-    "@failedTitle": {
-        "description": "What went wrong?"
-    },
-    "failedIntro": "TastyLife support will contact the customer. You will be told what to do with the food.",
-    "@failedIntro": {
-        "description": "TastyLife support will contact the customer. You will be told what to do with the food."
-    },
-    "failedReasonUnreachable": "The customer cannot be reached",
-    "@failedReasonUnreachable": {
-        "description": "The customer cannot be reached"
-    },
-    "failedReasonWrongAddress": "The address is wrong",
-    "@failedReasonWrongAddress": {
-        "description": "The address is wrong"
-    },
-    "failedReasonRefused": "The customer refused the order",
-    "@failedReasonRefused": {
-        "description": "The customer refused the order"
-    },
-    "failedReasonUnsafe": "It is not safe to deliver here",
-    "@failedReasonUnsafe": {
-        "description": "It is not safe to deliver here"
-    },
-    "failedReasonOther": "Something else",
-    "@failedReasonOther": {
-        "description": "Something else"
-    },
-    "failedWaitUntil": "Keep trying to reach the customer until {time}.",
-    "@failedWaitUntil": {
-        "description": "Keep trying to reach the customer until {time}.",
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
-    "failedNote": "What happened (optional)",
-    "@failedNote": {
-        "description": "What happened (optional)"
-    },
-    "failedPhoto": "Take a photo of where you are",
-    "@failedPhoto": {
-        "description": "Take a photo of where you are"
-    },
-    "failedPhotoAdded": "Photo added",
-    "@failedPhotoAdded": {
-        "description": "Photo added"
-    },
-    "failedPhotoNeeded": "A photo is needed for this reason.",
-    "@failedPhotoNeeded": {
-        "description": "A photo is needed for this reason."
-    },
-    "failedSubmit": "Report and finish",
-    "@failedSubmit": {
-        "description": "Report and finish"
-    },
-    "documentExpires": "Expires {date}",
-    "@documentExpires": {
-        "description": "Expires {date}",
-        "placeholders": {
-            "date": {
-                "type": "String"
-            }
-        }
-    },
-    "documentsRenew": "Renew my documents",
-    "@documentsRenew": {
-        "description": "Renew my documents"
-    },
-    "documentsExpiredBanner": "A required document has expired. Send the renewed one to go online again.",
-    "@documentsExpiredBanner": {
-        "description": "A required document has expired. Send the renewed one to go online again."
-    },
-    "documentsExpiringBanner": "A document expires soon. Send the renewed one in time to keep receiving orders.",
-    "@documentsExpiringBanner": {
-        "description": "A document expires soon. Send the renewed one in time to keep receiving orders."
-    },
-    "offerAlertsOff": "Notifications are off for this app, so new offers cannot ring while it is closed. Turn them on to keep receiving orders.",
-    "@offerAlertsOff": {
-        "description": "Notifications are off for this app, so new offers cannot ring while it is closed. Turn them on to keep receiving orders."
-    },
-    "offerAlertsNotFullScreen": "Let new offers light up your screen: allow full-screen notifications, so an offer shows even when your phone is locked.",
-    "@offerAlertsNotFullScreen": {
-        "description": "Let new offers light up your screen: allow full-screen notifications, so an offer shows even when your phone is locked."
-    },
-    "offerAlertsAllow": "Allow full screen",
-    "@offerAlertsAllow": {
-        "description": "Allow full screen"
-    },
-    "waitingForSignalTitle": "No connection",
-    "@waitingForSignalTitle": {
-        "description": "No connection"
-    },
-    "waitingForSignalBody": "You are still signed in. Your account opens as soon as the signal returns.",
-    "@waitingForSignalBody": {
-        "description": "You are still signed in. Your account opens as soon as the signal returns."
-    },
-    "tryAgain": "Try again",
-    "@tryAgain": {
-        "description": "Try again"
-    },
-    "earningsInPeriod": "In this period",
-    "@earningsInPeriod": {
-        "description": "In this period"
-    },
-    "earningsNothingInPeriod": "Nothing earned in this period yet",
-    "@earningsNothingInPeriod": {
-        "description": "Nothing earned in this period yet"
-    },
-    "earningsNothingInPeriodBody": "Each delivery you complete appears here with its fee.",
-    "@earningsNothingInPeriodBody": {
-        "description": "Each delivery you complete appears here with its fee."
-    },
-    "earningsFromDeliveries": "From deliveries: {amount}",
-    "@earningsFromDeliveries": {
-        "description": "From deliveries: {amount}",
-        "placeholders": {
-            "amount": {
-                "type": "String"
-            }
-        }
-    },
-    "earningsFromAdjustments": "Adjustments: {amount}",
-    "@earningsFromAdjustments": {
-        "description": "Adjustments: {amount}",
-        "placeholders": {
-            "amount": {
-                "type": "String"
-            }
-        }
-    },
-    "earningsAlsoEarned": "Also earned: {amount}",
-    "@earningsAlsoEarned": {
-        "description": "Also earned: {amount}",
-        "placeholders": {
-            "amount": {
-                "type": "String"
-            }
-        }
-    },
-    "earningsBaseFee": "Base fee {amount}",
-    "@earningsBaseFee": {
-        "description": "Base fee {amount}",
-        "placeholders": {
-            "amount": {
-                "type": "String"
-            }
-        }
-    },
-    "earningsDistanceFee": "Distance {amount}",
-    "@earningsDistanceFee": {
-        "description": "Distance {amount}",
-        "placeholders": {
-            "amount": {
-                "type": "String"
-            }
-        }
-    },
-    "earningsAdjustmentsTitle": "Adjustments",
-    "@earningsAdjustmentsTitle": {
-        "description": "Adjustments"
-    },
-    "historyLoadFailed": "Your past deliveries could not be loaded.",
-    "@historyLoadFailed": {
-        "description": "Your past deliveries could not be loaded."
-    },
-    "earningsCashYouHold": "Cash you hold for TastyLife: {amount}",
-    "@earningsCashYouHold": {
-        "description": "Cash you hold for TastyLife: {amount}",
-        "placeholders": {
-            "amount": {
-                "type": "String"
-            }
-        }
-    },
-    "earningsCashYouHoldBody": "Hand it in at the office. What you have not handed in is taken off your next payments, up to what you earn.",
-    "@earningsCashYouHoldBody": {
-        "description": "Hand it in at the office. What you have not handed in is taken off your next payments, up to what you earn."
-    },
-    "proofPhotoOptional": "Photo of the hand-over (optional)",
-    "@proofPhotoOptional": {
-        "description": "Photo of the hand-over (optional)"
-    },
-    "proofPhotoRequired": "Take a photo of the hand-over",
-    "@proofPhotoRequired": {
-        "description": "Take a photo of the hand-over"
-    },
-    "proofPhotoTaken": "Photo taken. Tap to take another.",
-    "@proofPhotoTaken": {
-        "description": "Photo taken. Tap to take another."
-    },
-    "proofPhotoNeededFirst": "Take the photo first: a photo is needed with every delivery here.",
-    "@proofPhotoNeededFirst": {
-        "description": "Take the photo first: a photo is needed with every delivery here."
-    },
-    "proofPhotoPrivate": "Only TastyLife support sees it, and the customer if you leave the order at the door. Your location is removed from it.",
-    "@proofPhotoPrivate": {
-        "description": "Only TastyLife support sees it, and the customer if you leave the order at the door. Your location is removed from it."
-    },
-    "leaveAtDoor": "Leave at the door",
-    "@leaveAtDoor": {
-        "description": "Leave at the door"
-    },
-    "leaveAtDoorHint": "The customer asked for it to be left at the door. Take a photo of it there; no code is needed.",
-    "@leaveAtDoorHint": {
-        "description": "The customer asked for it to be left at the door. Take a photo of it there; no code is needed."
-    },
-    "leftAtDoorDone": "Left at the door. The customer can see your photo.",
-    "@leftAtDoorDone": {
-        "description": "Left at the door. The customer can see your photo."
-    },
-    "tipFromCustomer": "Tip from the customer (yours)",
-    "@tipFromCustomer": {
-        "description": "Tip from the customer (yours)"
-    },
-    "tipInCashToCollect": "Includes the tip of {amount}",
-    "@tipInCashToCollect": {
-        "description": "Includes the tip of {amount}",
-        "placeholders": {
-            "amount": {
-                "type": "String"
-            }
-        }
-    },
-    "earningsTips": "Tips",
-    "@earningsTips": {
-        "description": "Tips"
-    },
-    "earningsTipEntry": "+ {amount} tip",
-    "@earningsTipEntry": {
-        "description": "+ {amount} tip",
-        "placeholders": {
-            "amount": {
-                "type": "String"
-            }
-        }
-    },
-    "alsoOnThisTrip": "Also on this trip",
-    "@alsoOnThisTrip": {
-        "description": "Also on this trip"
-    },
-    "groupedOffer": "A second order on your way: it joins {reference}. That customer waits about {minutes} min more.",
-    "@groupedOffer": {
-        "description": "A second order on your way: it joins {reference}. That customer waits about {minutes} min more.",
-        "placeholders": {
-            "reference": {
-                "type": "String"
-            },
-            "minutes": {
-                "type": "int"
-            }
-        }
-    },
-    "groupedOfferPlain": "A second order on your way: it joins {reference}.",
-    "@groupedOfferPlain": {
-        "description": "A second order on your way: it joins {reference}.",
-        "placeholders": {
-            "reference": {
-                "type": "String"
-            }
-        }
+  "@@locale": "en",
+  "appTitle": "TastyLife Driver",
+  "@appTitle": {
+    "description": "TastyLife Driver"
+  },
+  "networkError": "Something went wrong. Please try again.",
+  "@networkError": {
+    "description": "Something went wrong. Please try again."
+  },
+  "networkTimeout": "The connection timed out. Check your signal and try again.",
+  "@networkTimeout": {
+    "description": "The connection timed out. Check your signal and try again."
+  },
+  "networkOffline": "No connection. We will keep trying.",
+  "@networkOffline": {
+    "description": "No connection. We will keep trying."
+  },
+  "signInNoSession": "Sign-in did not return a session. Please try again.",
+  "@signInNoSession": {
+    "description": "Sign-in did not return a session. Please try again."
+  },
+  "customer": "Customer",
+  "@customer": {
+    "description": "Customer"
+  },
+  "customerAddress": "Customer address",
+  "@customerAddress": {
+    "description": "Customer address"
+  },
+  "vehicle": "Vehicle",
+  "@vehicle": {
+    "description": "Vehicle"
+  },
+  "password": "Password",
+  "@password": {
+    "description": "Password"
+  },
+  "hidePassword": "Hide password",
+  "@hidePassword": {
+    "description": "Hide password"
+  },
+  "showPassword": "Show password",
+  "@showPassword": {
+    "description": "Show password"
+  },
+  "enterPassword": "Enter your password",
+  "@enterPassword": {
+    "description": "Enter your password"
+  },
+  "signIn": "Sign in",
+  "@signIn": {
+    "description": "Sign in"
+  },
+  "signInTrouble": "Having trouble? Contact TastyLife operations.",
+  "@signInTrouble": {
+    "description": "Having trouble? Contact TastyLife operations."
+  },
+  "signInIntro": "Sign in with the phone number registered with TastyLife.",
+  "@signInIntro": {
+    "description": "Sign in with the phone number registered with TastyLife."
+  },
+  "phoneNumber": "Phone number",
+  "@phoneNumber": {
+    "description": "Phone number"
+  },
+  "enterPhone": "Enter your phone number",
+  "@enterPhone": {
+    "description": "Enter your phone number"
+  },
+  "welcome": "Welcome",
+  "@welcome": {
+    "description": "Welcome"
+  },
+  "hello": "Hello, {name}",
+  "@hello": {
+    "description": "Hello, {name}",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
     }
+  },
+  "accountOnHold": "Account on hold",
+  "@accountOnHold": {
+    "description": "Account on hold"
+  },
+  "verificationInProgress": "Verification in progress",
+  "@verificationInProgress": {
+    "description": "Verification in progress"
+  },
+  "cannotGoOnline": "You cannot go online until this is resolved.",
+  "@cannotGoOnline": {
+    "description": "You cannot go online until this is resolved."
+  },
+  "statusOffline": "Offline",
+  "@statusOffline": {
+    "description": "Offline"
+  },
+  "statusOnlineWaiting": "Online — waiting for an order",
+  "@statusOnlineWaiting": {
+    "description": "Online — waiting for an order"
+  },
+  "onlineHint": "You will be offered orders near you. Keep the app open.",
+  "@onlineHint": {
+    "description": "You will be offered orders near you. Keep the app open."
+  },
+  "offlineHint": "Go online to start receiving orders.",
+  "@offlineHint": {
+    "description": "Go online to start receiving orders."
+  },
+  "goOffline": "Go offline",
+  "@goOffline": {
+    "description": "Go offline"
+  },
+  "goOnline": "Go online",
+  "@goOnline": {
+    "description": "Go online"
+  },
+  "locationPermissionNeeded": "Location permission needed",
+  "@locationPermissionNeeded": {
+    "description": "Location permission needed"
+  },
+  "locationPermissionNeededDetail": "TastyLife needs your location to offer you nearby orders.",
+  "@locationPermissionNeededDetail": {
+    "description": "TastyLife needs your location to offer you nearby orders."
+  },
+  "locationBlocked": "Location permission blocked",
+  "@locationBlocked": {
+    "description": "Location permission blocked"
+  },
+  "locationBlockedDetail": "Open Settings and allow location for TastyLife Driver.",
+  "@locationBlockedDetail": {
+    "description": "Open Settings and allow location for TastyLife Driver."
+  },
+  "locationOff": "Location is switched off",
+  "@locationOff": {
+    "description": "Location is switched off"
+  },
+  "locationOffDetail": "Turn on location services to receive orders.",
+  "@locationOffDetail": {
+    "description": "Turn on location services to receive orders."
+  },
+  "locationSearching": "Looking for your location",
+  "@locationSearching": {
+    "description": "Looking for your location"
+  },
+  "locationSearchingDetail": "We could not get a position. Move somewhere with a clearer view of the sky.",
+  "@locationSearchingDetail": {
+    "description": "We could not get a position. Move somewhere with a clearer view of the sky."
+  },
+  "locationStale": "Location is out of date",
+  "@locationStale": {
+    "description": "Location is out of date"
+  },
+  "locationStaleDetail": "Your last position is too old to receive orders. Refresh to send a new one.",
+  "@locationStaleDetail": {
+    "description": "Your last position is too old to receive orders. Refresh to send a new one."
+  },
+  "locationFresh": "Location is up to date",
+  "@locationFresh": {
+    "description": "Location is up to date"
+  },
+  "simulatedLocation": "Development build: using a fixed Kinshasa location, not this device.",
+  "@simulatedLocation": {
+    "description": "Development build: using a fixed Kinshasa location, not this device."
+  },
+  "refreshLocation": "Refresh location",
+  "@refreshLocation": {
+    "description": "Refresh location"
+  },
+  "earnings": "Earnings",
+  "@earnings": {
+    "description": "Earnings"
+  },
+  "signOut": "Sign out",
+  "@signOut": {
+    "description": "Sign out"
+  },
+  "offlineBanner": "You are offline. We will keep trying, and refresh everything from the server as soon as you are back.",
+  "@offlineBanner": {
+    "description": "You are offline. We will keep trying, and refresh everything from the server as soon as you are back."
+  },
+  "estimatedArrival": "Estimated arrival",
+  "@estimatedArrival": {
+    "description": "Estimated arrival"
+  },
+  "order": "Order",
+  "@order": {
+    "description": "Order"
+  },
+  "noInstructions": "No special instructions",
+  "@noInstructions": {
+    "description": "No special instructions"
+  },
+  "youEarn": "You earn",
+  "@youEarn": {
+    "description": "You earn"
+  },
+  "onCompletion": "On completion",
+  "@onCompletion": {
+    "description": "On completion"
+  },
+  "currentStep": "Current step",
+  "@currentStep": {
+    "description": "Current step"
+  },
+  "deliverTo": "Deliver to",
+  "@deliverTo": {
+    "description": "Deliver to"
+  },
+  "area": "Area",
+  "@area": {
+    "description": "Area"
+  },
+  "fullAddressLater": "The full address appears once you have collected the order.",
+  "@fullAddressLater": {
+    "description": "The full address appears once you have collected the order."
+  },
+  "address": "Address",
+  "@address": {
+    "description": "Address"
+  },
+  "instructions": "Instructions",
+  "@instructions": {
+    "description": "Instructions"
+  },
+  "enterCustomerCode": "Enter the customer code",
+  "@enterCustomerCode": {
+    "description": "Enter the customer code"
+  },
+  "verificationLocked": "Verification is locked after too many incorrect codes. Contact TastyLife operations to continue.",
+  "@verificationLocked": {
+    "description": "Verification is locked after too many incorrect codes. Contact TastyLife operations to continue."
+  },
+  "openRestaurantInMaps": "Open the restaurant in Google Maps",
+  "@openRestaurantInMaps": {
+    "description": "Open the restaurant in Google Maps"
+  },
+  "openCustomerInMaps": "Open the customer in Google Maps",
+  "@openCustomerInMaps": {
+    "description": "Open the customer in Google Maps"
+  },
+  "noMapLocation": "There is no map location for this stop yet.",
+  "@noMapLocation": {
+    "description": "There is no map location for this stop yet."
+  },
+  "mapsCouldNotOpen": "Google Maps could not be opened on this phone.",
+  "@mapsCouldNotOpen": {
+    "description": "Google Maps could not be opened on this phone."
+  },
+  "delivery": "Delivery",
+  "@delivery": {
+    "description": "Delivery"
+  },
+  "offlineDeliverySafe": "You are offline. Your delivery is safe — we will refresh it from the server when you reconnect.",
+  "@offlineDeliverySafe": {
+    "description": "You are offline. Your delivery is safe — we will refresh it from the server when you reconnect."
+  },
+  "pickUp": "Pick up",
+  "@pickUp": {
+    "description": "Pick up"
+  },
+  "restaurant": "Restaurant",
+  "@restaurant": {
+    "description": "Restaurant"
+  },
+  "recentDeliveries": "Recent deliveries",
+  "@recentDeliveries": {
+    "description": "Recent deliveries"
+  },
+  "noDeliveriesYet": "No deliveries yet",
+  "@noDeliveriesYet": {
+    "description": "No deliveries yet"
+  },
+  "completedDeliveriesAppear": "Completed deliveries will appear here.",
+  "@completedDeliveriesAppear": {
+    "description": "Completed deliveries will appear here."
+  },
+  "today": "Today",
+  "@today": {
+    "description": "Today"
+  },
+  "thisWeek": "This week",
+  "@thisWeek": {
+    "description": "This week"
+  },
+  "totalEarned": "Total earned",
+  "@totalEarned": {
+    "description": "Total earned"
+  },
+  "customerCode": "Customer code",
+  "@customerCode": {
+    "description": "Customer code"
+  },
+  "customerCodeIntro": "Ask the customer to read out the code from their app, then enter it here.",
+  "@customerCodeIntro": {
+    "description": "Ask the customer to read out the code from their app, then enter it here."
+  },
+  "attemptsLeft": "{count, plural, =1{1 attempt left} other{{count} attempts left}}",
+  "@attemptsLeft": {
+    "description": "{count, plural, =1{1 attempt left} other{{count} attempts left}}",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "confirmDelivery": "Confirm delivery",
+  "@confirmDelivery": {
+    "description": "Confirm delivery"
+  },
+  "notNow": "Not now",
+  "@notNow": {
+    "description": "Not now"
+  },
+  "distanceFromRestaurant": "Distance from the restaurant",
+  "@distanceFromRestaurant": {
+    "description": "Distance from the restaurant"
+  },
+  "zones": "{count, plural, =1{1 zone} other{{count} zones}}",
+  "@zones": {
+    "description": "{count, plural, =1{1 zone} other{{count} zones}}",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "offerEstimateNote": "Distance and times are estimated from zones, not road routing. The full address appears once you collect the order.",
+  "@offerEstimateNote": {
+    "description": "Distance and times are estimated from zones, not road routing. The full address appears once you collect the order."
+  },
+  "items": "Items",
+  "@items": {
+    "description": "Items"
+  },
+  "reference": "Reference",
+  "@reference": {
+    "description": "Reference"
+  },
+  "acceptOrder": "Accept order",
+  "@acceptOrder": {
+    "description": "Accept order"
+  },
+  "decline": "Decline",
+  "@decline": {
+    "description": "Decline"
+  },
+  "newOrder": "New order",
+  "@newOrder": {
+    "description": "New order"
+  },
+  "kitchenNeedsAbout": "Kitchen needs about",
+  "@kitchenNeedsAbout": {
+    "description": "Kitchen needs about"
+  },
+  "minutes": "{count} min",
+  "@minutes": {
+    "description": "{count} min",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "offerExpired": "That offer expired.",
+  "@offerExpired": {
+    "description": "That offer expired."
+  },
+  "sessionEnded": "Your session has ended",
+  "@sessionEnded": {
+    "description": "Your session has ended"
+  },
+  "signInAgain": "Please sign in again to continue.",
+  "@signInAgain": {
+    "description": "Please sign in again to continue."
+  },
+  "navigationLimitation": "TastyLife keeps your delivery open while you navigate. Your position may stop updating while you are in Google Maps — it is sent again as soon as you come back.",
+  "@navigationLimitation": {
+    "description": "TastyLife keeps your delivery open while you navigate. Your position may stop updating while you are in Google Maps — it is sent again as soon as you come back."
+  },
+  "dismiss": "Dismiss",
+  "@dismiss": {
+    "description": "Dismiss"
+  },
+  "secondsToRespond": "{seconds} seconds left to respond",
+  "@secondsToRespond": {
+    "description": "{seconds} seconds left to respond",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "estimateOnly": "Estimate only. {detail}",
+  "@estimateOnly": {
+    "description": "Estimate only. {detail}",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "travelApproximate": "Travel times are approximate, not road routing.",
+  "@travelApproximate": {
+    "description": "Travel times are approximate, not road routing."
+  },
+  "estimatedNotRouting": "Estimated, not road routing.",
+  "@estimatedNotRouting": {
+    "description": "Estimated, not road routing."
+  },
+  "language": "Language",
+  "@language": {
+    "description": "Language"
+  },
+  "oneDelivery": "1 delivery",
+  "@oneDelivery": {
+    "description": "1 delivery"
+  },
+  "manyDeliveries": "{count} deliveries",
+  "@manyDeliveries": {
+    "description": "{count} deliveries",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deliveredEarned": "Delivered. You earned {amount}.",
+  "@deliveredEarned": {
+    "description": "Delivered. You earned {amount}.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "loadMore": "Load more",
+  "@loadMore": {
+    "description": "Load more"
+  },
+  "updateRequiredTitle": "Please update the app",
+  "@updateRequiredTitle": {
+    "description": "Please update the app"
+  },
+  "updateRequiredBody": "This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working.",
+  "@updateRequiredBody": {
+    "description": "This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working."
+  },
+  "callRestaurant": "Call the restaurant",
+  "@callRestaurant": {
+    "description": "Call the restaurant"
+  },
+  "callCustomer": "Call the customer",
+  "@callCustomer": {
+    "description": "Call the customer"
+  },
+  "callOperations": "Call operations",
+  "@callOperations": {
+    "description": "Call operations"
+  },
+  "askOperationsForHelp": "Ask operations for help",
+  "@askOperationsForHelp": {
+    "description": "Ask operations for help"
+  },
+  "helpRequested": "Operations have been told",
+  "@helpRequested": {
+    "description": "Operations have been told"
+  },
+  "handoverStuck": "Customer cannot show the code?",
+  "@handoverStuck": {
+    "description": "Customer cannot show the code?"
+  },
+  "handoverStuckLocked": "The code is locked after too many tries. Operations can unlock it.",
+  "@handoverStuckLocked": {
+    "description": "The code is locked after too many tries. Operations can unlock it."
+  },
+  "couldNotCall": "This phone cannot place the call. The number is {number}.",
+  "@couldNotCall": {
+    "description": "This phone cannot place the call. The number is {number}.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "cashToCollect": "Collect in cash",
+  "@cashToCollect": {
+    "description": "Collect in cash"
+  },
+  "applyToDrive": "New driver? Apply to drive",
+  "@applyToDrive": {
+    "description": "New driver? Apply to drive"
+  },
+  "fullName": "Full name",
+  "@fullName": {
+    "description": "Full name"
+  },
+  "enterYourName": "Enter your full name.",
+  "@enterYourName": {
+    "description": "Enter your full name."
+  },
+  "mobileNumber": "Mobile number",
+  "@mobileNumber": {
+    "description": "Mobile number"
+  },
+  "enterYourPhone": "Enter your mobile number.",
+  "@enterYourPhone": {
+    "description": "Enter your mobile number."
+  },
+  "emailOptional": "Email (optional)",
+  "@emailOptional": {
+    "description": "Email (optional)"
+  },
+  "choosePassword": "Choose a password",
+  "@choosePassword": {
+    "description": "Choose a password"
+  },
+  "passwordRule": "At least 12 characters, with letters and numbers.",
+  "@passwordRule": {
+    "description": "At least 12 characters, with letters and numbers."
+  },
+  "vehicleMoto": "Motorbike",
+  "@vehicleMoto": {
+    "description": "Motorbike"
+  },
+  "vehicleBicycle": "Bicycle",
+  "@vehicleBicycle": {
+    "description": "Bicycle"
+  },
+  "vehicleCar": "Car",
+  "@vehicleCar": {
+    "description": "Car"
+  },
+  "plateOptional": "Number plate (optional)",
+  "@plateOptional": {
+    "description": "Number plate (optional)"
+  },
+  "vehicleModelOptional": "Vehicle model (optional)",
+  "@vehicleModelOptional": {
+    "description": "Vehicle model (optional)"
+  },
+  "sendCode": "Send me a code",
+  "@sendCode": {
+    "description": "Send me a code"
+  },
+  "codeSentToPhone": "We sent a code to your phone by text message. Enter it to create your account.",
+  "@codeSentToPhone": {
+    "description": "We sent a code to your phone by text message. Enter it to create your account."
+  },
+  "code": "Code",
+  "@code": {
+    "description": "Code"
+  },
+  "createAccount": "Create my account",
+  "@createAccount": {
+    "description": "Create my account"
+  },
+  "myDocuments": "My documents",
+  "@myDocuments": {
+    "description": "My documents"
+  },
+  "documentsIntro": "Send a clear photo of each document. TastyLife checks them before you can go online.",
+  "@documentsIntro": {
+    "description": "Send a clear photo of each document. TastyLife checks them before you can go online."
+  },
+  "couldNotOpenCamera": "The camera or photos could not be opened.",
+  "@couldNotOpenCamera": {
+    "description": "The camera or photos could not be opened."
+  },
+  "documentIdCard": "Identity card",
+  "@documentIdCard": {
+    "description": "Identity card"
+  },
+  "documentLicence": "Driving licence",
+  "@documentLicence": {
+    "description": "Driving licence"
+  },
+  "documentPhoto": "Photo of you",
+  "@documentPhoto": {
+    "description": "Photo of you"
+  },
+  "documentInsurance": "Insurance (optional)",
+  "@documentInsurance": {
+    "description": "Insurance (optional)"
+  },
+  "documentApproved": "Approved",
+  "@documentApproved": {
+    "description": "Approved"
+  },
+  "documentRejected": "Refused - please send it again",
+  "@documentRejected": {
+    "description": "Refused - please send it again"
+  },
+  "documentWaiting": "Sent - being checked",
+  "@documentWaiting": {
+    "description": "Sent - being checked"
+  },
+  "documentNotSent": "Not sent yet",
+  "@documentNotSent": {
+    "description": "Not sent yet"
+  },
+  "takePhoto": "Take a photo",
+  "@takePhoto": {
+    "description": "Take a photo"
+  },
+  "chooseFromPhotos": "Choose from photos",
+  "@chooseFromPhotos": {
+    "description": "Choose from photos"
+  },
+  "deliveryCancelled": "Delivery {reference} was cancelled.",
+  "@deliveryCancelled": {
+    "description": "Delivery {reference} was cancelled.",
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "deliveryReassigned": "Delivery {reference} was given to another driver.",
+  "@deliveryReassigned": {
+    "description": "Delivery {reference} was given to another driver.",
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "endedReason": "Reason: {reason}",
+  "@endedReason": {
+    "description": "Reason: {reason}",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "endedWithFood": "You have the food. Keep it safe and call operations for what to do with it.",
+  "@endedWithFood": {
+    "description": "You have the food. Keep it safe and call operations for what to do with it."
+  },
+  "understood": "Understood",
+  "@understood": {
+    "description": "Understood"
+  },
+  "thisMonth": "This month",
+  "@thisMonth": {
+    "description": "This month"
+  },
+  "earningsLoadFailed": "Earnings could not be loaded.",
+  "@earningsLoadFailed": {
+    "description": "Earnings could not be loaded."
+  },
+  "pullToRetry": "Pull down to try again.",
+  "@pullToRetry": {
+    "description": "Pull down to try again."
+  },
+  "locationNeededToGoOnline": "Your location is needed to go online. Turn it on, then try again.",
+  "@locationNeededToGoOnline": {
+    "description": "Your location is needed to go online. Turn it on, then try again."
+  },
+  "openSettings": "Open settings",
+  "@openSettings": {
+    "description": "Open settings"
+  },
+  "forgotPassword": "Forgot password?",
+  "@forgotPassword": {
+    "description": "Forgot password?"
+  },
+  "forgotPasswordIntro": "Enter the phone number you sign in with. We will text you a code.",
+  "@forgotPasswordIntro": {
+    "description": "Enter the phone number you sign in with. We will text you a code."
+  },
+  "forgotPasswordCodeSent": "If this number belongs to a driver, a code is on its way. Enter it and choose a new password.",
+  "@forgotPasswordCodeSent": {
+    "description": "If this number belongs to a driver, a code is on its way. Enter it and choose a new password."
+  },
+  "smsCode": "Code from the SMS",
+  "@smsCode": {
+    "description": "Code from the SMS"
+  },
+  "newPassword": "New password",
+  "@newPassword": {
+    "description": "New password"
+  },
+  "setNewPassword": "Set new password",
+  "@setNewPassword": {
+    "description": "Set new password"
+  },
+  "passwordResetDone": "Your password is set. Sign in with it now.",
+  "@passwordResetDone": {
+    "description": "Your password is set. Sign in with it now."
+  },
+  "twoStepCodeNeeded": "Enter the code from your authenticator app.",
+  "@twoStepCodeNeeded": {
+    "description": "Enter the code from your authenticator app."
+  },
+  "twoStepTitle": "Two-step sign-in",
+  "@twoStepTitle": {
+    "description": "Two-step sign-in"
+  },
+  "twoStepCodeLabel": "Code from the app, or a recovery code",
+  "@twoStepCodeLabel": {
+    "description": "Code from the app, or a recovery code"
+  },
+  "twoStepEnterCode": "Enter the code",
+  "@twoStepEnterCode": {
+    "description": "Enter the code"
+  },
+  "twoStepConfirm": "Confirm",
+  "@twoStepConfirm": {
+    "description": "Confirm"
+  },
+  "twoStepStartAgain": "Back to phone and password",
+  "@twoStepStartAgain": {
+    "description": "Back to phone and password"
+  },
+  "pendingActionRefused": "Not sent: {message}",
+  "@pendingActionRefused": {
+    "description": "Not sent: {message}",
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "pendingTitle": "Waiting for signal",
+  "@pendingTitle": {
+    "description": "Waiting for signal"
+  },
+  "pendingExplain": "Saved on this phone. Sent automatically, in this order, as soon as there is signal. The delivery is not updated until then.",
+  "@pendingExplain": {
+    "description": "Saved on this phone. Sent automatically, in this order, as soon as there is signal. The delivery is not updated until then."
+  },
+  "pendingSending": "Sending…",
+  "@pendingSending": {
+    "description": "Sending…"
+  },
+  "pendingSendNow": "Try now",
+  "@pendingSendNow": {
+    "description": "Try now"
+  },
+  "pendingHandover": "Customer’s code",
+  "@pendingHandover": {
+    "description": "Customer’s code"
+  },
+  "pendingHelp": "Request for help",
+  "@pendingHelp": {
+    "description": "Request for help"
+  },
+  "pendingStage": "Next step",
+  "@pendingStage": {
+    "description": "Next step"
+  },
+  "handoverCodeSaved": "No signal. The code is saved and will be sent as soon as there is signal. The delivery is not confirmed yet.",
+  "@handoverCodeSaved": {
+    "description": "No signal. The code is saved and will be sent as soon as there is signal. The delivery is not confirmed yet."
+  },
+  "cannotDeliver": "I can't hand this order over",
+  "@cannotDeliver": {
+    "description": "I can't hand this order over"
+  },
+  "failedTitle": "What went wrong?",
+  "@failedTitle": {
+    "description": "What went wrong?"
+  },
+  "failedIntro": "TastyLife support will contact the customer. You will be told what to do with the food.",
+  "@failedIntro": {
+    "description": "TastyLife support will contact the customer. You will be told what to do with the food."
+  },
+  "failedReasonUnreachable": "The customer cannot be reached",
+  "@failedReasonUnreachable": {
+    "description": "The customer cannot be reached"
+  },
+  "failedReasonWrongAddress": "The address is wrong",
+  "@failedReasonWrongAddress": {
+    "description": "The address is wrong"
+  },
+  "failedReasonRefused": "The customer refused the order",
+  "@failedReasonRefused": {
+    "description": "The customer refused the order"
+  },
+  "failedReasonUnsafe": "It is not safe to deliver here",
+  "@failedReasonUnsafe": {
+    "description": "It is not safe to deliver here"
+  },
+  "failedReasonOther": "Something else",
+  "@failedReasonOther": {
+    "description": "Something else"
+  },
+  "failedWaitUntil": "Keep trying to reach the customer until {time}.",
+  "@failedWaitUntil": {
+    "description": "Keep trying to reach the customer until {time}.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "failedNote": "What happened (optional)",
+  "@failedNote": {
+    "description": "What happened (optional)"
+  },
+  "failedPhoto": "Take a photo of where you are",
+  "@failedPhoto": {
+    "description": "Take a photo of where you are"
+  },
+  "failedPhotoAdded": "Photo added",
+  "@failedPhotoAdded": {
+    "description": "Photo added"
+  },
+  "failedPhotoNeeded": "A photo is needed for this reason.",
+  "@failedPhotoNeeded": {
+    "description": "A photo is needed for this reason."
+  },
+  "failedSubmit": "Report and finish",
+  "@failedSubmit": {
+    "description": "Report and finish"
+  },
+  "documentExpires": "Expires {date}",
+  "@documentExpires": {
+    "description": "Expires {date}",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "documentsRenew": "Renew my documents",
+  "@documentsRenew": {
+    "description": "Renew my documents"
+  },
+  "documentsExpiredBanner": "A required document has expired. Send the renewed one to go online again.",
+  "@documentsExpiredBanner": {
+    "description": "A required document has expired. Send the renewed one to go online again."
+  },
+  "documentsExpiringBanner": "A document expires soon. Send the renewed one in time to keep receiving orders.",
+  "@documentsExpiringBanner": {
+    "description": "A document expires soon. Send the renewed one in time to keep receiving orders."
+  },
+  "offerAlertsOff": "Notifications are off for this app, so new offers cannot ring while it is closed. Turn them on to keep receiving orders.",
+  "@offerAlertsOff": {
+    "description": "Notifications are off for this app, so new offers cannot ring while it is closed. Turn them on to keep receiving orders."
+  },
+  "offerAlertsNotFullScreen": "Let new offers light up your screen: allow full-screen notifications, so an offer shows even when your phone is locked.",
+  "@offerAlertsNotFullScreen": {
+    "description": "Let new offers light up your screen: allow full-screen notifications, so an offer shows even when your phone is locked."
+  },
+  "offerAlertsAllow": "Allow full screen",
+  "@offerAlertsAllow": {
+    "description": "Allow full screen"
+  },
+  "waitingForSignalTitle": "No connection",
+  "@waitingForSignalTitle": {
+    "description": "No connection"
+  },
+  "waitingForSignalBody": "You are still signed in. Your account opens as soon as the signal returns.",
+  "@waitingForSignalBody": {
+    "description": "You are still signed in. Your account opens as soon as the signal returns."
+  },
+  "tryAgain": "Try again",
+  "@tryAgain": {
+    "description": "Try again"
+  },
+  "earningsInPeriod": "In this period",
+  "@earningsInPeriod": {
+    "description": "In this period"
+  },
+  "earningsNothingInPeriod": "Nothing earned in this period yet",
+  "@earningsNothingInPeriod": {
+    "description": "Nothing earned in this period yet"
+  },
+  "earningsNothingInPeriodBody": "Each delivery you complete appears here with its fee.",
+  "@earningsNothingInPeriodBody": {
+    "description": "Each delivery you complete appears here with its fee."
+  },
+  "earningsFromDeliveries": "From deliveries: {amount}",
+  "@earningsFromDeliveries": {
+    "description": "From deliveries: {amount}",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsFromAdjustments": "Adjustments: {amount}",
+  "@earningsFromAdjustments": {
+    "description": "Adjustments: {amount}",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsAlsoEarned": "Also earned: {amount}",
+  "@earningsAlsoEarned": {
+    "description": "Also earned: {amount}",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsBaseFee": "Base fee {amount}",
+  "@earningsBaseFee": {
+    "description": "Base fee {amount}",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsDistanceFee": "Distance {amount}",
+  "@earningsDistanceFee": {
+    "description": "Distance {amount}",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsAdjustmentsTitle": "Adjustments",
+  "@earningsAdjustmentsTitle": {
+    "description": "Adjustments"
+  },
+  "historyLoadFailed": "Your past deliveries could not be loaded.",
+  "@historyLoadFailed": {
+    "description": "Your past deliveries could not be loaded."
+  },
+  "earningsCashYouHold": "Cash you hold for TastyLife: {amount}",
+  "@earningsCashYouHold": {
+    "description": "Cash you hold for TastyLife: {amount}",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsCashYouHoldBody": "Hand it in at the office. What you have not handed in is taken off your next payments, up to what you earn.",
+  "@earningsCashYouHoldBody": {
+    "description": "Hand it in at the office. What you have not handed in is taken off your next payments, up to what you earn."
+  },
+  "proofPhotoOptional": "Photo of the hand-over (optional)",
+  "@proofPhotoOptional": {
+    "description": "Photo of the hand-over (optional)"
+  },
+  "proofPhotoRequired": "Take a photo of the hand-over",
+  "@proofPhotoRequired": {
+    "description": "Take a photo of the hand-over"
+  },
+  "proofPhotoTaken": "Photo taken. Tap to take another.",
+  "@proofPhotoTaken": {
+    "description": "Photo taken. Tap to take another."
+  },
+  "proofPhotoNeededFirst": "Take the photo first: a photo is needed with every delivery here.",
+  "@proofPhotoNeededFirst": {
+    "description": "Take the photo first: a photo is needed with every delivery here."
+  },
+  "proofPhotoPrivate": "Only TastyLife support sees it, and the customer if you leave the order at the door. Your location is removed from it.",
+  "@proofPhotoPrivate": {
+    "description": "Only TastyLife support sees it, and the customer if you leave the order at the door. Your location is removed from it."
+  },
+  "leaveAtDoor": "Leave at the door",
+  "@leaveAtDoor": {
+    "description": "Leave at the door"
+  },
+  "leaveAtDoorHint": "The customer asked for it to be left at the door. Take a photo of it there; no code is needed.",
+  "@leaveAtDoorHint": {
+    "description": "The customer asked for it to be left at the door. Take a photo of it there; no code is needed."
+  },
+  "leftAtDoorDone": "Left at the door. The customer can see your photo.",
+  "@leftAtDoorDone": {
+    "description": "Left at the door. The customer can see your photo."
+  },
+  "tipFromCustomer": "Tip from the customer (yours)",
+  "@tipFromCustomer": {
+    "description": "Tip from the customer (yours)"
+  },
+  "tipInCashToCollect": "Includes the tip of {amount}",
+  "@tipInCashToCollect": {
+    "description": "Includes the tip of {amount}",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsTips": "Tips",
+  "@earningsTips": {
+    "description": "Tips"
+  },
+  "earningsTipEntry": "+ {amount} tip",
+  "@earningsTipEntry": {
+    "description": "+ {amount} tip",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "alsoOnThisTrip": "Also on this trip",
+  "@alsoOnThisTrip": {
+    "description": "Also on this trip"
+  },
+  "groupedOffer": "A second order on your way: it joins {reference}. That customer waits about {minutes} min more.",
+  "@groupedOffer": {
+    "description": "A second order on your way: it joins {reference}. That customer waits about {minutes} min more.",
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "groupedOfferPlain": "A second order on your way: it joins {reference}.",
+  "@groupedOfferPlain": {
+    "description": "A second order on your way: it joins {reference}.",
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "driverTermsTitle": "Driver terms",
+  "@driverTermsTitle": {
+    "description": "Driver terms"
+  },
+  "driverTermsIntro": "Read the terms you work under. You need to accept them to go online.",
+  "@driverTermsIntro": {
+    "description": "Read the terms you work under. You need to accept them to go online."
+  },
+  "driverTermsVersion": "Version {version}",
+  "@driverTermsVersion": {
+    "description": "Version {version}",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "acceptDriverTerms": "I have read and accept these terms",
+  "@acceptDriverTerms": {
+    "description": "I have read and accept these terms"
+  },
+  "driverTermsAccepted": "You have accepted these terms.",
+  "@driverTermsAccepted": {
+    "description": "You have accepted these terms."
+  },
+  "driverTermsNone": "There are no terms to accept yet.",
+  "@driverTermsNone": {
+    "description": "There are no terms to accept yet."
+  },
+  "driverTermsBanner": "New driver terms: read and accept them to go online.",
+  "@driverTermsBanner": {
+    "description": "New driver terms: read and accept them to go online."
+  },
+  "driverTermsRead": "Read the terms",
+  "@driverTermsRead": {
+    "description": "Read the terms"
+  },
+  "payoutTitle": "Where I am paid",
+  "@payoutTitle": {
+    "description": "Where I am paid"
+  },
+  "payoutIntro": "Your earnings are paid to this account. A new one is checked by TastyLife and used {hours} hours after the change at the earliest.",
+  "@payoutIntro": {
+    "description": "Your earnings are paid to this account. A new one is checked by TastyLife and used {hours} hours after the change at the earliest.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "payoutInUse": "Paid to",
+  "@payoutInUse": {
+    "description": "Paid to"
+  },
+  "payoutNone": "No account checked yet. Add one so you can be paid.",
+  "@payoutNone": {
+    "description": "No account checked yet. Add one so you can be paid."
+  },
+  "payoutWaitingCheck": "{label} is waiting for TastyLife to check it.",
+  "@payoutWaitingCheck": {
+    "description": "{label} is waiting for TastyLife to check it.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutWaitingHold": "{label} is checked and will be used from {date}.",
+  "@payoutWaitingHold": {
+    "description": "{label} is checked and will be used from {date}.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutRejected": "{label} was not accepted: {reason}",
+  "@payoutRejected": {
+    "description": "{label} was not accepted: {reason}",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutChange": "Change payout account",
+  "@payoutChange": {
+    "description": "Change payout account"
+  },
+  "payoutMobileMoney": "Mobile money",
+  "@payoutMobileMoney": {
+    "description": "Mobile money"
+  },
+  "payoutBank": "Bank account",
+  "@payoutBank": {
+    "description": "Bank account"
+  },
+  "payoutNetwork": "Network",
+  "@payoutNetwork": {
+    "description": "Network"
+  },
+  "payoutPhone": "Mobile money number",
+  "@payoutPhone": {
+    "description": "Mobile money number"
+  },
+  "payoutBankName": "Bank",
+  "@payoutBankName": {
+    "description": "Bank"
+  },
+  "payoutAccountNumber": "Account number",
+  "@payoutAccountNumber": {
+    "description": "Account number"
+  },
+  "payoutHolderName": "Name on the account",
+  "@payoutHolderName": {
+    "description": "Name on the account"
+  },
+  "payoutSave": "Send for checking",
+  "@payoutSave": {
+    "description": "Send for checking"
+  },
+  "payoutSent": "Sent. TastyLife will check it; until then you are paid to your current account.",
+  "@payoutSent": {
+    "description": "Sent. TastyLife will check it; until then you are paid to your current account."
+  },
+  "payoutFillAll": "Fill in every field.",
+  "@payoutFillAll": {
+    "description": "Fill in every field."
+  },
+  "openMenu": "Open the menu",
+  "@openMenu": {
+    "description": "Open the menu"
+  },
+  "mapStraightLine": "The line on the map goes straight to the stop; it is not the road route. Use Navigate for that.",
+  "@mapStraightLine": {
+    "description": "The line on the map goes straight to the stop; it is not the road route. Use Navigate for that."
+  },
+  "mapNoPosition": "Your position is not known yet.",
+  "@mapNoPosition": {
+    "description": "Your position is not known yet."
+  },
+  "mapYou": "You",
+  "@mapYou": {
+    "description": "You"
+  },
+  "navigate": "Navigate",
+  "@navigate": {
+    "description": "Navigate"
+  },
+  "call": "Call",
+  "@call": {
+    "description": "Call"
+  },
+  "help": "Help",
+  "@help": {
+    "description": "Help"
+  },
+  "helpTitle": "Help with this delivery",
+  "@helpTitle": {
+    "description": "Help with this delivery"
+  },
+  "openInWaze": "Open in Waze instead",
+  "@openInWaze": {
+    "description": "Open in Waze instead"
+  },
+  "wazeCouldNotOpen": "Waze could not be opened on this phone.",
+  "@wazeCouldNotOpen": {
+    "description": "Waze could not be opened on this phone."
+  },
+  "stepGoToRestaurant": "Go to the restaurant",
+  "@stepGoToRestaurant": {
+    "description": "Go to the restaurant"
+  },
+  "stepAtRestaurant": "At the restaurant",
+  "@stepAtRestaurant": {
+    "description": "At the restaurant"
+  },
+  "stepPickedUp": "Picked up",
+  "@stepPickedUp": {
+    "description": "Picked up"
+  },
+  "stepGoToCustomer": "Go to the customer",
+  "@stepGoToCustomer": {
+    "description": "Go to the customer"
+  },
+  "stepArrived": "Arrived",
+  "@stepArrived": {
+    "description": "Arrived"
+  },
+  "stepHandoverCode": "Handover code",
+  "@stepHandoverCode": {
+    "description": "Handover code"
+  },
+  "stepProgress": "Step {current} of {total}: {name}",
+  "@stepProgress": {
+    "description": "Step {current} of {total}: {name}",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "swipeToConfirm": "Swipe to confirm",
+  "@swipeToConfirm": {
+    "description": "Swipe to confirm"
+  },
+  "showDetails": "Show details",
+  "@showDetails": {
+    "description": "Show details"
+  },
+  "hideDetails": "Hide details",
+  "@hideDetails": {
+    "description": "Hide details"
+  },
+  "offerPickupDistance": "{distance} from you, in a straight line",
+  "@offerPickupDistance": {
+    "description": "{distance} from you, in a straight line",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "callCustomerInApp": "Call the customer in the app (free)",
+  "@callCustomerInApp": {
+    "description": "Call the customer in the app (free)"
+  },
+  "callCalling": "Calling {name}…",
+  "@callCalling": {
+    "description": "Calling {name}…",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callIsCalling": "{name} is calling",
+  "@callIsCalling": {
+    "description": "{name} is calling",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callConnecting": "Connecting…",
+  "@callConnecting": {
+    "description": "Connecting…"
+  },
+  "callReconnecting": "Reconnecting…",
+  "@callReconnecting": {
+    "description": "Reconnecting…"
+  },
+  "callPoorNetwork": "Poor connection: the sound may cut out.",
+  "@callPoorNetwork": {
+    "description": "Poor connection: the sound may cut out."
+  },
+  "callNoRelay": "Calls may not connect on mobile data right now.",
+  "@callNoRelay": {
+    "description": "Calls may not connect on mobile data right now."
+  },
+  "callPrivateNote": "Free call over the internet. Phone numbers stay private.",
+  "@callPrivateNote": {
+    "description": "Free call over the internet. Phone numbers stay private."
+  },
+  "callAnswer": "Answer",
+  "@callAnswer": {
+    "description": "Answer"
+  },
+  "callDecline": "Decline",
+  "@callDecline": {
+    "description": "Decline"
+  },
+  "callMute": "Mute",
+  "@callMute": {
+    "description": "Mute"
+  },
+  "callUnmute": "Unmute",
+  "@callUnmute": {
+    "description": "Unmute"
+  },
+  "callSpeaker": "Speaker",
+  "@callSpeaker": {
+    "description": "Speaker"
+  },
+  "callHangUp": "End",
+  "@callHangUp": {
+    "description": "End"
+  },
+  "callClose": "Close",
+  "@callClose": {
+    "description": "Close"
+  },
+  "callByPhone": "Call by phone instead",
+  "@callByPhone": {
+    "description": "Call by phone instead"
+  },
+  "callTheCustomer": "The customer",
+  "@callTheCustomer": {
+    "description": "The customer"
+  },
+  "callEndedHungUp": "Call ended",
+  "@callEndedHungUp": {
+    "description": "Call ended"
+  },
+  "callEndedByOther": "The other person hung up.",
+  "@callEndedByOther": {
+    "description": "The other person hung up."
+  },
+  "callEndedDeclined": "Call declined",
+  "@callEndedDeclined": {
+    "description": "Call declined"
+  },
+  "callEndedRemoteDeclined": "Your call was declined.",
+  "@callEndedRemoteDeclined": {
+    "description": "Your call was declined."
+  },
+  "callEndedNoAnswer": "No answer.",
+  "@callEndedNoAnswer": {
+    "description": "No answer."
+  },
+  "callEndedMissed": "Missed call",
+  "@callEndedMissed": {
+    "description": "Missed call"
+  },
+  "callEndedCancelled": "The caller hung up.",
+  "@callEndedCancelled": {
+    "description": "The caller hung up."
+  },
+  "callEndedFailed": "The call could not connect. Check your signal and try again.",
+  "@callEndedFailed": {
+    "description": "The call could not connect. Check your signal and try again."
+  },
+  "callEndedUnavailable": "Calls are not available right now.",
+  "@callEndedUnavailable": {
+    "description": "Calls are not available right now."
+  },
+  "callEndedMicrophone": "Allow the microphone in your phone settings to make calls.",
+  "@callEndedMicrophone": {
+    "description": "Allow the microphone in your phone settings to make calls."
+  }
 }

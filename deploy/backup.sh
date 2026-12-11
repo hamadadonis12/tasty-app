@@ -77,6 +77,12 @@ else
     install -m 600 "$TL_ENV_BASE" "$secrets"
 fi
 
+# Who may use the admin VPN (public keys and addresses only;
+# docs/ops/admin-vpn.md). Kept on the server with the other backups.
+if [ -d "$TL_ROOT/deploy/vpn/peers" ]; then
+    (umask 077 && tar -czf "$BACKUP_DIR/tastylife-vpn-peers-$stamp.tar.gz" -C "$TL_ROOT/deploy/vpn" peers)
+fi
+
 rm -f "$BACKUP_DIR/LAST_FAILURE"
 write_metric tastylife_backup_last_success_timestamp_seconds "$(date +%s)"
 write_metric tastylife_backup_size_bytes "$(stat -c %s "$db")"

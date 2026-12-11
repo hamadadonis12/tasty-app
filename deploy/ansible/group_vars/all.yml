@@ -13,6 +13,19 @@ tastylife_removed_admins: []
 tastylife_ssh_port: 22
 tastylife_ssh_allowed_from: []
 
+# The admin VPN's UDP port (WG_PORT), when "vpn" is in COMPOSE_PROFILES
+# (docs/ops/admin-vpn.md). Empty: not opened here (the VPN opens it itself
+# while it runs).
+tastylife_vpn_port: ""
+
+# The relay for in-app calls (coturn), when "calls" is in COMPOSE_PROFILES
+# (docs/ops/in-app-calls.md). Keep these equal to TURN_PORT, TURN_MIN_PORT
+# and TURN_MAX_PORT in deploy/.env.
+tastylife_turn_enabled: false
+tastylife_turn_port: 3478
+tastylife_turn_min_port: 49160
+tastylife_turn_max_port: 49360
+
 # Nightly backup, server time (UTC). Staging an hour later.
 tastylife_backup_hour: 2
 tastylife_backup_minute: 30

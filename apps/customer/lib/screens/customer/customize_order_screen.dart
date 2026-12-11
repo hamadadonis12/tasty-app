@@ -1,6 +1,8 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../features/catalogue/branch_state_label.dart';
+import '../../features/catalogue/catalogue_assembler.dart';
 import '../../widgets/basket_guard.dart';
 import '../../widgets/dish_details.dart';
 import '../../widgets/tasty_food_image.dart';
@@ -19,9 +21,19 @@ import '../../l10n/tr.dart';
 /// Now driven by a passed-in [MenuItem] so tapping "Plateau mix shawarma" actually
 /// shows Plateau mix shawarma (not the Swiss Mushroom Burger).
 class CustomizeOrderScreen extends StatefulWidget {
-  const CustomizeOrderScreen({super.key, required this.item, this.restaurantName, this.restaurant});
+  const CustomizeOrderScreen({
+    super.key,
+    required this.item,
+    this.restaurantName,
+    this.restaurant,
+    this.editLine,
+  });
   final MenuItem item;
   final String? restaurantName;
+
+  /// A line already in the bag, opened to change its options (TL-051): the
+  /// screen starts on its choices and quantity, and replaces it.
+  final CartItem? editLine;
 
   /// Where the item comes from: one basket holds one restaurant, and a
   /// closed restaurant cannot be ordered from (audit CA-08).
@@ -41,9 +53,16 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   /// sold-out items and closed restaurants used to look orderable until
   /// Confirm refused them.
   String? get _blockedReason {
-    if (!_item.available) return tr('Sold out');
+    // Not served at this hour is not sold out (customer app audit P0 item
+    // 3): it says when it is available.
+    if (!_item.available) {
+      final from = _item.availableFrom;
+      return from != null ? CatalogueAssembler.availableFromNote(from) : tr('Sold out');
+    }
+    // One state, worded as everywhere else (P0 item 1). Busy still takes
+    // orders, so it never reads "Closed now".
     final r = widget.restaurant;
-    if (r != null && (!r.isOpen || !r.orderable)) return tr('Closed now');
+    if (r != null && !r.canOrder) return BranchStateText.short(r.status) ?? tr('Closed now');
     // A group's minimum is checked before Add (audit CA-15), not refused
     // later at checkout.
     for (var g = 0; g < _item.modifiers.length; g++) {
@@ -70,14 +89,21 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   void initState() {
     super.initState();
     _item = widget.item;
-    // A required single choice starts on its first option; an optional one
-    // starts empty (audit CA-15) - it used to tick, and charge, the first
-    // option without the customer choosing it.
+    // Every group starts empty, required or not (TL-054, audit CA-15): a
+    // required choice that started on its first option ("Medium rare") was
+    // easy to add without noticing. Add says what still has to be chosen.
+    final chosen = widget.editLine?.modifierIds.toSet() ?? const <String>{};
     _selections = [
       for (final g in _item.modifiers)
-        !g.multiSelect && _minimumOf(g) > 0 && g.options.isNotEmpty ? <int>{0} : <int>{},
+        {
+          for (var i = 0; i < g.options.length; i++)
+            if (g.options[i].id != null && chosen.contains(g.options[i].id)) i,
+        },
     ];
+    _quantity = widget.editLine?.quantity ?? 1;
   }
+
+  bool get _editing => widget.editLine != null;
 
   double get _unitPrice {
     var p = _item.price;
@@ -107,18 +133,17 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
     return ids;
   }
 
+  /// The chosen options, short: "Well done, Extra cheese, Bacon" (TL-051).
+  /// It used to repeat every question: "How would you like it cooked?: ...".
   String _selectedSummary() {
     if (_item.modifiers.isEmpty) return '';
-    final parts = <String>[];
+    final names = <String>[];
     for (var g = 0; g < _item.modifiers.length; g++) {
-      final sel = _selections[g];
-      if (sel.isEmpty) continue;
-      final names = sel
-          .map((i) => _item.modifiers[g].options[i].name)
-          .join(', ');
-      parts.add('${_item.modifiers[g].name}: $names');
+      for (final i in _selections[g]) {
+        names.add(_item.modifiers[g].options[i].name);
+      }
     }
-    return parts.join(' · ');
+    return names.join(', ');
   }
 
   String _deltaLabel(double d) =>
@@ -231,10 +256,18 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
         button: true,
         label: label,
         excludeSemantics: true,
-        child: GlassIconButton(
-          icon: Icon(icon, size: 20),
-          onPressed: onPressed,
-          size: 40,
+        // A dark disc behind a white arrow, so it shows on a white photo in
+        // either theme (TL-028); the glass alone vanished on light pictures.
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.45),
+            shape: BoxShape.circle,
+          ),
+          child: GlassIconButton(
+            icon: Icon(icon, size: 20, color: Colors.white),
+            onPressed: onPressed,
+            size: 40,
+          ),
         ),
       ),
     );
@@ -424,31 +457,36 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                             ? null
                             : () async {
                           HapticFeedback.mediumImpact();
-                          if (!await _bindCartToRestaurant()) return;
+                          if (!_editing && !await _bindCartToRestaurant()) return;
                           if (!context.mounted) return;
-                          CartController.instance.add(
-                            CartItem(
-                              id: _item.id,
-                              // The backend's ids, carried from the menu this
-                              // item was opened from. What the order is placed
-                              // against.
-                              menuItemId: _item.id,
-                              modifierIds: _selectedModifierIds(),
-                              assetKey: _item.assetKey,
-                              name: _item.name,
-                              price: _unitPrice,
-                              image: _item.image,
-                              modifier: _selectedSummary().isEmpty
-                                  ? null
-                                  : _selectedSummary(),
-                              quantity: _quantity,
-                            ),
+                          final line = CartItem(
+                            id: _item.id,
+                            // The backend's ids, carried from the menu this
+                            // item was opened from. What the order is placed
+                            // against.
+                            menuItemId: _item.id,
+                            modifierIds: _selectedModifierIds(),
+                            assetKey: _item.assetKey,
+                            name: _item.name,
+                            price: _unitPrice,
+                            image: _item.image,
+                            modifier: _selectedSummary().isEmpty
+                                ? null
+                                : _selectedSummary(),
+                            quantity: _quantity,
                           );
+                          if (_editing) {
+                            CartController.instance.replace(widget.editLine!, line);
+                          } else {
+                            CartController.instance.add(line);
+                          }
                           Navigator.of(context).maybePop();
                         },
+                        // Brand orange with black ink in both themes (TL-028):
+                        // dark mode's container colour was a deep brown.
                         style: FilledButton.styleFrom(
-                          backgroundColor: scheme.primaryContainer,
-                          foregroundColor: scheme.onPrimaryContainer,
+                          backgroundColor: scheme.primary,
+                          foregroundColor: scheme.onPrimary,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
                         child: Row(
@@ -457,11 +495,13 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                             Flexible(
                               child: Text(
                                 _blockedReason ??
-                                    tr('Add to Cart  ·  {amount}', {'amount': formatFc(total.round())}),
+                                    (_editing
+                                        ? tr('Update bag  ·  {amount}', {'amount': formatFc(total.round())})
+                                        : tr('Add to bag  ·  {amount}', {'amount': formatFc(total.round())})),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.titleSmall?.copyWith(
-                                  color: scheme.onPrimaryContainer,
+                                  color: _blockedReason == null ? scheme.onPrimary : null,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),

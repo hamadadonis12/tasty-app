@@ -14,6 +14,7 @@ type Page<P> = (props: P) => Promise<React.ReactElement>;
 let PricingPage: Page<Record<string, never>>;
 let RiskPage: Page<{ searchParams: Promise<{ status?: string }> }>;
 let FailuresPage: Page<{ searchParams: Promise<{ status?: string }> }>;
+let FailurePage: Page<{ params: Promise<{ failure: string }> }>;
 let ApplicationsPage: Page<{ searchParams: Promise<{ status?: string }> }>;
 let DocumentsPage: Page<{ searchParams: Promise<{ days?: string }> }>;
 let ops: typeof import("../src/lib/decision-actions.ts");
@@ -22,6 +23,7 @@ before(async () => {
   PricingPage = (await import("../src/app/(console)/pricing/page.tsx")).default as unknown as Page<Record<string, never>>;
   RiskPage = (await import("../src/app/(console)/risk/page.tsx")).default as unknown as typeof RiskPage;
   FailuresPage = (await import("../src/app/(console)/delivery-failures/page.tsx")).default as unknown as typeof FailuresPage;
+  FailurePage = (await import("../src/app/(console)/delivery-failures/[failure]/page.tsx")).default as unknown as typeof FailurePage;
   ApplicationsPage = (await import("../src/app/(console)/applications/page.tsx")).default as unknown as typeof ApplicationsPage;
   DocumentsPage = (await import("../src/app/(console)/drivers/documents/page.tsx")).default as unknown as typeof DocumentsPage;
   ops = await import("../src/lib/decision-actions.ts");
@@ -129,7 +131,7 @@ describe("risk (G-118)", () => {
                 {
                   id: "f-1", rule: "new_account_cash", subject_type: "customer",
                   details: { account_age_days: 1, order_total_centimes: 6000000 }, status: "open",
-                  customer: { name: "Grace", phone: "+243850000001", joined_at: null }, driver: null,
+                  customer: { id: "c-1", name: "Grace", phone: "••••••••0001", joined_at: null }, driver: null,
                   order: { id: "o-1", reference: "TL-ABC123", status: "placed", total_centimes: 6000000, on_risk_hold: true },
                   resolution_note: null, resolved_by: null, resolved_at: null, raised_at: null, updated_at: null,
                 },
@@ -156,6 +158,9 @@ describe("risk (G-118)", () => {
     assert.match(view.text(), /Account 1 days old/);
     assert.match(view.text(), /TL-ABC123/);
     assert.match(view.text(), /Release to drivers/);
+    // The number comes masked (NF-169); the customer's page has it in full.
+    assert.match(view.text(), /••••••••0001/);
+    assert.ok(view.get('a[href="/customers/c-1"]'));
     assert.equal((view.get('input[name="new_account_cash.order_total"]') as HTMLInputElement).value, "50000");
   });
 
@@ -197,7 +202,7 @@ describe("failed deliveries (G-131)", () => {
             customer_message: "Your driver waited at your address but could not reach you.", note: "Called three times",
             has_photo: true, lat: -4.3, lng: 15.3, food_instruction: "return", reported_at: "2026-12-03T09:00:00+00:00",
             status: "open", resolution_note: null, refund_due: false, resolved_at: null, resolved_by: null, driver: "Patrick",
-            order: { id: "o-1", reference: "TL-XYZ", status: "picked_up", restaurant: "Burger Lab", customer_name: "Grace", customer_phone: null, total_centimes: 1100000, payment_state: "cash_on_delivery" },
+            order: { id: "o-1", reference: "TL-XYZ", status: "picked_up", restaurant: "Burger Lab", customer_name: "Grace", customer_phone: "••••••••0001", total_centimes: 1100000, payment_state: "cash_on_delivery" },
           },
         ],
         meta: { total: 1 },
@@ -211,6 +216,42 @@ describe("failed deliveries (G-131)", () => {
     assert.match(view.text(), /could not reach you/);
     assert.ok(view.get('a[href="/failure-evidence/11111111-1111-1111-1111-111111111111"]'));
     assert.match(view.text(), /Close: food returned/);
+    // Masked in the list (NF-169), with the way to the full number.
+    assert.match(view.text(), /••••••••0001/);
+    assert.ok(view.get('a[href="/delivery-failures/11111111-1111-1111-1111-111111111111"]'));
+  });
+
+  it("shows the customer's number masked on the failure's own page, with \"Show number\" for the order", async () => {
+    const id = "11111111-1111-1111-1111-111111111111";
+    apiAnswers(() => ({
+      body: {
+        data: {
+          id, reason: "customer_unreachable", customer_message: "Your driver waited at your address but could not reach you.", note: null,
+          has_photo: false, lat: null, lng: null, food_instruction: "return", reported_at: "2026-12-03T09:00:00+00:00",
+          status: "open", resolution_note: null, refund_due: false, resolved_at: null, resolved_by: null, driver: "Patrick",
+          order: { id: "o-1", reference: "TL-XYZ", status: "picked_up", restaurant: "Burger Lab", customer_name: "Grace", customer_phone: "••••••••0001", total_centimes: 1100000, payment_state: "cash_on_delivery" },
+        },
+      },
+    }));
+
+    view = await render(await FailurePage({ params: Promise.resolve({ failure: id }) }));
+
+    assert.equal(apiCalls[0]?.path, `/admin/delivery-failures/${id}`);
+    assert.match(view.text(), /••••••••0001/);
+    assert.equal(view.container.querySelector('a[href^="tel:"]'), null);
+    // The button asks for the order's customer (audited by the API).
+    assert.ok(view.get('input[name="target"][value="order"]'));
+    assert.ok(view.get('input[name="id"][value="o-1"]'));
+    assert.match(view.text(), /Show number/);
+    assert.match(view.text(), /recorded in the audit trail/);
+    assert.match(view.text(), /Close: food returned/);
+  });
+
+  it("does not ask the API for a failure id that is not one", async () => {
+    view = await render(await FailurePage({ params: Promise.resolve({ failure: "../admin" }) }));
+
+    assert.equal(apiCalls.length, 0);
+    assert.match(view.text(), /could not be found/);
   });
 
   it("closes one with what happened to the food", async () => {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -32,6 +33,8 @@ use Illuminate\Support\Str;
  */
 class RestaurantApplication extends Model
 {
+    use HasFactory;
+
     protected $guarded = [];
 
     protected static function booted(): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Devices;
 
 use App\Models\DeviceToken;
+use App\Models\LiveActivityToken;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -58,6 +59,35 @@ final class PushResultHandler
         }
 
         $service = is_string($result['service'] ?? null) && $result['service'] !== '' ? mb_substr($result['service'], 0, 16) : 'unknown';
+
+        /*
+         * An iPhone Live Activity card (service "apns"): device_id is the
+         * card's token row, not a phone. A card Apple no longer knows (ended
+         * on the phone, app removed) is simply forgotten: it lives for one
+         * order, and nothing else is lost with it.
+         */
+        if ($service === 'apns') {
+            if ($status === 'unregistered') {
+                LiveActivityToken::whereKey($deviceId)->where('token', $token)->delete();
+            }
+
+            return;
+        }
+
+        /*
+         * An iPhone's call push token (PushKit, service "apns_voip"): device_id
+         * is the phone's row. Apple's "gone" is final for that token, which
+         * the phone replaces on its next launch; it is forgotten at once,
+         * leaving the phone's ordinary push token alone.
+         */
+        if ($service === 'apns_voip') {
+            if ($status === 'unregistered') {
+                DeviceToken::whereKey($deviceId)->where('voip_token', $token)->update(['voip_token' => null]);
+            }
+
+            return;
+        }
+
         $this->count($service, $status);
 
         if ($status === 'unregistered') {

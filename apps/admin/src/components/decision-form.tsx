@@ -6,6 +6,7 @@ import type { OpsResult } from "@/lib/decision-actions";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { ErrorPanel } from "./ui";
 import { useT } from "@/components/i18n-provider";
+import { randomId } from "@/lib/random-id";
 
 /**
  * One small form posting to one server action, showing what came back.
@@ -46,7 +47,7 @@ export function DecisionForm({
     return result;
   }, null);
   const send = (form: FormData) => {
-    actionId.current ??= newActionId();
+    actionId.current ??= randomId();
     form.set("form_id", actionId.current);
     submit(form);
   };
@@ -76,7 +77,3 @@ export function DecisionForm({
   );
 }
 
-/** A random id; outside a secure context (no crypto.randomUUID) a weaker one still serves. */
-function newActionId(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
-}

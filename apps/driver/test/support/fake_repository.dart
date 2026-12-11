@@ -208,6 +208,43 @@ class FakeDriverRepository implements DriverRepository {
     return Success(document);
   }
 
+  /// The driver terms (G-121): what the server answers, and what was accepted.
+  Result<DriverAgreement?> agreementResult = const Success<DriverAgreement?>(null);
+  Result<void>? acceptAgreementResult;
+  final List<String> acceptedVersions = [];
+
+  /// Payout accounts (G-121): the summary answered, and what was submitted.
+  Result<PayoutAccountSummary> payoutResult = const Success(PayoutAccountSummary());
+  Result<PayoutAccountSummary>? submitPayoutResult;
+  final List<Map<String, dynamic>> submittedPayouts = [];
+
+  @override
+  Future<Result<DriverAgreement?>> agreement() async {
+    calls.add('agreement');
+    return agreementResult;
+  }
+
+  @override
+  Future<Result<void>> acceptAgreement(String version) async {
+    calls.add('acceptAgreement:$version');
+    acceptedVersions.add(version);
+    return acceptAgreementResult ?? const Success<void>(null);
+  }
+
+  @override
+  Future<Result<PayoutAccountSummary>> payoutAccount() async {
+    calls.add('payoutAccount');
+    return payoutResult;
+  }
+
+  @override
+  Future<Result<PayoutAccountSummary>> submitPayoutAccount(PayoutAccountInput input, {required String idempotencyKey}) async {
+    calls.add('submitPayout');
+    idempotencyKeys.add(idempotencyKey);
+    submittedPayouts.add(input.toJson());
+    return submitPayoutResult ?? payoutResult;
+  }
+
   @override
   Future<Result<String>> requestHelp(String deliveryId, {String? reason, String? idempotencyKey}) async {
     calls.add('help:$deliveryId');
@@ -309,6 +346,17 @@ class FakeDriverRepository implements DriverRepository {
     eventCursors++;
     return eventsResult ??
         const Success(RealtimeBatch(events: [], cursor: 0, hasMore: false, pollAfterSeconds: 3));
+  }
+
+  /// What the API answers when the live-update socket asks to join a channel.
+  Result<String> liveChannelResult = const Success('live-key:signature');
+  final List<String> liveChannelsAsked = [];
+
+  @override
+  Future<Result<String>> authoriseLiveChannel({required String socketId, required String channel}) async {
+    calls.add('liveChannel:$channel');
+    liveChannelsAsked.add(channel);
+    return liveChannelResult;
   }
 
   static Result<DriverProfile> _noProfile() => const Failure(

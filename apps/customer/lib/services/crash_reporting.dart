@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tastylife_push/tastylife_push.dart' show FirebaseSettings;
@@ -12,10 +11,10 @@ import 'package:tastylife_push/tastylife_push.dart' show FirebaseSettings;
 /// crash views. It starts only when all of these hold:
 ///
 /// - the build is a release build, so debug runs and tests never report;
-/// - the build has the Firebase settings for this platform, the same
-///   --dart-define values push uses (FIREBASE_PROJECT_ID and the rest, see
-///   docs/ops/mobile-release.md). No google-services.json or
-///   GoogleService-Info.plist is needed.
+/// - the build has the Firebase settings for this platform: the same
+///   --dart-define values push uses (FIREBASE_PROJECT_ID and the rest), or
+///   the platform's google-services.json / GoogleService-Info.plist (see
+///   docs/ops/mobile-release.md).
 ///
 /// Collection is off in the Android manifest and the iOS Info.plist, so the
 /// native SDK sends nothing until this turns it on. Reports carry the error,
@@ -33,13 +32,11 @@ class CrashReporting {
   }) async {
     if (!release) return false;
 
-    final options = (settings ?? FirebaseSettings.fromEnvironment())
-        .optionsFor(platform ?? defaultTargetPlatform);
-    if (options == null) return false;
+    // The build's settings, or its google-services.json /
+    // GoogleService-Info.plist (QA TL-023).
+    if (!await (settings ?? FirebaseSettings.fromEnvironment()).start(platform: platform)) return false;
 
     try {
-      if (Firebase.apps.isEmpty) await Firebase.initializeApp(options: options);
-
       final crashlytics = FirebaseCrashlytics.instance;
       await crashlytics.setCrashlyticsCollectionEnabled(true);
 

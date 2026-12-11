@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\Drivers;
 
+use App\Application\Accounts\OtpService;
 use App\Application\Audit\AuditLogger;
-use App\Application\Customers\OtpService;
 use App\Domain\Accounts\Role;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
@@ -108,7 +108,7 @@ final class DriverSignup
         return DB::transaction(function () use ($application, $phone, $deviceName): array {
             // Taken between the two steps: refuse rather than hit the unique
             // constraint with a 500.
-            if (User::where('phone', $phone->e164)->lockForUpdate()->exists()) {
+            if (User::wherePhone($phone->e164)->lockForUpdate()->exists()) {
                 throw DomainException::of(ErrorCode::ValidationFailed, [
                     'phone' => [__('This number already has an account. Sign in instead.')],
                     'hint' => 'use_login',

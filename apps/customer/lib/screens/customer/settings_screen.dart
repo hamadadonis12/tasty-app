@@ -84,14 +84,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               TastySpacing.marginPage,
             ),
             children: [
+              // A guest has no account rows at all (TL-032).
+              if (s.isAuthenticated) ...[
               _SectionLabel(tr('ACCOUNT')),
               _Card([
-                _NavTile(
-                  icon: Icons.person_outline,
-                  title: tr('Personal information'),
-                  value: s.name,
-                  onTap: () => _push(const EditProfileScreen()),
-                ),
+                // A guest has no details to edit (TL-032).
+                if (s.isAuthenticated)
+                  _NavTile(
+                    icon: Icons.person_outline,
+                    title: tr('Personal information'),
+                    value: s.name,
+                    onTap: () => _push(const EditProfileScreen()),
+                  ),
                 // Also in Account; the stores expect it where settings are
                 // (RM-42). Only a signed-in customer has an account to delete.
                 if (CustomerServices.instance.session.isAuthenticated)
@@ -102,6 +106,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: () => confirmDeleteAccount(context),
                   ),
               ]),
+              ],
               _SectionLabel(tr('PREFERENCES')),
               _Card([
                 _NavTile(
@@ -157,8 +162,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _NavTile(
                   icon: Icons.info_outline,
                   title: tr('App version'),
-                  // The real version (audit CA-34).
-                  value: appVersion,
+                  // The installed version and build, as Android shows it
+                  // (audit CA-34, QA TL-026).
+                  value: AppVersion.label,
                 ),
               ]),
               const SizedBox(height: TastySpacing.stackLg),

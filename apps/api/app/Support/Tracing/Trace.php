@@ -7,7 +7,10 @@ namespace App\Support\Tracing;
 use Illuminate\Log\Context\Repository;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Str;
+use Sentry\SentrySdk;
 use Sentry\State\Scope;
+use Sentry\Tracing\SpanId;
+use Sentry\Tracing\TraceId;
 
 use function Sentry\configureScope;
 
@@ -57,13 +60,14 @@ final class Trace
             ? $requestId
             : (string) Str::uuid();
 
-        $traceId = self::traceIdOf($traceparent) ?? bin2hex(random_bytes(16));
+        $callerTraceId = self::traceIdOf($traceparent);
         $flags = self::flagsOf($traceparent) ?? '01';
+        [$traceId, $spanId] = self::joinSentry($callerTraceId, $callerTraceId === null ? null : substr(strtolower(trim((string) $traceparent)), 36, 16));
 
         Context::add(self::REQUEST_ID, $requestId);
         Context::add(self::TRACE_ID, $traceId);
         // This hop's own span, a child of the caller's when there was one.
-        Context::addHidden(self::PARENT, "00-{$traceId}-".bin2hex(random_bytes(8))."-{$flags}");
+        Context::addHidden(self::PARENT, "00-{$traceId}-{$spanId}-{$flags}");
 
         self::tagErrorReports();
 
@@ -144,6 +148,36 @@ final class Trace
         if ($context->has(self::REQUEST_ID)) {
             self::tagErrorReports();
         }
+    }
+
+    /**
+     * One trace in Sentry and in the logs (tracker G-73).
+     *
+     * With performance tracing on (SENTRY_TRACES_SAMPLE_RATE above 0),
+     * Sentry has already started a transaction for this request when this
+     * runs. It only continues Sentry's own "sentry-trace" header, so a W3C
+     * traceparent from a portal is applied to it here: the transaction joins
+     * the caller's trace, and this hop's span id is the transaction's, so
+     * the push service's step that follows hangs under it. Without a caller's
+     * trace, the logs take Sentry's trace id instead of inventing a second.
+     * Tracing off (no transaction): fresh ids, as before.
+     *
+     * @return array{0: string, 1: string} trace id, this hop's span id
+     */
+    private static function joinSentry(?string $callerTraceId, ?string $callerSpanId): array
+    {
+        $transaction = SentrySdk::getCurrentHub()->getTransaction();
+
+        if ($transaction === null) {
+            return [$callerTraceId ?? bin2hex(random_bytes(16)), bin2hex(random_bytes(8))];
+        }
+
+        if ($callerTraceId !== null && $callerSpanId !== null) {
+            $transaction->setTraceId(new TraceId($callerTraceId));
+            $transaction->setParentSpanId(new SpanId($callerSpanId));
+        }
+
+        return [(string) $transaction->getTraceId(), (string) $transaction->getSpanId()];
     }
 
     private static function traceIdOf(?string $traceparent): ?string

@@ -25,6 +25,7 @@ class MenuItemModifier extends Model
         return ['price_delta_centimes' => 'integer'];
     }
 
+    /** @return BelongsTo<MenuItemModifierGroup, $this> */
     public function group(): BelongsTo
     {
         return $this->belongsTo(MenuItemModifierGroup::class, 'menu_item_modifier_group_id');

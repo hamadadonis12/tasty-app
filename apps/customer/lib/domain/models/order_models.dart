@@ -315,6 +315,9 @@ class CustomerOrder {
     this.adjustments = const [],
     this.deliveryFailureMessage,
     this.scheduledFor,
+    this.scheduledLocalDate,
+    this.scheduledLocalTime,
+    this.scheduledTimezone,
     this.isScheduled = false,
     this.canCancel,
     this.tipCentimes = 0,
@@ -326,6 +329,13 @@ class CustomerOrder {
     this.leftAtDoor = false,
     this.currency = 'CDF',
     this.alsoActive = const [],
+    this.awaitingPayment = false,
+    this.paymentMethod,
+    this.paymentDueAt,
+    this.paidAt,
+    this.cancellationCode,
+    this.arrival,
+    this.restaurantSlug,
   });
 
   factory CustomerOrder.fromJson(Map<String, dynamic> json) {
@@ -333,13 +343,24 @@ class CustomerOrder {
         ? (json['delivery_failure'] as Map).cast<String, dynamic>()
         : null;
     final tip = json['tip'] is Map ? (json['tip'] as Map).cast<String, dynamic>() : null;
+    final local = json['scheduled_local'] is Map ? (json['scheduled_local'] as Map).cast<String, dynamic>() : null;
     final proof = json['proof_of_delivery'] is Map
         ? (json['proof_of_delivery'] as Map).cast<String, dynamic>()
         : null;
 
     return CustomerOrder(
+      // When it should arrive, as the server worked it out from the
+      // delivery's estimate (HungerStation pass); null when there is none.
+      arrival: json['arrival'] is Map
+          ? ArrivalWindow.fromJson((json['arrival'] as Map).cast<String, dynamic>())
+          : null,
+      restaurantSlug: json['restaurant_slug'] as String?,
       // Ordered for later (G-124).
       scheduledFor: _parseDate(json['scheduled_for']),
+      // The same time on the restaurant's clock (QA TL-052).
+      scheduledLocalDate: local?['date'] as String?,
+      scheduledLocalTime: local?['time'] as String?,
+      scheduledTimezone: local?['timezone'] as String?,
       isScheduled: json['is_scheduled'] as bool? ?? json['status'] == 'scheduled',
       canCancel: json['can_cancel'] as bool?,
       // The driver's tip and what is paid in all (tracker #54).
@@ -381,6 +402,13 @@ class CustomerOrder {
       placedAt: _parseDate(json['placed_at']),
       deliveredAt: _parseDate(json['delivered_at']),
       cancellationReason: json['cancellation_reason'] as String?,
+      cancellationCode: json['cancellation_code'] as String?,
+      // Mobile money waits for its payment before the restaurant sees it
+      // (tracker RM-21; customer app audit P0 item 6).
+      awaitingPayment: json['awaiting_payment'] as bool? ?? false,
+      paymentMethod: json['payment_method'] as String?,
+      paymentDueAt: _parseDate(json['payment_due_at']),
+      paidAt: _parseDate(json['paid_at']),
       address: (json['address'] as Map?)?.cast<String, dynamic>(),
       totals: (json['totals'] as Map?) == null
           ? null
@@ -426,6 +454,28 @@ class CustomerOrder {
   /// The time chosen for an order for later (G-124), or null for "now".
   final DateTime? scheduledFor;
 
+  /// The chosen time on the restaurant's clock, as the time picker showed
+  /// it (QA TL-052): "2026-12-11", "13:00", "Africa/Kinshasa". Null from an
+  /// API that does not send it, or for an order for now.
+  final String? scheduledLocalDate;
+  final String? scheduledLocalTime;
+  final String? scheduledTimezone;
+
+  /// Whether the phone keeps a different clock from the restaurant at the
+  /// chosen time - then the time is labelled with the restaurant's city.
+  bool get scheduledOnOtherClock {
+    final at = scheduledFor;
+    final date = scheduledLocalDate;
+    final time = scheduledLocalTime;
+    if (at == null || date == null || time == null) return false;
+    final wall = DateTime.tryParse('${date}T$time:00Z');
+    if (wall == null) return false;
+    return wall.difference(at.toUtc()) != at.toLocal().timeZoneOffset;
+  }
+
+  /// "Kinshasa", from "Africa/Kinshasa".
+  String? get scheduledCity => scheduledTimezone?.split('/').last.replaceAll('_', ' ');
+
   /// Ordered for later and not yet sent to the restaurant.
   final bool isScheduled;
 
@@ -462,6 +512,31 @@ class CustomerOrder {
   /// released while another was being delivered (G-124).
   final List<ActiveOrderRef> alsoActive;
 
+  /// Placed with mobile money and not paid yet: the restaurant does not see
+  /// it until it is (customer app audit P0 item 6).
+  final bool awaitingPayment;
+
+  /// cash, mpesa, orange_money or airtel_money.
+  final String? paymentMethod;
+
+  /// Until when an unpaid order waits for its payment.
+  final DateTime? paymentDueAt;
+
+  /// When it was paid, for an order paid up front.
+  final DateTime? paidAt;
+
+  /// Why it was cancelled, as a fixed code (customer app audit P0 item 7).
+  final String? cancellationCode;
+
+  /// The server's arrival window and whether it is on time, or null.
+  final ArrivalWindow? arrival;
+
+  /// The restaurant's slug, for the logo bundled with the app.
+  final String? restaurantSlug;
+
+  /// Waiting for a payment that can still be made now.
+  bool get canPayNow => awaitingPayment && status != 'cancelled' && amountDue > 0;
+
   bool get isPickup => fulfilment == 'pickup';
 
   String? get addressLine => address?['address'] as String?;
@@ -476,6 +551,37 @@ class CustomerOrder {
       tipCanAddUntil != null &&
       now.isBefore(tipCanAddUntil!) &&
       (tipOptions?.offered ?? false);
+}
+
+/// When an order should reach the customer: a short window ("11:45 – 12:00")
+/// from the delivery's own estimate, and whether it is still on time. Worked
+/// out by the server so every app shows the same two times; the app never
+/// invents one.
+@immutable
+class ArrivalWindow {
+  const ArrivalWindow({required this.from, required this.to, this.status});
+
+  /// Null when either time is missing or unreadable: no window is shown.
+  static ArrivalWindow? fromJson(Map<String, dynamic> json) {
+    final from = _parseDate(json['from']);
+    final to = _parseDate(json['to']);
+    if (from == null || to == null) return null;
+    final status = json['status'];
+    return ArrivalWindow(
+      from: from,
+      to: to,
+      status: status == 'on_time' || status == 'late' ? status as String : null,
+    );
+  }
+
+  final DateTime from;
+  final DateTime to;
+
+  /// 'on_time', 'late', or null when the server did not say.
+  final String? status;
+
+  bool get isLate => status == 'late';
+  bool get isOnTime => status == 'on_time';
 }
 
 /// Another order on its way, named by the active-order answer (G-124).
@@ -584,9 +690,13 @@ class OrderLine {
     required this.lineTotalCentimes,
     this.notes,
     this.modifiers = const [],
+    this.itemId,
+    this.comboId,
   });
 
   factory OrderLine.fromJson(Map<String, dynamic> json) => OrderLine(
+        itemId: json['item_id'] as String?,
+        comboId: json['combo_id'] as String?,
         name: json['name'] as String? ?? '',
         quantity: json['quantity'] as int? ?? 0,
         unitPriceCentimes: json['unit_price_centimes'] as int? ?? 0,
@@ -604,6 +714,11 @@ class OrderLine {
   final int lineTotalCentimes;
   final String? notes;
   final List<PricedModifier> modifiers;
+
+  /// The menu's dish or meal deal, for "Reorder" (TL-060); null when it has
+  /// since been taken off the menu.
+  final String? itemId;
+  final String? comboId;
 }
 
 /// Where the order is, and where the driver carrying it is.
@@ -632,6 +747,7 @@ class OrderTracking {
     this.pickupLat,
     this.pickupLng,
     this.pickupRestaurant,
+    this.pickupAddress,
     this.dropoffLat,
     this.dropoffLng,
     this.dropoffAddress,
@@ -664,6 +780,7 @@ class OrderTracking {
       pickupLat: _toDoubleOrNull(pickup['lat']),
       pickupLng: _toDoubleOrNull(pickup['lng']),
       pickupRestaurant: pickup['restaurant'] as String?,
+      pickupAddress: pickup['address'] as String?,
       dropoffLat: _toDoubleOrNull(dropoff['lat']),
       dropoffLng: _toDoubleOrNull(dropoff['lng']),
       dropoffAddress: dropoff['address'] as String?,
@@ -692,6 +809,9 @@ class OrderTracking {
   final double? pickupLat;
   final double? pickupLng;
   final String? pickupRestaurant;
+
+  /// The restaurant's address: where a pickup order is collected (TL-050).
+  final String? pickupAddress;
   final double? dropoffLat;
   final double? dropoffLng;
   final String? dropoffAddress;
@@ -709,17 +829,23 @@ class LoyaltyBalance {
     required this.points,
     required this.valueCentimes,
     required this.centimesPerPoint,
+    this.tierName,
   });
 
   factory LoyaltyBalance.fromJson(Map<String, dynamic> json) => LoyaltyBalance(
         points: json['points'] as int? ?? 0,
         valueCentimes: json['value_centimes'] as int? ?? 0,
         centimesPerPoint: json['centimes_per_point'] as int? ?? 100,
+        tierName: (json['tier'] as Map?)?['name'] as String?,
       );
 
   final int points;
   final int valueCentimes;
   final int centimesPerPoint;
+
+  /// The customer's tier, in their language (G-127): the one name used
+  /// for their membership everywhere (TL-039).
+  final String? tierName;
 }
 
 @immutable

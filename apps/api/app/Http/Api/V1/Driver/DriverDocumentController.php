@@ -67,6 +67,8 @@ final class DriverDocumentController extends Controller
             'expires_on' => $document->getAttribute('expires_on')?->format('Y-m-d'),
             'uploaded_at' => $document->created_at?->toIso8601String(),
             'reviewed_at' => $document->reviewed_at?->toIso8601String(),
+            // Deleted a set time after the decision (G-71).
+            'file_removed_at' => $document->getAttribute('file_removed_at')?->toIso8601String(),
         ];
     }
 

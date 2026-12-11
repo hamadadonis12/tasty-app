@@ -51,7 +51,7 @@ final class AuditController extends Controller
         $logs->setCollection($logs->getCollection()->map(fn (AuditLog $log): array => [
             'id' => $log->public_id,
             'action' => $log->action,
-            'actor' => $log->actor?->name ?? 'System',
+            'actor' => $log->actor->name ?? 'System',
             // Denormalised at write time, so the trail stays readable after a
             // role is revoked.
             'actor_role' => $log->actor_role,

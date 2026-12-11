@@ -590,22 +590,34 @@ final class PaymentService
      * NF-151). Recorded under the payment's lock as requested and made, so
      * the automatic refund, should it run again, does nothing: the customer
      * is never paid back twice. Refused while a refund is with the provider
-     * or already made, and for a payment nothing is owed on.
+     * or already made, and for a payment nothing is owed on. A refund the
+     * provider refused stays "requested" with its reason, and is final: that
+     * one may be marked (review of NF-151), it is the main case for this.
      */
     public function refundedByHand(Payment $payment, User $admin, string $reference, ?string $note): Payment
     {
         return DB::transaction(function () use ($payment, $admin, $reference, $note): Payment {
+            // The order first, then the payment (docs/architecture/
+            // locking.md), like every other payment move: the other way
+            // round deadlocked with a provider callback or a cancellation.
+            Order::query()->whereKey($payment->order_id)->lockForUpdate()->first(['id']);
             $locked = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            $reason = $locked->getAttribute('refund_failure_reason');
+
+            // Requested and no reason (or still being tried again): the
+            // provider may yet pay it, so marking it now could pay twice.
+            $withProvider = $locked->refund_requested_at !== null
+                && ($reason === null || $reason === self::REFUND_RETRYING);
 
             if (! $locked->isRefundable()
                 || $locked->refund_required_at === null
-                || $locked->refund_requested_at !== null
+                || $withProvider
                 || $locked->refunded_at !== null) {
                 throw DomainException::of(ErrorCode::RefundNotSettleable);
             }
 
             $from = $locked->status->value;
-            $locked->forceFill(['refund_requested_at' => now()])->save();
+            $locked->forceFill(['refund_requested_at' => now(), 'refund_failure_reason' => null])->save();
             $moved = $this->move($locked, PaymentStatus::Refunded, 'admin', [
                 'reason' => 'refunded_by_hand',
                 'reference' => $reference,

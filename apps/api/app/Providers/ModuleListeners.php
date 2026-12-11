@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers;
+
+use App\Application\Deliveries\DeliveriesFollowOrder;
+use App\Application\Dispatch\DeliveriesFollowDriver;
+use App\Application\Notifications\PushNotifier;
+use App\Application\Orders\OrderFollowsDelivery;
+use App\Application\Payments\PaymentsFollowOrder;
+use App\Events\CallRinging;
+use App\Events\CallStopped;
+use App\Events\DeliveryAssigned;
+use App\Events\DeliveryCancelledByOperations;
+use App\Events\DeliveryDelivered;
+use App\Events\DeliveryFoundNoDriver;
+use App\Events\DeliveryPickedUp;
+use App\Events\DeliveryShown;
+use App\Events\DriverLostApproval;
+use App\Events\DriverRemovedFromDispatch;
+use App\Events\FailedDeliveryResolved;
+use App\Events\OfferMade;
+use App\Events\OrderBecameReady;
+use App\Events\OrderCancelled;
+use App\Events\OrderCancelling;
+use App\Events\OrderStatusShown;
+use App\Events\PushRequested;
+use App\Events\TipConfirmed;
+use App\Listeners\QueueDispatchForReadyOrder;
+use App\Listeners\RecordTipForDriver;
+use Illuminate\Support\Facades\Event;
+
+/**
+ * Who reacts to what between modules, in one place and in the order the
+ * listeners run (tracker G-181, G-97; docs/architecture/service-
+ * boundaries.md, "Cross-module events").
+ *
+ * Listed by hand rather than discovered from the code (bootstrap/app.php
+ * turns discovery off): when one event has two listeners, their order is
+ * part of the behaviour - a cancelled order's delivery is closed before its
+ * payment is settled, as when these were direct calls - and a list keeps
+ * that order fixed and readable.
+ */
+final class ModuleListeners
+{
+    /** @var array<class-string, list<class-string|array{0: class-string, 1: string}>> */
+    public const LISTENERS = [
+        // Held until the commit, then queued (their own classes say why).
+        OrderBecameReady::class => [QueueDispatchForReadyOrder::class],
+        TipConfirmed::class => [RecordTipForDriver::class],
+
+        // Ordering -> Fulfilment, Payments: an order is cancelled.
+        OrderCancelling::class => [[DeliveriesFollowOrder::class, 'lockLiveDeliveries']],
+        OrderCancelled::class => [
+            [DeliveriesFollowOrder::class, 'close'],
+            [PaymentsFollowOrder::class, 'orderCancelled'],
+        ],
+
+        // Fulfilment -> Ordering (and, through it, Customers' loyalty).
+        DeliveryAssigned::class => [[OrderFollowsDelivery::class, 'assigned']],
+        DeliveryPickedUp::class => [[OrderFollowsDelivery::class, 'pickedUp']],
+        DeliveryDelivered::class => [[OrderFollowsDelivery::class, 'delivered']],
+        DeliveryCancelledByOperations::class => [[OrderFollowsDelivery::class, 'deliveryCancelled']],
+        DeliveryFoundNoDriver::class => [[OrderFollowsDelivery::class, 'foundNoDriver']],
+        FailedDeliveryResolved::class => [[OrderFollowsDelivery::class, 'failureResolved']],
+
+        // Drivers -> Fulfilment.
+        DriverRemovedFromDispatch::class => [[DeliveriesFollowDriver::class, 'closeOffers']],
+        DriverLostApproval::class => [[DeliveriesFollowDriver::class, 'reassignHeldDeliveries']],
+
+        // Platform (realtime feed) -> Notifications.
+        PushRequested::class => [[PushNotifier::class, 'onPushRequested']],
+        OfferMade::class => [[PushNotifier::class, 'onOfferMade']],
+        OrderStatusShown::class => [[PushNotifier::class, 'onOrderStatusShown']],
+        DeliveryShown::class => [[PushNotifier::class, 'onDeliveryShown']],
+
+        // Fulfilment -> Notifications: an in-app call rings, or stops ringing.
+        CallRinging::class => [[PushNotifier::class, 'onCallRinging']],
+        CallStopped::class => [[PushNotifier::class, 'onCallStopped']],
+    ];
+
+    public static function register(): void
+    {
+        foreach (self::LISTENERS as $event => $listeners) {
+            foreach ($listeners as $listener) {
+                Event::listen($event, $listener);
+            }
+        }
+    }
+}

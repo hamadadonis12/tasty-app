@@ -1,3 +1,4 @@
+import '../config/company_details.dart';
 import '../l10n/tr.dart';
 
 /// The privacy policy, as the app shows it (RM-42).
@@ -8,41 +9,60 @@ import '../l10n/tr.dart';
 /// keep (docs/ops/data-protection.md, docs/ops/data-retention.md): change it
 /// with them.
 ///
-/// Who runs TastyLife is not written down anywhere in this repository, so
-/// the three facts below are placeholders for the owner to fill in, here and
-/// in the published policy, before the app is submitted to the stores.
+/// Who runs TastyLife comes from lib/config/company_details.dart (TL-025).
+/// Until the owner fills it in, the "Who we are" section is left out and the
+/// rights section points to Help & Support instead of a privacy email: no
+/// placeholder text is ever shown to a customer.
 class PrivacyPolicy {
   const PrivacyPolicy._();
 
-  /// The company responsible for the data.
-  static const controller = '[FILL IN: legal entity name]';
+  /// The company responsible for the data, or empty until filled in.
+  static const controller = CompanyDetails.legalEntityName;
 
-  /// Its registered address.
-  static const address = '[FILL IN: registered address]';
+  /// Its registered address, or empty until filled in.
+  static const address = CompanyDetails.registeredAddress;
 
-  /// Where privacy questions and requests go.
-  static const email = '[FILL IN: privacy contact email]';
+  /// Where privacy questions and requests go, or empty until filled in.
+  static const email = CompanyDetails.privacyContactEmail;
 
-  /// Shown under the title. Change it whenever the text changes.
-  static const updated = 'Last updated 5 December 2026';
+  /// Shown under the title, here and in Legal (one date for both, TL-025).
+  /// Change it whenever the text changes.
+  static const updated = 'Last updated 11 December 2026';
 
-  /// The sections, in the customer's language: (heading, text).
+  /// The sections the app shows, in the customer's language: (heading, text).
   static List<(String, String)> get sections => [
-        for (final (title, body) in english) (tr(title), tr(body, _facts)),
+        for (final (title, body) in english)
+          if (title != whoWeAre || CompanyDetails.legalDetailsComplete)
+            (tr(title), _bodyFor(body)),
       ];
 
+  static String _bodyFor(String body) {
+    if (body.contains('{email}') && !CompanyDetails.hasPrivacyEmail) {
+      // Only the rights section reaches here: "Who we are" is hidden.
+      return tr(rightsWithoutEmail);
+    }
+    return tr(body, _facts);
+  }
+
   static const _facts = {'controller': controller, 'address': address, 'email': email};
+
+  /// The heading of the section that names the company.
+  static const whoWeAre = 'Who we are';
+
+  /// "Your choices and rights" for as long as there is no privacy email.
+  static const rightsWithoutEmail =
+      'In Account you can see and correct your details, download everything we hold about you, and delete your account. Deleting is confirmed with a code sent to your phone, cannot be undone, and is refused only while an order is on its way. You can turn notifications off in Settings or in your phone\'s settings, and refuse location. For anything else, or to complain, use Help & Support in the app. You may also contact the data protection authority where you live.';
 
   /// The English text, with {controller}, {address} and {email} where the
   /// facts above go. The French is in lib/l10n/strings_fr.dart, keyed by it.
   static const english = <(String, String)>[
     (
-      'Who we are',
+      whoWeAre,
       'TastyLife is run by {controller}, {address}. This policy explains what the TastyLife app and service keep about you, why, who sees it and what you can do about it. For any question about your data, write to {email} or use Help & Support in the app.',
     ),
     (
       'What we collect',
-      'Your account: your first and last name, mobile number and email address. Your saved addresses: the street or landmark, commune, building, floor, delivery instructions and the point on the map. Your orders: what you ordered and from which restaurant, where it was delivered, the amounts, how you paid and, for mobile money, the last four digits of the number that paid; also your loyalty points, favourite restaurants, the ratings you give and the help requests you send. Your phone: a random identifier for this installation of the app, the phone model, its system and app versions, and the notification token that Firebase or Huawei gives the app.',
+      'Your account: your first and last name, mobile number and email address. Your saved addresses: the street or landmark, commune, building, floor, delivery instructions and the point on the map. Your orders: what you ordered and from which restaurant, where it was delivered, the amounts, how you paid and, for mobile money, the last four digits of the number that paid; also your loyalty points, favourite restaurants, the dietary preferences and allergies you choose to save, the ratings you give and the help requests you send. Your phone: a random identifier for this installation of the app, the phone model, its system and app versions, and the notification token that Firebase or Huawei gives the app.',
     ),
     (
       'Your location',
@@ -66,7 +86,7 @@ class PrivacyPolicy {
     ),
     (
       'How long we keep it',
-      'Your account, addresses and favourites: until you delete your account. Sign-in codes: one day. A sign-up you did not finish: two days. Your phone\'s notification token: until you sign out or delete your account. Orders: kept for the restaurants\' and drivers\' accounts and for tax; when you delete your account they stay without your name, number, email or address, only the area of town. The IP address recorded with sign-ins and account changes: 90 days. Server logs: about 30 days. Encrypted backups: up to 35 days.',
+      'Your account, addresses, favourites and dietary preferences: until you delete your account. Sign-in codes: one day. A sign-up you did not finish: two days. Your phone\'s notification token: until you sign out or delete your account. Orders: kept for the restaurants\' and drivers\' accounts and for tax; when you delete your account they stay without your name, number, email or address, only the area of town. The IP address recorded with sign-ins and account changes: 90 days. Server logs: about 30 days. Encrypted backups: up to 35 days.',
     ),
     (
       'Your choices and rights',

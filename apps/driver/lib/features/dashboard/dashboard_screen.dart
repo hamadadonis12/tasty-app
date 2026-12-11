@@ -7,101 +7,363 @@ import '../../domain/models/driver_models.dart';
 import '../../services/location_service.dart';
 import '../../services/offer_alert_settings.dart';
 import '../../services/realtime_synchroniser.dart';
+import '../../ui/driver_map.dart';
 import '../../ui/driver_ui.dart';
+import '../../ui/map_sheet.dart';
 import '../session/driver_session.dart';
+import '../agreement/agreement_screen.dart';
+import '../earnings/earnings_screen.dart';
+import '../shell/driver_menu.dart';
 import '../signup/documents_screen.dart';
 import '../../l10n/app_localizations.dart';
-import '../../app/locale_controller.dart';
 
-/// The screen a driver sees when they are not on a delivery.
+/// Home, when the driver is not on a delivery: the map, map first.
+///
+/// The map fills the screen with the driver's position. On top: the menu, a
+/// large Online/Offline switch and what has been earned. At the bottom, a
+/// sheet with the driver's status, anything that needs their attention, and
+/// the location details.
 ///
 /// It covers four backend states - KYC blocked, offline, idle, and waiting on
-/// a location - and each renders its own single action. None of them is
-/// decided here: the session reports what the server said and this chooses a
-/// layout for it.
-class DriverDashboardScreen extends StatelessWidget {
+/// a location - and none of them is decided here: the session reports what
+/// the server said and this chooses a layout for it.
+class DriverDashboardScreen extends StatefulWidget {
   const DriverDashboardScreen({super.key});
+
+  @override
+  State<DriverDashboardScreen> createState() => _DriverDashboardScreenState();
+}
+
+class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
+  bool _expanded = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // What has been earned, for the chip at the top. Read once here; the
+    // session reloads it after every completed delivery.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final session = context.read<DriverSession>();
+      if (session.canWork && session.earnings == null) session.refreshEarnings();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final session = context.watch<DriverSession>();
     final profile = session.profile;
+    final size = MediaQuery.sizeOf(context);
+    final blocked = profile != null && !profile.kycStatus.permitsWork;
+    final me = session.location?.position;
 
     return Scaffold(
-      backgroundColor: TastyColors.paper,
-      appBar: AppBar(
-        backgroundColor: TastyColors.paper,
-        elevation: 0,
-        title: Text(l.appTitle, style: const TextStyle(fontWeight: FontWeight.w700)),
-        actions: [
-          const _LanguageMenu(),
-          IconButton(
-            tooltip: l.earnings,
-            constraints: const BoxConstraints(
-              minWidth: DriverMetrics.minTouchTarget,
-              minHeight: DriverMetrics.minTouchTarget,
+      backgroundColor: TastyColors.surfaceContainer,
+      drawer: const DriverMenu(),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: DriverMap(
+              markers: [
+                if (me != null)
+                  DriverMapMarker(kind: DriverMapMarkerKind.driver, point: DriverMapPoint(me.lat, me.lng), label: l.mapYou),
+              ],
+              padding: EdgeInsets.only(
+                top: MediaQuery.paddingOf(context).top + 150,
+                bottom: size.height * (_expanded ? DriverMapSheet.openFraction : DriverMapSheet.closedFraction),
+              ),
+              emptyMessage: l.mapNoPosition,
             ),
-            icon: const Icon(Icons.account_balance_wallet_outlined),
-            onPressed: () => Navigator.of(context).pushNamed('/earnings'),
           ),
-          IconButton(
-            tooltip: l.signOut,
-            constraints: const BoxConstraints(
-              minWidth: DriverMetrics.minTouchTarget,
-              minHeight: DriverMetrics.minTouchTarget,
+
+          // The menu, the switch and the earnings, over the top of the map.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Builder(
+                          builder: (context) => MapFloatingButton(
+                            key: const Key('open-menu'),
+                            icon: Icons.menu,
+                            tooltip: l.openMenu,
+                            onPressed: () => Scaffold.of(context).openDrawer(),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        // No switch while the account is blocked: it would
+                        // be a button that does nothing.
+                        if (!blocked) Expanded(child: _OnlineSwitch(session: session)),
+                      ],
+                    ),
+                    if (!blocked && session.earnings != null) ...[
+                      const SizedBox(height: 10),
+                      _EarningsChip(session: session),
+                    ],
+                  ],
+                ),
+              ),
             ),
-            icon: const Icon(Icons.logout),
-            onPressed: session.isBusy ? null : session.signOut,
+          ),
+
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: DriverMapSheet(
+              expanded: _expanded,
+              onExpandedChanged: (value) => setState(() => _expanded = value),
+              onRefresh: session.reconnect,
+              summary: [
+                if (blocked) _KycBlocked(profile: profile) else _StatusLine(online: session.isOnline),
+
+                if (session.syncStatus == SyncStatus.retrying || session.syncStatus == SyncStatus.offline) ...[
+                  const SizedBox(height: 12),
+                  DriverBanner(message: l.offlineBanner, tone: BannerTone.warning),
+                ],
+
+                if (session.banner != null) ...[
+                  const SizedBox(height: 12),
+                  DriverBanner(message: session.banner!, onDismiss: session.clearBanner),
+                ],
+
+                if (session.endedNotice != null) ...[
+                  const SizedBox(height: 12),
+                  _EndedNotice(ended: session.endedNotice!, onDismiss: session.dismissEnded),
+                ],
+
+                // New driver terms to accept before going online (G-121).
+                if (profile != null && profile.kycStatus.permitsWork && profile.mustAcceptAgreement) ...[
+                  const SizedBox(height: 12),
+                  const _AgreementRequired(),
+                ],
+
+                // A document ran out or soon will (audit G-121). Only shown
+                // when the server says so.
+                if (profile != null && profile.kycStatus.permitsWork && profile.needsDocumentRenewal) ...[
+                  const SizedBox(height: 12),
+                  _DocumentRenewal(expired: profile.expiredDocuments.isNotEmpty),
+                ],
+
+                // Offers that could not ring on a locked phone (RM-47). Shown
+                // only when Android says so.
+                if (profile != null && profile.kycStatus.permitsWork) ...[
+                  const SizedBox(height: 12),
+                  const OfferAlertCheck(),
+                ],
+              ],
+              details: [
+                _LocationCard(session: session),
+                const SizedBox(height: 10),
+                Text(
+                  l.mapStraightLine,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12, color: TastyColors.onSurfaceVariant, height: 1.35),
+                ),
+              ],
+            ),
           ),
         ],
       ),
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: session.reconnect,
-          child: ListView(
-            padding: const EdgeInsets.all(DriverMetrics.pagePadding),
-            children: [
-              if (session.syncStatus == SyncStatus.retrying ||
-                  session.syncStatus == SyncStatus.offline) ...[
-                DriverBanner(message: l.offlineBanner, tone: BannerTone.warning),
-                const SizedBox(height: 16),
-              ],
+    );
+  }
+}
 
-              if (session.banner != null) ...[
-                DriverBanner(message: session.banner!, onDismiss: session.clearBanner),
-                const SizedBox(height: 16),
-              ],
+/// The big switch at the top of the map.
+///
+/// It says what it does ("Go online", "Go offline") rather than what it is,
+/// so a screen reader user hears the outcome. With new driver terms waiting
+/// (G-121) the server will not put the driver online, so going online opens
+/// the terms first and goes online once they are accepted.
+class _OnlineSwitch extends StatelessWidget {
+  const _OnlineSwitch({required this.session});
 
-              if (session.endedNotice != null) ...[
-                _EndedNotice(ended: session.endedNotice!, onDismiss: session.dismissEnded),
-                const SizedBox(height: 16),
-              ],
+  final DriverSession session;
 
-              _Greeting(name: profile?.name ?? ''),
-              const SizedBox(height: 20),
+  Future<void> _toggle(BuildContext context) async {
+    final online = session.isOnline;
 
-              // A document ran out or soon will (audit G-121). Only shown when
-              // the server says so, so the screen is unchanged otherwise.
-              if (profile != null && profile.kycStatus.permitsWork && profile.needsDocumentRenewal) ...[
-                _DocumentRenewal(expired: profile.expiredDocuments.isNotEmpty),
-                const SizedBox(height: 16),
-              ],
+    if (!online && (session.profile?.mustAcceptAgreement ?? false)) {
+      final accepted = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(builder: (_) => const DriverAgreementScreen()),
+      );
+      if (accepted == true) await session.setOnline(true);
+      return;
+    }
 
-              // Offers that could not ring on a locked phone (RM-47). Shown
-              // only when Android says so.
-              if (profile != null && profile.kycStatus.permitsWork) const OfferAlertCheck(),
+    await session.setOnline(!online);
+  }
 
-              if (profile != null && !profile.kycStatus.permitsWork)
-                _KycBlocked(profile: profile)
-              else
-                _AvailabilityCard(session: session),
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final online = session.isOnline;
+    final busy = session.isBusy;
+    final label = online ? l.goOffline : l.goOnline;
 
-              const SizedBox(height: 20),
-              _LocationCard(session: session),
-            ],
+    return Semantics(
+      button: true,
+      enabled: !busy,
+      toggled: online,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        key: const Key('availability-toggle'),
+        color: online ? DriverColors.online : TastyColors.brandInk,
+        shape: const StadiumBorder(side: BorderSide(color: Colors.white, width: 2)),
+        elevation: 4,
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: busy ? null : () => _toggle(context),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: DriverMetrics.largeTouchTarget),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 6, 18, 6),
+              child: Row(
+                // The knob sits left when offline and right when online,
+                // like a switch.
+                textDirection: online ? TextDirection.rtl : TextDirection.ltr,
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                    child: busy
+                        ? const Padding(
+                            padding: EdgeInsets.all(14),
+                            child: CircularProgressIndicator(strokeWidth: 3, color: TastyColors.brandInk),
+                          )
+                        : Icon(
+                            Icons.power_settings_new,
+                            size: 30,
+                            color: online ? DriverColors.online : TastyColors.brandInk,
+                          ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      textDirection: Directionality.of(context),
+                      style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// What has been earned in the period the earnings screen shows (today
+/// unless the driver chose another), and the way into it.
+class _EarningsChip extends StatelessWidget {
+  const _EarningsChip({required this.session});
+
+  final DriverSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final earnings = session.earnings!;
+    // An empty list of totals from the server means nothing earned yet.
+    final amount = earnings.totals.isEmpty
+        ? formatMoney(earnings.totalCentimes, earnings.currency)
+        : formatMoney(earnings.headline.totalCentimes, earnings.headline.currency);
+    final period = switch (session.earningsPeriod) {
+      'week' => l.thisWeek,
+      'month' => l.thisMonth,
+      _ => l.today,
+    };
+
+    return Semantics(
+      button: true,
+      label: '${l.earnings}: $period, $amount',
+      excludeSemantics: true,
+      child: Material(
+        key: const Key('earnings-chip'),
+        color: TastyColors.surfaceContainerLowest,
+        shape: const StadiumBorder(side: BorderSide(color: TastyColors.brandInk, width: 1.5)),
+        elevation: 3,
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EarningsScreen())),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: DriverMetrics.minTouchTarget),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.account_balance_wallet_outlined, size: 20, color: TastyColors.brandInk),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '$period  $amount',
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: TastyColors.brandInk),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Online and waiting, or offline: the first line of the sheet.
+class _StatusLine extends StatelessWidget {
+  const _StatusLine({required this.online});
+
+  final bool online;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+
+    return Semantics(
+      liveRegion: true,
+      child: Column(
+        key: const Key('home-status'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: online ? DriverColors.online : TastyColors.brandMute,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  online ? l.statusOnlineWaiting : l.statusOffline,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: TastyColors.brandInk),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            online ? l.onlineHint : l.offlineHint,
+            style: const TextStyle(color: TastyColors.onSurfaceVariant, height: 1.4, fontSize: 15),
+          ),
+        ],
       ),
     );
   }
@@ -251,20 +513,29 @@ class _DocumentRenewal extends StatelessWidget {
   }
 }
 
-class _Greeting extends StatelessWidget {
-  const _Greeting({required this.name});
-
-  final String name;
+/// The driver terms in force are not accepted yet (tracker G-121): the server
+/// will not put the driver online until they are.
+class _AgreementRequired extends StatelessWidget {
+  const _AgreementRequired();
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return Semantics(
-      header: true,
-      child: Text(
-        name.isEmpty ? l.welcome : l.hello(name.split(' ').first),
-        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.2),
-      ),
+    return Column(
+      key: const Key('agreement-required'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DriverBanner(message: l.driverTermsBanner, tone: BannerTone.warning),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const Key('agreement-read'),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<bool>(builder: (_) => const DriverAgreementScreen()),
+          ),
+          icon: const Icon(Icons.description_outlined),
+          label: Text(l.driverTermsRead),
+        ),
+      ],
     );
   }
 }
@@ -328,65 +599,6 @@ class _KycBlocked extends StatelessWidget {
               label: Text(l.myDocuments),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _AvailabilityCard extends StatelessWidget {
-  const _AvailabilityCard({required this.session});
-
-  final DriverSession session;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final online = session.isOnline;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: TastyColors.surfaceContainerLowest,
-        borderRadius: TastyRadii.cardRadius,
-        border: Border.all(color: TastyColors.brandLine),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: online ? TastyColors.success : TastyColors.brandMuteSoft,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  online ? l.statusOnlineWaiting : l.statusOffline,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            online ? l.onlineHint : l.offlineHint,
-            style: const TextStyle(color: TastyColors.brandMute, height: 1.4),
-          ),
-          const SizedBox(height: 18),
-          DriverPrimaryAction(
-            key: const Key('availability-toggle'),
-            label: online ? l.goOffline : l.goOnline,
-            icon: online ? Icons.pause_circle_outline : Icons.play_circle_outline,
-            busy: session.isBusy,
-            onPressed: () => session.setOnline(!online),
-          ),
         ],
       ),
     );
@@ -515,35 +727,6 @@ class _LocationCard extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// The three languages, each named in itself.
-///
-/// The choice is stored on the phone and sent with every request, so the
-/// server's own messages follow it too.
-class _LanguageMenu extends StatelessWidget {
-  const _LanguageMenu();
-
-  @override
-  Widget build(BuildContext context) {
-    final locale = context.watch<LocaleController>();
-
-    return PopupMenuButton<Locale>(
-      key: const Key('language-menu'),
-      tooltip: AppLocalizations.of(context).language,
-      icon: const Icon(Icons.translate),
-      initialValue: locale.locale,
-      onSelected: locale.choose,
-      itemBuilder: (context) => [
-        for (final option in LocaleController.supported)
-          CheckedPopupMenuItem<Locale>(
-            value: option,
-            checked: option == locale.locale,
-            child: Text(LocaleController.nativeName(option)),
-          ),
-      ],
     );
   }
 }

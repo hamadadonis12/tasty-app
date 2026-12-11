@@ -7,18 +7,28 @@ import '../../domain/models/driver_models.dart';
 import '../../domain/models/pending_action.dart';
 import '../../services/navigation_handoff.dart';
 import '../../services/realtime_synchroniser.dart';
+import '../../ui/driver_map.dart';
 import '../../ui/driver_ui.dart';
+import '../../ui/map_sheet.dart';
+import '../calls/driver_calls.dart';
 import '../handover/handover_sheet.dart';
+import 'delivery_steps.dart';
+import 'help_sheet.dart';
 import '../session/driver_session.dart';
 import '../../l10n/app_localizations.dart';
 
-/// The active delivery.
+/// The active delivery, map first.
+///
+/// The map shows the driver, the restaurant and - once the backend has
+/// released it - the customer, with a line for the leg being driven. The
+/// sheet over it shows the current step, the one action for the next step,
+/// and Navigate, Call and Help; the full details open below.
 ///
 /// The stage, its label and the single action all come from the server. This
 /// screen chooses a layout for them and nothing else - there is no local
 /// notion of "what comes next" that could disagree with the backend after a
 /// cancellation or a reassignment.
-class DeliveryScreen extends StatelessWidget {
+class DeliveryScreen extends StatefulWidget {
   const DeliveryScreen({
     super.key,
     required this.delivery,
@@ -35,68 +45,102 @@ class DeliveryScreen extends StatelessWidget {
   /// a platform channel to open them with.
   final NavigationHandoff navigation;
 
+  static String _formatTime(DateTime value) {
+    final local = value.toLocal();
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+
+  @override
+  State<DeliveryScreen> createState() => _DeliveryScreenState();
+}
+
+class _DeliveryScreenState extends State<DeliveryScreen> {
+  bool _expanded = true;
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final session = context.watch<DriverSession>();
-
-    // Navigation sits beside the address it opens, inside the scrolling list:
-    // the restaurant until the order is collected, the customer afterwards.
-    // The pinned bar below keeps its single stage action, and stays a fixed
-    // height however large the driver has set their text.
-    final leg = navigationTargetFor(delivery)?.leg;
+    final delivery = widget.delivery;
+    final navigation = widget.navigation;
+    final alsoCarrying = widget.alsoCarrying;
+    final size = MediaQuery.sizeOf(context);
+    final pending = session.pendingActionsFor(delivery.id);
 
     return PopScope(
       // Back must not drop a driver out of an active delivery mid-write.
       canPop: false,
       child: Scaffold(
-        backgroundColor: TastyColors.paper,
-        appBar: AppBar(
-          backgroundColor: TastyColors.paper,
-          elevation: 0,
-          automaticallyImplyLeading: false,
-          title: Text(
-            delivery.orderReference ?? l.delivery,
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.all(DriverMetrics.pagePadding),
-                  children: [
-                    if (session.syncStatus == SyncStatus.retrying ||
-                        session.syncStatus == SyncStatus.offline) ...[
-                      DriverBanner(message: l.offlineDeliverySafe, tone: BannerTone.warning),
-                      const SizedBox(height: 14),
-                    ],
+        backgroundColor: TastyColors.surfaceContainer,
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: _DeliveryMap(
+                delivery: delivery,
+                session: session,
+                padding: EdgeInsets.only(
+                  top: MediaQuery.paddingOf(context).top + 72,
+                  bottom: size.height * (_expanded ? DriverMapSheet.openFraction : DriverMapSheet.closedFraction),
+                ),
+              ),
+            ),
 
-                    if (session.banner != null) ...[
-                      DriverBanner(
-                        message: session.banner!,
-                        tone: BannerTone.error,
-                        onDismiss: session.clearBanner,
-                      ),
-                      const SizedBox(height: 14),
-                    ],
+            // The order, top left, where it can be read out to the restaurant.
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _MapChip(
+                      key: const Key('delivery-reference'),
+                      icon: Icons.receipt_long,
+                      label: delivery.orderReference ?? l.delivery,
+                    ),
+                  ),
+                ),
+              ),
+            ),
 
-                    // What was tapped with no signal, waiting to be sent (DA-17).
-                    if (session.pendingActionsFor(delivery.id).isNotEmpty) ...[
-                      _PendingActionsCard(session: session, actions: session.pendingActionsFor(delivery.id)),
-                      const SizedBox(height: 14),
-                    ],
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: DriverMapSheet(
+                expanded: _expanded,
+                onExpandedChanged: (value) => setState(() => _expanded = value),
+                summary: [
+                  if (session.syncStatus == SyncStatus.retrying || session.syncStatus == SyncStatus.offline) ...[
+                    DriverBanner(message: l.offlineDeliverySafe, tone: BannerTone.warning),
+                    const SizedBox(height: 12),
+                  ],
 
-                    _StageHeader(delivery: delivery),
-                    const SizedBox(height: 18),
+                  if (session.banner != null) ...[
+                    DriverBanner(message: session.banner!, tone: BannerTone.error, onDismiss: session.clearBanner),
+                    const SizedBox(height: 12),
+                  ],
 
-                    // Carrying more than one order (G-124): the others, each
-                    // with its own code, shown when their turn comes.
-                    if (alsoCarrying.isNotEmpty) ...[
-                      KeyedSubtree(
-                        key: const Key('also-carrying'),
-                        child: _Card(
+                  _StageHeader(delivery: delivery),
+                  const SizedBox(height: 14),
+                  _QuickActions(delivery: delivery, session: session, navigation: navigation),
+
+                  // What was tapped with no signal, waiting to be sent (DA-17).
+                  if (pending.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    _PendingActionsCard(session: session, actions: pending),
+                  ],
+                ],
+                details: [
+                  // Carrying more than one order (G-124): the others, each
+                  // with its own code, shown when their turn comes.
+                  if (alsoCarrying.isNotEmpty) ...[
+                    KeyedSubtree(
+                      key: const Key('also-carrying'),
+                      child: _Card(
                         title: l.alsoOnThisTrip,
                         children: [
                           for (final other in alsoCarrying)
@@ -110,103 +154,146 @@ class DeliveryScreen extends StatelessWidget {
                               ].join(' · '),
                             ),
                         ],
-                        ),
                       ),
-                      const SizedBox(height: 14),
-                    ],
-
-                    _Card(
-                      title: l.pickUp,
-                      children: [
-                        DriverDetailRow(
-                          icon: Icons.storefront_outlined,
-                          label: l.restaurant,
-                          value: '${delivery.pickup.title} — ${delivery.pickup.subtitle}',
-                        ),
-                        if (delivery.pickup.address != null)
-                          DriverDetailRow(
-                            icon: Icons.place_outlined,
-                            label: l.address,
-                            value: delivery.pickup.address!,
-                          ),
-                        // The number was always sent and never shown (DA-06).
-                        if ((delivery.pickup.phone ?? '').isNotEmpty)
-                          DriverCallButton(
-                            key: const Key('call-restaurant'),
-                            label: l.callRestaurant,
-                            number: delivery.pickup.phone!,
-                          ),
-                        if (delivery.pickupEtaAt != null) ...[
-                          DriverDetailRow(
-                            icon: Icons.schedule,
-                            label: l.estimatedArrival,
-                            value: _formatTime(delivery.pickupEtaAt!),
-                          ),
-                          const SizedBox(height: 4),
-                          const SimulatedEstimateNote(),
-                        ],
-                      ],
                     ),
+                    const SizedBox(height: 14),
+                  ],
 
-                    if (leg == NavigationLeg.toRestaurant) ...[
-                      const SizedBox(height: 10),
-                      _NavigateAction(delivery: delivery, navigation: navigation),
-                    ],
-
+                  // The stop being driven to comes first.
+                  if (delivery.stage.hasCustomerOrder) ...[
+                    _DropoffCard(delivery: delivery),
+                    const SizedBox(height: 14),
+                    _PickupCard(delivery: delivery),
+                  ] else ...[
+                    _PickupCard(delivery: delivery),
                     const SizedBox(height: 14),
                     _DropoffCard(delivery: delivery),
+                  ],
 
-                    if (leg == NavigationLeg.toCustomer) ...[
-                      const SizedBox(height: 10),
-                      _NavigateAction(delivery: delivery, navigation: navigation),
-                    ],
-
-                    if (delivery.orderLines.isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      _Card(
-                        title: l.order,
-                        children: [
-                          for (final line in delivery.orderLines)
-                            DriverDetailRow(
-                              icon: Icons.check_box_outline_blank,
-                              label: '${line.quantity} × ${line.name}',
-                              value: line.notes ?? l.noInstructions,
-                            ),
-                        ],
-                      ),
-                    ],
-
+                  if (delivery.orderLines.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     _Card(
-                      title: l.youEarn,
+                      title: l.order,
                       children: [
-                        DriverDetailRow(
-                          icon: Icons.payments_outlined,
-                          label: l.onCompletion,
-                          value: formatCdf(delivery.payoutCentimes),
-                        ),
+                        for (final line in delivery.orderLines)
+                          DriverDetailRow(
+                            icon: Icons.check_box_outline_blank,
+                            label: '${line.quantity} × ${line.name}',
+                            value: line.notes ?? l.noInstructions,
+                          ),
                       ],
                     ),
                   ],
-                ),
-              ),
 
-              _StageAction(delivery: delivery, session: session, navigation: navigation),
-            ],
-          ),
+                  const SizedBox(height: 14),
+                  _Card(
+                    title: l.youEarn,
+                    children: [
+                      DriverDetailRow(
+                        icon: Icons.payments_outlined,
+                        label: l.onCompletion,
+                        value: formatCdf(delivery.payoutCentimes),
+                      ),
+                    ],
+                  ),
+
+                  if (navigationTargetFor(delivery) != null) ...[
+                    const SizedBox(height: 10),
+                    _NavigationNote(delivery: delivery, navigation: navigation),
+                  ],
+                ],
+                action: _stageAction(context, delivery, session),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
 
-  static String _formatTime(DateTime value) {
-    final local = value.toLocal();
-    final hour = local.hour.toString().padLeft(2, '0');
-    final minute = local.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
+/// The map for this delivery: the driver, the restaurant, the customer once
+/// their address is released, and the leg being driven now.
+class _DeliveryMap extends StatelessWidget {
+  const _DeliveryMap({required this.delivery, required this.session, required this.padding});
+
+  final ActiveDelivery delivery;
+  final DriverSession session;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final me = session.location?.position;
+    final pickup = delivery.pickup;
+    final dropoff = delivery.dropoff;
+    final target = navigationTargetFor(delivery);
+
+    final markers = [
+      if (pickup.lat != null && pickup.lng != null)
+        DriverMapMarker(
+          kind: DriverMapMarkerKind.restaurant,
+          point: DriverMapPoint(pickup.lat!, pickup.lng!),
+          label: '${l.restaurant}: ${pickup.title}',
+        ),
+      if (dropoff?.lat != null && dropoff?.lng != null)
+        DriverMapMarker(
+          kind: DriverMapMarkerKind.customer,
+          point: DriverMapPoint(dropoff!.lat!, dropoff.lng!),
+          label: '${l.customer}: ${dropoff.title}',
+        ),
+      if (me != null)
+        DriverMapMarker(kind: DriverMapMarkerKind.driver, point: DriverMapPoint(me.lat, me.lng), label: l.mapYou),
+    ];
+
+    return DriverMap(
+      markers: markers,
+      leg: me == null || target == null
+          ? null
+          : (DriverMapPoint(me.lat, me.lng), DriverMapPoint(target.lat, target.lng)),
+      padding: padding,
+      emptyMessage: l.mapNoPosition,
+    );
   }
 }
 
+/// A label floating on the map.
+class _MapChip extends StatelessWidget {
+  const _MapChip({super.key, required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: TastyColors.surfaceContainerLowest,
+        borderRadius: TastyRadii.pillRadius,
+        border: Border.all(color: TastyColors.brandInk, width: 1.5),
+        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 2))],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: TastyColors.brandInk),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w800, color: TastyColors.brandInk),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The current step: where it sits among the six, and the server's own words
+/// for it, large.
 class _StageHeader extends StatelessWidget {
   const _StageHeader({required this.delivery});
 
@@ -215,32 +302,187 @@ class _StageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return Semantics(
-      header: true,
-      liveRegion: true,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(color: TastyColors.brandInk, borderRadius: TastyRadii.cardRadius),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l.currentStep, style: TextStyle(fontSize: 12, color: TastyColors.brandMuteSoft)),
-            const SizedBox(height: 6),
-            Text(
-              // The server's label, so the app and the operations console
-              // describe the same delivery in the same words.
-              delivery.stageLabel,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-                height: 1.25,
-              ),
+    final step = deliveryStepFor(delivery.stage);
+    const total = 6;
+
+    return Column(
+      key: const Key('delivery-step'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (step != null) ...[
+          // Six bars, filled up to the current step.
+          ExcludeSemantics(
+            child: Row(
+              children: [
+                for (var i = 0; i < total; i++) ...[
+                  if (i > 0) const SizedBox(width: 4),
+                  Expanded(
+                    child: Container(
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: i <= step.index ? TastyColors.brandInk : TastyColors.surfaceContainerHigh,
+                        borderRadius: TastyRadii.pillRadius,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            l.stepProgress(step.index + 1, total, step.label(l)),
+            key: Key('delivery-step-${step.name}'),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: TastyColors.onSurfaceVariant),
+          ),
+          const SizedBox(height: 4),
+        ] else ...[
+          Text(l.currentStep, style: const TextStyle(fontSize: 13, color: TastyColors.onSurfaceVariant)),
+          const SizedBox(height: 4),
+        ],
+        Semantics(
+          header: true,
+          liveRegion: true,
+          child: Text(
+            // The server's label, so the app and the operations console
+            // describe the same delivery in the same words.
+            delivery.stageLabel,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: TastyColors.brandInk, height: 1.2),
+          ),
         ),
+      ],
+    );
+  }
+}
+
+/// Navigate, Call and Help, side by side under the current step.
+class _QuickActions extends StatelessWidget {
+  const _QuickActions({required this.delivery, required this.session, required this.navigation});
+
+  final ActiveDelivery delivery;
+  final DriverSession session;
+  final NavigationHandoff navigation;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final target = navigationTargetFor(delivery);
+
+    // The number to call follows the stage, like navigation: the restaurant
+    // until the order is collected, the customer afterwards. Both are the
+    // numbers the server sends for this delivery (masked where masking is
+    // on, DA-06); with none, there is no Call button.
+    final toCustomer = delivery.stage.hasCustomerOrder;
+    final number = toCustomer ? delivery.dropoff?.phone : delivery.pickup.phone;
+
+    final actions = <Widget>[
+      // No coordinates means nowhere to send anyone. A button that opens
+      // Google Maps on nothing wastes a stop at the roadside.
+      if (target != null)
+        DriverQuickAction(
+          key: const Key('delivery-navigate'),
+          icon: Icons.navigation_outlined,
+          label: l.navigate,
+          tooltip: target.leg == NavigationLeg.toRestaurant ? l.openRestaurantInMaps : l.openCustomerInMaps,
+          onPressed: () => openNavigation(context, navigation, delivery, NavigationApp.googleMaps),
+        ),
+      // The customer: inside the app by default, over the internet, with no
+      // number exchanged; the phone call is offered if that call cannot be
+      // made (docs/ops/in-app-calls.md). The restaurant: by phone.
+      if (toCustomer && DriverCalls.current != null)
+        DriverQuickAction(
+          key: const Key('call-customer'),
+          icon: Icons.call,
+          label: l.call,
+          tooltip: l.callCustomerInApp,
+          onPressed: () => DriverCalls.current!.callCustomer(delivery.id, phoneNumber: number),
+        )
+      else if ((number ?? '').isNotEmpty)
+        DriverQuickAction(
+          key: Key(toCustomer ? 'call-customer' : 'call-restaurant'),
+          icon: Icons.call,
+          label: l.call,
+          tooltip: toCustomer ? l.callCustomer : l.callRestaurant,
+          onPressed: () => callNumber(context, number!),
+        ),
+      DriverQuickAction(
+        key: const Key('delivery-help'),
+        icon: Icons.support_agent,
+        label: l.help,
+        tooltip: l.helpTitle,
+        onPressed: () => showDeliveryHelpSheet(context, session),
       ),
+    ];
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (index, action) in actions.indexed) ...[
+          if (index > 0) const SizedBox(width: 8),
+          Expanded(child: action),
+        ],
+      ],
+    );
+  }
+}
+
+/// Hand the driving to Google Maps or Waze, and say what failed if the phone
+/// could not open it. A silent button leaves a driver tapping it in traffic.
+Future<void> openNavigation(
+  BuildContext context,
+  NavigationHandoff navigation,
+  ActiveDelivery delivery,
+  NavigationApp app,
+) async {
+  final l = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final result = await navigation.start(delivery, app: app);
+
+  if (result.opened || messenger == null) return;
+
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(
+        result.outcome == NavigationHandoffOutcome.noDestination
+            ? l.noMapLocation
+            : app == NavigationApp.waze
+            ? l.wazeCouldNotOpen
+            : l.mapsCouldNotOpen,
+      ),
+    ),
+  );
+}
+
+/// The restaurant block.
+class _PickupCard extends StatelessWidget {
+  const _PickupCard({required this.delivery});
+
+  final ActiveDelivery delivery;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+
+    return _Card(
+      title: l.pickUp,
+      children: [
+        DriverDetailRow(
+          icon: Icons.storefront_outlined,
+          label: l.restaurant,
+          value: '${delivery.pickup.title} — ${delivery.pickup.subtitle}',
+        ),
+        if (delivery.pickup.address != null)
+          DriverDetailRow(icon: Icons.place_outlined, label: l.address, value: delivery.pickup.address!),
+        if (delivery.pickupEtaAt != null) ...[
+          DriverDetailRow(
+            icon: Icons.schedule,
+            label: l.estimatedArrival,
+            value: DeliveryScreen._formatTime(delivery.pickupEtaAt!),
+          ),
+          const SizedBox(height: 4),
+          const SimulatedEstimateNote(),
+        ],
+      ],
     );
   }
 }
@@ -303,9 +545,6 @@ class _DropoffCard extends StatelessWidget {
             value: formatMoney(delivery.tipCentimes, delivery.currency),
           ),
         DriverDetailRow(icon: Icons.place_outlined, label: l.address, value: dropoff.address ?? ''),
-        // Shown once number masking gives a number to call (DA-06).
-        if ((dropoff.phone ?? '').isNotEmpty)
-          DriverCallButton(key: const Key('call-customer'), label: l.callCustomer, number: dropoff.phone!),
         if (dropoff.instructions != null && dropoff.instructions!.isNotEmpty)
           DriverDetailRow(
             icon: Icons.sticky_note_2_outlined,
@@ -326,87 +565,80 @@ class _DropoffCard extends StatelessWidget {
   }
 }
 
-/// The single action for this stage.
+/// The single action for this stage, pinned at the bottom of the sheet.
 ///
 /// Handover is the exception that proves the rule: at `arrived` the action
 /// opens the code sheet rather than advancing anything, because only a
 /// verified customer code can complete a delivery. There is no button
-/// anywhere that marks one delivered.
-class _StageAction extends StatelessWidget {
-  const _StageAction({required this.delivery, required this.session, required this.navigation});
+/// anywhere that marks one delivered. A step that cannot be taken back is a
+/// swipe rather than a tap.
+///
+/// Null when there is nothing to do here: something is waiting for a signal,
+/// or the delivery is over.
+Widget? _stageAction(BuildContext context, ActiveDelivery delivery, DriverSession session) {
+  final l = AppLocalizations.of(context);
+  final stage = delivery.stage;
+  final next = delivery.nextStage;
+  final label = delivery.primaryAction;
 
-  final ActiveDelivery delivery;
-  final DriverSession session;
-  final NavigationHandoff navigation;
+  Widget? action;
 
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final stage = delivery.stage;
-    final next = delivery.nextStage;
-    final label = delivery.primaryAction;
+  /*
+   * Something is waiting for a signal (audit DA-17). The stage shown is
+   * still the server's, so its button would repeat what is already
+   * waiting. The one step the app can offer is the customer's code after a
+   * waiting "arrived": at the door, the code is what comes next, and it
+   * waits in line behind the arrival.
+   */
+  final waiting = session.pendingActionsFor(delivery.id);
+  final codeWaiting = waiting.any((a) => a.kind == PendingActionKind.handover);
+  final advances = waiting.where((a) => a.kind == PendingActionKind.advance).toList();
+  final expected = advances.isEmpty ? stage : (advances.last.toStage ?? stage);
+  final atDoor = expected == DeliveryStage.arrived || expected == DeliveryStage.handover;
 
-    Widget? action;
-
-    /*
-     * Something is waiting for a signal (audit DA-17). The stage shown is
-     * still the server's, so its button would repeat what is already
-     * waiting. The one step the app can offer is the customer's code after a
-     * waiting "arrived": at the door, the code is what comes next, and it
-     * waits in line behind the arrival.
-     */
-    final waiting = session.pendingActionsFor(delivery.id);
-    final codeWaiting = waiting.any((a) => a.kind == PendingActionKind.handover);
-    final advances = waiting.where((a) => a.kind == PendingActionKind.advance).toList();
-    final expected = advances.isEmpty ? stage : (advances.last.toStage ?? stage);
-    final atDoor = expected == DeliveryStage.arrived || expected == DeliveryStage.handover;
-
-    if (codeWaiting || (advances.isNotEmpty && !atDoor)) {
-      action = null;
-    } else if (atDoor) {
-      action = DriverPrimaryAction(
-        key: const Key('delivery-handover'),
-        label: l.enterCustomerCode,
-        icon: Icons.pin_outlined,
-        busy: session.isBusy,
-        onPressed: delivery.handover.locked || session.isBusy
-            ? null
-            : () => showHandoverSheet(context, session),
-      );
-    } else if (label != null && next != null) {
-      action = DriverPrimaryAction(
-        key: const Key('delivery-advance'),
-        label: label,
-        busy: session.isBusy,
-        onPressed: session.isBusy ? null : () => session.advance(next),
-      );
-    }
-
-    if (action == null) return const SizedBox.shrink();
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        DriverMetrics.pagePadding,
-        12,
-        DriverMetrics.pagePadding,
-        MediaQuery.paddingOf(context).bottom + 12,
-      ),
-      decoration: const BoxDecoration(
-        color: TastyColors.surfaceContainerLowest,
-        border: Border(top: BorderSide(color: TastyColors.brandLine)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (delivery.handover.locked) ...[
-            DriverBanner(message: l.verificationLocked, tone: BannerTone.error),
-            const SizedBox(height: 10),
-          ],
-          action,
-        ],
-      ),
+  if (codeWaiting || (advances.isNotEmpty && !atDoor)) {
+    action = null;
+  } else if (atDoor) {
+    action = DriverPrimaryAction(
+      key: const Key('delivery-handover'),
+      label: l.enterCustomerCode,
+      icon: Icons.pin_outlined,
+      large: true,
+      busy: session.isBusy,
+      onPressed: delivery.handover.locked || session.isBusy
+          ? null
+          : () => showHandoverSheet(context, session),
+    );
+  } else if (label != null && next != null && needsSwipeToConfirm(next)) {
+    action = SwipeToConfirm(
+      key: const Key('delivery-advance'),
+      label: label,
+      busy: session.isBusy,
+      onConfirmed: session.isBusy ? null : () => session.advance(next),
+    );
+  } else if (label != null && next != null) {
+    action = DriverPrimaryAction(
+      key: const Key('delivery-advance'),
+      label: label,
+      large: true,
+      busy: session.isBusy,
+      onPressed: session.isBusy ? null : () => session.advance(next),
     );
   }
+
+  if (action == null) return null;
+
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (delivery.handover.locked) ...[
+        DriverBanner(message: l.verificationLocked, tone: BannerTone.error),
+        const SizedBox(height: 10),
+      ],
+      action,
+    ],
+  );
 }
 
 class _Card extends StatelessWidget {
@@ -443,13 +675,13 @@ class _Card extends StatelessWidget {
   }
 }
 
-/// Handing the driving over, without handing the delivery over.
+/// What leaving for another app means, and Waze for drivers who prefer it.
 ///
 /// The destination follows the stage: the restaurant until the order is
 /// collected, the customer afterwards. Both come from [navigationTargetFor],
-/// so this button cannot point at an address the backend has not released.
-class _NavigateAction extends StatelessWidget {
-  const _NavigateAction({required this.delivery, required this.navigation});
+/// so no button can point at an address the backend has not released.
+class _NavigationNote extends StatelessWidget {
+  const _NavigationNote({required this.delivery, required this.navigation});
 
   final ActiveDelivery delivery;
   final NavigationHandoff navigation;
@@ -457,51 +689,29 @@ class _NavigateAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final target = navigationTargetFor(delivery);
-
-    // No coordinates means nowhere to send anyone. A button that opens Google
-    // Maps on nothing wastes a stop at the roadside.
-    if (target == null) return const SizedBox.shrink();
-
-    final isPickup = target.leg == NavigationLeg.toRestaurant;
 
     return Column(
-      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 4),
         DriverSecondaryAction(
-          key: const Key('delivery-navigate'),
-          label: isPickup ? l.openRestaurantInMaps : l.openCustomerInMaps,
-          onPressed: () => _open(context),
+          key: const Key('delivery-navigate-waze'),
+          label: l.openInWaze,
+          onPressed: () => openNavigation(context, navigation, delivery, NavigationApp.waze),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 2),
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
           child: Text(
-            AppLocalizations.of(context).navigationLimitation,
+            l.navigationLimitation,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11, color: TastyColors.brandMute, height: 1.35),
+            style: const TextStyle(fontSize: 12, color: TastyColors.onSurfaceVariant, height: 1.35),
           ),
         ),
-      ],
-    );
-  }
-
-  Future<void> _open(BuildContext context) async {
-    final l = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final result = await navigation.start(delivery);
-
-    if (result.opened || messenger == null) return;
-
-    // Say what failed. A silent button leaves a driver tapping it in traffic.
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          result.outcome == NavigationHandoffOutcome.noDestination
-              ? l.noMapLocation
-              : l.mapsCouldNotOpen,
+        Text(
+          l.mapStraightLine,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 12, color: TastyColors.onSurfaceVariant, height: 1.35),
         ),
-      ),
+      ],
     );
   }
 }

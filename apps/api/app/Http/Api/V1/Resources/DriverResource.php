@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Resources;
 
 use App\Application\Drivers\DocumentExpiry;
+use App\Application\Drivers\DriverAgreements;
+use App\Application\Drivers\PayoutAccounts;
 use App\Models\Driver;
 
 /**
@@ -19,6 +21,7 @@ final class DriverResource
     public static function make(Driver $driver): array
     {
         $location = $driver->currentLocation;
+        $agreements = app(DriverAgreements::class);
 
         return [
             'id' => $driver->public_id,
@@ -53,6 +56,15 @@ final class DriverResource
             // Expiry dates of the documents in force, and any that have run
             // out and keep the driver offline (audit G-121).
             'document_expiry' => app(DocumentExpiry::class)->summary($driver),
+
+            // Terms to accept before going online, and where pay goes, masked
+            // (tracker G-121). The app opens the terms screen when
+            // must_accept is true.
+            'agreement' => [
+                'version_in_force' => $agreements->inForce()?->version,
+                'must_accept' => $agreements->mustAccept($driver),
+            ],
+            'payout_account' => app(PayoutAccounts::class)->inUse($driver)?->label,
         ];
     }
 }

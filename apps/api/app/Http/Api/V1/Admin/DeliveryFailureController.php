@@ -12,6 +12,7 @@ use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\DeliveryFailure;
+use App\Support\Security\ContactMask;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -47,6 +48,21 @@ final class DeliveryFailureController extends Controller
         return ApiResponse::paginated($failures);
     }
 
+    /**
+     * One failed delivery. The customer's phone number is masked here as in
+     * the list (NF-169); support presses "Show number" to call them, which
+     * asks the order's customer-phone route (ContactRevealController): its
+     * own permission, every look audited.
+     */
+    public function show(Request $request, string $failure): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminDeliveryView);
+
+        $model = $this->find($failure)->load(['order.branch.restaurant', 'order.customer', 'driver.user', 'resolver']);
+
+        return ApiResponse::data(self::present($model));
+    }
+
     public function resolve(Request $request, string $failure): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminDeliveryIntervene);
@@ -76,10 +92,15 @@ final class DeliveryFailureController extends Controller
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * The customer's phone is always masked; "Show number" asks for it.
+     *
+     * @return array<string, mixed>
+     */
     public static function present(DeliveryFailure $failure): array
     {
         $order = $failure->order;
+        $phone = $order?->customer?->getAttribute('phone');
 
         return [
             'id' => $failure->public_id,
@@ -103,7 +124,8 @@ final class DeliveryFailureController extends Controller
                 'status' => $order->status->value,
                 'restaurant' => $order->getRelationValue('branch')?->getRelationValue('restaurant')?->getAttribute('name'),
                 'customer_name' => $order->customer?->getAttribute('name'),
-                'customer_phone' => $order->customer?->getAttribute('phone'),
+                // "••••••••4567"; in full only through "Show number".
+                'customer_phone' => ContactMask::phone($phone),
                 'total_centimes' => $order->total_centimes,
                 'payment_state' => $order->paymentState(),
             ],

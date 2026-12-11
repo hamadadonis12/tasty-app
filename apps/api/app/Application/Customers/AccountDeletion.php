@@ -87,10 +87,13 @@ final class AccountDeletion
                 'phone' => null,
                 'phone_verified_at' => null,
                 'default_address_id' => null,
+                // What they eat or avoid goes too (TL-005).
+                'dietary_preferences' => [],
+                'avoid_allergens' => [],
             ])->save();
 
-            OtpCode::whereIn('phone', $phones)->delete();
-            PendingRegistration::whereIn('phone', $phones)->delete();
+            OtpCode::wherePhone(array_values($phones))->delete();
+            PendingRegistration::wherePhone(array_values($phones))->delete();
             DeviceToken::where('user_id', $user->id)->delete();
             $user->tokens()->delete();
 

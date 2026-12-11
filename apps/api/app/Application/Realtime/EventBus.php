@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Application\Realtime;
 
-use App\Application\Notifications\PushNotifier;
 use App\Domain\Providers\RealtimeTransport;
+use App\Events\DeliveryShown;
+use App\Events\OfferMade;
+use App\Events\OrderStatusShown;
+use App\Events\PushRequested;
 use App\Models\Branch;
 use App\Models\Delivery;
 use App\Models\Driver;
@@ -49,7 +52,6 @@ final class EventBus
 
     public function __construct(
         private readonly RealtimeTransport $transport,
-        private readonly PushNotifier $push,
         private readonly Resilience $resilience,
     ) {}
 
@@ -69,7 +71,8 @@ final class EventBus
      */
     public function notify(int $userId, string $app, array $message, array $replace = [], array $data = [], bool $inbox = true): void
     {
-        $this->push->notify($userId, $app, $message, $replace, $data, $inbox);
+        // Notifications sends it (tracker G-181).
+        event(new PushRequested($userId, $app, $message, $replace, $data, $inbox));
     }
 
     /** Marks a notification text for translation (lang/fr.json); returns it unchanged. */
@@ -118,26 +121,72 @@ final class EventBus
              * something that never happened. afterCommit runs at once when
              * there is no transaction, and not at all when it rolls back.
              */
-            DB::afterCommit(function () use ($audienceType, $audienceId, $type, $payload, $eventId): void {
-                try {
-                    /*
-                     * Behind the "realtime" circuit breaker (audit G-96). With
-                     * Reverb down, every push used to wait out its timeout -
-                     * once per audience, inside the request. Once the breaker
-                     * opens they are skipped at once; clients poll meanwhile.
-                     */
-                    $this->resilience->guard('realtime', fn () => $this->transport->publish("{$audienceType}.{$audienceId}", $type, $payload + ['event_id' => $eventId]));
-                } catch (CircuitOpenException) {
-                    // Already reported when it opened; not once per event.
-                } catch (Throwable $e) {
-                    Log::warning('Realtime push failed; the event is still durable and pollable.', [
-                        'type' => $type,
-                        'transport' => $this->transport->name(),
-                        'error' => $e->getMessage(),
-                    ]);
-                }
-            });
+            $this->pushAfterCommit("{$audienceType}.{$audienceId}", $type, $payload + ['event_id' => $eventId]);
         }
+
+        /*
+         * The operations console hears that something moved (G-20).
+         *
+         * Administrators are nobody's audience above, so their pages used to
+         * reload every ten seconds whether or not anything had changed. This
+         * says only "an order or a delivery changed" - the event's type and
+         * id, no order, no customer, no driver - so the console knows to
+         * read its pages again. Pushed only: there is no durable row, because
+         * the console's own reload is its fallback.
+         */
+        if (in_array($type, self::OPERATIONS_EVENTS, true)) {
+            $this->pushAfterCommit(RealtimeAudiences::OPERATIONS_CHANNEL, $type, ['event_id' => $eventId]);
+        }
+    }
+
+    /**
+     * Pushed over the socket only, with no row in the feed: a nudge that
+     * something is waiting elsewhere (a call's technical messages, read from
+     * the calls API). Nothing is lost when it does not arrive: the app reads
+     * that place on its own as well.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<int, array{0: string, 1: int}>  $audiences  [type, id] pairs
+     */
+    public function nudge(string $type, array $payload, array $audiences): void
+    {
+        foreach ($audiences as [$audienceType, $audienceId]) {
+            $this->pushAfterCommit("{$audienceType}.{$audienceId}", $type, $payload);
+        }
+    }
+
+    /** What the operations console is told about. */
+    private const OPERATIONS_EVENTS = [
+        self::ORDER_CHANGED,
+        self::DELIVERY_ASSIGNED,
+        self::DELIVERY_STAGE_CHANGED,
+        self::RESTAURANT_AVAILABILITY_CHANGED,
+    ];
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function pushAfterCommit(string $channel, string $type, array $payload): void
+    {
+        DB::afterCommit(function () use ($channel, $type, $payload): void {
+            try {
+                /*
+                 * Behind the "realtime" circuit breaker (audit G-96). With
+                 * Reverb down, every push used to wait out its timeout -
+                 * once per audience, inside the request. Once the breaker
+                 * opens they are skipped at once; clients poll meanwhile.
+                 */
+                $this->resilience->guard('realtime', fn () => $this->transport->publish($channel, $type, $payload));
+            } catch (CircuitOpenException) {
+                // Already reported when it opened; not once per event.
+            } catch (Throwable $e) {
+                Log::warning('Realtime push failed; the event is still durable and pollable.', [
+                    'type' => $type,
+                    'transport' => $this->transport->name(),
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        });
     }
 
     public function offerCreated(Driver $driver, Delivery $delivery): void
@@ -150,7 +199,8 @@ final class EventBus
                 ->latest('id')->first()?->expires_at?->toIso8601String(),
         ], [['driver', $driver->id]]);
 
-        $this->push->offerCreated($driver, $delivery);
+        // Notifications decides whether to wake the phone (G-181).
+        event(new OfferMade((int) $driver->id, (int) $delivery->id));
     }
 
     public function offerTaken(Driver $loser, Delivery $delivery): void
@@ -177,6 +227,9 @@ final class EventBus
             'delivery_id' => $delivery->public_id,
             'order_reference' => $delivery->order->reference,
         ], $this->deliveryAudiences($delivery));
+
+        // The driver's name on the customer's lock-screen card.
+        $this->liveActivity($delivery);
     }
 
     public function deliveryStageChanged(Delivery $delivery, string $from, string $to): void
@@ -186,6 +239,19 @@ final class EventBus
             'from' => $from,
             'to' => $to,
         ], $this->deliveryAudiences($delivery));
+
+        // "On its way", "Your driver has arrived" on the lock-screen card.
+        $this->liveActivity($delivery);
+    }
+
+    private function liveActivity(Delivery $delivery): void
+    {
+        $order = $delivery->getRelationValue('order');
+
+        if ($order instanceof Order) {
+            // Notifications updates the lock-screen card (G-181).
+            event(new DeliveryShown((int) $order->id));
+        }
     }
 
     public function orderChanged(Order $order, ?string $from, string $to): void
@@ -216,7 +282,8 @@ final class EventBus
             'to' => $to,
         ], $audiences);
 
-        $this->push->orderChanged($order, $to);
+        // Notifications decides whether it is worth a push (G-181).
+        event(new OrderStatusShown((int) $order->id, $to));
     }
 
     /**

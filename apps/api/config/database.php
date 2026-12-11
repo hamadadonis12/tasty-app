@@ -114,6 +114,9 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // verify-full checks the server against this CA (G-71); empty
+            // with "require", which encrypts without checking who answers.
+            'sslrootcert' => env('DB_SSLROOTCERT') ?: null,
 
             /*
              * Pin the session timezone to UTC.
@@ -145,6 +148,7 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'sslrootcert' => env('DB_SSLROOTCERT') ?: null,
             'timezone' => env('DB_TIMEZONE', 'UTC'),
         ],
 

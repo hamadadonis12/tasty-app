@@ -1,0 +1,6 @@
+# Copy to android/local.properties (git-ignored) and fill in.
+#
+# Restrict the key to this app's package name and signing SHA-1, and to the
+# Maps SDK for Android only. An unrestricted key is a billable resource anyone
+# who unpacks the APK can spend.
+GOOGLE_MAPS_API_KEY=

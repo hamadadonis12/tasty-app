@@ -28,7 +28,7 @@ final class ExploreRanking
      * Promoted branches first, then everything else.
      *
      * @param  Collection<int, Branch>  $branches  the ordinary result set
-     * @return Collection<int, array{branch: Branch, promoted: bool, promotion: ?Promotion, priority: ?int, orderable: bool}>
+     * @return Collection<int, array{branch: Branch, promotion: ?Promotion, promoted: bool, priority: ?int, orderable: bool}>
      */
     public function order(Collection $branches, PromotionPlacement $placement, ?string $customerCell = null): Collection
     {

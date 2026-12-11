@@ -59,7 +59,7 @@ final class AdminOrderSearch
                 ->where('reference', 'ilike', $like)
                 ->orWhereHas('customer', fn ($c) => $c
                     ->where('name', 'ilike', $like)
-                    ->when($phone !== null, fn ($c) => $c->orWhere('phone', $phone))));
+                    ->when($phone !== null, fn ($c) => $c->orWhere(fn ($n) => $n->wherePhone($phone)))));
         }
 
         if (isset($filters['status'])) {

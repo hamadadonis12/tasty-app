@@ -39,6 +39,13 @@ Staging releases itself from `main` ([staging.md](staging.md)).
 One release at a time (a lock). `deploy/.state/<env>/history` records every
 release and rollback with its time.
 
+CI runs both scripts for real on every deploy change (tracker G-165):
+`deploy/tests/rollback-test.sh` puts a stand-in for Docker on the path and
+checks a first release, a healthy release, a release whose API never becomes
+healthy (undone by itself, the old containers never stopped), one that falls
+over while watched (undone and marked), and manual rollbacks. It needs no
+Docker daemon, so it also runs on a laptop.
+
 ## Migrations: expand, then contract
 
 Because the old code runs on the new schema for a while - during the

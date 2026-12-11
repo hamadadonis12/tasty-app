@@ -23,7 +23,9 @@ ingress:
   tls: true
   # REQUIRED: addresses allowed to open the admin console (audit NF-140;
   # security review M2), in the ingress controller's own annotation, e.g.
-  # "41.243.12.0/24,10.8.0.0/16". "0.0.0.0/0" opens it on purpose.
+  # "41.243.12.0/24,10.8.0.0/16". "0.0.0.0/0" opens it on purpose. The only
+  # admin address control here: the admin VPN and the console's Network
+  # access list are single-server features (docs/ops/admin-vpn.md).
   adminAllowedSourceRanges: ""
 
 # Incoming traffic each pod accepts (templates/networkpolicy.yaml). Needs a

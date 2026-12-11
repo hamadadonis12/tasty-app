@@ -165,7 +165,8 @@ void main() {
       await session.refreshOffers();
 
       await mount(tester, OfferScreen(offer: session.pendingOffer!), session: session);
-      await tester.pump();
+      // The card slides up over the map first.
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('offer-accept')));
       await tester.pump();
@@ -191,7 +192,8 @@ void main() {
       await session.refreshOffers();
 
       await mount(tester, OfferScreen(offer: session.pendingOffer!), session: session);
-      await tester.pump();
+      // The card slides up over the map first.
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('offer-accept')));
       await tester.pump();
@@ -556,6 +558,7 @@ void main() {
       expect(find.text('Reason: Customer unreachable'), findsOneWidget);
       expect(find.text('Call operations'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Understood'));
       await tester.tap(find.text('Understood'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('ended-notice')), findsNothing);

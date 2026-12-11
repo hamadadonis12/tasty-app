@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Customer;
 
+use App\Application\Accounts\OtpService;
 use App\Application\Audit\AuditLogger;
 use App\Application\Customers\AccountDeletion;
 use App\Application\Customers\CustomerAuthService;
 use App\Application\Customers\LoyaltyLedger;
-use App\Application\Customers\OtpService;
 use App\Application\Devices\DeviceRegistry;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
@@ -289,6 +289,11 @@ final class AuthController extends Controller
                     'line_total_centimes' => $i->getAttribute('line_total_centimes'),
                 ])->values()->all(),
             ])->values()->all(),
+            // What they told us they eat, or do not (TL-005).
+            'dietary_preferences' => [
+                'dietary' => DietaryPreferenceController::codes($customer->getAttribute('dietary_preferences')),
+                'allergens' => DietaryPreferenceController::codes($customer->getAttribute('avoid_allergens')),
+            ],
             'loyalty' => $loyalty->map(fn ($e): array => [
                 'reason' => $e->getAttribute('reason'),
                 'points' => (int) $e->getAttribute('points'),

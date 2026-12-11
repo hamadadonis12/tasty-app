@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Application\Drivers\DriverAgreements;
+use App\Application\Drivers\PayoutAccounts;
 use App\Domain\Accounts\Permission;
 use App\Models\DeviceToken;
 use App\Models\Driver;
 use App\Models\User;
+use App\Support\Security\ContactMask;
 
 /**
  * A driver as an administrator sees them.
@@ -26,7 +29,9 @@ final class AdminDriverResource
         $payload = [
             'id' => $driver->public_id,
             'name' => $driver->user->name,
-            'phone' => $driver->user->phone,
+            // Masked ("••••••••4567"); in full only through "Show number"
+            // (ContactRevealController), which is audited.
+            'phone' => ContactMask::phone($driver->user->phone),
             /**
              * The email given when applying. Never verified: contact details,
              * not a sign-in (review L6).
@@ -109,6 +114,25 @@ final class AdminDriverResource
                 'last_seen_at' => $d->getAttribute('last_seen_at')?->toIso8601String(),
             ])->values()->all();
 
+        // The terms they accepted, and where they are paid, masked (tracker
+        // G-121). The full number is behind admin.driver.payout.verify.
+        $agreements = app(DriverAgreements::class);
+        $inForce = $agreements->inForce();
+        $accepted = $agreements->lastAccepted($driver);
+        $payload['agreement'] = [
+            'version_in_force' => $inForce?->version,
+            'accepted_version' => $accepted?->agreement?->version,
+            'accepted_at' => $accepted?->accepted_at->toIso8601String(),
+            'accepted_ip' => $accepted?->ip_address,
+            'accepted_device' => $accepted->device_id ?? $accepted?->user_agent,
+            'must_accept' => $inForce !== null && $agreements->acceptanceOf($driver, $inForce) === null,
+        ];
+        $payouts = app(PayoutAccounts::class);
+        $payload['payout_account'] = [
+            'in_use' => $payouts->inUse($driver)?->label,
+            'waiting' => $payouts->waiting($driver)?->label,
+        ];
+
         /*
          * Documents only for a holder of drivers.kyc.review.
          *
@@ -124,6 +148,9 @@ final class AdminDriverResource
                 'reviewed_at' => $d->reviewed_at?->toIso8601String(),
                 // When it runs out (audit G-121).
                 'expires_on' => $d->getAttribute('expires_on')?->format('Y-m-d'),
+                // The file is deleted a set time after the decision (G-71);
+                // the record of it stays.
+                'file_removed_at' => $d->getAttribute('file_removed_at')?->toIso8601String(),
                 // A reference for the reviewer to open, not the file itself.
                 'reference' => $d->public_id,
             ])->values()->all();

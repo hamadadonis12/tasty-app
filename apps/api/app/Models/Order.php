@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Casts\EncryptedAddressJson;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderPaymentMethod;
 use App\Domain\Orders\OrderStatus;
@@ -39,7 +40,8 @@ class Order extends Model
         return [
             'status' => OrderStatus::class,
             'allowed_vehicle_types' => 'array',
-            'address_snapshot' => 'array',
+            // The street and directions encrypted, the area readable (G-71).
+            'address_snapshot' => EncryptedAddressJson::class,
             'discount_centimes' => 'integer',
             'loyalty_points_redeemed' => 'integer',
             'subtotal_centimes' => 'integer',
@@ -123,36 +125,43 @@ class Order extends Model
         return $this->getAttribute('risk_hold_at') !== null && $this->getAttribute('risk_released_at') === null;
     }
 
+    /** @return HasMany<OrderAdjustment, $this> */
     public function adjustments(): HasMany
     {
         return $this->hasMany(OrderAdjustment::class)->orderBy('id');
     }
 
+    /** @return HasMany<DeliveryFailure, $this> */
     public function failures(): HasMany
     {
         return $this->hasMany(DeliveryFailure::class)->orderBy('id');
     }
 
+    /** @return BelongsTo<Branch, $this> */
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class)->withTrashed();
     }
 
+    /** @return BelongsTo<Customer, $this> */
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
     }
 
+    /** @return BelongsTo<CustomerAddress, $this> */
     public function address(): BelongsTo
     {
         return $this->belongsTo(CustomerAddress::class, 'customer_address_id');
     }
 
+    /** @return HasMany<OrderItem, $this> */
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
     }
 
+    /** @return HasMany<OrderEvent, $this> */
     public function events(): HasMany
     {
         return $this->hasMany(OrderEvent::class)->orderBy('occurred_at');
@@ -164,6 +173,8 @@ class Order extends Model
      * An order can accumulate terminal deliveries - each reassignment closes
      * one and opens another - so this is explicitly the non-terminal row
      * rather than "the" delivery.
+     *
+     * @return HasOne<Delivery, $this>
      */
     public function delivery(): HasOne
     {
@@ -174,6 +185,7 @@ class Order extends Model
         ]);
     }
 
+    /** @return HasMany<Delivery, $this> */
     public function deliveries(): HasMany
     {
         return $this->hasMany(Delivery::class);
@@ -191,6 +203,7 @@ class Order extends Model
         return $this->hasMany(Dispute::class);
     }
 
+    /** @return HasMany<Payment, $this> */
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);

@@ -34,11 +34,12 @@ class DeliveryPoint {
   const DeliveryPoint({
     required this.lat,
     required this.lng,
-    required this.label,
-    this.line = '',
+    required String label,
+    String line = '',
     this.addressId,
     this.instructions,
-  });
+  })  : rawLabel = label,
+        rawLine = line;
 
   factory DeliveryPoint.fromAddress(CustomerAddress address) => DeliveryPoint(
         lat: address.lat,
@@ -51,8 +52,20 @@ class DeliveryPoint {
 
   final double lat;
   final double lng;
-  final String label;
-  final String line;
+
+  /// As given: for a point the app named ("Pinned location", the test
+  /// location), the English words, so they are shown in whatever language
+  /// the customer picks later (TL-001). They used to be stored already
+  /// translated, and stayed in the language of the day they were made.
+  final String rawLabel;
+  final String rawLine;
+
+  /// The name shown. A saved address keeps its own; a point the app named is
+  /// put in the customer's language each time it is read.
+  String get label => isSaved ? rawLabel : tr(rawLabel);
+
+  /// The street line shown; the same rule as [label].
+  String get line => isSaved ? rawLine : tr(rawLine);
 
   /// Null for a temporary point. Checkout needs a saved address, so this is
   /// what decides whether the customer is asked to save one first.
@@ -64,14 +77,21 @@ class DeliveryPoint {
 
   bool get isSaved => addressId != null;
 
+  /// The names the app gives a point, in English; strings_fr.dart has them.
+  static const pinnedLocation = 'Pinned location';
+  static const currentLocation = 'Current location';
+  static const testLocation = 'Test location (Gombe, Kinshasa)';
+  static const simulatedLine = 'Simulated for testing, not your phone’s location';
+  static const phoneLocationLine = 'Using your phone’s location';
+
   /// What is kept on the phone so the choice survives Android closing the
   /// app (audit CA-20). Coordinates and the words the customer chose; no
   /// name, no phone number.
   Map<String, dynamic> toJson() => {
         'lat': lat,
         'lng': lng,
-        'label': label,
-        'line': line,
+        'label': rawLabel,
+        'line': rawLine,
         'address_id': addressId,
         'instructions': instructions,
       };
@@ -151,7 +171,7 @@ class CustomerSession extends ChangeNotifier {
   List<CustomerAddress> _addresses = const [];
   DeliveryPoint? _point;
   LoyaltyBalance? _loyaltyBalance;
-  CustomerOrder? _activeOrder;
+  List<CustomerOrder> _activeOrders = const [];
 
   DiscoveryStatus _discoveryStatus = DiscoveryStatus.idle;
   List<ServiceableRestaurant> _restaurants = const [];
@@ -178,7 +198,12 @@ class CustomerSession extends ChangeNotifier {
   /// sign in where a balance would be, not a zero.
   LoyaltyBalance? get loyaltyBalance => _loyaltyBalance;
 
-  CustomerOrder? get activeOrder => _activeOrder;
+  /// The newest order on its way, or null.
+  CustomerOrder? get activeOrder => _activeOrders.isEmpty ? null : _activeOrders.first;
+
+  /// Every order on its way, newest first (HungerStation pass: a customer
+  /// may have a few at once). Empty when the server says nothing is.
+  List<CustomerOrder> get activeOrders => List.unmodifiable(_activeOrders);
 
   DiscoveryStatus get discoveryStatus => _discoveryStatus;
   List<ServiceableRestaurant> get restaurants => List.unmodifiable(_restaurants);
@@ -533,10 +558,9 @@ class CustomerSession extends ChangeNotifier {
     _point = DeliveryPoint(
       lat: fix.lat,
       lng: fix.lng,
-      label: fix.isSimulated ? tr('Test location (Gombe, Kinshasa)') : tr('Current location'),
-      line: fix.isSimulated
-          ? tr('Simulated for testing, not your phone’s location')
-          : tr('Using your phone’s location'),
+      // English here, translated when shown (TL-001; see DeliveryPoint.label).
+      label: fix.isSimulated ? DeliveryPoint.testLocation : DeliveryPoint.currentLocation,
+      line: fix.isSimulated ? DeliveryPoint.simulatedLine : DeliveryPoint.phoneLocationLine,
     );
 
     notifyListeners();
@@ -588,7 +612,15 @@ class CustomerSession extends ChangeNotifier {
   /// that does not deliver to the address they just switched to.
   int _discoveryRequest = 0;
 
-  Future<void> refreshDiscovery() async {
+  /// The place the list on screen was read for.
+  DeliveryPoint? _discoveryPoint;
+
+  ///
+  /// [quiet] is for reading the same place again - back from the background,
+  /// a pull to refresh, before checkout (customer app audit P0 item 2): the
+  /// list stays on screen while it is asked, and a failed read keeps it
+  /// rather than replacing it with an error.
+  Future<void> refreshDiscovery({bool quiet = false}) async {
     final point = _point;
 
     if (point == null) {
@@ -598,10 +630,19 @@ class CustomerSession extends ChangeNotifier {
       return;
     }
 
-    _discoveryStatus = DiscoveryStatus.loading;
-    _restaurants = const [];
-    _discoveryFailure = null;
-    notifyListeners();
+    final shown = _discoveryPoint;
+    final keep = quiet &&
+        _discoveryStatus == DiscoveryStatus.loaded &&
+        shown != null &&
+        shown.lat == point.lat &&
+        shown.lng == point.lng;
+
+    if (!keep) {
+      _discoveryStatus = DiscoveryStatus.loading;
+      _restaurants = const [];
+      _discoveryFailure = null;
+      notifyListeners();
+    }
 
     final asked = ++_discoveryRequest;
     final result = await _discovery.restaurants(lat: point.lat, lng: point.lng);
@@ -609,6 +650,10 @@ class CustomerSession extends ChangeNotifier {
     // Only the newest question's answer counts (audit CA-19): a slow answer
     // for the previous point used to overwrite the list for the new one.
     if (asked != _discoveryRequest) return;
+
+    if (keep && result.valueOrNull == null) return;
+
+    _discoveryPoint = point;
 
     result.fold(
       (list) {
@@ -806,15 +851,15 @@ class CustomerSession extends ChangeNotifier {
 
   Future<void> refreshActiveOrder() async {
     if (!isAuthenticated) {
-      _activeOrder = null;
+      _activeOrders = const [];
       return;
     }
 
-    final result = await _ordering.activeOrder();
+    final result = await _ordering.activeOrders();
 
     result.fold(
-      (order) {
-        _activeOrder = order;
+      (orders) {
+        _activeOrders = List.unmodifiable(orders);
         _activeOrderFailure = null;
         notifyListeners();
       },
@@ -829,8 +874,15 @@ class CustomerSession extends ChangeNotifier {
   ApiFailure? get activeOrderFailure => _activeOrderFailure;
 
   /// Remember the order that was just placed without another round trip.
+  ///
+  /// Put first, beside the orders already on their way: placing one more
+  /// does not hide the others.
   void adoptPlacedOrder(CustomerOrder order) {
-    _activeOrder = order;
+    _activeOrders = List.unmodifiable([
+      order,
+      for (final other in _activeOrders)
+        if (other.id != order.id) other,
+    ]);
     notifyListeners();
   }
 
@@ -911,7 +963,7 @@ class CustomerSession extends ChangeNotifier {
     _profile = null;
     _addresses = const [];
     _loyaltyBalance = null;
-    _activeOrder = null;
+    _activeOrders = const [];
     _status = SessionStatus.guest;
 
     /*

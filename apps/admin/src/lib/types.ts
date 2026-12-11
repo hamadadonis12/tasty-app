@@ -334,6 +334,7 @@ export type DeliveryFailure = {
     status: string;
     restaurant: string | null;
     customer_name: string | null;
+    /** Always masked ("••••••••4567", NF-169); "Show number" asks for it in full. */
     customer_phone: string | null;
     total_centimes: number;
     payment_state: string;
@@ -347,7 +348,8 @@ export type RiskFlag = {
   subject_type: string;
   details: Record<string, unknown> | null;
   status: "open" | "cleared" | "confirmed";
-  customer: { name: string | null; phone: string | null; joined_at: string | null } | null;
+  /** `phone` is masked ("••••••••4567", NF-169); `id` opens the customer's page. */
+  customer: { id: string; name: string | null; phone: string | null; joined_at: string | null } | null;
   driver: { id: string; name: string | null } | null;
   order: { id: string; reference: string; status: string; total_centimes: number; on_risk_hold: boolean } | null;
   resolution_note: string | null;
@@ -478,6 +480,7 @@ export type AdminOrderDetail = {
   branch: string | null;
   customer_name: string | null;
   item_count: number;
+  /** `phone` is masked ("••••••••4567"); "Show number" asks for it in full. */
   customer: { name: string; phone: string | null } | null;
   delivery_area: string;
   payment_state: string;
@@ -614,4 +617,61 @@ export type PartnerWebhookDelivery = {
   last_duration_ms: number | null;
   delivered_at: string | null;
   created_at: string | null;
+};
+
+/** Network access to the admin console (docs/ops/admin-vpn.md). */
+export type NetworkAllowance = {
+  id: string;
+  cidr: string;
+  label: string;
+  source: "manual" | "vpn" | "request";
+  added_by: string | null;
+  created_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+  revoked_by: string | null;
+  revoke_reason: string | null;
+  in_force: boolean;
+  covers_vpn: boolean;
+};
+
+export type AdminAccessRequest = {
+  id: string;
+  status: "unconfirmed" | "waiting" | "approved" | "denied" | "expired";
+  address: string;
+  user_agent: string | null;
+  requester: { id: string; name: string; email: string };
+  is_yours: boolean;
+  requested_at: string | null;
+  confirmed_at: string | null;
+  decided_at: string | null;
+  decided_by: string | null;
+  decision_reason: string | null;
+};
+
+export type NetworkAccess = {
+  your_address: string | null;
+  enforced: boolean;
+  vpn_range: string | null;
+  fixed_ranges: string[];
+  allowances: NetworkAllowance[];
+  ended: NetworkAllowance[];
+  waiting: AdminAccessRequest[];
+  recent: AdminAccessRequest[];
+  durations: string[];
+};
+
+/** One in-app call of an order, for support (docs/ops/in-app-calls.md). No recording exists. */
+export type AdminCallLogEntry = {
+  id: string;
+  caller: "customer" | "driver";
+  caller_name: string;
+  callee_name: string;
+  status: "ringing" | "active" | "ended" | "declined" | "missed" | "cancelled" | "failed";
+  end_reason: string | null;
+  ended_by: string | null;
+  started_at: string | null;
+  answered_at: string | null;
+  ended_at: string | null;
+  duration_seconds: number | null;
 };

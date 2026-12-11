@@ -80,6 +80,9 @@ out*.txt
 deploy/.env
 # Provider key files (Firebase service account), mounted into the push service.
 deploy/secrets/
+# Who may use the admin VPN (deploy/vpn/add-user.sh). Public keys only: the
+# VPN's own private key is in the settings file (or its SOPS form).
+deploy/vpn/peers/
 
 # Which release is live on the server (deploy/release.sh)
 deploy/.release-current
@@ -91,3 +94,15 @@ deploy/.state/
 # Other sites on the same server, kept by Caddy across releases (deploy/Caddyfile).
 deploy/caddy/sites/*.caddy
 deploy/ansible/inventory.yml
+
+# Local state of AI coding tools (claude-flow, agent memory): per developer,
+# changes on every run, records local paths and command history.
+.claude-flow/
+.swarm/
+.claude/proven-config.json
+.claude/.proven-config-version
+*.db-wal
+*.db-shm
+
+# Next.js writes this on every dev run and build.
+next-env.d.ts

@@ -1,21 +1,27 @@
 import 'dart:async';
 
 import 'package:design_tokens/design_tokens.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show LiquidGlassWidgets;
 
-import 'package:tastylife_push/tastylife_push.dart' show CrashReporter;
+import 'package:tastylife_push/tastylife_push.dart' show CrashReporter, FirebasePushProvider;
 
 import 'api/app_config.dart';
 import 'api/app_version.dart';
+import 'features/calls/customer_calls.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
 import 'services/crash_reporting.dart';
+import 'services/live_order_card.dart';
 import 'services/live_order_notification.dart';
+import 'services/order_deep_link.dart';
 import 'services/order_link.dart';
+import 'services/order_widget.dart';
 import 'services/store_link.dart';
 import 'l10n/tr.dart';
+import 'state/favourites_store.dart';
 import 'state/app_state.dart';
 import 'state/basket_store.dart';
 import 'state/cart_controller.dart';
@@ -32,6 +38,8 @@ import 'screens/customer/splash_screen_1.dart';
 /// actually placed.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The installed version, before anything reports or shows it (QA TL-026).
+  await AppVersion.load();
   // Crashes to Sentry, only when the build has --dart-define=SENTRY_DSN
   // (audits CA-41, RM-46).
   CrashReporter.install(
@@ -54,8 +62,26 @@ void main() async {
   await AppState.instance.restoreLanguage();
   // The basket survives Android closing the app (audit CA-20).
   await BasketStore().attach(CartController.instance);
+  // A guest's favourites survive a restart too (TL-048).
+  await GuestFavouritesStore().attach(CartController.instance, isGuest: () => !AppState.instance.isAuthenticated);
   // Lock-screen live order card. Tapping it (or its "Track order" action)
   // opens the tracker. Permission is requested later, at order placement.
+  // Kept in step with the real order by the tracking screen and live
+  // updates (CA-10), and removed when it ends.
+  LiveOrderCard.useSurface(LiveOrderNotification.instance);
+  // The same order on the iPhone's lock screen and Dynamic Island (Live
+  // Activity), and in the home screen widgets on both systems.
+  LiveOrderCard.useMirrors([
+    if (CustomerServices.instance.liveActivity != null) CustomerServices.instance.liveActivity!,
+    OrderWidgetMirror(),
+  ]);
+  // A closed Android app still updates the card from the order push.
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    // Calls first (an incoming call screen), then the order card.
+    FirebasePushProvider.onBackgroundMessage(customerBackgroundMessageWithCalls);
+  }
+  // Taps on the Live Activity and the widgets open the order.
+  OrderDeepLinks().attach(WidgetsBinding.instance);
   await LiveOrderNotification.instance.init(
     onTap: (payload) {
       if (payload != LiveOrderNotification.trackPayload) return;
@@ -64,6 +90,8 @@ void main() async {
     },
   );
   _listenForPush();
+  // In-app calls with the driver (docs/ops/in-app-calls.md).
+  CustomerCalls.start();
   // wrap() installs accessibility bridging (Reduce Motion / Transparency) and
   // global glass theming around the whole app.
   runApp(LiquidGlassWidgets.wrap(child: const CustomerApp()));
@@ -182,6 +210,11 @@ class _CustomerAppState extends State<CustomerApp> {
         locale: AppLocale.locale,
         supportedLocales: AppLocale.supported,
         localizationsDelegates: AppLocale.delegates,
+        // Links from the order card and widgets arrive as routes; they are
+        // handled by OrderDeepLinks, so the app always starts at Home.
+        initialRoute: '/',
+        // The call screen over every page, when a call is on.
+        builder: (context, child) => CustomerCallOverlay(child: child ?? const SizedBox.shrink()),
         home: const CustomerBootstrap(),
       ),
     );

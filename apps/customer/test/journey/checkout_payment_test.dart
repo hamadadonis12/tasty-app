@@ -353,6 +353,79 @@ void main() {
       expect(payment.awaiting, isFalse);
     });
 
+    // Customer app audit P0 item 5: a countdown, and always a way out.
+    test('with no answer from the phone the wait ends, and Check again waits for the same payment', () async {
+      final placed = await placeWithMpesa();
+      final payment = OrderPayment(
+        session: session,
+        order: placed.order,
+        methodLabel: 'M-Pesa',
+        pollInterval: Duration.zero,
+        approvalWait: const Duration(milliseconds: 40),
+      );
+      backend.nextPaymentOutcome = 'pending';
+
+      expect(await payment.pay('0890001234'), isFalse);
+
+      expect(payment.isPaying, isFalse, reason: 'the buttons come back');
+      expect(payment.timedOut, isTrue);
+      expect(payment.secondsLeft, isNull);
+      expect(payment.failure!.message, contains('No approval from your phone yet'));
+      expect(payment.awaiting, isTrue);
+
+      backend.nextPaymentOutcome = 'succeeded';
+      expect(await payment.pay('0890001234'), isTrue);
+      // The same payment, not a second charge.
+      expect(backend.payments, hasLength(1));
+      payment.dispose();
+      placed.dispose();
+    });
+
+    test('the countdown shows while waiting, and the customer can stop and cancel', () async {
+      final placed = await placeWithMpesa();
+      final payment = OrderPayment(
+        session: session,
+        order: placed.order,
+        methodLabel: 'M-Pesa',
+        pollInterval: const Duration(milliseconds: 5),
+        approvalWait: const Duration(minutes: 2),
+      );
+      backend.nextPaymentOutcome = 'pending';
+
+      final paying = payment.pay('0890001234');
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      expect(payment.isPaying, isTrue);
+      expect(payment.secondsLeft, inInclusiveRange(118, 120));
+
+      // Cancel works while waiting: the wait stops first.
+      expect(await payment.cancel(), isTrue);
+      expect(await paying, isFalse);
+      expect(payment.cancelled, isTrue);
+      expect(backend.calls, contains('cancelOrder'));
+      payment.dispose();
+      placed.dispose();
+    });
+
+    test('paying another way cancels the unpaid order and brings the basket back', () async {
+      final placed = await placeWithMpesa();
+      expect(CartController.instance.items, isEmpty);
+
+      expect(await placed.cancel(), isTrue);
+      checkout.reopenAfterCancel();
+
+      expect(CartController.instance.items, isNotEmpty);
+      expect(checkout.order, isNull);
+      expect(checkout.needsPayment, isFalse);
+
+      // Cash this time.
+      checkout.selectPaymentMethod('cash');
+      await checkout.prepare();
+      expect(await checkout.place(), isTrue);
+      expect(checkout.needsPayment, isFalse);
+      placed.dispose();
+    });
+
     test('a cash order needs no payment', () async {
       await checkout.loadPaymentOptions();
       await checkout.prepare();

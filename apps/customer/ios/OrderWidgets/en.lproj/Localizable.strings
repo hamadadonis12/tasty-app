@@ -1,0 +1,7 @@
+/* The widget's own words when the app has not sent its own yet (the app
+   sends them in its language), and the widget gallery's description. */
+"Follow your order from the home screen." = "Follow your order from the home screen.";
+"Your order" = "Your order";
+"Arriving around" = "Arriving around";
+"No active order" = "No active order";
+"Order" = "Order";

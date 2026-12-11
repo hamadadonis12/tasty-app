@@ -120,6 +120,20 @@ abstract class DriverRepository {
     String? photoName,
   });
 
+  /// The driver terms in force and whether this driver accepted them
+  /// (tracker G-121). Null inside the result when none are published.
+  Future<Result<DriverAgreement?>> agreement();
+
+  /// Accept the version that was shown.
+  Future<Result<void>> acceptAgreement(String version);
+
+  /// Where earnings are paid, masked, and any change waiting (G-121).
+  Future<Result<PayoutAccountSummary>> payoutAccount();
+
+  /// A new payout account: checked by TastyLife, used 24 hours later at the
+  /// earliest. The idempotency key stops a retried tap sending it twice.
+  Future<Result<PayoutAccountSummary>> submitPayoutAccount(PayoutAccountInput input, {required String idempotencyKey});
+
   Future<Result<EarningsSummary>> earnings({String period = 'today'});
 
   /// One page of past deliveries, newest first; [historyPageSize] a page.
@@ -131,4 +145,8 @@ abstract class DriverRepository {
 
   /// The durable event feed. See RealtimeSynchroniser for how it is used.
   Future<Result<RealtimeBatch>> events({required int since});
+
+  /// The API's signature for joining a live-update channel (G-20): the
+  /// "auth" string the live-update server asks for.
+  Future<Result<String>> authoriseLiveChannel({required String socketId, required String channel});
 }

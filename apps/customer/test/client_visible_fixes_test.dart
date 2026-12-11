@@ -1,6 +1,7 @@
 import 'package:customer/domain/models/checkout_models.dart';
 import 'package:customer/domain/models/order_models.dart';
 import 'package:customer/features/checkout/checkout_controller.dart';
+import 'package:customer/features/support/support_screens.dart';
 import 'package:customer/features/tracking/live_tracking_screen.dart';
 import 'package:customer/features/session/customer_services.dart';
 import 'package:customer/screens/customer/account_profile_screen.dart';
@@ -82,13 +83,14 @@ void main() {
 
       // The fake prices one burger at 850 000 centimes plus a 150 000 fee.
       expect(find.text('8 500 FC'), findsWidgets);
-      expect(find.text('1 500 FC'), findsOneWidget);
+      // The fee in the order summary and in the lines above Confirm.
+      expect(find.text('1 500 FC'), findsNWidgets(2));
       expect(
         tester.widget<Text>(find.byKey(const Key('checkout-total'))).data,
         '10 000 FC',
       );
-      expect(find.textContaining('10 000 FC'), findsNWidgets(2),
-          reason: 'the total and the Confirm button');
+      expect(find.textContaining('10 000 FC'), findsNWidgets(3),
+          reason: 'the total, the lines above Confirm and the Confirm button');
 
       // No dollars anywhere, and no tip the server would never charge.
       for (final s in visibleText(tester)) {
@@ -122,20 +124,58 @@ void main() {
       addBurger();
       backend.cartAnswer = (_) => _refused;
 
+      // Shown as soon as checkout has asked the price, before any tap
+      // (customer app audit P0 item 4), each with its fix.
       await pump(tester, const CheckoutPaymentScreen());
-      await tester.tap(find.textContaining('Confirm Order'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
 
+      expect(find.byKey(const Key('checkout-issues')), findsOneWidget);
+      expect(find.text('Fix these 2 things before you pay'), findsOneWidget);
       expect(find.textContaining('This branch is closed right now.'),
           findsOneWidget);
       expect(
         find.textContaining('Choose an option from How would you like it cooked?.'),
         findsOneWidget,
       );
+      expect(find.byKey(const Key('checkout-fix-0-browseOthers')), findsOneWidget);
+      expect(find.byKey(const Key('checkout-fix-1-remove')), findsOneWidget);
       expect(find.textContaining('Something in your order changed'),
           findsNothing);
+
+      // Confirm waits until they are fixed.
+      final confirm = tester.widget<FilledButton>(find.byKey(const Key('checkout-confirm')));
+      expect(confirm.onPressed, isNull);
+      expect(find.text('Fix the problems above to order'), findsOneWidget);
       expect(backend.orders, isEmpty);
+    });
+
+    testWidgets('a guest sees the problems before being asked to sign in',
+        (tester) async {
+      await guestBrowsingSession(backend);
+      addBurger();
+      backend.cartAnswer = (_) => _refused;
+
+      await pump(tester, const CheckoutPaymentScreen());
+
+      expect(find.textContaining('This branch is closed right now.'), findsOneWidget);
+      expect(find.text('Fix the problems above to order'), findsOneWidget);
+      // Nothing to tap that would open the sign-in sheet first.
+      expect(tester.widget<FilledButton>(find.byKey(const Key('checkout-confirm'))).onPressed, isNull);
+    });
+
+    testWidgets('removing a dish the restaurant cannot make prices the basket again',
+        (tester) async {
+      await signedInSession(backend);
+      addBurger();
+      backend.cartAnswer = (_) => _refused;
+
+      await pump(tester, const CheckoutPaymentScreen());
+      await tester.tap(find.byKey(const Key('checkout-fix-1-remove')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      // The burger was the only line: the basket is empty and checkout
+      // closes rather than pricing nothing.
+      expect(CartController.instance.items, isEmpty);
     });
 
     testWidgets('falls back to the generic sentence when no reason is given',
@@ -154,12 +194,10 @@ void main() {
           );
 
       await pump(tester, const CheckoutPaymentScreen());
-      await tester.tap(find.textContaining('Confirm Order'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
 
       expect(find.textContaining('Something in your order changed'),
           findsOneWidget);
+      expect(find.byKey(const Key('checkout-fix-0-acceptPrices')), findsOneWidget);
     });
   });
 
@@ -300,6 +338,16 @@ void main() {
       expect(find.text('My favorites'), findsNothing);
       expect(find.text('Promotions'), findsNothing);
       expect(find.text('Gold'), findsNothing);
+
+      // Nothing that only an account can do (TL-032), and no tier (TL-039).
+      expect(find.byKey(const Key('account-log-out')), findsNothing);
+      expect(find.byKey(const Key('account-download-data')), findsNothing);
+      expect(find.byKey(const Key('account-personal-information')), findsNothing);
+      expect(find.byKey(const Key('delete-account')), findsNothing);
+      expect(find.byKey(const Key('account-tier')), findsNothing);
+      expect(find.text('No account yet'), findsNothing);
+      // Favourites are real now, and kept for a guest too (TL-048).
+      expect(find.byKey(const Key('account-favourites')), findsOneWidget);
     });
 
     testWidgets('a customer sees their real points and order count',
@@ -312,6 +360,8 @@ void main() {
 
       expect(find.byKey(const Key('account-stats')), findsOneWidget);
       expect(find.text('320'), findsOneWidget);
+      // The loyalty API's tier, as Rewards names it (TL-039).
+      expect(find.text('Bronze member'), findsOneWidget);
       expect(find.textContaining('12 450'), findsNothing);
       // One saved address in the fake, not a fixed "3".
       expect(find.text('3'), findsNothing);
@@ -492,21 +542,23 @@ void main() {
       await pump(tester, const HelpSupportScreen());
 
       expect(find.text('Live chat'), findsNothing);
-      expect(find.textContaining('90'), findsNothing);
       expect(find.textContaining('wallet'), findsNothing);
       expect(find.textContaining('credit you'), findsNothing);
-      expect(find.textContaining('7 days'), findsNothing);
+      // The whole number and address, not "+243 …" (TL-012).
+      expect(find.text('+243 89 700 5500'), findsOneWidget);
+      expect(find.text('support@tastylife.cd'), findsOneWidget);
+      expect(find.text('+243 …'), findsNothing);
 
       await tester.ensureVisible(find.text('Get help'));
       await tester.tap(find.text('Get help'));
       await tester.pumpAndSettle();
 
-      // The real support line, with the order's reference to quote - not a
-      // "reported" message for a report that went nowhere.
-      expect(find.text('+243 89 700 5500'), findsOneWidget);
+      // A form to say what is wrong, about that order (TL-011) - not a
+      // reference in a toast that disappears.
+      expect(find.byType(ContactSupportScreen), findsOneWidget);
       final reference = CustomerServices.instance.orders.orders.first.reference;
       expect(find.textContaining(reference), findsOneWidget);
-      expect(find.textContaining('Reported'), findsNothing);
+      expect(find.byKey(const Key('support-message')), findsOneWidget);
     });
 
     testWidgets('notifications: an honest empty state, nothing seeded',

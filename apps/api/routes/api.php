@@ -8,8 +8,10 @@ use App\Http\Api\V1\Admin\DashboardController as AdminDashboardController;
 use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
 use App\Http\Api\V1\Admin\DeliveryFailureController as AdminDeliveryFailureController;
 use App\Http\Api\V1\Admin\DemoController as AdminDemoController;
+use App\Http\Api\V1\Admin\DriverAgreementController as AdminDriverAgreementController;
 use App\Http\Api\V1\Admin\DriverController as AdminDriverController;
 use App\Http\Api\V1\Admin\DriverLocationController as AdminDriverLocationController;
+use App\Http\Api\V1\Admin\DriverPayoutController as AdminDriverPayoutController;
 use App\Http\Api\V1\Admin\FeatureController as AdminFeatureController;
 use App\Http\Api\V1\Admin\OrderController as AdminOrderController;
 use App\Http\Api\V1\Admin\PartnerController as AdminPartnerController;
@@ -26,16 +28,19 @@ use App\Http\Api\V1\Customer\AuthController as CustomerAuthController;
 use App\Http\Api\V1\Customer\DiscoveryController as CustomerDiscoveryController;
 use App\Http\Api\V1\Customer\FavouriteController as CustomerFavouriteController;
 use App\Http\Api\V1\Customer\HandoverCodeController as CustomerHandoverCodeController;
+use App\Http\Api\V1\Customer\LiveActivityController as CustomerLiveActivityController;
 use App\Http\Api\V1\Customer\LoyaltyController as CustomerLoyaltyController;
 use App\Http\Api\V1\Customer\NotificationController as CustomerNotificationController;
 use App\Http\Api\V1\Customer\OrderController as CustomerOrderController;
 use App\Http\Api\V1\Customer\PaymentController as CustomerPaymentController;
 use App\Http\Api\V1\Devices\DeviceController;
+use App\Http\Api\V1\Driver\DriverAgreementController;
 use App\Http\Api\V1\Driver\DriverDeliveryController;
 use App\Http\Api\V1\Driver\DriverDocumentController;
 use App\Http\Api\V1\Driver\DriverEarningsController;
 use App\Http\Api\V1\Driver\DriverOfferController;
 use App\Http\Api\V1\Driver\DriverPasswordController;
+use App\Http\Api\V1\Driver\DriverPayoutController;
 use App\Http\Api\V1\Driver\DriverProfileController;
 use App\Http\Api\V1\Driver\DriverSignupController;
 use App\Http\Api\V1\Owner\BranchController as OwnerBranchController;
@@ -320,6 +325,14 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('documents', [DriverDocumentController::class, 'store'])
             ->middleware('throttle:account-actions')->name('documents.store');
 
+        // The driver agreement and where the driver is paid (tracker G-121).
+        Route::get('agreement', [DriverAgreementController::class, 'show'])->name('agreement.show');
+        Route::post('agreement/accept', [DriverAgreementController::class, 'accept'])
+            ->middleware('throttle:account-actions')->name('agreement.accept');
+        Route::get('payout-account', [DriverPayoutController::class, 'show'])->name('payout-account.show');
+        Route::post('payout-account', [DriverPayoutController::class, 'store'])
+            ->middleware(['throttle:account-actions', 'idempotency'])->name('payout-account.store');
+
         Route::get('earnings', [DriverEarningsController::class, 'index'])->name('earnings');
         Route::get('deliveries', [DriverEarningsController::class, 'history'])->name('deliveries');
     });
@@ -391,6 +404,13 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('order')->name('orders.tracking');
         Route::post('orders/{order}/cancel', [CustomerOrderController::class, 'cancel'])
             ->whereUuid('order')->middleware('idempotency')->name('orders.cancel');
+
+        // The order card on an iPhone's lock screen: its push token, so it
+        // stays up to date while the app is closed.
+        Route::put('orders/{order}/live-activity', [CustomerLiveActivityController::class, 'store'])
+            ->whereUuid('order')->middleware('throttle:cart')->name('orders.live-activity.store');
+        Route::delete('orders/{order}/live-activity', [CustomerLiveActivityController::class, 'destroy'])
+            ->whereUuid('order')->name('orders.live-activity.destroy');
 
         /*
          * The handover code, for the customer's own live delivery.
@@ -532,8 +552,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
      * controller checks the specific permission it needs, so such an account
      * is simply one holding a narrower set; anyone holding none of them is
      * refused by the first check they reach.
+     *
+     * 'admin-network': only from an address allowed into the admin console,
+     * checked again behind Caddy (docs/ops/admin-vpn.md).
      */
-    Route::prefix('admin')->name('admin.')->middleware('admin-two-factor')->group(function (): void {
+    Route::prefix('admin')->name('admin.')->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
         Route::get('dashboard', AdminDashboardController::class)->middleware('read-replica')->name('dashboard');
 
         Route::get('restaurants', [AdminRestaurantController::class, 'index'])->middleware('read-replica')->name('restaurants.index');
@@ -585,6 +608,21 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         });
 
         Route::get('drivers', [AdminDriverController::class, 'index'])->middleware('read-replica')->name('drivers.index');
+        // The driver agreement and payout accounts (tracker G-121). Before
+        // drivers/{driver}.
+        Route::get('drivers/agreements', [AdminDriverAgreementController::class, 'index'])->name('drivers.agreements.index');
+        Route::post('drivers/agreements', [AdminDriverAgreementController::class, 'store'])->middleware('idempotency')->name('drivers.agreements.store');
+        Route::post('drivers/agreements/{agreement}/publish', [AdminDriverAgreementController::class, 'publish'])
+            ->whereUuid('agreement')->middleware('idempotency')->name('drivers.agreements.publish');
+        Route::get('drivers/payout-accounts', [AdminDriverPayoutController::class, 'index'])->name('drivers.payout-accounts.index');
+        Route::get('drivers/payout-accounts/{account}', [AdminDriverPayoutController::class, 'reveal'])
+            ->whereUuid('account')->name('drivers.payout-accounts.show');
+        Route::post('drivers/payout-accounts/{account}/verify', [AdminDriverPayoutController::class, 'verify'])
+            ->whereUuid('account')->middleware('idempotency')->name('drivers.payout-accounts.verify');
+        Route::post('drivers/payout-accounts/{account}/reject', [AdminDriverPayoutController::class, 'reject'])
+            ->whereUuid('account')->middleware('idempotency')->name('drivers.payout-accounts.reject');
+        Route::get('drivers/{driver}/payout-accounts', [AdminDriverPayoutController::class, 'forDriver'])
+            ->whereUuid('driver')->name('drivers.payout-accounts.for-driver');
         // Documents expiring soon or expired (audit G-121). Before drivers/{driver}.
         Route::get('drivers/documents/expiring', [AdminDriverController::class, 'expiringDocuments'])->name('drivers.documents.expiring');
         Route::get('drivers/{driver}', [AdminDriverController::class, 'show'])
@@ -628,6 +666,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
 
         // Failed deliveries (audit G-131).
         Route::get('delivery-failures', [AdminDeliveryFailureController::class, 'index'])->name('delivery-failures.index');
+        Route::get('delivery-failures/{failure}', [AdminDeliveryFailureController::class, 'show'])
+            ->whereUuid('failure')->name('delivery-failures.show');
         Route::post('delivery-failures/{failure}/resolve', [AdminDeliveryFailureController::class, 'resolve'])
             ->whereUuid('failure')->middleware('idempotency')->name('delivery-failures.resolve');
         Route::get('delivery-failures/{failure}/evidence', [AdminDeliveryFailureController::class, 'evidence'])
@@ -720,3 +760,12 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
 
 // Catalogue, growth, money and support (audit G-111, G-117, G-110, G-123, G-127, G-129).
 require __DIR__.'/api_catalogue_growth.php';
+
+// Who may use the admin console, by network address (docs/ops/admin-vpn.md).
+require __DIR__.'/api_admin_network.php';
+
+// "Show number": customers' and drivers' full phone numbers, audited.
+require __DIR__.'/api_admin_contacts.php';
+
+// In-app calls between customer and driver (docs/ops/in-app-calls.md).
+require __DIR__.'/api_calls.php';

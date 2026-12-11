@@ -84,7 +84,7 @@ final class CancelGuardOnLockedRowTest extends TestCase
     public function review_f3_a_restaurant_cannot_cancel_an_order_the_driver_picked_up_after_the_read(): void
     {
         $owner = User::factory()->owner()->create();
-        RestaurantUser::create(['restaurant_id' => $this->branch->restaurant_id, 'user_id' => $owner->id, 'role' => 'owner']);
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $this->branch->restaurant_id, 'user_id' => $owner->id]);
         $order = Order::factory()->create(['branch_id' => $this->branch->id, 'status' => OrderStatus::Dispatched]);
 
         $this->changeAfterFirstRead($order, fn () => DB::table('orders')->where('id', $order->id)->update(['status' => 'picked_up']));

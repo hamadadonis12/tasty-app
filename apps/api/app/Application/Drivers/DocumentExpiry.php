@@ -6,7 +6,7 @@ namespace App\Application\Drivers;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Realtime\EventBus;
-use App\Models\DispatchOffer;
+use App\Events\DriverRemovedFromDispatch;
 use App\Models\Driver;
 use App\Models\DriverDocument;
 use Carbon\CarbonImmutable;
@@ -195,12 +195,11 @@ final class DocumentExpiry
     public function takeOutOfDispatch(Driver $driver): void
     {
         DB::transaction(function () use ($driver): void {
-            $driver->forceFill(['availability' => 'offline', 'idle_since' => null])->save();
+            app(DriverAvailability::class)->takeOffline($driver);
 
-            DispatchOffer::query()
-                ->where('driver_id', $driver->id)
-                ->where('status', 'offered')
-                ->update(['status' => 'expired', 'responded_at' => now(), 'updated_at' => now()]);
+            // Fulfilment closes the offers they were still being asked
+            // about (G-181).
+            event(new DriverRemovedFromDispatch((int) $driver->id));
 
             $this->audit->record('driver.dispatch_paused_documents_expired', $driver, after: [
                 'expired' => $this->expiredRequired($driver),

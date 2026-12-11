@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Casts\EncryptedText;
 use App\Domain\Customers\OtpPurpose;
+use App\Models\Concerns\HasEncryptedPhone;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -18,16 +21,19 @@ use Illuminate\Database\Eloquent\Model;
  */
 class OtpCode extends Model
 {
+    use HasEncryptedPhone;
+    use HasFactory;
     use MassPrunable;
 
     protected $guarded = [];
 
-    protected $hidden = ['code_hash'];
+    protected $hidden = ['code_hash', 'phone_hash'];
 
     protected function casts(): array
     {
         return [
             'purpose' => OtpPurpose::class,
+            'phone' => EncryptedText::class,
             'expires_at' => 'datetime',
             'consumed_at' => 'datetime',
             'locked_at' => 'datetime',

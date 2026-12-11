@@ -111,7 +111,15 @@ final class FcmPushSender implements PushSender
         // FCM data values must be strings.
         $data = array_map('strval', $data);
 
-        if (($data['type'] ?? null) !== 'offer.created') {
+        $type = $data['type'] ?? null;
+
+        // An in-app call (docs/ops/in-app-calls.md), as the push service
+        // sends it: see apps/push-notifications/src/senders/fcm.ts.
+        if ($type === 'call.incoming' || $type === 'call.ended') {
+            return self::callMessage($token, $title, $body, $data);
+        }
+
+        if ($type !== 'offer.created') {
             return [
                 'token' => $token,
                 'notification' => ['title' => $title, 'body' => $body],
@@ -123,6 +131,50 @@ final class FcmPushSender implements PushSender
 
         // Sent the moment the offer is made, so the offer's whole lifetime.
         $ttl = max(1, (int) config('dispatch.offer_ttl_seconds'));
+
+        return [
+            'token' => $token,
+            'data' => $data + ['title' => $title, 'body' => $body, 'ttl_seconds' => (string) $ttl],
+            'android' => ['priority' => 'high', 'ttl' => "{$ttl}s"],
+            'apns' => [
+                'headers' => [
+                    'apns-priority' => '10',
+                    'apns-push-type' => 'alert',
+                    'apns-expiration' => (string) (time() + $ttl),
+                ],
+                'payload' => ['aps' => [
+                    'alert' => ['title' => $title, 'body' => $body],
+                    'sound' => 'default',
+                    'interruption-level' => 'time-sensitive',
+                ]],
+            ],
+        ];
+    }
+
+    /**
+     * A call ringing: data only at high priority on Android, so the app shows
+     * its full-screen incoming call; an alert on an iPhone without a call
+     * push token. A call that stopped ringing: silent, to take that screen
+     * down.
+     *
+     * @param  array<string, string>  $data
+     * @return array<string, mixed>
+     */
+    private static function callMessage(string $token, string $title, string $body, array $data): array
+    {
+        $ttl = max(1, (int) config('calls.ring_seconds', 45));
+
+        if ($data['type'] === 'call.ended') {
+            return [
+                'token' => $token,
+                'data' => $data,
+                'android' => ['priority' => 'high', 'ttl' => "{$ttl}s"],
+                'apns' => [
+                    'headers' => ['apns-priority' => '5', 'apns-push-type' => 'background'],
+                    'payload' => ['aps' => ['content-available' => 1]],
+                ],
+            ];
+        }
 
         return [
             'token' => $token,

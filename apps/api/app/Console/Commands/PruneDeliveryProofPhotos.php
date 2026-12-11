@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Application\Deliveries\DeliveryProofs;
+use App\Application\Deliveries\FailedDeliveries;
 use App\Models\Dispute;
 use Illuminate\Console\Command;
 
 /**
- * Proof-of-delivery photos are deleted after the retention period
+ * Proof-of-delivery photos, and photos of failed deliveries (G-45), are
+ * deleted after the retention period
  * (feature #41, config/retention.php, docs/ops/data-retention.md).
  *
  * A photo of somebody's front door is personal data: kept while a question
@@ -24,7 +26,7 @@ final class PruneDeliveryProofPhotos extends Command
 
     protected $description = 'Delete proof-of-delivery photos past their retention period';
 
-    public function handle(DeliveryProofs $proofs): int
+    public function handle(DeliveryProofs $proofs, FailedDeliveries $failures): int
     {
         $keep = Dispute::query()
             ->whereIn('status', ['open', 'investigating'])
@@ -38,6 +40,12 @@ final class PruneDeliveryProofPhotos extends Command
 
         if ($removed > 0) {
             $this->info("{$removed} proof-of-delivery photo(s) deleted.");
+        }
+
+        // Photos of failed deliveries, after the same period (G-45).
+        $evidence = $failures->pruneEvidence($keep);
+        if ($evidence > 0) {
+            $this->info("{$evidence} failed-delivery photo(s) deleted.");
         }
 
         return self::SUCCESS;

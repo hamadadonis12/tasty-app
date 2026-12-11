@@ -277,6 +277,7 @@ void main() {
     expect(find.byKey(const Key('delivery-advance')), findsNothing);
 
     repository.advanceResult = Success(deliveryFixture(stage: 'arrived'));
+    await tester.ensureVisible(find.byKey(const Key('delivery-pending-retry')));
     await tester.tap(find.byKey(const Key('delivery-pending-retry')));
     await tester.pumpAndSettle();
 

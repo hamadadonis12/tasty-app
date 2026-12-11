@@ -2,10 +2,12 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../features/calls/driver_calls.dart';
 import '../features/earnings/earnings_screen.dart';
 import '../features/session/driver_session.dart';
 import '../features/shell/driver_shell.dart';
 import '../l10n/app_localizations.dart';
+import '../ui/driver_map.dart';
 import 'app_config.dart';
 import 'locale_controller.dart';
 
@@ -72,7 +74,11 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
+    // A Google street map only when this build has a Maps key; the drawn map
+    // otherwise (map-first layout, lib/ui/driver_map.dart).
+    return StreetMapAvailability(
+      enabled: widget.config.googleMapsConfigured,
+      child: MultiProvider(
       providers: [
         ChangeNotifierProvider<DriverSession>.value(value: widget.session),
         ChangeNotifierProvider<LocaleController>.value(value: widget.locale),
@@ -86,9 +92,12 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
           locale: widget.locale.locale,
           supportedLocales: LocaleController.supported,
           localizationsDelegates: LocaleController.delegates,
+          // The call screen over every page, when a call is on.
+          builder: (context, child) => DriverCallOverlay(child: child ?? const SizedBox.shrink()),
           home: const DriverShell(),
           routes: {'/earnings': (_) => const EarningsScreen()},
         ),
+      ),
       ),
     );
   }

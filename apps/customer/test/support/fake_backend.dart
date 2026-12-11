@@ -47,6 +47,26 @@ class FakeBackend {
   final Map<String, CustomerOrder> ordersByKey = {};
   final List<CustomerOrder> orders = [];
 
+  /// Set to make the active-order list fail (the network, say).
+  ApiFailure? activeOrdersFailure;
+
+  /// The branch's details on its menu (TL-029); none unless a test sets them.
+  String? branchAddress;
+  String? branchPhone;
+  final List<OpeningHours> openingHours = [];
+  int? minimumOrderCentimes;
+  int? deliveryFeeFromCentimes;
+
+  /// As the API's orders.max_active_per_customer: how many orders may be on
+  /// their way at once (HungerStation pass).
+  int maxActiveOrders = 3;
+
+  int get activeOrderCount => orders.where((o) => o.isActive).length;
+
+  /// The API's sentence for the limit.
+  String get activeLimitMessage =>
+      'You already have $maxActiveOrders orders on the way. You can order again once one of them has arrived.';
+
   /// Flipped by a test to make the next call fail in a specific way.
   ApiFailure? nextFailure;
 
@@ -782,6 +802,11 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
           MenuCategoryDto(id: 'cat-1', name: 'Burgers', items: List.of(backend.menuItems)),
         ],
         combos: List.of(backend.combos),
+        address: backend.branchAddress,
+        phone: backend.branchPhone,
+        openingHours: List.of(backend.openingHours),
+        minimumOrderCentimes: backend.minimumOrderCentimes,
+        deliveryFeeFromCentimes: backend.deliveryFeeFromCentimes,
       ),
     );
   }
@@ -827,6 +852,10 @@ class FakeOrderingRepository implements OrderingRepository {
       (sum, line) => sum + backend.priceOfLine(line) * line.quantity,
     );
     final total = subtotal + (fulfilment == 'pickup' ? 0 : 150000);
+
+    // As many orders on the way as allowed: said by the price check, before
+    // Confirm (HungerStation pass). An order for later does not count.
+    final atLimit = scheduledFor == null && backend.activeOrderCount >= backend.maxActiveOrders;
 
     // The API's rules, small: a code takes a fixed amount off the food, and
     // points (100 centimes each) take off what food is left.
@@ -885,9 +914,12 @@ class FakeOrderingRepository implements OrderingRepository {
         deliveryFeeCentimes: fulfilment == 'pickup' ? 0 : 150000,
         totalCentimes: total,
         deliveryFeeBasis: 'h3_grid_rings_demo_placeholder',
-        changes: const [],
-        orderable: true,
-        quoteId: 'quote-${backend.calls.length}',
+        changes: [
+          if (atLimit)
+            CartChange(type: 'active_order_limit', item: '', detail: backend.activeLimitMessage),
+        ],
+        orderable: !atLimit,
+        quoteId: atLimit ? null : 'quote-${backend.calls.length}',
         quoteExpiresAt: DateTime.now().add(const Duration(minutes: 10)),
         fulfilment: fulfilment,
       ),
@@ -1048,6 +1080,14 @@ class FakeOrderingRepository implements OrderingRepository {
       return Failure(failure);
     }
 
+    if (scheduledFor == null && backend.activeOrderCount >= backend.maxActiveOrders) {
+      return Failure(ApiFailure(
+        code: ApiErrorCode.orderAlreadyActive,
+        message: backend.activeLimitMessage,
+        details: {'order_id': backend.orders.lastWhere((o) => o.isActive).id, 'limit': backend.maxActiveOrders},
+      ));
+    }
+
     backend.lastOrderLines = List.of(lines);
     backend.lastIdempotencyKey = idempotencyKey;
     backend.lastDeliveryInstructions = deliveryInstructions;
@@ -1110,6 +1150,9 @@ class FakeOrderingRepository implements OrderingRepository {
       items: lines
           .map(
             (l) => OrderLine(
+              itemId: l.isCombo ? null : l.itemId,
+              comboId: l.comboId,
+              modifiers: [for (final id in l.modifierIds) PricedModifier(id: id, name: id, priceDeltaCentimes: 0)],
               name: backend.nameOfLine(l),
               quantity: l.quantity,
               unitPriceCentimes: backend.priceOfLine(l),
@@ -1198,6 +1241,19 @@ class FakeOrderingRepository implements OrderingRepository {
   }
 
   @override
+  Future<Result<List<CustomerOrder>>> activeOrders() async {
+    backend.calls.add('activeOrders');
+
+    final failure = backend.activeOrdersFailure;
+    if (failure != null) return Failure<List<CustomerOrder>>(failure);
+
+    return Success<List<CustomerOrder>>([
+      for (final order in backend.orders.reversed)
+        if (order.isActive) order,
+    ]);
+  }
+
+  @override
   Future<Result<CustomerOrder>> order(String orderId) async {
     for (final order in backend.orders) {
       if (order.id == orderId) return Success(order);
@@ -1275,6 +1331,7 @@ class FakeLoyaltyRepository implements LoyaltyRepository {
         points: backend.loyaltyPoints,
         valueCentimes: backend.loyaltyPoints * 100,
         centimesPerPoint: 100,
+        tierName: 'Bronze',
       ),
     );
   }

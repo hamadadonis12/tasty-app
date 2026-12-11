@@ -2,6 +2,7 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../domain/models/catalogue_models.dart';
+import '../features/catalogue/branch_state_label.dart';
 import '../l10n/tr.dart';
 import '../models/menu_item.dart';
 import '../models/restaurant.dart';
@@ -115,7 +116,9 @@ class CombosSection extends StatelessWidget {
   String? get _blockedReason {
     final r = restaurant;
     if (r == null || r.branchId == null) return tr('Not available to order');
-    if (!r.isOpen || !r.orderable) return tr('Closed now');
+    // The same words as the restaurant page (customer app audit P0 item 1);
+    // busy still takes orders.
+    if (!r.canOrder) return BranchStateText.short(r.status) ?? tr('Closed now');
     return null;
   }
 
@@ -140,7 +143,7 @@ class CombosSection extends StatelessWidget {
     );
 
     messenger?.showSnackBar(
-      SnackBar(content: Text(tr('{item} added to your basket', {'item': combo.name}))),
+      SnackBar(content: Text(tr('{item} added to your bag', {'item': combo.name}))),
     );
   }
 

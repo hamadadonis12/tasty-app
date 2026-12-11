@@ -281,10 +281,11 @@ class DeliverySlotDay {
 /// its preparation time and the travel time to the address.
 @immutable
 class DeliverySlots {
-  const DeliverySlots({required this.enabled, required this.days});
+  const DeliverySlots({required this.enabled, required this.days, this.timezone});
 
   factory DeliverySlots.fromJson(Map<String, dynamic> json) => DeliverySlots(
         enabled: json['enabled'] as bool? ?? false,
+        timezone: json['timezone'] as String?,
         days: ((json['days'] as List?) ?? const [])
             .whereType<Map>()
             .map((e) => DeliverySlotDay.fromJson(e.cast<String, dynamic>()))
@@ -296,6 +297,24 @@ class DeliverySlots {
 
   final bool enabled;
   final List<DeliverySlotDay> days;
+
+  /// The restaurant's clock, "Africa/Kinshasa" (QA TL-052).
+  final String? timezone;
+
+  /// "Kinshasa" when the phone keeps another clock than the restaurant, so
+  /// the picker can say whose time the slots are in; null when they agree.
+  String? get otherClockCity {
+    for (final day in days) {
+      for (final slot in day.slots) {
+        final at = DateTime.tryParse(slot.startsAt)?.toLocal();
+        if (at == null) continue;
+        final phone = '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+        if (phone == slot.localTime) return null;
+        return (timezone ?? '').split('/').last.replaceAll('_', ' ');
+      }
+    }
+    return null;
+  }
 
   /// Ordering for later is offered only when there is a time to choose.
   bool get offered => enabled && days.isNotEmpty;

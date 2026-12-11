@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Driver;
 
 use App\Application\Drivers\DocumentExpiry;
+use App\Application\Drivers\DriverAgreements;
 use App\Domain\Providers\H3Index;
 use App\Domain\Shared\ErrorCode;
 use App\Http\Api\V1\Resources\DriverResource;
@@ -55,6 +56,17 @@ final class DriverProfileController extends Controller
                 ErrorCode::Forbidden,
                 ['hint' => 'document_expired', 'expired' => $expired],
                 __('A required document has expired. Upload the renewed one; you can go online again once it is approved.'),
+            );
+        }
+
+        // The driver agreement in force must have been accepted (tracker
+        // G-121): a new version asks everyone again.
+        if ($validated['online'] && app(DriverAgreements::class)->mustAccept($driver)) {
+            return ApiResponse::error(
+                ErrorCode::Forbidden,
+                // A flag rather than a hint: the app shows the hint as text.
+                ['agreement_required' => true, 'version' => app(DriverAgreements::class)->inForce()?->version],
+                __('Read and accept the driver terms before going online.'),
             );
         }
 

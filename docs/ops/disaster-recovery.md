@@ -59,6 +59,96 @@ S3, Scaleway). Set it up so a stolen server key cannot delete history:
 Each backup run reports success or failure to Prometheus; the
 `OffsiteBackupMissing` alert fires after 26 hours without one.
 
+## Point-in-time recovery
+
+The nightly dump can lose up to a day of orders. Point-in-time recovery
+(tracker G-68) brings that down to about **5 minutes**: PostgreSQL hands
+every finished WAL file (the record of each change) to **WAL-G**, which
+encrypts it and puts it in the same bucket, in a folder of its own
+(`<BACKUP_S3_PREFIX>/wal`). With a full copy taken each night (a *base
+backup*) and every change since, the database can be rebuilt as it was at
+any moment of the last `PITR_KEEP_FULL` (14) days.
+
+| Part | Where |
+|---|---|
+| PostgreSQL with WAL-G (pinned version, checked download) and its certificate | `deploy/postgres.Dockerfile`, `deploy/postgres/` |
+| Archiving every change: `archive_mode=on`, `archive_command=tl-wal-archive %p`, `archive_timeout=300` | `deploy/compose.yml` (and staging) |
+| Base backup each night, one hour after the dump; older than the 14 newest deleted | `deploy/pitr.sh base-backup`, cron from Ansible |
+| "Is archiving keeping up?", hourly | `deploy/pitr.sh check`, cron |
+| Rebuild as it was at a time | `deploy/pitr.sh restore "<time>" [--dump] [--keep]` |
+| Restore drill, monthly (3rd, 04:40) | `deploy/pitr.sh drill`, cron |
+| Alerts | `PitrBaseBackupMissing` (26 h), `PitrArchiveFailing` (a failed upload, or nothing archived for 6 hours), `PitrDrillFailed` (failed, or no pass in 35 days) |
+| Tests | `deploy/tests/pitr-test.sh` (CI): the archive command, the bucket settings, the choice of base backup, the recovery settings; `compose-test.sh`: the database settings |
+
+**Off until the bucket exists**, like `deploy/offsite.sh`: until
+`PITR_ENABLED=true`, `BACKUP_S3_*` and `PITR_PGP_PUBLIC_KEY` are set, the
+archive command answers "archived" at once (PostgreSQL recycles the file as
+with archiving off), and every cron job says "off" and succeeds; no alert
+fires.
+
+### The key - OpenPGP, kept off the server
+
+WAL-G cannot use the age key of the nightly backups, so it encrypts to an
+**OpenPGP public key**. Same rule: the server can write, never read.
+
+```bash
+# on a trusted laptop
+gpg --quick-generate-key "TastyLife PITR" ed25519 sign never
+gpg --quick-add-key <fingerprint> cv25519 encr never
+gpg --export --armor <fingerprint> | base64 -w0     # -> PITR_PGP_PUBLIC_KEY
+gpg --export-secret-keys --armor <fingerprint> > tastylife-pitr.key
+# store tastylife-pitr.key (and its passphrase) in the password manager and
+# on paper with the age key, then delete the file
+```
+
+### Switching it on
+
+1. Create the key pair (above) and the bucket (as for the nightly backups;
+   the same access key needs write, list and read; WAL-G's own `delete
+   retain` keeps the 14 newest base backups, so either let that key delete
+   inside `<prefix>/wal`, or leave a 35-day lifecycle rule to do it).
+2. In `deploy/.env`: `PITR_ENABLED=true`, `PITR_PGP_PUBLIC_KEY=...`.
+3. `deploy/release.sh <name>`: the database restarts once (about ten
+   seconds) to take up the setting.
+4. `deploy/pitr.sh base-backup` by hand, the first time.
+5. Run the drill (below) and write the result in the table.
+
+### Restoring to a moment
+
+```bash
+# on the server, with the private key brought in for the occasion
+PITR_PGP_PRIVATE_KEY_FILE=/root/tastylife-pitr.key PITR_PGP_PASSPHRASE=... \
+  deploy/pitr.sh restore "2026-12-10 14:05:00+01" --dump
+shred -u /root/tastylife-pitr.key
+```
+
+It picks the newest base backup taken before that time, downloads and
+decrypts it into a **new** container and volume beside the live database,
+replays every change up to the time, opens it, prints the newest order it
+holds, and with `--dump` writes a backup set in `/var/backups/tastylife`
+(the rebuilt database, with today's stored files and settings) under a new
+stamp. Nothing live is touched. Put it live the usual careful way:
+`deploy/restore.sh <that stamp>` (restore beside, verify, then switch; see
+"Data damaged by a mistake" below). `--keep` leaves the rebuilt database
+running for a look first (remove the container and volume afterwards). The
+rebuilt database never archives into the bucket (`archive_mode=off`).
+
+### The drill
+
+Monthly, by cron: `deploy/pitr.sh drill` rebuilds the database as it was
+15 minutes ago and compares the number of orders placed up to then with the
+live database; they must be equal. It needs the private key, so choose one:
+
+- **By hand** (the private key never on the server): on the 3rd of each
+  month, bring the key in as above and run `deploy/pitr.sh drill`, then
+  delete the key. The cron job without a key fails and `PitrDrillFailed`
+  reminds you.
+- **Automatic**: keep the private key on the server, root-only
+  (`install -m 400 tastylife-pitr.key /root/`), and set
+  `PITR_PGP_PRIVATE_KEY_FILE=/root/tastylife-pitr.key` in `deploy/.env`.
+  Weaker: whoever takes the server can then also read the history of
+  changes in the bucket - not only the live database they already hold.
+
 ## Scenarios
 
 ### A bad release
@@ -69,14 +159,20 @@ See [deploys.md](deploys.md).
 
 ### Data damaged by a mistake (a wrong bulk update, a bad migration)
 
-Restore the newest good backup **beside** the live database, compare, then
-switch - `deploy/restore.sh` (see `deploy/README.md`, "Restore"). Orders
-placed after that backup are kept in `tastylife_before_<stamp>` for manual
-recovery.
+With point-in-time recovery on: rebuild the database as it was a minute
+before the mistake (`deploy/pitr.sh restore "<time>" --dump`, above), then
+put it live with `deploy/restore.sh <stamp>`. Without it: restore the newest
+good nightly backup **beside** the live database, compare, then switch -
+`deploy/restore.sh` (see `deploy/README.md`, "Restore"). Either way, orders
+placed after the restored moment are kept in `tastylife_before_<stamp>` for
+manual recovery.
 
 ### The server is lost (disk failure, provider outage, compromise)
 
-Target: back in 4 hours. Work through this list; tick each step in the
+Target: back in 4 hours. With point-in-time recovery on, step 8 can bring
+the database back to minutes before the loss instead of the last night: on
+the new server, `deploy/pitr.sh restore "<just before the loss>" --dump`,
+then `deploy/restore.sh` with the stamp it prints. Work through this list; tick each step in the
 incident channel as it is done.
 
 1. **Declare a SEV1** ([incident-response.md](incident-response.md)). Post a
@@ -154,11 +250,16 @@ Rollback drills (`deploy/rollback.sh`, back one release and forward again):
 |---|---|---|---|---|---|
 | 2026-12-05 | staging, `sha-6e7196219735` → `staging` → `sha-6e7196219735` | 164 s | 164 s | Passed: healthy throughout, `/health` showed each version | Claude, for the team |
 
+Point-in-time drills (`deploy/pitr.sh drill`):
+
+| Date | Target | Took | Result | By |
+|---|---|---|---|---|
+| | | | Not run yet: no bucket. The scripts are tested in CI (`deploy/tests/pitr-test.sh`) | |
+
 ## Next steps
 
-- **Point-in-time recovery**: continuous WAL archiving to the same bucket
-  (pgBackRest or WAL-G) brings the worst-case loss from a day of orders to
-  about 5 minutes. Needed before order volume makes a day's loss serious.
+- **Point-in-time recovery switched on**: built (above), off until the owner
+  creates the bucket and the OpenPGP key; then the first drill.
 - **A warm standby**: a second small VPS restored from the off-site backup
   every night by the drill script, ready to take the DNS.
 - **Managed PostgreSQL** (when moving to Kubernetes): the provider's

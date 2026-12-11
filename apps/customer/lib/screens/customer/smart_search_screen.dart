@@ -3,16 +3,21 @@ import 'dart:async';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart' show Geolocator;
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../domain/models/catalogue_models.dart';
+import '../../domain/models/engagement_models.dart';
+import '../../features/account/dietary_preferences_screen.dart';
 import '../../features/session/customer_services.dart';
 import '../../widgets/tasty_brand_logos.dart';
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
+import 'customize_order_screen.dart';
 import 'restaurant_detail_screen.dart';
+import '../../features/catalogue/search_text.dart';
 import '../../l10n/tr.dart';
 
 /// `smart_search_experience` — global search across dishes + restaurants.
@@ -35,6 +40,13 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
   bool _speechAvailable = false;
   bool _listening = false;
 
+  /// Asked once per screen: why the microphone is needed, before the phone's
+  /// own permission prompt (TL-056).
+  bool _explained = false;
+
+  /// Only the dishes that fit the customer's dietary preferences (TL-005).
+  bool _dietOnly = true;
+
   /// Dishes the server found in menus this phone never opened (audit CA-32).
   List<SearchDish> _serverDishes = const [];
   Timer? _searchDebounce;
@@ -43,6 +55,7 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
   @override
   void initState() {
     super.initState();
+    DietaryPreferencesStore.instance.load();
     _ctrl.addListener(() {
       final next = _ctrl.text.trim();
       if (next == _query) return;
@@ -78,15 +91,33 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
     });
   }
 
-  /// Start/stop voice dictation into the search field. Initializes the engine
-  /// (and requests mic permission) on first use, then streams recognized words
-  /// straight into the query so results update as you speak.
+  /// Start/stop voice dictation into the search field (TL-056).
+  ///
+  /// Says why the microphone is needed before the phone asks, shows that it
+  /// is listening, and after a refusal says how to turn it back on.
   Future<void> _toggleVoiceSearch() async {
     HapticFeedback.selectionClick();
     if (_listening) {
       await _speech.stop();
-      setState(() => _listening = false);
+      if (mounted) setState(() => _listening = false);
       return;
+    }
+
+    if (!_speechAvailable && !_explained) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: const Icon(Icons.mic_none),
+          title: Text(tr('Search by voice')),
+          content: Text(tr('Say a dish or a restaurant. TastyLife needs the microphone only while you search by voice; your phone turns what you say into text.')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Not now'))),
+            FilledButton(key: const Key('voice-continue'), onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Continue'))),
+          ],
+        ),
+      );
+      if (go != true || !mounted) return;
+      _explained = true;
     }
 
     if (!_speechAvailable) {
@@ -99,24 +130,29 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
         onError: (e) {
           if (!mounted) return;
           setState(() => _listening = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(tr('Voice search unavailable: {errorMsg}', {'errorMsg': e.errorMsg})),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          _say(e.errorMsg.contains('no_match') || e.errorMsg.contains('speech_timeout')
+              ? tr('We did not catch that. Tap the microphone and try again.')
+              : tr('Voice search stopped. Tap the microphone to try again.'));
         },
       );
     }
 
     if (!_speechAvailable) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('Microphone or speech recognition is not available')),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      final allowed = await _speech.hasPermission;
+      if (!mounted) return;
+      if (!allowed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            key: const Key('voice-permission-off'),
+            content: Text(tr('Microphone access is off for TastyLife. Turn it on in your phone\'s settings to search by voice.')),
+            behavior: SnackBarBehavior.floating,
+            action: SnackBarAction(label: tr('Settings'), onPressed: () => Geolocator.openAppSettings()),
+          ),
+        );
+      } else {
+        _say(tr('This phone has no speech recognition. Type your search instead.'));
+      }
       return;
     }
 
@@ -140,25 +176,46 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
     );
   }
 
+  void _say(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
+  }
+
   void _commitSearch(String q) {
     final trimmed = q.trim();
     if (trimmed.isEmpty) return;
     CartController.instance.pushRecentSearch(trimmed);
   }
 
+  /// The customer's dietary preferences, when they have saved some.
+  DietaryPreferences? get _diet {
+    final diet = DietaryPreferencesStore.instance.current;
+    return diet == null || diet.isEmpty ? null : diet;
+  }
+
+  /// What the search found, less the dishes that do not fit the customer's
+  /// diet while that switch is on (TL-005).
   List<_SearchHit> get _hits {
+    final all = _allHits;
+    final diet = _diet;
+    if (!_dietOnly || diet == null) return all;
+    return all.where((h) => h.dish == null || diet.fits(h.dish!.markCodes)).toList();
+  }
+
+  List<_SearchHit> get _allHits {
     if (_query.isEmpty) return const [];
-    final q = _query.toLowerCase();
+    final q = _query;
     final out = <_SearchHit>[];
     for (final r in CustomerServices.instance.catalogue.restaurants) {
-      final hay = '${r.name} ${r.cuisine} ${r.district} ${r.tags.join(' ')}'
-          .toLowerCase();
-      if (hay.contains(q)) {
+      // Accents, apostrophes, hyphens and plurals forgiven, as the server
+      // does (QA TL-045): "shawarma" finds Shawar'Mama, "crêpes" a crêpe.
+      final hay = '${r.name} ${r.cuisine} ${r.district} ${r.tags.join(' ')}';
+      if (SearchText.matches(hay, q)) {
         out.add(_SearchHit.restaurant(r));
       }
       for (final m in r.menu) {
-        if (m.name.toLowerCase().contains(q) ||
-            m.description.toLowerCase().contains(q)) {
+        if (SearchText.matches('${m.name} ${m.description} ${m.category}', q)) {
           out.add(_SearchHit.dish(r, m));
         }
       }
@@ -174,6 +231,7 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
       out.add(_SearchHit.dish(
         r,
         MenuItem(id: d.id, name: d.name, description: '', price: d.priceCentimes / 100, image: '', priceCentimes: d.priceCentimes),
+        fromMenu: false,
       ));
     }
     return out;
@@ -184,11 +242,10 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: scheme.surface,
+      // No back arrow on the Discover tab, where there is nothing to go back
+      // to (TL-053); the app bar adds one when this screen was opened on top
+      // of another.
       appBar: GlassAppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.maybePop(context),
-        ),
         title: TextField(
           controller: _ctrl,
           autofocus: true,
@@ -221,15 +278,63 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
           const SizedBox(width: 4),
         ],
       ),
-      body: _query.isEmpty
-          ? _IdleState(
-              onChipTap: (q) {
-                _ctrl.text = q;
-                _ctrl.selection = TextSelection.collapsed(offset: q.length);
-                _commitSearch(q);
+      body: Column(
+        children: [
+          // Plain to see while the microphone is on (TL-056).
+          if (_listening)
+            Material(
+              key: const Key('voice-listening'),
+              color: scheme.primaryContainer,
+              child: SafeArea(
+                bottom: false,
+                child: ListTile(
+                  leading: Icon(Icons.graphic_eq, color: scheme.onPrimaryContainer),
+                  title: Text(tr('Listening… say a dish or a restaurant'), style: TextStyle(color: scheme.onPrimaryContainer)),
+                  trailing: TextButton(onPressed: _toggleVoiceSearch, child: Text(tr('Stop'))),
+                ),
+              ),
+            ),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: DietaryPreferencesStore.instance,
+              builder: (context, _) {
+                if (_query.isEmpty) {
+                  return _IdleState(
+                    onChipTap: (q) {
+                      _ctrl.text = q;
+                      _ctrl.selection = TextSelection.collapsed(offset: q.length);
+                      _commitSearch(q);
+                    },
+                  );
+                }
+                final hits = _hits;
+                final hidden = _allHits.length - hits.length;
+                return Column(
+                  children: [
+                    if (_diet != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, TastySpacing.stackSm, TastySpacing.marginPage, 0),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: FilterChip(
+                            key: const Key('search-diet-only'),
+                            avatar: const Icon(Icons.eco_outlined, size: 18),
+                            label: Text(_dietOnly && hidden > 0
+                                ? tr('Fits my diet · {count} hidden', {'count': hidden})
+                                : tr('Fits my diet')),
+                            selected: _dietOnly,
+                            onSelected: (on) => setState(() => _dietOnly = on),
+                          ),
+                        ),
+                      ),
+                    Expanded(child: _ResultsList(hits: hits, onOpen: () => _commitSearch(_query))),
+                  ],
+                );
               },
-            )
-          : _ResultsList(hits: _hits),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -262,7 +367,20 @@ class _IdleState extends StatelessWidget {
             // they filtered nothing.
             // Recent searches
             if (recents.isNotEmpty) ...[
-              Text(tr('Recent'), style: text.titleSmall),
+              Row(
+                children: [
+                  Expanded(child: Text(tr('Recent'), style: text.titleSmall)),
+                  // Recent searches can be cleared (TL-057).
+                  TextButton(
+                    key: const Key('search-clear-recent'),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      CartController.instance.clearRecentSearches();
+                    },
+                    child: Text(tr('Clear')),
+                  ),
+                ],
+              ),
               const SizedBox(height: TastySpacing.stackSm),
               Wrap(
                 spacing: 8,
@@ -330,8 +448,11 @@ class _IdleState extends StatelessWidget {
 }
 
 class _ResultsList extends StatelessWidget {
-  const _ResultsList({required this.hits});
+  const _ResultsList({required this.hits, required this.onOpen});
   final List<_SearchHit> hits;
+
+  /// A result was opened: what was typed is kept as a recent search.
+  final VoidCallback onOpen;
   @override
   Widget build(BuildContext context) {
     if (hits.isEmpty) return const _NoResults();
@@ -341,14 +462,15 @@ class _ResultsList extends StatelessWidget {
         vertical: TastySpacing.stackSm,
       ),
       itemCount: hits.length,
-      itemBuilder: (_, i) => _ResultTile(hit: hits[i]),
+      itemBuilder: (_, i) => _ResultTile(hit: hits[i], onOpen: onOpen),
     );
   }
 }
 
 class _ResultTile extends StatelessWidget {
-  const _ResultTile({required this.hit});
+  const _ResultTile({required this.hit, required this.onOpen});
   final _SearchHit hit;
+  final VoidCallback onOpen;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -363,13 +485,17 @@ class _ResultTile extends StatelessWidget {
           borderRadius: TastyRadii.xlRadius,
           onTap: () {
             HapticFeedback.selectionClick();
-            // ALWAYS push the restaurant the result actually belongs to
-            // (issue #5 fix). Dish results land on the same screen so the
-            // user can add the dish from the menu.
+            onOpen();
+            final dish = hit.dish;
+            // A dish from a menu already open opens that dish, ready to add
+            // (TL-053); it used to open the restaurant at the top. A dish
+            // only the server found opens its restaurant, whose menu has the
+            // dish's options.
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) =>
-                    RestaurantDetailScreen(restaurant: hit.restaurant),
+                builder: (_) => dish != null && hit.fromMenu
+                    ? CustomizeOrderScreen(item: dish, restaurantName: hit.restaurant.name, restaurant: hit.restaurant)
+                    : RestaurantDetailScreen(restaurant: hit.restaurant),
               ),
             );
           },
@@ -494,10 +620,15 @@ class _NoResults extends StatelessWidget {
 }
 
 class _SearchHit {
-  const _SearchHit.restaurant(this.restaurant) : dish = null;
-  const _SearchHit.dish(this.restaurant, MenuItem this.dish);
+  const _SearchHit.restaurant(this.restaurant)
+      : dish = null,
+        fromMenu = false;
+  const _SearchHit.dish(this.restaurant, MenuItem this.dish, {this.fromMenu = true});
   final Restaurant restaurant;
   final MenuItem? dish;
+
+  /// The dish came from a menu the app has, with its options.
+  final bool fromMenu;
 
   String get title => dish?.name ?? restaurant.name;
   String get subtitle => dish == null

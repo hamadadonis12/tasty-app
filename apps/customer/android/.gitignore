@@ -12,3 +12,7 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Firebase settings for a build (QA TL-023): from CI secrets or put here by
+# hand, never committed. See docs/ops/mobile-release.md.
+app/google-services.json

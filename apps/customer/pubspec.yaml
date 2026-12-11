@@ -43,6 +43,11 @@ dependencies:
   # (Firebase, Huawei Push Kit).
   tastylife_push:
     path: ../../packages/tastylife_push
+  # In-app calls with the driver, over the internet (WebRTC, CallKit):
+  # docs/ops/in-app-calls.md. Brings flutter_webrtc and
+  # flutter_callkit_incoming; run `flutter pub get` to update pubspec.lock.
+  tastylife_calls:
+    path: ../../packages/tastylife_calls
   # Crash reports from release builds to Firebase Crashlytics, beside Sentry
   # (RM-42). Off in debug and tests, and when the build has no Firebase
   # settings; see lib/services/crash_reporting.dart. firebase_core is the
@@ -61,6 +66,10 @@ dependencies:
   # Stores only the owner's selected branch id, behind
   # OwnerBranchSelectionStore (lib/owner/owner_branch_store.dart).
   shared_preferences: ^2.5.6
+  # The installed version and build number for Settings and the licences
+  # page (QA TL-026). Already in pubspec.lock through another package; now
+  # used directly, at the same version.
+  package_info_plus: ^10.2.1
   # Talking to /api/v1. Everything network-facing goes through lib/api.
   http: ^1.6.0
   # The session token, in the Keychain / EncryptedSharedPreferences rather
@@ -111,8 +120,9 @@ flutter:
 
   # To add assets to your application, add an assets section, like this:
   assets:
-    # Restaurant and menu photography. Local assets, not network images, so
-    # the core ordering journey renders on a slow or offline connection.
+    # Decorative art for the food categories on Home and Explore only
+    # (TastyCategoryArt). Never a stand-in for a restaurant's own photos:
+    # without one, its logo on the brand colour is shown (RM-39).
     - assets/restaurants/
     # Official partner + TastyLife logos, extracted from the brand sheet.
     # Bundled for the same reason: branding must never wait on a network.

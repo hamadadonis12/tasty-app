@@ -1,9 +1,10 @@
 import '../../domain/models/catalogue_models.dart';
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
-import '../../widgets/tasty_food_image.dart';
 import '../checkout/menu_bridge.dart';
 import '../../l10n/tr.dart';
+import '../../domain/models/branch_status.dart';
+import 'branch_state_label.dart';
 
 /// Backend records, in the shape the screens already render.
 ///
@@ -14,15 +15,16 @@ import '../../l10n/tr.dart';
 ///
 /// Cuisines, tags, district and ratings come from the backend too (audit
 /// G-111); the demo storefronts' made-up values are no longer used. What is
-/// still local is presentation only - the bundled photography and the logo -
-/// looked up by a stable key rather than by a display name.
+/// still local is the bundled logo, looked up by a stable key rather than by
+/// a display name. Photos are the restaurant's own or none: where it has
+/// none, screens show its logo on the brand colour, never a bundled photo of
+/// other food (tracker RM-39).
 class CatalogueAssembler {
   const CatalogueAssembler._();
 
   /// Build a storefront from a serviceable branch, with its menu if loaded.
   static Restaurant restaurant(ServiceableRestaurant source, {BranchMenu? menu}) {
     final assetKey = MenuBridge.localIdFor(source.slug);
-    final local = _localRestaurant(assetKey);
 
     return Restaurant(
       // The backend's restaurant id. Everything that reaches the database uses
@@ -35,13 +37,18 @@ class CatalogueAssembler {
       isOpen: source.isOpen,
       orderable: source.orderable,
       promoted: source.promoted,
+      // The menu's state is worked out on every request, so it is the
+      // fresher of the two once a menu has been read.
+      branchStatus: _status(source, menu),
 
       // What the restaurant chose from TastyLife's lists, in the customer's
       // language (audit G-111).
       cuisine: source.cuisines.map((c) => c.name).join(', '),
       // The branch's district when the restaurant set one; its name otherwise.
       district: source.district ?? source.branchName,
-      heroImage: local?.heroImage ?? '',
+      // The API sends no storefront photo yet: the branded placeholder
+      // (RM-39), not a bundled one.
+      heroImage: '',
       // Customers' own ratings. Zero (no stars shown) until somebody rates.
       rating: source.ratingAverage ?? 0.0,
       reviewCount: source.ratingCount,
@@ -66,6 +73,15 @@ class CatalogueAssembler {
 
       menu: menu == null ? const [] : items(menu, assetKey),
     );
+  }
+
+  static BranchStatus _status(ServiceableRestaurant source, BranchMenu? menu) {
+    final fromMenu = menu?.status;
+    if (fromMenu == null) return source.status;
+    // A menu from an API that sends only the busy flag knows nothing about
+    // opening hours: the list's closed state stands.
+    if (fromMenu.state == BranchState.busy && !source.status.canOrder) return source.status;
+    return fromMenu;
   }
 
   /// Build the menu for one branch.
@@ -99,8 +115,6 @@ class CatalogueAssembler {
   }
 
   static MenuItem menuItem(MenuItemDto item, String categoryName, String restaurantAssetKey) {
-    final local = _localItem(item.assetKey, restaurantAssetKey);
-
     return MenuItem(
       // The backend's UUID. This is what the cart carries and what an order
       // is placed against.
@@ -113,17 +127,17 @@ class CatalogueAssembler {
       priceCentimes: item.priceCentimes,
       // Shown while browsing; the server prices the order.
       price: item.priceCentimes / 100,
-      // The restaurant's own photo first (audit CA-22); it was read from the
-      // server and then ignored. Bundled photos only fill in where none was
-      // uploaded.
-      image: (item.imageUrl != null && item.imageUrl!.startsWith('https://'))
-          ? item.imageUrl!
-          : TastyFoodAssets.forAssetKey(item.assetKey) ?? local?.image ?? '',
+      // The restaurant's own photo (audit CA-22), or none: a dish without one
+      // shows the restaurant's logo on the brand colour, not a bundled photo
+      // of somebody else's food (RM-39).
+      image: (item.imageUrl != null && item.imageUrl!.startsWith('https://')) ? item.imageUrl! : '',
       available: item.available,
+      availableFrom: item.available ? null : item.availableFrom,
       availabilityNote: item.available ? null : _availabilityNote(item),
       category: categoryName,
       allergens: item.allergens,
       dietary: item.dietary,
+      markCodes: item.markCodes,
       gallery: item.photoUrls,
       servingNote: servingNote(item.servingTimes),
       // No badge: "#1 THIS MONTH" and "HOUSE FAVOURITE" were claims about
@@ -153,36 +167,28 @@ class CatalogueAssembler {
     );
   }
 
+  /// "Available from 07:00", for a dish that is in stock but not served at
+  /// this hour (customer app audit P0 item 3): it is not sold out.
+  static String availableFromNote(DateTime at, {DateTime? now}) {
+    final today = now ?? DateTime.now();
+    final time = BranchStateText.hhmm(at);
+    if (BranchStatus.isSameDay(at, today)) return tr('Available from {time}', {'time': time});
+    if (BranchStatus.isSameDay(at, today.add(const Duration(days: 1)))) {
+      return tr('Available tomorrow from {time}', {'time': time});
+    }
+    final local = at.toLocal();
+    return tr('Available {day} from {time}', {
+      'day': '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}',
+      'time': time,
+    });
+  }
+
   static String _availabilityNote(MenuItemDto item) {
+    final from = item.availableFrom;
+    if (from != null) return availableFromNote(from);
     return switch (item.availability) {
       'out_of_stock_until_open' => tr('Sold out until the restaurant next opens'),
       _ => tr('Not available right now'),
     };
-  }
-
-  /// The bundled storefront this backend record corresponds to, for its
-  /// photography and the demo metadata beside it.
-  static Restaurant? _localRestaurant(String assetKey) {
-    for (final candidate in RestaurantCatalog.all) {
-      if (candidate.id == assetKey) return candidate;
-    }
-
-    return null;
-  }
-
-  /// The bundled item, matched on the backend's asset key.
-  ///
-  /// The local catalogue happens to use those same strings as its own ids,
-  /// which is why this is a lookup and not a name comparison.
-  static MenuItem? _localItem(String? assetKey, String restaurantAssetKey) {
-    if (assetKey == null) return null;
-
-    final restaurant = _localRestaurant(restaurantAssetKey);
-
-    for (final candidate in restaurant?.menu ?? const <MenuItem>[]) {
-      if (candidate.id == assetKey) return candidate;
-    }
-
-    return null;
   }
 }

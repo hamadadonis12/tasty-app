@@ -74,7 +74,11 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
                 <p className="text-sm">{describe(flag, t)}</p>
                 {flag.customer && (
                   <p className="text-sm text-black/70">
-                    {t("risk.customer")}: {flag.customer.name ?? "—"} · {flag.customer.phone ?? "—"}
+                    {/* The number is masked in this list (NF-169); the customer's page shows it, audited. */}
+                    {t("risk.customer")}: {flag.customer.name ?? "—"} · {flag.customer.phone ?? "—"} ·{" "}
+                    <Link className="underline" href={`/customers/${flag.customer.id}`}>
+                      {t("risk.customerPage")}
+                    </Link>
                   </p>
                 )}
                 {flag.driver && (

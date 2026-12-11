@@ -100,6 +100,25 @@ jobs:
             echo "keyPassword=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
           } > key.properties
 
+      # Firebase from the app's own google-services.json, when the secret
+      # holds one (QA TL-023); otherwise the FIREBASE_* values below.
+      # Written for this run only and removed at the end.
+      - name: Firebase file (from secrets, never committed)
+        if: steps.setup.outputs.sign == 'true'
+        working-directory: apps/${{ env.APP }}/android/app
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ env.APP == 'customer' && secrets.CUSTOMER_GOOGLE_SERVICES_JSON_BASE64 || secrets.DRIVER_GOOGLE_SERVICES_JSON_BASE64 }}
+          HAS_FIREBASE_DEFINES: ${{ vars.FIREBASE_PROJECT_ID != '' && secrets.FIREBASE_ANDROID_API_KEY != '' }}
+        run: |
+          set -euo pipefail
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            umask 077
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > google-services.json
+            echo "google-services.json written."
+          elif [ "$HAS_FIREBASE_DEFINES" != "true" ]; then
+            echo "::warning::No Firebase settings (${APP^^}_GOOGLE_SERVICES_JSON_BASE64, or FIREBASE_PROJECT_ID and the rest): this build has no push and no Crashlytics. See docs/ops/mobile-release.md."
+          fi
+
       # Build settings for the app (API address, Firebase, Huawei, Sentry),
       # from repository variables and secrets. Empty ones are left out, and
       # the app turns that feature off.
@@ -136,6 +155,20 @@ jobs:
           print("Build settings:", ", ".join(sorted(defines)))
           PY
 
+      # No template text may reach a customer (TL-025): the app also refuses
+      # to start, but a build that cannot be used should fail here.
+      - name: No placeholder text in the app
+        if: steps.setup.outputs.sign == 'true'
+        run: |
+          set -euo pipefail
+          if grep -rn --include='*.dart' -e '\[FILL IN' -e 'FILL IN:' "apps/$APP/lib"; then
+            echo "::error::Placeholder text is left in apps/$APP/lib. For the customer app, fill in lib/config/company_details.dart."
+            exit 1
+          fi
+          if [ "$APP" = customer ] && grep -qE "(legalEntityName|registeredAddress|privacyContactEmail) = '';" apps/customer/lib/config/company_details.dart; then
+            echo "::warning::The company details in apps/customer/lib/config/company_details.dart are not filled in: the privacy policy shows no company name, address or privacy email (RM-05)."
+          fi
+
       - name: Build the signed APK and App Bundle
         if: steps.setup.outputs.sign == 'true'
         working-directory: apps/${{ env.APP }}
@@ -166,6 +199,26 @@ jobs:
             exit 1
           fi
 
+      # Every CPU folder in the APK has the Flutter engine (QA TL-013): an
+      # x86_64 folder without it closes the app at once on emulators and
+      # Chromebooks.
+      - name: The APK runs on every CPU it carries code for
+        if: steps.setup.outputs.sign == 'true'
+        env:
+          VERSION: ${{ steps.setup.outputs.version }}
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/out/tastylife-$APP-$VERSION.apk"
+          libs="$(unzip -Z1 "$apk" 'lib/*' || true)"
+          for abi in $(echo "$libs" | cut -d/ -f2 | sort -u); do
+            if ! echo "$libs" | grep -qx "lib/$abi/libflutter.so"; then
+              echo "::error::lib/$abi has native code but no libflutter.so: the app would not start on $abi phones."
+              exit 1
+            fi
+          done
+          echo "$libs" | grep -q '^lib/x86_64/libflutter.so$' || echo "::warning::No x86_64 engine in this APK."
+          echo "CPU folders: $(echo "$libs" | cut -d/ -f2 | sort -u | tr '\n' ' ')"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.setup.outputs.sign == 'true'
         with:
@@ -182,7 +235,7 @@ jobs:
 
       - name: Remove the key material
         if: always()
-        run: rm -f "$RUNNER_TEMP/upload.jks" "apps/$APP/android/key.properties" "$RUNNER_TEMP/defines.json"
+        run: rm -f "$RUNNER_TEMP/upload.jks" "apps/$APP/android/key.properties" "$RUNNER_TEMP/defines.json" "apps/$APP/android/app/google-services.json"
 
   # iPhone builds need a Mac, an Apple Developer account and the Xcode
   # project, which is not in this repository yet (ios/Runner.xcodeproj is

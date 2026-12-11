@@ -57,7 +57,7 @@ final class WebSocketChannelTest extends TestCase
         $restaurant = Restaurant::factory()->create();
         $this->branch = Branch::factory()->create(['restaurant_id' => $restaurant->id]);
         $this->owner = User::factory()->owner()->create();
-        RestaurantUser::create(['restaurant_id' => $restaurant->id, 'user_id' => $this->owner->id, 'role' => 'owner']);
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $restaurant->id, 'user_id' => $this->owner->id]);
     }
 
     private function authorise(User $user, string $channel): TestResponse
@@ -91,7 +91,7 @@ final class WebSocketChannelTest extends TestCase
         // Review L11: who may join was remembered for a minute.
         $other = Branch::factory()->create(['restaurant_id' => $this->branch->restaurant_id]);
         $staff = User::factory()->staff()->create();
-        $membership = RestaurantUser::create(['restaurant_id' => $this->branch->restaurant_id, 'user_id' => $staff->id, 'role' => 'staff']);
+        $membership = RestaurantUser::factory()->staff()->create(['restaurant_id' => $this->branch->restaurant_id, 'user_id' => $staff->id]);
         $membership->branches()->attach([$this->branch->id, $other->id]);
 
         $this->authorise($staff, "private-branch.{$other->id}")->assertOk();
@@ -178,5 +178,44 @@ final class WebSocketChannelTest extends TestCase
                 && $event->broadcastAs() === 'order.changed'
                 && $event->broadcastWith()['reference'] === 'TL-X';
         });
+    }
+
+    #[Test]
+    public function an_administrator_may_join_the_operations_channel_and_nobody_else(): void
+    {
+        // G-20: the operations console hears that something moved.
+        $admin = User::factory()->admin()->create();
+
+        $this->authorise($admin, 'private-operations')->assertOk()->assertJsonStructure(['auth']);
+        $this->assertContains('private-operations', $this->actingAs($admin)->getJson('/api/v1/events')->json('data.channels'));
+
+        $this->forgetAuthenticatedUser();
+        $this->authorise($this->owner, 'private-operations')->assertStatus(403);
+        $this->authorise(Driver::factory()->create()->user, 'private-operations')->assertStatus(403);
+        $this->assertNotContains('private-operations', $this->actingAs($this->owner)->getJson('/api/v1/events')->json('data.channels'));
+    }
+
+    #[Test]
+    public function the_operations_channel_hears_only_that_something_moved(): void
+    {
+        Event::fake([RealtimeBroadcast::class]);
+        $this->app->forgetInstance(RealtimeTransport::class);
+        $this->app->forgetInstance(EventBus::class);
+
+        app(EventBus::class)->publish('order.changed', ['reference' => 'TL-X', 'order_id' => 'abc'], [['branch', $this->branch->id]]);
+        // A driver's offer is not the console's business.
+        app(EventBus::class)->publish('offer.created', ['delivery_id' => 'd-1'], [['driver', 1]]);
+
+        $operations = [];
+        Event::assertDispatched(RealtimeBroadcast::class, function (RealtimeBroadcast $event) use (&$operations): bool {
+            if ($event->broadcastOn()->name === 'private-operations') {
+                $operations[] = [$event->broadcastAs(), array_keys($event->broadcastWith())];
+            }
+
+            return true;
+        });
+
+        // The event's type and id: no reference, no order id.
+        $this->assertSame([['order.changed', ['event_id']]], $operations);
     }
 }

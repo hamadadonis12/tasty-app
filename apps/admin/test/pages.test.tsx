@@ -85,6 +85,20 @@ async function renderDriverPage(): Promise<Rendered> {
 }
 
 describe("a driver's page (NF-128)", () => {
+  it("shows the terms the driver accepted and where they are paid, masked (G-121)", async () => {
+    apiAnswers(() => ({ body: { data: {
+      ...driverAnswer(false),
+      agreement: { version_in_force: "v2", accepted_version: "v1", accepted_at: "2026-12-01T09:00:00+00:00", accepted_ip: "197.157.0.10", accepted_device: "install-77", must_accept: true },
+      payout_account: { in_use: "M-Pesa ••• 4521", waiting: "Rawbank ••• 8901" },
+    } } }));
+    view = await renderDriverPage();
+
+    assert.match(view.text(), /Version v1/);
+    assert.match(view.text(), /Must accept v2 to go online/);
+    assert.match(view.text(), /M-Pesa ••• 4521/);
+    assert.match(view.text(), /Change waiting: Rawbank ••• 8901/);
+  });
+
   it("shows the email given when applying, marked unverified (review L6)", async () => {
     apiAnswers(() => ({ body: { data: { ...driverAnswer(false), contact_email: "patrick@example.test" } } }));
     view = await renderDriverPage();
@@ -220,6 +234,21 @@ describe("account search (PR #53 review, finding 7)", () => {
 
     assert.match(view.text(), /patrick@example\.test \(unverified\)/);
     assert.doesNotMatch(view.text(), /\.invalid/);
+  });
+
+  it("says a customer's contact details are partly hidden, and shows them as the API masked them (NF-169)", async () => {
+    apiAnswers((call) =>
+      call.path.startsWith("/admin/accounts")
+        ? { body: { data: [{
+            id: "u-3", name: "Didier Mbuyi", email: "d•••@example.cd", contact_email: null, phone: "••••••••4567", contact_masked: true,
+            role: "customer", suspended: false, suspended_reason: null, deleted: false, two_factor_enabled: false, live_sessions: 1,
+          }] } }
+        : { body: { data: { user: { id: "admin-1", name: "Ops", permissions: [] } } } },
+    );
+    view = await render(await AccountsPage({ searchParams: Promise.resolve({ q: "didier" }) }));
+
+    assert.match(view.text(), /d•••@example\.cd/);
+    assert.match(view.text(), /partly hidden in this list/);
   });
 
   it("shows an account its owner deleted as deleted, with no actions (NF-166)", async () => {

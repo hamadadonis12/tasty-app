@@ -81,6 +81,14 @@ export default async function SupportCasePage({ params }: { params: Promise<{ ca
               />
               <Field label={t("ops.note")} name="note" />
             </ActionForm>
+            {/* Seen by the customer in the app (TL-011); a note stays with staff. */}
+            {c.requester && c.source === "customer" && (
+              <ActionForm action={actOnCase} submitLabel={t("ops.replyToCustomer")}>
+                <input type="hidden" name="case" value={c.id} />
+                <input type="hidden" name="action" value="reply" />
+                <Field label={t("ops.replyHint")} name="note" required className="min-w-64" />
+              </ActionForm>
+            )}
             <ActionForm action={actOnCase} submitLabel={t("ops.addNote")} tone="quiet">
               <input type="hidden" name="case" value={c.id} />
               <input type="hidden" name="action" value="note" />
