@@ -25,7 +25,13 @@ class OrderPayment extends ChangeNotifier {
     this.timeout = const Duration(minutes: 15),
     this.pollInterval = const Duration(seconds: 3),
     this.approvalWait = const Duration(minutes: 2),
-  }) : _session = session;
+  })  : _session = session,
+        _openedAt = clock();
+
+  /// The time now; a test moves it on to see what a minute of waiting
+  /// looks like.
+  @visibleForTesting
+  static DateTime Function() clock = DateTime.now;
 
   final CustomerSession _session;
 
@@ -50,6 +56,39 @@ class OrderPayment extends ChangeNotifier {
   /// used to wait the whole 15 minutes with every button disabled.
   final Duration approvalWait;
 
+  final DateTime _openedAt;
+
+  /// When the order stops waiting for its payment (plan P2): the API's
+  /// `payment_due_at`, or [timeout] from now when it sent none.
+  DateTime get payBy => order.paymentDueAt?.toLocal() ?? _openedAt.add(timeout);
+
+  /// Seconds left to pay for the order at all; never below 0.
+  int get secondsToPay {
+    final left = payBy.difference(clock());
+    return left.isNegative ? 0 : (left.inMilliseconds / 1000).ceil();
+  }
+
+  /// How long the phone has been asked without an answer, while it is.
+  int? get secondsWaiting {
+    final since = _waitingSince;
+    if (since == null || !_paying) return null;
+    return clock().difference(since).inSeconds;
+  }
+
+  /// After this long without an answer the customer is offered to send the
+  /// request again (plan P2).
+  static const offerResendAfter = Duration(seconds: 60);
+
+  bool get offersResend => (secondsWaiting ?? 0) >= offerResendAfter.inSeconds;
+
+  /// Stop waiting and let the wait end, so the request can be sent again.
+  Future<void> stopAndWait() async {
+    final done = _waitDone;
+    if (!_paying || done == null) return;
+    stopWaiting();
+    await done.future;
+  }
+
   DateTime? _waitingSince;
   Timer? _ticker;
   Completer<void>? _waitDone;
@@ -60,7 +99,7 @@ class OrderPayment extends ChangeNotifier {
   int? get secondsLeft {
     final since = _waitingSince;
     if (since == null || !_paying) return null;
-    final left = approvalWait - DateTime.now().difference(since);
+    final left = approvalWait - clock().difference(since);
     return left.isNegative ? 0 : (left.inMilliseconds / 1000).ceil();
   }
 
@@ -137,7 +176,7 @@ class OrderPayment extends ChangeNotifier {
   }
 
   Future<bool> _waitForAnswer() async {
-    final now = DateTime.now();
+    final now = clock();
     final wait = approvalWait < timeout ? approvalWait : timeout;
     final deadline = now.add(wait);
     _waitingSince = now;
@@ -150,7 +189,7 @@ class OrderPayment extends ChangeNotifier {
         !_stopRequested &&
         _attempt != null &&
         !_attempt!.ended &&
-        DateTime.now().isBefore(deadline)) {
+        clock().isBefore(deadline)) {
       await Future<void>.delayed(pollInterval);
       if (_disposed) {
         _ticker?.cancel();
