@@ -7,10 +7,12 @@ import 'package:flutter/material.dart';
 import '../../widgets/tasty_brand_logos.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassIconButton;
 
 import '../../domain/models/branch_status.dart';
+import '../../domain/models/catalogue_models.dart';
 import '../../features/catalogue/branch_state_label.dart';
 import '../../features/catalogue/catalogue_assembler.dart';
 import '../../features/session/customer_services.dart';
@@ -37,7 +39,40 @@ class RestaurantDetailScreen extends StatefulWidget {
 class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     with SingleTickerProviderStateMixin {
   late Restaurant _r = widget.restaurant;
-  late final TabController _tabs = TabController(length: 3, vsync: this);
+  late final TabController _tabs = TabController(length: 3, vsync: this)..addListener(_onTabController);
+
+  /// The one scroll view of the page (HungerStation pass). The tabs used to
+  /// be pages of a sideways TabBarView inside a NestedScrollView, the menu
+  /// with a scroll controller of its own: switching tab put the header back
+  /// on the photo, and the menu page could be drawn squeezed over Info while
+  /// the two were out of step. Now each tab is just the content below one
+  /// pinned tab bar, in the same list: only the chosen tab is built, at full
+  /// width, and the header stays where it was.
+  final ScrollController _scroll = ScrollController();
+
+  /// 0 Menu, 1 Reviews, 2 Info.
+  int _tab = 0;
+
+  /// Where each tab was left, to come back to it.
+  final Map<int, double> _tabOffsets = <int, double>{};
+
+  /// Marks where the tab bar starts in the list.
+  final GlobalKey _tabAnchor = GlobalKey();
+
+  /// The list itself, to measure positions against.
+  final GlobalKey _listKey = GlobalKey();
+
+  /// The menu, grouped by category, with a key per section so the chips can
+  /// follow the scroll and jump to a section.
+  int? _groupedFor;
+  List<String> _order = const [];
+  Map<String, List<MenuItem>> _byCategory = const {};
+  List<GlobalKey> _sectionKeys = const [];
+  int _active = 0;
+  bool _programmaticScroll = false;
+
+  static const double _tabBarHeight = 48;
+  static const double _categoryBarHeight = 52;
 
   /// Whether the branch's menu is still on its way.
   bool _loadingMenu = false;
@@ -125,6 +160,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   void initState() {
     super.initState();
     _loadMenu();
+    _scroll.addListener(_onScroll);
     CustomerServices.instance.catalogue.addListener(_onCatalogue);
     _refreshTimer = Timer.periodic(const Duration(minutes: 2), (_) {
       if (mounted) _loadMenu(force: true);
@@ -148,8 +184,201 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   void dispose() {
     _refreshTimer?.cancel();
     CustomerServices.instance.catalogue.removeListener(_onCatalogue);
+    _tabs.removeListener(_onTabController);
     _tabs.dispose();
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
     super.dispose();
+  }
+
+  // --- Tabs and the one scroll view ------------------------------------------
+
+  /// The height pinned at the top once the photo has collapsed: the status
+  /// bar and the app bar.
+  double get _collapsedAppBar => MediaQuery.paddingOf(context).top + kToolbarHeight;
+
+  /// The scroll offset at which the tab bar reaches the collapsed app bar,
+  /// or null before the first layout.
+  double? _pinOffset() {
+    final reveal = _revealOffset(_tabAnchor);
+    return reveal == null ? null : math.max(0.0, reveal - _collapsedAppBar);
+  }
+
+  /// The scroll offset that puts [key]'s top at the top of the list: where
+  /// it is now on screen, plus how far the list has scrolled. Content below
+  /// the pinned bars moves one for one with the scroll, so this holds
+  /// whether the photo is open or collapsed.
+  double? _revealOffset(GlobalKey key) {
+    final object = key.currentContext?.findRenderObject();
+    final list = _listKey.currentContext?.findRenderObject();
+    if (object is! RenderBox || list is! RenderBox || !object.attached || !list.attached) return null;
+    if (!_scroll.hasClients) return null;
+    return _scroll.offset + object.localToGlobal(Offset.zero, ancestor: list).dy;
+  }
+
+  void _onTabController() {
+    if (_tabs.indexIsChanging) return;
+    _selectTab(_tabs.index);
+  }
+
+  /// Show one tab's content. The photo stays collapsed if it was: a page
+  /// scrolled down stays scrolled down, at the start of the new tab (or
+  /// where that tab was left), with the tab bar still pinned.
+  void _selectTab(int index) {
+    if (index == _tab) return;
+    HapticFeedback.selectionClick();
+    final offset = _scroll.hasClients ? _scroll.offset : 0.0;
+    final pin = _pinOffset();
+    _tabOffsets[_tab] = offset;
+    setState(() => _tab = index);
+    if (_tabs.index != index) _tabs.animateTo(index);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients || pin == null) return;
+      final position = _scroll.position;
+      if (offset < pin) {
+        // The header was showing: it stays exactly as it was.
+        _scroll.jumpTo(math.min(offset, position.maxScrollExtent));
+        return;
+      }
+      final saved = _tabOffsets[index];
+      final target = saved != null && saved >= pin ? saved : pin;
+      _scroll.jumpTo(target.clamp(0.0, position.maxScrollExtent).toDouble());
+      _onScroll();
+    });
+  }
+
+  /// Group the menu by category, once per menu.
+  void _groupMenu(Restaurant shown) {
+    final signature = _menuSignature(shown);
+    if (_groupedFor == signature) return;
+    _groupedFor = signature;
+    final order = <String>[];
+    final byCategory = <String, List<MenuItem>>{};
+    for (final item in shown.menu) {
+      final cat = item.category.isEmpty ? tr('Menu') : item.category;
+      (byCategory[cat] ??= <MenuItem>[]).add(item);
+      if (!order.contains(cat)) order.add(cat);
+    }
+    _order = order;
+    _byCategory = byCategory;
+    _sectionKeys = List.generate(order.length, (_) => GlobalKey());
+    if (_active >= order.length) _active = 0;
+  }
+
+  /// The height pinned above the menu: app bar, tab bar, category chips.
+  double get _menuPinned =>
+      _collapsedAppBar + _tabBarHeight + (_order.length > 1 ? _categoryBarHeight : 0);
+
+  /// The highlighted chip follows the section on screen.
+  void _onScroll() {
+    if (_programmaticScroll || _tab != 0 || !_scroll.hasClients || _sectionKeys.isEmpty) return;
+    final offset = _scroll.offset;
+    var current = 0;
+    for (var i = 0; i < _sectionKeys.length; i++) {
+      final reveal = _revealOffset(_sectionKeys[i]);
+      if (reveal == null) continue;
+      // A section counts once its title reaches the chips (a little slack
+      // so a section scrolled to exactly is the one highlighted).
+      if (reveal - _menuPinned <= offset + 8) current = i;
+    }
+    // At the very end the last section is the one being read, even when it
+    // is too short to reach the top.
+    if (offset >= _scroll.position.maxScrollExtent - 1 && _sectionKeys.isNotEmpty) {
+      final lastReveal = _revealOffset(_sectionKeys.last);
+      if (lastReveal != null && lastReveal - _menuPinned > offset) current = _sectionKeys.length - 1;
+    }
+    if (current != _active) setState(() => _active = current);
+  }
+
+  /// A chip tapped: scroll so that section starts just under the chips.
+  Future<void> _jumpTo(int index) async {
+    HapticFeedback.selectionClick();
+    setState(() => _active = index);
+    final reveal = _revealOffset(_sectionKeys[index]);
+    if (reveal == null || !_scroll.hasClients) return;
+    final target = (reveal - _menuPinned).clamp(0.0, _scroll.position.maxScrollExtent).toDouble();
+    _programmaticScroll = true;
+    try {
+      await _scroll.animateTo(
+        target,
+        duration: TastyMotion.durationMd,
+        curve: TastyMotion.emphasizedDecelerate,
+      );
+    } finally {
+      if (mounted) _programmaticScroll = false;
+    }
+  }
+
+  void _openCategorySheet() {
+    HapticFeedback.lightImpact();
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: scheme.surfaceContainerLowest,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(TastyRadii.xxl),
+        ),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            TastySpacing.marginPage,
+            TastySpacing.stackMd,
+            TastySpacing.marginPage,
+            TastySpacing.stackMd,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.outlineVariant,
+                    borderRadius: TastyRadii.fullRadius,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(tr('Categories'), style: text.titleLarge),
+              const SizedBox(height: TastySpacing.stackSm),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: _order.length,
+                  itemBuilder: (_, i) {
+                    final selected = i == _active;
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        _order[i],
+                        style: text.bodyLarge?.copyWith(
+                          color: selected ? scheme.primary : scheme.onSurface,
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                      trailing: Text(
+                        '${_byCategory[_order[i]]!.length}',
+                        style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                      onTap: () {
+                        Navigator.of(sheetCtx).pop();
+                        _jumpTo(i);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   /// Fixed 40px circular glass button for the hero app bar — identical to the
@@ -177,18 +406,30 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final shown = _shown;
+    _groupMenu(shown);
+    // Each tab is at least a screen tall below the pinned bars, so moving
+    // between a long menu and a short Info tab never drags the header back
+    // down (the scroll position stays reachable).
+    final bodyMinHeight = math.max(
+      0.0,
+      MediaQuery.sizeOf(context).height - _collapsedAppBar - _tabBarHeight,
+    );
     return Scaffold(
       backgroundColor: scheme.surface,
       body: Stack(
         children: [
           // Pull down to read the branch's state and menu again (customer
-          // app audit P0 item 2). Any vertical list on the page starts it.
+          // app audit P0 item 2).
           RefreshIndicator(
             key: const Key('restaurant-refresh'),
-            notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
+            notificationPredicate: (n) => n.depth == 0 && n.metrics.axis == Axis.vertical,
             onRefresh: _refresh,
-            child: NestedScrollView(
-            headerSliverBuilder: (_, _) => [
+            child: CustomScrollView(
+              key: _listKey,
+              controller: _scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
               SliverAppBar(
                 pinned: true,
                 expandedHeight: 280,
@@ -322,14 +563,20 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                   ),
                 ),
               ),
+              SliverToBoxAdapter(
+                child: SizedBox(key: _tabAnchor, height: 0, width: double.infinity),
+              ),
               SliverPersistentHeader(
                 pinned: true,
                 delegate: _TabBarDelegate(
+                  height: _tabBarHeight,
                   child: Container(
                     color: scheme.surface,
                     child: TabBar(
+                      key: const Key('restaurant-tabs'),
                       controller: _tabs,
                       isScrollable: true,
+                      onTap: _selectTab,
                       tabs: [
                         Tab(text: tr('Menu')),
                         Tab(text: tr('Reviews')),
@@ -339,47 +586,33 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                   ),
                 ),
               ),
-            ],
-            body: TabBarView(
-              controller: _tabs,
-              children: [
-                // Keyed on what it was built from, so a menu arriving from the
-                // backend regroups its sections instead of showing the empty
-                // list it was first given.
-                _loadingMenu && _r.menu.isEmpty
-                    ? const Center(child: CircularProgressIndicator())
-                    : _menuFailed && _r.menu.isEmpty
-                    // Says so, with a way to try again (audit CA-21); it
-                    // used to show an empty menu as if the kitchen had none.
-                    ? Center(
-                        key: const Key('menu-load-failed'),
-                        child: Padding(
-                          padding: const EdgeInsets.all(TastySpacing.marginPage),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.cloud_off_outlined, size: 40, color: scheme.onSurfaceVariant),
-                              const SizedBox(height: TastySpacing.stackSm),
-                              Text(
-                                _menuFailureMessage ?? tr('The menu could not be loaded.'),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: TastySpacing.stackMd),
-                              FilledButton(onPressed: _loadMenu, child: Text(tr('Try again'))),
-                            ],
-                          ),
-                        ),
-                      )
-                    : _MenuList(
-                        // Rebuilt when a dish's price or availability
-                        // changes, not only when the count does.
-                        key: ValueKey('menu-${_r.branchId}-${_menuSignature(_shown)}'),
-                        restaurant: _shown,
+              // Only the chosen tab is built, full width.
+              ...switch (_tab) {
+                1 => [
+                    SliverToBoxAdapter(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: bodyMinHeight),
+                        child: const _ReviewsList(),
                       ),
-                _ReviewsList(restaurant: _r),
-                _InfoPanel(restaurant: _r),
-              ],
-            ),
+                    ),
+                  ],
+                2 => [
+                    SliverToBoxAdapter(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: bodyMinHeight),
+                        child: _InfoPanel(
+                          restaurant: _r,
+                          status: _status,
+                          menu: _r.branchId == null
+                              ? null
+                              : CustomerServices.instance.catalogue.cachedMenu(_r.branchId!),
+                        ),
+                      ),
+                    ),
+                  ],
+                _ => _menuSlivers(context, shown, bodyMinHeight),
+              },
+            ],
           ),
           ),
           // Sticky bottom "View Cart" pill — driven by CartController.
@@ -482,6 +715,126 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
       ),
     );
   }
+
+  /// The Menu tab: the category chips pinned under the tab bar, then every
+  /// section. Built in full (a menu is a handful of dishes) so every section
+  /// can be scrolled to.
+  List<Widget> _menuSlivers(BuildContext context, Restaurant shown, double minHeight) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    if (_loadingMenu && shown.menu.isEmpty) {
+      return [
+        SliverToBoxAdapter(
+          child: SizedBox(height: minHeight, child: const Center(child: CircularProgressIndicator())),
+        ),
+      ];
+    }
+
+    if (_menuFailed && shown.menu.isEmpty) {
+      // Says so, with a way to try again (audit CA-21); it used to show an
+      // empty menu as if the kitchen had none.
+      return [
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height: minHeight,
+            child: Center(
+                        key: const Key('menu-load-failed'),
+                        child: Padding(
+                          padding: const EdgeInsets.all(TastySpacing.marginPage),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.cloud_off_outlined, size: 40, color: scheme.onSurfaceVariant),
+                              const SizedBox(height: TastySpacing.stackSm),
+                              Text(
+                                _menuFailureMessage ?? tr('The menu could not be loaded.'),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: TastySpacing.stackMd),
+                              FilledButton(onPressed: _loadMenu, child: Text(tr('Try again'))),
+                            ],
+                          ),
+                        ),
+                      ),
+          ),
+        ),
+      ];
+    }
+
+    return [
+      if (_order.length > 1)
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _TabBarDelegate(
+            height: _categoryBarHeight,
+            child: _CategoryBar(
+              categories: _order,
+              activeIndex: _active,
+              onSelect: _jumpTo,
+              onMenuTap: _openCategorySheet,
+              height: _categoryBarHeight - 1,
+            ),
+          ),
+        ),
+      SliverToBoxAdapter(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: math.max(0.0, minHeight - (_order.length > 1 ? _categoryBarHeight : 0))),
+          child: Padding(
+            // Clear the bag pill, which sits above the nav inset.
+            padding: EdgeInsets.fromLTRB(
+              TastySpacing.marginPage,
+              TastySpacing.stackLg,
+              TastySpacing.marginPage,
+              150 + MediaQuery.viewPaddingOf(context).bottom,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Meal deals at their bundle price (audit G-125).
+                if (shown.combos.isNotEmpty) ...[
+                  CombosSection(
+                    combos: shown.combos,
+                    currency: shown.currency,
+                    restaurant: shown,
+                  ),
+                  const SizedBox(height: TastySpacing.sectionGap),
+                ],
+                for (var s = 0; s < _order.length; s++) ...[
+                  if (s > 0) const SizedBox(height: TastySpacing.sectionGap),
+                  Padding(
+                    key: _sectionKeys[s],
+                    padding: const EdgeInsets.only(bottom: TastySpacing.stackMd),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            _order[s],
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleMedium,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${_byCategory[_order[s]]!.length}',
+                          style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (final item in _byCategory[_order[s]]!) ...[
+                    _MenuItemTile(item: item, restaurant: shown),
+                    const SizedBox(height: TastySpacing.gutterCard),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    ];
+  }
 }
 
 /// What the menu list is built from, so a change in it rebuilds the list.
@@ -489,265 +842,6 @@ int _menuSignature(Restaurant r) => Object.hash(
       r.status,
       Object.hashAll(r.menu.map((i) => Object.hash(i.id, i.available, i.availableFrom, i.price))),
     );
-
-/// Menu tab: a sticky category selector (horizontal chips + a "≡" button that
-/// opens the full vertical category list) above the grouped, scrollable menu.
-/// The active chip tracks the scroll position, and tapping any category jumps
-/// to that section.
-class _MenuList extends StatefulWidget {
-  const _MenuList({super.key, required this.restaurant});
-  final Restaurant restaurant;
-  @override
-  State<_MenuList> createState() => _MenuListState();
-}
-
-class _MenuListState extends State<_MenuList> {
-  final ScrollController _scroll = ScrollController();
-  final List<String> _order = <String>[];
-  final Map<String, List<MenuItem>> _byCategory = <String, List<MenuItem>>{};
-  late final List<GlobalKey> _sectionKeys;
-
-  int _active = 0;
-  bool _programmaticScroll = false;
-
-  /// Distance from the list's top below which a section header counts as the
-  /// "current" section (roughly the category-bar height).
-  static const double _activeThreshold = 64;
-
-  @override
-  void initState() {
-    super.initState();
-    // Group items into sections, preserving first-seen category order.
-    for (final item in widget.restaurant.menu) {
-      final cat = item.category.isEmpty ? tr('Menu') : item.category;
-      (_byCategory[cat] ??= <MenuItem>[]).add(item);
-      if (!_order.contains(cat)) _order.add(cat);
-    }
-    _sectionKeys = List.generate(_order.length, (_) => GlobalKey());
-    _scroll.addListener(_onScroll);
-  }
-
-  @override
-  void dispose() {
-    _scroll.removeListener(_onScroll);
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  void _onScroll() {
-    if (_programmaticScroll) return;
-    final listBox = context.findRenderObject() as RenderBox?;
-    if (listBox == null) return;
-    int current = _active;
-    double best = double.negativeInfinity;
-    for (var i = 0; i < _sectionKeys.length; i++) {
-      final ctx = _sectionKeys[i].currentContext;
-      if (ctx == null) continue;
-      final box = ctx.findRenderObject() as RenderBox?;
-      if (box == null) continue;
-      final dy = box.localToGlobal(Offset.zero, ancestor: listBox).dy;
-      // Pick the section header closest to (but not past) the top line.
-      if (dy <= _activeThreshold && dy > best) {
-        best = dy;
-        current = i;
-      }
-    }
-    if (current != _active) setState(() => _active = current);
-  }
-
-  Future<void> _jumpTo(int index) async {
-    HapticFeedback.selectionClick();
-    setState(() => _active = index);
-    _programmaticScroll = true;
-    try {
-      // Every section is built (the menu is not a lazy list), so the target
-      // always has a context to scroll to — in both directions.
-      final ctx = _sectionKeys[index].currentContext;
-      if (ctx == null) return;
-      await Scrollable.ensureVisible(
-        ctx,
-        duration: TastyMotion.durationMd,
-        curve: TastyMotion.emphasizedDecelerate,
-      );
-      // The header should sit under the category bar, not just anywhere in
-      // view; a second, instant pass settles it once the animation has run.
-      final settled = _sectionKeys[index].currentContext;
-      if (settled != null && settled.mounted) {
-        await Scrollable.ensureVisible(settled, duration: Duration.zero);
-      }
-    } finally {
-      if (mounted) _programmaticScroll = false;
-    }
-  }
-
-  void _openCategorySheet() {
-    HapticFeedback.lightImpact();
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: scheme.surfaceContainerLowest,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(TastyRadii.xxl),
-        ),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            TastySpacing.marginPage,
-            TastySpacing.stackMd,
-            TastySpacing.marginPage,
-            TastySpacing.stackMd,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: scheme.outlineVariant,
-                    borderRadius: TastyRadii.fullRadius,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(tr('Categories'), style: text.titleLarge),
-              const SizedBox(height: TastySpacing.stackSm),
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: _order.length,
-                  itemBuilder: (_, i) {
-                    final selected = i == _active;
-                    return ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        _order[i],
-                        style: text.bodyLarge?.copyWith(
-                          color: selected ? scheme.primary : scheme.onSurface,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                      ),
-                      trailing: Text(
-                        '${_byCategory[_order[i]]!.length}',
-                        style: text.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      onTap: () {
-                        Navigator.of(sheetCtx).pop();
-                        _jumpTo(i);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-
-    // A Column hands its children unbounded height, so the bar cannot measure
-    // its own room. Only this level sees what the NestedScrollView's
-    // TabBarView offered — on a short viewport at 2.0x text that is less than
-    // the bar's natural 52px, which overflowed the page.
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final barHeight = constraints.hasBoundedHeight
-            ? math.min(52.0, math.max(0.0, constraints.maxHeight - 40))
-            : 52.0;
-        return Column(
-          children: [
-            if (_order.length > 1 && barHeight > 0)
-              _CategoryBar(
-                categories: _order,
-                activeIndex: _active,
-                onSelect: _jumpTo,
-                onMenuTap: _openCategorySheet,
-                height: barHeight,
-              ),
-            Expanded(
-              // Deliberately NOT a lazy ListView. A restaurant menu is at most
-              // a handful of items, and laziness meant a section outside the
-              // viewport had no element — so the category chips could not
-              // scroll to it (tapping "Salads" did nothing at all). Building
-              // the whole menu keeps every section addressable.
-              child: SingleChildScrollView(
-                controller: _scroll,
-                // Clear the lifted bag pill (which now sits above the nav inset).
-                padding: EdgeInsets.fromLTRB(
-                  TastySpacing.marginPage,
-                  TastySpacing.stackLg,
-                  TastySpacing.marginPage,
-                  150 + MediaQuery.viewPaddingOf(context).bottom,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                  // Meal deals at their bundle price (audit G-125).
-                  if (widget.restaurant.combos.isNotEmpty) ...[
-                    CombosSection(
-                      combos: widget.restaurant.combos,
-                      currency: widget.restaurant.currency,
-                      restaurant: widget.restaurant,
-                    ),
-                    const SizedBox(height: TastySpacing.sectionGap),
-                  ],
-                  for (var s = 0; s < _order.length; s++) ...[
-                    if (s > 0) const SizedBox(height: TastySpacing.sectionGap),
-                    Padding(
-                      key: _sectionKeys[s],
-                      padding: const EdgeInsets.only(
-                        bottom: TastySpacing.stackMd,
-                      ),
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              _order[s],
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.titleMedium,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '${_byCategory[_order[s]]!.length}',
-                            style: text.labelMedium?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    for (final item in _byCategory[_order[s]]!) ...[
-                      _MenuItemTile(item: item, restaurant: widget.restaurant),
-                      const SizedBox(height: TastySpacing.gutterCard),
-                    ],
-                  ],
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
 
 /// Horizontal, scrollable category selector with a leading "≡" button that
 /// opens the full vertical category list. Mirrors the Toters / Uber-Eats menu
@@ -894,107 +988,201 @@ class _CategoryBarState extends State<_CategoryBar> {
 /// named reviewers with quotes would be invented people saying invented
 /// things.
 class _ReviewsList extends StatelessWidget {
-  const _ReviewsList({required this.restaurant});
-  final Restaurant restaurant;
+  const _ReviewsList();
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return ListView(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(
         TastySpacing.marginPage,
         TastySpacing.stackLg,
         TastySpacing.marginPage,
         140,
       ),
-      children: [
-        Icon(Icons.reviews_outlined, size: 40, color: scheme.onSurfaceVariant),
-        const SizedBox(height: TastySpacing.stackSm),
-        Text(
-          tr('No reviews yet'),
-          key: const Key('restaurant-no-reviews'),
-          textAlign: TextAlign.center,
-          style: text.titleMedium,
-        ),
-      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Icon(Icons.reviews_outlined, size: 40, color: scheme.onSurfaceVariant),
+          const SizedBox(height: TastySpacing.stackSm),
+          Text(
+            tr('No reviews yet'),
+            key: const Key('restaurant-no-reviews'),
+            textAlign: TextAlign.center,
+            style: text.titleMedium,
+          ),
+        ],
+      ),
     );
   }
 }
 
+/// What a customer wants to know before ordering (TL-029): open or not and
+/// until when, the hours, the phone, the address, the cuisine, the minimum
+/// order and the delivery fee. Only what the API sent: a row with nothing
+/// to say is not shown, never an empty "Cuisine".
 class _InfoPanel extends StatelessWidget {
-  const _InfoPanel({required this.restaurant});
+  const _InfoPanel({required this.restaurant, required this.status, this.menu});
+
   final Restaurant restaurant;
+  final BranchStatus status;
+
+  /// The branch's menu as last read, which carries its details.
+  final BranchMenu? menu;
+
+  static String _dayName(int day) => switch (day) {
+        1 => tr('Monday'),
+        2 => tr('Tuesday'),
+        3 => tr('Wednesday'),
+        4 => tr('Thursday'),
+        5 => tr('Friday'),
+        6 => tr('Saturday'),
+        _ => tr('Sunday'),
+      };
+
+  /// "Monday  08:00 – 22:00", one line per day, several periods joined.
+  static String? hours(List<OpeningHours> hours) {
+    if (hours.isEmpty) return null;
+    final lines = <String>[];
+    for (var day = 1; day <= 7; day++) {
+      final periods = [for (final h in hours) if (h.day == day) '${h.opens} – ${h.closes}'];
+      lines.add('${_dayName(day)}  ${periods.isEmpty ? tr('Closed') : periods.join(', ')}');
+    }
+    return lines.join('\n');
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    final m = menu;
+    final currency = m?.currency ?? restaurant.currency;
+    final state = status.state == BranchState.open ? tr('Open now') : BranchStateText.short(status);
+    final address = [
+      (m?.address ?? '').trim(),
+      if ((m?.address ?? '').trim().isEmpty) restaurant.district.trim(),
+    ].where((p) => p.isNotEmpty).join(', ');
+    final cuisine = restaurant.cuisine.trim().isNotEmpty
+        ? restaurant.cuisine.trim()
+        : (m?.cuisines ?? const <CatalogueEntry>[]).map((c) => c.name).where((n) => n.isNotEmpty).join(', ');
+    final phone = (m?.phone ?? '').trim();
+    final openingHours = hours(m?.openingHours ?? const []);
+    final minimum = m?.minimumOrderCentimes;
+    final feeFrom = m?.deliveryFeeFromCentimes;
+    final description = (m?.description ?? '').trim();
+
+    final rows = <Widget>[
+      if (state != null && state.isNotEmpty)
+        _InfoTile(key: const Key('info-state'), icon: Icons.schedule, title: tr('Now'), body: state),
+      if (openingHours != null)
+        _InfoTile(key: const Key('info-hours'), icon: Icons.access_time, title: tr('Opening hours'), body: openingHours),
+      if (phone.isNotEmpty)
+        _InfoTile(
+          key: const Key('info-phone'),
+          icon: Icons.call_outlined,
+          title: tr('Phone'),
+          body: phone,
+          onTap: () => launchUrl(Uri(scheme: 'tel', path: phone)),
+        ),
+      if (address.isNotEmpty)
+        _InfoTile(key: const Key('info-address'), icon: Icons.location_on_outlined, title: tr('Address'), body: address),
+      if (cuisine.isNotEmpty)
+        _InfoTile(key: const Key('info-cuisine'), icon: Icons.local_dining, title: tr('Cuisine'), body: cuisine),
+      if (minimum != null && minimum > 0)
+        _InfoTile(
+          key: const Key('info-minimum'),
+          icon: Icons.shopping_basket_outlined,
+          title: tr('Minimum order'),
+          body: formatMoney(minimum, currency),
+        ),
+      if (feeFrom != null)
+        _InfoTile(
+          key: const Key('info-fee'),
+          icon: Icons.pedal_bike,
+          title: tr('Delivery fee'),
+          body: feeFrom == 0
+              ? tr('Free delivery')
+              : tr('From {amount}, worked out for your address at checkout', {'amount': formatMoney(feeFrom, currency)}),
+        ),
+      if (description.isNotEmpty)
+        _InfoTile(key: const Key('info-about'), icon: Icons.info_outline, title: tr('About'), body: description),
+    ];
+
+    return Padding(
       padding: const EdgeInsets.fromLTRB(
         TastySpacing.marginPage,
         TastySpacing.stackLg,
         TastySpacing.marginPage,
         140,
       ),
-      children: [
-        _InfoTile(
-          icon: Icons.location_on_outlined,
-          title: tr('Address'),
-          body: tr('{district}, Kinshasa', {'district': restaurant.district}),
-        ),
-        _InfoTile(
-          icon: Icons.local_dining,
-          title: tr('Cuisine'),
-          body: restaurant.cuisine,
-        ),
-      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: rows.isEmpty
+            ? [
+                Text(
+                  tr('No details yet.'),
+                  key: const Key('info-empty'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ]
+            : rows,
+      ),
     );
   }
 }
 
 class _InfoTile extends StatelessWidget {
   const _InfoTile({
+    super.key,
     required this.icon,
     required this.title,
     required this.body,
+    this.onTap,
   });
   final IconData icon;
   final String title;
   final String body;
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Container(
-        padding: const EdgeInsets.all(TastySpacing.stackMd),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLowest,
+      child: Material(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.lgRadius,
+        child: InkWell(
           borderRadius: TastyRadii.lgRadius,
-          boxShadow: TastyShadows.ambient,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: scheme.primary, size: 20),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(TastySpacing.stackMd),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, color: scheme.primary, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: text.titleSmall),
+                      const SizedBox(height: 2),
+                      Text(body, style: text.bodyMedium),
+                    ],
+                  ),
+                ),
+                if (onTap != null) Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: text.titleSmall),
-                  const SizedBox(height: 2),
-                  Text(body, style: text.bodyMedium),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -1055,24 +1243,26 @@ class _StatPill extends StatelessWidget {
 }
 
 class _TabBarDelegate extends SliverPersistentHeaderDelegate {
-  _TabBarDelegate({required this.child});
+  _TabBarDelegate({required this.child, this.height = 48});
   final Widget child;
+  final double height;
   @override
-  double get minExtent => 48;
+  double get minExtent => height;
   @override
-  double get maxExtent => 48;
+  double get maxExtent => height;
   @override
   Widget build(
     BuildContext context,
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return child;
+    return SizedBox.expand(child: child);
   }
 
+  /// Rebuilt with the page, so the highlighted chip follows the scroll.
   @override
-  bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) =>
-      false;
+  bool shouldRebuild(covariant _TabBarDelegate oldDelegate) =>
+      oldDelegate.child != child || oldDelegate.height != height;
 }
 
 class _MenuItemTile extends StatelessWidget {

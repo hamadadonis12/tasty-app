@@ -189,6 +189,11 @@ class BranchMenu {
     this.combos = const [],
     this.currency = 'CDF',
     this.status,
+    this.phone,
+    this.openingHours = const [],
+    this.minimumOrderCentimes,
+    this.deliveryFeeFromCentimes,
+    this.cuisines = const [],
   });
 
   factory BranchMenu.fromJson(Map<String, dynamic> json) {
@@ -204,6 +209,20 @@ class BranchMenu {
       address: branch['address'] as String?,
       preparationMinutes: branch['preparation_minutes'] as int?,
       currency: branch['currency'] as String? ?? 'CDF',
+      // The restaurant page's Info tab (TL-029). Each is optional: a row
+      // with nothing to say is not shown.
+      phone: (branch['phone'] as String?)?.trim(),
+      openingHours: ((branch['opening_hours'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => OpeningHours.fromJson(e.cast<String, dynamic>()))
+          .whereType<OpeningHours>()
+          .toList(growable: false),
+      minimumOrderCentimes: branch['minimum_order_centimes'] as int?,
+      deliveryFeeFromCentimes: branch['delivery_fee_from_centimes'] as int?,
+      cuisines: ((restaurant['cuisines'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => CatalogueEntry.fromJson(e.cast<String, dynamic>()))
+          .toList(growable: false),
       // Worked out on every request, so fresher than the restaurant list.
       // Null from an API that sends neither a state nor busy mode.
       status: branch['state'] is Map || branch['busy'] == true
@@ -234,6 +253,22 @@ class BranchMenu {
   /// The branch's state when the menu was read (customer app audit P0 item 1).
   final BranchStatus? status;
 
+  /// The restaurant's public phone number, when the API sends one (TL-029).
+  final String? phone;
+
+  /// When the branch is open, by day, in its own time (TL-029).
+  final List<OpeningHours> openingHours;
+
+  /// The smallest order the branch takes, when it has one.
+  final int? minimumOrderCentimes;
+
+  /// The lowest delivery fee, shown as "from" (the real one is priced at
+  /// checkout for the address).
+  final int? deliveryFeeFromCentimes;
+
+  /// The restaurant's cuisines, in the customer's language.
+  final List<CatalogueEntry> cuisines;
+
   Iterable<MenuItemDto> get allItems => categories.expand((c) => c.items);
 
   MenuItemDto? itemById(String id) {
@@ -250,6 +285,27 @@ class BranchMenu {
     }
     return null;
   }
+}
+
+/// One opening period of a branch: a day (1 Monday ... 7 Sunday) and two
+/// times as the branch's clock shows them ("08:00", "22:00").
+@immutable
+class OpeningHours {
+  const OpeningHours({required this.day, required this.opens, required this.closes});
+
+  /// Null for an entry without a day 1-7 or without both times.
+  static OpeningHours? fromJson(Map<String, dynamic> json) {
+    final day = json['day'];
+    final opens = json['opens'];
+    final closes = json['closes'];
+    if (day is! int || day < 1 || day > 7 || opens is! String || closes is! String) return null;
+    if (opens.isEmpty || closes.isEmpty) return null;
+    return OpeningHours(day: day, opens: opens, closes: closes);
+  }
+
+  final int day;
+  final String opens;
+  final String closes;
 }
 
 @immutable
