@@ -8,6 +8,7 @@ use App\Application\Accounts\OtpService;
 use App\Application\Customers\CatalogueCache;
 use App\Application\Devices\PushResultHandler;
 use App\Application\Notifications\BroadcastAudience;
+use App\Application\Orders\OrderDropoffs;
 use App\Application\Orders\OrderedDishes;
 use App\Application\Payments\PaymentOptions;
 use App\Application\Pricing\StorefrontFeeQuote;
@@ -23,6 +24,7 @@ use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DriverAdjustments;
 use App\Domain\Deliveries\DriverCash;
+use App\Domain\Deliveries\DropoffPoints;
 use App\Domain\Menus\PopularDishes;
 use App\Domain\Orders\PaymentMethodAvailability;
 use App\Domain\Payments\PaymentGateway;
@@ -185,9 +187,11 @@ class AppServiceProvider extends ServiceProvider
          */
         $this->app->bind(PaymentMethodAvailability::class, PaymentOptions::class);
         $this->app->bind(DriverAdjustments::class, DriverAdjustmentLedger::class);
-        // A menu's "Popular" dishes are ranked from the orders (plan R4):
-        // Catalogue asks, Ordering answers.
+        // A menu's "Popular" dishes are ranked from the orders (plan R4), and
+        // "Your driver is close" needs the order's drop-off point (plan D1):
+        // Catalogue and Fulfilment ask, Ordering answers.
         $this->app->bind(PopularDishes::class, OrderedDishes::class);
+        $this->app->bind(DropoffPoints::class, OrderDropoffs::class);
         // The cash a driver holds: Fulfilment records and shows it, Payments
         // keeps the ledger (review F4).
         $this->app->bind(DriverCash::class, DriverCashLedger::class);

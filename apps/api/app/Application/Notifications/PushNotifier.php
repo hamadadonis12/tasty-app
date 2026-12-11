@@ -9,6 +9,7 @@ use App\Domain\Orders\OrderStatus;
 use App\Events\CallRinging;
 use App\Events\CallStopped;
 use App\Events\DeliveryShown;
+use App\Events\DriverNearby;
 use App\Events\OfferMade;
 use App\Events\OrderStatusShown;
 use App\Events\PushRequested;
@@ -27,8 +28,8 @@ use Illuminate\Support\Str;
  * A short list on purpose. Every realtime event already reaches an open app;
  * a push is for the moments worth waking someone for - their order has
  * reached the restaurant (QA TL-055: without it the customer had no word
- * that it went through), has been accepted, has left, has arrived, or was
- * cancelled; a driver has an offer that will expire.
+ * that it went through), has been accepted, has left, is nearly there, has
+ * arrived, or was cancelled; a driver has an offer that will expire.
  * "Ready" is not among them: it means nothing to someone who cannot collect
  * it.
  *
@@ -115,6 +116,28 @@ final class PushNotifier
         }
     }
 
+    /**
+     * The driver is about 500 m from the drop-off (plan D1): once per
+     * delivery, as an order update - kept in the inbox, pushed unless the
+     * customer turned order updates off. A tap opens the order's tracking
+     * (`order_id`); the type is its own so the lock-screen card, which
+     * follows `order.changed`, is left as it is.
+     */
+    public function onDriverNearby(DriverNearby $event): void
+    {
+        $order = Order::query()->find($event->orderId);
+
+        // Still on its way: not delivered or cancelled in the meantime.
+        if ($order === null || ! in_array($order->status, [OrderStatus::Dispatched, OrderStatus::PickedUp], true)) {
+            return;
+        }
+
+        $this->sendOrderMessage($order, $order->status->value, [
+            self::translatable('Your driver is close'),
+            self::translatable('Order :reference is nearly there. Have your code ready.'),
+        ], 'order.driver_nearby');
+    }
+
     public function onOrderStatusShown(OrderStatusShown $event): void
     {
         $order = Order::query()->find($event->orderId);
@@ -186,8 +209,9 @@ final class PushNotifier
 
     /**
      * @param  array{0: string, 1: string}|null  $message
+     * @param  string  $type  'order.changed' for a new status; the apps' lock-screen card follows those only
      */
-    private function sendOrderMessage(Order $order, string $to, ?array $message): void
+    private function sendOrderMessage(Order $order, string $to, ?array $message, string $type = 'order.changed'): void
     {
         $customer = $order->customer;
         $userId = $customer?->user_id;
@@ -197,7 +221,7 @@ final class PushNotifier
         }
 
         $replace = ['restaurant' => $order->branch->restaurant->name, 'reference' => $order->reference];
-        $data = ['type' => 'order.changed', 'order_id' => $order->public_id, 'status' => $to];
+        $data = ['type' => $type, 'order_id' => $order->public_id, 'status' => $to];
 
         /*
          * What the Android app needs to bring its lock-screen card and home

@@ -666,5 +666,7 @@
     "Order scheduled": "Commande programmée",
     "Order :reference is booked. :restaurant gets it in time for the time you chose.": "La commande :reference est réservée. :restaurant la recevra à temps pour l’heure choisie.",
     "Waiting for payment": "En attente de paiement",
-    "Order :reference is waiting for your payment. :restaurant gets it once it is paid.": "La commande :reference attend votre paiement. :restaurant la recevra une fois payée."
+    "Order :reference is waiting for your payment. :restaurant gets it once it is paid.": "La commande :reference attend votre paiement. :restaurant la recevra une fois payée.",
+    "Your driver is close": "Votre livreur est tout près",
+    "Order :reference is nearly there. Have your code ready.": "La commande :reference arrive bientôt. Préparez votre code."
 }

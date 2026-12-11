@@ -15,6 +15,7 @@
     "Offline": "Ozali na ligne te",
     "On the way": "Ezali na nzela",
     "Order :reference is booked. :restaurant gets it in time for the time you chose.": "Commande :reference ebongisami. :restaurant akozwa yango liboso ya ntango oponi.",
+    "Order :reference is nearly there. Have your code ready.": "Commande :reference ekomi pene. Bongisa code na yo.",
     "Order :reference is waiting for your payment. :restaurant gets it once it is paid.": "Commande :reference ezali kozela lifuti na yo. :restaurant akozwa yango soki ofuti.",
     "Order collected": "Commande ezwami",
     "Order placed": "Commande etindami",
@@ -40,5 +41,6 @@
     "Your TastyLife sign-in code is %s. It expires in %d minutes.": "Code na yo ya kokota na TastyLife ezali %s. Ekosila na minute %d.",
     "Your TastyLife verification code is %s. It expires in %d minutes.": "Code na yo ya kondimisa na TastyLife ezali %s. Ekosila na minute %d.",
     "Your cart is empty.": "Panier na yo ezali pamba.",
-    "Your code appears once a driver has collected your order.": "Code na yo ekobima soki livreur azwi commande na yo."
+    "Your code appears once a driver has collected your order.": "Code na yo ekobima soki livreur azwi commande na yo.",
+    "Your driver is close": "Livreur na yo akomi pene"
 }

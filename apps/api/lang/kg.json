@@ -5,6 +5,7 @@
     "Delivered": "Me kuma",
     "On the way": "Kele na nzila",
     "Order :reference is booked. :restaurant gets it in time for the time you chose.": "Commande :reference me sonikama. :restaurant ta baka yo na ntangu ya nge me sola.",
+    "Order :reference is nearly there. Have your code ready.": "Commande :reference me kuma pene. Kubika code na nge.",
     "Order :reference is waiting for your payment. :restaurant gets it once it is paid.": "Commande :reference ke vingila lufutu na nge. :restaurant ta baka yo kana nge me futa.",
     "Order placed": "Commande me tindama",
     "Order scheduled": "Commande me sonikama",
@@ -16,5 +17,6 @@
     "Waiting for payment": "Ke vingila lufutu",
     "Your TastyLife sign-in code is %s. It expires in %d minutes.": "Code na nge ya kukota na TastyLife kele %s. Yo ta mana na baminuti %d.",
     "Your TastyLife verification code is %s. It expires in %d minutes.": "Code na nge ya kundima na TastyLife kele %s. Yo ta mana na baminuti %d.",
-    "Your cart is empty.": "Panier na nge kele mpamba."
+    "Your cart is empty.": "Panier na nge kele mpamba.",
+    "Your driver is close": "Livreur na nge me kuma pene"
 }
