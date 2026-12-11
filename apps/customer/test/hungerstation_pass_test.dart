@@ -75,8 +75,12 @@ void main() {
   }
 
   Future<void> pump(WidgetTester tester, Widget child, {Size size = const Size(390, 844)}) async {
-    await tester.binding.setSurfaceSize(size);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    // The phone's size as the app reads it (MediaQuery), not only the
+    // surface it draws on: setSurfaceSize alone leaves MediaQuery at 800x600.
+    tester.view
+      ..physicalSize = size
+      ..devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(theme: TastyTheme.lightTheme, home: child));
     await tester.pump(const Duration(milliseconds: 300));
   }
@@ -312,7 +316,11 @@ void main() {
       expect(find.byKey(const Key('active-orders-dots')), findsOneWidget);
 
       await tester.drag(find.byKey(const Key('active-orders-pager')), const Offset(-400, 0));
-      await tester.pumpAndSettle();
+      // The current step's bar moves on purpose, so the card never settles:
+      // let the page swipe finish instead.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       await tester.tap(find.byKey(const Key('active-order-card-order-1')));
       expect(opened?.id, 'order-1');
     });
@@ -394,6 +402,7 @@ void main() {
         lines: const [_Line()],
         idempotencyKey: 'earlier',
       );
+      final placedBefore = backend.placeOrderCalls;
 
       await pump(tester, const CheckoutPaymentScreen());
       await tester.pump(const Duration(milliseconds: 300));
@@ -402,7 +411,8 @@ void main() {
       expect(find.byKey(const Key('checkout-fix-0-trackOrders')), findsOneWidget);
       final confirm = tester.widget<FilledButton>(find.byKey(const Key('checkout-confirm')));
       expect(confirm.onPressed, isNull);
-      expect(backend.placeOrderCalls, 0);
+      // Nothing more than the order this test placed itself.
+      expect(backend.placeOrderCalls, placedBefore);
     });
 
     testWidgets('a tip over the limit is refused with the limit, not cut down quietly (TL-033)', (tester) async {
@@ -411,7 +421,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       final other = find.byKey(const Key('tip-other'));
 
-      await tester.ensureVisible(other);
+      // Checkout builds its sections as they come near the screen: scroll
+      // down to the tip, as a customer would.
+      await tester.scrollUntilVisible(other, 300, scrollable: find.byType(Scrollable).first);
+      // Then above the Confirm bar that stays at the bottom of the screen.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -250));
+      await tester.pump();
       await tester.tap(other);
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('tip-amount')), '99999999');

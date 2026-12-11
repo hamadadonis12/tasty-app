@@ -144,8 +144,8 @@ class LiveActivityMirror implements LiveOrderMirror {
       // A build without the native side (or a test): nothing to show.
       _supported = false;
       return null;
-    } on PlatformException catch (e) {
-      debugPrint('Live Activity $method failed: ${e.code}');
+    } on PlatformException {
+      debugPrint('Live Activity $method failed (platform error)');
       return null;
     }
   }

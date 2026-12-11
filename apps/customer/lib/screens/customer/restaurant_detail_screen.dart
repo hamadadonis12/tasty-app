@@ -882,11 +882,13 @@ class _CategoryBarState extends State<_CategoryBar> {
     }
     if (old.activeIndex != widget.activeIndex) {
       // Keep the active chip on-screen as the menu scrolls.
+      // Only the chip bar scrolls, sideways: Scrollable.ensureVisible would
+      // also move the page, and stop the scroll a tapped chip has started.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        final ctx = _chipKeys[widget.activeIndex].currentContext;
-        if (ctx != null) {
-          Scrollable.ensureVisible(
-            ctx,
+        final chip = _chipKeys[widget.activeIndex].currentContext?.findRenderObject();
+        if (chip != null && chip.attached && _hScroll.hasClients) {
+          _hScroll.position.ensureVisible(
+            chip,
             duration: TastyMotion.durationSm,
             curve: Curves.easeInOut,
             alignment: 0.5,

@@ -315,6 +315,8 @@ class _Unavailable extends StatelessWidget {
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
+        // As tall as the addresses, not the whole screen (P0-8).
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final place in places)

@@ -222,7 +222,13 @@ class _OrderCard extends StatelessWidget {
                   style: text.bodyMedium,
                 ),
                 const SizedBox(height: 4),
-                Row(
+                // On one line when both fit; the date goes under the status
+                // on a narrow phone rather than off the card.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -244,7 +250,6 @@ class _OrderCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const Spacer(),
                     // An order for later shows the time it is for (G-124).
                     if (order.scheduledFor != null)
                       Text(

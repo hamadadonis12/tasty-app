@@ -10,7 +10,8 @@ import 'driver_ui.dart';
 /// the sheet is open; and [action], pinned at the bottom so the one thing to
 /// do next is always under the driver's thumb, whatever the text size.
 /// Summary and details scroll together when they do not fit, so nothing is
-/// ever cut off on a small phone with large text.
+/// ever cut off on a small phone with large text; an action too tall for the
+/// sheet scrolls in its own place rather than pushing the summary out.
 ///
 /// The handle opens and closes it: a tap, or a swipe up or down. Closed, the
 /// map has most of the screen.
@@ -32,6 +33,10 @@ class DriverMapSheet extends StatelessWidget {
   /// About how much a closed sheet covers, for fitting the map above it.
   static const double closedFraction = 0.34;
 
+  /// The least room the summary keeps beside a very tall action: enough to
+  /// see the current step and drag the rest into view.
+  static const double _minSummaryHeight = DriverMetrics.largeTouchTarget;
+
   final List<Widget> summary;
   final List<Widget> details;
   final Widget? action;
@@ -51,10 +56,18 @@ class DriverMapSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final height = MediaQuery.sizeOf(context).height;
+    final maxHeight = height * maxHeightFraction;
     final showDetails = expanded && details.isNotEmpty;
+    final hasHandle = details.isNotEmpty && onExpandedChanged != null;
+
+    // The largest system text on a small phone can make the action alone
+    // taller than the sheet. It keeps its place at the bottom but scrolls
+    // within what the handle and the summary leave it.
+    final actionRoom = maxHeight - (hasHandle ? DriverMetrics.minTouchTarget : 16) - _minSummaryHeight;
+    final actionMaxHeight = actionRoom < 0 ? 0.0 : actionRoom;
 
     return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: height * maxHeightFraction),
+      constraints: BoxConstraints(maxHeight: maxHeight),
       child: Material(
         color: TastyColors.surfaceContainerLowest,
         elevation: 12,
@@ -65,7 +78,7 @@ class DriverMapSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (details.isNotEmpty && onExpandedChanged != null)
+            if (hasHandle)
               _Handle(
                 expanded: expanded,
                 label: expanded ? l.hideDetails : l.showDetails,
@@ -97,16 +110,19 @@ class DriverMapSheet extends StatelessWidget {
             ),
             if (action != null)
               Container(
-                padding: EdgeInsets.fromLTRB(
-                  DriverMetrics.pagePadding,
-                  10,
-                  DriverMetrics.pagePadding,
-                  MediaQuery.paddingOf(context).bottom + 12,
-                ),
+                constraints: BoxConstraints(maxHeight: actionMaxHeight),
+                padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
                 decoration: const BoxDecoration(
                   border: Border(top: BorderSide(color: TastyColors.brandLine)),
                 ),
-                child: action,
+                // Scrolls only when it is taller than its room; otherwise it
+                // is laid out as it is.
+                child: SingleChildScrollView(
+                  key: const Key('map-sheet-action'),
+                  primary: false,
+                  padding: const EdgeInsets.fromLTRB(DriverMetrics.pagePadding, 10, DriverMetrics.pagePadding, 12),
+                  child: action,
+                ),
               )
             else
               SizedBox(height: MediaQuery.paddingOf(context).bottom),

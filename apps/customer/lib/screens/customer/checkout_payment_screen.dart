@@ -1594,7 +1594,11 @@ class _AddressCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                // On a narrow phone or with large text the button moves to
+                // its own line instead of running off the card.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -1610,18 +1614,21 @@ class _AddressCard extends StatelessWidget {
                         children: [
                           Icon(p?.isSaved ?? false ? Icons.home : Icons.place, color: scheme.primary, size: 12),
                           const SizedBox(width: 4),
-                          Text(
-                            label,
-                            key: const Key('checkout-address-label'),
-                            style: text.labelSmall?.copyWith(
-                              color: scheme.primary,
-                              fontWeight: FontWeight.w700,
+                          Flexible(
+                            child: Text(
+                              label,
+                              key: const Key('checkout-address-label'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.labelSmall?.copyWith(
+                                color: scheme.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const Spacer(),
                     // The saved addresses, one tap away (TL-038).
                     if (savedCount > 0)
                       TextButton(

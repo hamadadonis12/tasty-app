@@ -39,7 +39,8 @@ class _DriverAgreementScreenState extends State<DriverAgreementScreen> {
     setState(() {
       _loading = false;
       _agreement = result.valueOrNull;
-      _error = result.failureOrNull?.message;
+      // Reading again after a refusal keeps the refusal on screen.
+      _error = result.failureOrNull?.message ?? _error;
     });
   }
 

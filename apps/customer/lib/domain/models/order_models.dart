@@ -274,11 +274,6 @@ class PricedLine {
   final int lineTotalCentimes;
   final String? notes;
   final List<PricedModifier> modifiers;
-
-  /// The menu's dish or meal deal, for "Reorder" (TL-060); null when it has
-  /// since been taken off the menu.
-  final String? itemId;
-  final String? comboId;
 }
 
 @immutable
@@ -719,6 +714,11 @@ class OrderLine {
   final int lineTotalCentimes;
   final String? notes;
   final List<PricedModifier> modifiers;
+
+  /// The menu's dish or meal deal, for "Reorder" (TL-060); null when it has
+  /// since been taken off the menu.
+  final String? itemId;
+  final String? comboId;
 }
 
 /// Where the order is, and where the driver carrying it is.

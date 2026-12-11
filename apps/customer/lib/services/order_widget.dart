@@ -66,8 +66,8 @@ class OrderWidgetMirror implements LiveOrderMirror {
       await _channel.invokeMethod<void>(method, arguments);
     } on MissingPluginException {
       // A build without the native side (or a test).
-    } on PlatformException catch (e) {
-      debugPrint('Order widget $method failed: ${e.code}');
+    } on PlatformException {
+      debugPrint('Order widget $method failed (platform error)');
     }
   }
 }

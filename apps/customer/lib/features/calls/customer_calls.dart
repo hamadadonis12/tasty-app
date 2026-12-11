@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:tastylife_calls/tastylife_calls.dart';
 import 'package:tastylife_push/tastylife_push.dart' show RemoteMessage;
@@ -116,7 +117,9 @@ class CustomerCalls with WidgetsBindingObserver {
         ..['voip_token'] = token;
       if ((await _client.post('/devices', body: body)).isSuccess) _sentVoipToken = token;
     } catch (e) {
-      debugPrint('Call push token not registered: $e');
+      // Only the kind of error: the request it failed on carries this
+      // phone's call push credential.
+      debugPrint('Calls: this phone is not registered for incoming calls (${e.runtimeType})');
     }
   }
 

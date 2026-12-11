@@ -1,5 +1,3 @@
-import 'dart:ui' show PlatformDispatcher;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_callkit_incoming/entities/entities.dart' as ck;
 import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart' as ck;
@@ -27,22 +25,20 @@ class CallKitRinger implements CallRinger {
       .where((action) => action != null)
       .cast<RingerAction>();
 
+  /// flutter_callkit_incoming 3 sends typed events: the call's id is in the
+  /// event's CallKitParams, or on the event itself for timeouts and mute.
   static RingerAction? _action(ck.CallEvent? event) {
-    if (event == null) return null;
-    final body = event.body;
-    final id = body is Map ? body['id'] : null;
-    if (id is! String || id.isEmpty) return null;
-
-    final type = switch (event.event) {
-      ck.Event.actionCallAccept => RingerActionType.accepted,
-      ck.Event.actionCallDecline => RingerActionType.declined,
-      ck.Event.actionCallEnded => RingerActionType.ended,
-      ck.Event.actionCallTimeout => RingerActionType.timedOut,
-      ck.Event.actionCallToggleMute => (body is Map && body['isMuted'] == true) ? RingerActionType.muted : RingerActionType.unmuted,
+    final (RingerActionType, String)? action = switch (event) {
+      ck.CallEventActionCallAccept(:final callKitParams) => (RingerActionType.accepted, callKitParams.id),
+      ck.CallEventActionCallDecline(:final callKitParams) => (RingerActionType.declined, callKitParams.id),
+      ck.CallEventActionCallEnded(:final callKitParams) => (RingerActionType.ended, callKitParams.id),
+      ck.CallEventActionCallTimeout(:final id) => (RingerActionType.timedOut, id),
+      ck.CallEventActionCallToggleMute(:final id, :final isMuted) => (isMuted ? RingerActionType.muted : RingerActionType.unmuted, id),
       _ => null,
     };
+    if (action == null || action.$2.isEmpty) return null;
 
-    return type == null ? null : RingerAction(type, id);
+    return RingerAction(action.$1, action.$2);
   }
 
   @override
@@ -72,10 +68,9 @@ class CallKitRinger implements CallRinger {
   Future<List<String>> answeredCalls() async {
     try {
       final calls = await ck.FlutterCallkitIncoming.activeCalls();
-      if (calls is! List) return const [];
       return [
-        for (final c in calls)
-          if (c is Map && c['id'] is String && (c['isAccepted'] == true || c['accepted'] == true)) c['id'] as String,
+        for (final call in calls)
+          if (call.id.isNotEmpty && call.isAccepted) call.id,
       ];
     } catch (_) {
       return const [];
@@ -113,8 +108,6 @@ class CallKitRinger implements CallRinger {
       handle: orderReference,
       type: 0,
       duration: ring.inMilliseconds,
-      textAccept: words.answer,
-      textDecline: words.decline,
       missedCallNotification: ck.NotificationParams(
         showNotification: true,
         isShowCallback: false,
@@ -131,6 +124,9 @@ class CallKitRinger implements CallRinger {
         incomingCallNotificationChannelName: words.incomingChannel,
         missedCallNotificationChannelName: words.missedChannel,
         isShowCallID: false,
+        // The buttons of Android's full-screen call; iPhones label their own.
+        textAccept: words.answer,
+        textDecline: words.decline,
       ),
       ios: ck.IOSParams(
         handleType: 'generic',

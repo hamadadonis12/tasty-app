@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:design_tokens/design_tokens.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show LiquidGlassWidgets;
@@ -13,7 +14,6 @@ import 'features/calls/customer_calls.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
 import 'services/crash_reporting.dart';
-import 'services/live_activity.dart';
 import 'services/live_order_card.dart';
 import 'services/live_order_notification.dart';
 import 'services/order_deep_link.dart';

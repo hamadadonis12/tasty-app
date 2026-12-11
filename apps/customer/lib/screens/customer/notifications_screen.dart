@@ -113,22 +113,28 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         borderRadius: TastyRadii.xlRadius,
         boxShadow: TastyShadows.ambient,
       ),
-      child: Column(
-        children: [
-          SwitchListTile(
-            key: const Key('inbox-notify-orders'),
-            value: settings.orderUpdates,
-            onChanged: (v) => _setSettings(orderUpdates: v),
-            title: Text(tr('Order updates')),
-            subtitle: Text(tr('When your order is accepted, on its way and delivered')),
-          ),
-          SwitchListTile(
-            key: const Key('inbox-notify-offers'),
-            value: settings.offers,
-            onChanged: (v) => _setSettings(offers: v),
-            title: Text(tr('Offers and news')),
-          ),
-        ],
+      // The switches' ripple shows on the card, not under it.
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: TastyRadii.xlRadius,
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            SwitchListTile(
+              key: const Key('inbox-notify-orders'),
+              value: settings.orderUpdates,
+              onChanged: (v) => _setSettings(orderUpdates: v),
+              title: Text(tr('Order updates')),
+              subtitle: Text(tr('When your order is accepted, on its way and delivered')),
+            ),
+            SwitchListTile(
+              key: const Key('inbox-notify-offers'),
+              value: settings.offers,
+              onChanged: (v) => _setSettings(offers: v),
+              title: Text(tr('Offers and news')),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -192,11 +192,22 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
     }
   }
 
+  /// The fields this step shows. A message for any other field goes above
+  /// the form, or the customer would never see it (audit CA-06).
+  Set<String> get _fieldsInView => switch (_step) {
+        _Step.choose => const {},
+        _Step.signInPhone => const {'phone'},
+        _Step.signInCode || _Step.signUpCode => const {'code'},
+        _Step.signUpDetails => const {'first_name', 'last_name', 'email', 'phone', 'terms'},
+        _Step.signUpAddress => const {'address'},
+      };
+
   void _fail(ApiFailure failure, {String? field}) {
     // The server's words for a field go under that field (TL-027).
+    final inView = _fieldsInView;
     final known = <String, String>{
       for (final entry in failure.fieldErrors.entries)
-        if (_fieldKeys.containsKey(entry.key) && entry.value.isNotEmpty) entry.key: entry.value.first,
+        if (inView.contains(entry.key) && entry.value.isNotEmpty) entry.key: entry.value.first,
     };
     if (known.isNotEmpty) {
       _showFieldErrors(known);
@@ -206,7 +217,13 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
       }
     }
 
-    var message = failure.firstErrorFor(field ?? '') ?? failure.firstFieldError ?? failure.message;
+    // Above the form: the first message no field in view is showing.
+    final unshown = <String>[
+      for (final entry in failure.fieldErrors.entries)
+        if (!known.containsKey(entry.key)) entry.value.first,
+    ];
+    var message = (known.containsKey(field) ? null : failure.firstErrorFor(field ?? '')) ??
+        (unshown.isEmpty ? failure.message : unshown.first);
 
     // The server's own words, and how long to wait when it said (RM-41):
     // "please wait" alone left people tapping again straight away.

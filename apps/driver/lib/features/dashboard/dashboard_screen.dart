@@ -122,7 +122,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
               onExpandedChanged: (value) => setState(() => _expanded = value),
               onRefresh: session.reconnect,
               summary: [
-                if (blocked) _KycBlocked(profile: profile!) else _StatusLine(online: session.isOnline),
+                if (blocked) _KycBlocked(profile: profile) else _StatusLine(online: session.isOnline),
 
                 if (session.syncStatus == SyncStatus.retrying || session.syncStatus == SyncStatus.offline) ...[
                   const SizedBox(height: 12),

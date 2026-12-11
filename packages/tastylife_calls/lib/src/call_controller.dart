@@ -57,7 +57,8 @@ class CallController extends ChangeNotifier {
   StreamSubscription<CallMediaEvent>? _mediaEvents;
   CallMedia? _media;
   Timer? _timer;
-  bool _polling = false;
+  /// The read under way, if any; a second [poll] waits for it.
+  Future<void>? _pollRun;
   bool _pollAgain = false;
   int _lastSignal = 0;
   bool _offerSent = false;
@@ -252,13 +253,19 @@ class CallController extends ChangeNotifier {
 
   /// Reads the call and the other phone's messages. Called on a timer, and
   /// at once when a push or the socket says something changed.
+  /// A call while a read is under way makes that read go round once more
+  /// and waits for it, so whoever asked sees what the server had by then.
   @visibleForTesting
-  Future<void> poll() async {
-    if (_polling) {
+  Future<void> poll() {
+    final running = _pollRun;
+    if (running != null) {
       _pollAgain = true;
-      return;
+      return running;
     }
-    _polling = true;
+    return _pollRun = _pollLoop().whenComplete(() => _pollRun = null);
+  }
+
+  Future<void> _pollLoop() async {
     try {
       do {
         _pollAgain = false;
@@ -286,7 +293,6 @@ class CallController extends ChangeNotifier {
         }
       } while (_pollAgain && busy);
     } finally {
-      _polling = false;
       checkTimeouts();
     }
   }

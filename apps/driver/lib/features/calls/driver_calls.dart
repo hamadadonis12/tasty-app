@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:tastylife_calls/tastylife_calls.dart';
 import 'package:tastylife_push/tastylife_push.dart';
@@ -126,8 +127,9 @@ class DriverCalls with WidgetsBindingObserver {
         ..['app'] = 'driver'
         ..['voip_token'] = token;
       if ((await _client.post('/devices', body: body)).isSuccess) _sentVoipToken = token;
-    } catch (e) {
-      debugPrint('Call push token not registered: $e');
+    } catch (_) {
+      // Not logged: the request carries this phone's call push credential.
+      // Tried again at the next sign-in; calls still ring with the app open.
     }
   }
 
@@ -209,7 +211,8 @@ CallWords driverCallWords(BuildContext context) {
 Future<void> driverBackgroundMessage(RemoteMessage message) async {
   try {
     await showIncomingCallFromPush(message.data, appName: 'TastyLife Driver');
-  } catch (e) {
-    debugPrint('Background call push failed: $e');
+  } catch (_) {
+    // Not logged: the push carries the call and the caller's details. The
+    // call still shows when the app is next opened.
   }
 }
