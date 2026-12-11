@@ -14,6 +14,7 @@ class CartItem {
     this.comboId,
     this.modifierIds = const <String>[],
     this.assetKey,
+    this.notes,
   });
 
   /// The id the UI keys this line by.
@@ -58,6 +59,16 @@ class CartItem {
 
   final int quantity;
 
+  /// What the customer asked the kitchen for this dish (plan O5), sent as
+  /// the line's `notes`. Null when there is none.
+  final String? notes;
+
+  /// [notes] trimmed, null when empty: what makes two lines the same.
+  String? get noteText {
+    final t = notes?.trim() ?? '';
+    return t.isEmpty ? null : t;
+  }
+
   /// True when this line can be ordered - that is, when it came from a backend
   /// menu and carries the ids the server needs.
   bool get isOrderable => isCombo || (menuItemId != null && menuItemId!.isNotEmpty);
@@ -75,6 +86,7 @@ class CartItem {
         'asset_key': assetKey,
         'modifier': modifier,
         'quantity': quantity,
+        if (noteText != null) 'notes': noteText,
       };
 
   static CartItem? fromJson(Object? json) {
@@ -93,6 +105,7 @@ class CartItem {
       assetKey: json['asset_key'] as String?,
       modifier: json['modifier'] as String?,
       quantity: (json['quantity'] as int?)?.clamp(1, CartController.maxQuantity) ?? 1,
+      notes: json['notes'] as String?,
     );
   }
 
@@ -107,6 +120,7 @@ class CartItem {
         assetKey: assetKey,
         modifier: modifier,
         quantity: quantity ?? this.quantity,
+        notes: notes,
       );
 }
 
@@ -303,7 +317,9 @@ class CartController extends ChangeNotifier {
           ? e.comboId == item.comboId
           : e.menuItemId != null
               ? e.menuItemId == item.menuItemId &&
-                  _sameModifiers(e.modifierIds, item.modifierIds)
+                  _sameModifiers(e.modifierIds, item.modifierIds) &&
+                  // A note for the kitchen makes a line of its own (O5).
+                  e.noteText == item.noteText
               : e.id == item.id && e.modifier == item.modifier,
     );
     if (i == -1) {
@@ -325,7 +341,12 @@ class CartController extends ChangeNotifier {
     }
     _items.removeAt(index);
     final same = _items.indexWhere(
-      (e) => !e.isCombo && e.menuItemId != null && e.menuItemId == updated.menuItemId && _sameModifiers(e.modifierIds, updated.modifierIds),
+      (e) =>
+          !e.isCombo &&
+          e.menuItemId != null &&
+          e.menuItemId == updated.menuItemId &&
+          _sameModifiers(e.modifierIds, updated.modifierIds) &&
+          e.noteText == updated.noteText,
     );
     if (same == -1) {
       _items.insert(index, updated.quantity > maxQuantity ? updated.copyWith(quantity: maxQuantity) : updated);

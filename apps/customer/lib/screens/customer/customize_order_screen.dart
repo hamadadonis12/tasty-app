@@ -220,12 +220,21 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
     }
     _groupKeys = List.generate(_item.modifiers.length, (_) => GlobalKey());
     _quantity = widget.editLine?.quantity ?? 1;
+    _notes = TextEditingController(text: widget.editLine?.noteText ?? '');
   }
+
+  /// "Anything the kitchen should know?" (plan O5): sent as the line's notes.
+  late final TextEditingController _notes;
+
+  /// The most a note may say. The API takes 255; a kitchen ticket reads
+  /// better short.
+  static const maxNoteLength = 140;
 
   @override
   void dispose() {
     _flashTimer?.cancel();
     _capTimer?.cancel();
+    _notes.dispose();
     super.dispose();
   }
 
@@ -339,6 +348,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
       image: _item.image,
       modifier: _selectedSummary().isEmpty ? null : _selectedSummary(),
       quantity: _quantity,
+      notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
     );
     if (_editing) {
       CartController.instance.replace(widget.editLine!, line);
@@ -589,6 +599,24 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
         ],
         for (var g = 0; g < _item.modifiers.length; g++)
           _buildModifierGroup(g, text, scheme),
+        // A note for the kitchen (plan O5), sent with this line.
+        Padding(
+          padding: const EdgeInsets.only(top: TastySpacing.stackLg),
+          child: TextField(
+            key: const Key('options-notes'),
+            controller: _notes,
+            maxLength: maxNoteLength,
+            maxLines: 3,
+            minLines: 1,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              labelText: tr('Anything the kitchen should know?'),
+              hintText: tr('For example: no onions, sauce on the side'),
+              border: const OutlineInputBorder(),
+            ),
+          ),
+        ),
       ];
 
   /// The quantity stepper and the Add button, pinned at the bottom.

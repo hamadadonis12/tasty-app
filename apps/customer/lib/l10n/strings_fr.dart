@@ -1877,4 +1877,9 @@ const frenchStrings = <String, String>{
       'Un livreur est en route vers le restaurant',
   'Your order is on its way':
       'Votre commande est en route',
+  // A note for the kitchen (plan O5)
+  'Anything the kitchen should know?':
+      'Une précision pour la cuisine ?',
+  'For example: no onions, sauce on the side':
+      'Par exemple : sans oignons, sauce à part',
 };

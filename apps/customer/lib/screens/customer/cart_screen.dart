@@ -619,7 +619,7 @@ class _LineRow extends StatelessWidget {
   /// The same line keeps its key while its count changes.
   String get _identity => item.isCombo
       ? 'combo:${item.comboId}'
-      : '${item.menuItemId ?? item.id}:${([...item.modifierIds]..sort()).join('+')}:${item.modifier ?? ''}';
+      : '${item.menuItemId ?? item.id}:${([...item.modifierIds]..sort()).join('+')}:${item.modifier ?? ''}:${item.noteText ?? ''}';
 
   @override
   Widget build(BuildContext context) {
@@ -678,6 +678,17 @@ class _LineRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: text.labelMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                if (item.noteText != null)
+                  Text(
+                    '“${item.noteText}”',
+                    key: Key('cart-line-note-$index'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontStyle: FontStyle.italic,
                     ),
                   ),
                 if (!item.isCombo)

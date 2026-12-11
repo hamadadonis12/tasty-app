@@ -922,6 +922,7 @@ class CheckoutController extends ChangeNotifier {
           itemId: itemId,
           quantity: line.quantity,
           modifierIds: line.modifierIds,
+          notes: line.noteText,
         ),
       );
     }
