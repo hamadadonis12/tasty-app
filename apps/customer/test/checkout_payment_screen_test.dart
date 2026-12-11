@@ -144,6 +144,10 @@ void main() {
     await pump(tester);
     expect(total(tester), '10 000 FC');
 
+    // Collapsed until asked for (plan C4).
+    expect(find.byKey(const Key('checkout-discount-field')), findsNothing);
+    await tester.tap(find.byKey(const Key('checkout-discount-open')));
+    await tester.pump();
     await tester.enterText(
       find.byKey(const Key('checkout-discount-field')),
       'welcome10',
@@ -175,6 +179,8 @@ void main() {
     addBurger();
     await pump(tester);
 
+    await tester.tap(find.byKey(const Key('checkout-discount-open')));
+    await tester.pump();
     await tester.enterText(
       find.byKey(const Key('checkout-discount-field')),
       'NOPE',
@@ -249,6 +255,9 @@ void main() {
     await pump(tester);
 
     expect(find.text('Espèces'), findsNothing); // The label is the API's.
+    expect(find.text('Vous avez un code ?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('checkout-discount-open')));
+    await tester.pump();
     expect(find.text('Code de réduction'), findsOneWidget);
     expect(find.text('Appliquer'), findsOneWidget);
     expect(find.text('Payez maintenant depuis votre téléphone'), findsWidgets);

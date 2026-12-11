@@ -8,7 +8,7 @@ import 'checkout_controller.dart';
 
 /// What the customer can do about one problem.
 enum CheckoutFix {
-  /// Take the item out of the basket.
+  /// Take the item out of the bag.
   remove,
 
   /// Keep only as many as the restaurant has left.
@@ -26,7 +26,7 @@ enum CheckoutFix {
   /// Go back to the menu and add more.
   addMore,
 
-  /// Price the basket again at today's prices.
+  /// Price the bag again at today's prices.
   acceptPrices,
 
   /// Deliver somewhere else.
@@ -53,14 +53,14 @@ class CheckoutIssue {
 
   final List<CheckoutFix> fixes;
 
-  /// The basket line it is about, by name or backend id, for remove/keep.
+  /// The bag line it is about, by name or backend id, for remove/keep.
   final String? item;
 
   /// How many the restaurant has left, for [CheckoutFix.keepAvailable].
   final int? available;
 }
 
-/// Every problem the server reported for this basket, all at once (customer
+/// Every problem the server reported for this bag, all at once (customer
 /// app audit P0 item 4): before Confirm, before signing in, each with a fix.
 ///
 /// Built only from what the API said - the price check's `changes` and its
@@ -187,7 +187,8 @@ bool _looksLikeId(String value) =>
 
 /// The button text for a fix.
 String checkoutFixLabel(CheckoutFix fix, CheckoutIssue issue) => switch (fix) {
-      CheckoutFix.remove => tr('Remove from basket'),
+      // The word the app uses everywhere else for it (TL-057).
+      CheckoutFix.remove => tr('Remove from bag'),
       CheckoutFix.keepAvailable => tr('Keep {count}', {'count': issue.available ?? 0}),
       CheckoutFix.scheduleLater => tr('Order for later'),
       CheckoutFix.chooseTime => tr('Choose another time'),
