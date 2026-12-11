@@ -6,14 +6,16 @@ import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
 import '../../screens/customer/cart_screen.dart';
 import '../../screens/customer/restaurant_detail_screen.dart';
+import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import '../../widgets/basket_guard.dart';
+import '../../widgets/change_notes.dart';
 import '../session/customer_services.dart';
 
 /// What "Reorder" managed to put back in the bag (TL-060).
 @immutable
 class ReorderOutcome {
-  const ReorderOutcome({required this.added, required this.missing});
+  const ReorderOutcome({required this.added, required this.missing, this.notes = const []});
 
   /// How many dishes went in.
   final int added;
@@ -21,6 +23,10 @@ class ReorderOutcome {
   /// The dishes (by name) that could not: sold out, off the menu, or an
   /// option that no longer exists.
   final List<String> missing;
+
+  /// What changed since that order, in plain words (plan RO1): each dish
+  /// that could not go back, and each price that moved.
+  final List<ChangeNote> notes;
 }
 
 /// The lines of a past order, as bag lines from today's menu (TL-060).
@@ -32,13 +38,27 @@ class ReorderOutcome {
 ReorderOutcome reorderInto(CartController cart, CustomerOrder order, Restaurant restaurant) {
   var added = 0;
   final missing = <String>[];
+  final notes = <ChangeNote>[];
+
+  void gone(String name) {
+    missing.add(name);
+    notes.add(ChangeNote.notAdded(name));
+  }
+
+  // A price the customer paid then, against today's (plan RO1). Receipts
+  // from before unit prices were sent say 0: nothing to compare.
+  void compare(String name, double today, int thenCentimes) {
+    final now = (today * 100).round();
+    if (thenCentimes <= 0 || now == thenCentimes) return;
+    notes.add(ChangeNote.price(name, formatFc(now ~/ 100), formatFc(thenCentimes ~/ 100)));
+  }
 
   for (final line in order.items) {
     final comboId = line.comboId;
     if (comboId != null) {
       final combo = restaurant.combos.where((c) => c.id == comboId).firstOrNull;
       if (combo == null) {
-        missing.add(line.name);
+        gone(line.name);
         continue;
       }
       cart.add(CartItem(
@@ -51,13 +71,14 @@ ReorderOutcome reorderInto(CartController cart, CustomerOrder order, Restaurant 
         modifier: combo.items.isEmpty ? null : combo.items.join(' + '),
         quantity: line.quantity,
       ));
+      compare(combo.name, combo.priceCentimes / 100, line.unitPriceCentimes);
       added += line.quantity;
       continue;
     }
 
     final item = restaurant.menu.where((m) => m.id == line.itemId).firstOrNull;
     if (item == null || !item.available) {
-      missing.add(line.name);
+      gone(line.name);
       continue;
     }
 
@@ -69,7 +90,7 @@ ReorderOutcome reorderInto(CartController cart, CustomerOrder order, Restaurant 
           if (o.id != null && wanted.contains(o.id)) (g, o),
     ];
     if (wanted.any((id) => id == null) || options.length != wanted.length) {
-      missing.add(line.name);
+      gone(line.name);
       continue;
     }
 
@@ -88,16 +109,21 @@ ReorderOutcome reorderInto(CartController cart, CustomerOrder order, Restaurant 
       modifier: options.isEmpty ? null : options.map((p) => p.$2.name).join(', '),
       quantity: line.quantity,
     ));
+    compare(item.name, price, line.unitPriceCentimes);
     added += line.quantity;
   }
 
-  return ReorderOutcome(added: added, missing: missing);
+  return ReorderOutcome(added: added, missing: missing, notes: notes);
 }
 
-/// "Reorder" (TL-060): the same dishes and options go back in the bag, from
-/// today's menu, and the bag opens. What cannot be had now is said, by name.
-/// It used to open the restaurant with an empty bag. The one way to reorder,
-/// from Home, Orders and the receipt alike (plan RO1, RO2).
+/// "Reorder" (TL-060, plan RO1): the same dishes and options go back in the
+/// bag, from today's menu, and the bag opens with what changed said at the
+/// top ("Fries is not available now, so it was not added", "Burger is now
+/// 9 500 FC (was 8 500 FC)"); the bag itself then checks the lot with the
+/// restaurant. A bag holding another restaurant's dishes is asked about
+/// first. When nothing can be ordered, it says so and opens the restaurant.
+/// The one way to reorder, from Home, Orders and the receipt alike (plan
+/// RO1, RO2).
 Future<void> reorderOrder(BuildContext context, CustomerOrder order) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final navigator = Navigator.of(context);
@@ -122,20 +148,31 @@ Future<void> reorderOrder(BuildContext context, CustomerOrder order) async {
     return;
   }
   if (!restaurant.canOrder) {
+    // Closed or paused: its page says when, and offers a time for later.
+    say(tr('{restaurant} is not taking orders right now.', {'restaurant': restaurant.name}));
     navigator.push(MaterialPageRoute(builder: (_) => RestaurantDetailScreen(restaurant: restaurant)));
     return;
   }
-  if (!await bindBasketTo(context, restaurant)) return;
-  if (!context.mounted) return;
 
-  final outcome = reorderInto(CartController.instance, receipt, restaurant);
-  if (outcome.added == 0) {
+  // Nothing orderable is said before the bag is touched: a bag from another
+  // restaurant is not emptied for nothing.
+  final trial = CartController.detached();
+  trial.setRestaurant(id: restaurant.id, name: restaurant.name, branchId: restaurant.branchId);
+  if (reorderInto(trial, receipt, restaurant).added == 0) {
     say(tr('None of these dishes can be ordered right now.'));
     navigator.push(MaterialPageRoute(builder: (_) => RestaurantDetailScreen(restaurant: restaurant)));
     return;
   }
-  if (outcome.missing.isNotEmpty) {
-    say(tr('Added to your bag. Not available now: {items}.', {'items': outcome.missing.join(', ')}));
-  }
-  navigator.push(MaterialPageRoute(builder: (_) => const CartScreen()));
+
+  // Another restaurant's dishes in the bag: asked first.
+  if (!await bindBasketTo(context, restaurant)) return;
+  if (!context.mounted) return;
+
+  final outcome = reorderInto(CartController.instance, receipt, restaurant);
+  navigator.push(MaterialPageRoute(
+    builder: (_) => CartScreen(
+      notes: outcome.notes,
+      notesTitle: outcome.notes.isEmpty ? null : tr('Your order is back in your bag'),
+    ),
+  ));
 }

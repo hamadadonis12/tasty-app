@@ -471,8 +471,9 @@ void main() {
 
       await pump(tester, const CheckoutPaymentScreen());
 
-      // The fake's discovery answer gives Burger Lab 25 minutes.
-      expect(find.text('About 25 min'), findsOneWidget);
+      // The fake's discovery answer gives Burger Lab 25 minutes: shown as
+      // a window, the same rule as the restaurant rows (plan C2).
+      expect(find.text('20–30 min'), findsOneWidget);
       expect(find.text('15–25 min'), findsNothing);
       expect(find.text('Schedule'), findsNothing);
       expect(find.byKey(const Key('checkout-schedule')), findsNothing);

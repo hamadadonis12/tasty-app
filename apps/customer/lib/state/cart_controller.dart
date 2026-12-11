@@ -96,13 +96,13 @@ class CartItem {
     );
   }
 
-  CartItem copyWith({int? quantity}) => CartItem(
+  CartItem copyWith({int? quantity, double? price}) => CartItem(
         id: id,
         menuItemId: menuItemId,
         comboId: comboId,
         modifierIds: modifierIds,
         name: name,
-        price: price,
+        price: price ?? this.price,
         image: image,
         assetKey: assetKey,
         modifier: modifier,
@@ -124,6 +124,10 @@ class CartItem {
 class CartController extends ChangeNotifier {
   CartController._();
   static final CartController instance = CartController._();
+
+  /// A bag of its own, not the app's: for working out what would go in one
+  /// without touching the customer's (a reorder that may find nothing).
+  CartController.detached() : this._();
 
   final List<CartItem> _items = [];
   List<CartItem> get items => List.unmodifiable(_items);
@@ -232,7 +236,23 @@ class CartController extends ChangeNotifier {
         'branch_id': _branchId,
         'asset_key': _restaurantAssetKey,
         'items': _items.map((i) => i.toJson()).toList(),
+        if (_changedAt != null) 'changed_at': _changedAt!.toUtc().toIso8601String(),
       };
+
+  /// When the lines last changed (plan B4): a bag left for a day is checked
+  /// again before it is trusted. Kept with the saved basket.
+  DateTime? _changedAt;
+  DateTime? get changedAt => _changedAt;
+
+  /// The clock, for tests.
+  @visibleForTesting
+  DateTime Function() clock = DateTime.now;
+
+  /// The lines changed: noted, then said.
+  void _linesChanged() {
+    _changedAt = clock();
+    notifyListeners();
+  }
 
   /// Put back a basket saved before Android closed the app. Ignored when the
   /// customer has already started a new one.
@@ -246,6 +266,8 @@ class CartController extends ChangeNotifier {
     _branchId = json['branch_id'] as String?;
     _restaurantAssetKey = json['asset_key'] as String?;
     _items.addAll(items);
+    // A bag put back is as old as when it was last changed, not as now.
+    _changedAt = DateTime.tryParse(json['changed_at'] as String? ?? '')?.toLocal() ?? clock();
     notifyListeners();
   }
 
@@ -290,7 +312,7 @@ class CartController extends ChangeNotifier {
       final total = _items[i].quantity + item.quantity;
       _items[i] = _items[i].copyWith(quantity: total > maxQuantity ? maxQuantity : total);
     }
-    notifyListeners();
+    _linesChanged();
   }
 
   /// Change a line already in the bag (TL-051): its options or quantity.
@@ -311,7 +333,7 @@ class CartController extends ChangeNotifier {
       final total = _items[same].quantity + updated.quantity;
       _items[same] = _items[same].copyWith(quantity: total > maxQuantity ? maxQuantity : total);
     }
-    notifyListeners();
+    _linesChanged();
   }
 
   /// The bag as it was, to put back after Clear (TL-051).
@@ -345,7 +367,7 @@ class CartController extends ChangeNotifier {
   void inc(int index) {
     if (!canIncrease(index)) return;
     _items[index] = _items[index].copyWith(quantity: _items[index].quantity + 1);
-    notifyListeners();
+    _linesChanged();
   }
 
   void dec(int index) {
@@ -356,13 +378,61 @@ class CartController extends ChangeNotifier {
     } else {
       _items[index] = _items[index].copyWith(quantity: next);
     }
-    notifyListeners();
+    _linesChanged();
   }
 
   void remove(int index) {
     if (index < 0 || index >= _items.length) return;
     _items.removeAt(index);
-    notifyListeners();
+    _linesChanged();
+  }
+
+  /// Put a line taken out back where it was (plan B3, "Undo"), as part of
+  /// the bag it was taken from: [owner] is [snapshot] from before. Refused
+  /// once the bag holds another restaurant's dishes: one order, one kitchen.
+  bool putBack(CartItem line, int index, Map<String, dynamic> owner) {
+    final restaurantId = owner['restaurant_id'] as String?;
+    if (_items.isNotEmpty && restaurantId != _restaurantId) return false;
+    if (_items.isEmpty) {
+      _restaurantId = restaurantId;
+      _restaurantName = owner['restaurant_name'] as String?;
+      _branchId = owner['branch_id'] as String?;
+      _restaurantAssetKey = owner['asset_key'] as String?;
+    }
+    final same = _items.indexWhere((e) => _sameLine(e, line));
+    if (same == -1) {
+      _items.insert(index.clamp(0, _items.length), line);
+    } else {
+      final total = _items[same].quantity + line.quantity;
+      _items[same] = _items[same].copyWith(quantity: total > maxQuantity ? maxQuantity : total);
+    }
+    _linesChanged();
+    return true;
+  }
+
+  /// The same dish with the same options, or the same meal deal.
+  static bool _sameLine(CartItem a, CartItem b) => a.isCombo || b.isCombo
+      ? a.comboId == b.comboId
+      : a.menuItemId != null
+          ? a.menuItemId == b.menuItemId && _sameModifiers(a.modifierIds, b.modifierIds)
+          : a.id == b.id && a.modifier == b.modifier;
+
+  /// Today's price for a line, as the server priced it when the bag was
+  /// checked (plan B2). Returns the price it had, or null when no line
+  /// matched or the price was already right.
+  double? updatePrice({String? menuItemId, String? comboId, List<String> modifierIds = const [], required double price}) {
+    for (var i = 0; i < _items.length; i++) {
+      final line = _items[i];
+      final match = comboId != null
+          ? line.comboId == comboId
+          : menuItemId != null && line.menuItemId == menuItemId && _sameModifiers(line.modifierIds, modifierIds);
+      if (!match) continue;
+      if ((line.price * 100).round() == (price * 100).round()) return null;
+      _items[i] = line.copyWith(price: price);
+      _linesChanged();
+      return line.price;
+    }
+    return null;
   }
 
   bool _matches(CartItem item, String key) =>
@@ -375,7 +445,7 @@ class CartController extends ChangeNotifier {
     final before = _items.length;
     _items.removeWhere((item) => _matches(item, key));
     final removed = before - _items.length;
-    if (removed > 0) notifyListeners();
+    if (removed > 0) _linesChanged();
     return removed;
   }
 
@@ -397,7 +467,7 @@ class CartController extends ChangeNotifier {
     _items
       ..clear()
       ..addAll(kept);
-    notifyListeners();
+    _linesChanged();
   }
 
   void clear() {
@@ -407,6 +477,7 @@ class CartController extends ChangeNotifier {
     _restaurantName = null;
     _branchId = null;
     _restaurantAssetKey = null;
+    _changedAt = null;
     notifyListeners();
   }
 }

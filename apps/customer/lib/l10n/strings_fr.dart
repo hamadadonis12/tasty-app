@@ -1636,4 +1636,67 @@ const frenchStrings = <String, String>{
       'Supprimer cette adresse ?',
   'Delete':
       'Supprimer',
+  // Package 2: bag & checkout
+  'A dish':
+      'Un plat',
+  'Check your phone.':
+      'Regardez votre téléphone.',
+  'Checking your bag…':
+      'Vérification de votre sac…',
+  'Delivering to your saved address: {label}. You can change it on this page.':
+      'Livraison à votre adresse enregistrée : {label}. Vous pouvez la changer sur cette page.',
+  'Didn\'t get the prompt? Send again':
+      'Pas reçu la demande ? Renvoyer',
+  'Enter your PIN.':
+      'Saisissez votre code PIN.',
+  'Have a code?':
+      'Vous avez un code ?',
+  'OK':
+      'OK',
+  'Only {count} left of {item}, so your bag has {count}.':
+      'Il ne reste que {count} × {item} : votre sac en contient maintenant {count}.',
+  'Pay for your order':
+      'Payer votre commande',
+  'Ready in {from}–{to} min':
+      'Prête dans {from}–{to} min',
+  'Remove from bag':
+      'Retirer du sac',
+  'The total changed to {amount}.':
+      'Le total est passé à {amount}.',
+  'The total changed to {amount}. Check it, then tap Confirm Order again.':
+      'Le total est passé à {amount}. Vérifiez-le, puis touchez de nouveau Confirmer la commande.',
+  'We will carry on by ourselves.':
+      'La suite se fait toute seule.',
+  'Your bag was updated':
+      'Votre sac a été mis à jour',
+  'Your order is back in your bag':
+      'Votre commande est de retour dans votre sac',
+  'Your order is kept for {time} while you pay.':
+      'Votre commande est gardée encore {time} le temps de payer.',
+  '{from}–{to} min':
+      '{from}–{to} min',
+  '{item} is not available now, so it was not added.':
+      '{item} n’est pas disponible pour le moment : il n’a pas été ajouté.',
+  '{item} is not available now. We took it out of your bag.':
+      '{item} n’est pas disponible pour le moment. Nous l’avons retiré de votre sac.',
+  '{item} is now {price} (was {old}).':
+      '{item} coûte maintenant {price} (avant : {old}).',
+  '{item} is sold out. We took it out of your bag.':
+      '{item} est épuisé. Nous l’avons retiré de votre sac.',
+  '{item} removed':
+      '{item} retiré',
+  '{item}: an option you chose is no longer offered. Tap it to choose again.':
+      '{item} : une option choisie n’est plus proposée. Touchez le plat pour choisir à nouveau.',
+  '{item}: {detail} Tap it to choose again.':
+      '{item} : {detail} Touchez le plat pour choisir à nouveau.',
+  '{restaurant} is closed now. Empty your bag, or come back when it opens.':
+      '{restaurant} est fermé pour le moment. Videz votre sac, ou revenez à l’ouverture.',
+  '{restaurant} is closed now. Schedule your order for later, or empty your bag.':
+      '{restaurant} est fermé pour le moment. Programmez votre commande pour plus tard, ou videz votre sac.',
+  '{restaurant} is not taking orders right now.':
+      '{restaurant} ne prend pas de commandes pour le moment.',
+  'Add {item} to your bag':
+      'Ajouter {item} à votre sac',
+  'You may also like':
+      'Vous aimerez aussi',
 };

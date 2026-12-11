@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import '../features/checkout/payment_resume.dart';
 import 'cart_controller.dart';
 import 'local_store.dart';
 
@@ -11,12 +12,19 @@ import 'local_store.dart';
 /// The basket lived only in memory, so switching to another app to answer a
 /// call could empty it. It holds dish names, chosen options and quantities -
 /// nothing about the person - and is cleared with the basket.
+///
+/// A basket that became an order still waiting for its mobile-money payment
+/// is not lost either (plan P3): that order's payment opens again at launch,
+/// with the basket kept for "Pay another way".
 class BasketStore {
-  BasketStore({BasketPersistence? store}) : _store = store ?? PreferencesLocalStore();
+  BasketStore({BasketPersistence? store, PaymentResume? payments})
+      : _store = store ?? PreferencesLocalStore(),
+        _payments = payments ?? PaymentResume.instance;
 
   static const _key = 'tastylife.basket';
 
   final BasketPersistence _store;
+  final PaymentResume _payments;
   Timer? _pending;
 
   /// Write now, without waiting for the pause after the last change.
@@ -38,6 +46,9 @@ class BasketStore {
     }
 
     cart.addListener(() => _scheduleSave(cart));
+
+    // Asks nothing of the server unless an order was left waiting.
+    unawaited(_payments.resumeOnLaunch());
   }
 
   void _scheduleSave(CartController cart) {

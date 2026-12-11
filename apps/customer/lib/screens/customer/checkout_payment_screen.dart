@@ -17,6 +17,7 @@ import '../../features/checkout/checkout_issues.dart';
 import '../../features/session/customer_session.dart';
 import '../../features/checkout/order_payment.dart';
 import '../../features/checkout/pay_step.dart';
+import '../../features/checkout/payment_resume.dart';
 import '../../features/location/address_map_preview.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/tracking/live_tracking_screen.dart';
@@ -35,7 +36,11 @@ import '../../l10n/tr.dart';
 /// amount to pay. A mobile-money order is then paid from here before the
 /// restaurant sees it (tracker CA-14, RM-21).
 class CheckoutPaymentScreen extends StatefulWidget {
-  const CheckoutPaymentScreen({super.key});
+  const CheckoutPaymentScreen({super.key, this.scheduleFirst = false});
+
+  /// Open the times for later straight away, when there are any: the bag of
+  /// a restaurant that is closed now (plan B4, "Schedule").
+  final bool scheduleFirst;
 
   @override
   State<CheckoutPaymentScreen> createState() => _CheckoutPaymentScreenState();
@@ -54,6 +59,9 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   late final TextEditingController _instructionsCtrl = TextEditingController(text: _instructionsDraft)
     ..addListener(() => _instructionsDraft = _instructionsCtrl.text);
   final _discountCtrl = TextEditingController();
+
+  /// "Have a code?" opens the code field in place (plan C4).
+  bool _codeOpen = false;
 
   /// The number a mobile-money payment is asked from: the account's own,
   /// unless the customer types another.
@@ -77,6 +85,17 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   int get _localSubtotalCentimes =>
       (CartController.instance.subtotal * 100).round();
 
+  /// The options chosen on a priced line (TL-051): the server's names for
+  /// them, or, from a server that sends none, the bag's own sentence for the
+  /// one line it can only be.
+  static String? _optionsOf(PricedLine line, List<CartItem> bag) {
+    if (line.modifiers.isNotEmpty) return line.modifiers.map((m) => m.name).join(', ');
+    final mine = bag
+        .where((b) => line.itemId.isNotEmpty ? b.menuItemId == line.itemId : b.isCombo && b.name == line.name)
+        .toList();
+    return mine.length == 1 ? mine.single.modifier : null;
+  }
+
   /// Shown in place of an amount the server has not priced: an ellipsis while
   /// it is being asked, a dash when it could not be.
   String get _pending =>
@@ -94,7 +113,9 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     // API's to say (tracker CA-14).
     _checkout.loadPaymentOptions();
     // The times for later, when the API offers any (tracker G-124).
-    _checkout.loadSlots();
+    _checkout.loadSlots().then((_) {
+      if (mounted && widget.scheduleFirst && _checkout.slots.offered) _pickSlot();
+    });
     // The restaurant list and open menus read again, so going back shows
     // today's state (customer app audit P0 item 2). Only a list already on
     // screen: a first read is checkout's own, above.
@@ -331,10 +352,24 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     }
   }
 
+  /*
+   * The rule from here to the payment (plan C5): nothing is added.
+   *
+   * No upsell, no membership, no "add a drink?" between Confirm Order and
+   * the order or its payment. What the customer confirmed - the lines, the
+   * fees and the total on the button - is what is ordered and charged. The
+   * only things that may stop Confirm are a problem the server reported, a
+   * total that moved (said, and confirmed with one more tap), and signing
+   * in.
+   */
   Future<void> _confirmOrderSteps() async {
     if (_placing || _checking) return;
 
     final session = CustomerServices.instance.session;
+
+    // The total the button showed when it was tapped (plan C3).
+    final shown = _quote?.payableCentimes;
+    _checkout.clearTotalChanged();
 
     // Problems are known before anyone signs in (customer app audit P0
     // item 4): a guest used to do the whole SMS sign-in only to be told
@@ -364,6 +399,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       setState(() => _placeError = null);
       return;
     }
+    if (_totalMoved(shown)) return;
 
     if (!session.isAuthenticated) {
       /*
@@ -377,6 +413,10 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       final signedIn = await showAuthGate(context, session: session);
 
       if (!signedIn || !mounted) return;
+
+      // To the account's own address now (TL-038), priced again there.
+      await _useAccountAddress();
+      if (!mounted || _issues.isNotEmpty || _totalMoved(shown)) return;
     }
 
     HapticFeedback.mediumImpact();
@@ -426,9 +466,16 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     // Priced on opening; asked again only when that price is old or the
     // basket changed (audit CA-17). The order itself is priced again by the
     // server inside the transaction that writes it.
+    final shown = _quote?.payableCentimes;
     if (!_checkout.hasFreshQuote) await _checkout.prepare();
 
     if (!mounted) return;
+
+    // A new price is a new total: said, and one more tap orders at it.
+    if (_checkout.stage == CheckoutStage.ready && _totalMoved(shown)) {
+      setState(() => _placing = false);
+      return;
+    }
 
     if (_checkout.stage == CheckoutStage.needsReview) {
       // The server says why - a closed branch, a required option not chosen -
@@ -505,6 +552,18 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     final order = _checkout.order;
     if (_checkout.needsPayment && order != null) {
       final options = _checkout.paymentOptions;
+      // The account's number, ready to use (plan P1): signing in here may
+      // have come after the field was made.
+      if (_phoneCtrl.text.trim().isEmpty) {
+        _phoneCtrl.text = CustomerServices.instance.session.profile?.phone ?? '';
+      }
+      // Kept on the phone until it is paid or cancelled, so leaving the app
+      // to approve it never loses it (plan P3).
+      unawaited(PaymentResume.instance.remember(PendingPayment(
+        orderId: order.id,
+        methodLabel: _checkout.selectedPaymentMethod?.label ?? '',
+        basket: _checkout.placedBasket,
+      )));
       setState(() {
         _placing = false;
         _orderPayment = OrderPayment(
@@ -527,9 +586,57 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     final payment = _orderPayment;
     if (payment == null) return;
     HapticFeedback.mediumImpact();
+    // From now on the phone has been asked: coming back to the app waits for
+    // its answer rather than asking again (plan P3).
+    unawaited(PaymentResume.instance.remember(PendingPayment(
+      orderId: payment.order.id,
+      methodLabel: payment.methodLabel,
+      started: true,
+      basket: _checkout.placedBasket,
+    )));
     final paid = await payment.pay(_phoneCtrl.text);
     if (!mounted || !paid) return;
+    unawaited(PaymentResume.instance.forget());
     await _openPlaced();
+  }
+
+  /// The total moved since the button showed [shown] (plan C3), or there
+  /// was no total on it yet: said where the customer is looking, and the
+  /// next tap orders at the total now on the button.
+  bool _totalMoved(int? shown) {
+    final now = _quote?.payableCentimes;
+    if (now == null || now == shown) return false;
+    setState(() {
+      _checking = false;
+      _placeError = tr('The total changed to {amount}. Check it, then tap Confirm Order again.', {'amount': _fc(now)});
+    });
+    return true;
+  }
+
+  /// Signed in at checkout (TL-038): a guest browsing from a spot on the map
+  /// now has an account, and its default address is where the order goes -
+  /// an order cannot go to an unsaved spot anyway. Said, with the way to
+  /// change it right there on the address card.
+  Future<void> _useAccountAddress() async {
+    if (_checkout.isPickup) return;
+    final session = CustomerServices.instance.session;
+    if (session.deliveryPoint?.isSaved ?? false) return;
+    final addresses = session.addresses;
+    if (addresses.isEmpty) return;
+    final preferred = addresses.firstWhere(
+      (a) => a.isDefault,
+      orElse: () => addresses.firstWhere((a) => a.id == session.profile?.defaultAddressId, orElse: () => addresses.first),
+    );
+    await session.selectAddress(preferred.id);
+    if (!mounted) return;
+    await _afterAddressChange();
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      key: const Key('checkout-account-address'),
+      content: Text(tr('Delivering to your saved address: {label}. You can change it on this page.', {
+        'label': addressLabelText(preferred.label),
+      })),
+    ));
   }
 
   /// Live tracking for an order on its way; the order itself, with its time,
@@ -647,6 +754,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   Future<void> _cancelUnpaid() async {
     final cancelled = await _orderPayment?.cancel() ?? false;
     if (!mounted || !cancelled) return;
+    unawaited(PaymentResume.instance.forget());
 
     final messenger = ScaffoldMessenger.maybeOf(context);
     Navigator.of(context).maybePop();
@@ -663,6 +771,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     if (payment == null) return;
     final cancelled = await payment.cancel();
     if (!mounted || !cancelled) return;
+    unawaited(PaymentResume.instance.forget());
 
     _checkout.reopenAfterCancel();
     setState(() {
@@ -827,8 +936,9 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
             listenable: _checkout,
             builder: (context, _) {
               // Ready to collect after the kitchen's time; delivered after
-              // the delivery estimate.
-              final eta = _checkout.isPickup ? _checkout.preparationMinutes : _checkout.branch?.etaMinutes;
+              // the delivery estimate. A window, the same as on the
+              // restaurant's row and menu, never a bare number (plan C2).
+              final window = _checkout.asapWindow;
               final slot = _checkout.scheduledSlot;
               final locked = _checkout.order != null || _placing || _checkout.isBusy;
               return Column(
@@ -837,11 +947,11 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                     key: const Key('checkout-asap'),
                     icon: Icons.bolt,
                     title: tr('ASAP'),
-                    sub: eta == null || eta <= 0
+                    sub: window == null
                         ? null
                         : _checkout.isPickup
-                        ? tr('Ready in about {minutes} min', {'minutes': eta})
-                        : tr('About {minutes} min', {'minutes': eta}),
+                        ? tr('Ready in {from}–{to} min', {'from': window.$1, 'to': window.$2})
+                        : tr('{from}–{to} min', {'from': window.$1, 'to': window.$2}),
                     selected: slot == null,
                     onTap: !_checkout.slots.offered || locked || slot == null
                         ? null
@@ -986,6 +1096,8 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
               codeController: _discountCtrl,
               locked: _checkout.order != null || _placing,
               money: _fc,
+              codeOpen: _codeOpen,
+              onOpenCode: () => setState(() => _codeOpen = true),
             ),
           ),
           const SizedBox(height: TastySpacing.sectionGap),
@@ -1031,18 +1143,23 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                       children: [
                         // The server's priced lines once it has answered;
                         // the cart's own lines until then.
+                        // Each with the options chosen (TL-051).
                         if (quote != null && quote.lines.isNotEmpty)
-                          for (final line in quote.lines)
+                          for (final (i, line) in quote.lines.indexed)
                             _LineItem(
+                              key: Key('checkout-line-$i'),
                               qty: '${line.quantity}×',
                               name: line.name,
+                              options: _optionsOf(line, items),
                               price: _fc(line.lineTotalCentimes),
                             )
                         else
-                          for (final it in items)
+                          for (final (i, it) in items.indexed)
                             _LineItem(
+                              key: Key('checkout-line-$i'),
                               qty: '${it.quantity}×',
                               name: it.name,
+                              options: it.modifier,
                               price: _fc((it.lineTotal * 100).round()),
                             ),
                         const Divider(height: 16),
@@ -1105,16 +1222,26 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                             Expanded(
                               child: Text(tr('Total'), style: text.titleLarge),
                             ),
-                            Text(
-                              // What the customer pays, after a code and
-                              // points: the amount the order is placed at.
-                              quote == null ? _pending : _fc(quote.payableCentimes),
-                              key: const Key('checkout-total'),
-                              style: text.headlineSmall?.copyWith(
-                                color: scheme.primary,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
+                            // Smaller rather than cut off with large text
+                            // on a narrow phone.
+                            Flexible(
+                              flex: 2,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: Text(
+                                  // What the customer pays, after a code and
+                                  // points: the amount the order is placed at.
+                                  quote == null ? _pending : _fc(quote.payableCentimes),
+                                  key: const Key('checkout-total'),
+                                  maxLines: 1,
+                                  style: text.headlineSmall?.copyWith(
+                                    color: scheme.primary,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ],
@@ -1178,6 +1305,17 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                 _ConfirmSummary(quote: _quote!, pickup: _checkout.isPickup, money: _fc),
                 const SizedBox(height: TastySpacing.stackSm),
               ],
+              // A price that ran out was asked again and moved (plan C3).
+              if (_checkout.totalChangedTo != null && _placeError == null && _issues.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: TastySpacing.stackSm),
+                  child: Text(
+                    tr('The total changed to {amount}.', {'amount': _fc(_checkout.totalChangedTo!)}),
+                    key: const Key('checkout-total-changed'),
+                    textAlign: TextAlign.center,
+                    style: text.bodySmall?.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w700),
+                  ),
+                ),
               // Said while the button waits longer than it should.
               if ((_placing || _checking) && _slow)
                 Padding(
@@ -1284,12 +1422,18 @@ class _SavingsCard extends StatelessWidget {
     required this.codeController,
     required this.locked,
     required this.money,
+    required this.codeOpen,
+    required this.onOpenCode,
   });
 
   final CheckoutController checkout;
   final TextEditingController codeController;
   final bool locked;
   final String Function(int centimes) money;
+
+  /// The code field is shown; until then "Have a code?" (plan C4).
+  final bool codeOpen;
+  final VoidCallback onOpenCode;
 
   @override
   Widget build(BuildContext context) {
@@ -1374,6 +1518,19 @@ class _SavingsCard extends StatelessWidget {
                 ),
               ],
             )
+          // Most orders have no code: one quiet line, opening the field in
+          // place (plan C4).
+          else if (!codeOpen && discount == null && codeController.text.isEmpty)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const Key('checkout-discount-open'),
+                onPressed: locked ? null : onOpenCode,
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(48, 44)),
+                icon: const Icon(Icons.local_offer_outlined, size: 18),
+                label: Text(tr('Have a code?')),
+              ),
+            )
           else ...[
             Row(
               children: [
@@ -1382,6 +1539,7 @@ class _SavingsCard extends StatelessWidget {
                     key: const Key('checkout-discount-field'),
                     controller: codeController,
                     enabled: !locked,
+                    autofocus: codeOpen && discount == null && codeController.text.isEmpty,
                     textCapitalization: TextCapitalization.characters,
                     decoration: InputDecoration(
                       hintText: tr('Discount code'),
@@ -1567,8 +1725,12 @@ class _AddressCard extends StatelessWidget {
               Positioned(
                 top: 10,
                 right: 10,
+                // The theme's own surface and ink, so the chip reads in dark
+                // mode too (TL-028): it was white with black text in both.
                 child: Material(
-                  color: Colors.white,
+                  key: const Key('checkout-address-edit-chip'),
+                  color: scheme.surfaceContainerHighest,
+                  elevation: 1,
                   borderRadius: TastyRadii.fullRadius,
                   child: InkWell(
                     key: const Key('checkout-address-edit'),
@@ -1581,7 +1743,7 @@ class _AddressCard extends StatelessWidget {
                       ),
                       child: Text(
                         tr('Edit'),
-                        style: text.labelMedium?.copyWith(color: Colors.black87),
+                        style: text.labelMedium?.copyWith(color: scheme.onSurface),
                       ),
                     ),
                   ),
@@ -1909,10 +2071,13 @@ class _TimeChoice extends StatelessWidget {
                 ),
               ),
               if (sub != null)
-                Text(
-                  sub!,
-                  style: text.labelMedium?.copyWith(
-                    color: foreground.withValues(alpha: 0.8),
+                Flexible(
+                  child: Text(
+                    sub!,
+                    textAlign: TextAlign.end,
+                    style: text.labelMedium?.copyWith(
+                      color: foreground.withValues(alpha: 0.8),
+                    ),
                   ),
                 ),
             ],
@@ -2010,10 +2175,13 @@ class _PaymentTile extends StatelessWidget {
 }
 
 class _LineItem extends StatelessWidget {
-  const _LineItem({required this.qty, required this.name, required this.price});
+  const _LineItem({super.key, required this.qty, required this.name, required this.price, this.options});
   final String qty;
   final String name;
   final String price;
+
+  /// The options chosen, as one line (TL-051).
+  final String? options;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -2034,8 +2202,21 @@ class _LineItem extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Expanded(child: Text(name, style: text.bodyMedium)),
-          Text(price, style: text.titleSmall),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: text.bodyMedium),
+                if ((options ?? '').trim().isNotEmpty)
+                  Text(
+                    options!.trim(),
+                    style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(child: Text(price, textAlign: TextAlign.end, style: text.titleSmall)),
         ],
       ),
     );
@@ -2055,7 +2236,7 @@ class _SummaryRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(child: Text(label, style: style)),
-          Text(value, style: style),
+          Flexible(child: Text(value, textAlign: TextAlign.end, style: style)),
         ],
       ),
     );

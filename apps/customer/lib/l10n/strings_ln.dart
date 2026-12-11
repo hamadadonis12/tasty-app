@@ -42,4 +42,42 @@ const lingalaStrings = <String, String>{
   'No saved addresses yet.': 'Adresse moko te ebombami naino.',
   'Delete this address?': 'Olongola adresse oyo?',
   'Delete': 'Longola',
+  // Package 2: bag & checkout
+  'A dish': 'Bilei moko',
+  'Check your phone.': 'Tala telefone na yo.',
+  'Checking your bag…': 'Tozali kotala sakosi na yo…',
+  'Delivering to your saved address: {label}. You can change it on this page.':
+      'Tokomema yango na adresse na yo: {label}. Okoki kobongola yango awa.',
+  'Didn\'t get the prompt? Send again': 'Ozwi demande te? Tinda lisusu',
+  'Enter your PIN.': 'Koma code PIN na yo.',
+  'Have a code?': 'Ozali na code?',
+  'OK': 'OK',
+  'Only {count} left of {item}, so your bag has {count}.':
+      'Etikali kaka {count} ya {item}, yango wana sakosi na yo ezali na {count}.',
+  'Pay for your order': 'Futa commande na yo',
+  'Ready in {from}–{to} min': 'Ekozala prêt na {from}–{to} min',
+  'Remove from bag': 'Longola na sakosi',
+  'The total changed to {amount}.': 'Total ebongwani: {amount}.',
+  'The total changed to {amount}. Check it, then tap Confirm Order again.':
+      'Total ebongwani: {amount}. Tala yango, sima finá lisusu Confirmer la commande.',
+  'We will carry on by ourselves.': 'Tokokoba yango biso moko.',
+  'Your bag was updated': 'Sakosi na yo ebongisami',
+  'Your order is back in your bag': 'Commande na yo ezongi na sakosi na yo',
+  'Your order is kept for {time} while you pay.': 'Tobombi commande na yo {time} mpo ofuta.',
+  '{from}–{to} min': '{from}–{to} min',
+  '{item} is not available now, so it was not added.': '{item} ezali te sikoyo, yango wana tobakisi yango te.',
+  '{item} is not available now. We took it out of your bag.': '{item} ezali te sikoyo. Tolongoli yango na sakosi na yo.',
+  '{item} is now {price} (was {old}).': 'Ntalo ya {item} ezali sikoyo {price} (liboso {old}).',
+  '{item} is sold out. We took it out of your bag.': '{item} esili. Tolongoli yango na sakosi na yo.',
+  '{item} removed': '{item} elongolami',
+  '{item}: an option you chose is no longer offered. Tap it to choose again.':
+      '{item}: option oyo oponaki ezali lisusu te. Finá yango mpo opona lisusu.',
+  '{item}: {detail} Tap it to choose again.': '{item}: {detail} Finá yango mpo opona lisusu.',
+  '{restaurant} is closed now. Empty your bag, or come back when it opens.':
+      '{restaurant} ekangami sikoyo. Longola nyonso na sakosi, to zonga ntango ekofungwama.',
+  '{restaurant} is closed now. Schedule your order for later, or empty your bag.':
+      '{restaurant} ekangami sikoyo. Pona ngonga mpo na sima, to longola nyonso na sakosi.',
+  '{restaurant} is not taking orders right now.': '{restaurant} ezwi commande te sikoyo.',
+  'Add {item} to your bag': 'Bakisa {item} na sakosi na yo',
+  'You may also like': 'Okolinga mpe',
 };
