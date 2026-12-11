@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
@@ -9,6 +11,7 @@ import 'package:flutter/services.dart';
 
 import '../../features/checkout/bag_check.dart';
 import '../../features/session/customer_services.dart';
+import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
@@ -151,6 +154,54 @@ Route<dynamic>? _menuRouteBelow(BuildContext context, CartController cart) {
   return found;
 }
 
+/// "You may also like" (plan B5): up to three drinks or desserts from the
+/// bag's own restaurant, found by the menu's category names, that are not
+/// in the bag yet. Nothing from another restaurant, nothing paid for.
+List<MenuItem> alsoLikeFrom(Restaurant restaurant, List<CartItem> bag) {
+  final inBag = {for (final line in bag) ?line.menuItemId};
+  return [
+    for (final item in restaurant.menu)
+      if (item.available && !inBag.contains(item.id) && _drinkOrDessert(item.category)) item,
+  ].take(3).toList();
+}
+
+/// A category of drinks or desserts, in English or French ("Boissons",
+/// "Desserts & glaces"), whole words only: a steak is not tea.
+bool _drinkOrDessert(String category) {
+  final lower = category.toLowerCase();
+  if (lower.contains('ice cream')) return true;
+  return lower.split(RegExp(r'[^a-zà-ÿ]+')).any(_sideWords.contains);
+}
+
+const _sideWords = {
+  'drink', 'drinks', 'beverage', 'beverages', 'juice', 'juices', 'soda', 'sodas', 'smoothie', 'smoothies', //
+  'milkshake', 'milkshakes', 'shake', 'shakes', 'coffee', 'tea', 'dessert', 'desserts', 'sweet', 'sweets', //
+  'boisson', 'boissons', 'jus', 'café', 'cafés', 'thé', 'thés', 'glace', 'glaces',
+};
+
+/// A suggestion into the bag (plan B5): straight in when there is nothing
+/// to choose, through its options when there is.
+Future<void> addAlsoLike(BuildContext context, Restaurant restaurant, MenuItem item) async {
+  HapticFeedback.selectionClick();
+  if (item.modifiers.any((g) => g.required || g.minSelect > 0)) {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => CustomizeOrderScreen(item: item, restaurantName: restaurant.name, restaurant: restaurant),
+    ));
+    return;
+  }
+  CartController.instance.add(CartItem(
+    id: item.id,
+    menuItemId: item.id,
+    assetKey: item.assetKey,
+    name: item.name,
+    price: item.price,
+    image: item.image,
+  ));
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+    SnackBar(content: Text(tr('{item} added to your bag', {'item': item.name}))),
+  );
+}
+
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key, this.notes = const [], this.notesTitle});
 
@@ -171,6 +222,9 @@ class _CartScreenState extends State<CartScreen> {
   bool _closed = false;
   bool _canSchedule = false;
 
+  /// The bag's restaurant's menu, for "You may also like" (plan B5).
+  Restaurant? _menu;
+
   @override
   void initState() {
     super.initState();
@@ -185,6 +239,7 @@ class _CartScreenState extends State<CartScreen> {
     final session = CustomerServices.instance.session;
     if (session.deliveryPoint == null || cart.branchId == null) return;
 
+    unawaited(_loadMenu(cart.branchId!));
     setState(() => _checking = true);
     BagCheckResult result;
     try {
@@ -202,6 +257,17 @@ class _CartScreenState extends State<CartScreen> {
         if (!_notes.contains(note)) _notes.add(note);
       }
     });
+  }
+
+  Future<void> _loadMenu(String branchId) async {
+    Restaurant? menu;
+    try {
+      menu = await CustomerServices.instance.catalogue.loadMenu(branchId);
+    } catch (_) {
+      return; // Nothing suggested; the bag works without.
+    }
+    if (!mounted || menu == null || CartController.instance.branchId != branchId) return;
+    setState(() => _menu = menu);
   }
 
   void _schedule() {
@@ -280,14 +346,22 @@ class _CartScreenState extends State<CartScreen> {
               ),
             ?notes,
           ];
+          // Under the bag's own lines, never before them; not while the
+          // kitchen is closed (plan B5).
+          final menu = _menu;
+          final also = menu == null || _closed || !menu.canOrder ? const <MenuItem>[] : alsoLikeFrom(menu, cart.items);
+          final footer = <Widget>[if (also.isNotEmpty) _AlsoLike(items: also, restaurant: menu!)];
           return ListView.separated(
             // Clear the frosted app bar (status bar + toolbar) at the top.
             padding: EdgeInsets.fromLTRB(TastySpacing.marginPage, top, TastySpacing.marginPage, 140),
-            itemCount: header.length + cart.items.length,
+            itemCount: header.length + cart.items.length + footer.length,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (_, i) => i < header.length
-                ? header[i]
-                : _LineRow(index: i - header.length, item: cart.items[i - header.length]),
+            itemBuilder: (_, i) {
+              if (i < header.length) return header[i];
+              final line = i - header.length;
+              if (line < cart.items.length) return _LineRow(index: line, item: cart.items[line]);
+              return footer[line - cart.items.length];
+            },
           );
         },
       ),
@@ -403,6 +477,79 @@ class _BagHeader extends StatelessWidget {
           icon: const Icon(Icons.add, size: 18),
           label: Text(tr('Add more items')),
         ),
+      ],
+    );
+  }
+}
+
+/// "You may also like" (plan B5): a drink or a dessert from the same
+/// kitchen, one tap away, under the bag's lines. Never shown between
+/// Confirm Order and paying (plan C5).
+class _AlsoLike extends StatelessWidget {
+  const _AlsoLike({required this.items, required this.restaurant});
+
+  final List<MenuItem> items;
+  final Restaurant restaurant;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Column(
+      key: const Key('bag-also-like'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: TastySpacing.stackSm),
+        Semantics(header: true, child: Text(tr('You may also like'), style: text.titleMedium)),
+        const SizedBox(height: TastySpacing.stackSm),
+        for (final item in items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: TastySpacing.stackSm),
+            child: Material(
+              color: scheme.surfaceContainerLowest,
+              borderRadius: TastyRadii.lgRadius,
+              child: InkWell(
+                key: Key('bag-also-like-${item.id}'),
+                borderRadius: TastyRadii.lgRadius,
+                onTap: () => addAlsoLike(context, restaurant, item),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: TastyRadii.mdRadius,
+                        child: SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: TastyFoodImage(
+                            path: item.image,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(color: scheme.surfaceContainer),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleSmall),
+                            Text(formatFc(item.price.round()), style: text.labelMedium?.copyWith(color: scheme.primary)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.add_circle_outline,
+                        color: scheme.primary,
+                        semanticLabel: tr('Add {item} to your bag', {'item': item.name}),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

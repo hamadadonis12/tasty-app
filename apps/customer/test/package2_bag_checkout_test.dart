@@ -1,3 +1,4 @@
+import 'package:customer/domain/models/catalogue_models.dart';
 import 'package:customer/domain/models/checkout_models.dart';
 import 'package:customer/domain/models/order_models.dart';
 import 'package:customer/features/checkout/checkout_controller.dart';
@@ -71,6 +72,24 @@ void main() {
     for (final line in lines) {
       cart.add(line);
     }
+  }
+
+  MenuItemDto dish(String id, String name, int centimes, {bool available = true}) =>
+      MenuItemDto(id: id, name: name, priceCentimes: centimes, available: available, modifierGroups: const []);
+
+  /// Drinks and desserts on Burger Lab's menu, and a dish that is neither.
+  void drinksAndDesserts() {
+    backend.moreCategories = [
+      MenuCategoryDto(id: 'cat-drinks', name: 'Drinks', items: [
+        dish('item-cola', 'Cola', 150000),
+        dish('item-juice', 'Passion juice', 200000),
+      ]),
+      MenuCategoryDto(id: 'cat-sweet', name: 'Desserts & glaces', items: [
+        dish('item-cake', 'Chocolate cake', 300000, available: false),
+        dish('item-ice', 'Vanilla ice', 250000),
+      ]),
+      MenuCategoryDto(id: 'cat-steak', name: 'Steaks', items: [dish('item-steak', 'Rib steak', 2000000)]),
+    ];
   }
 
   void bagFromShawarMama() {
@@ -297,17 +316,62 @@ void main() {
       await open(tester, const CartScreen());
 
       expect(listed(), before + 1);
-      expect(backend.calls.last, 'validateCart');
+      expect(backend.calls, contains('validateCart'));
+    });
+
+    testWidgets('suggests drinks and desserts from the same menu, one tap to add (B5)', (tester) async {
+      drinksAndDesserts();
+      await signedInSession(backend);
+      bagFromBurgerLab([burger()]);
+      await open(tester, const CartScreen());
+
+      expect(find.byKey(const Key('bag-also-like')), findsOneWidget);
+      expect(find.text('You may also like'), findsOneWidget);
+      expect(find.byKey(const Key('bag-also-like-item-cola')), findsOneWidget);
+      expect(find.byKey(const Key('bag-also-like-item-juice')), findsOneWidget);
+      expect(find.byKey(const Key('bag-also-like-item-ice')), findsOneWidget);
+      // Sold out, or not a drink or a dessert: not offered.
+      expect(find.byKey(const Key('bag-also-like-item-cake')), findsNothing);
+      expect(find.byKey(const Key('bag-also-like-item-steak')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('bag-also-like-item-cola')));
+      await settle(tester);
+
+      expect(CartController.instance.items.map((i) => i.name), ['Cheese Burger EK', 'Cola']);
+      expect(CartController.instance.items.last.menuItemId, 'item-cola');
+      expect(find.byKey(const Key('bag-also-like-item-cola')), findsNothing);
+    });
+
+    testWidgets('suggests nothing while the restaurant is closed (B5)', (tester) async {
+      drinksAndDesserts();
+      await signedInSession(backend);
+      bagFromBurgerLab([burger()]);
+      backend.cartAnswer = (_) => const CartValidation(
+            branchId: 'branch-burger',
+            lines: [],
+            subtotalCentimes: 0,
+            deliveryFeeCentimes: 0,
+            totalCentimes: 0,
+            deliveryFeeBasis: '',
+            orderable: false,
+            changes: [CartChange(type: 'branch_closed', item: '', detail: '')],
+          );
+      await open(tester, const CartScreen());
+
+      expect(find.byKey(const Key('bag-closed')), findsOneWidget);
+      expect(find.byKey(const Key('bag-also-like')), findsNothing);
     });
 
     testWidgets('lays out at 320 px with text at 200%', (tester) async {
+      drinksAndDesserts();
       await signedInSession(backend);
       bagFromBurgerLab([burger(modifier: 'Well done, Bacon', modifierIds: const ['mod-well', 'mod-bacon']), wings()]);
-      await open(tester, const CartScreen(), size: const Size(320, 640), textScale: 2);
+      await open(tester, const CartScreen(), size: const Size(320, 2400), textScale: 2);
 
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('bag-add-more')), findsOneWidget);
       expect(find.byKey(const Key('bag-checkout')), findsOneWidget);
+      expect(find.byKey(const Key('bag-also-like')), findsOneWidget);
     });
   });
 

@@ -1686,4 +1686,8 @@ const frenchStrings = <String, String>{
       '{restaurant} est fermé pour le moment. Programmez votre commande pour plus tard, ou videz votre sac.',
   '{restaurant} is not taking orders right now.':
       '{restaurant} ne prend pas de commandes pour le moment.',
+  'Add {item} to your bag':
+      'Ajouter {item} à votre sac',
+  'You may also like':
+      'Vous aimerez aussi',
 };

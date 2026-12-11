@@ -362,6 +362,10 @@ class FakeBackend {
   /// The branch's meal deals (audit G-125). None unless a test adds them.
   List<ComboDto> combos = const [];
 
+  /// Menu sections after "Burgers", such as drinks and desserts for "You
+  /// may also like" (plan B5). None unless a test adds them.
+  List<MenuCategoryDto> moreCategories = const [];
+
   /// Price of one unit of a line: a combo at its bundle price, a dish at its own.
   int priceOfLine(CartLineRequest line) {
     if (line.isCombo) {
@@ -800,6 +804,7 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
         branchName: 'Gombe',
         categories: [
           MenuCategoryDto(id: 'cat-1', name: 'Burgers', items: List.of(backend.menuItems)),
+          ...backend.moreCategories,
         ],
         combos: List.of(backend.combos),
         address: backend.branchAddress,

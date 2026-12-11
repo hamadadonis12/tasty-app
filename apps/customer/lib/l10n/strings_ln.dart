@@ -73,4 +73,6 @@ const lingalaStrings = <String, String>{
   '{restaurant} is closed now. Schedule your order for later, or empty your bag.':
       '{restaurant} ekangami sikoyo. Pona ngonga mpo na sima, to longola nyonso na sakosi.',
   '{restaurant} is not taking orders right now.': '{restaurant} ezwi commande te sikoyo.',
+  'Add {item} to your bag': 'Bakisa {item} na sakosi na yo',
+  'You may also like': 'Okolinga mpe',
 };
