@@ -334,6 +334,8 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                           'discount': tr('Points discount'),
                           'total': tr('Total'),
                           'tip': tr('Tip for your driver'),
+                          'soldBy': tr('Sold by'),
+                          'orderedThrough': tr('Ordered through'),
                         },
                       ),
                     ),

@@ -2,6 +2,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../config/company_details.dart';
 import '../domain/models/order_models.dart';
 
 pw.Widget _metaRow(String label, String value) => pw.Padding(
@@ -44,6 +45,7 @@ Future<void> shareOrderReceiptPdf(
   const orange = PdfColor.fromInt(0xFF895100);
   const muted = PdfColor.fromInt(0xFF6B6B6B);
   final totals = order.totals;
+  final seller = [order.restaurant, order.branch].whereType<String>().join(' · ');
 
   String fc(int centimes) => _fmtFc((centimes / 100).round());
 
@@ -93,6 +95,21 @@ Future<void> shareOrderReceiptPdf(
               _metaRow(labels['tip']!, fc(order.amountDue - order.totalCentimes)),
             _metaRow(labels['total']!, fc(order.amountDue)),
           ],
+          // Who sold it and how to reach them, as on the receipt screen
+          // (QA TL-041).
+          pw.Divider(color: PdfColors.grey300),
+          if (seller.isNotEmpty && labels['soldBy'] != null) _metaRow(labels['soldBy']!, seller),
+          if (labels['orderedThrough'] != null)
+            _metaRow(
+              labels['orderedThrough']!,
+              CompanyDetails.legalDetailsComplete
+                  ? '${CompanyDetails.legalEntityName}, ${CompanyDetails.registeredAddress}'
+                  : 'TastyLife',
+            ),
+          pw.Text(
+            '${CompanyDetails.supportPhone} · ${CompanyDetails.supportEmail}',
+            style: const pw.TextStyle(fontSize: 9, color: muted),
+          ),
         ],
       ),
     ),
