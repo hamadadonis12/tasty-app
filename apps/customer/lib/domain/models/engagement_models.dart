@@ -89,3 +89,80 @@ class ReferralStatus {
   final String? nextTierName;
   final int? pointsToNextTier;
 }
+
+/// One message in a request to support: the customer's own, or support's
+/// reply (TL-011).
+@immutable
+class SupportMessage {
+  const SupportMessage({required this.fromSupport, required this.body, this.at});
+
+  factory SupportMessage.fromJson(Map<String, dynamic> json) => SupportMessage(
+        fromSupport: json['from'] == 'support',
+        body: json['body'] as String? ?? '',
+        at: DateTime.tryParse(json['at'] as String? ?? '')?.toLocal(),
+      );
+
+  final bool fromSupport;
+  final String body;
+  final DateTime? at;
+}
+
+/// A request the customer sent to support, with its reference and, once
+/// loaded on its own, the conversation (TL-011).
+@immutable
+class SupportRequest {
+  const SupportRequest({
+    required this.id,
+    required this.reference,
+    required this.topic,
+    required this.status,
+    this.message,
+    this.orderId,
+    this.orderReference,
+    this.restaurant,
+    this.replies = 0,
+    this.openedAt,
+    this.messages = const [],
+  });
+
+  factory SupportRequest.fromJson(Map<String, dynamic> json) {
+    final order = (json['order'] as Map?)?.cast<String, dynamic>();
+
+    return SupportRequest(
+      id: json['id'] as String? ?? '',
+      reference: json['reference'] as String? ?? '',
+      topic: json['topic'] as String? ?? 'other',
+      status: json['status'] as String? ?? 'open',
+      message: json['message'] as String?,
+      orderId: order?['id'] as String?,
+      orderReference: order?['reference'] as String?,
+      restaurant: order?['restaurant'] as String?,
+      replies: (json['replies'] as num?)?.toInt() ?? 0,
+      openedAt: DateTime.tryParse(json['opened_at'] as String? ?? '')?.toLocal(),
+      messages: ((json['messages'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => SupportMessage.fromJson(e.cast<String, dynamic>()))
+          .toList(growable: false),
+    );
+  }
+
+  final String id;
+  final String reference;
+
+  /// order_late, order_wrong, payment, account or other.
+  final String topic;
+
+  /// open, acknowledged (support is on it) or resolved.
+  final String status;
+  final String? message;
+  final String? orderId;
+  final String? orderReference;
+  final String? restaurant;
+
+  /// How many times support has answered.
+  final int replies;
+  final DateTime? openedAt;
+  final List<SupportMessage> messages;
+
+  bool get isClosed => status == 'resolved';
+}

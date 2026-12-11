@@ -1,6 +1,7 @@
 import 'package:customer/domain/models/checkout_models.dart';
 import 'package:customer/domain/models/order_models.dart';
 import 'package:customer/features/checkout/checkout_controller.dart';
+import 'package:customer/features/support/support_screens.dart';
 import 'package:customer/features/tracking/live_tracking_screen.dart';
 import 'package:customer/features/session/customer_services.dart';
 import 'package:customer/screens/customer/account_profile_screen.dart';
@@ -528,21 +529,23 @@ void main() {
       await pump(tester, const HelpSupportScreen());
 
       expect(find.text('Live chat'), findsNothing);
-      expect(find.textContaining('90'), findsNothing);
       expect(find.textContaining('wallet'), findsNothing);
       expect(find.textContaining('credit you'), findsNothing);
-      expect(find.textContaining('7 days'), findsNothing);
+      // The whole number and address, not "+243 …" (TL-012).
+      expect(find.text('+243 89 700 5500'), findsOneWidget);
+      expect(find.text('support@tastylife.cd'), findsOneWidget);
+      expect(find.textContaining('…'), findsNothing);
 
       await tester.ensureVisible(find.text('Get help'));
       await tester.tap(find.text('Get help'));
       await tester.pumpAndSettle();
 
-      // The real support line, with the order's reference to quote - not a
-      // "reported" message for a report that went nowhere.
-      expect(find.text('+243 89 700 5500'), findsOneWidget);
+      // A form to say what is wrong, about that order (TL-011) - not a
+      // reference in a toast that disappears.
+      expect(find.byType(ContactSupportScreen), findsOneWidget);
       final reference = CustomerServices.instance.orders.orders.first.reference;
       expect(find.textContaining(reference), findsOneWidget);
-      expect(find.textContaining('Reported'), findsNothing);
+      expect(find.byKey(const Key('support-message')), findsOneWidget);
     });
 
     testWidgets('notifications: an honest empty state, nothing seeded',

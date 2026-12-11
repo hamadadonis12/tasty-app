@@ -1192,4 +1192,100 @@ const frenchStrings = <String, String>{
       'Modifications de ces conditions',
   'When these terms change, the new version is shown here with a new date at the top. Using the app after that means you accept the new version.':
       'Quand ces conditions changent, la nouvelle version est affichée ici avec une nouvelle date en haut. Utiliser l’application ensuite signifie que vous acceptez la nouvelle version.',
+  'While your order is on its way it is at the top of the Orders tab, and in the bar above the tabs. Tap it to follow it live as the restaurant and the driver move it along.':
+      'Tant que votre commande est en cours, elle est en haut de l’onglet Commandes et dans la barre au-dessus des onglets. Touchez-la pour la suivre en direct à mesure que le restaurant et le livreur avancent.',
+  'How can I pay?':
+      'Comment payer ?',
+  'Checkout shows the ways to pay that work for your order. You can always pay in cash: to the driver when your order arrives, or at the counter when you collect it. Mobile money (M-Pesa, Orange Money, Airtel Money) is shown at checkout only where it is available; a mobile-money order goes to the restaurant once it is paid.':
+      'Le paiement affiche les moyens de payer disponibles pour votre commande. Vous pouvez toujours payer en espèces : au livreur à l’arrivée de votre commande, ou au comptoir si vous la retirez vous-même. Le mobile money (M-Pesa, Orange Money, Airtel Money) n’apparaît au paiement que là où il est disponible ; une commande payée par mobile money part au restaurant une fois payée.',
+  'Can I cancel my order?':
+      'Puis-je annuler ma commande ?',
+  'Yes, from the order page, until the restaurant accepts it. An order for later can be cancelled until it is sent to the restaurant. After that, ask for help on the order from Help & support.':
+      'Oui, depuis la page de la commande, tant que le restaurant ne l’a pas acceptée. Une commande programmée peut être annulée tant qu’elle n’a pas été envoyée au restaurant. Ensuite, demandez de l’aide sur la commande depuis Aide et assistance.',
+  'How do refunds work?':
+      'Comment fonctionnent les remboursements ?',
+  'If an order is cancelled before it reaches you, you do not pay for it. Paid in cash: there is nothing to refund. Paid by mobile money: the refund starts automatically and goes back to the number that paid. Points you used are given back. If a refund has not arrived after 7 days, send us a message with your order reference.':
+      'Si une commande est annulée avant de vous parvenir, vous ne la payez pas. Payée en espèces : il n’y a rien à rembourser. Payée par mobile money : le remboursement part automatiquement vers le numéro qui a payé. Les points utilisés vous sont rendus. Si un remboursement n’est pas arrivé après 7 jours, écrivez-nous avec la référence de la commande.',
+  'Open Help & support and tap Send us a message. Choose the order, say what went wrong and send. You get a request reference, and our answer appears under My requests and as a notification.':
+      'Ouvrez Aide et assistance et touchez Nous écrire. Choisissez la commande, décrivez le problème et envoyez. Vous recevez une référence de demande, et notre réponse apparaît dans Mes demandes et en notification.',
+  'Can I collect my order myself?':
+      'Puis-je retirer ma commande moi-même ?',
+  'Yes, where the restaurant offers it: choose Pick up at checkout. There is no delivery fee. You are told when it is ready; show your order reference at the counter.':
+      'Oui, si le restaurant le propose : choisissez À emporter au paiement. Il n’y a pas de frais de livraison. Vous êtes prévenu quand elle est prête ; montrez la référence de la commande au comptoir.',
+  'Can I order for later?':
+      'Puis-je commander pour plus tard ?',
+  'Yes: at checkout choose Schedule for later and pick a time. The order is sent to the restaurant shortly before that time, and you can cancel it until then.':
+      'Oui : au paiement, choisissez Programmer pour plus tard et choisissez une heure. La commande est envoyée au restaurant peu avant cette heure, et vous pouvez l’annuler jusque-là.',
+  'How do I change my details or delete my account?':
+      'Comment modifier mes informations ou supprimer mon compte ?',
+  'Open Profile, then Personal information to change your name and email. Your phone number is how you sign in, so send us a message to change it. Delete my account is at the end of Profile and in Settings.':
+      'Ouvrez Profil, puis Informations personnelles pour modifier votre nom et votre e-mail. Votre numéro de téléphone sert à vous connecter : écrivez-nous pour le changer. Supprimer mon compte se trouve en bas de Profil et dans Réglages.',
+  '1 reply':
+      '1 réponse',
+  '{count} replies':
+      '{count} réponses',
+  'Add a message':
+      'Ajouter un message',
+  'Choose what it is about.':
+      'Choisissez le sujet.',
+  'Closed':
+      'Close',
+  'For example: the drink was missing.':
+      'Par exemple : la boisson manquait.',
+  'My account':
+      'Mon compte',
+  'My requests':
+      'Mes demandes',
+  'New message':
+      'Nouveau message',
+  'No answer yet. Our team will reply here.':
+      'Pas encore de réponse. Notre équipe vous répondra ici.',
+  'No requests yet':
+      'Aucune demande pour l’instant',
+  'Not about an order':
+      'Pas au sujet d’une commande',
+  'Order {reference}':
+      'Commande {reference}',
+  'Send us a message':
+      'Nous écrire',
+  'Sent':
+      'Envoyée',
+  'Sent. Your reference is {reference}. We will answer here and send you a notification.':
+      'Envoyée. Votre référence est {reference}. Nous vous répondrons ici et vous enverrons une notification.',
+  'Sign in to see your requests':
+      'Connectez-vous pour voir vos demandes',
+  'Sign in to write to us':
+      'Connectez-vous pour nous écrire',
+  'Something else':
+      'Autre chose',
+  'Support is on it':
+      'L’assistance s’en occupe',
+  'TastyLife support':
+      'Assistance TastyLife',
+  'Tell us what happened.':
+      'Dites-nous ce qui s’est passé.',
+  'This request is closed. Send a new message if you still need help.':
+      'Cette demande est close. Envoyez un nouveau message si vous avez encore besoin d’aide.',
+  'What happened?':
+      'Que s’est-il passé ?',
+  'What is it about?':
+      'De quoi s’agit-il ?',
+  'When you write to us, your request and our answers appear here.':
+      'Quand vous nous écrivez, votre demande et nos réponses apparaissent ici.',
+  'Which order is it about?':
+      'Quelle commande est concernée ?',
+  'Write your message first.':
+      'Écrivez d’abord votre message.',
+  'You':
+      'Vous',
+  'You get a reference straight away. Our answer appears under My requests and as a notification.':
+      'Vous recevez une référence tout de suite. Notre réponse apparaît dans Mes demandes et en notification.',
+  'Your messages and our answers':
+      'Vos messages et nos réponses',
+  'Your messages and our answers are kept with your account.':
+      'Vos messages et nos réponses sont conservés avec votre compte.',
+  'Your messages and our answers are kept with your account. You can also call or email us.':
+      'Vos messages et nos réponses sont conservés avec votre compte. Vous pouvez aussi nous appeler ou nous écrire par e-mail.',
+  'Your request':
+      'Votre demande',
 };
