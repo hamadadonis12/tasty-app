@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:customer/api/api_error.dart';
 import 'package:customer/api/app_config.dart';
 import 'package:customer/api/result.dart';
+import 'package:customer/domain/models/branch_status.dart';
 import 'package:customer/domain/models/catalogue_models.dart';
 import 'package:customer/domain/models/checkout_models.dart';
 import 'package:customer/domain/models/customer_models.dart';
@@ -310,6 +311,53 @@ class FakeBackend {
       ),
     ];
   }
+
+  // --- Package 1: browse & menu (HungerStation plan F3, F5, F6, R2, R4) ----
+
+  /// Per branch, what the restaurant list says about delivery, pictures,
+  /// ratings and state. Empty by default, like an API that does not send
+  /// them yet: the app must then say nothing rather than guess.
+  final Map<String, int> deliveryFeeByBranch = {};
+  final Map<String, int> freeDeliveryOverByBranch = {};
+  final Map<String, int> smallOrderThresholdByBranch = {};
+  final Map<String, String> coverUrlByBranch = {};
+  final Map<String, String> logoUrlByBranch = {};
+  final Map<String, ({double average, int count})> ratingByBranch = {};
+  final Map<String, BranchStatus> stateByBranch = {};
+
+  /// The menu's most ordered dishes, by id; none by default (plan R4).
+  List<String> popularItemIds = const [];
+
+  /// [list] with whatever a test set above.
+  List<ServiceableRestaurant> withBrowseExtras(List<ServiceableRestaurant> list) => [
+        for (final r in list)
+          ServiceableRestaurant(
+            id: r.id,
+            branchId: r.branchId,
+            slug: r.slug,
+            name: r.name,
+            branchName: r.branchName,
+            isOpen: stateByBranch[r.branchId]?.canOrder ?? r.isOpen,
+            orderable: stateByBranch[r.branchId]?.canOrder ?? r.orderable,
+            promoted: r.promoted,
+            description: r.description,
+            address: r.address,
+            etaMinutes: r.etaMinutes,
+            nextOpeningAt: r.nextOpeningAt,
+            cuisines: r.cuisines,
+            tags: r.tags,
+            district: r.district,
+            ratingAverage: ratingByBranch[r.branchId]?.average ?? r.ratingAverage,
+            ratingCount: ratingByBranch[r.branchId]?.count ?? r.ratingCount,
+            currency: r.currency,
+            branchState: stateByBranch[r.branchId] ?? r.branchState,
+            deliveryFeeCentimes: deliveryFeeByBranch[r.branchId] ?? r.deliveryFeeCentimes,
+            freeDeliveryOverCentimes: freeDeliveryOverByBranch[r.branchId] ?? r.freeDeliveryOverCentimes,
+            smallOrderThresholdCentimes: smallOrderThresholdByBranch[r.branchId] ?? r.smallOrderThresholdCentimes,
+            logoUrl: logoUrlByBranch[r.branchId] ?? r.logoUrl,
+            coverUrl: coverUrlByBranch[r.branchId] ?? r.coverUrl,
+          ),
+      ];
 
   static const burger = MenuItemDto(
     id: 'item-burger',
@@ -765,7 +813,7 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
       return Failure(failure);
     }
 
-    return Success(backend.restaurantsFor(lat, lng));
+    return Success(backend.withBrowseExtras(backend.restaurantsFor(lat, lng)));
   }
 
   @override
@@ -807,6 +855,7 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
         openingHours: List.of(backend.openingHours),
         minimumOrderCentimes: backend.minimumOrderCentimes,
         deliveryFeeFromCentimes: backend.deliveryFeeFromCentimes,
+        popularItemIds: List.of(backend.popularItemIds),
       ),
     );
   }

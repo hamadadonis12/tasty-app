@@ -46,9 +46,11 @@ class CatalogueAssembler {
       cuisine: source.cuisines.map((c) => c.name).join(', '),
       // The branch's district when the restaurant set one; its name otherwise.
       district: source.district ?? source.branchName,
-      // The API sends no storefront photo yet: the branded placeholder
-      // (RM-39), not a bundled one.
-      heroImage: '',
+      // The restaurant's own cover photo (https) when the API sends one;
+      // otherwise the branded placeholder (RM-39), not a bundled one.
+      heroImage: source.coverUrl ?? '',
+      coverUrl: source.coverUrl,
+      logoUrl: source.logoUrl,
       // Customers' own ratings. Zero (no stars shown) until somebody rates.
       rating: source.ratingAverage ?? 0.0,
       reviewCount: source.ratingCount,
@@ -70,6 +72,12 @@ class CatalogueAssembler {
       // deliberately not guessed here either.
       etaMinutes: source.etaMinutes ?? 0,
       deliveryFee: 0,
+      // The fee to the chosen address, when the API says (HungerStation
+      // plan F3); never guessed.
+      deliveryFeeCentimes: source.deliveryFeeCentimes,
+      freeDeliveryOverCentimes: source.freeDeliveryOverCentimes,
+      smallOrderThresholdCentimes: source.smallOrderThresholdCentimes,
+      popularItemIds: menu?.popularItemIds ?? const [],
 
       menu: menu == null ? const [] : items(menu, assetKey),
     );
