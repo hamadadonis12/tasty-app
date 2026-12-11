@@ -24,8 +24,6 @@ import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/rewards/rewards_screen.dart';
 import '../../features/orders/order_history_screen.dart';
 import '../../features/orders/reorder.dart';
-import '../../widgets/basket_guard.dart';
-import 'cart_screen.dart';
 import 'restaurant_detail_screen.dart';
 import 'smart_search_screen.dart';
 import '../../widgets/listenable_selector.dart';
@@ -1452,7 +1450,7 @@ class _OrderAgainRow extends StatelessWidget {
               key: Key('reorder-${order.id}'),
               onPressed: () {
                 HapticFeedback.mediumImpact();
-                reorderFromHome(context, order);
+                reorderOrder(context, order);
               },
               style: FilledButton.styleFrom(
                 minimumSize: const Size(0, 36),
@@ -1556,49 +1554,4 @@ String homeGreeting(DateTime now, String firstName) {
   return name.isEmpty
       ? greeting
       : tr('{greeting}, {name}', {'greeting': greeting, 'name': name});
-}
-
-/// "Reorder" (TL-060): the same dishes and options go back in the bag, from
-/// today's menu, and the bag opens. What cannot be had now is said, by name.
-/// It used to open the restaurant with an empty bag.
-Future<void> reorderFromHome(BuildContext context, CustomerOrder order) async {
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  final navigator = Navigator.of(context);
-  final catalogue = CustomerServices.instance.catalogue;
-  final branchId = order.branchId;
-  final name = order.restaurant ?? tr('This restaurant');
-
-  void say(String message) => messenger?.showSnackBar(SnackBar(content: Text(message)));
-
-  // The same kitchen, if it can reach the customer now. Saying so beats
-  // opening some other restaurant.
-  if (branchId == null || catalogue.byBranchId(branchId) == null) {
-    say(tr('{restaurant} is not delivering to you right now.', {'restaurant': name}));
-    return;
-  }
-
-  final receipt = order.items.isEmpty ? await CustomerServices.instance.orders.receipt(order.id) : order;
-  final restaurant = await catalogue.loadMenu(branchId);
-  if (!context.mounted) return;
-  if (receipt == null || restaurant == null) {
-    say(tr('Something went wrong. Please try again.'));
-    return;
-  }
-  if (!restaurant.canOrder) {
-    navigator.push(MaterialPageRoute(builder: (_) => RestaurantDetailScreen(restaurant: restaurant)));
-    return;
-  }
-  if (!await bindBasketTo(context, restaurant)) return;
-  if (!context.mounted) return;
-
-  final outcome = reorderInto(CartController.instance, receipt, restaurant);
-  if (outcome.added == 0) {
-    say(tr('None of these dishes can be ordered right now.'));
-    navigator.push(MaterialPageRoute(builder: (_) => RestaurantDetailScreen(restaurant: restaurant)));
-    return;
-  }
-  if (outcome.missing.isNotEmpty) {
-    say(tr('Added to your bag. Not available now: {items}.', {'items': outcome.missing.join(', ')}));
-  }
-  navigator.push(MaterialPageRoute(builder: (_) => const CartScreen()));
 }
