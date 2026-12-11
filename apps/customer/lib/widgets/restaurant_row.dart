@@ -78,7 +78,8 @@ class RestaurantFactsLine extends StatelessWidget {
         children: [
           Icon(Icons.star_rounded, size: 16, color: scheme.primary),
           const SizedBox(width: 2),
-          Text(value, style: text),
+          // Wraps rather than overflows at large text on a narrow phone.
+          Flexible(child: Text(value, style: text)),
         ],
       );
       if (onRatingTap == null) return part;
@@ -111,7 +112,7 @@ class RestaurantFactsLine extends StatelessWidget {
             children: [
               Icon(Icons.pedal_bike, size: 15, color: scheme.onSurfaceVariant),
               const SizedBox(width: 3),
-              Text(restaurant.etaRange, style: text),
+              Flexible(child: Text(restaurant.etaRange, style: text)),
             ],
           ),
           if (fee != null) ...[
