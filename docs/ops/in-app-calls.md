@@ -273,8 +273,9 @@ CallKit), `apps/*/lib/features/calls`.
 
 ## Not done yet
 
-- The customer's in-app call button shows while the order is on its way;
-  after delivery only the driver can call back (the server allows both for 30
-  minutes).
+- After delivery the customer's call-back row shows for the server's 30
+  minutes only if the tracking screen saw a driver on the order while the app
+  was running. Opened later (a fresh start after delivery), it does not show:
+  that needs the API to say until when calls are allowed on the order.
 - iPhone: the audio session handover between CallKit and WebRTC
   (`didActivateAudioSession`) is left to the plugin; see the test list above.

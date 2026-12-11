@@ -49,8 +49,10 @@ Read this first if you are continuing in Cursor or on the MacBook.
   - Turn on the Xcode capabilities: Push Notifications, and Background Modes with Voice over IP, Audio and Remote notifications.
   - Test on two real phones.
 - **Known gaps:**
-  - no TURN over TLS;
-  - the customer's call button hides after delivery;
+  - TURN over TLS is off until `TURN_TLS_PORT` is set (see
+    docs/ops/in-app-calls.md);
+  - after delivery the customer's call-back row shows only if tracking saw
+    the driver during that run of the app;
   - check the `isAccepted` field of `flutter_callkit_incoming`.
 
 ## Next work: HungerStation experience (not started)
