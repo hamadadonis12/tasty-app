@@ -167,6 +167,15 @@ class FakeBackend {
   double? trackingDriverLng = 15.301;
   int pollAfterSeconds = 5;
 
+  /// After ordering (plan T3, T5, T7): the delivery's estimate, a masked
+  /// number for the driver, and a tracking check that keeps failing.
+  DateTime? trackingDropoffEtaAt;
+  String? trackingDriverContact;
+  ApiFailure? trackingFailure;
+
+  /// Order history in pages of this size; null answers with every order.
+  int? historyPageSize;
+
   /// Every code this fake has handed out, newest last.
   final List<String> issuedHandoverCodes = [];
 
@@ -218,9 +227,15 @@ class FakeBackend {
       driverLat: trackingDriverLat,
       driverLng: trackingDriverLng,
       driverLocationAt: trackingDriverLat == null ? null : DateTime.now(),
+      dropoffEtaAt: trackingDropoffEtaAt,
+      driverContact: trackingDriverContact,
     );
   }
   int loyaltyPoints = 0;
+
+  /// The order the ledger's "earned" line names, when a test wants one
+  /// (plan A1: "+120 points" on that order).
+  String? loyaltyOrderReference;
 
   CustomerProfile _profile = const CustomerProfile(
     id: 'customer-1',
@@ -1187,6 +1202,18 @@ class FakeOrderingRepository implements OrderingRepository {
       return Failure(failure);
     }
 
+    // Pages of a set size, for the Orders tab's "Load more" (plan §2.12).
+    final size = backend.historyPageSize;
+    if (size != null) {
+      final all = backend.orders.reversed.toList();
+      return Success(Paged(
+        items: all.skip((page - 1) * size).take(size).toList(),
+        page: page,
+        perPage: size,
+        total: all.length,
+      ));
+    }
+
     return Success(
       Paged(items: List.of(backend.orders.reversed), page: page, perPage: perPage,
           total: backend.orders.length),
@@ -1265,6 +1292,9 @@ class FakeOrderingRepository implements OrderingRepository {
   @override
   Future<Result<OrderTracking>> tracking(String orderId) async {
     backend.calls.add('tracking');
+
+    final lasting = backend.trackingFailure;
+    if (lasting != null) return Failure(lasting);
 
     final failure = backend.nextFailure;
     if (failure != null) {
@@ -1348,6 +1378,7 @@ class FakeLoyaltyRepository implements LoyaltyRepository {
               id: 'l1',
               reason: 'earned',
               points: backend.loyaltyPoints,
+              orderReference: backend.loyaltyOrderReference,
               occurredAt: DateTime.now(),
             ),
         ],
