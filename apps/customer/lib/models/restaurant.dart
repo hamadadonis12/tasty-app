@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/models/branch_status.dart';
 import '../domain/models/catalogue_models.dart';
+import '../widgets/eta_window_text.dart';
 import '../widgets/tasty_brand_logos.dart';
 import 'menu_item.dart';
 import '../l10n/tr.dart';
@@ -33,6 +34,12 @@ class Restaurant {
     this.combos = const [],
     this.currency = 'CDF',
     this.branchStatus,
+    this.deliveryFeeCentimes,
+    this.freeDeliveryOverCentimes,
+    this.smallOrderThresholdCentimes,
+    this.logoUrl,
+    this.coverUrl,
+    this.popularItemIds = const [],
   });
 
   /// The storefront's official logo asset.
@@ -101,6 +108,12 @@ class Restaurant {
         combos: combos,
         currency: currency,
         branchStatus: next,
+        deliveryFeeCentimes: deliveryFeeCentimes,
+        freeDeliveryOverCentimes: freeDeliveryOverCentimes,
+        smallOrderThresholdCentimes: smallOrderThresholdCentimes,
+        logoUrl: logoUrl,
+        coverUrl: coverUrl,
+        popularItemIds: popularItemIds,
       );
 
   final String name;
@@ -110,7 +123,8 @@ class Restaurant {
   final double rating;
   final int reviewCount;
 
-  /// Lower bound of the ETA range in minutes; we display "${etaMinutes}–${etaMinutes+10} min".
+  /// The backend's estimate in minutes, 0 for none; shown as a window
+  /// ("25–35 min") by [etaRange].
   final int etaMinutes;
   final double deliveryFee;
 
@@ -130,14 +144,33 @@ class Restaurant {
   /// Order subtotal (in USD) above which delivery is free for this restaurant.
   final double freeDeliveryMinimum;
 
+  /// The delivery fee to the chosen address in centimes, 0 for free
+  /// delivery, or null when the API did not say (HungerStation plan F3).
+  final int? deliveryFeeCentimes;
+
+  /// The subtotal (centimes) from which delivery is free, or null.
+  final int? freeDeliveryOverCentimes;
+
+  /// Below this subtotal (centimes) a small-order fee applies, or null
+  /// (plan R2).
+  final int? smallOrderThresholdCentimes;
+
+  /// The restaurant's own logo and cover photo (https), when it has them.
+  final String? logoUrl;
+  final String? coverUrl;
+
+  /// The branch's most ordered dishes, by id, most ordered first (plan R4).
+  /// Empty when the API did not say.
+  final List<String> popularItemIds;
+
   /// False when nobody has rated it - every restaurant from the API, which
   /// has no ratings. Screens then show no stars rather than a number.
   bool get hasRating => rating > 0;
 
-  /// Nothing invented when the backend gave no estimate (audit N-08):
-  /// checkout shows the branch's own figure.
-  String get etaRange =>
-      etaMinutes > 0 ? '$etaMinutes–${etaMinutes + 10} min' : tr('Time shown at checkout');
+  /// "25–35 min" (HungerStation plan F2), worked out by [EtaWindow] like
+  /// every other window. Nothing invented when the backend gave no estimate
+  /// (audit N-08): checkout shows the branch's own figure.
+  String get etaRange => EtaWindow.minutes(etaMinutes) ?? tr('Time shown at checkout');
 }
 
 /// Seed catalogue used across home, search, categories, and the restaurant

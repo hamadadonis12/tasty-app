@@ -30,7 +30,19 @@ class ServiceableRestaurant {
     this.ratingCount = 0,
     this.currency = 'CDF',
     this.branchState,
+    this.deliveryFeeCentimes,
+    this.freeDeliveryOverCentimes,
+    this.smallOrderThresholdCentimes,
+    this.logoUrl,
+    this.coverUrl,
   });
+
+  /// A whole number from the API, or null when it sent none (or something
+  /// else): a missing fee is shown as nothing, never guessed.
+  static int? _centimes(Object? raw) => raw is num && raw >= 0 ? raw.round() : null;
+
+  /// Only a secure address is loaded; anything else is no picture.
+  static String? _https(Object? raw) => raw is String && raw.startsWith('https://') ? raw : null;
 
   factory ServiceableRestaurant.fromJson(Map<String, dynamic> json) {
     final eta = json['eta'];
@@ -59,6 +71,14 @@ class ServiceableRestaurant {
       // One state for the labels (customer app audit P0 item 1), or worked
       // out from the yes/no fields when the API sends none.
       branchState: json['state'] is Map ? BranchStatus.fromApi(json['state']) : null,
+      // What delivery costs to the chosen address, and when it is free
+      // (HungerStation plan F3, R2). Each is optional: an older API sends
+      // none, and the screens then say nothing about the fee.
+      deliveryFeeCentimes: _centimes(json['delivery_fee_centimes']),
+      freeDeliveryOverCentimes: _centimes(json['free_delivery_over_centimes']),
+      smallOrderThresholdCentimes: _centimes(json['small_order_threshold_centimes']),
+      logoUrl: _https(json['logo_url']),
+      coverUrl: _https(json['cover_url']),
     );
   }
 
@@ -105,6 +125,20 @@ class ServiceableRestaurant {
 
   /// The API's `state`, when it sent one.
   final BranchStatus? branchState;
+
+  /// The delivery fee to the chosen address, in centimes; 0 is free
+  /// delivery. Null when the API did not say.
+  final int? deliveryFeeCentimes;
+
+  /// The basket subtotal from which delivery is free, or null for none.
+  final int? freeDeliveryOverCentimes;
+
+  /// Below this subtotal a small-order fee is added, or null for none.
+  final int? smallOrderThresholdCentimes;
+
+  /// The restaurant's own logo and cover photo (https), when it has them.
+  final String? logoUrl;
+  final String? coverUrl;
 
   /// Open, busy, paused, closed... as the server decided it, or worked out
   /// from is_open, orderable and next_opening_at for an API without it.
@@ -194,6 +228,7 @@ class BranchMenu {
     this.minimumOrderCentimes,
     this.deliveryFeeFromCentimes,
     this.cuisines = const [],
+    this.popularItemIds = const [],
   });
 
   factory BranchMenu.fromJson(Map<String, dynamic> json) {
@@ -236,6 +271,12 @@ class BranchMenu {
           .whereType<Map>()
           .map((e) => MenuCategoryDto.fromJson(e.cast<String, dynamic>()))
           .toList(growable: false),
+      // The branch's most ordered dishes, most ordered first (HungerStation
+      // plan R4). Empty, or absent from an older API: no Popular section.
+      popularItemIds: ((json['popular_item_ids'] as List?) ?? const [])
+          .whereType<String>()
+          .where((id) => id.isNotEmpty)
+          .toList(growable: false),
     );
   }
 
@@ -268,6 +309,9 @@ class BranchMenu {
 
   /// The restaurant's cuisines, in the customer's language.
   final List<CatalogueEntry> cuisines;
+
+  /// The public ids of the branch's most ordered dishes, most ordered first.
+  final List<String> popularItemIds;
 
   Iterable<MenuItemDto> get allItems => categories.expand((c) => c.items);
 

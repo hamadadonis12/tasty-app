@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../screens/customer/cart_screen.dart';
-import '../screens/customer/delivery_address_setup_screen.dart';
 import '../state/app_state.dart';
+import 'address_sheet.dart';
 import '../state/cart_controller.dart';
 import 'listenable_selector.dart';
 import 'tasty_density.dart';
@@ -29,16 +29,9 @@ import '../l10n/tr.dart';
 class TastyLocationHeader extends StatelessWidget {
   const TastyLocationHeader({super.key});
 
-  void _openAddress(BuildContext context) {
-    HapticFeedback.selectionClick();
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (routeCtx) => DeliveryAddressSetupScreen(
-          onConfirm: () => Navigator.of(routeCtx).pop(),
-        ),
-      ),
-    );
-  }
+  /// A quick sheet, not a new page (HungerStation plan F1): the saved
+  /// addresses, the phone's location, and the map for a new one.
+  void _openAddress(BuildContext context) => showAddressSheet(context);
 
   void _openCart(BuildContext context) {
     HapticFeedback.selectionClick();

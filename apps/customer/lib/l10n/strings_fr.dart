@@ -1791,4 +1791,85 @@ const frenchStrings = <String, String>{
   'Thank you for your rating.': 'Merci pour votre note.',
   'How was your last order?': 'Comment s\'est passée votre dernière commande ?',
   'How was your order from {restaurant}?': 'Comment s\'est passée votre commande chez {restaurant} ?',
+  // Package 1: browse & menu
+  'Please choose {group}':
+      'Veuillez choisir {group}',
+  'One fewer':
+      'Un de moins',
+  'One more':
+      'Un de plus',
+  'Featured':
+      'À la une',
+  'Popular':
+      'Populaires',
+  'Ratings':
+      'Notes',
+  'From 1 rating':
+      'Sur 1 note',
+  'From {count} ratings':
+      'Sur {count} notes',
+  'Given by customers after their order.':
+      'Données par les clients après leur commande.',
+  'Ordering for later: you choose the time at checkout.':
+      'Commande pour plus tard : vous choisissez l\'heure au paiement.',
+  'Add {dish}':
+      'Ajouter {dish}',
+  'One fewer {dish}':
+      'Retirer un {dish}',
+  '{count} in your bag':
+      '{count} dans votre sac',
+  'Change address?':
+      'Changer d\'adresse ?',
+  'Your bag is from {restaurant}, which doesn\'t deliver here. Change address and empty the bag?':
+      'Votre sac vient de {restaurant}, qui ne livre pas ici. Changer d\'adresse et vider le sac ?',
+  'Keep my address':
+      'Garder mon adresse',
+  'Change and empty bag':
+      'Changer et vider le sac',
+  'Showing restaurants for {place}':
+      'Restaurants pour {place}',
+  'We could not read your location. Choose a saved address or add one on the map.':
+      'Nous n\'avons pas pu lire votre position. Choisissez une adresse enregistrée ou ajoutez-en une sur la carte.',
+  'Use my current location':
+      'Utiliser ma position actuelle',
+  'Add a new address':
+      'Ajouter une adresse',
+  'Put the pin on your door on the map':
+      'Placez l\'épingle sur votre porte, sur la carte',
+  'Add {amount} more to avoid the small-order fee':
+      'Ajoutez {amount} pour éviter les frais de petite commande',
+  'Add {amount} more for free delivery':
+      'Ajoutez {amount} pour la livraison gratuite',
+  '{low}–{high} min':
+      '{low}–{high} min',
+  'Fastest':
+      'Les plus rapides',
+  'Top rated':
+      'Les mieux notés',
+  '1 restaurant':
+      '1 restaurant',
+  '{count} restaurants':
+      '{count} restaurants',
+  'No restaurant matches.':
+      'Aucun restaurant ne correspond.',
+  'Clear filters':
+      'Effacer les filtres',
+  'Loading…':
+      'Chargement…',
+  'Delivery {amount}':
+      'Livraison {amount}',
+  'Free delivery over {amount}':
+      'Livraison gratuite dès {amount}',
+  'Rated {rating}':
+      'Noté {rating}',
+  'Rated {rating}. Show ratings':
+      'Noté {rating}. Voir les notes',
+  '1 dish fits your diet':
+      '1 plat convient à votre régime',
+  '{count} dishes fit your diet':
+      '{count} plats conviennent à votre régime',
+  'Search the menu':
+      'Chercher dans le menu',
+  'No dish called "{query}" here':
+      'Aucun plat « {query} » ici',
 };

@@ -5,6 +5,7 @@ import '../session/customer_services.dart';
 import '../session/customer_session.dart';
 import '../../screens/customer/delivery_address_setup_screen.dart';
 import '../../services/location_provider.dart';
+import '../../widgets/placeholder_list.dart';
 import 'catalogue_controller.dart';
 import '../../l10n/tr.dart';
 
@@ -54,11 +55,13 @@ class CatalogueStateView extends StatelessWidget {
       );
     }
 
+    // Grey rows that hold the list's place, never a lone spinner
+    // (HungerStation plan F8).
     if (catalogue.status == DiscoveryStatus.loading) {
       return const Padding(
         key: Key('catalogue-loading'),
-        padding: EdgeInsets.symmetric(vertical: TastySpacing.stackLg),
-        child: Center(child: CircularProgressIndicator()),
+        padding: EdgeInsets.only(top: TastySpacing.stackSm),
+        child: PlaceholderList(count: 4),
       );
     }
 

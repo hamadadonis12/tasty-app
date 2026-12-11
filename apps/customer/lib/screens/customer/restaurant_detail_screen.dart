@@ -4,6 +4,11 @@ import '../../widgets/dish_details.dart';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/add_stepper.dart';
+import '../../widgets/bag_bar.dart';
+import '../../widgets/dish_photo.dart';
+import '../../widgets/placeholder_list.dart';
+import '../../widgets/restaurant_row.dart';
 import '../../widgets/tasty_brand_logos.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
@@ -13,14 +18,15 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
 
 import '../../domain/models/branch_status.dart';
 import '../../domain/models/catalogue_models.dart';
+import '../../domain/models/checkout_models.dart';
 import '../../features/catalogue/branch_state_label.dart';
 import '../../features/catalogue/catalogue_assembler.dart';
+import '../../features/catalogue/search_text.dart';
 import '../../features/session/customer_services.dart';
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
-import 'cart_screen.dart';
 import 'customize_order_screen.dart';
 import '../../l10n/tr.dart';
 
@@ -87,6 +93,23 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   /// (customer app audit P0 item 2).
   Timer? _refreshTimer;
 
+  /// The times this closed branch takes orders for later (plan R7), once
+  /// read; null until then or when it offers none.
+  DeliverySlots? _slots;
+  bool _slotsAsked = false;
+
+  /// The customer chose to order for later from a closed branch: dishes can
+  /// go in the bag, and checkout asks for the time.
+  bool _scheduling = false;
+
+  /// Where the menu was last read for: a new delivery point reads it again.
+  String? _menuPoint;
+
+  static String _pointKey() {
+    final p = CustomerServices.instance.session.deliveryPoint;
+    return p == null ? '' : '${p.addressId}|${p.lat}|${p.lng}';
+  }
+
   /// The state shown in the banner, on the tiles and on dish pages.
   BranchStatus get _status => _outOfZone ? BranchStatus.outOfZone : _r.status;
 
@@ -112,6 +135,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     // again stays on screen.
     if (_r.menu.isEmpty) setState(() => _loadingMenu = true);
 
+    _menuPoint = _pointKey();
     final loaded = await catalogue.loadMenu(branchId, force: force);
 
     if (!mounted) return;
@@ -124,6 +148,25 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
       _menuFailureMessage = failure?.message;
       _outOfZone = catalogue.isOutOfZone(branchId);
     });
+    _loadSlots();
+  }
+
+  /// A branch that cannot take an order now may take one for later (plan
+  /// R7): its times are read once, to offer "Schedule for later".
+  Future<void> _loadSlots() async {
+    final branchId = _r.branchId;
+    if (branchId == null || _slotsAsked || _status.canOrder || _outOfZone) return;
+    _slotsAsked = true;
+    final point = CustomerServices.instance.session.deliveryPoint;
+    final result = await CustomerServices.instance.session.ordering.deliverySlots(
+      branchId: branchId,
+      addressId: point?.addressId,
+      lat: point?.addressId == null ? point?.lat : null,
+      lng: point?.addressId == null ? point?.lng : null,
+    );
+    if (!mounted) return;
+    final slots = result.valueOrNull;
+    if (slots != null && slots.offered) setState(() => _slots = slots);
   }
 
   /// Pull to refresh: the branch's state and its menu, read again.
@@ -147,6 +190,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     final outOfZone = catalogue.isOutOfZone(branchId);
     if (latest == null || latest.menu.isEmpty) {
       if (outOfZone != _outOfZone) setState(() => _outOfZone = outOfZone);
+      // The delivery point moved (the address sheet): the menus were let go
+      // with it, so this one is read again for the new place - once.
+      if (!_loadingMenu && _menuPoint != null && _menuPoint != _pointKey()) _loadMenu(force: true);
       return;
     }
     if (identical(latest, _r) && outOfZone == _outOfZone) return;
@@ -160,6 +206,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   void initState() {
     super.initState();
     _loadMenu();
+    _loadSlots();
     _scroll.addListener(_onScroll);
     CustomerServices.instance.catalogue.addListener(_onCatalogue);
     _refreshTimer = Timer.periodic(const Duration(minutes: 2), (_) {
@@ -188,6 +235,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     _tabs.dispose();
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -248,15 +296,57 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     });
   }
 
+  // --- Search inside the menu (plan R3) --------------------------------------
+
+  /// The search field is open over the menu.
+  bool _searching = false;
+  String _menuQuery = '';
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  void _openSearch() {
+    HapticFeedback.selectionClick();
+    if (_tab != 0) _selectTab(0);
+    setState(() => _searching = true);
+    // The field pinned under the tabs, the photo folded away.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final pin = _pinOffset();
+      if (!mounted || !_scroll.hasClients || pin == null || _scroll.offset >= pin) return;
+      _scroll.jumpTo(pin.clamp(0.0, _scroll.position.maxScrollExtent).toDouble());
+    });
+  }
+
+  void _closeSearch() {
+    HapticFeedback.selectionClick();
+    _searchCtrl.clear();
+    setState(() {
+      _searching = false;
+      _menuQuery = '';
+    });
+  }
+
   /// Group the menu by category, once per menu.
   void _groupMenu(Restaurant shown) {
-    final signature = _menuSignature(shown);
+    final query = _menuQuery.trim();
+    final signature = Object.hash(_menuSignature(shown), query);
     if (_groupedFor == signature) return;
     _groupedFor = signature;
     final order = <String>[];
     final byCategory = <String, List<MenuItem>>{};
+    // What this branch sells most, first (plan R4): at most six, in the
+    // order the API ranks them. Nothing when it sends none, or while the
+    // customer searches.
+    final popular = query.isEmpty ? popularDishes(shown) : const <MenuItem>[];
+    final popularName = tr('Popular');
+    if (popular.isNotEmpty) {
+      order.add(popularName);
+      byCategory[popularName] = popular;
+    }
     for (final item in shown.menu) {
-      final cat = item.category.isEmpty ? tr('Menu') : item.category;
+      // Name and description, accents forgiven (plan R3).
+      if (query.isNotEmpty && !SearchText.matches('${item.name} ${item.description}', query)) continue;
+      var cat = item.category.isEmpty ? tr('Menu') : item.category;
+      // A kitchen's own "Popular" category stays apart from ours.
+      if (popular.isNotEmpty && cat == popularName) cat = '$cat ';
       (byCategory[cat] ??= <MenuItem>[]).add(item);
       if (!order.contains(cat)) order.add(cat);
     }
@@ -266,9 +356,86 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     if (_active >= order.length) _active = 0;
   }
 
+  /// The dishes the API ranks most ordered here, in its order, at most six.
+  static List<MenuItem> popularDishes(Restaurant r) {
+    if (r.popularItemIds.isEmpty) return const [];
+    final byId = {for (final item in r.menu) item.id: item};
+    return [
+      for (final id in r.popularItemIds) ?byId[id],
+    ].take(6).toList();
+  }
+
+  /// The rating, as it is (plan R5): the average and how many customers gave
+  /// one. No breakdown the API does not send, and no invented reviews.
+  void _showRatings() {
+    HapticFeedback.lightImpact();
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: scheme.surfaceContainerLowest,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xxl)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          key: const Key('rating-sheet'),
+          padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, TastySpacing.stackMd, TastySpacing.marginPage, TastySpacing.stackLg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: scheme.outlineVariant, borderRadius: TastyRadii.fullRadius),
+              ),
+              const SizedBox(height: TastySpacing.stackMd),
+              Text(tr('Ratings'), style: text.titleLarge),
+              const SizedBox(height: TastySpacing.stackMd),
+              Text(_r.rating.toStringAsFixed(1), key: const Key('rating-average'), style: text.displaySmall?.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              ExcludeSemantics(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 1; i <= 5; i++)
+                      Icon(
+                        _r.rating >= i
+                            ? Icons.star_rounded
+                            : _r.rating >= i - 0.5
+                                ? Icons.star_half_rounded
+                                : Icons.star_outline_rounded,
+                        color: scheme.primary,
+                        size: 28,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: TastySpacing.stackSm),
+              Text(
+                _r.reviewCount == 1 ? tr('From 1 rating') : tr('From {count} ratings', {'count': _r.reviewCount}),
+                key: const Key('rating-count'),
+                style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: TastySpacing.stackSm),
+              Text(
+                tr('Given by customers after their order.'),
+                textAlign: TextAlign.center,
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// The height pinned above the menu: app bar, tab bar, category chips.
-  double get _menuPinned =>
-      _collapsedAppBar + _tabBarHeight + (_order.length > 1 ? _categoryBarHeight : 0);
+  double get _menuPinned => _collapsedAppBar + _tabBarHeight + _menuBarHeight;
+
+  /// The bar pinned under the tabs on the Menu tab: the search field while
+  /// searching, else the category chips when there are several.
+  double get _menuBarHeight => _searching || _order.length > 1 ? _categoryBarHeight : 0;
 
   /// The highlighted chip follows the section on screen.
   void _onScroll() {
@@ -441,6 +608,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                   Navigator.of(context).maybePop();
                 }, label: tr('Back')),
                 actions: [
+                  // Search inside the menu (plan R3).
+                  if (shown.menu.isNotEmpty)
+                    KeyedSubtree(
+                      key: const Key('menu-search'),
+                      child: _circleButton(Icons.search, _openSearch, label: tr('Search the menu')),
+                    ),
                   // Saves the restaurant (audit G-103); the heart used to do
                   // nothing on this page.
                   ListenableBuilder(
@@ -469,12 +642,15 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                         errorBuilder: (_, _, _) =>
                             Container(color: scheme.surfaceContainer),
                       ),
-                      const DecoratedBox(
+                      // Fades into the page in either theme (TL-028): a fixed
+                      // cream veil lit up the photo's foot in dark mode.
+                      DecoratedBox(
+                        key: const Key('restaurant-hero-fade'),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Colors.transparent, Color(0xCCFCF9F8)],
+                            colors: [Colors.transparent, scheme.surface.withValues(alpha: 0.8)],
                           ),
                         ),
                       ),
@@ -530,34 +706,64 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                         ],
                       ),
                       const SizedBox(height: TastySpacing.stackMd),
-                      // Wrap (not Row) so the pills flow to a second line on
-                      // narrow screens instead of overflowing on the right.
-                      Wrap(
-                        spacing: TastySpacing.stackSm,
-                        runSpacing: TastySpacing.stackSm,
-                        children: [
-                          if (_r.hasRating)
-                            _StatPill(
-                              icon: Icons.star_rounded,
-                              label: '${_r.rating}',
-                              sub: '(${_r.reviewCount})',
-                            ),
-                          _StatPill(
-                            icon: Icons.pedal_bike,
-                            label: _r.etaRange,
-                            sub: '',
-                          ),
-                          // No delivery-fee or free-delivery pill: the
-                          // discovery API returns neither, and the fee is
-                          // priced by the server at checkout.
-                        ],
+                      // The facts in one line (plan R5): "★ 4.6 (120) ·
+                      // 20–30 min · Delivery 2 000 FC". The fee only when
+                      // the API sends it; the rating opens its sheet.
+                      KeyedSubtree(
+                        key: const Key('restaurant-header-facts'),
+                        child: RestaurantFactsLine(
+                          restaurant: _r,
+                          style: text.labelLarge,
+                          onRatingTap: _r.hasRating ? _showRatings : null,
+                        ),
                       ),
+                      if (RestaurantFacts.freeOver(_r) case final over?) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          over,
+                          key: const Key('restaurant-free-over'),
+                          style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ],
                       // Busy, paused, closed, not delivering here (customer
                       // app audit P0 item 1): said up front, not first on
                       // a dish's add button.
                       if (_status.state != BranchState.open) ...[
                         const SizedBox(height: TastySpacing.stackMd),
                         BranchStateBanner(status: _status),
+                      ],
+                      // Closed, but taking orders for later (plan R7): the
+                      // menu stays open and the bag can be filled now.
+                      if (!_status.canOrder && _slots != null) ...[
+                        const SizedBox(height: TastySpacing.stackSm),
+                        if (_scheduling)
+                          Row(
+                            key: const Key('restaurant-scheduling'),
+                            children: [
+                              Icon(Icons.event_available, size: 20, color: scheme.primary),
+                              const SizedBox(width: TastySpacing.stackSm),
+                              Expanded(
+                                child: Text(
+                                  tr('Ordering for later: you choose the time at checkout.'),
+                                  style: text.bodyMedium,
+                                ),
+                              ),
+                            ],
+                          )
+                        else
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: OutlinedButton.icon(
+                              key: const Key('restaurant-schedule'),
+                              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                              onPressed: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _scheduling = true);
+                              },
+                              icon: const Icon(Icons.schedule),
+                              label: Text(tr('Schedule for later')),
+                            ),
+                          ),
                       ],
                     ],
                   ),
@@ -615,101 +821,13 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
             ],
           ),
           ),
-          // Sticky bottom "View Cart" pill — driven by CartController.
+          // The bag bar (plan R2), once something is in the bag: it lifts
+          // above the device's bottom inset.
           Positioned(
             left: TastySpacing.marginPage,
             right: TastySpacing.marginPage,
-            // Lift above the device's bottom nav inset so the pill isn't
-            // hidden under the system navigation bar.
-            bottom: 24 + MediaQuery.viewPaddingOf(context).bottom,
-            child: ListenableBuilder(
-              listenable: CartController.instance,
-              builder: (_, _) {
-                final cart = CartController.instance;
-                final empty = cart.itemCount == 0;
-                return Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: TastyRadii.fullRadius,
-                    onTap: () {
-                      HapticFeedback.mediumImpact();
-                      Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const CartScreen()),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 14,
-                      ),
-                      decoration: BoxDecoration(
-                        color: empty
-                            ? scheme.surfaceContainerHigh
-                            : scheme.primary,
-                        borderRadius: TastyRadii.fullRadius,
-                        boxShadow: empty ? null : TastyShadows.glow,
-                      ),
-                      child: Row(
-                        children: [
-                          AnimatedSwitcher(
-                            duration: TastyMotion.durationSm,
-                            transitionBuilder: (c, a) =>
-                                ScaleTransition(scale: a, child: c),
-                            child: Container(
-                              key: ValueKey(cart.itemCount),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: empty
-                                    ? scheme.surfaceContainerLow
-                                    : Colors.white.withValues(alpha: 0.25),
-                                borderRadius: TastyRadii.fullRadius,
-                              ),
-                              child: Text(
-                                '${cart.itemCount}',
-                                style: text.labelLarge?.copyWith(
-                                  color: empty
-                                      ? scheme.onSurface
-                                      : Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: TastySpacing.stackMd),
-                          // The label yields before the price does — the total
-                          // must always stay readable in the cart bar.
-                          Expanded(
-                            child: Text(
-                              empty ? tr('Your bag is empty') : tr('View bag'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.titleSmall?.copyWith(
-                                color: empty ? scheme.onSurface : Colors.white,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: TastySpacing.stackSm),
-                          AnimatedSwitcher(
-                            duration: TastyMotion.durationSm,
-                            transitionBuilder: (c, a) =>
-                                FadeTransition(opacity: a, child: c),
-                            child: Text(
-                              formatFc(cart.subtotal.round()),
-                              key: ValueKey(cart.subtotal),
-                              style: text.titleSmall?.copyWith(
-                                color: empty ? scheme.onSurface : Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
+            bottom: 16 + MediaQuery.viewPaddingOf(context).bottom,
+            child: BagBar(restaurant: shown),
           ),
         ],
       ),
@@ -724,9 +842,17 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     final text = Theme.of(context).textTheme;
 
     if (_loadingMenu && shown.menu.isEmpty) {
+      // The shape of the menu while it comes (plan F10), not a spinner.
       return [
         SliverToBoxAdapter(
-          child: SizedBox(height: minHeight, child: const Center(child: CircularProgressIndicator())),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minHeight),
+            child: const Padding(
+              key: Key('menu-loading'),
+              padding: EdgeInsets.fromLTRB(TastySpacing.marginPage, TastySpacing.stackLg, TastySpacing.marginPage, 0),
+              child: PlaceholderList(kind: PlaceholderKind.menuRow, count: 5),
+            ),
+          ),
         ),
       ];
     }
@@ -762,8 +888,41 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
       ];
     }
 
+    final query = _menuQuery.trim();
     return [
-      if (_order.length > 1)
+      if (_searching)
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _TabBarDelegate(
+            height: _categoryBarHeight,
+            child: Container(
+              color: scheme.surface,
+              padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage, vertical: 4),
+              child: TextField(
+                key: const Key('menu-search-field'),
+                controller: _searchCtrl,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                onChanged: (value) => setState(() => _menuQuery = value),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: tr('Search the menu'),
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: IconButton(
+                    key: const Key('menu-search-close'),
+                    tooltip: tr('Close'),
+                    icon: const Icon(Icons.close),
+                    onPressed: _closeSearch,
+                  ),
+                  filled: true,
+                  fillColor: scheme.surfaceContainerLow,
+                  border: OutlineInputBorder(borderRadius: TastyRadii.fullRadius, borderSide: BorderSide.none),
+                ),
+              ),
+            ),
+          ),
+        )
+      else if (_order.length > 1)
         SliverPersistentHeader(
           pinned: true,
           delegate: _TabBarDelegate(
@@ -779,7 +938,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
         ),
       SliverToBoxAdapter(
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: math.max(0.0, minHeight - (_order.length > 1 ? _categoryBarHeight : 0))),
+          constraints: BoxConstraints(minHeight: math.max(0.0, minHeight - _menuBarHeight)),
           child: Padding(
             // Clear the bag pill, which sits above the nav inset.
             padding: EdgeInsets.fromLTRB(
@@ -791,8 +950,19 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Nothing on this menu answers the search (plan R3).
+                if (query.isNotEmpty && _order.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: TastySpacing.stackLg),
+                    child: Text(
+                      tr('No dish called "{query}" here', {'query': query}),
+                      key: const Key('menu-search-empty'),
+                      textAlign: TextAlign.center,
+                      style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ),
                 // Meal deals at their bundle price (audit G-125).
-                if (shown.combos.isNotEmpty) ...[
+                if (shown.combos.isNotEmpty && query.isEmpty) ...[
                   CombosSection(
                     combos: shown.combos,
                     currency: shown.currency,
@@ -824,7 +994,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                     ),
                   ),
                   for (final item in _byCategory[_order[s]]!) ...[
-                    _MenuItemTile(item: item, restaurant: shown),
+                    _MenuItemTile(item: item, restaurant: shown, scheduling: _scheduling),
                     const SizedBox(height: TastySpacing.gutterCard),
                   ],
                 ],
@@ -841,6 +1011,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
 int _menuSignature(Restaurant r) => Object.hash(
       r.status,
       Object.hashAll(r.menu.map((i) => Object.hash(i.id, i.available, i.availableFrom, i.price))),
+      Object.hashAll(r.popularItemIds),
     );
 
 /// Horizontal, scrollable category selector with a leading "≡" button that
@@ -1191,59 +1362,6 @@ class _InfoTile extends StatelessWidget {
   }
 }
 
-class _StatPill extends StatelessWidget {
-  const _StatPill({
-    required this.icon,
-    required this.label,
-    required this.sub,
-  });
-  final IconData icon;
-  final String label;
-  final String sub;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final bg = scheme.surfaceContainerLow;
-    final fg = scheme.primary;
-    final labelColor = scheme.onSurface;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(color: bg, borderRadius: TastyRadii.fullRadius),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: fg, size: 16),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: text.labelMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: labelColor,
-              ),
-            ),
-          ),
-          if (sub.isNotEmpty) ...[
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                sub,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.labelSmall,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class _TabBarDelegate extends SliverPersistentHeaderDelegate {
   _TabBarDelegate({required this.child, this.height = 48});
   final Widget child;
@@ -1268,9 +1386,12 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
 }
 
 class _MenuItemTile extends StatelessWidget {
-  const _MenuItemTile({required this.item, required this.restaurant});
+  const _MenuItemTile({required this.item, required this.restaurant, this.scheduling = false});
   final MenuItem item;
   final Restaurant restaurant;
+
+  /// The customer is ordering for later from a closed branch (plan R7).
+  final bool scheduling;
 
   /// A dish that cannot go in the basket now is greyed (customer app audit
   /// P0 item 3): "Sold out" when it has run out, "Available from 07:00" when
@@ -1293,26 +1414,26 @@ class _MenuItemTile extends StatelessWidget {
     );
   }
 
+  /// The dish's options over the menu (plan O1).
+  void _open(BuildContext context) => showOptionsSheet(
+        context,
+        item: item,
+        restaurant: restaurant,
+        allowScheduling: scheduling,
+      );
+
   Widget _tile(BuildContext context, String? unavailable) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    // The "+" straight on the row (plan R1), while the dish can be ordered.
+    final canAdd = unavailable == null && (restaurant.canOrder || scheduling);
     return Material(
       color: scheme.surfaceContainerLowest,
       borderRadius: TastyRadii.xlRadius,
       child: InkWell(
+        key: Key('menu-item-${item.id}'),
         borderRadius: TastyRadii.xlRadius,
-        onTap: () {
-          HapticFeedback.lightImpact();
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => CustomizeOrderScreen(
-                item: item,
-                restaurantName: restaurant.name,
-                restaurant: restaurant,
-              ),
-            ),
-          );
-        },
+        onTap: () => _open(context),
         child: Container(
           decoration: BoxDecoration(
             borderRadius: TastyRadii.xlRadius,
@@ -1338,8 +1459,10 @@ class _MenuItemTile extends StatelessWidget {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
+                              // Brand orange with dark ink in both themes
+                              // (TL-028): the dark container was a deep brown.
                               color: item.featured
-                                  ? scheme.primaryContainer
+                                  ? scheme.primary
                                   : scheme.surfaceContainerHigh,
                               borderRadius: TastyRadii.fullRadius,
                             ),
@@ -1347,7 +1470,7 @@ class _MenuItemTile extends StatelessWidget {
                               item.badge!,
                               style: text.labelSmall?.copyWith(
                                 color: item.featured
-                                    ? scheme.onPrimaryContainer
+                                    ? scheme.onPrimary
                                     : scheme.onSurface,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.6,
@@ -1356,14 +1479,18 @@ class _MenuItemTile extends StatelessWidget {
                           ),
                         if (item.badge != null) const SizedBox(height: 8),
                         Text(item.name, style: text.titleSmall),
-                        const SizedBox(height: 4),
-                        Text(
-                          item.description,
-                          style: text.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                        if (item.description.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            item.description,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: TastySpacing.stackMd),
+                        ],
+                        const SizedBox(height: TastySpacing.stackSm),
                         Text(
                           formatFc(item.price.round()),
                           style: text.titleSmall?.copyWith(
@@ -1375,68 +1502,54 @@ class _MenuItemTile extends StatelessWidget {
                     ),
                   ),
                 ),
-                Stack(
-                  children: [
-                    ClipRRect(
-                      borderRadius: const BorderRadius.horizontal(
-                        right: Radius.circular(TastyRadii.xl),
-                      ),
-                      child: SizedBox(
-                        width: 120,
-                        height: 130,
-                        child: TastyFoodImage(
-                          path: item.image,
-                          logoAsset: restaurant.logoAsset,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) =>
-                              Container(color: scheme.surfaceContainer),
-                        ),
-                      ),
-                    ),
-                    if (unavailable != null)
-                      Positioned(
-                        left: 6,
-                        right: 6,
-                        bottom: 8,
-                        child: Container(
-                          key: Key('menu-item-state-${item.id}'),
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: scheme.inverseSurface,
-                            borderRadius: TastyRadii.fullRadius,
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: SizedBox(
+                    width: 120,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        ClipRRect(
+                          borderRadius: TastyRadii.lgRadius,
+                          child: SizedBox(
+                            width: 120,
+                            height: 120,
+                            child: DishPhoto(path: item.image, logoAsset: restaurant.logoAsset),
                           ),
-                          child: Text(
-                            unavailable,
-                            maxLines: 2,
-                            textAlign: TextAlign.center,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.labelSmall?.copyWith(
-                              color: scheme.onInverseSurface,
-                              fontWeight: FontWeight.w700,
+                        ),
+                        if (unavailable != null)
+                          Positioned(
+                            left: 6,
+                            right: 6,
+                            bottom: 8,
+                            child: Container(
+                              key: Key('menu-item-state-${item.id}'),
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: scheme.inverseSurface,
+                                borderRadius: TastyRadii.fullRadius,
+                              ),
+                              child: Text(
+                                unavailable,
+                                maxLines: 2,
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelSmall?.copyWith(
+                                  color: scheme.onInverseSurface,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
+                          )
+                        else if (canAdd)
+                          Positioned(
+                            right: 4,
+                            bottom: 4,
+                            child: AddStepper(item: item, restaurant: restaurant, allowScheduling: scheduling),
                           ),
-                        ),
-                      )
-                    else
-                      Positioned(
-                        right: 8,
-                        bottom: 8,
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: scheme.primaryContainer,
-                            shape: BoxShape.circle,
-                            boxShadow: TastyShadows.glow,
-                          ),
-                          child: Icon(
-                            Icons.add,
-                            color: scheme.onPrimaryContainer,
-                            size: 22,
-                          ),
-                        ),
-                      ),
-                  ],
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),

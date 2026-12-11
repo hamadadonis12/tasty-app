@@ -43,9 +43,11 @@ void main() {
     ],
   );
 
-  testWidgets('optional choices start empty and minimums are checked before Add', (tester) async {
+  testWidgets('optional choices start empty, and Add shows what is missing instead of greying out (plan O2)', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    CartController.instance.clear();
+    addTearDown(CartController.instance.clear);
 
     await withFakeNetworkImages(() async {
       await tester.pumpWidget(const MaterialApp(home: CustomizeOrderScreen(item: item)));
@@ -59,29 +61,44 @@ void main() {
     expect(drink.toggleable, isTrue);
 
     // A required single choice starts empty too (TL-054): nothing is picked
-    // for the customer, and Add says what is missing, group by group.
+    // for the customer. Add stays tappable and keeps its price.
     final regular = tester.widget<RadioListTile<int>>(
       find.ancestor(of: find.text('Regular'), matching: find.byType(RadioListTile<int>)),
     );
     expect(regular.toggleable, isFalse);
-    expect(find.text('Choose Size'), findsOneWidget);
-    final add = tester.widget<FilledButton>(find.byKey(const Key('customize-add')));
-    expect(add.onPressed, isNull);
+    expect(tester.widget<FilledButton>(find.byKey(const Key('customize-add'))).onPressed, isNotNull);
+    expect(find.textContaining('Add to bag'), findsOneWidget);
+    expect(find.byKey(const Key('group-missing-0')), findsNothing);
+
+    // Tapped with choices missing: nothing is added, and every group still
+    // missing one says so.
+    await tester.tap(find.byKey(const Key('customize-add')));
+    await tester.pump();
+    expect(CartController.instance.items, isEmpty);
+    expect(find.text('Please choose Size'), findsOneWidget);
+    expect(find.text('Please choose Sauces'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
 
     await tester.tap(find.text('Regular'));
     await tester.pump();
+    expect(find.text('Please choose Size'), findsNothing);
 
-    // A required multiple choice is labelled required, and Add says what is missing.
-    expect(find.text('Choose Sauces'), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.byKey(const Key('customize-add'))).onPressed, isNull);
+    // A required multiple choice still needs its two.
+    await tester.tap(find.byKey(const Key('customize-add')));
+    await tester.pump();
+    expect(CartController.instance.items, isEmpty);
+    expect(find.text('Please choose Sauces'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
 
     await tester.tap(find.text('BBQ'));
     await tester.tap(find.text('Mayo'));
     await tester.pump();
+    expect(find.text('Please choose Sauces'), findsNothing);
 
-    expect(find.text('Choose Sauces'), findsNothing);
-    expect(tester.widget<FilledButton>(find.byKey(const Key('customize-add'))).onPressed, isNotNull);
-    expect(find.textContaining('Add to bag'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('customize-add')));
+    await tester.pump();
+    final line = CartController.instance.items.single;
+    expect(line.modifierIds, ['regular', 'bbq', 'mayo']);
   });
 
   testWidgets('in dark mode Add is brand orange with black ink, and Back has a dark disc (TL-028)', (tester) async {
