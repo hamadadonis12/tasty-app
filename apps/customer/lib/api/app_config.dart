@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../config/company_details.dart';
+
 /// Where the app talks to, and what a build is allowed to reveal.
 ///
 /// Everything here comes from `--dart-define` at build time. Nothing is
@@ -95,6 +97,7 @@ class AppConfig {
     if (!apiBaseUrl.startsWith('https://')) {
       return 'This build has no secure server address. Rebuild with --dart-define=API_BASE_URL=https://...';
     }
-    return null;
+    // No template text may reach a customer (TL-025).
+    return CompanyDetails.placeholderProblem();
   }
 }

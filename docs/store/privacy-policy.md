@@ -2,13 +2,13 @@
 
 This is the policy the customer app shows (Settings, Legal & terms and the sign-up form), word for word, for the App Store and Google Play privacy policy URL. The app's copy is `apps/customer/lib/legal/privacy_policy.dart` (English) and `apps/customer/lib/l10n/strings_fr.dart` (French); `apps/customer/test/privacy_policy_test.dart` fails when this file and the app disagree, so change both together.
 
-Before publishing, replace the three `[FILL IN: ...]` placeholders here and in `privacy_policy.dart` with the legal entity that runs TastyLife, its registered address and the email that answers privacy requests. Nothing else in the text is a placeholder.
+Before publishing, replace the three `[FILL IN: ...]` placeholders here, and fill in the same three fields in `apps/customer/lib/config/company_details.dart` (`legalEntityName`, `registeredAddress`, `privacyContactEmail`): the legal entity that runs TastyLife, its registered address and the email that answers privacy requests. Until they are filled in, the app leaves out "Who we are" and points to Help & Support instead of an email; it never shows a placeholder. Nothing else in the text is a placeholder.
 
 ---
 
 ## English
 
-*Last updated 5 December 2026*
+*Last updated 11 December 2026*
 
 ### Who we are
 
@@ -16,7 +16,7 @@ TastyLife is run by [FILL IN: legal entity name], [FILL IN: registered address].
 
 ### What we collect
 
-Your account: your first and last name, mobile number and email address. Your saved addresses: the street or landmark, commune, building, floor, delivery instructions and the point on the map. Your orders: what you ordered and from which restaurant, where it was delivered, the amounts, how you paid and, for mobile money, the last four digits of the number that paid; also your loyalty points, favourite restaurants, the ratings you give and the help requests you send. Your phone: a random identifier for this installation of the app, the phone model, its system and app versions, and the notification token that Firebase or Huawei gives the app.
+Your account: your first and last name, mobile number and email address. Your saved addresses: the street or landmark, commune, building, floor, delivery instructions and the point on the map. Your orders: what you ordered and from which restaurant, where it was delivered, the amounts, how you paid and, for mobile money, the last four digits of the number that paid; also your loyalty points, favourite restaurants, the dietary preferences and allergies you choose to save, the ratings you give and the help requests you send. Your phone: a random identifier for this installation of the app, the phone model, its system and app versions, and the notification token that Firebase or Huawei gives the app.
 
 ### Your location
 
@@ -40,7 +40,7 @@ Our servers and backups; an SMS provider that delivers sign-in codes; Google Fir
 
 ### How long we keep it
 
-Your account, addresses and favourites: until you delete your account. Sign-in codes: one day. A sign-up you did not finish: two days. Your phone's notification token: until you sign out or delete your account. Orders: kept for the restaurants' and drivers' accounts and for tax; when you delete your account they stay without your name, number, email or address, only the area of town. The IP address recorded with sign-ins and account changes: 90 days. Server logs: about 30 days. Encrypted backups: up to 35 days.
+Your account, addresses, favourites and dietary preferences: until you delete your account. Sign-in codes: one day. A sign-up you did not finish: two days. Your phone's notification token: until you sign out or delete your account. Orders: kept for the restaurants' and drivers' accounts and for tax; when you delete your account they stay without your name, number, email or address, only the area of town. The IP address recorded with sign-ins and account changes: 90 days. Server logs: about 30 days. Encrypted backups: up to 35 days.
 
 ### Your choices and rights
 
@@ -58,7 +58,7 @@ When this policy changes, the new version is shown in the app with a new date at
 
 ## Français
 
-*Dernière mise à jour : 5 décembre 2026*
+*Dernière mise à jour : 11 décembre 2026*
 
 ### Qui nous sommes
 
@@ -66,7 +66,7 @@ TastyLife est exploité par [FILL IN: legal entity name], [FILL IN: registered a
 
 ### Ce que nous collectons
 
-Votre compte : vos prénom et nom, votre numéro de mobile et votre adresse email. Vos adresses enregistrées : la rue ou le point de repère, la commune, l’immeuble, l’étage, les instructions de livraison et le point sur la carte. Vos commandes : ce que vous avez commandé et dans quel restaurant, où la commande a été livrée, les montants, le moyen de paiement et, pour le mobile money, les quatre derniers chiffres du numéro qui a payé ; ainsi que vos points de fidélité, vos restaurants favoris, les notes que vous donnez et les demandes d’aide que vous envoyez. Votre téléphone : un identifiant aléatoire pour cette installation de l’application, le modèle du téléphone, les versions du système et de l’application, et le jeton de notification que Firebase ou Huawei attribue à l’application.
+Votre compte : vos prénom et nom, votre numéro de mobile et votre adresse email. Vos adresses enregistrées : la rue ou le point de repère, la commune, l’immeuble, l’étage, les instructions de livraison et le point sur la carte. Vos commandes : ce que vous avez commandé et dans quel restaurant, où la commande a été livrée, les montants, le moyen de paiement et, pour le mobile money, les quatre derniers chiffres du numéro qui a payé ; ainsi que vos points de fidélité, vos restaurants favoris, les préférences alimentaires et allergies que vous choisissez d’enregistrer, les notes que vous donnez et les demandes d’aide que vous envoyez. Votre téléphone : un identifiant aléatoire pour cette installation de l’application, le modèle du téléphone, les versions du système et de l’application, et le jeton de notification que Firebase ou Huawei attribue à l’application.
 
 ### Votre position
 
@@ -90,7 +90,7 @@ Nos serveurs et nos sauvegardes ; un fournisseur SMS qui envoie les codes de con
 
 ### Combien de temps nous les conservons
 
-Votre compte, vos adresses et vos favoris : jusqu’à la suppression de votre compte. Les codes de connexion : un jour. Une inscription non terminée : deux jours. Le jeton de notification de votre téléphone : jusqu’à votre déconnexion ou la suppression de votre compte. Les commandes : conservées pour la comptabilité des restaurants et des livreurs et pour les impôts ; quand vous supprimez votre compte, elles sont gardées sans votre nom, numéro, email ni adresse, seulement le quartier. L’adresse IP enregistrée lors des connexions et des modifications du compte : 90 jours. Les journaux des serveurs : environ 30 jours. Les sauvegardes chiffrées : jusqu’à 35 jours.
+Votre compte, vos adresses, vos favoris et vos préférences alimentaires : jusqu’à la suppression de votre compte. Les codes de connexion : un jour. Une inscription non terminée : deux jours. Le jeton de notification de votre téléphone : jusqu’à votre déconnexion ou la suppression de votre compte. Les commandes : conservées pour la comptabilité des restaurants et des livreurs et pour les impôts ; quand vous supprimez votre compte, elles sont gardées sans votre nom, numéro, email ni adresse, seulement le quartier. L’adresse IP enregistrée lors des connexions et des modifications du compte : 90 jours. Les journaux des serveurs : environ 30 jours. Les sauvegardes chiffrées : jusqu’à 35 jours.
 
 ### Vos choix et vos droits
 
