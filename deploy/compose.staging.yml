@@ -31,6 +31,10 @@ services:
       APP_ENV: local
       APP_DEBUG: "false"
       APP_KEY: ${APP_KEY:?Set APP_KEY}
+      # The same phone fingerprint key as the app (G-71): without it the
+      # seeder ("local") derives one from APP_KEY, finds none of the demo
+      # accounts by phone, and fails creating them again.
+      BLIND_INDEX_KEY: ${BLIND_INDEX_KEY:-}
       APP_URL: https://${API_HOST}
       OWNER_PORTAL_URL: https://${RESTAURANT_HOST}
       ADMIN_PORTAL_URL: https://${ADMIN_HOST}

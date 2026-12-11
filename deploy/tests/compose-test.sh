@@ -159,6 +159,10 @@ for name in ("app", "worker", "scheduler"):
     for setting in ("TURN_HOST", "TURN_SECRET", "TURN_PORT", "TURN_TLS_PORT", "TURN_CREDENTIAL_TTL_SECONDS"):
         if setting not in env:
             failures.append(f"{name} does not get {setting}")
+# The demo seeder finds demo accounts by phone fingerprint: it needs the
+# app's key, or it derives another and creates the accounts twice (G-71).
+if "demo-seed" in staging and "BLIND_INDEX_KEY" not in (staging["demo-seed"].get("environment") or {}):
+    failures.append("the staging demo seeder does not get BLIND_INDEX_KEY")
 if production["push-notifications"]["environment"].get("APNS_VOIP_ENABLED") != "false":
     failures.append("iPhone call pushes (PushKit) are not off by default")
 
