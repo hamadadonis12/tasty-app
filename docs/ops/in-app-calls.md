@@ -228,6 +228,10 @@ The code is in place; it has **not been compiled** (no Flutter here). In order:
    - mute, speaker, a call longer than a minute, walking out of Wi-Fi during
      a call ("Reconnecting…");
    - the microphone permission refused, then allowed in Settings;
+   - answering on the system screen while the app was closed: the app must
+     open straight into the call. If it shows Answer again, the call was not
+     recognised as answered: check the keys `FlutterCallkitIncoming.activeCalls()`
+     returns (`CallKitRinger.answeredCalls` reads `isAccepted`);
    - an iPhone answering from the lock screen: the sound must work (CallKit
      activates the audio; if there is none, hook
      `didActivateAudioSession` to WebRTC's audio session in AppDelegate);

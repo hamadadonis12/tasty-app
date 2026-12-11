@@ -97,8 +97,15 @@ class DriverCalls with WidgetsBindingObserver {
     if (type == 'call.ended' && id != null) controller.wake(id);
   }
 
+  bool _wasSignedIn = false;
+
+  /// Signing in or out only; the session also changes for every poll.
   void _onSession() {
-    if (_session.authState == AuthState.signedIn) {
+    final signedIn = _session.authState == AuthState.signedIn;
+    if (signedIn == _wasSignedIn) return;
+    _wasSignedIn = signedIn;
+
+    if (signedIn) {
       unawaited(controller.checkForIncoming());
       unawaited(_registerVoipToken());
     } else if (controller.busy) {
