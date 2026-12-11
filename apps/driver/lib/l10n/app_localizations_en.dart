@@ -939,4 +939,89 @@ class AppLocalizationsEn extends AppLocalizations {
   String offerPickupDistance(String distance) {
     return '$distance from you, in a straight line';
   }
+
+  @override
+  String get callCustomerInApp => 'Call the customer in the app (free)';
+
+  @override
+  String callCalling(String name) {
+    return 'Calling $name…';
+  }
+
+  @override
+  String callIsCalling(String name) {
+    return '$name is calling';
+  }
+
+  @override
+  String get callConnecting => 'Connecting…';
+
+  @override
+  String get callReconnecting => 'Reconnecting…';
+
+  @override
+  String get callPoorNetwork => 'Poor connection: the sound may cut out.';
+
+  @override
+  String get callNoRelay => 'Calls may not connect on mobile data right now.';
+
+  @override
+  String get callPrivateNote => 'Free call over the internet. Phone numbers stay private.';
+
+  @override
+  String get callAnswer => 'Answer';
+
+  @override
+  String get callDecline => 'Decline';
+
+  @override
+  String get callMute => 'Mute';
+
+  @override
+  String get callUnmute => 'Unmute';
+
+  @override
+  String get callSpeaker => 'Speaker';
+
+  @override
+  String get callHangUp => 'End';
+
+  @override
+  String get callClose => 'Close';
+
+  @override
+  String get callByPhone => 'Call by phone instead';
+
+  @override
+  String get callTheCustomer => 'The customer';
+
+  @override
+  String get callEndedHungUp => 'Call ended';
+
+  @override
+  String get callEndedByOther => 'The other person hung up.';
+
+  @override
+  String get callEndedDeclined => 'Call declined';
+
+  @override
+  String get callEndedRemoteDeclined => 'Your call was declined.';
+
+  @override
+  String get callEndedNoAnswer => 'No answer.';
+
+  @override
+  String get callEndedMissed => 'Missed call';
+
+  @override
+  String get callEndedCancelled => 'The caller hung up.';
+
+  @override
+  String get callEndedFailed => 'The call could not connect. Check your signal and try again.';
+
+  @override
+  String get callEndedUnavailable => 'Calls are not available right now.';
+
+  @override
+  String get callEndedMicrophone => 'Allow the microphone in your phone settings to make calls.';
 }

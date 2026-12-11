@@ -1725,6 +1725,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{distance} from you, in a straight line'**
   String offerPickupDistance(String distance);
+
+  /// Call the customer in the app (free)
+  ///
+  /// In en, this message translates to:
+  /// **'Call the customer in the app (free)'**
+  String get callCustomerInApp;
+
+  /// Calling {name}…
+  ///
+  /// In en, this message translates to:
+  /// **'Calling {name}…'**
+  String callCalling(String name);
+
+  /// {name} is calling
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is calling'**
+  String callIsCalling(String name);
+
+  /// Connecting…
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get callConnecting;
+
+  /// Reconnecting…
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting…'**
+  String get callReconnecting;
+
+  /// Poor connection: the sound may cut out.
+  ///
+  /// In en, this message translates to:
+  /// **'Poor connection: the sound may cut out.'**
+  String get callPoorNetwork;
+
+  /// Calls may not connect on mobile data right now.
+  ///
+  /// In en, this message translates to:
+  /// **'Calls may not connect on mobile data right now.'**
+  String get callNoRelay;
+
+  /// Free call over the internet. Phone numbers stay private.
+  ///
+  /// In en, this message translates to:
+  /// **'Free call over the internet. Phone numbers stay private.'**
+  String get callPrivateNote;
+
+  /// Answer
+  ///
+  /// In en, this message translates to:
+  /// **'Answer'**
+  String get callAnswer;
+
+  /// Decline
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get callDecline;
+
+  /// Mute
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get callMute;
+
+  /// Unmute
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get callUnmute;
+
+  /// Speaker
+  ///
+  /// In en, this message translates to:
+  /// **'Speaker'**
+  String get callSpeaker;
+
+  /// End
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get callHangUp;
+
+  /// Close
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get callClose;
+
+  /// Call by phone instead
+  ///
+  /// In en, this message translates to:
+  /// **'Call by phone instead'**
+  String get callByPhone;
+
+  /// The customer
+  ///
+  /// In en, this message translates to:
+  /// **'The customer'**
+  String get callTheCustomer;
+
+  /// Call ended
+  ///
+  /// In en, this message translates to:
+  /// **'Call ended'**
+  String get callEndedHungUp;
+
+  /// The other person hung up.
+  ///
+  /// In en, this message translates to:
+  /// **'The other person hung up.'**
+  String get callEndedByOther;
+
+  /// Call declined
+  ///
+  /// In en, this message translates to:
+  /// **'Call declined'**
+  String get callEndedDeclined;
+
+  /// Your call was declined.
+  ///
+  /// In en, this message translates to:
+  /// **'Your call was declined.'**
+  String get callEndedRemoteDeclined;
+
+  /// No answer.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer.'**
+  String get callEndedNoAnswer;
+
+  /// Missed call
+  ///
+  /// In en, this message translates to:
+  /// **'Missed call'**
+  String get callEndedMissed;
+
+  /// The caller hung up.
+  ///
+  /// In en, this message translates to:
+  /// **'The caller hung up.'**
+  String get callEndedCancelled;
+
+  /// The call could not connect. Check your signal and try again.
+  ///
+  /// In en, this message translates to:
+  /// **'The call could not connect. Check your signal and try again.'**
+  String get callEndedFailed;
+
+  /// Calls are not available right now.
+  ///
+  /// In en, this message translates to:
+  /// **'Calls are not available right now.'**
+  String get callEndedUnavailable;
+
+  /// Allow the microphone in your phone settings to make calls.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow the microphone in your phone settings to make calls.'**
+  String get callEndedMicrophone;
 }
 
 class _AppLocalizationsDelegate

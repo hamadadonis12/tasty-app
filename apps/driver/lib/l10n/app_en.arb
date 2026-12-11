@@ -1258,5 +1258,123 @@
         "type": "String"
       }
     }
+  },
+  "callCustomerInApp": "Call the customer in the app (free)",
+  "@callCustomerInApp": {
+    "description": "Call the customer in the app (free)"
+  },
+  "callCalling": "Calling {name}…",
+  "@callCalling": {
+    "description": "Calling {name}…",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callIsCalling": "{name} is calling",
+  "@callIsCalling": {
+    "description": "{name} is calling",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callConnecting": "Connecting…",
+  "@callConnecting": {
+    "description": "Connecting…"
+  },
+  "callReconnecting": "Reconnecting…",
+  "@callReconnecting": {
+    "description": "Reconnecting…"
+  },
+  "callPoorNetwork": "Poor connection: the sound may cut out.",
+  "@callPoorNetwork": {
+    "description": "Poor connection: the sound may cut out."
+  },
+  "callNoRelay": "Calls may not connect on mobile data right now.",
+  "@callNoRelay": {
+    "description": "Calls may not connect on mobile data right now."
+  },
+  "callPrivateNote": "Free call over the internet. Phone numbers stay private.",
+  "@callPrivateNote": {
+    "description": "Free call over the internet. Phone numbers stay private."
+  },
+  "callAnswer": "Answer",
+  "@callAnswer": {
+    "description": "Answer"
+  },
+  "callDecline": "Decline",
+  "@callDecline": {
+    "description": "Decline"
+  },
+  "callMute": "Mute",
+  "@callMute": {
+    "description": "Mute"
+  },
+  "callUnmute": "Unmute",
+  "@callUnmute": {
+    "description": "Unmute"
+  },
+  "callSpeaker": "Speaker",
+  "@callSpeaker": {
+    "description": "Speaker"
+  },
+  "callHangUp": "End",
+  "@callHangUp": {
+    "description": "End"
+  },
+  "callClose": "Close",
+  "@callClose": {
+    "description": "Close"
+  },
+  "callByPhone": "Call by phone instead",
+  "@callByPhone": {
+    "description": "Call by phone instead"
+  },
+  "callTheCustomer": "The customer",
+  "@callTheCustomer": {
+    "description": "The customer"
+  },
+  "callEndedHungUp": "Call ended",
+  "@callEndedHungUp": {
+    "description": "Call ended"
+  },
+  "callEndedByOther": "The other person hung up.",
+  "@callEndedByOther": {
+    "description": "The other person hung up."
+  },
+  "callEndedDeclined": "Call declined",
+  "@callEndedDeclined": {
+    "description": "Call declined"
+  },
+  "callEndedRemoteDeclined": "Your call was declined.",
+  "@callEndedRemoteDeclined": {
+    "description": "Your call was declined."
+  },
+  "callEndedNoAnswer": "No answer.",
+  "@callEndedNoAnswer": {
+    "description": "No answer."
+  },
+  "callEndedMissed": "Missed call",
+  "@callEndedMissed": {
+    "description": "Missed call"
+  },
+  "callEndedCancelled": "The caller hung up.",
+  "@callEndedCancelled": {
+    "description": "The caller hung up."
+  },
+  "callEndedFailed": "The call could not connect. Check your signal and try again.",
+  "@callEndedFailed": {
+    "description": "The call could not connect. Check your signal and try again."
+  },
+  "callEndedUnavailable": "Calls are not available right now.",
+  "@callEndedUnavailable": {
+    "description": "Calls are not available right now."
+  },
+  "callEndedMicrophone": "Allow the microphone in your phone settings to make calls.",
+  "@callEndedMicrophone": {
+    "description": "Allow the microphone in your phone settings to make calls."
   }
 }

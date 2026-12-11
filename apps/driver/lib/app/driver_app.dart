@@ -2,6 +2,7 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../features/calls/driver_calls.dart';
 import '../features/earnings/earnings_screen.dart';
 import '../features/session/driver_session.dart';
 import '../features/shell/driver_shell.dart';
@@ -91,6 +92,8 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
           locale: widget.locale.locale,
           supportedLocales: LocaleController.supported,
           localizationsDelegates: LocaleController.delegates,
+          // The call screen over every page, when a call is on.
+          builder: (context, child) => DriverCallOverlay(child: child ?? const SizedBox.shrink()),
           home: const DriverShell(),
           routes: {'/earnings': (_) => const EarningsScreen()},
         ),

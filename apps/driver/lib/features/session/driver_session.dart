@@ -1358,7 +1358,15 @@ class DriverSession extends ChangeNotifier {
     _sync.start();
   }
 
+  /// In-app calls (docs/ops/in-app-calls.md, features/calls): told when a
+  /// call event arrives on the feed. Null in tests and without calls.
+  static void Function()? onCallEvents;
+
   void _onRealtimeEvents(Set<String> types) {
+    // A call ringing, answered or ended says nothing about deliveries.
+    if (types.any((type) => type.startsWith('call.'))) onCallEvents?.call();
+    if (types.every((type) => type.startsWith('call.'))) return;
+
     // Deliberately coarse: any of these means the server's picture has moved,
     // and the cheapest correct response is to ask it again rather than try to
     // apply a payload we were careful not to trust.

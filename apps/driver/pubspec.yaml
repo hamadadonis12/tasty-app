@@ -39,6 +39,11 @@ dependencies:
   # (Firebase, Huawei Push Kit).
   tastylife_push:
     path: ../../packages/tastylife_push
+  # In-app calls with the customer, over the internet (WebRTC, CallKit):
+  # docs/ops/in-app-calls.md. Brings flutter_webrtc and
+  # flutter_callkit_incoming; run `flutter pub get` to update pubspec.lock.
+  tastylife_calls:
+    path: ../../packages/tastylife_calls
   cupertino_icons: ^2.0.0
   http: ^1.6.0
   flutter_secure_storage: ^11.2.0
