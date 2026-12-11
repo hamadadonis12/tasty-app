@@ -1,17 +1,33 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../config/company_details.dart';
 import '../../domain/models/checkout_models.dart';
 import '../../domain/models/order_models.dart';
 import '../../features/checkout/idempotency_key.dart';
 import '../../services/receipt_pdf.dart';
+import '../../widgets/help_sheet.dart';
+import '../../widgets/order_timeline.dart';
+import '../rewards/points_earned_line.dart';
 import '../session/customer_services.dart';
 import 'order_rating_card.dart';
 import 'order_words.dart';
 import 'pay_now.dart';
+import 'reorder.dart';
 import 'tip_payment.dart';
 import '../../l10n/tr.dart';
 import '../../state/app_state.dart';
+
+/// "UTC+01:00", the zone a time on a receipt is in (QA TL-041), from the
+/// phone's own clock at that moment.
+String timeZoneLabel(DateTime local) {
+  final offset = local.timeZoneOffset;
+  final sign = offset.isNegative ? '-' : '+';
+  final minutes = offset.inMinutes.abs();
+  final hours = (minutes ~/ 60).toString().padLeft(2, '0');
+  final rest = (minutes % 60).toString().padLeft(2, '0');
+  return 'UTC$sign$hours:$rest';
+}
 
 /// One order, as the server recorded it.
 ///
@@ -61,7 +77,18 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
 
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppBar(title: Text(order?.reference ?? tr('Receipt'))),
+      appBar: AppBar(
+        title: Text(order?.reference ?? tr('Receipt')),
+        // Help on this order, from the order itself (plan S1).
+        actions: [
+          if (order != null)
+            TextButton(
+              key: const Key('receipt-help'),
+              onPressed: () => _help(order),
+              child: Text(tr('Help')),
+            ),
+        ],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : order == null
@@ -92,6 +119,26 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                       key: const Key('receipt-date-status'),
                       style: text.bodyMedium,
                     ),
+                    // Each step and, when the server says, its time (plan
+                    // §2.12).
+                    const SizedBox(height: TastySpacing.gutterCard),
+                    KeyedSubtree(key: const Key('receipt-timeline'), child: OrderTimeline(order: order)),
+                    // The points this order earned (plan A1).
+                    if (order.status == 'delivered') PointsEarnedLine(order: order),
+                    // The same dishes again, from today's menu (plan RO2,
+                    // QA TL-041).
+                    if (order.status == 'delivered') ...[
+                      const SizedBox(height: TastySpacing.stackSm),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: FilledButton.icon(
+                          key: const Key('receipt-order-again'),
+                          icon: const Icon(Icons.replay),
+                          label: Text(tr('Order again')),
+                          onPressed: () => reorderOrder(context, order),
+                        ),
+                      ),
+                    ],
                     // Not paid yet: pay from here (customer app audit P0
                     // item 6).
                     if (order.canPayNow) ...[
@@ -290,6 +337,16 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                         },
                       ),
                     ),
+                    // Who sold it and how to reach them (QA TL-041).
+                    const SizedBox(height: TastySpacing.gutterCard),
+                    _BusinessDetails(order: order),
+                    const SizedBox(height: TastySpacing.gutterCard),
+                    OutlinedButton.icon(
+                      key: const Key('receipt-get-help'),
+                      icon: const Icon(Icons.support_agent_outlined),
+                      label: Text(tr('Get help with this order')),
+                      onPressed: () => _help(order),
+                    ),
                     // Thank the driver within a day of delivery (tracker #54).
                     if (order.canTipAt(DateTime.now())) ...[
                       const SizedBox(height: TastySpacing.gutterCard),
@@ -365,16 +422,14 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
     );
   }
 
+  /// Help with this order (plan S1): the choices that fit it.
+  Future<void> _help(CustomerOrder order) => showOrderHelpSheet(context, order, onChanged: _load);
+
   /// Tip the driver after delivery: an amount, a network and a number.
   Future<void> _addTip(CustomerOrder order) async {
-    final paid = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _TipSheet(order: order),
-    );
+    final paid = await showDriverTipSheet(context, order);
 
-    if (paid != true || !mounted) return;
+    if (!paid || !mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(content: Text(tr('Thank you. All of your tip goes to your driver.'))),
     );
@@ -386,7 +441,9 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
     if (at == null) return '';
     final local = at.toLocal();
     final l = MaterialLocalizations.of(context);
-    return '${l.formatMediumDate(local)} ${l.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
+    // With its time zone, so a receipt read elsewhere is not an hour out
+    // (QA TL-041).
+    return '${l.formatMediumDate(local)} ${l.formatTimeOfDay(TimeOfDay.fromDateTime(local))} (${timeZoneLabel(local)})';
   }
 
   static String _statusLabel(String status) => switch (status) {
@@ -417,6 +474,57 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
       ),
     );
   }
+}
+
+/// Who sold the order and how to reach them (QA TL-041): the restaurant and
+/// branch, then TastyLife's own details once the owner has filled them in,
+/// and the support lines.
+class _BusinessDetails extends StatelessWidget {
+  const _BusinessDetails({required this.order});
+
+  final CustomerOrder order;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final muted = text.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    final seller = [order.restaurant, order.branch].whereType<String>().join(' · ');
+
+    return Column(
+      key: const Key('receipt-business'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (seller.isNotEmpty) ...[
+          Text(tr('Sold by'), style: text.labelMedium),
+          Text(seller, style: text.bodyMedium),
+          const SizedBox(height: TastySpacing.stackSm),
+        ],
+        Text(tr('Ordered through'), style: text.labelMedium),
+        if (CompanyDetails.legalDetailsComplete) ...[
+          Text(CompanyDetails.legalEntityName, style: text.bodyMedium),
+          Text(CompanyDetails.registeredAddress, style: muted),
+        ] else
+          Text('TastyLife', style: text.bodyMedium),
+        Text(
+          '${CompanyDetails.supportPhone} · ${CompanyDetails.supportEmail}',
+          key: const Key('receipt-support-contact'),
+          style: muted,
+        ),
+      ],
+    );
+  }
+}
+
+/// Tip the driver after delivery (tracker #54): true once paid. From the
+/// receipt and the delivered tracking screen (plan T5).
+Future<bool> showDriverTipSheet(BuildContext context, CustomerOrder order) async {
+  final paid = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => _TipSheet(order: order),
+  );
+  return paid == true;
 }
 
 /// Choose a tip, a mobile-money network and the number to pay from, and pay
