@@ -37,6 +37,9 @@ enum CheckoutFix {
 
   /// Ask the server again.
   tryAgain,
+
+  /// Open the orders already on their way (the active-order limit).
+  trackOrders,
 }
 
 /// One thing that stops the order, with the ways to fix it.
@@ -120,6 +123,14 @@ List<CheckoutIssue> checkoutIssues(CheckoutController checkout) {
         ));
       case 'currency_not_accepted':
         add(CheckoutIssue(text: detail, fixes: const [CheckoutFix.browseOthers]));
+      // As many orders on the way as allowed (HungerStation pass): said
+      // before Confirm, with a way to follow them, or to order for later,
+      // which does not count until it goes to the restaurant.
+      case 'active_order_limit':
+        add(CheckoutIssue(
+          text: detail.isEmpty ? tr('You already have the most orders on the way at once.') : detail,
+          fixes: [CheckoutFix.trackOrders, if (hasSlots && !checkout.isScheduled) CheckoutFix.scheduleLater, CheckoutFix.acceptPrices],
+        ));
       default:
         if (change.isModifierProblem) {
           add(CheckoutIssue(text: about, fixes: const [CheckoutFix.remove], item: change.itemId ?? change.item));
@@ -135,6 +146,11 @@ List<CheckoutIssue> checkoutIssues(CheckoutController checkout) {
       add(CheckoutIssue(
         text: failure.message,
         fixes: [CheckoutFix.changeAddress, if (!checkout.isPickup) CheckoutFix.pickUp],
+      ));
+    } else if (code == ApiErrorCode.orderAlreadyActive) {
+      add(CheckoutIssue(
+        text: failure.message,
+        fixes: [CheckoutFix.trackOrders, if (hasSlots && !checkout.isScheduled) CheckoutFix.scheduleLater, CheckoutFix.acceptPrices],
       ));
     } else if (code == ApiErrorCode.restaurantSuspended) {
       add(CheckoutIssue(text: failure.message, fixes: const [CheckoutFix.browseOthers]));
@@ -181,6 +197,7 @@ String checkoutFixLabel(CheckoutFix fix, CheckoutIssue issue) => switch (fix) {
       CheckoutFix.changeAddress => tr('Change address'),
       CheckoutFix.pickUp => tr('Pick up instead'),
       CheckoutFix.tryAgain => tr('Try again'),
+      CheckoutFix.trackOrders => tr('See my orders'),
     };
 
 /// The list of problems at the top of checkout.
