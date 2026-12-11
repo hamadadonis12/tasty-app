@@ -764,8 +764,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             _row(context, tr('Delivery'), _money(totals.deliveryFeeCentimes)),
             if (totals.discountCentimes > 0)
               _row(context, tr('Points discount'), '−${_money(totals.discountCentimes)}'),
+            // The tip chosen at checkout, and the amount to hand over or
+            // pay with it - the same as checkout said (QA TL-058).
+            if (order.amountDue > order.totalCentimes)
+              _row(context, tr('Tip for your driver'), _money(order.amountDue - order.totalCentimes)),
             const SizedBox(height: TastySpacing.stackSm),
-            _row(context, tr('Total'), _money(totals.totalCentimes), emphasis: true),
+            _row(context, tr('Total'), _money(order.amountDue), emphasis: true),
             if (totals.deliveryFeeIsPlaceholder) ...[
               const SizedBox(height: TastySpacing.stackSm),
               Text(

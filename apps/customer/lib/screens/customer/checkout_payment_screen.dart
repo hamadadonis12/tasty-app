@@ -368,6 +368,14 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
             padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 0, TastySpacing.marginPage, TastySpacing.marginPage),
             children: [
               Text(tr('Choose a time'), style: Theme.of(sheetContext).textTheme.titleMedium),
+              // Slots are on the restaurant's clock; said when the phone
+              // keeps another (QA TL-052).
+              if ((slots.otherClockCity ?? '').isNotEmpty)
+                Text(
+                  tr('Times are {city} time.', {'city': slots.otherClockCity!}),
+                  key: const Key('slot-sheet-clock'),
+                  style: Theme.of(sheetContext).textTheme.bodySmall,
+                ),
               const SizedBox(height: TastySpacing.stackSm),
               for (final day in slots.days) ...[
                 Padding(

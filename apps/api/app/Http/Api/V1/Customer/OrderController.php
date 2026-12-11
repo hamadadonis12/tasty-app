@@ -311,6 +311,9 @@ final class OrderController extends Controller
             'enabled' => $enabled,
             'fulfilment' => $pickup ? CartValidator::PICKUP : CartValidator::DELIVERY,
             'timezone' => $timezone,
+            // The restaurant clock's offset now, so a phone on another clock
+            // can say "Kinshasa time" beside the slots (QA TL-052).
+            'utc_offset_minutes' => CarbonImmutable::now($timezone)->utcOffset(),
             'slot_minutes' => OrderScheduling::slotMinutes(),
             'max_days_ahead' => (int) config('orders.scheduling.max_days_ahead', 3),
             // Preparation (busy mode included) plus travel: the least notice.

@@ -8,6 +8,32 @@ import '../../state/app_state.dart';
 class OrderWords {
   const OrderWords._();
 
+  /// "11/12 13:00" for an order for later, on the restaurant's clock - the
+  /// time the customer picked - with "(Kinshasa time)" when the phone keeps
+  /// another clock (QA TL-052). Every screen shows it the same way, 24-hour
+  /// like the time picker.
+  static String scheduledWhen(CustomerOrder order) {
+    final date = order.scheduledLocalDate;
+    final time = order.scheduledLocalTime;
+    String two(int n) => n.toString().padLeft(2, '0');
+
+    String label;
+    if (date != null && time != null && date.length == 10) {
+      label = '${date.substring(8, 10)}/${date.substring(5, 7)} $time';
+    } else {
+      // An older API: the phone's clock, as before.
+      final at = order.scheduledFor?.toLocal();
+      if (at == null) return '';
+      label = '${two(at.day)}/${two(at.month)} ${two(at.hour)}:${two(at.minute)}';
+    }
+
+    final city = order.scheduledCity;
+    if (order.scheduledOnOtherClock && city != null) {
+      label = '$label (${tr('{city} time', {'city': city})})';
+    }
+    return label;
+  }
+
   /// "M-Pesa", for the network an order is paid with.
   static String paymentMethod(String? code) => switch (code) {
         'mpesa' => 'M-Pesa',

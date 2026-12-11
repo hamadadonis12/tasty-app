@@ -7,6 +7,7 @@ import '../auth/sign_in_invitation.dart';
 import '../session/customer_services.dart';
 import '../tracking/live_tracking_screen.dart';
 import 'order_receipt_screen.dart';
+import 'order_words.dart';
 import 'pay_now.dart';
 import '../../l10n/tr.dart';
 
@@ -196,7 +197,8 @@ class _OrderCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   '${order.itemCount == 1 ? tr('1 item') : tr('{count} items', {'count': order.itemCount})} · '
-                      '${_money(order.totalCentimes)}',
+                      // With the tip chosen at checkout (QA TL-058).
+                      '${_money(order.amountDue)}',
                   style: text.bodyMedium,
                 ),
                 const SizedBox(height: 4),
@@ -226,7 +228,7 @@ class _OrderCard extends StatelessWidget {
                     // An order for later shows the time it is for (G-124).
                     if (order.scheduledFor != null)
                       Text(
-                        tr('For {time}', {'time': _dateTime(order.scheduledFor!)}),
+                        tr('For {time}', {'time': OrderWords.scheduledWhen(order)}),
                         key: Key('history-scheduled-${order.id}'),
                         style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
                       )
@@ -330,9 +332,6 @@ String _money(int centimes) {
 
   return '$buffer FC';
 }
-
-String _dateTime(DateTime at) =>
-    '${_date(at)} ${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
 
 String _date(DateTime at) =>
     '${at.day.toString().padLeft(2, '0')}/${at.month.toString().padLeft(2, '0')}';

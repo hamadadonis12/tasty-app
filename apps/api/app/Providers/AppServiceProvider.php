@@ -281,6 +281,9 @@ class AppServiceProvider extends ServiceProvider
         // production server, even with --force: each drops every table.
         DB::prohibitDestructiveCommands($this->app->isProduction());
 
+        // Sign-in codes are never shown or skipped in production (QA TL-059).
+        OtpService::refuseUnsafeProductionSettings();
+
         // Sign-in tokens come from the cache on most requests (audit G-90).
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
 

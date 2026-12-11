@@ -86,7 +86,10 @@ Future<void> shareOrderReceiptPdf(
             _metaRow(labels['subtotal']!, fc(totals.subtotalCentimes)),
             _metaRow(labels['delivery']!, fc(totals.deliveryFeeCentimes)),
             if (totals.discountCentimes > 0) _metaRow(labels['discount']!, '-${fc(totals.discountCentimes)}'),
-            _metaRow(labels['total']!, fc(totals.totalCentimes)),
+            // The tip chosen at checkout is in the amount paid (QA TL-058).
+            if (order.amountDue > order.totalCentimes && labels['tip'] != null)
+              _metaRow(labels['tip']!, fc(order.amountDue - order.totalCentimes)),
+            _metaRow(labels['total']!, fc(order.amountDue)),
           ],
         ],
       ),
