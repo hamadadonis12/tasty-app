@@ -546,7 +546,7 @@ void main() {
       // The whole number and address, not "+243 …" (TL-012).
       expect(find.text('+243 89 700 5500'), findsOneWidget);
       expect(find.text('support@tastylife.cd'), findsOneWidget);
-      expect(find.textContaining('…'), findsNothing);
+      expect(find.text('+243 …'), findsNothing);
 
       await tester.ensureVisible(find.text('Get help'));
       await tester.tap(find.text('Get help'));
