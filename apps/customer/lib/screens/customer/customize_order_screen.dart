@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
@@ -5,7 +7,7 @@ import '../../features/catalogue/branch_state_label.dart';
 import '../../features/catalogue/catalogue_assembler.dart';
 import '../../widgets/basket_guard.dart';
 import '../../widgets/dish_details.dart';
-import '../../widgets/tasty_food_image.dart';
+import '../../widgets/dish_photo.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassIconButton;
@@ -16,10 +18,93 @@ import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import '../../l10n/tr.dart';
 
-/// `customize_your_order` — bottom-sheet-style product detail.
+/// A dish's options, as a bottom sheet over the menu (HungerStation plan
+/// O1): draggable, 92% of the screen, dragged down to close. The menu stays
+/// visible behind it.
 ///
-/// Now driven by a passed-in [MenuItem] so tapping "Plateau mix shawarma" actually
-/// shows Plateau mix shawarma (not the Swiss Mushroom Burger).
+/// [editLine] opens a line already in the bag with its choices filled in
+/// (plan O6; the bag still pushes [CustomizeOrderScreen] as a page until it
+/// calls this). [allowScheduling] lets a closed restaurant's dishes go in the
+/// bag for an order later (plan R7).
+Future<void> showOptionsSheet(
+  BuildContext context, {
+  required MenuItem item,
+  Restaurant? restaurant,
+  String? restaurantName,
+  CartItem? editLine,
+  bool allowScheduling = false,
+}) {
+  HapticFeedback.lightImpact();
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    // The sheet's own height handles the drag (below).
+    enableDrag: false,
+    builder: (sheetContext) => _DragToClose(
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.92,
+        minChildSize: 0.4,
+        maxChildSize: 0.92,
+        builder: (context, scroll) => CustomizeOrderScreen(
+          item: item,
+          restaurant: restaurant,
+          restaurantName: restaurantName ?? restaurant?.name,
+          editLine: editLine,
+          allowScheduling: allowScheduling,
+          sheetScrollController: scroll,
+        ),
+      ),
+    ),
+  );
+}
+
+/// The least a group needs: its minimum, and at least one when required.
+int choicesNeeded(ModifierGroup g) => g.required && g.minSelect < 1 ? 1 : g.minSelect;
+
+/// A required group with no real choice in it: as many options as it needs.
+/// Chosen for the customer (plan O3).
+bool isOnlyChoice(ModifierGroup g) => choicesNeeded(g) > 0 && g.options.length == choicesNeeded(g);
+
+/// Whether a dish must open its options before it can go in the bag (plan
+/// R1): a required group with a real choice in it. Optional extras do not
+/// stop the "+".
+bool needsOptions(MenuItem item) => item.modifiers.any((g) => choicesNeeded(g) > 0 && !isOnlyChoice(g));
+
+/// Closes the sheet once it has been dragged well below where it opened.
+class _DragToClose extends StatefulWidget {
+  const _DragToClose({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_DragToClose> createState() => _DragToCloseState();
+}
+
+class _DragToCloseState extends State<_DragToClose> {
+  bool _closing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<DraggableScrollableNotification>(
+      onNotification: (n) {
+        if (!_closing && n.extent < 0.6) {
+          _closing = true;
+          Navigator.of(context).maybePop();
+        }
+        return false;
+      },
+      child: widget.child,
+    );
+  }
+}
+
+/// `customize_your_order`: a dish's photo, words, option groups, quantity
+/// and the Add button (plan §2.3).
+///
+/// Shown as a sheet by [showOptionsSheet], or as a page of its own.
 class CustomizeOrderScreen extends StatefulWidget {
   const CustomizeOrderScreen({
     super.key,
@@ -27,6 +112,8 @@ class CustomizeOrderScreen extends StatefulWidget {
     this.restaurantName,
     this.restaurant,
     this.editLine,
+    this.allowScheduling = false,
+    this.sheetScrollController,
   });
   final MenuItem item;
   final String? restaurantName;
@@ -36,8 +123,16 @@ class CustomizeOrderScreen extends StatefulWidget {
   final CartItem? editLine;
 
   /// Where the item comes from: one basket holds one restaurant, and a
-  /// closed restaurant cannot be ordered from (audit CA-08).
+  /// closed restaurant cannot be ordered from (audit CA-08)...
   final Restaurant? restaurant;
+
+  /// ...unless the customer is ordering for later (plan R7): checkout then
+  /// asks for the time.
+  final bool allowScheduling;
+
+  /// Set when shown as a sheet: the sheet's drag follows this list.
+  final ScrollController? sheetScrollController;
+
   @override
   State<CustomizeOrderScreen> createState() => _CustomizeOrderScreenState();
 }
@@ -47,11 +142,28 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   // One set of selected option indices per modifier group. Single-select groups
   // hold exactly one index; multi-select groups hold zero or more.
   late final List<Set<int>> _selections;
+  late final List<GlobalKey> _groupKeys;
   int _quantity = 1;
 
-  /// Why this cannot go in the basket right now, or null (audit CA-08):
-  /// sold-out items and closed restaurants used to look orderable until
-  /// Confirm refused them.
+  /// Add was tapped with a choice missing: every group still missing one
+  /// says so (plan O2).
+  bool _attempted = false;
+
+  /// The group flashed after Add found it missing a choice, for a moment.
+  int? _flashing;
+
+  /// The full multi-choice group whose "Up to 3" turns orange for a second
+  /// after a greyed option is tapped (plan O4).
+  int? _capFlash;
+
+  Timer? _flashTimer;
+  Timer? _capTimer;
+
+  bool get _asSheet => widget.sheetScrollController != null;
+
+  /// Why this cannot go in the basket at all right now, or null (audit
+  /// CA-08). A missing choice is not one of these: Add stays tappable and
+  /// shows the customer what is missing (plan O2).
   String? get _blockedReason {
     // Not served at this hour is not sold out (customer app audit P0 item
     // 3): it says when it is available.
@@ -62,20 +174,19 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
     // One state, worded as everywhere else (P0 item 1). Busy still takes
     // orders, so it never reads "Closed now".
     final r = widget.restaurant;
-    if (r != null && !r.canOrder) return BranchStateText.short(r.status) ?? tr('Closed now');
-    // A group's minimum is checked before Add (audit CA-15), not refused
-    // later at checkout.
+    if (r != null && !r.canOrder && !widget.allowScheduling) return BranchStateText.short(r.status) ?? tr('Closed now');
+    return null;
+  }
+
+  /// The first group still short of its minimum (audit CA-15), or null.
+  int? get _firstMissing {
     for (var g = 0; g < _item.modifiers.length; g++) {
-      if (_selections[g].length < _minimumOf(_item.modifiers[g])) {
-        return tr('Choose {group}', {'group': _item.modifiers[g].name});
-      }
+      if (_selections[g].length < minimumOf(_item.modifiers[g])) return g;
     }
     return null;
   }
 
-  /// The least this group needs: its minimum, and at least one when required.
-  static int _minimumOf(ModifierGroup g) =>
-      g.required && g.minSelect < 1 ? 1 : g.minSelect;
+  static int minimumOf(ModifierGroup g) => choicesNeeded(g);
 
   /// One restaurant per basket (audit CA-08). Asks before replacing a basket
   /// from somewhere else; true when the item may be added.
@@ -89,9 +200,11 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   void initState() {
     super.initState();
     _item = widget.item;
-    // Every group starts empty, required or not (TL-054, audit CA-15): a
+    // A group starts empty, required or not (TL-054, audit CA-15): a
     // required choice that started on its first option ("Medium rare") was
-    // easy to add without noticing. Add says what still has to be chosen.
+    // easy to add without noticing. The one exception is a required group
+    // with no real choice in it - as many options as it needs - which is
+    // chosen and shown ticked (plan O3).
     final chosen = widget.editLine?.modifierIds.toSet() ?? const <String>{};
     _selections = [
       for (final g in _item.modifiers)
@@ -100,7 +213,21 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
             if (g.options[i].id != null && chosen.contains(g.options[i].id)) i,
         },
     ];
+    for (var g = 0; g < _item.modifiers.length; g++) {
+      final group = _item.modifiers[g];
+      if (_selections[g].isEmpty && isOnlyChoice(group)) {
+        _selections[g].addAll(List.generate(group.options.length, (i) => i));
+      }
+    }
+    _groupKeys = List.generate(_item.modifiers.length, (_) => GlobalKey());
     _quantity = widget.editLine?.quantity ?? 1;
+  }
+
+  @override
+  void dispose() {
+    _flashTimer?.cancel();
+    _capTimer?.cancel();
+    super.dispose();
   }
 
   bool get _editing => widget.editLine != null;
@@ -150,98 +277,219 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
       '+ ${formatFc(d.round())}';
 
   String _groupHint(ModifierGroup g) {
-    if (!g.multiSelect) return _minimumOf(g) > 0 ? tr('Select 1 option') : tr('Up to 1 option');
-    if (_minimumOf(g) > 1) return tr('Choose at least {min}', {'min': _minimumOf(g)});
+    if (!g.multiSelect) return minimumOf(g) > 0 ? tr('Select 1 option') : tr('Up to 1 option');
+    if (minimumOf(g) > 1) return tr('Choose at least {min}', {'min': minimumOf(g)});
     if (g.maxSelect != null) return tr('Choose up to {maxSelect}', {'maxSelect': g.maxSelect});
     return tr('Add as many as you like');
   }
 
+  bool get _reduceMotion => MediaQuery.disableAnimationsOf(context);
+
+  /// Add found a choice missing (plan O2): scroll to the first such group,
+  /// flash it once, buzz, and say what is missing. Nothing is added.
+  Future<void> _showMissing(int group) async {
+    HapticFeedback.vibrate();
+    setState(() {
+      _attempted = true;
+      _flashing = group;
+    });
+    _flashTimer?.cancel();
+    _flashTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _flashing = null);
+    });
+    final target = _groupKeys[group].currentContext;
+    if (target != null) {
+      await Scrollable.ensureVisible(
+        target,
+        alignment: 0.1,
+        duration: _reduceMotion ? Duration.zero : TastyMotion.durationMd,
+        curve: TastyMotion.standard,
+      );
+    }
+  }
+
+  /// A greyed option in a full group was tapped (plan O4): its "Up to 3"
+  /// turns orange for a second.
+  void _showCap(int group) {
+    HapticFeedback.selectionClick();
+    setState(() => _capFlash = group);
+    _capTimer?.cancel();
+    _capTimer = Timer(const Duration(seconds: 1), () {
+      if (mounted) setState(() => _capFlash = null);
+    });
+  }
+
+  Future<void> _add() async {
+    final missing = _firstMissing;
+    if (missing != null) {
+      await _showMissing(missing);
+      return;
+    }
+    HapticFeedback.mediumImpact();
+    if (!_editing && !await _bindCartToRestaurant()) return;
+    if (!mounted) return;
+    final line = CartItem(
+      id: _item.id,
+      // The backend's ids, carried from the menu this item was opened from.
+      // What the order is placed against.
+      menuItemId: _item.id,
+      modifierIds: _selectedModifierIds(),
+      assetKey: _item.assetKey,
+      name: _item.name,
+      price: _unitPrice,
+      image: _item.image,
+      modifier: _selectedSummary().isEmpty ? null : _selectedSummary(),
+      quantity: _quantity,
+    );
+    if (_editing) {
+      CartController.instance.replace(widget.editLine!, line);
+    } else {
+      CartController.instance.add(line);
+    }
+    Navigator.of(context).maybePop();
+  }
+
   /// Builds one modifier group: a header + hint + either radio rows
   /// (single-select) or checkbox rows (multi-select, with optional cap).
-  List<Widget> _buildModifierGroup(int g, TextTheme text, ColorScheme scheme) {
+  Widget _buildModifierGroup(int g, TextTheme text, ColorScheme scheme) {
     final grp = _item.modifiers[g];
     final sel = _selections[g];
     // Required whenever a choice must be made, single or multiple (CA-15).
-    final isRequired = _minimumOf(grp) > 0;
+    final isRequired = minimumOf(grp) > 0;
+    final missing = sel.length < minimumOf(grp);
     final atCap = grp.maxSelect != null && sel.length >= grp.maxSelect!;
-    return [
-      const SizedBox(height: TastySpacing.sectionGap),
-      Row(
+    final flashing = _flashing == g;
+    final capFlash = _capFlash == g;
+    final duration = _reduceMotion ? Duration.zero : TastyMotion.durationSm;
+    return AnimatedContainer(
+      key: _groupKeys[g],
+      duration: duration,
+      margin: const EdgeInsets.only(top: TastySpacing.stackLg),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: flashing ? scheme.primary.withValues(alpha: 0.14) : Colors.transparent,
+        borderRadius: TastyRadii.lgRadius,
+        border: Border.all(
+          color: flashing || (_attempted && missing) ? scheme.primary : Colors.transparent,
+          width: 1.5,
+        ),
+      ),
+      // The option rows' own surface, over the flash colour.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: Text(grp.name, style: text.titleSmall)),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: isRequired
-                  ? scheme.primary
-                  : scheme.surfaceContainerHighest,
-              borderRadius: TastyRadii.fullRadius,
+          Row(
+            children: [
+              Expanded(child: Text(grp.name, style: text.titleSmall)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: isRequired
+                      ? scheme.primary
+                      : scheme.surfaceContainerHighest,
+                  borderRadius: TastyRadii.fullRadius,
+                ),
+                child: Text(
+                  isRequired ? tr('Required') : tr('Optional'),
+                  style: text.labelSmall?.copyWith(
+                    color: isRequired ? scheme.onPrimary : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          AnimatedDefaultTextStyle(
+            duration: duration,
+            style: (text.labelMedium ?? const TextStyle()).copyWith(
+              color: capFlash ? scheme.primary : scheme.onSurfaceVariant,
+              fontWeight: capFlash ? FontWeight.w800 : null,
             ),
-            child: Text(
-              isRequired ? tr('Required') : tr('Optional'),
-              style: text.labelSmall?.copyWith(
-                color: isRequired ? scheme.onPrimary : scheme.onSurfaceVariant,
+            child: Text(_groupHint(grp), key: Key('group-hint-$g')),
+          ),
+          if (_attempted && missing)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  tr('Please choose {group}', {'group': grp.name}),
+                  key: Key('group-missing-$g'),
+                  style: text.labelMedium?.copyWith(color: scheme.error, fontWeight: FontWeight.w700),
+                ),
               ),
             ),
-          ),
-        ],
-      ),
-      Text(
-        _groupHint(grp),
-        style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
-      ),
-      const SizedBox(height: 6),
-      if (grp.multiSelect)
-        for (var i = 0; i < grp.options.length; i++)
-          CheckboxListTile(
-            value: sel.contains(i),
-            // Disable unchecked options once the cap is reached.
-            onChanged: (!sel.contains(i) && atCap)
-                ? null
-                : (v) {
-                    HapticFeedback.selectionClick();
-                    setState(() {
-                      if (v ?? false) {
-                        sel.add(i);
-                      } else {
-                        sel.remove(i);
-                      }
-                    });
-                  },
-            title: Text(grp.options[i].name),
-            secondary: Text(_deltaLabel(grp.options[i].priceDelta)),
-            contentPadding: EdgeInsets.zero,
-            // Keep the control on the left to match the radio rows above.
-            controlAffinity: ListTileControlAffinity.leading,
-            activeColor: scheme.primary,
-          )
-      else
-        RadioGroup<int>(
-          groupValue: sel.isEmpty ? -1 : sel.first,
-          onChanged: (v) {
-            HapticFeedback.selectionClick();
-            setState(() {
-              sel.clear();
-              // An optional choice can be taken back by tapping it again.
-              if (v != null) sel.add(v);
-            });
-          },
-          child: Column(
-            children: [
-              for (var i = 0; i < grp.options.length; i++)
-                RadioListTile<int>(
-                  value: i,
-                  toggleable: !isRequired,
+          const SizedBox(height: 6),
+          if (grp.multiSelect)
+            for (var i = 0; i < grp.options.length; i++)
+              _option(
+                // Unchecked options grey out once the group is full; a tap on
+                // one says why instead of doing nothing (plan O4).
+                greyed: !sel.contains(i) && atCap,
+                onGreyedTap: () => _showCap(g),
+                child: CheckboxListTile(
+                  value: sel.contains(i),
+                  onChanged: (!sel.contains(i) && atCap)
+                      ? null
+                      : (v) {
+                          HapticFeedback.selectionClick();
+                          setState(() {
+                            if (v ?? false) {
+                              sel.add(i);
+                            } else {
+                              sel.remove(i);
+                            }
+                          });
+                        },
                   title: Text(grp.options[i].name),
                   secondary: Text(_deltaLabel(grp.options[i].priceDelta)),
                   contentPadding: EdgeInsets.zero,
+                  // Keep the control on the left to match the radio rows above.
                   controlAffinity: ListTileControlAffinity.leading,
                   activeColor: scheme.primary,
                 ),
-            ],
-          ),
-        ),
-    ];
+              )
+          else
+            RadioGroup<int>(
+              groupValue: sel.isEmpty ? -1 : sel.first,
+              onChanged: (v) {
+                HapticFeedback.selectionClick();
+                setState(() {
+                  sel.clear();
+                  // An optional choice can be taken back by tapping it again.
+                  if (v != null) sel.add(v);
+                });
+              },
+              child: Column(
+                children: [
+                  for (var i = 0; i < grp.options.length; i++)
+                    RadioListTile<int>(
+                      value: i,
+                      toggleable: !isRequired,
+                      title: Text(grp.options[i].name),
+                      secondary: Text(_deltaLabel(grp.options[i].priceDelta)),
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      activeColor: scheme.primary,
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+      ),
+    );
+  }
+
+  /// An option row; a greyed one still answers a tap, with [onGreyedTap].
+  Widget _option({required bool greyed, required VoidCallback onGreyedTap, required Widget child}) {
+    if (!greyed) return child;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onGreyedTap,
+      child: child,
+    );
   }
 
   /// A fixed 40px circular glass button for the hero app bar. Stays the same
@@ -273,11 +521,250 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
     );
   }
 
+  /// The name, price, words, details and option groups.
+  List<Widget> _content(TextTheme text, ColorScheme scheme) => [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(_item.name, style: text.headlineSmall),
+            ),
+            const SizedBox(width: 8),
+            // At large text scales the price alone can exceed the
+            // row, so it flexes too rather than pushing off-screen.
+            Flexible(
+              child: Text(
+                formatFc(_item.price.round()),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.headlineSmall?.copyWith(
+                  color: scheme.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (widget.restaurantName != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            tr('from {restaurantName}', {'restaurantName': widget.restaurantName}),
+            style: text.labelMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+        Text(
+          _item.description,
+          style: text.bodyMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        // Serving times, allergens, dietary marks and extra
+        // photos (audit G-125).
+        DishDetails(item: _item),
+        if (_item.modifiers.isEmpty) ...[
+          const SizedBox(height: TastySpacing.sectionGap),
+          Container(
+            padding: const EdgeInsets.all(TastySpacing.stackMd),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              borderRadius: TastyRadii.lgRadius,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.info_outline,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    tr('No options to customize for this dish.'),
+                    style: text.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        for (var g = 0; g < _item.modifiers.length; g++)
+          _buildModifierGroup(g, text, scheme),
+      ];
+
+  /// The quantity stepper and the Add button, pinned at the bottom.
+  Widget _addBar(TextTheme text, ColorScheme scheme, double total) {
+    final blocked = _blockedReason;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        TastySpacing.marginPage,
+        TastySpacing.stackMd,
+        TastySpacing.marginPage,
+        TastySpacing.stackLg,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        boxShadow: TastyShadows.sheet,
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: TastyRadii.fullRadius,
+              ),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.remove),
+                    tooltip: tr('One fewer'),
+                    onPressed: _quantity > 1
+                        ? () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _quantity--);
+                          }
+                        : null,
+                  ),
+                  AnimatedSwitcher(
+                    duration: _reduceMotion ? Duration.zero : TastyMotion.durationSm,
+                    transitionBuilder: (c, a) =>
+                        ScaleTransition(scale: a, child: c),
+                    child: Text(
+                      '$_quantity',
+                      key: ValueKey(_quantity),
+                      style: text.titleMedium,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.add),
+                    tooltip: tr('One more'),
+                    // The server's limit per line (NF-094).
+                    onPressed: _quantity < CartController.maxQuantity
+                        ? () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _quantity++);
+                          }
+                        : null,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton(
+                key: const Key('customize-add'),
+                // Always tappable while the dish can be ordered (plan O2): a
+                // missing choice is shown, not hidden behind a grey button.
+                onPressed: blocked != null ? null : _add,
+                // Brand orange with black ink in both themes (TL-028):
+                // dark mode's container colour was a deep brown.
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.primary,
+                  foregroundColor: scheme.onPrimary,
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        blocked ??
+                            (_editing
+                                ? tr('Update bag  ·  {amount}', {'amount': formatFc(total.round())})
+                                : tr('Add to bag  ·  {amount}', {'amount': formatFc(total.round())})),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleSmall?.copyWith(
+                          color: blocked == null ? scheme.onPrimary : null,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final total = _unitPrice * _quantity;
+    final logoAsset = widget.restaurant?.logoAsset;
+
+    // Bottom padding must clear the sticky Add bar + the device's bottom nav
+    // inset, or the last option hides behind it.
+    final contentPadding = EdgeInsets.fromLTRB(
+      TastySpacing.marginPage,
+      TastySpacing.stackLg,
+      TastySpacing.marginPage,
+      150 + MediaQuery.viewPaddingOf(context).bottom,
+    );
+
+    if (_asSheet) {
+      return Material(
+        key: const Key('options-sheet'),
+        color: scheme.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xxl)),
+        ),
+        child: Stack(
+          children: [
+            CustomScrollView(
+              controller: widget.sheetScrollController,
+              slivers: [
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 220,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        DishPhoto(path: _item.image, logoAsset: logoAsset),
+                        // The drag handle, over the photo.
+                        Align(
+                          alignment: Alignment.topCenter,
+                          child: Container(
+                            margin: const EdgeInsets.only(top: 10),
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              borderRadius: TastyRadii.fullRadius,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: _circleButton(Icons.close, () {
+                            HapticFeedback.lightImpact();
+                            Navigator.of(context).maybePop();
+                          }, label: tr('Close')),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                SliverPadding(
+                  padding: contentPadding,
+                  sliver: SliverList(delegate: SliverChildListDelegate(_content(text, scheme))),
+                ),
+              ],
+            ),
+            Positioned(left: 0, right: 0, bottom: 0, child: _addBar(text, scheme, total)),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: scheme.surface,
@@ -299,222 +786,17 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                 // only vibrated said otherwise (audit CA-40).
                 actions: const [SizedBox(width: TastySpacing.stackMd)],
                 flexibleSpace: FlexibleSpaceBar(
-                  background: TastyFoodImage(path: 
-                    _item.image,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) =>
-                        Container(color: scheme.surfaceContainer),
-                  ),
+                  background: DishPhoto(path: _item.image, logoAsset: logoAsset),
                 ),
               ),
               SliverPadding(
-                // Bottom padding must clear the sticky Add bar + the device's
-                // bottom nav inset, or the last modifier option hides behind it.
-                padding: EdgeInsets.fromLTRB(
-                  TastySpacing.marginPage,
-                  TastySpacing.stackLg,
-                  TastySpacing.marginPage,
-                  150 + MediaQuery.viewPaddingOf(context).bottom,
-                ),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(_item.name, style: text.headlineSmall),
-                        ),
-                        const SizedBox(width: 8),
-                        // At large text scales the price alone can exceed the
-                        // row, so it flexes too rather than pushing off-screen.
-                        Flexible(
-                          child: Text(
-                            formatFc(_item.price.round()),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.headlineSmall?.copyWith(
-                              color: scheme.primary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (widget.restaurantName != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        tr('from {restaurantName}', {'restaurantName': widget.restaurantName}),
-                        style: text.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                    Text(
-                      _item.description,
-                      style: text.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    // Serving times, allergens, dietary marks and extra
-                    // photos (audit G-125).
-                    DishDetails(item: _item),
-                    if (_item.modifiers.isEmpty) ...[
-                      const SizedBox(height: TastySpacing.sectionGap),
-                      Container(
-                        padding: const EdgeInsets.all(TastySpacing.stackMd),
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerLow,
-                          borderRadius: TastyRadii.lgRadius,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                tr('No options to customize for this dish.'),
-                                style: text.bodySmall,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    for (var g = 0; g < _item.modifiers.length; g++)
-                      ..._buildModifierGroup(g, text, scheme),
-                  ]),
-                ),
+                padding: contentPadding,
+                sliver: SliverList(delegate: SliverChildListDelegate(_content(text, scheme))),
               ),
             ],
           ),
           // Sticky add-to-cart bar
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(
-                TastySpacing.marginPage,
-                TastySpacing.stackMd,
-                TastySpacing.marginPage,
-                TastySpacing.stackLg,
-              ),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerLowest,
-                boxShadow: TastyShadows.sheet,
-              ),
-              child: SafeArea(
-                top: false,
-                child: Row(
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerLow,
-                        borderRadius: TastyRadii.fullRadius,
-                      ),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.remove),
-                            onPressed: _quantity > 1
-                                ? () {
-                                    HapticFeedback.selectionClick();
-                                    setState(() => _quantity--);
-                                  }
-                                : null,
-                          ),
-                          AnimatedSwitcher(
-                            duration: TastyMotion.durationSm,
-                            transitionBuilder: (c, a) =>
-                                ScaleTransition(scale: a, child: c),
-                            child: Text(
-                              '$_quantity',
-                              key: ValueKey(_quantity),
-                              style: text.titleMedium,
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.add),
-                            // The server's limit per line (NF-094).
-                            onPressed: _quantity < CartController.maxQuantity
-                                ? () {
-                                    HapticFeedback.selectionClick();
-                                    setState(() => _quantity++);
-                                  }
-                                : null,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        key: const Key('customize-add'),
-                        onPressed: _blockedReason != null
-                            ? null
-                            : () async {
-                          HapticFeedback.mediumImpact();
-                          if (!_editing && !await _bindCartToRestaurant()) return;
-                          if (!context.mounted) return;
-                          final line = CartItem(
-                            id: _item.id,
-                            // The backend's ids, carried from the menu this
-                            // item was opened from. What the order is placed
-                            // against.
-                            menuItemId: _item.id,
-                            modifierIds: _selectedModifierIds(),
-                            assetKey: _item.assetKey,
-                            name: _item.name,
-                            price: _unitPrice,
-                            image: _item.image,
-                            modifier: _selectedSummary().isEmpty
-                                ? null
-                                : _selectedSummary(),
-                            quantity: _quantity,
-                          );
-                          if (_editing) {
-                            CartController.instance.replace(widget.editLine!, line);
-                          } else {
-                            CartController.instance.add(line);
-                          }
-                          Navigator.of(context).maybePop();
-                        },
-                        // Brand orange with black ink in both themes (TL-028):
-                        // dark mode's container colour was a deep brown.
-                        style: FilledButton.styleFrom(
-                          backgroundColor: scheme.primary,
-                          foregroundColor: scheme.onPrimary,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                _blockedReason ??
-                                    (_editing
-                                        ? tr('Update bag  ·  {amount}', {'amount': formatFc(total.round())})
-                                        : tr('Add to bag  ·  {amount}', {'amount': formatFc(total.round())})),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.titleSmall?.copyWith(
-                                  color: _blockedReason == null ? scheme.onPrimary : null,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          Positioned(left: 0, right: 0, bottom: 0, child: _addBar(text, scheme, total)),
         ],
       ),
     );
