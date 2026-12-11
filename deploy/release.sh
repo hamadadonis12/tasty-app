@@ -104,6 +104,19 @@ if tl_profile_enabled vpn && [ -z "$(tl_setting WG_SERVER_PRIVATE_KEY)" ]; then
     fi
 fi
 
+# The call relay's shared secret (docs/ops/in-app-calls.md), made once.
+if tl_profile_enabled calls; then
+    [ -n "$(tl_setting TURN_HOST)" ] || tl_die "The call relay is on (COMPOSE_PROFILES has calls) but TURN_HOST is empty: set the name phones reach it by."
+    if [ -z "$(tl_setting TURN_SECRET)" ]; then
+        if [ "$TL_ENV_FILE" = "$TL_ENV_BASE" ]; then
+            echo "TURN_SECRET=$(openssl rand -hex 32)" >> "$TL_ENV_BASE"
+            echo "Created TURN_SECRET in $TL_ENV_BASE."
+        else
+            tl_die "The call relay is on but TURN_SECRET is missing from the encrypted settings. Add one (openssl rand -hex 32): sops $TL_ENV_BASE.sops"
+        fi
+    fi
+fi
+
 if tl_profile_enabled monitoring && [ -z "$(tl_setting METRICS_TOKEN)" ]; then
     tl_die "Monitoring is on (COMPOSE_PROFILES) but METRICS_TOKEN is empty; Prometheus could not read the API's metrics."
 fi
@@ -233,6 +246,13 @@ fi
 if tl_profile_enabled vpn; then
     tl_log "vpn: making sure the admin VPN runs"
     "${TL_COMPOSE[@]}" up -d --no-deps --no-build vpn || echo "WARNING: the admin VPN did not start: deploy/tl logs vpn. The release continues."
+fi
+
+# The call relay: started if it is not running, and restarted when its
+# settings changed. Calls already relayed reconnect on their own.
+if tl_profile_enabled calls; then
+    tl_log "coturn: making sure the call relay runs"
+    "${TL_COMPOSE[@]}" up -d --no-deps --no-build coturn || echo "WARNING: the call relay did not start: deploy/tl logs coturn. Calls between phones on mobile data may not connect. The release continues."
 fi
 
 tl_record_release "$tag" "release${ROLLBACK_REASON:+ }${ROLLBACK_REASON:-}"

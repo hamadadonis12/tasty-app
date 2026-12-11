@@ -1,4 +1,4 @@
-import { isDeliveryOffer, OFFER_CHANNEL, safeFetch, secondsLeft, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
+import { isCallEnded, isDeliveryOffer, isIncomingCall, OFFER_CHANNEL, safeFetch, secondsLeft, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
 
 /**
  * Huawei Push Kit, for Huawei phones without Google services.
@@ -45,7 +45,15 @@ export class HmsSender implements Sender {
      * on other Android phones.
      */
     const offer = isDeliveryOffer(data);
-    const ttl = offer ? secondsLeft(expiresAt, this.now()) : null;
+    /*
+     * An in-app call (docs/ops/in-app-calls.md): a ringing call is shown by
+     * Huawei like an offer, at high importance, and expires with the
+     * ringing; tapping it opens the app on the call. One that stopped
+     * ringing is a data message only.
+     */
+    const ringing = isIncomingCall(data);
+    const stopped = isCallEnded(data);
+    const ttl = offer || ringing || stopped ? secondsLeft(expiresAt, this.now()) : null;
 
     let token: string;
     try {
@@ -62,7 +70,11 @@ export class HmsSender implements Sender {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json;charset=utf-8' },
         body: JSON.stringify({
           validate_only: false,
-          message: {
+          message: stopped ? {
+            data: JSON.stringify(data),
+            android: { urgency: 'HIGH', ...(ttl === null ? {} : { ttl: `${ttl}s` }) },
+            token: [delivery.token],
+          } : {
             data: JSON.stringify(data),
             notification: { title: delivery.title, body: delivery.body },
             android: {
@@ -75,6 +87,7 @@ export class HmsSender implements Sender {
                 // Opens the app.
                 click_action: { type: 3 },
                 ...(offer ? { channel_id: OFFER_CHANNEL, use_default_vibrate: true, visibility: 'PUBLIC' } : {}),
+                ...(ringing ? { use_default_vibrate: true, visibility: 'PUBLIC' } : {}),
               },
             },
             token: [delivery.token],

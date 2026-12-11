@@ -74,6 +74,20 @@ final class PushResultHandler
             return;
         }
 
+        /*
+         * An iPhone's call push token (PushKit, service "apns_voip"): device_id
+         * is the phone's row. Apple's "gone" is final for that token, which
+         * the phone replaces on its next launch; it is forgotten at once,
+         * leaving the phone's ordinary push token alone.
+         */
+        if ($service === 'apns_voip') {
+            if ($status === 'unregistered') {
+                DeviceToken::whereKey($deviceId)->where('voip_token', $token)->update(['voip_token' => null]);
+            }
+
+            return;
+        }
+
         $this->count($service, $status);
 
         if ($status === 'unregistered') {

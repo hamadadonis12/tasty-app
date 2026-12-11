@@ -9,6 +9,8 @@ use App\Application\Dispatch\DeliveriesFollowDriver;
 use App\Application\Notifications\PushNotifier;
 use App\Application\Orders\OrderFollowsDelivery;
 use App\Application\Payments\PaymentsFollowOrder;
+use App\Events\CallRinging;
+use App\Events\CallStopped;
 use App\Events\DeliveryAssigned;
 use App\Events\DeliveryCancelledByOperations;
 use App\Events\DeliveryDelivered;
@@ -72,6 +74,10 @@ final class ModuleListeners
         OfferMade::class => [[PushNotifier::class, 'onOfferMade']],
         OrderStatusShown::class => [[PushNotifier::class, 'onOrderStatusShown']],
         DeliveryShown::class => [[PushNotifier::class, 'onDeliveryShown']],
+
+        // Fulfilment -> Notifications: an in-app call rings, or stops ringing.
+        CallRinging::class => [[PushNotifier::class, 'onCallRinging']],
+        CallStopped::class => [[PushNotifier::class, 'onCallStopped']],
     ];
 
     public static function register(): void

@@ -29,18 +29,21 @@ echo "==> configurations are valid"
 "${production[@]}" config -q
 "${production[@]}" --profile monitoring config -q
 "${production[@]}" --profile monitoring --profile vpn config -q
+"${production[@]}" --profile monitoring --profile calls config -q
 "${staging[@]}" --profile monitoring config -q
 
 "${production[@]}" --profile monitoring config --format json > "$work/production.json"
 "${staging[@]}" --profile monitoring config --format json > "$work/staging.json"
 "${production[@]}" --profile vpn config --format json > "$work/vpn.json"
+"${production[@]}" --profile calls config --format json > "$work/calls.json"
 
-python3 - "$work/production.json" "$work/staging.json" "$work/vpn.json" <<'PY'
+python3 - "$work/production.json" "$work/staging.json" "$work/vpn.json" "$work/calls.json" <<'PY'
 import json, sys
 
 production = json.load(open(sys.argv[1]))["services"]
 staging = json.load(open(sys.argv[2]))["services"]
 with_vpn = json.load(open(sys.argv[3]))["services"]
+with_calls = json.load(open(sys.argv[4]))["services"]
 failures = []
 
 for name, svc in production.items():
@@ -117,6 +120,37 @@ if production["app"]["environment"].get("ADMIN_ALLOWED_IPS") is None:
 for name in ("owner", "web"):
     if "ADMIN_ALLOWED_IPS" in production[name].get("environment", {}):
         failures.append(f"{name} is limited by address; only the admin console is")
+
+# The relay for in-app calls (docs/ops/in-app-calls.md): off unless its
+# profile is on; then on the server's own network with no extra permission,
+# never publishing ports through Docker; its secret never on the command
+# line; relaying to private addresses refused; the API knows where it is.
+if "coturn" in production:
+    failures.append("the call relay runs without its profile")
+turn = with_calls.get("coturn")
+if turn is None:
+    failures.append("the calls profile does not add the call relay")
+else:
+    if turn.get("network_mode") != "host":
+        failures.append("the call relay is not on the server's own network")
+    if turn.get("ports") or turn.get("privileged") or turn.get("cap_add"):
+        failures.append("the call relay publishes ports or has extra permissions")
+    script = " ".join(turn.get("command") or [])
+    if "--static-auth-secret" in script or "--use-auth-secret" not in script:
+        failures.append("the call relay's secret is on its command line, or shared-secret passwords are off")
+    for needed in ("--denied-peer-ip=10.0.0.0-10.255.255.255", "--denied-peer-ip=192.168.0.0-192.168.255.255",
+                   "--denied-peer-ip=172.16.0.0-172.31.255.255", "--denied-peer-ip=127.0.0.0-127.255.255.255", "--no-cli"):
+        if needed not in script:
+            failures.append(f"the call relay is started without {needed}")
+    if not turn.get("image", "").startswith("coturn/coturn:") or turn["image"].endswith(":latest"):
+        failures.append("the call relay's image is not a pinned coturn release")
+for name in ("app", "worker", "scheduler"):
+    env = production[name]["environment"]
+    for setting in ("TURN_HOST", "TURN_SECRET", "TURN_PORT", "TURN_CREDENTIAL_TTL_SECONDS"):
+        if setting not in env:
+            failures.append(f"{name} does not get {setting}")
+if production["push-notifications"]["environment"].get("APNS_VOIP_ENABLED") != "false":
+    failures.append("iPhone call pushes (PushKit) are not off by default")
 
 for f in failures:
     print("FAIL:", f)

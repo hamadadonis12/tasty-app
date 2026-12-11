@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../domain/models/order_models.dart';
 import '../../domain/repositories/customer_repositories.dart';
 import '../auth/sign_in_invitation.dart';
+import '../calls/customer_calls.dart';
 import '../checkout/idempotency_key.dart';
 import '../orders/order_words.dart';
 import '../orders/pay_now.dart';
@@ -622,6 +623,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               ],
             ),
           ),
+          // A call inside the app, over the internet: no number either way
+          // (docs/ops/in-app-calls.md).
+          if (_tracking.order != null) CallDriverButton(orderId: _tracking.order!.id),
           // A masked number when a provider supplies one; never the driver's
           // own. With none, no phone icon at all (customer app audit P0
           // item 8): "unavailable in this build" was developer wording.

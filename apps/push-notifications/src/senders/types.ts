@@ -18,6 +18,8 @@ export type SendOutcome =
 
 export interface PushMessage {
   delivery: Delivery;
+  /** The app the notification is for; a call push goes to that app's bundle. */
+  app?: 'customer' | 'driver';
   data: Record<string, string>;
   /** The notification's expires_at: a provider holding it for a phone that is off drops it then. */
   expiresAt?: string;
@@ -29,6 +31,15 @@ export interface PushMessage {
  * everything else: see each sender.
  */
 export const isDeliveryOffer = (data: Record<string, string>): boolean => data.type === 'offer.created';
+
+/**
+ * An in-app call between a customer and their driver (docs/ops/in-app-calls.md).
+ * "call.incoming" rings: it must arrive now or never, so it is sent at the
+ * highest priority and expires with the ringing. "call.ended" is silent and
+ * only takes a ringing screen down.
+ */
+export const isIncomingCall = (data: Record<string, string>): boolean => data.type === 'call.incoming';
+export const isCallEnded = (data: Record<string, string>): boolean => data.type === 'call.ended';
 
 /** The Driver app's notification channel for offers (OfferAlerts.kt). */
 export const OFFER_CHANNEL = 'delivery_offers';

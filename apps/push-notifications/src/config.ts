@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { ApnsSender } from './senders/apns.ts';
+import { ApnsVoipSender } from './senders/apns_voip.ts';
 import { FcmSender, type ServiceAccount } from './senders/fcm.ts';
 import { HmsSender } from './senders/hms.ts';
 import { LogSender } from './senders/log.ts';
@@ -21,6 +22,12 @@ export interface Config {
   hms: { appId: string; clientId: string; clientSecret: string };
   /** iPhone Live Activities, straight to Apple with a token key (.p8). Off when the key path is empty. */
   apns: { keyPath: string; keyId: string; teamId: string; bundleId: string; production: boolean };
+  /**
+   * In-app calls ringing on iPhones (Apple PushKit), with the same key as
+   * Live Activities (docs/ops/in-app-calls.md). Off unless enabled: each app
+   * needs the Push Notifications and Voice over IP capabilities first.
+   */
+  apnsVoip: { enabled: boolean; customerBundleId: string; driverBundleId: string };
   /** Error reports; off when empty. */
   sentry: { dsn: string; release: string; environment: string; tracesSampleRate: number };
 }
@@ -62,6 +69,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       // The sandbox only for development builds run from Xcode.
       production: (env.APNS_ENVIRONMENT?.trim() || 'production') !== 'sandbox',
     },
+    apnsVoip: {
+      enabled: (env.APNS_VOIP_ENABLED?.trim() || 'false').toLowerCase() === 'true',
+      customerBundleId: env.APNS_VOIP_CUSTOMER_BUNDLE_ID?.trim() || env.APNS_BUNDLE_ID?.trim() || 'com.tastylife.customer',
+      driverBundleId: env.APNS_VOIP_DRIVER_BUNDLE_ID?.trim() || 'com.tastylife.driver',
+    },
     sentry: {
       dsn: env.SENTRY_DSN?.trim() || '',
       release: env.SENTRY_RELEASE?.trim() || env.APP_VERSION?.trim() || 'unknown',
@@ -102,5 +114,19 @@ export function buildSenders(config: Config, log: Logger): Record<PushService, S
     log.warn('APNS_KEY_PATH / APNS_KEY_ID / APNS_TEAM_ID not set: iPhone Live Activity updates are logged, not sent.');
   }
 
-  return { fcm, hms, apns };
+  let apnsVoip: Sender = new LogSender('apns_voip', log);
+  const v = config.apnsVoip;
+  if (v.enabled && a.keyPath && a.keyId && a.teamId) {
+    apnsVoip = new ApnsVoipSender({
+      privateKey: readFileSync(a.keyPath, 'utf8'),
+      keyId: a.keyId,
+      teamId: a.teamId,
+      bundleIds: { customer: v.customerBundleId, driver: v.driverBundleId },
+      production: a.production,
+    });
+  } else {
+    log.warn('APNS_VOIP_ENABLED and the APNs key not set: iPhone call rings (PushKit) are logged, not sent; iPhones get an ordinary alert instead.');
+  }
+
+  return { fcm, hms, apns, apns_voip: apnsVoip };
 }

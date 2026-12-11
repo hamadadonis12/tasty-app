@@ -10,6 +10,7 @@ import '../../services/realtime_synchroniser.dart';
 import '../../ui/driver_map.dart';
 import '../../ui/driver_ui.dart';
 import '../../ui/map_sheet.dart';
+import '../calls/driver_calls.dart';
 import '../handover/handover_sheet.dart';
 import 'delivery_steps.dart';
 import 'help_sheet.dart';
@@ -385,7 +386,18 @@ class _QuickActions extends StatelessWidget {
           tooltip: target.leg == NavigationLeg.toRestaurant ? l.openRestaurantInMaps : l.openCustomerInMaps,
           onPressed: () => openNavigation(context, navigation, delivery, NavigationApp.googleMaps),
         ),
-      if ((number ?? '').isNotEmpty)
+      // The customer: inside the app by default, over the internet, with no
+      // number exchanged; the phone call is offered if that call cannot be
+      // made (docs/ops/in-app-calls.md). The restaurant: by phone.
+      if (toCustomer && DriverCalls.current != null)
+        DriverQuickAction(
+          key: const Key('call-customer'),
+          icon: Icons.call,
+          label: l.call,
+          tooltip: l.callCustomerInApp,
+          onPressed: () => DriverCalls.current!.callCustomer(delivery.id, phoneNumber: number),
+        )
+      else if ((number ?? '').isNotEmpty)
         DriverQuickAction(
           key: Key(toCustomer ? 'call-customer' : 'call-restaurant'),
           icon: Icons.call,

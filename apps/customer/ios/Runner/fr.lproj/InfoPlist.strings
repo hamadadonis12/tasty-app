@@ -1,0 +1,2 @@
+/* Permission texts in French. Add this folder to the Runner target in Xcode. */
+"NSMicrophoneUsageDescription" = "TastyLife utilise le micro pour que vous puissiez parler à votre livreur lors d’un appel dans l’application, et chercher un plat à la voix.";

@@ -9,6 +9,7 @@ import 'package:tastylife_push/tastylife_push.dart' show CrashReporter, Firebase
 
 import 'api/app_config.dart';
 import 'api/app_version.dart';
+import 'features/calls/customer_calls.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
 import 'services/crash_reporting.dart';
@@ -17,7 +18,6 @@ import 'services/live_order_card.dart';
 import 'services/live_order_notification.dart';
 import 'services/order_deep_link.dart';
 import 'services/order_link.dart';
-import 'services/order_push_update.dart';
 import 'services/order_widget.dart';
 import 'services/store_link.dart';
 import 'l10n/tr.dart';
@@ -77,7 +77,8 @@ void main() async {
   ]);
   // A closed Android app still updates the card from the order push.
   if (defaultTargetPlatform == TargetPlatform.android) {
-    FirebasePushProvider.onBackgroundMessage(customerBackgroundMessage);
+    // Calls first (an incoming call screen), then the order card.
+    FirebasePushProvider.onBackgroundMessage(customerBackgroundMessageWithCalls);
   }
   // Taps on the Live Activity and the widgets open the order.
   OrderDeepLinks().attach(WidgetsBinding.instance);
@@ -89,6 +90,8 @@ void main() async {
     },
   );
   _listenForPush();
+  // In-app calls with the driver (docs/ops/in-app-calls.md).
+  CustomerCalls.start();
   // wrap() installs accessibility bridging (Reduce Motion / Transparency) and
   // global glass theming around the whole app.
   runApp(LiquidGlassWidgets.wrap(child: const CustomerApp()));
@@ -210,6 +213,8 @@ class _CustomerAppState extends State<CustomerApp> {
         // Links from the order card and widgets arrive as routes; they are
         // handled by OrderDeepLinks, so the app always starts at Home.
         initialRoute: '/',
+        // The call screen over every page, when a call is on.
+        builder: (context, child) => CustomerCallOverlay(child: child ?? const SizedBox.shrink()),
         home: const CustomerBootstrap(),
       ),
     );

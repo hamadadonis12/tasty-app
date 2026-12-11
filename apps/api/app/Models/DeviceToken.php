@@ -23,7 +23,7 @@ final class DeviceToken extends Model
         'install_id', 'push_service', 'model', 'os_version', 'app_version', 'registered_at_signup',
     ];
 
-    protected $hidden = ['token'];
+    protected $hidden = ['token', 'voip_token'];
 
     protected function casts(): array
     {

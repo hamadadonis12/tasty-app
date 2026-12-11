@@ -684,6 +684,19 @@ class AppServiceProvider extends ServiceProvider
 
         // Every API request, per account or per IP for guests. Configurable so
         // a staging target can be load-tested from one machine.
+        /*
+         * In-app calls (docs/ops/in-app-calls.md). Starting one: a few a
+         * minute and a ceiling per hour, so "Call" cannot become a way to
+         * pester someone. Connecting one: the two phones swap messages and
+         * read the call about once a second for its first seconds.
+         */
+        RateLimiter::for('calls-start', fn (Request $request) => [
+            Limit::perMinute(4)->by('calls-start:'.self::who($request)),
+            Limit::perHour(30)->by('calls-start-hour:'.self::who($request)),
+        ]);
+        RateLimiter::for('calls-signal', fn (Request $request) => Limit::perMinute(150)
+            ->by('calls-signal:'.self::who($request)));
+
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute((int) config('services.rate_limits.api_per_minute'))
             ->by(self::who($request)));
     }

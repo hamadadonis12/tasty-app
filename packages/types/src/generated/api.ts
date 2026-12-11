@@ -635,6 +635,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/orders/{order}/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The customer calls the driver of their order */
+        post: operations["customer.orders.calls.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/driver/delivery/{delivery}/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The driver calls the customer of their delivery */
+        post: operations["driver.delivery.calls.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The call ringing for me, or the one I am in. `data` is null when there
+         *     is none. An app opened from a call notification asks here
+         */
+        get: operations["calls.current"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["calls.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["calls.accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["calls.decline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hang up. `reason`: hangup (default), failed (could not connect) or network (lost) */
+        post: operations["calls.end"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call}/signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The other side's WebRTC messages after `after` (a message id), with
+         *     the call's state. Read about once a second while connecting
+         */
+        get: operations["calls.signals.index"];
+        put?: never;
+        /**
+         * Send WebRTC messages to the other side: `signals` is a list of up to
+         *     30 {kind: offer|answer|candidate, payload: string}
+         */
+        post: operations["calls.signals.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{order}/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.orders.calls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/cities": {
         parameters: {
             query?: never;
@@ -4925,6 +5084,7 @@ export interface components {
                 push_token?: string | null;
                 /** @enum {string|null} */
                 push_service?: "fcm" | "hms" | null;
+                voip_token?: string | null;
                 model?: string | null;
                 os_version?: string | null;
                 app_version?: string | null;
@@ -6272,6 +6432,7 @@ export interface operations {
                         push_token?: string | null;
                         /** @enum {string|null} */
                         push_service?: "fcm" | "hms" | null;
+                        voip_token?: string | null;
                         model?: string | null;
                         os_version?: string | null;
                         app_version?: string | null;
@@ -6331,6 +6492,7 @@ export interface operations {
                         push_token?: string | null;
                         /** @enum {string|null} */
                         push_service?: "fcm" | "hms" | null;
+                        voip_token?: string | null;
                         model?: string | null;
                         os_version?: string | null;
                         app_version?: string | null;
@@ -6488,6 +6650,7 @@ export interface operations {
                         push_token?: string | null;
                         /** @enum {string|null} */
                         push_service?: "fcm" | "hms" | null;
+                        voip_token?: string | null;
                         model?: string | null;
                         os_version?: string | null;
                         app_version?: string | null;
@@ -7863,6 +8026,989 @@ export interface operations {
                         message: string;
                     };
                 };
+            };
+        };
+    };
+    "customer.orders.calls.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            status: string;
+                            /**
+                             * @description Whether I started it or am being called.
+                             * @enum {string}
+                             */
+                            direction: "outgoing" | "incoming";
+                            /** @constant */
+                            me: "customer";
+                            other: {
+                                /** @enum {string} */
+                                role: "driver" | "customer";
+                                first_name: string;
+                            };
+                            delivery_id: string | null;
+                            order_id: string | null;
+                            order_reference: string;
+                            ringing_until: string;
+                            answered_at: string | null;
+                            ended_at: string | null;
+                            end_reason: unknown;
+                            duration_seconds: unknown;
+                            connection: {
+                                ice_servers: ({
+                                    urls: unknown[];
+                                } | {
+                                    urls: [
+                                        string,
+                                        string
+                                    ];
+                                    username: string;
+                                    credential: string;
+                                })[];
+                                expires_at: string;
+                                relay: boolean;
+                            } | {
+                                ice_servers: {
+                                    urls: unknown[];
+                                }[];
+                                expires_at: null;
+                                relay: boolean;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "driver.delivery.calls.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            status: string;
+                            /**
+                             * @description Whether I started it or am being called.
+                             * @enum {string}
+                             */
+                            direction: "outgoing" | "incoming";
+                            /** @constant */
+                            me: "driver";
+                            other: {
+                                /** @enum {string} */
+                                role: "driver" | "customer";
+                                first_name: string;
+                            };
+                            delivery_id: string | null;
+                            order_id: string | null;
+                            order_reference: string;
+                            ringing_until: string;
+                            answered_at: string | null;
+                            ended_at: string | null;
+                            end_reason: unknown;
+                            duration_seconds: unknown;
+                            connection: {
+                                ice_servers: ({
+                                    urls: unknown[];
+                                } | {
+                                    urls: [
+                                        string,
+                                        string
+                                    ];
+                                    username: string;
+                                    credential: string;
+                                })[];
+                                expires_at: string;
+                                relay: boolean;
+                            } | {
+                                ice_servers: {
+                                    urls: unknown[];
+                                }[];
+                                expires_at: null;
+                                relay: boolean;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "calls.current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | null | {
+                            id: string;
+                            status: string;
+                            /**
+                             * @description Whether I started it or am being called.
+                             * @enum {string}
+                             */
+                            direction: "outgoing" | "incoming";
+                            me: string | null;
+                            other: {
+                                /** @enum {string} */
+                                role: "driver" | "customer";
+                                first_name: string;
+                            };
+                            delivery_id: string | null;
+                            order_id: string | null;
+                            order_reference: string;
+                            ringing_until: string;
+                            answered_at: string | null;
+                            ended_at: string | null;
+                            end_reason: unknown;
+                            duration_seconds: unknown;
+                            connection: {
+                                ice_servers: ({
+                                    urls: unknown[];
+                                } | {
+                                    urls: [
+                                        string,
+                                        string
+                                    ];
+                                    username: string;
+                                    credential: string;
+                                })[];
+                                expires_at: string;
+                                relay: boolean;
+                            } | {
+                                ice_servers: {
+                                    urls: unknown[];
+                                }[];
+                                expires_at: null;
+                                relay: boolean;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "calls.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            status: string;
+                            /**
+                             * @description Whether I started it or am being called.
+                             * @enum {string}
+                             */
+                            direction: "outgoing" | "incoming";
+                            me: string | null;
+                            other: {
+                                /** @enum {string} */
+                                role: "driver" | "customer";
+                                first_name: string;
+                            };
+                            delivery_id: string | null;
+                            order_id: string | null;
+                            order_reference: string;
+                            ringing_until: string;
+                            answered_at: string | null;
+                            ended_at: string | null;
+                            end_reason: unknown;
+                            duration_seconds: unknown;
+                            connection: {
+                                ice_servers: ({
+                                    urls: unknown[];
+                                } | {
+                                    urls: [
+                                        string,
+                                        string
+                                    ];
+                                    username: string;
+                                    credential: string;
+                                })[];
+                                expires_at: string;
+                                relay: boolean;
+                            } | {
+                                ice_servers: {
+                                    urls: unknown[];
+                                }[];
+                                expires_at: null;
+                                relay: boolean;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "calls.accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            status: string;
+                            /**
+                             * @description Whether I started it or am being called.
+                             * @enum {string}
+                             */
+                            direction: "outgoing" | "incoming";
+                            me: string | null;
+                            other: {
+                                /** @enum {string} */
+                                role: "driver" | "customer";
+                                first_name: string;
+                            };
+                            delivery_id: string | null;
+                            order_id: string | null;
+                            order_reference: string;
+                            ringing_until: string;
+                            answered_at: string | null;
+                            ended_at: string | null;
+                            end_reason: unknown;
+                            duration_seconds: unknown;
+                            connection: {
+                                ice_servers: ({
+                                    urls: unknown[];
+                                } | {
+                                    urls: [
+                                        string,
+                                        string
+                                    ];
+                                    username: string;
+                                    credential: string;
+                                })[];
+                                expires_at: string;
+                                relay: boolean;
+                            } | {
+                                ice_servers: {
+                                    urls: unknown[];
+                                }[];
+                                expires_at: null;
+                                relay: boolean;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "calls.decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            status: string;
+                            /**
+                             * @description Whether I started it or am being called.
+                             * @enum {string}
+                             */
+                            direction: "outgoing" | "incoming";
+                            me: string | null;
+                            other: {
+                                /** @enum {string} */
+                                role: "driver" | "customer";
+                                first_name: string;
+                            };
+                            delivery_id: string | null;
+                            order_id: string | null;
+                            order_reference: string;
+                            ringing_until: string;
+                            answered_at: string | null;
+                            ended_at: string | null;
+                            end_reason: unknown;
+                            duration_seconds: unknown;
+                            connection: {
+                                ice_servers: ({
+                                    urls: unknown[];
+                                } | {
+                                    urls: [
+                                        string,
+                                        string
+                                    ];
+                                    username: string;
+                                    credential: string;
+                                })[];
+                                expires_at: string;
+                                relay: boolean;
+                            } | {
+                                ice_servers: {
+                                    urls: unknown[];
+                                }[];
+                                expires_at: null;
+                                relay: boolean;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "calls.end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string|null} */
+                    reason?: "hangup" | "failed" | "network" | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            status: string;
+                            /**
+                             * @description Whether I started it or am being called.
+                             * @enum {string}
+                             */
+                            direction: "outgoing" | "incoming";
+                            me: string | null;
+                            other: {
+                                /** @enum {string} */
+                                role: "driver" | "customer";
+                                first_name: string;
+                            };
+                            delivery_id: string | null;
+                            order_id: string | null;
+                            order_reference: string;
+                            ringing_until: string;
+                            answered_at: string | null;
+                            ended_at: string | null;
+                            end_reason: unknown;
+                            duration_seconds: unknown;
+                            connection: {
+                                ice_servers: ({
+                                    urls: unknown[];
+                                } | {
+                                    urls: [
+                                        string,
+                                        string
+                                    ];
+                                    username: string;
+                                    credential: string;
+                                })[];
+                                expires_at: string;
+                                relay: boolean;
+                            } | {
+                                ice_servers: {
+                                    urls: unknown[];
+                                }[];
+                                expires_at: null;
+                                relay: boolean;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "calls.signals.index": {
+        parameters: {
+            query?: {
+                after?: number | null;
+            };
+            header?: never;
+            path: {
+                call: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            call: {
+                                id: string;
+                                status: string;
+                                /**
+                                 * @description Whether I started it or am being called.
+                                 * @enum {string}
+                                 */
+                                direction: "outgoing" | "incoming";
+                                me: string | null;
+                                other: {
+                                    /** @enum {string} */
+                                    role: "driver" | "customer";
+                                    first_name: string;
+                                };
+                                delivery_id: string | null;
+                                order_id: string | null;
+                                order_reference: string;
+                                ringing_until: string;
+                                answered_at: string | null;
+                                ended_at: string | null;
+                                end_reason: unknown;
+                                duration_seconds: unknown;
+                                connection: {
+                                    ice_servers: ({
+                                        urls: unknown[];
+                                    } | {
+                                        urls: [
+                                            string,
+                                            string
+                                        ];
+                                        username: string;
+                                        credential: string;
+                                    })[];
+                                    expires_at: string;
+                                    relay: boolean;
+                                } | {
+                                    ice_servers: {
+                                        urls: unknown[];
+                                    }[];
+                                    expires_at: null;
+                                    relay: boolean;
+                                };
+                            };
+                            signals: {
+                                id: number;
+                                kind: string;
+                                payload: string;
+                            }[];
+                            last_id: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "calls.signals.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    signals: {
+                        /** @enum {string} */
+                        kind: "offer" | "answer" | "candidate";
+                        payload: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            accepted: number;
+                            last_id: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.orders.calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            /** @description 'customer' or 'driver' */
+                            caller: string;
+                            caller_name: string;
+                            callee_name: string;
+                            status: string;
+                            end_reason: unknown;
+                            ended_by: unknown;
+                            started_at: string | null;
+                            answered_at: string | null;
+                            ended_at: string | null;
+                            duration_seconds: unknown;
+                        }[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -14621,6 +15767,7 @@ export interface operations {
                         push_token?: string | null;
                         /** @enum {string|null} */
                         push_service?: "fcm" | "hms" | null;
+                        voip_token?: string | null;
                         model?: string | null;
                         os_version?: string | null;
                         app_version?: string | null;
@@ -18268,6 +19415,7 @@ export interface operations {
                         push_token?: string | null;
                         /** @enum {string|null} */
                         push_service?: "fcm" | "hms" | null;
+                        voip_token?: string | null;
                         model?: string | null;
                         os_version?: string | null;
                         app_version?: string | null;
@@ -18357,6 +19505,7 @@ export interface operations {
                         push_token?: string | null;
                         /** @enum {string|null} */
                         push_service?: "fcm" | "hms" | null;
+                        voip_token?: string | null;
                         model?: string | null;
                         os_version?: string | null;
                         app_version?: string | null;

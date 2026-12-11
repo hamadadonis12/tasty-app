@@ -3,6 +3,7 @@ import { codeLabel } from "@/lib/labels";
 
 import { Card, Pill, Table } from "@/components/ui";
 import { DecisionForm } from "@/components/decision-form";
+import { CallLog } from "@/components/call-log";
 import { DeliveryProof } from "@/components/delivery-proof";
 import { releaseHold } from "@/lib/decision-actions";
 import { LoadFailure } from "@/components/load-failure";
@@ -224,6 +225,9 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
           </ul>
         </Card>
       )}
+
+      {/* In-app calls between the customer and the driver: who, when, how long; never a recording. */}
+      {order.fulfilment !== "pickup" && <CallLog orderId={order.id} t={t} locale={locale} />}
     </>
   );
 }

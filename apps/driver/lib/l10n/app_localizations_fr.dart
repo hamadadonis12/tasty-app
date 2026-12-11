@@ -949,4 +949,89 @@ class AppLocalizationsFr extends AppLocalizations {
   String offerPickupDistance(String distance) {
     return 'À $distance de vous, à vol d\'oiseau';
   }
+
+  @override
+  String get callCustomerInApp => 'Appeler le client dans l’application (gratuit)';
+
+  @override
+  String callCalling(String name) {
+    return 'Appel vers $name…';
+  }
+
+  @override
+  String callIsCalling(String name) {
+    return '$name vous appelle';
+  }
+
+  @override
+  String get callConnecting => 'Connexion…';
+
+  @override
+  String get callReconnecting => 'Reconnexion…';
+
+  @override
+  String get callPoorNetwork => 'Connexion faible : le son peut couper.';
+
+  @override
+  String get callNoRelay => 'Les appels risquent de ne pas passer sur les données mobiles pour le moment.';
+
+  @override
+  String get callPrivateNote => 'Appel gratuit par internet. Les numéros restent privés.';
+
+  @override
+  String get callAnswer => 'Répondre';
+
+  @override
+  String get callDecline => 'Refuser';
+
+  @override
+  String get callMute => 'Couper le micro';
+
+  @override
+  String get callUnmute => 'Activer le micro';
+
+  @override
+  String get callSpeaker => 'Haut-parleur';
+
+  @override
+  String get callHangUp => 'Raccrocher';
+
+  @override
+  String get callClose => 'Fermer';
+
+  @override
+  String get callByPhone => 'Appeler par téléphone';
+
+  @override
+  String get callTheCustomer => 'Le client';
+
+  @override
+  String get callEndedHungUp => 'Appel terminé';
+
+  @override
+  String get callEndedByOther => 'Votre correspondant a raccroché.';
+
+  @override
+  String get callEndedDeclined => 'Appel refusé';
+
+  @override
+  String get callEndedRemoteDeclined => 'Votre appel a été refusé.';
+
+  @override
+  String get callEndedNoAnswer => 'Pas de réponse.';
+
+  @override
+  String get callEndedMissed => 'Appel manqué';
+
+  @override
+  String get callEndedCancelled => 'L’appelant a raccroché.';
+
+  @override
+  String get callEndedFailed => 'L’appel n’a pas pu passer. Vérifiez votre réseau et réessayez.';
+
+  @override
+  String get callEndedUnavailable => 'Les appels ne sont pas disponibles pour le moment.';
+
+  @override
+  String get callEndedMicrophone => 'Autorisez le micro dans les réglages du téléphone pour passer des appels.';
 }

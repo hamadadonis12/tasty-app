@@ -1578,4 +1578,53 @@ const frenchStrings = <String, String>{
       'Votre prénom et votre nom peuvent chacun compter jusqu’à {max} caractères.',
   'Your name and email are saved with your account.':
       'Votre nom et votre e-mail sont enregistrés avec votre compte.',
+  // In-app calls (docs/ops/in-app-calls.md).
+  'Call your driver in the app (free)':
+      'Appeler votre livreur dans l\'application (gratuit)',
+  'Calling {name}…':
+      'Appel vers {name}…',
+  '{name} is calling':
+      '{name} vous appelle',
+  'Connecting…':
+      'Connexion…',
+  'Reconnecting…':
+      'Reconnexion…',
+  'Poor connection: the sound may cut out.':
+      'Connexion faible : le son peut couper.',
+  'Calls may not connect on mobile data right now.':
+      'Les appels risquent de ne pas passer sur les données mobiles pour le moment.',
+  'Free call over the internet. Phone numbers stay private.':
+      'Appel gratuit par internet. Les numéros restent privés.',
+  'Answer':
+      'Répondre',
+  'Decline':
+      'Refuser',
+  'Mute':
+      'Couper le micro',
+  'Unmute':
+      'Activer le micro',
+  'Speaker':
+      'Haut-parleur',
+  'End call':
+      'Raccrocher',
+  'Call by phone instead':
+      'Appeler par téléphone',
+  'Call ended':
+      'Appel terminé',
+  'Your driver hung up.':
+      'Votre livreur a raccroché.',
+  'Call declined':
+      'Appel refusé',
+  'Your driver could not answer. Try again in a moment.':
+      'Votre livreur n\'a pas pu répondre. Réessayez dans un instant.',
+  'No answer. Your driver may be on the road.':
+      'Pas de réponse. Votre livreur est peut-être sur la route.',
+  'Missed call':
+      'Appel manqué',
+  'The call could not connect. Check your signal and try again.':
+      'L\'appel n\'a pas pu passer. Vérifiez votre réseau et réessayez.',
+  'Calls are not available right now.':
+      'Les appels ne sont pas disponibles pour le moment.',
+  'Allow the microphone in your phone settings to make calls.':
+      'Autorisez le micro dans les réglages du téléphone pour passer des appels.',
 };

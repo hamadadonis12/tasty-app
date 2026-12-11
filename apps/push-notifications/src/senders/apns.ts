@@ -155,14 +155,22 @@ export class ApnsSender implements Sender {
     const now = this.now();
     if (this.jwt && now - this.jwt.madeAt < TOKEN_LIFETIME_MS) return this.jwt.value;
 
-    const encode = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
-    const unsigned = `${encode({ alg: 'ES256', kid: this.settings.keyId })}.${encode({ iss: this.settings.teamId, iat: Math.floor(now / 1000) })}`;
-    const signature = sign('sha256', Buffer.from(unsigned), { key: this.settings.privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url');
-
-    this.jwt = { value: `${unsigned}.${signature}`, madeAt: now };
+    this.jwt = { value: providerToken(this.settings, now), madeAt: now };
     return this.jwt.value;
   }
 }
+
+/** Apple's provider token: an ES256 JWT signed with the .p8 key. Also used for call pushes (apns_voip.ts). */
+export function providerToken(key: { privateKey: string; keyId: string; teamId: string }, now: number): string {
+  const encode = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const unsigned = `${encode({ alg: 'ES256', kid: key.keyId })}.${encode({ iss: key.teamId, iat: Math.floor(now / 1000) })}`;
+  const signature = sign('sha256', Buffer.from(unsigned), { key: key.privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+
+  return `${unsigned}.${signature}`;
+}
+
+/** Apple asks for a new sign-in token at most every 20 minutes and accepts one for an hour. */
+export const APNS_TOKEN_LIFETIME_MS = TOKEN_LIFETIME_MS;
 
 /**
  * The real HTTP/2 client: one connection per Apple host, kept open and

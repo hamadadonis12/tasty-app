@@ -43,6 +43,11 @@ dependencies:
   # (Firebase, Huawei Push Kit).
   tastylife_push:
     path: ../../packages/tastylife_push
+  # In-app calls with the driver, over the internet (WebRTC, CallKit):
+  # docs/ops/in-app-calls.md. Brings flutter_webrtc and
+  # flutter_callkit_incoming; run `flutter pub get` to update pubspec.lock.
+  tastylife_calls:
+    path: ../../packages/tastylife_calls
   # Crash reports from release builds to Firebase Crashlytics, beside Sentry
   # (RM-42). Off in debug and tests, and when the build has no Firebase
   # settings; see lib/services/crash_reporting.dart. firebase_core is the

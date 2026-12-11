@@ -139,6 +139,22 @@ final class EventBus
         }
     }
 
+    /**
+     * Pushed over the socket only, with no row in the feed: a nudge that
+     * something is waiting elsewhere (a call's technical messages, read from
+     * the calls API). Nothing is lost when it does not arrive: the app reads
+     * that place on its own as well.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<int, array{0: string, 1: int}>  $audiences  [type, id] pairs
+     */
+    public function nudge(string $type, array $payload, array $audiences): void
+    {
+        foreach ($audiences as [$audienceType, $audienceId]) {
+            $this->pushAfterCommit("{$audienceType}.{$audienceId}", $type, $payload);
+        }
+    }
+
     /** What the operations console is told about. */
     private const OPERATIONS_EVENTS = [
         self::ORDER_CHANGED,

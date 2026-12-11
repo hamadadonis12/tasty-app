@@ -653,5 +653,12 @@
     "This request is closed. Send a new one if you still need help.": "Cette demande est close. Envoyez-en une nouvelle si vous avez encore besoin d’aide.",
     "No pork": "Sans porc",
     "No alcohol": "Sans alcool",
-    "Not spicy": "Pas épicé"
+    "Not spicy": "Pas épicé",
+    "This call cannot be made right now.": "Cet appel ne peut pas être passé pour le moment.",
+    "One of you is already in a call. Try again in a moment.": "L'un de vous est déjà en communication. Réessayez dans un instant.",
+    "Calls are possible during the delivery and up to 30 minutes after it.": "Les appels sont possibles pendant la livraison et jusqu'à 30 minutes après.",
+    "There is no driver to call yet.": "Aucun livreur à appeler pour le moment.",
+    "Incoming call": "Appel entrant",
+    "Someone is calling you about order :reference.": "Quelqu'un vous appelle au sujet de la commande :reference.",
+    ":name is calling you about order :reference.": ":name vous appelle au sujet de la commande :reference."
 }

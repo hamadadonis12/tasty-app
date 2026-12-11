@@ -1,0 +1,23 @@
+name: tastylife_calls
+description: In-app calls between a TastyLife customer and their driver, over the internet (WebRTC), shared by the customer and driver apps.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+  flutter: ">=3.38.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The sound itself, phone to phone or through our relay (coturn).
+  # Pinned to the current minor; pubspec.lock is made by `flutter pub get`.
+  flutter_webrtc: ^1.7.0
+  # The phone's own incoming call screen: CallKit on iPhones (also with the
+  # app closed, through PushKit), a full-screen incoming call on Android.
+  flutter_callkit_incoming: ^3.1.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

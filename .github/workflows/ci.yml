@@ -55,9 +55,9 @@ jobs:
             # docs/events holds the message schemas both sides test against
             # (audit G-95): a change to one alone runs both contract tests.
             api: ['apps/api/**', 'docs/events/**']
-            driver: ['apps/driver/**', 'packages/tastylife_push/**', 'packages/design-tokens/**']
-            customer: ['apps/customer/**', 'packages/tastylife_push/**', 'packages/design-tokens/**']
-            android: ['apps/customer/**', 'apps/driver/**', 'packages/tastylife_push/**', 'packages/design-tokens/**']
+            driver: ['apps/driver/**', 'packages/tastylife_push/**', 'packages/tastylife_calls/**', 'packages/design-tokens/**']
+            customer: ['apps/customer/**', 'packages/tastylife_push/**', 'packages/tastylife_calls/**', 'packages/design-tokens/**']
+            android: ['apps/customer/**', 'apps/driver/**', 'packages/tastylife_push/**', 'packages/tastylife_calls/**', 'packages/design-tokens/**']
             driver_backend: ['apps/api/**', 'apps/driver/**', 'scripts/driver-integration.sh']
             design_tokens: ['packages/design-tokens/**']
             portals: ['apps/admin/**', 'apps/owner/**', 'packages/types/**', 'apps/api/api.json', 'pnpm-lock.yaml', 'package.json', 'pnpm-workspace.yaml', '.nvmrc', 'scripts/ci/**']
@@ -311,6 +311,13 @@ jobs:
       # The phone identity and push code both apps share.
       - name: Shared push package
         working-directory: packages/tastylife_push
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+      # In-app calls, shared by both apps (docs/ops/in-app-calls.md).
+      - name: Shared calls package
+        working-directory: packages/tastylife_calls
         run: |
           flutter pub get
           flutter analyze

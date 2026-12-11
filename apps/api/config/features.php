@@ -30,6 +30,12 @@ return [
             'description' => 'Order and offer updates are pushed to phones.',
             'rollout_percent' => (int) env('FEATURE_PUSH_NOTIFICATIONS_PERCENT', 100),
         ],
+        // Customer and driver call each other inside the apps
+        // (docs/ops/in-app-calls.md). Switching it off stops new calls only.
+        'in-app-calls' => [
+            'description' => 'Customers and drivers can call each other inside the apps, over the internet.',
+            'rollout_percent' => (int) env('FEATURE_IN_APP_CALLS_PERCENT', 100),
+        ],
         // Off until switched on for a city from the console (tracker G-124).
         'grouped-deliveries' => [
             'description' => 'Dispatch may offer a driver a second order from the same branch, going the same way.',

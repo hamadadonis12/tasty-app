@@ -21,6 +21,11 @@
          permission, which the dashboard asks for. -->
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <!-- In-app calls with the customer (docs/ops/in-app-calls.md): the
+         microphone, and earpiece or speaker (flutter_webrtc). The incoming
+         call screen uses the full-screen permission above. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
 
     <application
         android:label="TastyLife Driver"

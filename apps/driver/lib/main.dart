@@ -11,6 +11,7 @@ import 'data/api_client.dart';
 import 'data/api_driver_repository.dart';
 import 'data/pending_action_store.dart';
 import 'data/token_store.dart';
+import 'features/calls/driver_calls.dart';
 import 'features/session/driver_session.dart';
 import 'services/location_service.dart';
 
@@ -92,6 +93,13 @@ void main() {
 
   devices.notices.listen((_) => refreshNow());
   devices.opened.listen((_) => refreshNow());
+
+  // In-app calls with the customer (docs/ops/in-app-calls.md). With the app
+  // closed, an Android phone shows the incoming call from the push.
+  DriverCalls.start(client: client, devices: devices, session: session);
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    FirebasePushProvider.onBackgroundMessage(driverBackgroundMessage);
+  }
 
   runApp(DriverApp(session: session, config: config, locale: locale));
 }

@@ -6,10 +6,13 @@ namespace App\Application\Notifications;
 
 use App\Application\Features\FeatureFlags;
 use App\Domain\Orders\OrderStatus;
+use App\Events\CallRinging;
+use App\Events\CallStopped;
 use App\Events\DeliveryShown;
 use App\Events\OfferMade;
 use App\Events\OrderStatusShown;
 use App\Events\PushRequested;
+use App\Jobs\SendCallPush;
 use App\Jobs\SendPushNotification;
 use App\Models\Delivery;
 use App\Models\Driver;
@@ -68,6 +71,38 @@ final class PushNotifier
         if ($driver !== null && $delivery !== null) {
             $this->offerCreated($driver, $delivery);
         }
+    }
+
+    /**
+     * An in-app call rings the other person's phones, even with the app
+     * closed (docs/ops/in-app-calls.md). Not kept in the inbox, and like
+     * every push it obeys the push-notifications switch.
+     */
+    public function onCallRinging(CallRinging $event): void
+    {
+        if (! $this->flags->active('push-notifications', User::find($event->calleeUserId))) {
+            return;
+        }
+
+        DB::afterCommit(fn () => SendCallPush::dispatch($event->calleeUserId, $event->app, 'call.incoming', [
+            'call_id' => $event->callId,
+            'caller' => $event->callerRole,
+            'caller_name' => $event->callerName,
+            'order_reference' => $event->orderReference,
+        ], $event->ringingUntil));
+    }
+
+    /** The call stopped ringing: phones still showing it take it down. */
+    public function onCallStopped(CallStopped $event): void
+    {
+        if (! $this->flags->active('push-notifications', User::find($event->calleeUserId))) {
+            return;
+        }
+
+        DB::afterCommit(fn () => SendCallPush::dispatch($event->calleeUserId, $event->app, 'call.ended', [
+            'call_id' => $event->callId,
+            'status' => $event->status,
+        ], now()->addMinutes(2)->toIso8601String()));
     }
 
     public function onDeliveryShown(DeliveryShown $event): void
