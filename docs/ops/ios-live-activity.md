@@ -57,7 +57,11 @@ checklist. Allow about an hour.
    - Swift Language Version: **5**.
    - Versions: set Marketing Version to `$(FLUTTER_BUILD_NAME)` and Current
      Project Version to `$(FLUTTER_BUILD_NUMBER)`, so the extension's version
-     always matches the app's (the App Store refuses a mismatch).
+     always matches the app's (the App Store refuses a mismatch). Those two
+     come from Flutter's generated settings: set the extension's
+     configurations (Project > Info > Configurations, OrderWidgets row) to
+     `OrderWidgets/OrderWidgets.xcconfig`, which includes them. Without it
+     the extension's Info.plist has an empty version.
    - Localizations: make sure English and French are both listed (Project >
      Info > Localizations) and that `Localizable.strings` shows both.
 5. **App settings** (Runner target):

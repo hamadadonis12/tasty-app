@@ -201,8 +201,8 @@ The code is in place; it has **not been compiled** (no Flutter here). In order:
    Capabilities > **Push Notifications**, and **Background Modes** with
    **Voice over IP**, **Audio, AirPlay and Picture in Picture** and **Remote
    notifications** (Info.plist already lists `voip`, `audio`,
-   `remote-notification`). The driver app's entitlements file is not in git:
-   Xcode creates it with `aps-environment`.
+   `remote-notification`). Both apps' `Runner/Runner.entitlements` (with `aps-environment`) are in
+   git; set the Runner target's Code Signing Entitlements to it.
 3. **Add the new files to the Runner target** in Xcode (the Xcode project is
    not in git): `ios/Runner/en.lproj/InfoPlist.strings` and
    `ios/Runner/fr.lproj/InfoPlist.strings` (the microphone sentence in
