@@ -41,12 +41,17 @@ Read this first if you are continuing in Cursor or on the MacBook.
     - Settings header overlap;
     - the greeting name is not capitalised.
 
-## In progress when the work stopped
-- **In-app calls driver ↔ customer (like Keeta)**, branch `closeout/in-app-calls`:
-  - WebRTC with a self-hosted coturn server;
-  - CallKit and PushKit on iPhone, a full-screen incoming call on Android.
-
-  It is written in 9 commits. Check whether it was pushed: `git ls-remote origin closeout/in-app-calls`. If it was, merge it into `release/tracker-close-out` and run the checks below. Read `docs/ops/in-app-calls.md`, especially "Left to do". New packages were added to `pubspec.yaml`: run `flutter pub get` on the Mac and commit the lock files.
+## In-app calls (done, needs the Mac)
+- **What it is:** driver ↔ customer calls inside the app, like Keeta, merged into this branch. It uses WebRTC, a self-hosted coturn relay (the `calls` profile, off by default), CallKit and PushKit on iPhone, and a full-screen incoming call on Android. The shared code is in `packages/tastylife_calls`.
+- **Status:** server, push service, admin call log and deploy are tested. The Flutter code has not been compiled yet.
+- **Mac steps:** in `docs/ops/in-app-calls.md`.
+  - Run `flutter pub get` in `packages/tastylife_calls` and both apps, then commit the lock files.
+  - Turn on the Xcode capabilities: Push Notifications, and Background Modes with Voice over IP, Audio and Remote notifications.
+  - Test on two real phones.
+- **Known gaps:**
+  - no TURN over TLS;
+  - the customer's call button hides after delivery;
+  - check the `isAccepted` field of `flutter_callkit_incoming`.
 
 ## Next work: HungerStation experience (not started)
 The plan is in `docs/handoff/hungerstation-experience-plan.md`: 12 journeys, each with the exact change. It splits into three packages that don't edit the same files:
@@ -67,7 +72,7 @@ API additions needed before these: the delivery fee per restaurant in the list, 
 - **API** (`apps/api`):
   - `php vendor/bin/pint --test`
   - `vendor/bin/phpstan analyse` (the config needs `parseModelCastsMethod: true`, already in `phpstan.neon`)
-  - `vendor/bin/phpunit`: last full run was 1,630 passed and 5 skipped for Kafka.
+  - `vendor/bin/phpunit`: last full run was 1,650 passed and 5 skipped for Kafka.
 - **API document:** after any API change run `php artisan scramble:export` with `APP_URL=http://localhost:8000`, then `pnpm --filter @tastylife/types generate`.
 - **Portals:** `pnpm typecheck && pnpm lint && pnpm test && pnpm build` in `apps/owner` and `apps/admin`.
 - **Flutter** (never compiled in this work, so first priority on the Mac): `flutter pub get`, `flutter analyze` and `flutter test` in `apps/customer` and `apps/driver`. Then regenerate the driver goldens with `flutter test test/driver_screens_test.dart --update-goldens`.

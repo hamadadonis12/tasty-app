@@ -329,6 +329,50 @@ It is not a language preference of the person (tracker N-10, rule in
 - Link: `FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (public_id)`
 
+### `call_sessions`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `delivery_id` | bigint |  |  |
+| `order_id` | bigint |  |  |
+| `driver_id` | bigint |  |  |
+| `caller_role` | character varying(10) |  |  |
+| `caller_user_id` | bigint |  |  |
+| `callee_user_id` | bigint |  |  |
+| `status` | character varying(12) |  | `'ringing'::character varying` |
+| `ringing_until` | timestamp(0) with time zone |  |  |
+| `answered_at` | timestamp(0) with time zone | yes |  |
+| `ended_at` | timestamp(0) with time zone | yes |  |
+| `ended_by` | character varying(10) | yes |  |
+| `end_reason` | character varying(20) | yes |  |
+| `duration_seconds` | integer | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((caller_role)::text = ANY ((ARRAY['customer'::character varying, 'driver'::character varying])::text[])))`
+- Rule: `CHECK (((ended_by IS NULL) OR ((ended_by)::text = ANY ((ARRAY['customer'::character varying, 'driver'::character varying, 'system'::character varying])::text[]))))`
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['ringing'::character varying, 'active'::character varying, 'ended'::character varying, 'declined'::character varying, 'missed'::character varying, 'cancelled'::character varying, 'failed'::character varying])::text[])))`
+- Link: `FOREIGN KEY (delivery_id) REFERENCES deliveries(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (public_id)`
+- Unique: `(delivery_id) WHERE ((status)::text = ANY ((ARRAY['ringing'::character varying, 'active'::character varying])::text[]))`
+
+### `call_signals`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `call_session_id` | bigint |  |  |
+| `sender_role` | character varying(10) |  |  |
+| `kind` | character varying(10) |  |  |
+| `payload` | text |  |  |
+| `created_at` | timestamp(0) with time zone |  |  |
+
+- Rule: `CHECK (((kind)::text = ANY ((ARRAY['offer'::character varying, 'answer'::character varying, 'candidate'::character varying])::text[])))`
+- Rule: `CHECK (((sender_role)::text = ANY ((ARRAY['customer'::character varying, 'driver'::character varying])::text[])))`
+- Link: `FOREIGN KEY (call_session_id) REFERENCES call_sessions(id) ON DELETE CASCADE`
+
 ### `cities`
 
 | Column | Type | Null | Default |
@@ -657,6 +701,7 @@ It is not a language preference of the person (tracker N-10, rule in
 | `unregistered_at` | timestamp(0) with time zone | yes |  |
 | `unregistered_service` | character varying(16) | yes |  |
 | `unregistered_token_hash` | character(64) | yes |  |
+| `voip_token` | character varying(512) | yes |  |
 
 - Rule: `CHECK (((app)::text = ANY ((ARRAY['customer'::character varying, 'driver'::character varying])::text[])))`
 - Rule: `CHECK (((token IS NOT NULL) OR (install_id IS NOT NULL)))`
