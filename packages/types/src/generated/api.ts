@@ -23520,6 +23520,11 @@ export interface operations {
                                 placed_at: string | null;
                                 delivered_at: string | null;
                                 fulfilment: unknown;
+                                /** @description The timeline's times (plan T2), as on the order. */
+                                status_history: {
+                                    status: string;
+                                    at: string;
+                                }[];
                             };
                             delivery_failure: {
                                 reason: string;
@@ -23586,6 +23591,11 @@ export interface operations {
                                 placed_at: string | null;
                                 delivered_at: string | null;
                                 fulfilment: unknown;
+                                /** @description The timeline's times (plan T2), as on the order. */
+                                status_history: {
+                                    status: string;
+                                    at: string;
+                                }[];
                             };
                             delivery_failure: {
                                 reason: string;
@@ -23634,6 +23644,11 @@ export interface operations {
                                 placed_at: string | null;
                                 delivered_at: string | null;
                                 fulfilment: unknown;
+                                /** @description The timeline's times (plan T2), as on the order. */
+                                status_history: {
+                                    status: string;
+                                    at: string;
+                                }[];
                             };
                             delivery_failure: {
                                 reason: string;

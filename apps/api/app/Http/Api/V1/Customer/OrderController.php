@@ -345,7 +345,7 @@ final class OrderController extends Controller
         ]);
 
         $orders = Order::where('customer_id', $this->customer($request)->id)
-            ->with(['items', 'branch.restaurant'])
+            ->with(['items', 'branch.restaurant', 'events'])
             ->orderByDesc('placed_at')
             ->orderByDesc('id')
             ->paginate((int) $request->integer('per_page', 20));
@@ -370,7 +370,7 @@ final class OrderController extends Controller
     {
         $orders = Order::where('customer_id', $this->customer($request)->id)
             ->whereNotIn('status', ['delivered', 'cancelled', OrderStatus::Scheduled->value])
-            ->with(['items.modifiers', 'branch.restaurant', 'delivery'])
+            ->with(['items.modifiers', 'branch.restaurant', 'delivery', 'events'])
             ->orderByRaw('coalesce(released_at, placed_at) desc')
             ->orderByDesc('id')
             ->limit(max(5, ActiveOrderLimit::limit() + 2))
@@ -465,7 +465,7 @@ final class OrderController extends Controller
     {
         $order = Order::where('public_id', $publicId)
             ->where('customer_id', $this->customer($request)->id)
-            ->with(['items.modifiers', 'branch.restaurant', 'delivery.driver.user', 'delivery.driver.currentLocation'])
+            ->with(['items.modifiers', 'branch.restaurant', 'delivery.driver.user', 'delivery.driver.currentLocation', 'events'])
             ->first();
 
         if ($order === null) {
