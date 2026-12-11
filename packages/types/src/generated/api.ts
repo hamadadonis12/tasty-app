@@ -1413,7 +1413,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Restaurants that can reach this point */
+        /**
+         * Restaurants that can reach this point
+         * @description Each row carries what delivery to this point costs, priced as
+         *     `cart/validate` prices it for an address here (same fee rule, same
+         *     distance), so the fee on the row is the one checkout charges:
+         *     `delivery_fee_centimes` (the quote's delivery fee; a busy-time fee is
+         *     a separate checkout line while it applies), `free_delivery_over_centimes`
+         *     (null: no fee rule makes delivery free above an amount today) and
+         *     `small_order_threshold_centimes` (below this subtotal a small-order fee
+         *     is added; null when none applies). Each is null when it cannot be
+         *     priced. `logo_url` and `cover_url` are https links, or null.
+         */
         get: operations["customer.restaurants"];
         put?: never;
         post?: never;
@@ -1451,7 +1462,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The menu for one branch, as it stands for this customer's location */
+        /**
+         * The menu for one branch, as it stands for this customer's location
+         * @description `branch` carries what delivery to this point costs, priced as the
+         *     restaurant list and `cart/validate` price it: `delivery_fee_centimes`,
+         *     `free_delivery_over_centimes` and `small_order_threshold_centimes`
+         *     (see the restaurant list). `popular_item_ids` lists up to six dishes of
+         *     this menu, most ordered here over the last 30 days first, that can be
+         *     ordered now; empty with no history.
+         */
         get: operations["customer.menu"];
         put?: never;
         post?: never;
@@ -23503,6 +23522,11 @@ export interface operations {
                                 placed_at: string | null;
                                 delivered_at: string | null;
                                 fulfilment: unknown;
+                                /** @description The timeline's times (plan T2), as on the order. */
+                                status_history: {
+                                    status: string;
+                                    at: string;
+                                }[];
                             };
                             delivery_failure: {
                                 reason: string;
@@ -23569,6 +23593,11 @@ export interface operations {
                                 placed_at: string | null;
                                 delivered_at: string | null;
                                 fulfilment: unknown;
+                                /** @description The timeline's times (plan T2), as on the order. */
+                                status_history: {
+                                    status: string;
+                                    at: string;
+                                }[];
                             };
                             delivery_failure: {
                                 reason: string;
@@ -23617,6 +23646,11 @@ export interface operations {
                                 placed_at: string | null;
                                 delivered_at: string | null;
                                 fulfilment: unknown;
+                                /** @description The timeline's times (plan T2), as on the order. */
+                                status_history: {
+                                    status: string;
+                                    at: string;
+                                }[];
                             };
                             delivery_failure: {
                                 reason: string;

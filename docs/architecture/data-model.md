@@ -545,6 +545,7 @@ It is not a language preference of the person (tracker N-10, rule in
 | `proof_photo_taken_at` | timestamp(0) with time zone | yes |  |
 | `proof_photo_removed_at` | timestamp(0) with time zone | yes |  |
 | `left_at_door` | boolean |  | `false` |
+| `driver_nearby_at` | timestamp(0) with time zone | yes |  |
 
 - Rule: `CHECK ((driver_slot = ANY (ARRAY[1, 2])))`
 - Rule: `CHECK ((payout_currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`

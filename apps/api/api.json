@@ -14940,6 +14940,7 @@
         "/customer/restaurants": {
             "get": {
                 "operationId": "customer.restaurants",
+                "description": "Each row carries what delivery to this point costs, priced as\n`cart/validate` prices it for an address here (same fee rule, same\ndistance), so the fee on the row is the one checkout charges:\n`delivery_fee_centimes` (the quote's delivery fee; a busy-time fee is\na separate checkout line while it applies), `free_delivery_over_centimes`\n(null: no fee rule makes delivery free above an amount today) and\n`small_order_threshold_centimes` (below this subtotal a small-order fee\nis added; null when none applies). Each is null when it cannot be\npriced. `logo_url` and `cover_url` are https links, or null.",
                 "summary": "Restaurants that can reach this point",
                 "tags": [
                     "Discovery"
@@ -15185,6 +15186,7 @@
         "/customer/branches/{branch}/menu": {
             "get": {
                 "operationId": "customer.menu",
+                "description": "`branch` carries what delivery to this point costs, priced as the\nrestaurant list and `cart/validate` price it: `delivery_fee_centimes`,\n`free_delivery_over_centimes` and `small_order_threshold_centimes`\n(see the restaurant list). `popular_item_ids` lists up to six dishes of\nthis menu, most ordered here over the last 30 days first, that can be\nordered now; empty with no history.",
                 "summary": "The menu for one branch, as it stands for this customer's location",
                 "tags": [
                     "Discovery"
@@ -44041,7 +44043,26 @@
                                                                                 "null"
                                                                             ]
                                                                         },
-                                                                        "fulfilment": {}
+                                                                        "fulfilment": {},
+                                                                        "status_history": {
+                                                                            "type": "array",
+                                                                            "description": "The timeline's times (plan T2), as on the order.",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "status": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "at": {
+                                                                                        "type": "string"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "status",
+                                                                                    "at"
+                                                                                ]
+                                                                            }
+                                                                        }
                                                                     },
                                                                     "required": [
                                                                         "id",
@@ -44051,7 +44072,8 @@
                                                                         "scheduled_for",
                                                                         "placed_at",
                                                                         "delivered_at",
-                                                                        "fulfilment"
+                                                                        "fulfilment",
+                                                                        "status_history"
                                                                     ]
                                                                 },
                                                                 "delivery_failure": {
@@ -44305,7 +44327,26 @@
                                                                                 "null"
                                                                             ]
                                                                         },
-                                                                        "fulfilment": {}
+                                                                        "fulfilment": {},
+                                                                        "status_history": {
+                                                                            "type": "array",
+                                                                            "description": "The timeline's times (plan T2), as on the order.",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "status": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "at": {
+                                                                                        "type": "string"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "status",
+                                                                                    "at"
+                                                                                ]
+                                                                            }
+                                                                        }
                                                                     },
                                                                     "required": [
                                                                         "id",
@@ -44315,7 +44356,8 @@
                                                                         "scheduled_for",
                                                                         "placed_at",
                                                                         "delivered_at",
-                                                                        "fulfilment"
+                                                                        "fulfilment",
+                                                                        "status_history"
                                                                     ]
                                                                 },
                                                                 "delivery_failure": {
@@ -44518,7 +44560,26 @@
                                                                                 "null"
                                                                             ]
                                                                         },
-                                                                        "fulfilment": {}
+                                                                        "fulfilment": {},
+                                                                        "status_history": {
+                                                                            "type": "array",
+                                                                            "description": "The timeline's times (plan T2), as on the order.",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "status": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "at": {
+                                                                                        "type": "string"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "status",
+                                                                                    "at"
+                                                                                ]
+                                                                            }
+                                                                        }
                                                                     },
                                                                     "required": [
                                                                         "id",
@@ -44528,7 +44589,8 @@
                                                                         "scheduled_for",
                                                                         "placed_at",
                                                                         "delivered_at",
-                                                                        "fulfilment"
+                                                                        "fulfilment",
+                                                                        "status_history"
                                                                     ]
                                                                 },
                                                                 "delivery_failure": {

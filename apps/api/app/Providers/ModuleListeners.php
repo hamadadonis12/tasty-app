@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Application\Deliveries\DeliveriesFollowOrder;
+use App\Application\Deliveries\DriverApproach;
 use App\Application\Dispatch\DeliveriesFollowDriver;
 use App\Application\Notifications\PushNotifier;
 use App\Application\Orders\OrderFollowsDelivery;
@@ -18,6 +19,8 @@ use App\Events\DeliveryFoundNoDriver;
 use App\Events\DeliveryPickedUp;
 use App\Events\DeliveryShown;
 use App\Events\DriverLostApproval;
+use App\Events\DriverMoved;
+use App\Events\DriverNearby;
 use App\Events\DriverRemovedFromDispatch;
 use App\Events\FailedDeliveryResolved;
 use App\Events\OfferMade;
@@ -68,12 +71,17 @@ final class ModuleListeners
         // Drivers -> Fulfilment.
         DriverRemovedFromDispatch::class => [[DeliveriesFollowDriver::class, 'closeOffers']],
         DriverLostApproval::class => [[DeliveriesFollowDriver::class, 'reassignHeldDeliveries']],
+        // A driver's position moved: are they close to a customer's door? (plan D1)
+        DriverMoved::class => [[DriverApproach::class, 'moved']],
 
         // Platform (realtime feed) -> Notifications.
         PushRequested::class => [[PushNotifier::class, 'onPushRequested']],
         OfferMade::class => [[PushNotifier::class, 'onOfferMade']],
         OrderStatusShown::class => [[PushNotifier::class, 'onOrderStatusShown']],
         DeliveryShown::class => [[PushNotifier::class, 'onDeliveryShown']],
+
+        // Fulfilment -> Notifications: the driver is close to the drop-off (plan D1).
+        DriverNearby::class => [[PushNotifier::class, 'onDriverNearby']],
 
         // Fulfilment -> Notifications: an in-app call rings, or stops ringing.
         CallRinging::class => [[PushNotifier::class, 'onCallRinging']],
