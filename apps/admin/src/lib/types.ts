@@ -660,3 +660,18 @@ export type NetworkAccess = {
   recent: AdminAccessRequest[];
   durations: string[];
 };
+
+/** One in-app call of an order, for support (docs/ops/in-app-calls.md). No recording exists. */
+export type AdminCallLogEntry = {
+  id: string;
+  caller: "customer" | "driver";
+  caller_name: string;
+  callee_name: string;
+  status: "ringing" | "active" | "ended" | "declined" | "missed" | "cancelled" | "failed";
+  end_reason: string | null;
+  ended_by: string | null;
+  started_at: string | null;
+  answered_at: string | null;
+  ended_at: string | null;
+  duration_seconds: number | null;
+};
