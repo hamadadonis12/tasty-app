@@ -157,8 +157,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _NavTile(
                   icon: Icons.info_outline,
                   title: tr('App version'),
-                  // The real version (audit CA-34).
-                  value: appVersion,
+                  // The installed version and build, as Android shows it
+                  // (audit CA-34, QA TL-026).
+                  value: AppVersion.label,
                 ),
               ]),
               const SizedBox(height: TastySpacing.stackLg),

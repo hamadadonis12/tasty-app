@@ -37,6 +37,8 @@ import 'screens/customer/splash_screen_1.dart';
 /// actually placed.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The installed version, before anything reports or shows it (QA TL-026).
+  await AppVersion.load();
   // Crashes to Sentry, only when the build has --dart-define=SENTRY_DSN
   // (audits CA-41, RM-46).
   CrashReporter.install(

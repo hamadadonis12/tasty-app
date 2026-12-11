@@ -57,7 +57,7 @@ class LegalScreen extends StatelessWidget {
                 context: context,
                 applicationName: 'TastyLife',
                 // The real version (audit CA-34), not a made-up 2.4.0.
-                applicationVersion: appVersion,
+                applicationVersion: AppVersion.label,
               ),
               icon: const Icon(Icons.description_outlined),
               label: Text(tr('Open-source licenses')),

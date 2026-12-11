@@ -61,6 +61,10 @@ dependencies:
   # Stores only the owner's selected branch id, behind
   # OwnerBranchSelectionStore (lib/owner/owner_branch_store.dart).
   shared_preferences: ^2.5.6
+  # The installed version and build number for Settings and the licences
+  # page (QA TL-026). Already in pubspec.lock through another package; now
+  # used directly, at the same version.
+  package_info_plus: ^10.2.1
   # Talking to /api/v1. Everything network-facing goes through lib/api.
   http: ^1.6.0
   # The session token, in the Keychain / EncryptedSharedPreferences rather

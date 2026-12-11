@@ -90,10 +90,21 @@ class AppConfig {
   /// Why this build must not run, or null (audits CA-12, DA-02): a store
   /// build that talks to its server over plain http, or to this machine,
   /// would send passwords and codes in the clear - or reach nothing.
-  static String? releaseProblem(String apiBaseUrl, {bool release = kReleaseMode}) {
+  ///
+  /// A production release that would show sign-in codes on screen is
+  /// refused too (QA TL-059): anyone could sign in to any phone number.
+  static String? releaseProblem(
+    String apiBaseUrl, {
+    bool release = kReleaseMode,
+    bool showSimulatedOtp = const bool.fromEnvironment('CUSTOMER_SHOW_SIMULATED_OTP'),
+    String environment = const String.fromEnvironment('APP_ENVIRONMENT', defaultValue: 'production'),
+  }) {
     if (!release) return null;
     if (!apiBaseUrl.startsWith('https://')) {
       return 'This build has no secure server address. Rebuild with --dart-define=API_BASE_URL=https://...';
+    }
+    if (showSimulatedOtp && environment == 'production') {
+      return 'This build would show sign-in codes on screen. Rebuild without --dart-define=CUSTOMER_SHOW_SIMULATED_OTP=true.';
     }
     return null;
   }
