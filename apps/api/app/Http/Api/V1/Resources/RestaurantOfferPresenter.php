@@ -53,8 +53,9 @@ final class RestaurantOfferPresenter
             'branch' => $branch instanceof Branch ? ['id' => $branch->public_id, 'name' => $branch->name] : null,
             'min_subtotal_minor' => (int) $offer->getAttribute('min_subtotal_minor'),
             'schedule' => $offer->getAttribute('schedule') ?? [],
-            'starts_at' => $offer->getAttribute('starts_at')?->toIso8601String(),
-            'ends_at' => $offer->getAttribute('ends_at')?->toIso8601String(),
+            // On the branch's clock (with its offset), as the portal's form types them.
+            'starts_at' => $offer->getAttribute('starts_at')?->copy()->setTimezone($timezone)->toIso8601String(),
+            'ends_at' => $offer->getAttribute('ends_at')?->copy()->setTimezone($timezone)->toIso8601String(),
             'max_uses_total' => $offer->getAttribute('max_uses_total'),
             'max_uses_per_customer' => $offer->getAttribute('max_uses_per_customer'),
             'uses_count' => (int) $offer->getAttribute('uses_count'),

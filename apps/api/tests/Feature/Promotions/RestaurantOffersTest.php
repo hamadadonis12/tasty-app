@@ -136,7 +136,9 @@ final class RestaurantOffersTest extends TestCase
 
         $this->actingAs($this->owner)->postJson($this->url(), ['name' => 'Weekend', 'kind' => 'free_delivery',
             'starts_at' => '2026-12-05T18:00', 'ends_at' => '2026-12-06T23:59'], ['Idempotency-Key' => 'tz-1'])
-            ->assertCreated()->assertJsonPath('data.state', 'scheduled');
+            ->assertCreated()->assertJsonPath('data.state', 'scheduled')
+            // Shown back on the branch's clock, as the form types it.
+            ->assertJsonPath('data.starts_at', '2026-12-05T18:00:00+02:00');
 
         $offer = Offer::firstOrFail();
         // 18:00 in Lubumbashi (UTC+2) is 16:00 UTC.
