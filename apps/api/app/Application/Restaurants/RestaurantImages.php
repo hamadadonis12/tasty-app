@@ -10,6 +10,7 @@ use App\Models\Branch;
 use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * A restaurant's cover photo and logo, and a branch's own cover (owner
@@ -84,8 +85,10 @@ final class RestaurantImages
     public static function present(Restaurant $restaurant, ?Branch $branch = null): array
     {
         $branchCover = $branch?->getAttribute('cover_variants');
-        $cover = ImageVariants::present(is_array($branchCover) && $branchCover !== [] ? $branchCover : self::variants($restaurant, 'cover'));
-        $logo = ImageVariants::present(self::variants($restaurant, 'logo'));
+        $cover = is_array($branchCover) && $branchCover !== []
+            ? ImageVariants::present($branchCover)
+            : self::picture($restaurant, 'cover');
+        $logo = self::picture($restaurant, 'logo');
 
         return [
             'cover_url' => $cover['url'],
@@ -107,6 +110,26 @@ final class RestaurantImages
         $cover = ImageVariants::present(is_array($variants) ? $variants : null);
 
         return ['cover_url' => $cover['url'], 'cover_sizes' => $cover['sizes']];
+    }
+
+    /**
+     * The stored sizes; or, for a picture set before sizes were kept (only
+     * cover_path / logo_path filled), that one file with no sizes listed,
+     * so it is still served (found by the Live Activity work: logo_path was
+     * never served).
+     *
+     * @param  'cover'|'logo'  $kind
+     * @return array{url: ?string, sizes: list<array{width: int, height: int, jpeg: ?string, webp: ?string}>}
+     */
+    private static function picture(Restaurant $restaurant, string $kind): array
+    {
+        $present = ImageVariants::present(self::variants($restaurant, $kind));
+        $path = $restaurant->getAttribute("{$kind}_path");
+        if ($present['url'] === null && is_string($path) && $path !== '') {
+            return ['url' => Storage::disk('menu_images')->url($path), 'sizes' => []];
+        }
+
+        return $present;
     }
 
     /** @return list<array{width: int, height: int, format: string, path: string}>|null */

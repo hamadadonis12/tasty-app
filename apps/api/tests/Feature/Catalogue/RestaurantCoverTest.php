@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Catalogue;
 
+use App\Application\Customers\CatalogueCache;
 use App\Models\AuditLog;
 use App\Models\RestaurantUser;
 use App\Models\User;
@@ -158,6 +159,17 @@ final class RestaurantCoverTest extends TestCase
         // "All branches" is read-only.
         $this->actingAs($this->owner)->post('/api/v1/owner/branches/all/cover', ['image' => $this->picture(1600, 900)], ['Accept' => 'application/json'])
             ->assertForbidden();
+    }
+
+    #[Test]
+    public function a_logo_stored_before_sizes_were_kept_is_still_served(): void
+    {
+        $this->restaurant->forceFill(['logo_path' => 'restaurants/old/logo.png'])->save();
+        app(CatalogueCache::class)->bump();
+
+        $this->restaurants()
+            ->assertJsonPath('data.restaurants.0.logo_url', fn ($u) => is_string($u) && str_ends_with($u, 'restaurants/old/logo.png'))
+            ->assertJsonPath('data.restaurants.0.logo_sizes', []);
     }
 
     #[Test]
