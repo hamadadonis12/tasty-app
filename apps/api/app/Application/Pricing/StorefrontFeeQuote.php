@@ -46,14 +46,16 @@ final class StorefrontFeeQuote implements StorefrontFees
             $rule = $this->pricing->ruleFor($branch);
             $threshold = $rule?->small_order_threshold_centimes;
             $smallFee = $rule?->small_order_fee_centimes;
+            // Only when both are set and in the branch's money: a threshold
+            // in another currency is left to checkout.
+            $smallOrder = $rule !== null && $threshold !== null && $smallFee !== null
+                && $this->sameMoney($rule->getAttribute('currency'), $branch);
 
             return [
                 'delivery_fee_centimes' => $fees['delivery_fee_centimes'],
                 'minimum_order_centimes' => $fees['minimum_order_centimes'],
-                // Only when both are set and in the branch's money: a
-                // threshold in another currency is left to checkout.
-                'small_order_threshold_centimes' => $threshold !== null && $smallFee !== null && $this->sameMoney($rule?->getAttribute('currency'), $branch) ? $threshold : null,
-                'small_order_fee_centimes' => $threshold !== null && $smallFee !== null && $this->sameMoney($rule?->getAttribute('currency'), $branch) ? $smallFee : null,
+                'small_order_threshold_centimes' => $smallOrder ? $threshold : null,
+                'small_order_fee_centimes' => $smallOrder ? $smallFee : null,
             ];
         } catch (Throwable) {
             return [

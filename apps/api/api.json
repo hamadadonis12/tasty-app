@@ -15014,6 +15014,106 @@
                 ]
             }
         },
+        "/customer/offers": {
+            "get": {
+                "operationId": "customer.offers",
+                "description": "The same storefronts as `restaurants`, from the same cached answer,\nbest deal first: the biggest saving, then free delivery, then the\npromoted ones, then those that can take an order now.",
+                "summary": "Restaurants with something on: an advertised discount code, free\ndelivery to this point, or an Explore promotion (customer app \"Deals\")",
+                "tags": [
+                    "Discovery"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "h3_cell": {
+                                                                    "type": "string"
+                                                                },
+                                                                "restaurants": {
+                                                                    "type": "array",
+                                                                    "items": {}
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "h3_cell",
+                                                                "restaurants"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
         "/customer/search": {
             "get": {
                 "operationId": "customer.search",
@@ -31869,6 +31969,10 @@
                                     "first_order_only": {
                                         "type": "boolean"
                                     },
+                                    "advertised": {
+                                        "type": "boolean",
+                                        "description": "Shown to everybody on the app's Offers screen and restaurant rows."
+                                    },
                                     "restaurant_id": {
                                         "type": [
                                             "string",
@@ -31963,6 +32067,9 @@
                                                                 },
                                                                 "active": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "advertised": {
+                                                                    "type": "boolean"
                                                                 }
                                                             },
                                                             "required": [
@@ -31982,7 +32089,8 @@
                                                                 "first_order_only",
                                                                 "restaurant",
                                                                 "city",
-                                                                "active"
+                                                                "active",
+                                                                "advertised"
                                                             ]
                                                         }
                                                     ]
@@ -32059,6 +32167,9 @@
                                 "type": "object",
                                 "properties": {
                                     "active": {
+                                        "type": "boolean"
+                                    },
+                                    "advertised": {
                                         "type": "boolean"
                                     },
                                     "ends_at": {
@@ -32148,6 +32259,9 @@
                                                                 },
                                                                 "active": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "advertised": {
+                                                                    "type": "boolean"
                                                                 }
                                                             },
                                                             "required": [
@@ -32167,7 +32281,8 @@
                                                                 "first_order_only",
                                                                 "restaurant",
                                                                 "city",
-                                                                "active"
+                                                                "active",
+                                                                "advertised"
                                                             ]
                                                         }
                                                     ]
@@ -43874,6 +43989,86 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
+        "/customer/orders/usual": {
+            "get": {
+                "operationId": "customer.orders.usual",
+                "summary": "\"Your usual\" (customer app Home): the dishes this customer has had\ndelivered at least twice in the last months, most often first, with\nthe ids to put one back in the bag",
+                "tags": [
+                    "Order"
+                ],
+                "parameters": [
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 20
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "string"
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
