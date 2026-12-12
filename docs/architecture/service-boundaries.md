@@ -34,6 +34,7 @@ data lines and the controllers to these rules: see
 | **Risk** | `Risk` | `risk_flags` |
 | **Reporting** | `Reporting` | none: reads, from the replica where there is one |
 | **Partners** | `Partners` | `partner_apps`, `partner_app_restaurants`, `partner_api_keys`, `partner_webhook_endpoints`, `partner_webhook_deliveries` |
+| **Integrations** | `Integrations` | `pos_connections`, `pos_orders`, `pos_menu_imports`, `pos_idempotency_keys` |
 | **Platform** | `Audit`, `Events`, `Realtime`, `Features`, `Monitoring`, `Cities`, `Money`, `Settings` | `audit_logs`, `outbox_messages`, `realtime_events`, `feature_overrides`, `feature_city_overrides`, `idempotency_keys`, `cities`, `districts`, `exchange_rates`, `platform_settings`, and the framework's own: `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations` |
 
 Three files sit in the `Customers` namespace but belong to Ordering or
@@ -62,6 +63,7 @@ A module may call its own code, the Platform, and:
 | Risk | - |
 | Reporting | everything, read-only |
 | Partners | Identity, Catalogue, Ordering - read-only: the partner API's orders and menus (G-126). Its webhooks read the outbox (Platform), never another module's code |
+| Integrations | Identity, Catalogue (store status, busy mode, pauses, dish availability, menu push), Ordering (accept, refuse, kitchen stages - through `OrderStateMachine`), Partners (keys, webhook endpoints and sending), Fulfilment and Drivers read-only (the courier's first name and vehicle in courier events). See [POS API](../integrations/pos-api.md) |
 
 Any module may use any module's **Domain value types** (`OrderStatus`,
 `DeliveryStage`, `PhoneNumber`...): they are the shared language, and the
@@ -83,6 +85,9 @@ only its own interface, so the boundary holds.
 | `Notifications\BroadcastAudience` | `Reporting\BroadcastRecipients` | Who a message to many customers or drivers reaches (G-127, #51): logins that are not suspended, customers who turned offers on, people in a city. When Notifications leaves, this becomes a call to that read model. |
 | `Settlements\PayoutDestinations` | `Reporting\DriverPayoutDestinations` | Where a driver's statement is paid, masked (G-121): Payments writes it on the statement when issued and when paid; the accounts belong to Drivers. |
 | `Restaurants\StorefrontFees` | `Pricing\StorefrontFeeQuote` | The lowest delivery fee and the minimum order on a restaurant's menu page (QA TL-029), from the fee rules checkout uses. |
+| `Partners\DedicatedEndpoints` | `Integrations\PosEndpointRules` | Whether a POS connection's webhook endpoint may still be sent a delivery (the connection is on, the event still chosen, a new order not too old). The partner sender asks it instead of the app's scopes. |
+| `Partners\OutboxListener` | `Integrations\PosEventFanout` | The outbox events the partner fan-out read, handed on in the same transaction, so the POS module turns them into POS events without a second outbox reader. |
+| `Integrations\StoreControls` | `Integrations\CurrentStoreControls` | Busy mode, pauses and dish snoozes for the POS API, on today's branch fields. To be answered by Catalogue's busy-mode service once the restaurant operations work provides one. |
 | `Realtime\StaffBranches` | `Restaurants\RestaurantAccess` | Which branches' realtime feeds a restaurant member may join (G-181). Stays a synchronous read: a subscription needs the answer now. |
 
 ## Cross-module calls: none left (G-181)

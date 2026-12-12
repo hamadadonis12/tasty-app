@@ -13,6 +13,7 @@ use App\Http\Api\V1\Admin\DriverController as AdminDriverController;
 use App\Http\Api\V1\Admin\DriverLocationController as AdminDriverLocationController;
 use App\Http\Api\V1\Admin\DriverPayoutController as AdminDriverPayoutController;
 use App\Http\Api\V1\Admin\FeatureController as AdminFeatureController;
+use App\Http\Api\V1\Admin\IntegrationController as AdminIntegrationController;
 use App\Http\Api\V1\Admin\OrderController as AdminOrderController;
 use App\Http\Api\V1\Admin\PartnerController as AdminPartnerController;
 use App\Http\Api\V1\Admin\PricingController as AdminPricingController;
@@ -44,6 +45,7 @@ use App\Http\Api\V1\Driver\DriverPayoutController;
 use App\Http\Api\V1\Driver\DriverProfileController;
 use App\Http\Api\V1\Driver\DriverSignupController;
 use App\Http\Api\V1\Owner\BranchController as OwnerBranchController;
+use App\Http\Api\V1\Owner\IntegrationController as OwnerIntegrationController;
 use App\Http\Api\V1\Owner\MenuController as OwnerMenuController;
 use App\Http\Api\V1\Owner\OnboardingController as OwnerOnboardingController;
 use App\Http\Api\V1\Owner\OrderController as OwnerOrderController;
@@ -53,6 +55,9 @@ use App\Http\Api\V1\Owner\StaffController as OwnerStaffController;
 use App\Http\Api\V1\Partner\PartnerMenuController;
 use App\Http\Api\V1\Partner\PartnerOrderController;
 use App\Http\Api\V1\Payments\PaymentWebhookController;
+use App\Http\Api\V1\Pos\PosLocationController;
+use App\Http\Api\V1\Pos\PosMenuController;
+use App\Http\Api\V1\Pos\PosOrderController;
 use App\Http\Api\V1\Public\DeliveryProofPhotoController;
 use App\Http\Api\V1\Public\RestaurantApplicationController;
 use App\Http\Api\V1\Realtime\EventController;
@@ -196,6 +201,33 @@ Route::prefix('partner')->name('partner.')->middleware('throttle:partner')->grou
     Route::get('restaurants/{restaurant}/menu', [PartnerMenuController::class, 'menu'])
         ->whereUuid('restaurant')->middleware('partner:menu:read')->name('restaurants.menu');
 });
+
+/*
+ * POS integration API, v1 (docs/integrations/pos-api.md).
+ *
+ * A restaurant's POS - or an aggregator such as Deliverect - acts on one
+ * location: a branch connected to it. Authenticated by a partner API key of
+ * a POS provider (pos:integrate), limited per verified key (refused keys
+ * per address), every write safe to retry with an Idempotency-Key.
+ */
+Route::prefix('pos/locations/{location}')->name('pos.')->whereUuid('location')
+    ->middleware(['throttle:pos', 'pos', 'pos-idempotency'])->group(function (): void {
+        Route::get('/', [PosLocationController::class, 'show'])->name('location.show');
+        Route::patch('/', [PosLocationController::class, 'update'])->name('location.update');
+        Route::get('store', [PosLocationController::class, 'store'])->name('store.show');
+        Route::put('store/status', [PosLocationController::class, 'setStatus'])->name('store.status');
+        Route::put('store/busy', [PosLocationController::class, 'setBusy'])->name('store.busy');
+        Route::delete('store/busy', [PosLocationController::class, 'endBusy'])->name('store.busy.end');
+        Route::post('items/snooze', [PosLocationController::class, 'snooze'])->name('items.snooze');
+        Route::post('items/unsnooze', [PosLocationController::class, 'unsnooze'])->name('items.unsnooze');
+        Route::get('orders', [PosOrderController::class, 'index'])->name('orders.index');
+        Route::get('orders/{order}', [PosOrderController::class, 'show'])->whereUuid('order')->name('orders.show');
+        Route::post('orders/{order}/accept', [PosOrderController::class, 'accept'])->whereUuid('order')->name('orders.accept');
+        Route::post('orders/{order}/reject', [PosOrderController::class, 'reject'])->whereUuid('order')->name('orders.reject');
+        Route::post('orders/{order}/status', [PosOrderController::class, 'status'])->whereUuid('order')->name('orders.status');
+        Route::post('menu', [PosMenuController::class, 'push'])->middleware('throttle:pos-menu')->name('menu.push');
+        Route::get('menu/imports/{import}', [PosMenuController::class, 'import'])->whereUuid('import')->name('menu.imports.show');
+    });
 
 /*
  * Applying to deliver.
@@ -474,6 +506,21 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('branches/{branch}/closures/{closure}/end', [OwnerBranchController::class, 'endClosure'])
             ->where($branchScope, $scopePattern)->whereUuid('closure')->middleware('idempotency')->name('branches.closures.end');
         // Busy mode: extra preparation minutes for a while (audit G-131).
+        // The branch's POS connection (docs/integrations/pos-api.md).
+        Route::get('branches/{branch}/integration', [OwnerIntegrationController::class, 'show'])->whereUuid('branch')->name('branches.integration');
+        Route::patch('branches/{branch}/integration', [OwnerIntegrationController::class, 'update'])->whereUuid('branch')->name('branches.integration.update');
+        Route::post('branches/{branch}/integration/enable', [OwnerIntegrationController::class, 'enable'])->whereUuid('branch')->name('branches.integration.enable');
+        Route::post('branches/{branch}/integration/disable', [OwnerIntegrationController::class, 'disable'])->whereUuid('branch')->name('branches.integration.disable');
+        Route::post('branches/{branch}/integration/keys', [OwnerIntegrationController::class, 'issueKey'])->whereUuid('branch')->middleware('idempotency')->name('branches.integration.keys.store');
+        Route::post('branches/{branch}/integration/keys/{key}/rotate', [OwnerIntegrationController::class, 'rotateKey'])->whereUuid('branch')->whereUuid('key')->middleware('idempotency')->name('branches.integration.keys.rotate');
+        Route::post('branches/{branch}/integration/keys/{key}/revoke', [OwnerIntegrationController::class, 'revokeKey'])->whereUuid('branch')->whereUuid('key')->name('branches.integration.keys.revoke');
+        Route::put('branches/{branch}/integration/webhook', [OwnerIntegrationController::class, 'webhook'])->whereUuid('branch')->middleware('idempotency')->name('branches.integration.webhook');
+        Route::post('branches/{branch}/integration/webhook/rotate-secret', [OwnerIntegrationController::class, 'rotateSecret'])->whereUuid('branch')->middleware('idempotency')->name('branches.integration.webhook.rotate');
+        Route::post('branches/{branch}/integration/test', [OwnerIntegrationController::class, 'test'])->whereUuid('branch')->middleware('idempotency')->name('branches.integration.test');
+        Route::get('branches/{branch}/integration/deliveries', [OwnerIntegrationController::class, 'deliveries'])->whereUuid('branch')->name('branches.integration.deliveries');
+        Route::post('branches/{branch}/integration/deliveries/{delivery}/resend', [OwnerIntegrationController::class, 'resend'])->whereUuid('branch')->whereUuid('delivery')->middleware('idempotency')->name('branches.integration.resend');
+        Route::get('branches/{branch}/integration/attention', [OwnerIntegrationController::class, 'attention'])->whereUuid('branch')->name('branches.integration.attention');
+
         Route::put('branches/{branch}/busy', [OwnerBranchController::class, 'busy'])
             ->where($branchScope, $scopePattern)->name('branches.busy');
         Route::delete('branches/{branch}/busy', [OwnerBranchController::class, 'endBusy'])
@@ -719,6 +766,19 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('app')->whereUuid('endpoint')->name('partners.webhooks.deliveries');
         Route::post('partner-webhook-deliveries/{delivery}/redeliver', [AdminPartnerController::class, 'redeliver'])
             ->whereUuid('delivery')->middleware('idempotency')->name('partners.deliveries.redeliver');
+
+        // POS integrations (docs/integrations/pos-api.md).
+        Route::get('integrations', [AdminIntegrationController::class, 'index'])->name('integrations.index');
+        Route::post('integrations/connections', [AdminIntegrationController::class, 'store'])->middleware('idempotency')->name('integrations.connections.store');
+        Route::post('integrations/sandbox-credentials', [AdminIntegrationController::class, 'sandboxCredentials'])->middleware('idempotency')->name('integrations.sandbox-credentials');
+        Route::get('integrations/connections/{connection}', [AdminIntegrationController::class, 'show'])->whereUuid('connection')->name('integrations.connections.show');
+        Route::post('integrations/connections/{connection}/enable', [AdminIntegrationController::class, 'enable'])->whereUuid('connection')->name('integrations.connections.enable');
+        Route::post('integrations/connections/{connection}/disable', [AdminIntegrationController::class, 'disable'])->whereUuid('connection')->name('integrations.connections.disable');
+        Route::delete('integrations/connections/{connection}', [AdminIntegrationController::class, 'destroy'])->whereUuid('connection')->name('integrations.connections.destroy');
+        Route::put('integrations/connections/{connection}/webhook', [AdminIntegrationController::class, 'webhook'])->whereUuid('connection')->middleware('idempotency')->name('integrations.connections.webhook');
+        Route::post('integrations/connections/{connection}/test', [AdminIntegrationController::class, 'test'])->whereUuid('connection')->middleware('idempotency')->name('integrations.connections.test');
+        Route::post('integrations/connections/{connection}/simulate-order', [AdminIntegrationController::class, 'simulateOrder'])->whereUuid('connection')->middleware('idempotency')->name('integrations.connections.simulate');
+        Route::post('integrations/connections/{connection}/deliveries/{delivery}/resend', [AdminIntegrationController::class, 'resend'])->whereUuid('connection')->whereUuid('delivery')->middleware('idempotency')->name('integrations.connections.resend');
 
         Route::get('features', [AdminFeatureController::class, 'index'])->name('features.index');
         Route::put('features/{feature}', [AdminFeatureController::class, 'update'])

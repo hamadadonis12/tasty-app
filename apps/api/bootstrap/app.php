@@ -8,7 +8,9 @@ use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\AuthenticatePartner;
+use App\Http\Middleware\AuthenticatePos;
 use App\Http\Middleware\EnforcesIdempotency;
+use App\Http\Middleware\EnforcesPosIdempotency;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\HideInternalRoutesOnPublicHost;
 use App\Http\Middleware\MarkDeprecated;
@@ -139,6 +141,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'read-replica' => UseReadReplica::class,
             // The partner API's key and scope check (tracker G-126).
             'partner' => AuthenticatePartner::class,
+            // The POS API's key and location check, and its retry safety (docs/integrations/pos-api.md).
+            'pos' => AuthenticatePos::class,
+            'pos-idempotency' => EnforcesPosIdempotency::class,
             'permission' => PermissionMiddleware::class,
             'role' => RoleMiddleware::class,
         ]);
