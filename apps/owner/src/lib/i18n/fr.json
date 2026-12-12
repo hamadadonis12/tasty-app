@@ -524,5 +524,20 @@
   "account.disableHint": "La désactiver demande votre mot de passe et un code actuel de l’application (ou un code de secours).",
   "account.turnOff": "Désactiver la connexion en deux étapes",
   "account.failed": "Cela n’a pas fonctionné",
-  "account.passwordLabel": "Mot de passe"
+  "account.passwordLabel": "Mot de passe",
+  "pictures.title": "Photo de couverture et logo",
+  "pictures.note": "Les clients voient la couverture en haut de la carte et de la page de votre restaurant, avec le logo dessus. Couverture : au moins {width} × {height} pixels, large (16:9). Logo : au moins {logo} × {logo} pixels, carré. JPEG, PNG ou WebP, jusqu'à {size} Mo. Nous gardons le centre de l'image.",
+  "pictures.cover": "Photo de couverture",
+  "pictures.logo": "Logo",
+  "pictures.noCover": "Pas encore de couverture : les clients voient une photo de plat de votre cuisine.",
+  "pictures.noLogo": "Pas encore de logo : les clients voient votre première lettre.",
+  "pictures.upload": "Envoyer",
+  "pictures.replace": "Remplacer",
+  "pictures.remove": "Retirer",
+  "pictures.branchCovers": "Une autre couverture pour une succursale",
+  "pictures.branchNote": "Facultatif. Une succursale sans couverture propre montre celle du restaurant.",
+  "pictures.usesRestaurantCover": "Utilise la couverture du restaurant.",
+  "pictures.choose": "Choisissez d'abord une image.",
+  "pictures.wrongType": "Utilisez une image JPEG, PNG ou WebP.",
+  "pictures.tooBig": "Cette image dépasse 5 Mo. Utilisez-en une plus légère."
 }

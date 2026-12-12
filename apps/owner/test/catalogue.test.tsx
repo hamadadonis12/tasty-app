@@ -69,6 +69,7 @@ describe("the listing (G-111)", () => {
         rating: { average: null, count: 0 },
       },
       [`/owner/restaurants/${RESTAURANT}/ratings`]: [],
+      [`/owner/restaurants/${RESTAURANT}/images`]: pictures(),
     });
 
     view = await render(await ListingPage());
@@ -87,6 +88,113 @@ describe("the listing (G-111)", () => {
     assert.equal(apiCalls[0].method, "PUT");
     assert.deepEqual(apiCalls[0].body, { cuisines: ["grill", "pizza"], tags: [] });
     assert.ok(revalidated.includes("/listing"));
+  });
+});
+
+function pictures(overrides: Record<string, unknown> = {}) {
+  const shape = (ratio: number, w: number, h: number) => ({ ratio, min_width: w, min_height: h, widths: [1200, 600] });
+  return {
+    id: RESTAURANT, cover_url: null, cover_sizes: [], logo_url: null, logo_sizes: [],
+    branches: [{ id: BRANCH, name: "Gombe", cover_url: null, cover_sizes: [] }],
+    limits: { cover: shape(16 / 9, 800, 450), logo: shape(1, 160, 160), max_kilobytes: 5120 },
+    ...overrides,
+  };
+}
+
+const listingRoutes = (images: Record<string, unknown>) => ({
+  [`/owner/restaurants/${RESTAURANT}/profile`]: {
+    id: RESTAURANT, city: { name: "Kinshasa", currency: "CDF" }, currency: "CDF", limits: { cuisines: 3, tags: 6 },
+    cuisines: [], tags: [], districts: [], branches: [], rating: { average: null, count: 0 },
+  },
+  [`/owner/restaurants/${RESTAURANT}/ratings`]: [],
+  [`/owner/restaurants/${RESTAURANT}/images`]: images,
+});
+
+describe("the cover photo and logo (owner request)", () => {
+  it("says what customers see without one, and the sizes to use", async () => {
+    answer(listingRoutes(pictures()));
+
+    view = await render(await ListingPage());
+
+    assert.match(view.text(), /Cover photo and logo/);
+    assert.match(view.text(), /at least 800 × 450 pixels/);
+    assert.match(view.text(), /No cover yet: customers see a food photo for your cuisine/);
+    assert.match(view.text(), /No logo yet/);
+    assert.equal(view.container.querySelectorAll('input[type="file"][name="image"]').length, 2);
+    assert.equal(view.container.querySelectorAll("img").length, 0);
+    // One branch: no separate branch covers offered.
+    assert.doesNotMatch(view.text(), /A different cover for a branch/);
+  });
+
+  it("shows the current cover and logo, with Replace and Remove", async () => {
+    answer(listingRoutes(pictures({
+      cover_url: "https://cdn.example/restaurants/r/cover-1200.jpg",
+      logo_url: "https://cdn.example/restaurants/r/logo-512.jpg",
+      branches: [
+        { id: BRANCH, name: "Gombe", cover_url: null, cover_sizes: [] },
+        { id: FRIES, name: "Limete", cover_url: "https://cdn.example/b-1200.jpg", cover_sizes: [] },
+      ],
+    })));
+
+    view = await render(await ListingPage());
+
+    const images = Array.from(view.container.querySelectorAll("img"));
+    assert.deepEqual(images.map((i) => i.getAttribute("src")), [
+      "https://cdn.example/restaurants/r/cover-1200.jpg",
+      "https://cdn.example/restaurants/r/logo-512.jpg",
+      "https://cdn.example/b-1200.jpg",
+    ]);
+    assert.equal(images[0].getAttribute("alt"), "Cover photo");
+    assert.match(view.text(), /Replace/);
+    assert.match(view.text(), /Uses the restaurant's cover/);
+  });
+
+  it("sends the picture to the API as a form, and refuses a wrong file before sending", async () => {
+    const jpeg = new File([new Uint8Array(2048)], "front.jpg", { type: "image/jpeg" });
+    const data = form({ restaurant: RESTAURANT, kind: "cover" });
+    data.set("image", jpeg);
+
+    const result = await actions.uploadRestaurantPicture(null, data);
+
+    assert.equal(result.ok, true);
+    assert.equal(apiCalls[0].method, "POST");
+    assert.equal(apiCalls[0].path, `/owner/restaurants/${RESTAURANT}/images/cover`);
+    assert.ok(apiCalls[0].body instanceof FormData);
+    assert.equal(((apiCalls[0].body as FormData).get("image") as File).size, 2048);
+    assert.ok(revalidated.includes("/listing"));
+
+    resetNext();
+    cookieJar.set("tastylife_owner_session", { value: "tok-1" });
+    // Refused in the portal's language: French by default.
+    const pdf = form({ restaurant: RESTAURANT, kind: "logo" });
+    pdf.set("image", new File([new Uint8Array(10)], "menu.pdf", { type: "application/pdf" }));
+    assert.deepEqual(await actions.uploadRestaurantPicture(null, pdf), { ok: false, message: "Utilisez une image JPEG, PNG ou WebP." });
+
+    const huge = form({ restaurant: RESTAURANT, kind: "cover" });
+    huge.set("image", new File([new Uint8Array(5 * 1024 * 1024 + 1)], "big.jpg", { type: "image/jpeg" }));
+    assert.equal((await actions.uploadRestaurantPicture(null, huge)).ok, false);
+
+    assert.equal((await actions.uploadRestaurantPicture(null, form({ restaurant: RESTAURANT, kind: "banner" }))).ok, false);
+    assert.equal(apiCalls.length, 0);
+  });
+
+  it("shows the API's reason when it refuses the picture", async () => {
+    apiAnswers(() => apiError(422, "VALIDATION_FAILED", "Invalid.", { image: ["This picture is too small. Use one at least 800 × 450 pixels."] }));
+    const data = form({ branch: BRANCH });
+    data.set("image", new File([new Uint8Array(100)], "small.png", { type: "image/png" }));
+
+    const result = await actions.uploadBranchCover(null, data);
+
+    assert.equal(result.ok, false);
+    assert.match(result.message, /too small/);
+  });
+
+  it("removes a picture", async () => {
+    const result = await actions.removeRestaurantPicture(null, form({ restaurant: RESTAURANT, kind: "logo" }));
+
+    assert.equal(result.ok, true);
+    assert.equal(apiCalls[0].method, "DELETE");
+    assert.equal(apiCalls[0].path, `/owner/restaurants/${RESTAURANT}/images/logo`);
   });
 });
 
