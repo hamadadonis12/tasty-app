@@ -769,3 +769,6 @@ require __DIR__.'/api_admin_contacts.php';
 
 // In-app calls between customer and driver (docs/ops/in-app-calls.md).
 require __DIR__.'/api_calls.php';
+
+// Restaurant cover photos and promoted banners (owner request, like HungerStation).
+require __DIR__.'/api_covers_ads.php';

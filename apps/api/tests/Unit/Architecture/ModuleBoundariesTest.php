@@ -94,6 +94,8 @@ final class ModuleBoundariesTest extends TestCase
     /** app/Http files => the module whose work they start or show. */
     private const HTTP_MODULE = [
         'Api/V1/Admin/AccountController.php' => 'Identity',
+        // Promoted banners in the customer app (owner request, ads).
+        'Api/V1/Admin/AdBannerController.php' => 'Catalogue',
         // Business figures, customer lookup and list downloads read every module (G-82, G-129).
         'Api/V1/Admin/AnalyticsController.php' => 'Reporting',
         // Messages to many people (G-127, #51).
@@ -130,6 +132,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/PromotionController.php' => 'Catalogue',
         'Api/V1/Admin/RestaurantApplicationController.php' => 'Catalogue',
         'Api/V1/Admin/RestaurantController.php' => 'Catalogue',
+        // Cover photos and logos (owner request, covers).
+        'Api/V1/Admin/RestaurantImageController.php' => 'Catalogue',
         'Api/V1/Admin/RiskController.php' => 'Risk',
         'Api/V1/Admin/SupportController.php' => 'Support',
         'Api/V1/AdminGate/AdminGateController.php' => 'Identity',
@@ -139,6 +143,7 @@ final class ModuleBoundariesTest extends TestCase
         // In-app calls between an order's customer and its driver.
         'Api/V1/Calls/CallController.php' => 'Fulfilment',
         'Api/V1/Concerns/RequiresPermission.php' => 'Identity',
+        'Api/V1/Customer/AdController.php' => 'Catalogue',
         'Api/V1/Customer/AddressController.php' => 'Customers',
         'Api/V1/Customer/AuthController.php' => 'Customers',
         'Api/V1/Customer/CatalogueController.php' => 'Catalogue',
@@ -174,6 +179,7 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Owner/ReportController.php' => 'Reporting',
         'Api/V1/Owner/ResolvesOwnerBranch.php' => 'Catalogue',
         'Api/V1/Owner/RestaurantController.php' => 'Catalogue',
+        'Api/V1/Owner/RestaurantImageController.php' => 'Catalogue',
         'Api/V1/Owner/StaffController.php' => 'Catalogue',
         'Api/V1/Partner/PartnerMenuController.php' => 'Partners',
         'Api/V1/Partner/PartnerOrderController.php' => 'Partners',
