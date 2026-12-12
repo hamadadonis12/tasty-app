@@ -29,6 +29,8 @@ class OrderRating extends Model
             'restaurant_score' => 'integer',
             'driver_score' => 'integer',
             'moderated_at' => 'datetime',
+            'replied_at' => 'datetime',
+            'reported_at' => 'datetime',
         ];
     }
 
