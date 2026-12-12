@@ -197,6 +197,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Customer/ResolvesCustomer.php' => 'Customers',
         'Api/V1/Devices/DeviceController.php' => 'Notifications',
         'Api/V1/Driver/DriverAgreementController.php' => 'Drivers',
+        'Api/V1/Driver/DriverCashController.php' => 'Fulfilment',
+        'Api/V1/Driver/DriverDemandController.php' => 'Fulfilment',
         'Api/V1/Driver/DriverDeliveryController.php' => 'Fulfilment',
         'Api/V1/Driver/DriverDocumentController.php' => 'Drivers',
         'Api/V1/Driver/DriverEarningsController.php' => 'Fulfilment',
@@ -237,6 +239,7 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Public/DeliveryProofPhotoController.php' => 'Fulfilment',
         // A photo sent with a problem on an order (package "After ordering").
         'Api/V1/Public/DisputePhotoController.php' => 'Support',
+        'Api/V1/Public/DriverPhotoController.php' => 'Drivers',
         'Api/V1/Public/RestaurantApplicationController.php' => 'Catalogue',
         // Privacy choices for every app (close-out A6).
         'Api/V1/Privacy/ConsentController.php' => 'Platform',

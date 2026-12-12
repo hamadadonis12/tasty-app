@@ -893,3 +893,5 @@ require __DIR__.'/api_restaurant_portal.php';
 require __DIR__.'/api_covers_ads.php';
 // Marketing, live operations map, support chat, vouchers, finance overview (close-out).
 require __DIR__.'/api_admin_advanced.php';
+// Driver cash limit, demand map and the driver's own figures (enterprise gaps B2).
+require __DIR__.'/api_driver_ops.php';

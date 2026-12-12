@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Admin;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Payments\PaymentService;
+use App\Application\Settlements\CashLimitReport;
 use App\Application\Settlements\Commission;
 use App\Application\Settlements\DriverCashLedger;
 use App\Application\Settlements\Reconciliation;
@@ -344,6 +345,17 @@ final class FinanceController extends Controller
         $ledger->handIn((int) $model->getKey(), (int) $validated['amount_minor'], (string) $validated['currency'], $request->user(), $validated['note'] ?? null);
 
         return ApiResponse::data($this->cashSummary($model, $ledger), status: 201);
+    }
+
+    /**
+     * Drivers over their city's cash limit (no cash orders until they hand
+     * cash in) or above the warning amount (enterprise gaps B2).
+     */
+    public function cashOverLimit(Request $request, CashLimitReport $report): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminFinanceManage);
+
+        return ApiResponse::data($report->driversToCallIn());
     }
 
     private function driverByPublicId(string $publicId): Driver

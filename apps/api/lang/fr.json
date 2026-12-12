@@ -947,5 +947,7 @@
   "This payment is above your limit. Ask finance to give it back.": "Ce paiement dépasse votre limite. Demandez à la finance de le rembourser.",
   "Give a customer's payment back from a support chat": "Rembourser le paiement d’un client depuis une discussion du support",
   ":message": ":message",
-  "Choose a period of at most a year, starting before it ends.": "Choisissez une période d’un an au maximum, qui commence avant de finir."
+  "Choose a period of at most a year, starting before it ends.": "Choisissez une période d’un an au maximum, qui commence avant de finir.",
+  "Bring the cash to a TastyLife agent. The agent counts it and records it in the app, and your balance goes down at once.": "Apportez l’argent à un agent TastyLife. L’agent le compte et l’enregistre dans l’application, et votre solde baisse aussitôt.",
+  "The warning amount must not be above the cash limit.": "Le montant d’alerte ne doit pas dépasser la limite d’espèces."
 }
