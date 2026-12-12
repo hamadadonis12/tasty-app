@@ -33,6 +33,12 @@ const NAV = [
   { href: "/risk", label: "nav.risk", needs: "admin.risk.manage" },
   { href: "/promotions", label: "src_layout.promotions", needs: "admin.promotion.manage" },
   { href: "/dispatch", label: "nav.dispatch", needs: "admin.dispatch.view" },
+  // Close-out: live operations map, marketing, vouchers, live chat, finance overview.
+  { href: "/live-map", label: "nav.liveMap", needs: "admin.delivery.view" },
+  { href: "/marketing", label: "nav.marketing", needs: "admin.marketing.manage" },
+  { href: "/vouchers", label: "nav.vouchers", needs: "admin.growth.manage" },
+  { href: "/support/chats", label: "nav.supportChat", needs: "admin.support.manage" },
+  { href: "/finance/overview", label: "nav.financeOverview", needs: "admin.finance.manage" },
   { href: "/features", label: "nav.features", needs: "admin.feature.manage" },
   // Partner API keys and webhooks (tracker G-126).
   { href: "/partners", label: "nav.partners", needs: "admin.partner.manage" },
