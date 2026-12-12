@@ -23,6 +23,7 @@ const NAV = [
   { href: "/reports", label: "nav.reports", needs: ["owner.report.view"] },
   { href: "/money", label: "nav.money", needs: ["owner.finance.view"] },
   { href: "/staff", label: "nav.staff", needs: ["owner.staff.manage"] },
+  { href: "/integrations", label: "nav.integrations", needs: ["owner.staff.manage"] },
   // Profile, branches and going live (audit G-120). Owners only.
   { href: "/setup", label: "nav.setup", needs: ["owner.staff.manage"] },
   // Two-step sign-in (tracker G-69). Everyone.

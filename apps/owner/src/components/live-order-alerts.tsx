@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { pendingOrders, type PendingOrder } from "@/lib/actions";
+import { integrationAttention } from "@/lib/integration-actions";
+import { ordersToRing, type PosAttention } from "@/lib/integration-types";
 import {
   checkSoundAllowed,
   chime,
@@ -43,6 +45,12 @@ const FAILURES_BEFORE_WARNING = 2;
  * banner stays while anything is waiting, so an order cannot sit unseen just
  * because the chime was missed.
  *
+ * With a POS connected (docs/integrations/pos-api.md), new orders go to the
+ * POS and are shown here without ringing; only an order the POS did not
+ * take - not received in time, or received and not accepted - rings, as if
+ * there were no POS. When the POS cannot be reached, a red line says so and
+ * every new order rings.
+ *
  * The pages that list orders (the dashboard and Orders) are refreshed on the
  * same beat, so stage changes made by the driver or another device appear
  * without anyone pressing reload. Pages with forms (menu, hours) are left
@@ -56,6 +64,7 @@ export function LiveOrderAlerts() {
   const [pending, setPending] = useState<PendingOrder[]>([]);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [failing, setFailing] = useState(false);
+  const [pos, setPos] = useState<PosAttention | null>(null);
   const failures = useRef(0);
   const soundOn = useSyncExternalStore(subscribeSound, readSound, () => true);
   const soundBlocked = useSyncExternalStore(subscribeBlocked, readBlocked, () => false);
@@ -126,7 +135,7 @@ export function LiveOrderAlerts() {
     let cancelled = false;
 
     const tick = async () => {
-      const orders = await pendingOrders();
+      const [orders, attention] = await Promise.all([pendingOrders(), integrationAttention()]);
       if (cancelled) return;
 
       /*
@@ -145,12 +154,16 @@ export function LiveOrderAlerts() {
 
       failures.current = 0;
       setFailing(false);
+      setPos(attention);
+
+      // With a working POS, only the orders it did not take.
+      const ringable = ordersToRing(orders, attention);
 
       if (seen.current === null) {
         // First look: whatever is already waiting is shown, but not rung.
-        seen.current = new Set(orders.map((o) => o.id));
+        seen.current = new Set(ringable.map((o) => o.id));
       } else {
-        const arrived = orders.filter((o) => !seen.current!.has(o.id));
+        const arrived = ringable.filter((o) => !seen.current!.has(o.id));
         if (arrived.length > 0) {
           arrived.forEach((o) => seen.current!.add(o.id));
           setFresh(new Set(arrived.map((o) => o.id)));
@@ -158,7 +171,7 @@ export function LiveOrderAlerts() {
             chime();
             lastRing.current = Date.now();
           }
-        } else if (readSound() && shouldRingAgain(orders.length, lastRing.current, Date.now(), RING_AGAIN_MS)) {
+        } else if (readSound() && shouldRingAgain(ringable.length, lastRing.current, Date.now(), RING_AGAIN_MS)) {
           // Still waiting: ring again until someone accepts it.
           chime();
           lastRing.current = Date.now();
@@ -241,11 +254,29 @@ export function LiveOrderAlerts() {
       </button>
     ) : null;
 
-  if (pending.length === 0) return soundBar;
+  const posLine =
+    pos?.connected && !pos.healthy ? (
+      <div role="alert" className="border-t border-red-300 bg-red-50">
+        <p className="mx-auto max-w-6xl px-4 py-2.5 text-sm font-semibold text-red-900">
+          {t("live.posDown", { provider: pos.provider ?? "POS" })}
+        </p>
+      </div>
+    ) : null;
+  const needed = new Set((pos?.orders ?? []).map((o) => o.id));
+
+  if (pending.length === 0) {
+    return (
+      <>
+        {soundBar}
+        {posLine}
+      </>
+    );
+  }
 
   return (
     <>
     {soundBar}
+    {posLine}
     <div className="border-t border-brand/30 bg-brand/10">
       <div
         role="status"
@@ -257,6 +288,7 @@ export function LiveOrderAlerts() {
           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-brand" />
         </span>
         <span className="text-sm font-semibold">{t("live.waiting", { count: pending.length })}</span>
+        {pos?.connected && pos.healthy && needed.size > 0 && <span className="text-sm text-red-900">{t("live.posNotTaken")}</span>}
         <ul className="flex flex-wrap gap-2">
           {pending.slice(0, 4).map((order) => (
             <li key={order.id}>
@@ -271,6 +303,9 @@ export function LiveOrderAlerts() {
                   {t("common.items", { count: order.item_count })} ·{" "}
                   {money(order.total_centimes, order.currency)}
                 </span>
+                {pos?.connected && pos.healthy && !needed.has(order.id) && (
+                  <span className="text-xs text-black/60">{t("live.sentToPos")}</span>
+                )}
                 <span className="font-medium underline">{t("live.open")}</span>
               </Link>
             </li>
