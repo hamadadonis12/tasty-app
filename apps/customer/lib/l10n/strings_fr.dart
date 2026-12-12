@@ -1882,4 +1882,113 @@ const frenchStrings = <String, String>{
       'Une précision pour la cuisine ?',
   'For example: no onions, sauce on the side':
       'Par exemple : sans oignons, sauce à part',
+  // Offers and reviews (F4, R6)
+  'Offers':
+      'Offres',
+  'Offer: {label}. Show the conditions':
+      'Offre : {label}. Voir les conditions',
+  '{count} offers: {label} and more. Show the conditions':
+      '{count} offres : {label} et plus. Voir les conditions',
+  'The reviews could not be loaded.':
+      'Les avis n’ont pas pu être chargés.',
+  'No written reviews yet':
+      'Pas encore d’avis écrit',
+  'A TastyLife customer':
+      'Un client TastyLife',
+  // Support extras (S2, S4)
+  'Photos (optional)':
+      'Photos (facultatif)',
+  'A photo helps us see what went wrong. Up to {count}.':
+      'Une photo nous aide à voir ce qui n’allait pas. Jusqu’à {count}.',
+  'Add a photo':
+      'Ajouter une photo',
+  'Photo {number}':
+      'Photo {number}',
+  'Sending your photos…':
+      'Envoi de vos photos…',
+  'Your photo is with the report.':
+      'Votre photo est jointe au signalement.',
+  'Your photos are with the report.':
+      'Vos photos sont jointes au signalement.',
+  'One photo could not be sent.':
+      'Une photo n’a pas pu être envoyée.',
+  '{count} photos could not be sent.':
+      '{count} photos n’ont pas pu être envoyées.',
+  'Send the photos again':
+      'Renvoyer les photos',
+  'Your order is late':
+      'Votre commande est en retard',
+  'We are sorry it is taking so long.':
+      'Nous sommes désolés que ce soit si long.',
+  'It should have arrived by {time}. We are sorry it is taking so long.':
+      'Elle aurait dû arriver avant {time}. Nous sommes désolés que ce soit si long.',
+  'Your driver has it and is on the way, so it can no longer be cancelled. If something is wrong, our team can help.':
+      'Votre livreur l’a récupérée et il est en route : elle ne peut plus être annulée. Si quelque chose ne va pas, notre équipe peut vous aider.',
+  'Contact support':
+      'Contacter l’assistance',
+  'Cancel and get a refund':
+      'Annuler et être remboursé',
+  'Keep waiting':
+      'Continuer d’attendre',
+  'Your order will not be delivered.':
+      'Votre commande ne sera pas livrée.',
+  'Not yet: this order can be cancelled from {time}.':
+      'Pas encore : cette commande pourra être annulée à partir de {time}.',
+  'You cancelled this order because it was late.':
+      'Vous avez annulé cette commande parce qu’elle était en retard.',
+  'You get all {amount} back, to your {method} account.':
+      'Les {amount} vous sont intégralement remboursés sur votre compte {method}.',
+  'Nothing was charged, so you pay nothing.':
+      'Rien n’a été débité : vous ne payez rien.',
+  'You pay nothing: a cash order is paid only when it arrives.':
+      'Vous ne payez rien : une commande en espèces se paie seulement à la livraison.',
+  // Rewards, codes and call-back (S5, A2)
+  'Late order credit':
+      'Geste pour une commande en retard',
+  'Missing item credit':
+      'Geste pour un article manquant',
+  'Wrong item credit':
+      'Geste pour un article erroné',
+  'Food quality credit':
+      'Geste pour la qualité du repas',
+  'Credit from TastyLife':
+      'Geste de TastyLife',
+  'My codes':
+      'Mes codes',
+  'Discount codes you can use now':
+      'Les codes de réduction utilisables maintenant',
+  'Sign in to see your codes':
+      'Connectez-vous pour voir vos codes',
+  'Codes TastyLife gives you, and offers open to everyone, appear here.':
+      'Les codes que TastyLife vous donne, et les offres ouvertes à tous, s’affichent ici.',
+  'We could not load your codes':
+      'Impossible de charger vos codes',
+  'Your bag is empty. The code you choose will be used at your next checkout.':
+      'Votre panier est vide. Le code choisi sera utilisé à votre prochaine commande.',
+  'Tap a code to use it on your bag from {restaurant}.':
+      'Touchez un code pour l’utiliser sur votre panier de {restaurant}.',
+  'this restaurant':
+      'ce restaurant',
+  'No codes for you right now':
+      'Aucun code pour vous en ce moment',
+  '{code} will be used at your next checkout.':
+      '{code} sera utilisé à votre prochaine commande.',
+  'This code does not work with your bag.':
+      'Ce code ne fonctionne pas avec votre panier.',
+  'Orders from {amount}':
+      'Commandes dès {amount}',
+  'Until {date}':
+      'Jusqu’au {date}',
+  'Only at {restaurant}':
+      'Uniquement chez {restaurant}',
+  'Only in {city}':
+      'Uniquement à {city}',
+  'First order only':
+      'Première commande uniquement',
+  'Just for you':
+      'Rien que pour vous',
+  'Works with your bag':
+      'Fonctionne avec votre panier',
+  'Chosen for your next checkout':
+      'Choisi pour votre prochaine commande',
 };

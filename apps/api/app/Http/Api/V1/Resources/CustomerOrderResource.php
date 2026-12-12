@@ -6,9 +6,11 @@ namespace App\Http\Api\V1\Resources;
 
 use App\Application\Cities\CityDirectory;
 use App\Application\Deliveries\FailedDeliveries;
+use App\Application\Orders\LateCancellation;
 use App\Application\Orders\OrderArrival;
 use App\Application\Orders\OrderTips;
 use App\Domain\Orders\CancellationReason;
+use App\Domain\Orders\DriverCallWindow;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
@@ -64,6 +66,15 @@ final class CustomerOrderResource
             'is_scheduled' => $order->isScheduled(),
             'released_at' => $order->getAttribute('released_at')?->toIso8601String(),
             'can_cancel' => in_array($order->status, [OrderStatus::Scheduled, OrderStatus::Placed], true),
+            /*
+             * A very late order (plan S4): when it was promised for, from
+             * when the customer may cancel it for a full refund
+             * (`available`), or - picked up already - be offered a support
+             * case instead (`support_instead`), and how much comes back.
+             * Null once accepted rules do not apply: before the restaurant
+             * accepts (can_cancel covers it), finished, for later, pickup.
+             */
+            'late_cancel' => app(LateCancellation::class)->describe($order),
             // The driver's tip (tracker #54) and what the customer pays in
             // all: the order total and a tip chosen at checkout.
             'tip_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),
@@ -179,6 +190,21 @@ final class CustomerOrderResource
         return OrderArrival::window($eta instanceof CarbonInterface ? $eta : null, $now);
     }
 
+    /**
+     * Until when the customer may call the order's driver in the app
+     * (docs/ops/in-app-calls.md), as an ISO 8601 time, by the rule the call
+     * endpoint applies (DriverCallWindow). Null when there is nobody to
+     * call: no driver yet, the driver was taken off the order, or calls are
+     * switched off. While the driver is working the delivery it is the
+     * earliest the window could close (now plus 30 minutes); after delivery
+     * or cancellation, that moment plus 30 minutes, in the past once the
+     * window has closed. The app shows its call-back row while it is ahead.
+     */
+    private static function callsAllowedUntil(Order $order): ?string
+    {
+        return app(DriverCallWindow::class)->customerMayCallUntil((int) $order->getKey())?->toIso8601String();
+    }
+
     /** @return array<string, mixed>|null */
     private static function proofOfDelivery(Order $order): ?array
     {
@@ -276,6 +302,7 @@ final class CustomerOrderResource
              * a delivery has an estimate, for a pickup, and once it is over.
              */
             'arrival' => self::arrival($order),
+            'calls_allowed_until' => self::callsAllowedUntil($order),
             // The restaurant's slug, for the logo bundled with the app.
             'restaurant_slug' => $order->branch?->restaurant?->slug,
 
@@ -334,6 +361,9 @@ final class CustomerOrderResource
 
             // Told by the server, so three clients do not each invent a rate.
             'poll_after_seconds' => 5,
+
+            // As on the order: the call-back row shows while this is ahead.
+            'calls_allowed_until' => self::callsAllowedUntil($order),
         ];
 
         if ($delivery === null) {

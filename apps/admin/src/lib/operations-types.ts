@@ -205,6 +205,26 @@ export type Dispute = {
     internal?: boolean;
     occurred_at: string;
   }[];
+  /** The support case opened with a customer's report, and its answer times (plan S2). */
+  case?: {
+    id: string;
+    reference: string;
+    status: string;
+    respond_by: string | null;
+    resolve_by: string | null;
+    first_response_at: string | null;
+    response_breached: boolean;
+  } | null;
+  /** The customer's photos (plan S2); each view goes through the console and is audited. */
+  photos?: DisputePhoto[];
+};
+
+export type DisputePhoto = {
+  id: string;
+  size_bytes: number;
+  added_at: string | null;
+  /** Set once the file was deleted under the retention rules. */
+  removed_at: string | null;
 };
 
 export type DiscountCode = {
@@ -225,6 +245,13 @@ export type DiscountCode = {
   restaurant: string | null;
   city: string | null;
   active: boolean;
+  /**
+   * Shown to every customer in the app: their "My codes" (plan A2) and the
+   * restaurant's offers (plan F4). False unless an administrator sets it.
+   */
+  advertised: boolean;
+  /** Given to this one customer only (plan A2); never advertised. */
+  customer: { id: string; name: string } | null;
 };
 
 export type LoyaltyTier = {

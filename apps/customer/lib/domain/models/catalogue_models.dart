@@ -35,6 +35,7 @@ class ServiceableRestaurant {
     this.smallOrderThresholdCentimes,
     this.logoUrl,
     this.coverUrl,
+    this.offers = const [],
   });
 
   /// A whole number from the API, or null when it sent none (or something
@@ -79,6 +80,8 @@ class ServiceableRestaurant {
       smallOrderThresholdCentimes: _centimes(json['small_order_threshold_centimes']),
       logoUrl: _https(json['logo_url']),
       coverUrl: _https(json['cover_url']),
+      // What the restaurant takes off (plan F4); none from an older API.
+      offers: RestaurantOffer.listFrom(json['offers']) ?? const [],
     );
   }
 
@@ -139,6 +142,10 @@ class ServiceableRestaurant {
   /// The restaurant's own logo and cover photo (https), when it has them.
   final String? logoUrl;
   final String? coverUrl;
+
+  /// What the restaurant takes off, best first (plan F4). Empty when it has
+  /// no offer, or the API sent none.
+  final List<RestaurantOffer> offers;
 
   /// Open, busy, paused, closed... as the server decided it, or worked out
   /// from is_open, orderable and next_opening_at for an API without it.
@@ -229,6 +236,7 @@ class BranchMenu {
     this.deliveryFeeFromCentimes,
     this.cuisines = const [],
     this.popularItemIds = const [],
+    this.offers,
   });
 
   factory BranchMenu.fromJson(Map<String, dynamic> json) {
@@ -277,6 +285,9 @@ class BranchMenu {
           .whereType<String>()
           .where((id) => id.isNotEmpty)
           .toList(growable: false),
+      // Worked out on every request (plan F4); null from an older API, so
+      // the restaurant list's offers stand.
+      offers: RestaurantOffer.listFrom(restaurant['offers']),
     );
   }
 
@@ -312,6 +323,10 @@ class BranchMenu {
 
   /// The public ids of the branch's most ordered dishes, most ordered first.
   final List<String> popularItemIds;
+
+  /// What the restaurant takes off (plan F4), or null when the API did not
+  /// say.
+  final List<RestaurantOffer>? offers;
 
   Iterable<MenuItemDto> get allItems => categories.expand((c) => c.items);
 
@@ -568,3 +583,92 @@ class SearchDish {
   final String branchId;
 }
 
+
+/// Something a restaurant takes off (HungerStation plan F4): a short label
+/// for the row ("20% off"), its kind, and the conditions behind it, all
+/// already worded by the server in the customer's language.
+@immutable
+class RestaurantOffer {
+  const RestaurantOffer({required this.label, this.kind = '', this.conditions = const []});
+
+  /// Null for anything without a label: there would be nothing to show.
+  static RestaurantOffer? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final label = raw['label'];
+    if (label is! String || label.trim().isEmpty) return null;
+    return RestaurantOffer(
+      label: label.trim(),
+      kind: raw['kind'] as String? ?? '',
+      conditions: ((raw['conditions'] as List?) ?? const [])
+          .whereType<String>()
+          .where((c) => c.trim().isNotEmpty)
+          .toList(growable: false),
+    );
+  }
+
+  /// The offers in [raw], or null when it is not a list (an API that sends
+  /// none).
+  static List<RestaurantOffer>? listFrom(Object? raw) {
+    if (raw is! List) return null;
+    return raw.map(fromJson).whereType<RestaurantOffer>().toList(growable: false);
+  }
+
+  final String label;
+
+  /// `percent_off` or `amount_off`; empty when the API did not say.
+  final String kind;
+
+  /// Sentences: the code to type at checkout, the minimum order, the end...
+  final List<String> conditions;
+}
+
+/// A restaurant's ratings for its Reviews tab (HungerStation plan R6): the
+/// average, how many, and the newest written comments.
+@immutable
+class RestaurantRatings {
+  const RestaurantRatings({required this.average, required this.count, this.comments = const []});
+
+  factory RestaurantRatings.fromJson(Map<String, dynamic> json) => RestaurantRatings(
+        average: (json['average'] as num?)?.toDouble(),
+        count: (json['count'] as num?)?.toInt() ?? 0,
+        comments: ((json['comments'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => RestaurantReview.fromJson(e.cast<String, dynamic>()))
+            .whereType<RestaurantReview>()
+            .toList(growable: false),
+      );
+
+  /// Null when nobody has rated.
+  final double? average;
+  final int count;
+  final List<RestaurantReview> comments;
+}
+
+/// One customer's written review: "Amani K.", the stars, the words, the day.
+@immutable
+class RestaurantReview {
+  const RestaurantReview({required this.comment, this.author, this.score, this.createdAt});
+
+  /// Null for one with no words: there would be nothing to read.
+  static RestaurantReview? fromJson(Map<String, dynamic> json) {
+    final comment = json['comment'];
+    if (comment is! String || comment.trim().isEmpty) return null;
+    final author = json['author'];
+    final score = (json['score'] as num?)?.toInt();
+    return RestaurantReview(
+      comment: comment.trim(),
+      author: author is String && author.trim().isNotEmpty ? author.trim() : null,
+      score: score != null && score >= 1 && score <= 5 ? score : null,
+      createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
+    );
+  }
+
+  final String comment;
+
+  /// A first name and an initial, or null when the customer gave none.
+  final String? author;
+
+  /// 1 to 5, or null when the API did not say.
+  final int? score;
+  final DateTime? createdAt;
+}

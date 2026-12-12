@@ -61,4 +61,14 @@ class Dispute extends Model
     {
         return $this->hasMany(DisputeEvent::class);
     }
+
+    /**
+     * The customer's photos (plan S2), oldest first.
+     *
+     * @return HasMany<DisputePhoto, $this>
+     */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(DisputePhoto::class)->orderBy('id');
+    }
 }

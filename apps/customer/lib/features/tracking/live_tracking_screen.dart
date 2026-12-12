@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../api/api_error.dart';
 import '../../domain/models/order_models.dart';
 import '../../domain/repositories/customer_repositories.dart';
 import '../../widgets/help_sheet.dart';
@@ -91,6 +92,11 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   bool _cancelling = false;
   String? _cancelError;
 
+  /// "Keep waiting" on a very late order (plan S4): the offer steps aside
+  /// for as long as this screen is open.
+  bool _keptWaiting = false;
+  String? _lateError;
+
   /// Wakes the screen when something time-based changes with no news from
   /// the server: the "Refresh" appearing (T7), the call-back window closing.
   Timer? _clock;
@@ -160,8 +166,11 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     final now = TrackingController.now();
     final moments = <DateTime>[
       if (_tracking.failingSince != null) _tracking.failingSince!.add(LiveTrackingScreen.refreshAfter),
-      if (_tracking.isFinished && _tracking.canCallDriverAt(now) && _tracking.finishedAt != null)
-        _tracking.finishedAt!.add(TrackingController.callBackWindow),
+      // The call-back row goes when the server's window closes.
+      if (_tracking.isFinished && _tracking.canCallDriverAt(now) && _tracking.callsAllowedUntil != null)
+        _tracking.callsAllowedUntil!,
+      // The late offer appearing (plan S4).
+      if (!_tracking.isFinished && _tracking.order?.lateCancel != null) _tracking.order!.lateCancel!.opensAt,
     ].where((at) => at.isAfter(now)).toList()
       ..sort();
     if (moments.isEmpty) return;
@@ -416,6 +425,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       if (failure != null && order.status != 'delivered') ...[
         gap,
         _deliveryFailed(context, order, failure),
+      ],
+      // Very late (plan S4): cancel for a full refund or keep waiting - or,
+      // once the driver has it, support.
+      if (_lateRule(order) case final rule?) ...[
+        gap,
+        _lateCard(context, order, rule),
       ],
       // Not paid yet: a way to pay from here (customer app audit P0
       // item 6), not only from the checkout that was left.
@@ -1152,6 +1167,168 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         ],
       ],
     );
+  }
+
+  /// The late rule when its card is due now, or null.
+  LateCancelRule? _lateRule(CustomerOrder order) {
+    final rule = order.lateCancel;
+    if (rule == null || _tracking.isFinished || order.status == 'cancelled' || order.isPickup) return null;
+    if (!rule.isLateAt(TrackingController.now())) return null;
+    if (_keptWaiting && !_pickedUp(order, rule)) return null;
+    return rule;
+  }
+
+  static bool _pickedUp(CustomerOrder order, LateCancelRule rule) => order.status == 'picked_up' || rule.supportInstead;
+
+  /// Nothing comes back for an order not paid yet, so the button does not
+  /// promise a refund.
+  static String _lateCancelLabel(LateCancelRule rule) =>
+      rule.refundCentimes > 0 ? tr('Cancel and get a refund') : tr('Cancel order');
+
+  /// "Your order is late": cancel it for a full refund or keep waiting, with
+  /// what happens to the money; once the driver has it, support instead.
+  Widget _lateCard(BuildContext context, CustomerOrder order, LateCancelRule rule) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final promised = rule.promisedBy;
+    final pickedUp = _pickedUp(order, rule);
+
+    return _card(
+      context,
+      key: const Key('tracking-late'),
+      color: scheme.secondaryContainer,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.schedule, color: scheme.onSecondaryContainer),
+              const SizedBox(width: TastySpacing.stackSm),
+              Expanded(
+                child: Text(
+                  tr('Your order is late'),
+                  style: text.titleMedium?.copyWith(color: scheme.onSecondaryContainer),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: TastySpacing.stackSm),
+          Text(
+            promised == null
+                ? tr('We are sorry it is taking so long.')
+                : tr('It should have arrived by {time}. We are sorry it is taking so long.', {'time': _time(promised)}),
+            style: text.bodyMedium?.copyWith(color: scheme.onSecondaryContainer),
+          ),
+          const SizedBox(height: TastySpacing.stackSm),
+          if (pickedUp) ...[
+            Text(
+              tr('Your driver has it and is on the way, so it can no longer be cancelled. If something is wrong, our team can help.'),
+              key: const Key('tracking-late-on-its-way'),
+              style: text.bodyMedium?.copyWith(color: scheme.onSecondaryContainer),
+            ),
+            const SizedBox(height: TastySpacing.stackMd),
+            OutlinedButton(
+              key: const Key('tracking-late-help'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: () => _help(order),
+              child: Text(tr('Contact support')),
+            ),
+          ] else ...[
+            Text(
+              OrderWords.moneyIfLateCancel(order, rule),
+              key: const Key('tracking-late-money'),
+              style: text.bodyMedium?.copyWith(color: scheme.onSecondaryContainer, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: TastySpacing.stackMd),
+            FilledButton(
+              key: const Key('tracking-late-cancel'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: _cancelling ? null : () => _confirmLateCancel(context, order, rule),
+              child: Text(_cancelling ? tr('Cancelling…') : _lateCancelLabel(rule), textAlign: TextAlign.center),
+            ),
+            const SizedBox(height: TastySpacing.stackSm),
+            OutlinedButton(
+              key: const Key('tracking-late-wait'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: _cancelling
+                  ? null
+                  : () => setState(() {
+                        _keptWaiting = true;
+                        _lateError = null;
+                      }),
+              child: Text(tr('Keep waiting')),
+            ),
+            if (_lateError != null) ...[
+              const SizedBox(height: TastySpacing.stackSm),
+              Text(_lateError!, key: const Key('tracking-late-error'), style: text.bodyMedium?.copyWith(color: scheme.error)),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmLateCancel(BuildContext context, CustomerOrder order, LateCancelRule rule) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const Key('tracking-late-dialog'),
+        title: Text(tr('Cancel this order?')),
+        content: Text(
+          [
+            tr('Your order will not be delivered.'),
+            OrderWords.moneyIfLateCancel(order, rule),
+          ].join('\n\n'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(tr('Keep waiting')),
+          ),
+          FilledButton(
+            key: const Key('tracking-late-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(_lateCancelLabel(rule)),
+          ),
+        ],
+      ),
+    );
+
+    if (sure != true || !mounted) return;
+
+    setState(() {
+      _cancelling = true;
+      _lateError = null;
+    });
+
+    _cancelKey ??= newIdempotencyKey();
+    final result = await CustomerServices.instance.session.ordering
+        .cancelOrder(order.id, idempotencyKey: _cancelKey!);
+
+    if (!mounted) return;
+
+    await result.fold(
+      (_) async {
+        _cancelKey = null;
+        await _tracking.refresh();
+      },
+      (failure) async {
+        // A refusal is an answer: tapping again later is a new intention. A
+        // lost answer keeps its key, so the retry is the same cancel.
+        if (failure.code != ApiErrorCode.network) _cancelKey = null;
+        _lateError = switch (failure.details['hint']) {
+          // The phone's clock ran ahead of the server's.
+          'restaurant_already_accepted' || 'not_late_enough' =>
+            tr('Not yet: this order can be cancelled from {time}.', {'time': _time(rule.opensAt)}),
+          // The driver picked it up a moment ago: the server's words, and
+          // the card turns to support once the order is read again.
+          _ => failure.message,
+        };
+        await _tracking.refresh();
+      },
+    );
+
+    if (mounted) setState(() => _cancelling = false);
   }
 
   Future<void> _confirmCancel(BuildContext context, CustomerOrder order) async {

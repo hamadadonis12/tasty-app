@@ -1,6 +1,8 @@
 import 'package:design_tokens/design_tokens.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../data/api_engagement_repository.dart';
 import '../../domain/models/after_order_models.dart';
@@ -21,13 +23,28 @@ String disputeReasonLabel(String code, {String? fallback}) => switch (code) {
       _ => fallback ?? tr('Something else'),
     };
 
+/// A photo picked for a report: its bytes and its file name.
+typedef PickedPhoto = ({Uint8List bytes, String name});
+
+/// Opens the camera or the photos; null when the customer backs out.
+typedef DisputePhotoPicker = Future<PickedPhoto?> Function(ImageSource source);
+
+Future<PickedPhoto?> _pickWithImagePicker(ImageSource source) async {
+  // Small enough to go up quickly on a phone connection, sharp enough to
+  // show a missing item or a spilt bag.
+  final file = await ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
+  if (file == null) return null;
+  return (bytes: await file.readAsBytes(), name: file.name);
+}
+
 /// Reporting a problem with a delivered order (plan S2): which lines and how
-/// many for a missing or wrong item, a few words for the rest, then a case
-/// the customer can come back to under My cases.
+/// many for a missing or wrong item, a few words for the rest, a photo or
+/// two if the customer has them, then a case the customer can come back to
+/// under My cases.
 ///
 /// The lines and counts travel in the report's description: the API takes a
-/// reason and words, not lines. A photo waits for the API to take one; the
-/// report is sent without it.
+/// reason and words, not lines. The photos go up one by one once the report
+/// is open; one that does not go up can be sent again from the confirmation.
 class DisputeFormScreen extends StatefulWidget {
   const DisputeFormScreen({super.key, required this.order, required this.reasonCode});
 
@@ -35,6 +52,13 @@ class DisputeFormScreen extends StatefulWidget {
 
   /// missing_items, wrong_items, quality, not_delivered or overcharged.
   final String reasonCode;
+
+  /// How many photos a report carries; the API's own limit.
+  static const maxPhotos = 3;
+
+  /// The camera and the photos; tests put a picker of their own here.
+  @visibleForTesting
+  static DisputePhotoPicker pickPhoto = _pickWithImagePicker;
 
   @override
   State<DisputeFormScreen> createState() => _DisputeFormScreenState();
@@ -55,6 +79,14 @@ class _DisputeFormScreenState extends State<DisputeFormScreen> {
   String? _failure;
   bool _alreadyOpen = false;
   OrderDispute? _sent;
+
+  /// The photos picked, each with its own key so a retry is the same photo.
+  final List<_Photo> _photos = [];
+  String? _photoError;
+  bool _sendingPhotos = false;
+  String? _photosFailure;
+
+  DisputePhotoRepository? get _photoRepository => disputePhotoRepository(CustomerServices.instance.engagement);
 
   /// One key per report the customer means to send: a second tap, or a retry
   /// after a lost answer, is the same report.
@@ -150,6 +182,7 @@ class _DisputeFormScreenState extends State<DisputeFormScreen> {
           _sent = dispute;
           _key = newIdempotencyKey();
         });
+        if (_photos.isNotEmpty) _sendPhotos();
       },
       (failure) => setState(() {
         _sending = false;
@@ -160,6 +193,93 @@ class _DisputeFormScreenState extends State<DisputeFormScreen> {
         _failure = _commentError == null ? failure.message : null;
       }),
     );
+  }
+
+  Future<void> _addPhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              key: const Key('dispute-photo-camera'),
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(tr('Take photo')),
+              onTap: () => Navigator.of(sheet).pop(ImageSource.camera),
+            ),
+            ListTile(
+              key: const Key('dispute-photo-gallery'),
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(tr('Choose from gallery')),
+              onTap: () => Navigator.of(sheet).pop(ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    try {
+      final picked = await DisputeFormScreen.pickPhoto(source);
+      if (picked == null || !mounted) return;
+      setState(() {
+        _photoError = null;
+        if (_photos.length < DisputeFormScreen.maxPhotos) _photos.add(_Photo(picked.bytes, picked.name));
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _photoError = source == ImageSource.camera
+          ? tr("Couldn't open the camera. Check app permissions.")
+          : tr("Couldn't open your photos. Check app permissions."));
+    }
+  }
+
+  /// Sends the photos not sent yet to the report just opened, one by one.
+  Future<void> _sendPhotos() async {
+    final repository = _photoRepository;
+    final dispute = _sent;
+    if (repository == null || dispute == null || _sendingPhotos) return;
+
+    setState(() {
+      _sendingPhotos = true;
+      _photosFailure = null;
+    });
+
+    String? failure;
+    var latest = dispute;
+    for (final photo in _photos.where((p) => !p.sent).toList()) {
+      final result = await repository.addDisputePhoto(
+        dispute.id,
+        bytes: photo.bytes,
+        filename: photo.name,
+        idempotencyKey: photo.key,
+      );
+      if (!mounted) return;
+      result.fold(
+        (updated) {
+          photo.sent = true;
+          latest = updated;
+        },
+        (problem) => failure ??= problem.message,
+      );
+    }
+
+    setState(() {
+      _sendingPhotos = false;
+      _sent = latest;
+      _photosFailure = failure;
+    });
+  }
+
+  /// "14:30" today, "13/12 09:00" on another day.
+  static String _when(DateTime at, {DateTime? now}) {
+    final today = now ?? DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final clock = '${two(at.hour)}:${two(at.minute)}';
+    final sameDay = at.year == today.year && at.month == today.month && at.day == today.day;
+    return sameDay ? clock : '${two(at.day)}/${two(at.month)} $clock';
   }
 
   @override
@@ -183,27 +303,99 @@ class _DisputeFormScreenState extends State<DisputeFormScreen> {
         Text(tr('Report sent'), style: text.headlineSmall, textAlign: TextAlign.center),
         const SizedBox(height: TastySpacing.stackSm),
         Text(
-          tr('We opened a case about order {reference}. We will look into it and answer you under My cases.', {
-            'reference': dispute.orderReference ?? _order.reference,
-          }),
+          _caseSentence(dispute),
+          key: const Key('dispute-sent-case'),
           style: text.bodyMedium,
           textAlign: TextAlign.center,
         ),
+        if (_photos.isNotEmpty) ...[
+          const SizedBox(height: TastySpacing.stackMd),
+          _photosOutcome(context),
+        ],
         const SizedBox(height: TastySpacing.stackLg),
         FilledButton(
           key: const Key('dispute-see-cases'),
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          onPressed: () => Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const MyCasesScreen()),
-          ),
+          // Not while the photos are still going up: they would stop.
+          onPressed: _sendingPhotos
+              ? null
+              : () => Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => const MyCasesScreen()),
+                  ),
           child: Text(tr('See my cases')),
         ),
         const SizedBox(height: TastySpacing.stackSm),
         OutlinedButton(
           key: const Key('dispute-done'),
           style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _sendingPhotos ? null : () => Navigator.of(context).pop(),
           child: Text(tr('Done')),
+        ),
+      ],
+    );
+  }
+
+  /// The case's own reference and when support answers by, when the server
+  /// gave them; the order's reference otherwise.
+  String _caseSentence(OrderDispute dispute) {
+    final reference = dispute.caseReference;
+    if (reference == null || reference.isEmpty) {
+      return tr('We opened a case about order {reference}. We will look into it and answer you under My cases.', {
+        'reference': dispute.orderReference ?? _order.reference,
+      });
+    }
+    final replyBy = dispute.replyBy;
+    return replyBy == null
+        ? tr('Case {reference} is open. We will answer under My cases.', {'reference': reference})
+        : tr('Case {reference} is open. We will answer by {time}, under My cases.', {
+            'reference': reference,
+            'time': _when(replyBy),
+          });
+  }
+
+  /// Whether the photos went up with the report, and a retry when not.
+  Widget _photosOutcome(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+
+    if (_sendingPhotos) {
+      return Column(
+        key: const Key('dispute-photos-sending'),
+        children: [
+          Text(tr('Sending your photos…'), style: text.bodyMedium, textAlign: TextAlign.center),
+          const SizedBox(height: TastySpacing.stackSm),
+          const LinearProgressIndicator(),
+        ],
+      );
+    }
+
+    final unsent = _photos.where((p) => !p.sent).length;
+    if (unsent == 0) {
+      return Text(
+        _photos.length == 1 ? tr('Your photo is with the report.') : tr('Your photos are with the report.'),
+        key: const Key('dispute-photos-sent'),
+        style: text.bodyMedium,
+        textAlign: TextAlign.center,
+      );
+    }
+
+    return Column(
+      key: const Key('dispute-photos-failed'),
+      children: [
+        Text(
+          [
+            unsent == 1 ? tr('One photo could not be sent.') : tr('{count} photos could not be sent.', {'count': unsent}),
+            ?_photosFailure,
+          ].join(' '),
+          style: text.bodyMedium?.copyWith(color: scheme.error),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: TastySpacing.stackSm),
+        OutlinedButton.icon(
+          key: const Key('dispute-photos-retry'),
+          onPressed: _sendPhotos,
+          icon: const Icon(Icons.refresh),
+          label: Text(tr('Send the photos again')),
         ),
       ],
     );
@@ -261,6 +453,7 @@ class _DisputeFormScreenState extends State<DisputeFormScreen> {
             errorText: _commentError,
           ),
         ),
+        if (_photoRepository != null) _photoPicker(context),
         if (_failure != null) ...[
           Text(_failure!, key: const Key('dispute-failure'), style: text.bodySmall?.copyWith(color: scheme.error)),
           if (_alreadyOpen)
@@ -287,6 +480,93 @@ class _DisputeFormScreenState extends State<DisputeFormScreen> {
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
         ),
       ],
+    );
+  }
+
+  /// "Add a photo" and the photos picked, each with a way to take it out.
+  Widget _photoPicker(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: TastySpacing.stackMd),
+      child: Column(
+        key: const Key('dispute-photos'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('Photos (optional)'), style: text.titleSmall),
+          const SizedBox(height: 4),
+          Text(
+            tr('A photo helps us see what went wrong. Up to {count}.', {'count': DisputeFormScreen.maxPhotos}),
+            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: TastySpacing.stackSm),
+          Wrap(
+            spacing: TastySpacing.stackSm,
+            runSpacing: TastySpacing.stackSm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (var i = 0; i < _photos.length; i++) _thumbnail(context, i),
+              if (_photos.length < DisputeFormScreen.maxPhotos)
+                OutlinedButton.icon(
+                  key: const Key('dispute-add-photo'),
+                  onPressed: _sending ? null : _addPhoto,
+                  icon: const Icon(Icons.add_a_photo_outlined),
+                  label: Text(tr('Add a photo')),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+                ),
+            ],
+          ),
+          if (_photoError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(_photoError!, key: const Key('dispute-photo-error'), style: text.bodySmall?.copyWith(color: scheme.error)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _thumbnail(BuildContext context, int index) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return SizedBox(
+      key: Key('dispute-photo-$index'),
+      width: 72,
+      height: 72,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.memory(
+              _photos[index].bytes,
+              fit: BoxFit.cover,
+              semanticLabel: tr('Photo {number}', {'number': index + 1}),
+              errorBuilder: (context, _, _) => ColoredBox(
+                color: scheme.surfaceContainerHighest,
+                child: Icon(Icons.image_outlined, color: scheme.onSurfaceVariant),
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            top: 0,
+            end: 0,
+            child: Material(
+              color: scheme.surface.withValues(alpha: 0.85),
+              shape: const CircleBorder(),
+              child: IconButton(
+                key: Key('dispute-photo-$index-remove'),
+                tooltip: tr('Remove photo'),
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                icon: const Icon(Icons.close),
+                onPressed: _sending ? null : () => setState(() => _photos.removeAt(index)),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -343,4 +623,17 @@ class _DisputeFormScreenState extends State<DisputeFormScreen> {
       ],
     );
   }
+}
+
+/// A photo picked for the report, and whether it has gone up.
+class _Photo {
+  _Photo(this.bytes, this.name) : key = newIdempotencyKey();
+
+  final Uint8List bytes;
+  final String name;
+
+  /// One key per photo: sending it again after a lost answer is the same
+  /// photo, not a second one.
+  final String key;
+  bool sent = false;
 }

@@ -28,6 +28,7 @@ first lock) and gets `40P01 deadlock detected`.
 |---|---|
 | Accept (`OfferAcceptance::claim`) | delivery → offer → driver → order |
 | Cancel order (`OrderStateMachine::transition`, cancelled) | live deliveries (by id; taken by Fulfilment on the `OrderCancelling` event, G-97) → order → offers → drivers (closed by Fulfilment on `OrderCancelled`) |
+| Customer cancels a very late order (`LateCancellation::cancel`, plan S4) | the same transition: live deliveries → order → offers → drivers. Its rule (late, not picked up) is checked on the locked order and reads the delivery's estimate, already locked by then (`AcceptVersusCancelTest`) |
 | Driver advances a stage (`DeliveryStateMachine::advance`) | delivery → order (picked up / delivered) |
 | Admin cancels a delivery | delivery → driver → order |
 | Admin reassigns a delivery | delivery → order (its domain event, review F8) → driver |

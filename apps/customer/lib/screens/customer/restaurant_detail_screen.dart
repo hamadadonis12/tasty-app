@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/add_stepper.dart';
 import '../../widgets/bag_bar.dart';
 import '../../widgets/dish_photo.dart';
+import '../../widgets/offer_label.dart';
 import '../../widgets/placeholder_list.dart';
 import '../../widgets/restaurant_row.dart';
 import '../../widgets/tasty_brand_logos.dart';
@@ -32,20 +33,42 @@ import '../../l10n/tr.dart';
 
 /// `restaurant_detail` — parallax hero → sticky tab bar (Menu / Reviews /
 /// Info) → menu list / reviews list / info panel → sticky bottom bag pill.
+/// The Reviews tab is there only once [RestaurantDetailScreen.reviewsMinimum]
+/// customers have rated (plan R6).
 ///
 /// Driven by a passed-in [Restaurant] so every search / category / home
 /// tap shows the actual restaurant the customer picked.
 class RestaurantDetailScreen extends StatefulWidget {
   const RestaurantDetailScreen({super.key, required this.restaurant});
   final Restaurant restaurant;
+
+  /// Fewer ratings than this and there is no Reviews tab (plan R6): an
+  /// average of two opinions says little.
+  static const int reviewsMinimum = 5;
   @override
   State<RestaurantDetailScreen> createState() => _RestaurantDetailScreenState();
 }
 
 class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late Restaurant _r = widget.restaurant;
-  late final TabController _tabs = TabController(length: 3, vsync: this)..addListener(_onTabController);
+
+  /// One tab per entry of [_tabIds]; made again when the Reviews tab comes
+  /// or goes ([_syncTabs]).
+  late TabController _tabs = TabController(length: _tabIds.length, vsync: this, initialIndex: _tabIds.indexOf(_tab))
+    ..addListener(_onTabController);
+
+  /// The tabs shown, by id (0 Menu, 1 Reviews, 2 Info): Reviews only once
+  /// enough customers have rated (plan R6).
+  List<int> get _tabIds => [0, if (_showReviews) 1, 2];
+
+  bool get _showReviews => _r.branchId != null && _r.reviewCount >= RestaurantDetailScreen.reviewsMinimum;
+
+  /// The restaurant's ratings and newest comments (plan R6), read the first
+  /// time the Reviews tab opens.
+  RestaurantRatings? _ratings;
+  bool _ratingsLoading = false;
+  bool _ratingsFailed = false;
 
   /// The one scroll view of the page (HungerStation pass). The tabs used to
   /// be pages of a sideways TabBarView inside a NestedScrollView, the menu
@@ -56,7 +79,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   /// width, and the header stays where it was.
   final ScrollController _scroll = ScrollController();
 
-  /// 0 Menu, 1 Reviews, 2 Info.
+  /// 0 Menu, 1 Reviews, 2 Info: the id of the tab shown, not its place in
+  /// the bar (Reviews may be absent).
   int _tab = 0;
 
   /// Where each tab was left, to come back to it.
@@ -176,7 +200,26 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     await Future.wait<void>([
       CustomerServices.instance.session.refreshDiscovery(quiet: true),
       _loadMenu(force: true),
+      if (_tab == 1) _loadRatings(force: true),
     ]);
+  }
+
+  /// Read the ratings (plan R6). Kept once read; a failure keeps what was
+  /// shown and offers to try again.
+  Future<void> _loadRatings({bool force = false}) async {
+    if (_ratingsLoading || (!force && _ratings != null) || _r.branchId == null) return;
+    setState(() {
+      _ratingsLoading = true;
+      _ratingsFailed = false;
+    });
+    final result = await CustomerServices.instance.session.discovery.ratings(_r.id);
+    if (!mounted) return;
+    final loaded = result.valueOrNull;
+    setState(() {
+      _ratingsLoading = false;
+      _ratingsFailed = loaded == null;
+      if (loaded != null) _ratings = loaded;
+    });
   }
 
   /// The catalogue changed (the app came back, another screen refreshed):
@@ -266,7 +309,20 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
 
   void _onTabController() {
     if (_tabs.indexIsChanging) return;
-    _selectTab(_tabs.index);
+    final ids = _tabIds;
+    if (_tabs.index < ids.length) _selectTab(ids[_tabs.index]);
+  }
+
+  /// A new tab bar when the Reviews tab comes or goes (the rating count
+  /// changed on a refresh); the page stays on its tab, or goes back to the
+  /// menu if that was Reviews.
+  void _syncTabs() {
+    final ids = _tabIds;
+    if (_tabs.length == ids.length) return;
+    if (!ids.contains(_tab)) _tab = 0;
+    final old = _tabs..removeListener(_onTabController);
+    _tabs = TabController(length: ids.length, vsync: this, initialIndex: ids.indexOf(_tab))..addListener(_onTabController);
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
   }
 
   /// Show one tab's content. The photo stays collapsed if it was: a page
@@ -279,7 +335,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     final pin = _pinOffset();
     _tabOffsets[_tab] = offset;
     setState(() => _tab = index);
-    if (_tabs.index != index) _tabs.animateTo(index);
+    final place = _tabIds.indexOf(index);
+    if (place >= 0 && _tabs.index != place) _tabs.animateTo(place);
+    if (index == 1) _loadRatings();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients || pin == null) return;
@@ -574,6 +632,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final shown = _shown;
+    _syncTabs();
     _groupMenu(shown);
     // Each tab is at least a screen tall below the pinned bars, so moving
     // between a long menu and a short Info tab never drags the header back
@@ -725,6 +784,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                           style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
                         ),
                       ],
+                      // What the restaurant takes off (plan F4); a tap
+                      // shows the conditions.
+                      if (_r.offers.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        OfferLabel(key: const Key('restaurant-offer-label'), offers: _r.offers),
+                      ],
                       // Busy, paused, closed, not delivering here (customer
                       // app audit P0 item 1): said up front, not first on
                       // a dish's add button.
@@ -782,10 +847,10 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                       key: const Key('restaurant-tabs'),
                       controller: _tabs,
                       isScrollable: true,
-                      onTap: _selectTab,
+                      onTap: (place) => _selectTab(_tabIds[place]),
                       tabs: [
                         Tab(text: tr('Menu')),
-                        Tab(text: tr('Reviews')),
+                        if (_showReviews) Tab(key: const Key('restaurant-reviews-tab'), text: tr('Reviews')),
                         Tab(text: tr('Info')),
                       ],
                     ),
@@ -798,7 +863,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                     SliverToBoxAdapter(
                       child: ConstrainedBox(
                         constraints: BoxConstraints(minHeight: bodyMinHeight),
-                        child: const _ReviewsList(),
+                        child: _ReviewsPanel(
+                          ratings: _ratings,
+                          loading: _ratingsLoading,
+                          failed: _ratingsFailed,
+                          onRetry: () => _loadRatings(force: true),
+                        ),
                       ),
                     ),
                   ],
@@ -1157,34 +1227,162 @@ class _CategoryBarState extends State<_CategoryBar> {
   }
 }
 
-/// Reviews, of which there are none to show: the API has no reviews, and
-/// named reviewers with quotes would be invented people saying invented
-/// things.
-class _ReviewsList extends StatelessWidget {
-  const _ReviewsList();
+/// The Reviews tab (plan R6): the average and how many rated, then the
+/// newest written comments, each "Amani K." with its day and stars. Only
+/// what customers wrote: nothing invented, nobody named in full.
+class _ReviewsPanel extends StatelessWidget {
+  const _ReviewsPanel({required this.ratings, required this.loading, required this.failed, required this.onRetry});
+
+  final RestaurantRatings? ratings;
+  final bool loading;
+  final bool failed;
+  final VoidCallback onRetry;
+
+  static String _day(DateTime at) {
+    final local = at.toLocal();
+    return '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final shown = ratings;
+
+    Widget stars(double value, double size) => ExcludeSemantics(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 1; i <= 5; i++)
+                Icon(
+                  value >= i
+                      ? Icons.star_rounded
+                      : value >= i - 0.5
+                          ? Icons.star_half_rounded
+                          : Icons.star_outline_rounded,
+                  color: scheme.primary,
+                  size: size,
+                ),
+            ],
+          ),
+        );
+
+    final List<Widget> children;
+    if (shown == null && failed) {
+      children = [
+        Icon(Icons.cloud_off_outlined, size: 40, color: scheme.onSurfaceVariant),
+        const SizedBox(height: TastySpacing.stackSm),
+        Text(tr('The reviews could not be loaded.'), key: const Key('reviews-failed'), textAlign: TextAlign.center),
+        const SizedBox(height: TastySpacing.stackMd),
+        Center(child: FilledButton(onPressed: onRetry, child: Text(tr('Try again')))),
+      ];
+    } else if (shown == null) {
+      // The shape of the list while it comes, not a spinner (plan F8).
+      children = const [PlaceholderList(key: Key('reviews-loading'), kind: PlaceholderKind.menuRow, count: 3)];
+    } else {
+      final average = shown.average;
+      children = [
+        if (average != null) ...[
+          Text(
+            average.toStringAsFixed(1),
+            key: const Key('reviews-average'),
+            textAlign: TextAlign.center,
+            style: text.displaySmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Center(child: stars(average, 28)),
+          const SizedBox(height: TastySpacing.stackSm),
+        ],
+        Text(
+          shown.count == 1 ? tr('From 1 rating') : tr('From {count} ratings', {'count': shown.count}),
+          key: const Key('reviews-count'),
+          textAlign: TextAlign.center,
+          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: TastySpacing.stackLg),
+        if (shown.comments.isEmpty)
+          Text(
+            tr('No written reviews yet'),
+            key: const Key('reviews-no-comments'),
+            textAlign: TextAlign.center,
+            style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+          )
+        else
+          for (var i = 0; i < shown.comments.length; i++) ...[
+            if (i > 0) const SizedBox(height: TastySpacing.stackSm),
+            _ReviewCard(key: Key('review-$i'), review: shown.comments[i], stars: stars, day: _day),
+          ],
+      ];
+    }
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TastySpacing.marginPage,
-        TastySpacing.stackLg,
-        TastySpacing.marginPage,
-        140,
-      ),
+      key: const Key('restaurant-reviews'),
+      padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, TastySpacing.stackLg, TastySpacing.marginPage, 140),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.reviews_outlined, size: 40, color: scheme.onSurfaceVariant),
-          const SizedBox(height: TastySpacing.stackSm),
-          Text(
-            tr('No reviews yet'),
-            key: const Key('restaurant-no-reviews'),
-            textAlign: TextAlign.center,
-            style: text.titleMedium,
-          ),
+          // A thin line while ratings already shown are read again.
+          if (loading && shown != null) const LinearProgressIndicator(minHeight: 2),
+          ...children,
         ],
+      ),
+    );
+  }
+}
+
+/// One written review: who (first name and initial), the day, the stars and
+/// the words, read out in that order.
+class _ReviewCard extends StatelessWidget {
+  const _ReviewCard({super.key, required this.review, required this.stars, required this.day});
+
+  final RestaurantReview review;
+  final Widget Function(double value, double size) stars;
+  final String Function(DateTime at) day;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final author = review.author ?? tr('A TastyLife customer');
+    final score = review.score;
+    final at = review.createdAt;
+
+    return Semantics(
+      container: true,
+      label: [
+        author,
+        if (at != null) day(at),
+        if (score != null) tr('{count} out of 5', {'count': score}),
+        review.comment,
+      ].join('. '),
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.all(TastySpacing.stackMd),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: TastyRadii.xlRadius,
+          boxShadow: TastyShadows.ambient,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Wraps onto two lines rather than squeezing at large text.
+            Wrap(
+              spacing: TastySpacing.stackSm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(author, style: text.titleSmall),
+                if (at != null) Text(day(at), style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+              ],
+            ),
+            if (score != null) ...[
+              const SizedBox(height: 4),
+              stars(score.toDouble(), 16),
+            ],
+            const SizedBox(height: 6),
+            Text(review.comment, style: text.bodyMedium),
+          ],
+        ),
       ),
     );
   }

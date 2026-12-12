@@ -1389,6 +1389,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/discount-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `branch_id`: the branch of the customer's bag, when it has one. Each
+         *     code then says whether it works there (`applies_to_bag`) and, when it
+         *     does not, why (`bag_reason`, `bag_message`)
+         */
+        get: operations["customer.discount-codes.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/serviceability": {
         parameters: {
             query?: never;
@@ -1424,6 +1445,13 @@ export interface paths {
          *     `small_order_threshold_centimes` (below this subtotal a small-order fee
          *     is added; null when none applies). Each is null when it cannot be
          *     priced. `logo_url` and `cover_url` are https links, or null.
+         *
+         *     `offers` lists what the restaurant takes off (plan F4), best for
+         *     everyone first, at most five, empty when it has none: each
+         *     `{label, kind, conditions}`, with `label` short enough for the row
+         *     ("20% off"), `kind` `percent_off` or `amount_off`, and `conditions`
+         *     the sentences behind it (the code to type at checkout, the minimum
+         *     order, the cap, the end date). Worded in the request's language.
          */
         get: operations["customer.restaurants"];
         put?: never;
@@ -1469,9 +1497,36 @@ export interface paths {
          *     `free_delivery_over_centimes` and `small_order_threshold_centimes`
          *     (see the restaurant list). `popular_item_ids` lists up to six dishes of
          *     this menu, most ordered here over the last 30 days first, that can be
-         *     ordered now; empty with no history.
+         *     ordered now; empty with no history. `restaurant.offers` lists what
+         *     the restaurant takes off, as on the restaurant list (plan F4).
          */
         get: operations["customer.menu"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/restaurants/{restaurant}/ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A restaurant's ratings, for its Reviews tab (plan R6)
+         * @description `average` (null when nobody has rated) and `count` are the same
+         *     figures as the restaurant row. `comments` are the 20 newest written
+         *     ones, newest first: `author` is a first name and an initial, as
+         *     "Amani K.", or null when the customer gave no usable name; `score`
+         *     is 1 to 5; `created_at` is when it was written. Ratings hidden by
+         *     moderation neither count nor show. No ids, phone numbers or full
+         *     names.
+         */
+        get: operations["customer.restaurants.ratings"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1504,6 +1559,26 @@ export interface paths {
             cookie?: never;
         };
         get: operations["admin.disputes.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/disputes/{dispute}/photos/{photo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of the customer's photos on a report (plan S2), for the console's
+         *     own route: permission checked and each view audited, never a link
+         */
+        get: operations["admin.disputes.photos.show"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1554,6 +1629,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["admin.disputes.comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/dispute-photos/{photo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["files.dispute-photo"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2348,6 +2439,28 @@ export interface paths {
         get: operations["customer.disputes.index"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/disputes/{dispute}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A photo for the customer's own open report (plan S2): the missing
+         *     drink, the wrong dish. Multipart, one photo per request, up to
+         *     support.dispute_photos.max_per_report on a report. Kept private and
+         *     without its location data; answered with the report as it is now
+         */
+        post: operations["customer.disputes.photos.store"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3866,9 +3979,12 @@ export interface paths {
         put?: never;
         /**
          * The customer cancels their own order
-         * @description Only while the restaurant has not accepted it. After that the kitchen
-         *     may already be cooking, and cancelling is for the restaurant or
-         *     TastyLife support (audit G-137).
+         * @description Freely while the restaurant has not accepted it. After that the
+         *     kitchen may already be cooking, and cancelling is for the restaurant or
+         *     TastyLife support (audit G-137) - unless the order is very late and the
+         *     driver has not picked it up: then the customer may cancel it for a
+         *     full refund (plan S4, LateCancellation; the order's `late_cancel` says
+         *     from when).
          */
         post: operations["customer.orders.cancel"];
         delete?: never;
@@ -5109,6 +5225,12 @@ export interface components {
                 app_version?: string | null;
             };
         };
+        /**
+         * GoodwillReason
+         * @description Why support gave a customer goodwill points (plan S5): a code on the loyalty ledger line, chosen from this list in the admin console. The customer sees the reason as a credit ("Late order credit"); support's own words, kept in the line's note, stay with staff.
+         * @enum {string}
+         */
+        GoodwillReason: "late_order" | "missing_item" | "wrong_item" | "quality" | "other";
         /** LoyaltyEntry */
         LoyaltyEntry: {
             id: number;
@@ -5125,6 +5247,7 @@ export interface components {
             created_at: string | null;
             /** Format: date-time */
             updated_at: string | null;
+            goodwill_reason: string | null;
         };
         /** Order */
         Order: {
@@ -10294,6 +10417,8 @@ export interface operations {
                 "application/json": {
                     points: number;
                     reason: string;
+                    /** @description late_order, missing_item, wrong_item, quality or other. */
+                    reason_code: components["schemas"]["GoodwillReason"];
                 };
             };
         };
@@ -10307,6 +10432,7 @@ export interface operations {
                         data: string | {
                             id: unknown;
                             points: number;
+                            reason_code: string;
                             balance: number;
                         };
                         meta: unknown[];
@@ -11495,6 +11621,90 @@ export interface operations {
             };
         };
     };
+    "customer.discount-codes.index": {
+        parameters: {
+            query?: {
+                branch_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            code: string;
+                            /** @description "20% off", "5 000 FC off", in the reader's language. */
+                            label: string;
+                            /** @enum {string} */
+                            kind: "percent" | "fixed";
+                            /** @description For a percentage: 1500 is 15%. */
+                            percent_bps: number;
+                            /** @description For a fixed amount, in the code's currency. */
+                            amount_minor: number;
+                            /** @description The most a percentage takes off; null for no cap. */
+                            max_discount_minor: number | null;
+                            /** @enum {string} */
+                            currency: "CDF" | "USD";
+                            conditions: {
+                                /** @description In the code's currency; 0 when there is no minimum. */
+                                min_subtotal_minor: number;
+                                /** @description When it stops working; null for no end. */
+                                ends_at: string | null;
+                                first_order_only: boolean;
+                                /** @description Only at this restaurant; null for any. */
+                                restaurant: {
+                                    id: string;
+                                    name: string;
+                                } | null;
+                                /** @description Only in this city; null for any. */
+                                city: string | null;
+                            };
+                            /** @description Given to this customer by TastyLife, rather than advertised to all. */
+                            for_you: string;
+                            /** @description Whether it works for the bag's restaurant; null when no branch_id was sent. */
+                            applies_to_bag: string;
+                            /**
+                             * @description Why it does not work for the bag: `wrong_restaurant` or
+                             *     `wrong_city`. Null when it does, or when no branch was sent.
+                             * @enum {string|null}
+                             */
+                            bag_reason: "wrong_restaurant" | "wrong_city" | null;
+                            /** @description The same, as checkout would say it, in the reader's language. */
+                            bag_message: string;
+                        }[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "customer.serviceability": {
         parameters: {
             query?: never;
@@ -11683,6 +11893,63 @@ export interface operations {
             };
         };
     };
+    "customer.restaurants.ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            average: number | null;
+                            count: number;
+                            comments: {
+                                author: string | null;
+                                score: number;
+                                comment: string;
+                                created_at: string | null;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "admin.disputes.index": {
         parameters: {
             query?: {
@@ -11769,6 +12036,21 @@ export interface operations {
                                 internal: boolean;
                                 occurred_at: string | null;
                             }[];
+                            case: {
+                                id: unknown;
+                                reference: unknown;
+                                status: unknown;
+                                respond_by: string | null;
+                                resolve_by: string | null;
+                                first_response_at: string | null;
+                                response_breached: boolean;
+                            } | null;
+                            photos: {
+                                id: string;
+                                size_bytes: number;
+                                added_at: string | null;
+                                removed_at: string | null;
+                            }[];
                         };
                         meta: unknown[];
                     } | {
@@ -11777,6 +12059,52 @@ export interface operations {
                         };
                         meta: unknown[];
                     };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.disputes.photos.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dispute: string;
+                photo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: "inline; filename=\"photo.jpg\"";
+                    "Cache-Control"?: "private, no-store";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
                 };
             };
             /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
@@ -11860,6 +12188,21 @@ export interface operations {
                                 /** @description Shown to administrators only; always false for the restaurant. */
                                 internal: boolean;
                                 occurred_at: string | null;
+                            }[];
+                            case: {
+                                id: unknown;
+                                reference: unknown;
+                                status: unknown;
+                                respond_by: string | null;
+                                resolve_by: string | null;
+                                first_response_at: string | null;
+                                response_breached: boolean;
+                            } | null;
+                            photos: {
+                                id: string;
+                                size_bytes: number;
+                                added_at: string | null;
+                                removed_at: string | null;
                             }[];
                         };
                         meta: unknown[];
@@ -12076,6 +12419,49 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "files.dispute-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: "inline; filename=\"photo.jpg\"";
+                    "Cache-Control"?: "private, no-store";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "admin.drivers.index": {
@@ -16412,6 +16798,16 @@ export interface operations {
                             reason: string | null;
                             status: unknown;
                             resolution_code: unknown;
+                            /** @description The reference to quote, e.g. SC-7Q2M4KX1 (the support case's). */
+                            case_reference: unknown;
+                            /** @description "We will reply before 20:30": until support first answers. */
+                            reply_by: string | null;
+                            photos: {
+                                id: string;
+                                url: string | null;
+                                expires_at: null;
+                                removed: boolean;
+                            }[];
                             created_at: string | null;
                         };
                         meta: unknown[];
@@ -16488,6 +16884,16 @@ export interface operations {
                             reason: string | null;
                             status: unknown;
                             resolution_code: unknown;
+                            /** @description The reference to quote, e.g. SC-7Q2M4KX1 (the support case's). */
+                            case_reference: unknown;
+                            /** @description "We will reply before 20:30": until support first answers. */
+                            reply_by: string | null;
+                            photos: {
+                                id: string;
+                                url: string | null;
+                                expires_at: null;
+                                removed: boolean;
+                            }[];
                             created_at: string | null;
                         }[];
                         meta: unknown[];
@@ -16512,6 +16918,107 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    "customer.disputes.photos.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                dispute: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 8192 kilobytes.
+                     */
+                    photo: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            order_reference: unknown;
+                            reason_code: unknown;
+                            reason: string | null;
+                            status: unknown;
+                            resolution_code: unknown;
+                            /** @description The reference to quote, e.g. SC-7Q2M4KX1 (the support case's). */
+                            case_reference: unknown;
+                            /** @description "We will reply before 20:30": until support first answers. */
+                            reply_by: string | null;
+                            photos: {
+                                id: string;
+                                url: string | null;
+                                expires_at: null;
+                                removed: boolean;
+                            }[];
+                            created_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
             };
         };
     };
@@ -18821,6 +19328,17 @@ export interface operations {
                     restaurant_id?: string | null;
                     /** Format: uuid */
                     city_id?: string | null;
+                    /**
+                     * @description Shown to every customer in the app: in "My codes" (plan A2)
+                     *     and in the restaurant's offers (plan F4). Off unless set.
+                     */
+                    advertised?: boolean;
+                    /**
+                     * Format: uuid
+                     * @description Given to this one customer: only they may use it, and it is in
+                     *     their "My codes" (plan A2). Never advertised.
+                     */
+                    customer_id?: string | null;
                 };
             };
         };
@@ -18849,6 +19367,16 @@ export interface operations {
                             restaurant: string | null;
                             city: string | null;
                             active: boolean;
+                            /**
+                             * @description Shown to every customer in the app: "My codes" and the
+                             *     restaurant's offers (plans A2, F4).
+                             */
+                            advertised: boolean;
+                            /** @description Given to one customer: only they may use it (plan A2). */
+                            customer: {
+                                id: string;
+                                name: string;
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -18896,6 +19424,8 @@ export interface operations {
             content: {
                 "application/json": {
                     active?: boolean;
+                    /** @description Shown to every customer in the app or not (plans A2, F4). */
+                    advertised?: boolean;
                     /** Format: date-time */
                     ends_at?: string | null;
                     max_uses_total?: number | null;
@@ -18927,6 +19457,16 @@ export interface operations {
                             restaurant: string | null;
                             city: string | null;
                             active: boolean;
+                            /**
+                             * @description Shown to every customer in the app: "My codes" and the
+                             *     restaurant's offers (plans A2, F4).
+                             */
+                            advertised: boolean;
+                            /** @description Given to one customer: only they may use it (plan A2). */
+                            customer: {
+                                id: string;
+                                name: string;
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -23555,6 +24095,8 @@ export interface operations {
                              * @constant
                              */
                             poll_after_seconds: 5;
+                            /** @description As on the order: the call-back row shows while this is ahead. */
+                            calls_allowed_until: string | null;
                             delivery: {
                                 /** @enum {string} */
                                 stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
@@ -23626,6 +24168,8 @@ export interface operations {
                              * @constant
                              */
                             poll_after_seconds: 5;
+                            /** @description As on the order: the call-back row shows while this is ahead. */
+                            calls_allowed_until: string | null;
                             delivery: {
                                 /** @enum {string} */
                                 stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
@@ -23679,6 +24223,8 @@ export interface operations {
                              * @constant
                              */
                             poll_after_seconds: 5;
+                            /** @description As on the order: the call-back row shows while this is ahead. */
+                            calls_allowed_until: string | null;
                             delivery: null;
                             driver: null;
                         };

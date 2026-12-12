@@ -67,6 +67,7 @@ class OrderWords {
       'customer_asked' => tr('Cancelled at your request.'),
       'other' => tr('The restaurant could not prepare your order.'),
       'customer_cancelled' => tr('You cancelled this order.'),
+      'late_order' => tr('You cancelled this order because it was late.'),
       'not_accepted' => tr('The restaurant did not accept your order in time.'),
       'no_driver' => tr('No driver was available to deliver your order.'),
       'operations' => tr('TastyLife cancelled this order.'),
@@ -78,6 +79,19 @@ class OrderWords {
       // already in the customer's language.
       _ => order.cancellationReason ?? tr('This order was cancelled.'),
     };
+  }
+
+  /// What happens to the money if a very late order is cancelled (plan S4):
+  /// everything paid comes back, and nothing is owed for an unpaid one.
+  static String moneyIfLateCancel(CustomerOrder order, LateCancelRule rule) {
+    if (rule.refundCentimes > 0) {
+      return tr('You get all {amount} back, to your {method} account.', {
+        'amount': formatMoney(rule.refundCentimes, order.currency),
+        'method': paymentMethod(order.paymentMethod),
+      });
+    }
+    if (isMobileMoney(order.paymentMethod)) return tr('Nothing was charged, so you pay nothing.');
+    return tr('You pay nothing: a cash order is paid only when it arrives.');
   }
 
   /// What happens to the money for a cancelled order.

@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Customer;
 
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Growth\LoyaltyTiers;
+use App\Domain\Customers\GoodwillReason;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\LoyaltyEntry;
@@ -66,17 +67,30 @@ final class LoyaltyController extends Controller
     private function entry(LoyaltyEntry $entry): array
     {
         $reference = $entry->getRelationValue('order')?->getAttribute('reference');
+        $goodwill = $entry->reason === 'goodwill' ? GoodwillReason::tryFrom((string) $entry->getAttribute('goodwill_reason')) : null;
 
         return [
             'id' => $entry->public_id,
             'reason' => $entry->reason,
             'points' => $entry->points,
+            /**
+             * Why support gave goodwill points (plan S5): `late_order`,
+             * `missing_item`, `wrong_item`, `quality` or `other`. Null on
+             * every other line, and on goodwill given before the reason was
+             * recorded.
+             *
+             * @var 'late_order'|'missing_item'|'wrong_item'|'quality'|'other'|null
+             */
+            'goodwill_reason' => $goodwill?->value,
             // The administrator's own note when there is one; otherwise
             // the reason, worded now in the reader's language (NF-054).
             // A goodwill gift's note is support's internal reason (G-129):
-            // the customer is only told it is a gift. A partial give-back
-            // (an item taken off) is a code, not a sentence (PR #50 review).
+            // the customer is told the reason as a credit ("Late order
+            // credit", plan S5), or only that it is a gift when the line is
+            // older than the reason. A partial give-back (an item taken off)
+            // is a code, not a sentence (PR #50 review).
             'note' => match (true) {
+                $goodwill !== null => $goodwill->customerLabel(),
                 $entry->reason === 'goodwill' => $this->describe('goodwill', null),
                 $entry->note === LoyaltyLedger::PARTIAL_RETURN_NOTE => __('Returned from order :reference: an item was taken off', ['reference' => (string) $reference]),
                 default => $entry->note ?? $this->describe((string) $entry->reason, $reference === null ? null : (string) $reference),

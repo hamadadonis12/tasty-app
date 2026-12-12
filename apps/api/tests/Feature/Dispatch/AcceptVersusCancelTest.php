@@ -7,6 +7,7 @@ namespace Tests\Feature\Dispatch;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
+use App\Application\Orders\LateCancellation;
 use App\Application\Orders\OrderStateMachine;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
@@ -116,6 +117,18 @@ final class AcceptVersusCancelTest extends TestCase
     }
 
     #[Test]
+    public function a_late_cancellation_by_the_customer_takes_the_same_order(): void
+    {
+        [$order] = $this->offeredOrder();
+        Delivery::where('order_id', $order->id)->update(['dropoff_eta_at' => now()->subMinutes(60)]);
+        $customer = User::factory()->create();
+
+        $sequence = $this->lockSequence(fn () => app(LateCancellation::class)->cancel($order->fresh(), $customer));
+
+        $this->assertSame(['deliveries', 'orders', 'dispatch_offers', 'drivers'], array_slice($sequence, 0, 4));
+    }
+
+    #[Test]
     public function an_admin_cancelling_the_delivery_takes_the_same_order(): void
     {
         [, $offer, $driver] = $this->offeredOrder();
@@ -203,6 +216,42 @@ final class AcceptVersusCancelTest extends TestCase
 
             // Whatever the order of events, the end state is consistent.
             $this->assertSame(OrderStatus::Cancelled, $order->fresh()->status);
+            $this->assertSame(DeliveryStage::Cancelled, Delivery::where('order_id', $order->id)->sole()->stage);
+            $this->assertSame(0, DispatchOffer::where('status', 'offered')->count());
+
+            $this->tearDownRound();
+        }
+    }
+
+    /**
+     * The customer cancelling a very late order (plan S4) while a driver
+     * accepts it: the same lock order as any cancellation, and the late
+     * rule, read on the locked rows, holds whichever lands first - an order
+     * accepted a moment earlier is still not picked up.
+     */
+    #[Test]
+    public function a_driver_accepting_while_the_customer_cancels_a_late_order_never_deadlocks(): void
+    {
+        foreach (range(1, 3) as $round) {
+            [$order, $offer, $driver] = $this->offeredOrder();
+            $customer = User::factory()->create();
+            // Its arrival window ended well over 20 minutes ago.
+            Delivery::where('order_id', $order->id)->update(['dropoff_eta_at' => now()->subMinutes(60)]);
+            $this->assertTrue(app(LateCancellation::class)->allows($order->fresh()));
+
+            $accept = $this->inChild(fn () => app(OfferAcceptance::class)->accept($offer, $driver), 'deliveries');
+            usleep(100_000);
+            $cancel = $this->inChild(fn () => app(LateCancellation::class)->cancel(Order::findOrFail($order->id), $customer), 'deliveries');
+
+            $accepted = $this->outcomeOf($accept);
+            $cancelled = $this->outcomeOf($cancel);
+
+            $this->assertSame('ok', $cancelled, "Round {$round}: the late cancellation failed: {$cancelled}");
+            $this->assertContains($accepted, ['ok', 'domain:OFFER_EXPIRED', 'domain:OFFER_TAKEN_BY_ANOTHER_DRIVER', 'domain:OFFER_NO_LONGER_ELIGIBLE'], "Round {$round}: {$accepted}");
+            $this->assertStringNotContainsString('deadlock', $accepted);
+
+            $this->assertSame(OrderStatus::Cancelled, $order->fresh()->status);
+            $this->assertSame('late_order', $order->fresh()->cancellation_code);
             $this->assertSame(DeliveryStage::Cancelled, Delivery::where('order_id', $order->id)->sole()->stage);
             $this->assertSame(0, DispatchOffer::where('status', 'offered')->count());
 

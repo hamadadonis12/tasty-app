@@ -11,6 +11,8 @@ import '../../features/orders/active_order_card.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/orders/order_history_screen.dart';
+import '../../features/support/my_cases_screen.dart';
+import '../../services/cases_link.dart';
 import '../../services/order_link.dart';
 import '../../widgets/update_banner.dart';
 import 'smart_search_screen.dart';
@@ -83,12 +85,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     // that there is somewhere to open it (RM-42).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) OrderLink.instance.attach(_openOrder);
+      if (mounted) CasesLink.instance.attach(_openCases);
     });
   }
 
   @override
   void dispose() {
     OrderLink.instance.detach(_openOrder);
+    CasesLink.instance.detach(_openCases);
     _activeOrderTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -99,6 +103,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => LiveTrackingScreen(orderId: orderId)),
+    );
+  }
+
+  /// My cases, after a tapped push about a support case (plan S2). The
+  /// list is read again as it opens, so the change is on it.
+  void _openCases(String? caseId) {
+    if (!mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const MyCasesScreen()),
     );
   }
 

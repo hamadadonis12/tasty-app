@@ -11897,11 +11897,16 @@
                                         "type": "string",
                                         "minLength": 5,
                                         "maxLength": 255
+                                    },
+                                    "reason_code": {
+                                        "description": "late_order, missing_item, wrong_item, quality or other.",
+                                        "$ref": "#/components/schemas/GoodwillReason"
                                     }
                                 },
                                 "required": [
                                     "points",
-                                    "reason"
+                                    "reason",
+                                    "reason_code"
                                 ]
                             }
                         }
@@ -11929,6 +11934,9 @@
                                                                 "points": {
                                                                     "type": "integer"
                                                                 },
+                                                                "reason_code": {
+                                                                    "type": "string"
+                                                                },
                                                                 "balance": {
                                                                     "type": "integer"
                                                                 }
@@ -11936,6 +11944,7 @@
                                                             "required": [
                                                                 "id",
                                                                 "points",
+                                                                "reason_code",
                                                                 "balance"
                                                             ]
                                                         }
@@ -14829,6 +14838,223 @@
                 }
             }
         },
+        "/customer/discount-codes": {
+            "get": {
+                "operationId": "customer.discount-codes.index",
+                "summary": "`branch_id`: the branch of the customer's bag, when it has one. Each\ncode then says whether it works there (`applies_to_bag`) and, when it\ndoes not, why (`bag_reason`, `bag_message`)",
+                "tags": [
+                    "DiscountCode"
+                ],
+                "parameters": [
+                    {
+                        "name": "branch_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "code": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "label": {
+                                                                        "type": "string",
+                                                                        "description": "\"20% off\", \"5 000 FC off\", in the reader's language."
+                                                                    },
+                                                                    "kind": {
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "percent",
+                                                                            "fixed"
+                                                                        ]
+                                                                    },
+                                                                    "percent_bps": {
+                                                                        "type": "integer",
+                                                                        "description": "For a percentage: 1500 is 15%."
+                                                                    },
+                                                                    "amount_minor": {
+                                                                        "type": "integer",
+                                                                        "description": "For a fixed amount, in the code's currency."
+                                                                    },
+                                                                    "max_discount_minor": {
+                                                                        "type": [
+                                                                            "integer",
+                                                                            "null"
+                                                                        ],
+                                                                        "description": "The most a percentage takes off; null for no cap."
+                                                                    },
+                                                                    "currency": {
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "CDF",
+                                                                            "USD"
+                                                                        ]
+                                                                    },
+                                                                    "conditions": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "min_subtotal_minor": {
+                                                                                "type": "integer",
+                                                                                "description": "In the code's currency; 0 when there is no minimum."
+                                                                            },
+                                                                            "ends_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ],
+                                                                                "description": "When it stops working; null for no end."
+                                                                            },
+                                                                            "first_order_only": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "restaurant": {
+                                                                                "type": [
+                                                                                    "object",
+                                                                                    "null"
+                                                                                ],
+                                                                                "description": "Only at this restaurant; null for any.",
+                                                                                "properties": {
+                                                                                    "id": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "name": {
+                                                                                        "type": "string"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "id",
+                                                                                    "name"
+                                                                                ]
+                                                                            },
+                                                                            "city": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ],
+                                                                                "description": "Only in this city; null for any."
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "min_subtotal_minor",
+                                                                            "ends_at",
+                                                                            "first_order_only",
+                                                                            "restaurant",
+                                                                            "city"
+                                                                        ]
+                                                                    },
+                                                                    "for_you": {
+                                                                        "type": "string",
+                                                                        "description": "Given to this customer by TastyLife, rather than advertised to all."
+                                                                    },
+                                                                    "applies_to_bag": {
+                                                                        "type": "string",
+                                                                        "description": "Whether it works for the bag's restaurant; null when no branch_id was sent."
+                                                                    },
+                                                                    "bag_reason": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "description": "Why it does not work for the bag: `wrong_restaurant` or\n`wrong_city`. Null when it does, or when no branch was sent.",
+                                                                        "enum": [
+                                                                            "wrong_restaurant",
+                                                                            "wrong_city",
+                                                                            null
+                                                                        ]
+                                                                    },
+                                                                    "bag_message": {
+                                                                        "type": "string",
+                                                                        "description": "The same, as checkout would say it, in the reader's language."
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "code",
+                                                                    "label",
+                                                                    "kind",
+                                                                    "percent_bps",
+                                                                    "amount_minor",
+                                                                    "max_discount_minor",
+                                                                    "currency",
+                                                                    "conditions",
+                                                                    "for_you",
+                                                                    "applies_to_bag",
+                                                                    "bag_reason",
+                                                                    "bag_message"
+                                                                ]
+                                                            }
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
         "/customer/serviceability": {
             "get": {
                 "operationId": "customer.serviceability",
@@ -14940,7 +15166,7 @@
         "/customer/restaurants": {
             "get": {
                 "operationId": "customer.restaurants",
-                "description": "Each row carries what delivery to this point costs, priced as\n`cart/validate` prices it for an address here (same fee rule, same\ndistance), so the fee on the row is the one checkout charges:\n`delivery_fee_centimes` (the quote's delivery fee; a busy-time fee is\na separate checkout line while it applies), `free_delivery_over_centimes`\n(null: no fee rule makes delivery free above an amount today) and\n`small_order_threshold_centimes` (below this subtotal a small-order fee\nis added; null when none applies). Each is null when it cannot be\npriced. `logo_url` and `cover_url` are https links, or null.",
+                "description": "Each row carries what delivery to this point costs, priced as\n`cart/validate` prices it for an address here (same fee rule, same\ndistance), so the fee on the row is the one checkout charges:\n`delivery_fee_centimes` (the quote's delivery fee; a busy-time fee is\na separate checkout line while it applies), `free_delivery_over_centimes`\n(null: no fee rule makes delivery free above an amount today) and\n`small_order_threshold_centimes` (below this subtotal a small-order fee\nis added; null when none applies). Each is null when it cannot be\npriced. `logo_url` and `cover_url` are https links, or null.\n\n`offers` lists what the restaurant takes off (plan F4), best for\neveryone first, at most five, empty when it has none: each\n`{label, kind, conditions}`, with `label` short enough for the row\n(\"20% off\"), `kind` `percent_off` or `amount_off`, and `conditions`\nthe sentences behind it (the code to type at checkout, the minimum\norder, the cap, the end date). Worded in the request's language.",
                 "summary": "Restaurants that can reach this point",
                 "tags": [
                     "Discovery"
@@ -15186,7 +15412,7 @@
         "/customer/branches/{branch}/menu": {
             "get": {
                 "operationId": "customer.menu",
-                "description": "`branch` carries what delivery to this point costs, priced as the\nrestaurant list and `cart/validate` price it: `delivery_fee_centimes`,\n`free_delivery_over_centimes` and `small_order_threshold_centimes`\n(see the restaurant list). `popular_item_ids` lists up to six dishes of\nthis menu, most ordered here over the last 30 days first, that can be\nordered now; empty with no history.",
+                "description": "`branch` carries what delivery to this point costs, priced as the\nrestaurant list and `cart/validate` price it: `delivery_fee_centimes`,\n`free_delivery_over_centimes` and `small_order_threshold_centimes`\n(see the restaurant list). `popular_item_ids` lists up to six dishes of\nthis menu, most ordered here over the last 30 days first, that can be\nordered now; empty with no history. `restaurant.offers` lists what\nthe restaurant takes off, as on the restaurant list (plan F4).",
                 "summary": "The menu for one branch, as it stands for this customer's location",
                 "tags": [
                     "Discovery"
@@ -15212,6 +15438,154 @@
                                             "type": "object",
                                             "properties": {
                                                 "data": {},
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
+        "/customer/restaurants/{restaurant}/ratings": {
+            "get": {
+                "operationId": "customer.restaurants.ratings",
+                "description": "`average` (null when nobody has rated) and `count` are the same\nfigures as the restaurant row. `comments` are the 20 newest written\nones, newest first: `author` is a first name and an initial, as\n\"Amani K.\", or null when the customer gave no usable name; `score`\nis 1 to 5; `created_at` is when it was written. Ratings hidden by\nmoderation neither count nor show. No ids, phone numbers or full\nnames.",
+                "summary": "A restaurant's ratings, for its Reviews tab (plan R6)",
+                "tags": [
+                    "Discovery"
+                ],
+                "parameters": [
+                    {
+                        "name": "restaurant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "average": {
+                                                                    "type": [
+                                                                        "number",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "comments": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "author": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "score": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "comment": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "created_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "author",
+                                                                            "score",
+                                                                            "comment",
+                                                                            "created_at"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "average",
+                                                                "count",
+                                                                "comments"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
                                                 "meta": {
                                                     "type": "array",
                                                     "items": {}
@@ -15466,6 +15840,79 @@
                                                                             "occurred_at"
                                                                         ]
                                                                     }
+                                                                },
+                                                                "case": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "id": {},
+                                                                        "reference": {},
+                                                                        "status": {},
+                                                                        "respond_by": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "resolve_by": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "first_response_at": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "response_breached": {
+                                                                            "type": "boolean"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "reference",
+                                                                        "status",
+                                                                        "respond_by",
+                                                                        "resolve_by",
+                                                                        "first_response_at",
+                                                                        "response_breached"
+                                                                    ]
+                                                                },
+                                                                "photos": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "size_bytes": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "added_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "removed_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "size_bytes",
+                                                                            "added_at",
+                                                                            "removed_at"
+                                                                        ]
+                                                                    }
                                                                 }
                                                             },
                                                             "required": [
@@ -15485,7 +15932,9 @@
                                                                 "order_total_minor",
                                                                 "created_at",
                                                                 "resolved_at",
-                                                                "events"
+                                                                "events",
+                                                                "case",
+                                                                "photos"
                                                             ]
                                                         }
                                                     ]
@@ -15520,6 +15969,74 @@
                                             ]
                                         }
                                     ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                }
+            }
+        },
+        "/admin/disputes/{dispute}/photos/{photo}": {
+            "get": {
+                "operationId": "admin.disputes.photos.show",
+                "summary": "One of the customer's photos on a report (plan S2), for the console's\nown route: permission checked and each view audited, never a link",
+                "tags": [
+                    "Dispute"
+                ],
+                "parameters": [
+                    {
+                        "name": "dispute",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "photo",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "image/jpeg": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "inline; filename=\"photo.jpg\""
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "private, no-store"
+                                }
+                            },
+                            "X-Content-Type-Options": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "nosniff"
                                 }
                             }
                         }
@@ -15721,6 +16238,79 @@
                                                                             "occurred_at"
                                                                         ]
                                                                     }
+                                                                },
+                                                                "case": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "id": {},
+                                                                        "reference": {},
+                                                                        "status": {},
+                                                                        "respond_by": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "resolve_by": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "first_response_at": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "response_breached": {
+                                                                            "type": "boolean"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "reference",
+                                                                        "status",
+                                                                        "respond_by",
+                                                                        "resolve_by",
+                                                                        "first_response_at",
+                                                                        "response_breached"
+                                                                    ]
+                                                                },
+                                                                "photos": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "size_bytes": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "added_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "removed_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "size_bytes",
+                                                                            "added_at",
+                                                                            "removed_at"
+                                                                        ]
+                                                                    }
                                                                 }
                                                             },
                                                             "required": [
@@ -15740,7 +16330,9 @@
                                                                 "order_total_minor",
                                                                 "created_at",
                                                                 "resolved_at",
-                                                                "events"
+                                                                "events",
+                                                                "case",
+                                                                "photos"
                                                             ]
                                                         }
                                                     ]
@@ -16242,6 +16834,81 @@
                         "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
+            }
+        },
+        "/files/dispute-photos/{photo}": {
+            "get": {
+                "operationId": "files.dispute-photo",
+                "tags": [
+                    "DisputePhoto"
+                ],
+                "parameters": [
+                    {
+                        "name": "photo",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "image/jpeg": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "inline; filename=\"photo.jpg\""
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "private, no-store"
+                                }
+                            },
+                            "X-Content-Type-Options": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "nosniff"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
             }
         },
         "/admin/drivers": {
@@ -26923,6 +27590,45 @@
                                                                 },
                                                                 "status": {},
                                                                 "resolution_code": {},
+                                                                "case_reference": {
+                                                                    "description": "The reference to quote, e.g. SC-7Q2M4KX1 (the support case's)."
+                                                                },
+                                                                "reply_by": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "\"We will reply before 20:30\": until support first answers."
+                                                                },
+                                                                "photos": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "url": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "expires_at": {
+                                                                                "type": "null"
+                                                                            },
+                                                                            "removed": {
+                                                                                "type": "boolean"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "url",
+                                                                            "expires_at",
+                                                                            "removed"
+                                                                        ]
+                                                                    }
+                                                                },
                                                                 "created_at": {
                                                                     "type": [
                                                                         "string",
@@ -26937,6 +27643,9 @@
                                                                 "reason",
                                                                 "status",
                                                                 "resolution_code",
+                                                                "case_reference",
+                                                                "reply_by",
+                                                                "photos",
                                                                 "created_at"
                                                             ]
                                                         }
@@ -27050,6 +27759,45 @@
                                                                     },
                                                                     "status": {},
                                                                     "resolution_code": {},
+                                                                    "case_reference": {
+                                                                        "description": "The reference to quote, e.g. SC-7Q2M4KX1 (the support case's)."
+                                                                    },
+                                                                    "reply_by": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "description": "\"We will reply before 20:30\": until support first answers."
+                                                                    },
+                                                                    "photos": {
+                                                                        "type": "array",
+                                                                        "items": {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                                "id": {
+                                                                                    "type": "string"
+                                                                                },
+                                                                                "url": {
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
+                                                                                },
+                                                                                "expires_at": {
+                                                                                    "type": "null"
+                                                                                },
+                                                                                "removed": {
+                                                                                    "type": "boolean"
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "id",
+                                                                                "url",
+                                                                                "expires_at",
+                                                                                "removed"
+                                                                            ]
+                                                                        }
+                                                                    },
                                                                     "created_at": {
                                                                         "type": [
                                                                             "string",
@@ -27064,6 +27812,9 @@
                                                                     "reason",
                                                                     "status",
                                                                     "resolution_code",
+                                                                    "case_reference",
+                                                                    "reply_by",
+                                                                    "photos",
                                                                     "created_at"
                                                                 ]
                                                             }
@@ -27109,6 +27860,213 @@
                     },
                     "403": {
                         "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
+        "/customer/disputes/{dispute}/photos": {
+            "post": {
+                "operationId": "customer.disputes.photos.store",
+                "summary": "A photo for the customer's own open report (plan S2): the missing\ndrink, the wrong dish. Multipart, one photo per request, up to\nsupport.dispute_photos.max_per_report on a report. Kept private and\nwithout its location data; answered with the report as it is now",
+                "tags": [
+                    "Engagement"
+                ],
+                "parameters": [
+                    {
+                        "name": "dispute",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "photo": {
+                                        "type": "string",
+                                        "format": "binary",
+                                        "contentMediaType": "application/octet-stream",
+                                        "description": "Maximum file size: 8192 kilobytes."
+                                    }
+                                },
+                                "required": [
+                                    "photo"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {},
+                                                                "order_reference": {},
+                                                                "reason_code": {},
+                                                                "reason": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "status": {},
+                                                                "resolution_code": {},
+                                                                "case_reference": {
+                                                                    "description": "The reference to quote, e.g. SC-7Q2M4KX1 (the support case's)."
+                                                                },
+                                                                "reply_by": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "\"We will reply before 20:30\": until support first answers."
+                                                                },
+                                                                "photos": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "url": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "expires_at": {
+                                                                                "type": "null"
+                                                                            },
+                                                                            "removed": {
+                                                                                "type": "boolean"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "url",
+                                                                            "expires_at",
+                                                                            "removed"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "created_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "order_reference",
+                                                                "reason_code",
+                                                                "reason",
+                                                                "status",
+                                                                "resolution_code",
+                                                                "case_reference",
+                                                                "reply_by",
+                                                                "photos",
+                                                                "created_at"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -31884,6 +32842,18 @@
                                             "null"
                                         ],
                                         "format": "uuid"
+                                    },
+                                    "advertised": {
+                                        "type": "boolean",
+                                        "description": "Shown to every customer in the app: in \"My codes\" (plan A2)\nand in the restaurant's offers (plan F4). Off unless set."
+                                    },
+                                    "customer_id": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "uuid",
+                                        "description": "Given to this one customer: only they may use it, and it is in\ntheir \"My codes\" (plan A2). Never advertised."
                                     }
                                 },
                                 "required": [
@@ -31965,6 +32935,29 @@
                                                                 },
                                                                 "active": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "advertised": {
+                                                                    "type": "boolean",
+                                                                    "description": "Shown to every customer in the app: \"My codes\" and the\nrestaurant's offers (plans A2, F4)."
+                                                                },
+                                                                "customer": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Given to one customer: only they may use it (plan A2).",
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "name"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -31984,7 +32977,9 @@
                                                                 "first_order_only",
                                                                 "restaurant",
                                                                 "city",
-                                                                "active"
+                                                                "active",
+                                                                "advertised",
+                                                                "customer"
                                                             ]
                                                         }
                                                     ]
@@ -32062,6 +33057,10 @@
                                 "properties": {
                                     "active": {
                                         "type": "boolean"
+                                    },
+                                    "advertised": {
+                                        "type": "boolean",
+                                        "description": "Shown to every customer in the app or not (plans A2, F4)."
                                     },
                                     "ends_at": {
                                         "type": [
@@ -32150,6 +33149,29 @@
                                                                 },
                                                                 "active": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "advertised": {
+                                                                    "type": "boolean",
+                                                                    "description": "Shown to every customer in the app: \"My codes\" and the\nrestaurant's offers (plans A2, F4)."
+                                                                },
+                                                                "customer": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Given to one customer: only they may use it (plan A2).",
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "name"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -32169,7 +33191,9 @@
                                                                 "first_order_only",
                                                                 "restaurant",
                                                                 "city",
-                                                                "active"
+                                                                "active",
+                                                                "advertised",
+                                                                "customer"
                                                             ]
                                                         }
                                                     ]
@@ -44162,6 +45186,13 @@
                                                                     "description": "Told by the server, so three clients do not each invent a rate.",
                                                                     "const": 5
                                                                 },
+                                                                "calls_allowed_until": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "As on the order: the call-back row shows while this is ahead."
+                                                                },
                                                                 "delivery": {
                                                                     "type": "object",
                                                                     "properties": {
@@ -44276,6 +45307,7 @@
                                                                 "pickup",
                                                                 "dropoff",
                                                                 "poll_after_seconds",
+                                                                "calls_allowed_until",
                                                                 "delivery",
                                                                 "driver"
                                                             ]
@@ -44445,6 +45477,13 @@
                                                                     "type": "integer",
                                                                     "description": "Told by the server, so three clients do not each invent a rate.",
                                                                     "const": 5
+                                                                },
+                                                                "calls_allowed_until": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "As on the order: the call-back row shows while this is ahead."
                                                                 },
                                                                 "delivery": {
                                                                     "type": "object",
@@ -44509,6 +45548,7 @@
                                                                 "pickup",
                                                                 "dropoff",
                                                                 "poll_after_seconds",
+                                                                "calls_allowed_until",
                                                                 "delivery",
                                                                 "driver"
                                                             ]
@@ -44679,6 +45719,13 @@
                                                                     "description": "Told by the server, so three clients do not each invent a rate.",
                                                                     "const": 5
                                                                 },
+                                                                "calls_allowed_until": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "As on the order: the call-back row shows while this is ahead."
+                                                                },
                                                                 "delivery": {
                                                                     "type": "null"
                                                                 },
@@ -44692,6 +45739,7 @@
                                                                 "pickup",
                                                                 "dropoff",
                                                                 "poll_after_seconds",
+                                                                "calls_allowed_until",
                                                                 "delivery",
                                                                 "driver"
                                                             ]
@@ -44747,7 +45795,7 @@
         "/customer/orders/{order}/cancel": {
             "post": {
                 "operationId": "customer.orders.cancel",
-                "description": "Only while the restaurant has not accepted it. After that the kitchen\nmay already be cooking, and cancelling is for the restaurant or\nTastyLife support (audit G-137).",
+                "description": "Freely while the restaurant has not accepted it. After that the\nkitchen may already be cooking, and cancelling is for the restaurant or\nTastyLife support (audit G-137) - unless the order is very late and the\ndriver has not picked it up: then the customer may cancel it for a\nfull refund (plan S4, LateCancellation; the order's `late_cancel` says\nfrom when).",
                 "summary": "The customer cancels their own order",
                 "tags": [
                     "Order"
@@ -59117,6 +60165,18 @@
                 },
                 "title": "DeviceRegistry"
             },
+            "GoodwillReason": {
+                "type": "string",
+                "description": "Why support gave a customer goodwill points (plan S5): a code on the loyalty ledger line, chosen from this list in the admin console. The customer sees the reason as a credit (\"Late order credit\"); support's own words, kept in the line's note, stay with staff.\n",
+                "enum": [
+                    "late_order",
+                    "missing_item",
+                    "wrong_item",
+                    "quality",
+                    "other"
+                ],
+                "title": "GoodwillReason"
+            },
             "LoyaltyEntry": {
                 "type": "object",
                 "properties": {
@@ -59170,6 +60230,12 @@
                             "null"
                         ],
                         "format": "date-time"
+                    },
+                    "goodwill_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -59183,7 +60249,8 @@
                     "note",
                     "occurred_at",
                     "created_at",
-                    "updated_at"
+                    "updated_at",
+                    "goodwill_reason"
                 ],
                 "title": "LoyaltyEntry"
             },

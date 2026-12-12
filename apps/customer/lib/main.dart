@@ -13,6 +13,7 @@ import 'api/app_version.dart';
 import 'features/calls/customer_calls.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
+import 'services/cases_link.dart';
 import 'services/crash_reporting.dart';
 import 'services/live_order_card.dart';
 import 'services/live_order_notification.dart';
@@ -100,8 +101,9 @@ void main() async {
 /// Push notifications (Firebase, Huawei Push Kit). With the app closed the
 /// phone shows them itself; while it is open, the message is shown in the
 /// app and the active order refreshed at once rather than at the next poll.
-/// A tapped notification about an order opens that order's tracker - once
-/// Home is on screen, when the tap is what launched the app (RM-42).
+/// A tapped notification about an order opens that order's tracker, and one
+/// about a support case My cases - once Home is on screen, when the tap is
+/// what launched the app (RM-42).
 void _listenForPush() {
   final devices = CustomerServices.instance.devices;
   if (devices == null) return;
@@ -116,6 +118,8 @@ void _listenForPush() {
 
   devices.opened.listen((notice) {
     unawaited(CustomerServices.instance.session.refreshActiveOrder());
+    // A reply or a new status on a support case opens My cases (plan S2).
+    if (CasesLink.instance.openFromPush(notice.data)) return;
     final orderId = notice.data['order_id'];
     if (orderId != null && orderId.isNotEmpty) OrderLink.instance.open(orderId);
   });

@@ -40,6 +40,7 @@ class Restaurant {
     this.logoUrl,
     this.coverUrl,
     this.popularItemIds = const [],
+    this.offers = const [],
   });
 
   /// The storefront's official logo asset.
@@ -114,6 +115,7 @@ class Restaurant {
         logoUrl: logoUrl,
         coverUrl: coverUrl,
         popularItemIds: popularItemIds,
+        offers: offers,
       );
 
   final String name;
@@ -162,6 +164,10 @@ class Restaurant {
   /// The branch's most ordered dishes, by id, most ordered first (plan R4).
   /// Empty when the API did not say.
   final List<String> popularItemIds;
+
+  /// What the restaurant takes off, best first (plan F4). Empty when it has
+  /// no offer: the row and the menu then show none.
+  final List<RestaurantOffer> offers;
 
   /// False when nobody has rated it - every restaurant from the API, which
   /// has no ratings. Screens then show no stars rather than a number.

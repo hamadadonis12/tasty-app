@@ -78,6 +78,8 @@ class CatalogueAssembler {
       freeDeliveryOverCentimes: source.freeDeliveryOverCentimes,
       smallOrderThresholdCentimes: source.smallOrderThresholdCentimes,
       popularItemIds: menu?.popularItemIds ?? const [],
+      // The menu's are worked out when it was read, so fresher (plan F4).
+      offers: menu?.offers ?? source.offers,
 
       menu: menu == null ? const [] : items(menu, assetKey),
     );

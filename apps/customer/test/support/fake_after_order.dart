@@ -9,7 +9,7 @@ import '../catalogue_engagement_test.dart' show FakeEngagement;
 /// The engagement calls with the after-ordering ones (plan package 3):
 /// reports on an order, help asked on an order, and the tier thresholds -
 /// held in memory, with the rules the API keeps (one open report per order).
-class FakeCases extends FakeEngagement implements AfterOrderRepository {
+class FakeCases extends FakeEngagement implements AfterOrderRepository, DisputePhotoRepository {
   final List<OrderDispute> held = [];
   final List<({String orderId, String reasonCode, String? description, String key})> opened = [];
   final List<({String orderId, String topic, String? message, String key})> helped = [];
@@ -19,6 +19,18 @@ class FakeCases extends FakeEngagement implements AfterOrderRepository {
 
   /// Makes the list of reports fail, as a lost connection would.
   ApiFailure? disputesFailure;
+
+  /// The case reference and reply-by time a new report gets (plan S2);
+  /// none unless a test gives them.
+  String? caseReference;
+  DateTime? replyBy;
+
+  /// The photos sent with reports, in order (plan S2).
+  final List<({String disputeId, int size, String filename, String key})> photos = [];
+
+  /// Makes the next photos fail, as a lost connection would, until a test
+  /// clears it.
+  ApiFailure? photoFailure;
 
   TierProgress tiers = const TierProgress(
     tierName: 'Bronze',
@@ -50,9 +62,44 @@ class FakeCases extends FakeEngagement implements AfterOrderRepository {
       reasonCode: reasonCode,
       status: 'open',
       createdAt: DateTime.now(),
+      caseReference: caseReference,
+      replyBy: replyBy,
     );
     held.insert(0, dispute);
     return Success(dispute);
+  }
+
+  @override
+  Future<Result<OrderDispute>> addDisputePhoto(
+    String disputeId, {
+    required List<int> bytes,
+    required String filename,
+    required String idempotencyKey,
+  }) async {
+    final failure = photoFailure;
+    if (failure != null) return Failure(failure);
+    final at = held.indexWhere((d) => d.id == disputeId);
+    if (at < 0) return const Failure(ApiFailure(code: ApiErrorCode.notFound, message: 'Not found.'));
+    // The same key is the same photo: sent once.
+    if (!photos.any((p) => p.key == idempotencyKey)) {
+      photos.add((disputeId: disputeId, size: bytes.length, filename: filename, key: idempotencyKey));
+    }
+    final current = held[at];
+    final updated = OrderDispute(
+      id: current.id,
+      orderReference: current.orderReference,
+      reasonCode: current.reasonCode,
+      status: current.status,
+      createdAt: current.createdAt,
+      caseReference: current.caseReference,
+      replyBy: current.replyBy,
+      photos: [
+        for (final p in photos.where((p) => p.disputeId == disputeId))
+          DisputePhotoLink(id: p.key, url: 'https://example.test/photo/${p.key}'),
+      ],
+    );
+    held[at] = updated;
+    return Success(updated);
   }
 
   @override

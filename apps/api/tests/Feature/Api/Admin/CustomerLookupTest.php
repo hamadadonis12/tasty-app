@@ -18,6 +18,7 @@ use App\Models\LoyaltyEntry;
 use App\Models\Order;
 use App\Models\RiskFlag;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -47,11 +48,14 @@ final class CustomerLookupTest extends TestCase
         return Customer::factory()->create($attributes + ['user_id' => $user->id]);
     }
 
-    private function give(Customer $customer, int $points, string $reason = 'Order arrived an hour late', ?string $key = null)
+    private function give(Customer $customer, int $points, string $reason = 'Order arrived an hour late', ?string $key = null, ?string $code = 'late_order')
     {
         return $this->actingAs($this->admin)
             ->withHeader('Idempotency-Key', $key ?? (string) Str::uuid())
-            ->postJson("/api/v1/admin/customers/{$customer->public_id}/goodwill", ['points' => $points, 'reason' => $reason]);
+            ->postJson("/api/v1/admin/customers/{$customer->public_id}/goodwill", array_filter(
+                ['points' => $points, 'reason' => $reason, 'reason_code' => $code],
+                fn ($value): bool => $value !== null,
+            ));
     }
 
     #[Test]
@@ -296,6 +300,8 @@ final class CustomerLookupTest extends TestCase
         $audit = AuditLog::where('action', 'customer.goodwill_points_given')->sole();
         $this->assertSame('Order arrived an hour late', $audit->reason);
         $this->assertSame(500, $audit->after['points']);
+        $this->assertSame('late_order', $audit->after['reason_code']);
+        $this->assertSame('late_order', $entry->goodwill_reason);
 
         // Staff see who gave it and why.
         $this->actingAs($this->admin)
@@ -303,16 +309,71 @@ final class CustomerLookupTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.reason', 'goodwill')
             ->assertJsonPath('data.0.note', 'Order arrived an hour late')
+            ->assertJsonPath('data.0.goodwill_reason', 'late_order')
             ->assertJsonPath('data.0.by', 'Grace Ops');
 
-        // The customer sees a gift, never support's internal note.
+        // The customer sees the reason as a credit (plan S5), never
+        // support's internal note.
         $this->forgetAuthenticatedUser();
         $this->actingAs($customer->user)
             ->withHeader('Accept-Language', 'en')
             ->getJson('/api/v1/customer/loyalty/ledger')
             ->assertOk()
-            ->assertJsonPath('data.0.note', 'A gift from TastyLife')
+            ->assertJsonPath('data.0.reason', 'goodwill')
+            ->assertJsonPath('data.0.goodwill_reason', 'late_order')
+            ->assertJsonPath('data.0.note', 'Late order credit')
             ->assertJsonMissing(['note' => 'Order arrived an hour late']);
+    }
+
+    #[Test]
+    public function goodwill_needs_a_reason_from_the_list(): void
+    {
+        // Plan S5: a code the customer can be told, as well as support's words.
+        $customer = $this->customer();
+
+        $this->give($customer, 10, code: null)->assertStatus(422)->assertJsonValidationErrors('reason_code', 'error.details');
+        $this->give($customer, 10, code: 'felt_like_it')->assertStatus(422)->assertJsonValidationErrors('reason_code', 'error.details');
+        $this->assertSame(0, LoyaltyEntry::count());
+
+        foreach (['missing_item', 'wrong_item', 'quality', 'other'] as $code) {
+            $this->give($customer, 10, code: $code)->assertCreated()->assertJsonPath('data.reason_code', $code);
+        }
+
+        $this->assertSame(['missing_item', 'other', 'quality', 'wrong_item'], LoyaltyEntry::orderBy('goodwill_reason')->pluck('goodwill_reason')->all());
+    }
+
+    #[Test]
+    public function the_customer_reads_each_reason_in_their_language_and_older_gifts_keep_their_wording(): void
+    {
+        $customer = $this->customer();
+        // Given before the reason was recorded (plan S5): no code.
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $customer->id, 'reason' => 'goodwill', 'points' => 50,
+            'note' => 'Sorry about Tuesday', 'actor_id' => $this->admin->id, 'occurred_at' => now()->subDay(),
+        ]);
+        $this->give($customer, 20, code: 'missing_item');
+        $this->forgetAuthenticatedUser();
+
+        $this->actingAs($customer->user)->withHeader('Accept-Language', 'en')->getJson('/api/v1/customer/loyalty/ledger')
+            ->assertOk()
+            ->assertJsonPath('data.0.note', 'Missing item credit')
+            ->assertJsonPath('data.1.goodwill_reason', null)
+            ->assertJsonPath('data.1.note', 'A gift from TastyLife')
+            ->assertJsonMissing(['note' => 'Sorry about Tuesday']);
+
+        $this->actingAs($customer->user)->withHeader('Accept-Language', 'fr')->getJson('/api/v1/customer/loyalty/ledger')
+            ->assertOk()
+            ->assertJsonPath('data.0.note', 'Geste pour un article manquant')
+            ->assertJsonPath('data.1.note', 'Un cadeau de TastyLife');
+    }
+
+    #[Test]
+    public function only_a_goodwill_line_can_carry_a_goodwill_reason(): void
+    {
+        $customer = $this->customer();
+
+        $this->expectException(QueryException::class);
+        LoyaltyEntry::factory()->create(['customer_id' => $customer->id, 'reason' => 'bonus', 'goodwill_reason' => 'late_order']);
     }
 
     #[Test]
@@ -401,7 +462,7 @@ final class CustomerLookupTest extends TestCase
         $other = User::factory()->admin()->create();
         $this->forgetAuthenticatedUser();
         $this->actingAs($other)->withHeader('Idempotency-Key', (string) Str::uuid())
-            ->postJson("/api/v1/admin/customers/{$c->public_id}/goodwill", ['points' => 300, 'reason' => 'Order arrived an hour late'])
+            ->postJson("/api/v1/admin/customers/{$c->public_id}/goodwill", ['points' => 300, 'reason' => 'Order arrived an hour late', 'reason_code' => 'late_order'])
             ->assertCreated();
 
         // A day later the first one's is back.

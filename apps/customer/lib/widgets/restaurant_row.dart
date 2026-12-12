@@ -10,6 +10,7 @@ import '../screens/customer/restaurant_detail_screen.dart';
 import '../state/app_state.dart';
 import '../state/cart_controller.dart';
 import 'listenable_selector.dart';
+import 'offer_label.dart';
 import 'tasty_brand_logos.dart';
 import 'tasty_density.dart';
 import 'tasty_food_image.dart';
@@ -261,8 +262,8 @@ class FavouriteHeart extends StatelessWidget {
 }
 
 /// One restaurant in a list (plan §3 `RestaurantRow`): the mark, the name,
-/// the cuisines, the facts line, the state when it is not simply open
-/// ("Closed now · opens at 18:00"), and the heart. The whole row opens the
+/// the cuisines, the facts line, the offer label (plan F4), the state when
+/// it is not simply open ("Closed now · opens at 18:00"), and the heart. The whole row opens the
 /// menu, closed or not: a closed restaurant can still be browsed.
 class RestaurantRow extends StatelessWidget {
   const RestaurantRow({super.key, required this.restaurant});
@@ -307,6 +308,8 @@ class RestaurantRow extends StatelessWidget {
                 ],
                 const SizedBox(height: 6),
                 RestaurantFactsLine(restaurant: restaurant),
+                // The best offer, when it has one (plan F4).
+                if (restaurant.offers.isNotEmpty) OfferLabel(key: Key('offer-label-${restaurant.id}'), offers: restaurant.offers),
               ];
               if (compact) {
                 return Column(
@@ -413,6 +416,8 @@ class RestaurantCard extends StatelessWidget {
                           ],
                           const SizedBox(height: 4),
                           RestaurantFactsLine(restaurant: restaurant),
+                          if (restaurant.offers.isNotEmpty)
+                            OfferLabel(key: Key('offer-label-${restaurant.id}'), offers: restaurant.offers),
                         ],
                       ),
                     ),

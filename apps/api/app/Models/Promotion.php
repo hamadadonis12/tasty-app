@@ -49,7 +49,7 @@ class Promotion extends Model
     /** @return HasMany<PromotionEvent, $this> */
     public function events(): HasMany
     {
-        return $this->hasMany(PromotionEvent::class)->orderBy('occurred_at');
+        return $this->hasMany(PromotionEvent::class)->orderBy('occurred_at')->orderBy('id');
     }
 
     /** @return BelongsTo<User, $this> */

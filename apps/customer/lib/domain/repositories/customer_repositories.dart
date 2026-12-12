@@ -271,6 +271,10 @@ abstract class DiscoveryRepository {
     required double lat,
     required double lng,
   });
+
+  /// A restaurant's average, rating count and newest written comments, for
+  /// its Reviews tab (plan R6). Open to guests.
+  Future<Result<RestaurantRatings>> ratings(String restaurantId);
 }
 
 /// Pricing a cart, placing an order, and reading orders back.
@@ -457,4 +461,27 @@ abstract class LoyaltyRepository {
   Future<Result<LoyaltyBalance>> balance();
 
   Future<Result<Paged<LoyaltyEntry>>> ledger({int page = 1, int perPage = 20});
+
+  /// The discount codes this customer can use now, for "My codes" (plan
+  /// A2). With [branchId], the branch of the bag, each also says whether it
+  /// works for that restaurant.
+  Future<Result<List<MyDiscountCode>>> discountCodes({String? branchId});
+}
+
+/// A discount code chosen in "My codes" (plan A2), waiting for checkout.
+///
+/// Checkout starts with it in its code field and prices it with the rest.
+/// It is let go once an order is placed, when the customer takes it out or
+/// types another, and at sign-out. Memory only: a code given to one customer
+/// is theirs alone.
+class ChosenDiscountCode {
+  ChosenDiscountCode._();
+
+  static String? _code;
+
+  static String? get code => _code;
+
+  static void choose(String code) => _code = code;
+
+  static void clear() => _code = null;
 }

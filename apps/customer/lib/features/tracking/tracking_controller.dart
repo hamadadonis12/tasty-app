@@ -178,7 +178,8 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Calls between the customer and the driver are allowed while the
   /// delivery is under way and for this long after it was delivered or
-  /// cancelled (the API's CALLS_WINDOW_MINUTES_AFTER).
+  /// cancelled (the API's CALLS_WINDOW_MINUTES_AFTER). The app follows the
+  /// server's [callsAllowedUntil] rather than counting it itself.
   static const callBackWindow = Duration(minutes: 30);
 
   /// The clock the time-based bits read: since when the checks failed, when
@@ -186,14 +187,20 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
   /// it on; everything else leaves it alone.
   static DateTime Function() now = DateTime.now;
 
+  /// Until when the server lets the customer call the order's driver
+  /// (calls_allowed_until, docs/ops/in-app-calls.md), from the latest answer.
+  /// Null when there is nobody to call.
+  DateTime? get callsAllowedUntil => _tracking?.callsAllowedUntil ?? _order?.callsAllowedUntil;
+
   /// Whether the customer can still call the driver: while one carries the
-  /// order, and within [callBackWindow] of the end when one did (the server
-  /// still decides; this only keeps the button while it would say yes).
+  /// order, and after the end until [callsAllowedUntil], which the server
+  /// sends only when the order had a driver. It works after the app was
+  /// closed too, when no driver was seen on this screen. The server still
+  /// decides each call; this only keeps the button while it would say yes.
   bool canCallDriverAt(DateTime now) {
-    if (_lastDriverFirstName == null) return false;
-    if (!isFinished) return driverFirstName != null;
-    final at = finishedAt;
-    return at != null && now.difference(at) <= callBackWindow;
+    if (!isFinished) return _lastDriverFirstName != null && driverFirstName != null;
+    final until = callsAllowedUntil;
+    return until != null && now.isBefore(until);
   }
 
   void _noteWindow(CustomerOrder? order) {

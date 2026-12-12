@@ -30,7 +30,7 @@ data lines and the controllers to these rules: see
 | **Fulfilment** | `Deliveries`, `Dispatch`, `Handover`, `Earnings` | `deliveries`, `delivery_events`, `dispatch_offers`, `dispatch_attempts`, `dispatch_attempt_rejections`, `handover_codes`, `handover_attempts`, `driver_earnings`, `delivery_failures`, `call_sessions`, `call_signals` |
 | **Drivers** | `Drivers` | `drivers`, `driver_vehicles`, `driver_documents`, `driver_kyc_events`, `driver_locations`, `driver_location_history`, `driver_document_notices`, `driver_agreements`, `driver_agreement_acceptances`, `driver_payout_accounts` |
 | **Notifications** | `Notifications`, `Devices` | `device_tokens`, `device_accounts`, `user_notifications`, `broadcasts`, `live_activity_tokens` |
-| **Support** | `Support`, `Disputes` | `support_teams`, `support_team_members`, `support_sla_targets`, `support_cases`, `support_case_events`, `help_articles`, `disputes`, `dispute_events` |
+| **Support** | `Support`, `Disputes` | `support_teams`, `support_team_members`, `support_sla_targets`, `support_cases`, `support_case_events`, `help_articles`, `disputes`, `dispute_events`, `dispute_photos` |
 | **Risk** | `Risk` | `risk_flags` |
 | **Reporting** | `Reporting` | none: reads, from the replica where there is one |
 | **Partners** | `Partners` | `partner_apps`, `partner_app_restaurants`, `partner_api_keys`, `partner_webhook_endpoints`, `partner_webhook_deliveries` |
@@ -84,8 +84,13 @@ only its own interface, so the boundary holds.
 | `Settlements\PayoutDestinations` | `Reporting\DriverPayoutDestinations` | Where a driver's statement is paid, masked (G-121): Payments writes it on the statement when issued and when paid; the accounts belong to Drivers. |
 | `Restaurants\StorefrontFees` | `Pricing\StorefrontFeeQuote` | The lowest delivery fee and the minimum order on a restaurant's menu page (QA TL-029), and each row's delivery fee and small-order threshold on the restaurant list (`toCell`), from the fee rules checkout uses. |
 | `Menus\PopularDishes` | `Orders\OrderedDishes` | A menu's most-ordered dishes in the last 30 days (`popular_item_ids`), counted from Ordering's orders for Catalogue's menu. |
+| `Promotions\RestaurantDiscountCodes` | `Growth\LiveRestaurantCodes` | The discount codes tied to a restaurant that can be used now, with their limits, for the offer labels on the restaurant list and the menu (plan F4, `Promotions\RestaurantOffers`). Read on every request, never cached with the list. |
+| `Ratings\ReviewerNames` | `Customers\ReviewerShortNames` | How a comment on the Reviews tab names its writer (plan R6): a first name and an initial, "Amani K.", or nothing. Never a full name, a phone number or an id. |
 | `Deliveries\DropoffPoints` | `Orders\OrderDropoffs` | The map point of an order's drop-off, for "Your driver is close" (plan D1). Only the point, never the address text. |
+| `Orders\DriverCallWindow` | `Deliveries\DeliveryCalls` | Until when the customer may call the order's driver in the app (`calls_allowed_until` on the customer's order and tracking, docs/ops/in-app-calls.md), by the rule the call endpoint checks, so the call-back row and the endpoint agree. |
 | `Realtime\StaffBranches` | `Restaurants\RestaurantAccess` | Which branches' realtime feeds a restaurant member may join (G-181). Stays a synchronous read: a subscription needs the answer now. |
+| `Notifications\OrderUpdatePreferences` | `Customers\OrderUpdateSettings` | Whether a customer left "Order updates" on (`customers.notify_order_updates`), so a support case update (plan S3) reaches their phone the way order pushes do. The inbox entry is kept either way. |
+| `Orders\DeliveryEstimates` | `Deliveries\OrderDeliveryEstimates` | The drop-off estimate of an order's live delivery, from which the arrival window and the late cancel-and-refund rule (plan S4, `Orders\LateCancellation`) are worked out. |
 
 ## Cross-module calls: none left (G-181)
 
@@ -140,6 +145,7 @@ done in-process today:
 | `DriverNearby` | Fulfilment → Notifications | `PushNotifier::onDriverNearby` tells the customer "Your driver is close" |
 | `PushRequested`, `OfferMade`, `OrderStatusShown` | Platform → Notifications | `PushNotifier` |
 | `CallRinging`, `CallStopped` | Fulfilment → Notifications | `PushNotifier` rings the other person's phones for an in-app call, or stops them ringing ([in-app-calls.md](../ops/in-app-calls.md)) |
+| `SupportCaseChanged` | Support → Notifications | `PushNotifier::onSupportCaseChanged` tells the customer their problem report or message moved on or was answered (plan S3): inbox always, push unless order updates are off; type `support.case_changed`, a tap opens My cases |
 
 Crossings done with an event held until the commit and then queued:
 

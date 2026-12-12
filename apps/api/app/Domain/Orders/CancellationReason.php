@@ -32,6 +32,10 @@ enum CancellationReason: string
     // Ordered for later, and could not be sent to the restaurant at its
     // time: the branch was closed then, or the release came too late (G-124).
     case ScheduleMissed = 'schedule_missed';
+    // The customer cancelled it because it was very late, before the driver
+    // picked it up, for a full refund (plan S4). The platform's lateness,
+    // not the customer's habit: it does not count against them (G-118).
+    case LateOrder = 'late_order';
 
     /** @return array<int, string> the codes a restaurant may choose */
     public static function restaurantChoices(): array
@@ -61,6 +65,7 @@ enum CancellationReason: string
             self::DeliveryFailed => __('Your driver could not hand this order over, so it was not delivered.'),
             self::PaymentNotReceived => __('The payment for this order did not arrive in time, so it was not sent to the restaurant.'),
             self::ScheduleMissed => __('Your order for later could not be sent to the restaurant at the time you chose.'),
+            self::LateOrder => __('You cancelled this order because it was late. Anything you paid is refunded in full.'),
         };
     }
 
@@ -83,6 +88,7 @@ enum CancellationReason: string
             self::DeliveryFailed => __('The driver could not hand it over'),
             self::PaymentNotReceived => __('The mobile money payment did not arrive'),
             self::ScheduleMissed => __('The order for later could not be sent to the restaurant in time'),
+            self::LateOrder => __('The customer cancelled it because it was late'),
         };
     }
 }

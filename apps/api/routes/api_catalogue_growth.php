@@ -15,6 +15,7 @@ use App\Http\Api\V1\Admin\GrowthController as AdminGrowthController;
 use App\Http\Api\V1\Admin\SupportController as AdminSupportController;
 use App\Http\Api\V1\Customer\CatalogueController as CustomerCatalogueController;
 use App\Http\Api\V1\Customer\DietaryPreferenceController as CustomerDietaryPreferenceController;
+use App\Http\Api\V1\Customer\DiscountCodeController as CustomerDiscountCodeController;
 use App\Http\Api\V1\Customer\EngagementController as CustomerEngagementController;
 use App\Http\Api\V1\Owner\FinanceController as OwnerFinanceController;
 use App\Http\Api\V1\Owner\MenuDetailsController as OwnerMenuDetailsController;
@@ -57,10 +58,15 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('orders/{order}/disputes', [CustomerEngagementController::class, 'openDispute'])
             ->whereUuid('order')->middleware(['throttle:account-actions', 'idempotency'])->name('orders.disputes.store');
         Route::get('disputes', [CustomerEngagementController::class, 'disputes'])->name('disputes.index');
+        // A photo on the customer's own open report (plan S2), one per request.
+        Route::post('disputes/{dispute}/photos', [CustomerEngagementController::class, 'addDisputePhoto'])
+            ->whereUuid('dispute')->middleware(['throttle:account-actions', 'idempotency'])->name('disputes.photos.store');
         Route::get('referral', [CustomerEngagementController::class, 'referral'])->name('referral.show');
         // Ten tries a minute: guessing other people's codes is not a strategy.
         Route::post('referral', [CustomerEngagementController::class, 'applyReferral'])
             ->middleware('throttle:account-actions')->name('referral.apply');
+        // "My codes": the discount codes this customer can use now (plan A2).
+        Route::get('discount-codes', [CustomerDiscountCodeController::class, 'index'])->name('discount-codes.index');
     });
 
     Route::prefix('owner')->name('owner.')->group(function (): void {
@@ -140,6 +146,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
 
         Route::get('disputes', [AdminDisputeController::class, 'index'])->name('disputes.index');
         Route::get('disputes/{dispute}', [AdminDisputeController::class, 'show'])->whereUuid('dispute')->name('disputes.show');
+        // A customer's photo on a report (plan S2), for the console; each view is audited.
+        Route::get('disputes/{dispute}/photos/{photo}', [AdminDisputeController::class, 'photo'])
+            ->whereUuid(['dispute', 'photo'])->name('disputes.photos.show');
         Route::post('disputes/{dispute}/status', [AdminDisputeController::class, 'transition'])
             ->whereUuid('dispute')->middleware('idempotency')->name('disputes.status');
         Route::post('disputes/{dispute}/assignee', [AdminDisputeController::class, 'assign'])->whereUuid('dispute')->name('disputes.assign');

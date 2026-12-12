@@ -143,6 +143,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Customer/AuthController.php' => 'Customers',
         'Api/V1/Customer/CatalogueController.php' => 'Catalogue',
         'Api/V1/Customer/DietaryPreferenceController.php' => 'Customers',
+        // "My codes": discount codes are Growth's (plan A2).
+        'Api/V1/Customer/DiscountCodeController.php' => 'Customers',
         'Api/V1/Customer/DiscoveryController.php' => 'Catalogue',
         'Api/V1/Customer/EngagementController.php' => 'Customers',
         'Api/V1/Customer/FavouriteController.php' => 'Customers',
@@ -180,6 +182,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Payments/PaymentWebhookController.php' => 'Payments',
         // A proof-of-delivery photo behind a signed link (feature #41).
         'Api/V1/Public/DeliveryProofPhotoController.php' => 'Fulfilment',
+        // A photo on a customer's problem report behind a signed link (plan S2).
+        'Api/V1/Public/DisputePhotoController.php' => 'Support',
         'Api/V1/Public/RestaurantApplicationController.php' => 'Catalogue',
         'Api/V1/Realtime/EventController.php' => 'Platform',
         'Api/V1/Resources/AdminDriverResource.php' => 'Drivers',

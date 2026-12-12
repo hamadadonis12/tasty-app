@@ -157,6 +157,13 @@ final class CustomerProfile
              * @var 'item_taken_off'|null
              */
             'note_code' => self::noteCode($e),
+            /**
+             * Why support gave goodwill points (plan S5); null on other lines
+             * and on goodwill given before the reason was recorded.
+             *
+             * @var 'late_order'|'missing_item'|'wrong_item'|'quality'|'other'|null
+             */
+            'goodwill_reason' => $e->getAttribute('goodwill_reason'),
             'order_id' => $e->getRelationValue('order')?->getAttribute('public_id'),
             'order_reference' => $e->getRelationValue('order')?->getAttribute('reference'),
             'by' => $actors[(int) $e->getAttribute('actor_id')] ?? null,
