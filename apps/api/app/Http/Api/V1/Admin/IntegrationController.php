@@ -64,6 +64,10 @@ final class IntegrationController extends Controller
             'providers' => $providers,
             'connections' => $described->all(),
             'event_types' => PosPayloads::EVENT_TYPES,
+            // For the "connect a branch" picker.
+            'branches' => Branch::query()->with('restaurant:id,name')->orderBy('restaurant_id')->orderBy('name')->limit(1000)->get()
+                ->map(fn (Branch $b): array => ['id' => (string) $b->public_id, 'name' => (string) $b->name, 'restaurant' => (string) $b->getRelationValue('restaurant')?->getAttribute('name')])
+                ->values()->all(),
             // Off: nothing reaches any POS (config/partners.php).
             'webhooks_enabled' => (bool) config('partners.webhooks.enabled'),
         ]);

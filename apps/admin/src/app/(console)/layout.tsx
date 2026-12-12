@@ -36,6 +36,8 @@ const NAV = [
   { href: "/features", label: "nav.features", needs: "admin.feature.manage" },
   // Partner API keys and webhooks (tracker G-126).
   { href: "/partners", label: "nav.partners", needs: "admin.partner.manage" },
+  // POS integrations (docs/integrations/pos-api.md).
+  { href: "/integrations", label: "nav.integrations", needs: "admin.partner.manage" },
   { href: "/accounts", label: "nav.accounts", needs: "admin.owner.manage" },
   // Which addresses may open this console (docs/ops/admin-vpn.md).
   { href: "/network", label: "nav.network", needs: "admin.network.manage" },
