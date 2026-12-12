@@ -119,6 +119,10 @@ Schedule::command('orders:prune-quotes')->dailyAt('03:15')->timezone('UTC')->wit
 
 // Identity document files a set time after the review decision (G-71).
 Schedule::command('drivers:prune-documents')->dailyAt('03:45')->timezone('UTC')->withoutOverlapping(60);
+// Restaurant papers: expiry reminders, then files past retention (close-out A5).
+Schedule::command('restaurants:documents')->dailyAt('08:10')->timezone('Africa/Kinshasa')->withoutOverlapping(60);
+// Consent records of deleted accounts (close-out A6), whatever deleted them.
+Schedule::command('privacy:sweep-consents')->dailyAt('03:50')->timezone('UTC')->withoutOverlapping(60);
 
 // Phone numbers and addresses still in plain text, from a container of the
 // previous release during a deploy (G-71). Finds nothing on most runs.

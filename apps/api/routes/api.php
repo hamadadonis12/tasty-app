@@ -769,3 +769,9 @@ require __DIR__.'/api_admin_contacts.php';
 
 // In-app calls between customer and driver (docs/ops/in-app-calls.md).
 require __DIR__.'/api_calls.php';
+
+// Restaurant KYC, contract and payout account (close-out A5).
+require __DIR__.'/api_restaurant_kyc.php';
+
+// Privacy choices: consents for marketing, analytics, location (close-out A6).
+require __DIR__.'/api_privacy.php';

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Customers;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Privacy\Consents;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Customer;
@@ -95,6 +96,8 @@ final class AccountDeletion
             OtpCode::wherePhone(array_values($phones))->delete();
             PendingRegistration::wherePhone(array_values($phones))->delete();
             DeviceToken::where('user_id', $user->id)->delete();
+            // Their privacy choices go too (close-out A6).
+            app(Consents::class)->erase($user);
             $user->tokens()->delete();
 
             $user->forceFill([
