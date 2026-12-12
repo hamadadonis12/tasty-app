@@ -338,6 +338,7 @@ class CustomerOrder {
     this.restaurantSlug,
     this.statusHistory = const [],
     this.cancelledAt,
+    this.callsAllowedUntil,
   });
 
   factory CustomerOrder.fromJson(Map<String, dynamic> json) {
@@ -365,6 +366,8 @@ class CustomerOrder {
           .whereType<OrderStatusChange>()
           .toList(growable: false),
       cancelledAt: _parseDate(json['cancelled_at']),
+      // Until when the driver can be called in the app (docs/ops/in-app-calls.md).
+      callsAllowedUntil: _parseDate(json['calls_allowed_until']),
       // Ordered for later (G-124).
       scheduledFor: _parseDate(json['scheduled_for']),
       // The same time on the restaurant's clock (QA TL-052).
@@ -550,6 +553,13 @@ class CustomerOrder {
 
   /// When it was cancelled, or null.
   final DateTime? cancelledAt;
+
+  /// Until when the customer may call the order's driver in the app, by the
+  /// rule the call endpoint uses (docs/ops/in-app-calls.md). Null when there
+  /// is nobody to call: no driver yet, the driver was taken off the order,
+  /// or calls are switched off. After delivery or cancellation it is the end
+  /// plus 30 minutes, in the past once that is over.
+  final DateTime? callsAllowedUntil;
 
   /// When the order first reached [status]: from [statusHistory], or the
   /// order's own placed, delivered and cancelled times. Null when unknown.
@@ -802,6 +812,7 @@ class OrderTracking {
     this.dropoffAddress,
     this.deliveryFailureMessage,
     this.deliveredAt,
+    this.callsAllowedUntil,
   });
 
   factory OrderTracking.fromJson(Map<String, dynamic> json) {
@@ -818,6 +829,8 @@ class OrderTracking {
       // says it, so the card shows without waiting for the order to change.
       deliveryFailureMessage: failure?['message'] as String?,
       deliveredAt: _parseDate(order['delivered_at']),
+      // As on the order (docs/ops/in-app-calls.md).
+      callsAllowedUntil: _parseDate(json['calls_allowed_until']),
       orderId: order['id'] as String? ?? '',
       reference: order['reference'] as String? ?? '',
       status: order['status'] as String? ?? '',
@@ -879,6 +892,10 @@ class OrderTracking {
   /// When it was delivered, or null.
   final DateTime? deliveredAt;
 
+  /// Until when the driver can be called in the app; as
+  /// [CustomerOrder.callsAllowedUntil].
+  final DateTime? callsAllowedUntil;
+
   bool get hasDriver => driverFirstName != null;
 
   /// Only true when the backend actually sent a position. A tracking map with
@@ -920,6 +937,7 @@ class LoyaltyEntry {
     this.note,
     this.orderReference,
     this.occurredAt,
+    this.goodwillReason,
   });
 
   factory LoyaltyEntry.fromJson(Map<String, dynamic> json) => LoyaltyEntry(
@@ -927,6 +945,7 @@ class LoyaltyEntry {
         reason: json['reason'] as String? ?? '',
         points: json['points'] as int? ?? 0,
         note: json['note'] as String?,
+        goodwillReason: json['goodwill_reason'] as String?,
         orderReference: json['order_reference'] as String?,
         occurredAt: _parseDate(json['occurred_at']),
       );
@@ -938,7 +957,87 @@ class LoyaltyEntry {
   final String? orderReference;
   final DateTime? occurredAt;
 
+  /// Why support gave goodwill points (plan S5): late_order, missing_item,
+  /// wrong_item, quality or other. Null on other lines, and on goodwill given
+  /// before the reason was recorded.
+  final String? goodwillReason;
+
   bool get isCredit => points >= 0;
+}
+
+/// A discount code the customer can use now, from "My codes" (plan A2).
+///
+/// The server has already checked it with checkout's own rule; checkout
+/// prices it again when it is used.
+@immutable
+class MyDiscountCode {
+  const MyDiscountCode({
+    required this.code,
+    required this.label,
+    this.currency = 'CDF',
+    this.minSubtotalMinor = 0,
+    this.endsAt,
+    this.firstOrderOnly = false,
+    this.restaurantId,
+    this.restaurantName,
+    this.city,
+    this.forYou = false,
+    this.appliesToBag,
+    this.bagMessage,
+  });
+
+  factory MyDiscountCode.fromJson(Map<String, dynamic> json) {
+    final conditions = (json['conditions'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final restaurant = (conditions['restaurant'] as Map?)?.cast<String, dynamic>();
+
+    return MyDiscountCode(
+      code: json['code'] as String? ?? '',
+      label: json['label'] as String? ?? '',
+      currency: json['currency'] as String? ?? 'CDF',
+      minSubtotalMinor: conditions['min_subtotal_minor'] as int? ?? 0,
+      endsAt: _parseDate(conditions['ends_at']),
+      firstOrderOnly: conditions['first_order_only'] as bool? ?? false,
+      restaurantId: restaurant?['id'] as String?,
+      restaurantName: restaurant?['name'] as String?,
+      city: conditions['city'] as String?,
+      forYou: json['for_you'] as bool? ?? false,
+      appliesToBag: json['applies_to_bag'] as bool?,
+      bagMessage: json['bag_message'] as String?,
+    );
+  }
+
+  final String code;
+
+  /// "10% off", "5 000 FC off", in the reader's language, from the server.
+  final String label;
+
+  /// The currency of [minSubtotalMinor].
+  final String currency;
+
+  /// The smallest food total it works on; 0 for none.
+  final int minSubtotalMinor;
+
+  /// When it stops working; null for no end.
+  final DateTime? endsAt;
+
+  final bool firstOrderOnly;
+
+  /// Only at this restaurant, when set.
+  final String? restaurantId;
+  final String? restaurantName;
+
+  /// Only in this city, when set.
+  final String? city;
+
+  /// Given to this customer by TastyLife, rather than listed for everyone.
+  final bool forYou;
+
+  /// Whether it works for the bag's restaurant: null when the list was asked
+  /// without a bag.
+  final bool? appliesToBag;
+
+  /// Why it does not work for the bag, as checkout would say it.
+  final String? bagMessage;
 }
 
 /// One page of a paginated list, with the cursor the backend returned.

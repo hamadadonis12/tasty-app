@@ -6,6 +6,7 @@ import '../../api/api_error.dart';
 import '../../domain/models/catalogue_models.dart';
 import '../../domain/models/checkout_models.dart';
 import '../../domain/models/order_models.dart';
+import '../../domain/repositories/customer_repositories.dart';
 import '../../features/session/customer_session.dart';
 import '../../state/cart_controller.dart';
 import 'checkout_memory.dart';
@@ -51,6 +52,8 @@ class CheckoutController extends ChangeNotifier {
       : _session = session,
         _cart = cart ?? CartController.instance,
         _memory = memory ?? CheckoutMemory.instance {
+    // A code chosen in "My codes" (plan A2) is priced with the rest.
+    _discountCode = ChosenDiscountCode.code;
     // The last checkout's choices, put back as this one starts (plan C1).
     _remembered = _memory.read().then((choices) {
       if (!_leaveAtDoorTouched) _leaveAtDoor = choices.leaveAtDoor;
@@ -433,12 +436,15 @@ class CheckoutController extends ChangeNotifier {
   Future<void> applyDiscountCode(String code) {
     final next = code.trim();
     if (next.isEmpty) return removeDiscountCode();
+    // Another code typed: the one chosen in "My codes" is not kept for later.
+    if (ChosenDiscountCode.code != next) ChosenDiscountCode.clear();
     if (next == _discountCode && _quote?.discount != null) return Future.value();
     _discountCode = next;
     return _reprice();
   }
 
   Future<void> removeDiscountCode() {
+    ChosenDiscountCode.clear();
     if (_discountCode == null) return Future.value();
     _discountCode = null;
     return _reprice();
@@ -742,6 +748,8 @@ class CheckoutController extends ChangeNotifier {
          * retry - is how somebody loses a basket to a failed request.
          */
         _cart.clear();
+        // The code from "My codes" was used on this order.
+        ChosenDiscountCode.clear();
         // An order for later is not on its way yet (G-124): it is in the
         // history with its time, not the order being tracked.
         if (!order.isScheduled) _session.adoptPlacedOrder(order);
@@ -849,6 +857,7 @@ class CheckoutController extends ChangeNotifier {
       _stage = CheckoutStage.placed;
       _placedBasket = _cart.basketToJson();
       _cart.clear();
+      ChosenDiscountCode.clear();
       _session.adoptPlacedOrder(order);
       _key = null;
       _keyFor = null;

@@ -211,4 +211,32 @@ const lingalaStrings = <String, String>{
   '{count} dishes fit your diet': 'Bilei {count} ekokani na régime na yo',
   'Search the menu': 'Luka na menu',
   'No dish called "{query}" here': 'Bilei « {query} » ezali awa te',
+  // Rewards, codes and call-back (S5, A2)
+  'Late order credit': 'Likabo mpo na commande oyo eumelaki',
+  'Missing item credit': 'Likabo mpo na eloko oyo ezangaki',
+  'Wrong item credit': 'Likabo mpo na eloko ya libunga',
+  'Food quality credit': 'Likabo mpo na bolamu ya bilei',
+  'Credit from TastyLife': 'Likabo ya TastyLife',
+  'My codes': 'Ba code na ngai',
+  'Discount codes you can use now': 'Ba code ya réduction oyo okoki kosalela sikoyo',
+  'Sign in to see your codes': 'Kota mpo na komona ba code na yo',
+  'Codes TastyLife gives you, and offers open to everyone, appear here.':
+      'Ba code oyo TastyLife epesi yo, mpe ba offre mpo na bato nyonso, ekobima awa.',
+  'We could not load your codes': 'Tokoki kozwa ba code na yo te',
+  'Your bag is empty. The code you choose will be used at your next checkout.':
+      'Panier na yo ezali mpamba. Code oyo okopona ekosalelama na commande na yo oyo ekoya.',
+  'Tap a code to use it on your bag from {restaurant}.':
+      'Simba code mpo na kosalela yango na panier na yo ya {restaurant}.',
+  'this restaurant': 'restaurant oyo',
+  'No codes for you right now': 'Code moko te mpo na yo sikoyo',
+  '{code} will be used at your next checkout.': '{code} ekosalelama na commande na yo oyo ekoya.',
+  'This code does not work with your bag.': 'Code oyo esalaka te na panier na yo.',
+  'Orders from {amount}': 'Ba commande kobanda {amount}',
+  'Until {date}': 'Tii {date}',
+  'Only at {restaurant}': 'Kaka na {restaurant}',
+  'Only in {city}': 'Kaka na {city}',
+  'First order only': 'Kaka commande ya liboso',
+  'Just for you': 'Mpo na yo kaka',
+  'Works with your bag': 'Esalaka na panier na yo',
+  'Chosen for your next checkout': 'Eponami mpo na commande na yo oyo ekoya',
 };

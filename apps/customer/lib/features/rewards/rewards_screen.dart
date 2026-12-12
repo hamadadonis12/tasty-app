@@ -1,9 +1,11 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../domain/models/order_models.dart';
 import '../auth/auth_gate.dart';
 import '../auth/sign_in_invitation.dart';
 import '../session/customer_services.dart';
+import 'my_codes_screen.dart';
 import 'referral_card.dart';
 import '../../l10n/tr.dart';
 
@@ -134,6 +136,25 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                 ),
                 // Tier and referral code (audit G-127).
                 const ReferralCard(),
+                // The discount codes they can use now (plan A2).
+                Padding(
+                  padding: const EdgeInsets.only(top: TastySpacing.gutterCard),
+                  child: Material(
+                    color: scheme.surfaceContainerLow,
+                    borderRadius: TastyRadii.xxlRadius,
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      key: const Key('rewards-my-codes'),
+                      leading: Icon(Icons.local_offer_outlined, color: scheme.primary),
+                      title: Text(tr('My codes')),
+                      subtitle: Text(tr('Discount codes you can use now')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const MyCodesScreen()),
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: TastySpacing.gutterCard),
                 Text(tr('How you earned them'), style: text.titleMedium),
                 const SizedBox(height: TastySpacing.stackSm),
@@ -155,7 +176,7 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(_reason(entry.reason), style: text.bodyMedium),
+                                Text(_reason(entry), style: text.bodyMedium),
                                 if (entry.orderReference != null)
                                   Text(
                                     entry.orderReference!,
@@ -190,15 +211,23 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
     );
   }
 
-  static String _reason(String reason) => switch (reason) {
+  static String _reason(LoyaltyEntry entry) => switch (entry.reason) {
         'earned' => tr('Earned on a delivered order'),
         'redeemed' => tr('Spent on an order'),
         'reversed' => tr('Returned from a cancelled order'),
         'adjustment' => tr('Adjusted by TastyLife'),
         'bonus' => tr('Bonus'),
-        // Points support gave to make up for a problem (tracker G-129).
-        'goodwill' => tr('A gift from TastyLife'),
-        _ => reason,
+        // Points support gave to make up for a problem (tracker G-129), with
+        // the reason they chose (plan S5). Older gifts have none.
+        'goodwill' => switch (entry.goodwillReason) {
+            'late_order' => tr('Late order credit'),
+            'missing_item' => tr('Missing item credit'),
+            'wrong_item' => tr('Wrong item credit'),
+            'quality' => tr('Food quality credit'),
+            'other' => tr('Credit from TastyLife'),
+            _ => tr('A gift from TastyLife'),
+          },
+        _ => entry.reason,
       };
 
   static String _money(int centimes) {

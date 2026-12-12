@@ -160,8 +160,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     final now = TrackingController.now();
     final moments = <DateTime>[
       if (_tracking.failingSince != null) _tracking.failingSince!.add(LiveTrackingScreen.refreshAfter),
-      if (_tracking.isFinished && _tracking.canCallDriverAt(now) && _tracking.finishedAt != null)
-        _tracking.finishedAt!.add(TrackingController.callBackWindow),
+      // The call-back row goes when the server's window closes.
+      if (_tracking.isFinished && _tracking.canCallDriverAt(now) && _tracking.callsAllowedUntil != null)
+        _tracking.callsAllowedUntil!,
     ].where((at) => at.isAfter(now)).toList()
       ..sort();
     if (moments.isEmpty) return;

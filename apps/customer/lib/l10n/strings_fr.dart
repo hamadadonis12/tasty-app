@@ -1882,4 +1882,53 @@ const frenchStrings = <String, String>{
       'Une précision pour la cuisine ?',
   'For example: no onions, sauce on the side':
       'Par exemple : sans oignons, sauce à part',
+  // Rewards, codes and call-back (S5, A2)
+  'Late order credit':
+      'Geste pour une commande en retard',
+  'Missing item credit':
+      'Geste pour un article manquant',
+  'Wrong item credit':
+      'Geste pour un article erroné',
+  'Food quality credit':
+      'Geste pour la qualité du repas',
+  'Credit from TastyLife':
+      'Geste de TastyLife',
+  'My codes':
+      'Mes codes',
+  'Discount codes you can use now':
+      'Les codes de réduction utilisables maintenant',
+  'Sign in to see your codes':
+      'Connectez-vous pour voir vos codes',
+  'Codes TastyLife gives you, and offers open to everyone, appear here.':
+      'Les codes que TastyLife vous donne, et les offres ouvertes à tous, s’affichent ici.',
+  'We could not load your codes':
+      'Impossible de charger vos codes',
+  'Your bag is empty. The code you choose will be used at your next checkout.':
+      'Votre panier est vide. Le code choisi sera utilisé à votre prochaine commande.',
+  'Tap a code to use it on your bag from {restaurant}.':
+      'Touchez un code pour l’utiliser sur votre panier de {restaurant}.',
+  'this restaurant':
+      'ce restaurant',
+  'No codes for you right now':
+      'Aucun code pour vous en ce moment',
+  '{code} will be used at your next checkout.':
+      '{code} sera utilisé à votre prochaine commande.',
+  'This code does not work with your bag.':
+      'Ce code ne fonctionne pas avec votre panier.',
+  'Orders from {amount}':
+      'Commandes dès {amount}',
+  'Until {date}':
+      'Jusqu’au {date}',
+  'Only at {restaurant}':
+      'Uniquement chez {restaurant}',
+  'Only in {city}':
+      'Uniquement à {city}',
+  'First order only':
+      'Première commande uniquement',
+  'Just for you':
+      'Rien que pour vous',
+  'Works with your bag':
+      'Fonctionne avec votre panier',
+  'Chosen for your next checkout':
+      'Choisi pour votre prochaine commande',
 };
