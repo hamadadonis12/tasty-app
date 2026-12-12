@@ -22,7 +22,7 @@ export function SoundToggle() {
       onClick={toggle}
       aria-pressed={soundOn}
       title={soundOn ? t("live.soundOnHint") : t("live.soundOffHint")}
-      className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 bg-white px-3 py-2 text-sm font-medium hover:bg-black/5"
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-black/70 hover:bg-muted hover:text-ink aria-pressed:text-ink"
     >
       <BellIcon muted={!soundOn} />
       <span className="hidden md:inline">{soundOn ? t("live.soundOn") : t("live.soundOff")}</span>
@@ -31,11 +31,11 @@ export function SoundToggle() {
 }
 
 function BellIcon({ muted }: { muted: boolean }) {
+  // A speaker: the bell in the top bar is now the notifications list.
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-      {muted && <path d="M3 3l18 18" />}
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M11 5 6 9H2v6h4l5 4V5z" />
+      {muted ? <path d="M23 9l-6 6M17 9l6 6" /> : <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" />}
     </svg>
   );
 }

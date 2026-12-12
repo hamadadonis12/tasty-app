@@ -56,7 +56,7 @@ export function BranchSelector({
         value={value}
         disabled={pending}
         onChange={(event) => change(event.target.value)}
-        className="min-h-11 rounded-xl border border-black/15 bg-white px-3 py-2 text-sm disabled:opacity-60"
+        className="min-h-11 max-w-[60vw] rounded-lg border bg-surface px-3 py-2 text-sm font-medium disabled:opacity-60 sm:max-w-xs"
       >
         {branches.map((branch) => (
           <option key={branch.id} value={branch.id}>

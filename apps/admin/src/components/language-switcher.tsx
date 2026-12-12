@@ -12,7 +12,7 @@ export function LanguageSwitcher() {
   const [pending, startTransition] = useTransition();
 
   return (
-    <label className="flex items-center gap-1 text-sm">
+    <label className="flex items-center gap-2 text-sm">
       <span className="sr-only">{t("shell.language")}</span>
       <select
         value={locale}
@@ -21,7 +21,7 @@ export function LanguageSwitcher() {
           const next = event.target.value;
           startTransition(() => chooseLocale(next));
         }}
-        className="min-h-11 rounded-xl border border-black/15 bg-white px-2 text-sm disabled:opacity-60"
+        className="min-h-11 w-full rounded-lg border px-2 text-sm disabled:opacity-60"
       >
         <option value="fr">Français</option>
         <option value="en">English</option>
