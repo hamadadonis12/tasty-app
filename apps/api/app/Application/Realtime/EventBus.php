@@ -155,6 +155,19 @@ final class EventBus
         }
     }
 
+    /**
+     * Support's chat queue: a chat changed (close-out: live support chat).
+     * Its id only; the console reads the chat again. Socket only, like the
+     * operations hint: the queue page also reloads on a timer.
+     */
+    public function supportChatChanged(string $chatPublicId): void
+    {
+        $this->pushAfterCommit(RealtimeAudiences::SUPPORT_CHANNEL, 'support_chat.changed', [
+            'event_id' => (string) Str::uuid(),
+            'chat_id' => $chatPublicId,
+        ]);
+    }
+
     /** What the operations console is told about. */
     private const OPERATIONS_EVENTS = [
         self::ORDER_CHANGED,

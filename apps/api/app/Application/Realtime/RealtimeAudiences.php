@@ -66,6 +66,12 @@ final class RealtimeAudiences
     public const OPERATIONS_CHANNEL = 'operations';
 
     /**
+     * The live support chat queue (close-out): administrators who handle
+     * support hear that a chat changed (its id only) and read it again.
+     */
+    public const SUPPORT_CHANNEL = 'support';
+
+    /**
      * Whether this account may hear the operations channel: an administrator
      * who may see the pages it refreshes - the dashboard, deliveries or
      * dispatch. Not cached: it is asked once per socket subscription.
@@ -77,6 +83,12 @@ final class RealtimeAudiences
             Permission::AdminDeliveryView->value,
             Permission::AdminDispatchView->value,
         );
+    }
+
+    /** Whether this account may hear the support chat channel. */
+    public function hearsSupport(User $user): bool
+    {
+        return $user->hasPermissionTo(Permission::AdminSupportManage->value);
     }
 
     public function includes(User $user, string $type, int $id): bool

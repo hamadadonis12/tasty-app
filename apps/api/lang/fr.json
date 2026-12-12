@@ -692,5 +692,16 @@
     "That discount code is for customers who have not ordered for a while.": "Ce code de réduction est réservé aux clients qui n’ont pas commandé depuis un moment.",
     "Only a code for one restaurant can be paid for by that restaurant.": "Seul un code lié à un restaurant peut être payé par ce restaurant.",
     "A batch holds between 1 and :max codes.": "Un lot contient entre 1 et :max codes.",
-    "That restaurant does not exist.": "Ce restaurant n’existe pas."
+    "That restaurant does not exist.": "Ce restaurant n’existe pas.",
+    "Your chat with support is closed": "Votre discussion avec le support est terminée",
+    "Write again at any time if you need us.": "Écrivez-nous à nouveau quand vous voulez.",
+    "That person does not handle support.": "Cette personne ne s’occupe pas du support.",
+    "Choose how the chat ended.": "Indiquez comment la discussion s’est terminée.",
+    "Write a message of up to :max characters.": "Écrivez un message de :max caractères au maximum.",
+    "This chat is closed.": "Cette discussion est terminée.",
+    "This order has no online payment to give back.": "Cette commande n’a pas de paiement en ligne à rembourser.",
+    "This payment is already being given back.": "Ce paiement est déjà en cours de remboursement.",
+    "This payment is above your limit. Ask finance to give it back.": "Ce paiement dépasse votre limite. Demandez à la finance de le rembourser.",
+    "Give a customer's payment back from a support chat": "Rembourser le paiement d’un client depuis une discussion du support",
+    ":message": ":message"
 }

@@ -111,6 +111,9 @@ enum Permission: string
     // Customer segments and marketing campaigns (close-out). Launching one
     // also needs AdminBroadcastSend.
     case AdminMarketingManage = 'admin.marketing.manage';
+    // Give a customer's payment back from a support chat (close-out), up to
+    // the support limit; above it the finance permission is needed too.
+    case AdminSupportRefund = 'admin.support.refund';
 
     public function describe(): string
     {
@@ -163,6 +166,7 @@ enum Permission: string
             self::AdminPartnerManage => __('Manage partner apps, API keys and webhooks'),
             self::AdminNetworkManage => __('Decide which network addresses may use the admin console'),
             self::AdminMarketingManage => __('Build customer segments and marketing campaigns'),
+            self::AdminSupportRefund => __('Give a customer\'s payment back from a support chat'),
         };
     }
 }

@@ -138,6 +138,10 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/RestaurantController.php' => 'Catalogue',
         'Api/V1/Admin/RiskController.php' => 'Risk',
         'Api/V1/Admin/SupportController.php' => 'Support',
+        // Live support chat (close-out); giving a payment back is Payments' own step.
+        'Api/V1/Admin/SupportChatController.php' => 'Support',
+        'Api/V1/Admin/SupportRefundController.php' => 'Payments',
+        'Api/V1/Customer/SupportChatController.php' => 'Support',
         'Api/V1/AdminGate/AdminGateController.php' => 'Identity',
         'Api/V1/Auth/LoginController.php' => 'Identity',
         'Api/V1/Auth/PasswordController.php' => 'Identity',
@@ -359,6 +363,9 @@ final class ModuleBoundariesTest extends TestCase
         'Application/Settlements/Reconciliation.php => table branches',
         'Application/Settlements/SettlementGenerator.php => table branches',
         'Application/Settlements/SettlementGenerator.php => table restaurants',
+        // The same city filter as the statement it feeds (close-out: vouchers).
+        'Application/Settlements/VoucherFunding.php => table branches',
+        'Application/Settlements/VoucherFunding.php => table restaurants',
         'Http/Api/V1/Admin/FinanceController.php => App\Models\Restaurant',
         'Http/Api/V1/Owner/FinanceController.php => App\Models\Branch',
         'Http/Api/V1/Owner/FinanceController.php => App\Models\Restaurant',

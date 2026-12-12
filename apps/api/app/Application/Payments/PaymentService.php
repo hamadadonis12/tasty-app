@@ -484,6 +484,50 @@ final class PaymentService
     }
 
     /**
+     * Support gives a customer their money back for an order (close-out:
+     * live support chat). The order's paid payment is flagged as owed back,
+     * with who asked and why, and refunded through the gateway after the
+     * commit exactly as a cancelled order's would be: once, retried, and
+     * left on the flagged list if the provider refuses.
+     *
+     * Only the whole payment: the providers take no partial refunds. A
+     * payment already owed back or refunded is refused (nothing is paid
+     * twice). The caller checks the administrator's limit.
+     */
+    public function refundForSupport(Order $order, int $actorId, string $reason): Payment
+    {
+        $payment = DB::transaction(function () use ($order, $actorId, $reason): Payment {
+            Order::query()->whereKey($order->id)->lockForUpdate()->first(['id']);
+            $payment = Payment::query()->where('order_id', $order->id)
+                ->where('purpose', Payment::FOR_ORDER)
+                ->where('status', PaymentStatus::Succeeded->value)
+                ->lockForUpdate()
+                ->first();
+
+            if ($payment === null) {
+                throw DomainException::of(ErrorCode::ValidationFailed, ['order' => [__('This order has no online payment to give back.')]]);
+            }
+
+            if ($payment->refund_required_at !== null || $payment->refunded_at !== null) {
+                throw DomainException::of(ErrorCode::ValidationFailed, ['order' => [__('This payment is already being given back.')]]);
+            }
+
+            $payment->forceFill(['refund_required_at' => now()])->save();
+            $this->record($payment, PaymentStatus::Succeeded, PaymentStatus::Succeeded, 'admin', [
+                'refund_required' => 'support',
+                'actor_id' => $actorId,
+                'reason' => $reason,
+            ]);
+
+            return $payment;
+        });
+
+        RefundPayment::dispatch((int) $payment->id);
+
+        return $payment;
+    }
+
+    /**
      * Give a succeeded payment's money back, once (tracker RM-21), or one
      * whose success came after it was given up on (review F11).
      *

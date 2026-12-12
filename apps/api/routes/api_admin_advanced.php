@@ -5,7 +5,10 @@ declare(strict_types=1);
 use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
 use App\Http\Api\V1\Admin\LiveOperationsController as AdminLiveOperationsController;
 use App\Http\Api\V1\Admin\MarketingController as AdminMarketingController;
+use App\Http\Api\V1\Admin\SupportChatController as AdminSupportChatController;
+use App\Http\Api\V1\Admin\SupportRefundController as AdminSupportRefundController;
 use App\Http\Api\V1\Admin\VoucherController as AdminVoucherController;
+use App\Http\Api\V1\Customer\SupportChatController as CustomerSupportChatController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -15,12 +18,34 @@ use Illuminate\Support\Facades\Route;
  * file changes by one line.
  */
 Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
+    // Live chat with support, from the customer app.
+    Route::prefix('customer')->name('customer.')->group(function (): void {
+        Route::get('support/chat', [CustomerSupportChatController::class, 'show'])->name('support.chat.show');
+        Route::post('support/chat/messages', [CustomerSupportChatController::class, 'write'])
+            ->middleware('throttle:30,1')->name('support.chat.write');
+    });
+
     Route::prefix('admin')->name('admin.')->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
         // The live operations map: active orders, online drivers, late ones.
         Route::get('live-operations', AdminLiveOperationsController::class)->name('live-operations');
         // Give an order to a driver operations chose; the driver still accepts.
         Route::post('deliveries/{delivery}/offer-to-driver', [AdminDeliveryController::class, 'offerToDriver'])
             ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.offer-to-driver');
+
+        // Live support chat: the queue, answering, ready answers.
+        Route::prefix('support/chats')->name('support.chats.')->group(function (): void {
+            Route::get('/', [AdminSupportChatController::class, 'index'])->name('index');
+            Route::get('{chat}', [AdminSupportChatController::class, 'show'])->whereUuid('chat')->name('show');
+            Route::post('{chat}/assign', [AdminSupportChatController::class, 'assign'])->whereUuid('chat')->name('assign');
+            Route::post('{chat}/messages', [AdminSupportChatController::class, 'reply'])->whereUuid('chat')->name('reply');
+            Route::post('{chat}/close', [AdminSupportChatController::class, 'close'])->whereUuid('chat')->name('close');
+        });
+        Route::get('support/canned-replies', [AdminSupportChatController::class, 'cannedReplies'])->name('support.canned-replies.index');
+        Route::post('support/canned-replies', [AdminSupportChatController::class, 'storeCannedReply'])->name('support.canned-replies.store');
+        Route::patch('support/canned-replies/{reply}', [AdminSupportChatController::class, 'updateCannedReply'])->whereUuid('reply')->name('support.canned-replies.update');
+        // Give an order's payment back from a chat, within the support limit.
+        Route::post('orders/{order}/support-refund', [AdminSupportRefundController::class, 'store'])
+            ->whereUuid('order')->middleware(['throttle:account-actions', 'idempotency:required'])->name('orders.support-refund');
 
         // Vouchers: codes with a budget, funding and eligibility; batches of single-use codes.
         Route::prefix('vouchers')->name('vouchers.')->group(function (): void {

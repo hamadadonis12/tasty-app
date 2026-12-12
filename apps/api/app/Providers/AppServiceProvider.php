@@ -17,11 +17,13 @@ use App\Application\Reporting\BroadcastRecipients;
 use App\Application\Reporting\CampaignOrders;
 use App\Application\Reporting\CampaignRecipients;
 use App\Application\Reporting\DriverPayoutDestinations;
+use App\Application\Reporting\SupportChatCustomers;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Application\Restaurants\StorefrontFees;
 use App\Application\Settlements\DriverAdjustmentLedger;
 use App\Application\Settlements\DriverCashLedger;
 use App\Application\Settlements\PayoutDestinations;
+use App\Application\Support\ChatCustomerDirectory;
 use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DriverAdjustments;
@@ -108,6 +110,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(BroadcastAudience::class, BroadcastRecipients::class);
         // Marketing campaigns: who they reach and what followed (close-out).
         $this->app->bind(CampaignAudience::class, CampaignRecipients::class);
+        // Support chat's view of a customer and their orders (close-out).
+        $this->app->bind(ChatCustomerDirectory::class, SupportChatCustomers::class);
         $this->app->bind(CampaignAttribution::class, CampaignOrders::class);
 
         // Which branches' realtime feeds a restaurant member may join
