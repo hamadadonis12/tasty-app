@@ -40,6 +40,8 @@ const NAV = [
   // Which addresses may open this console (docs/ops/admin-vpn.md).
   { href: "/network", label: "nav.network", needs: "admin.network.manage" },
   { href: "/cities", label: "ops.cities", needs: "admin.city.manage" },
+  // Drawing delivery zones (enterprise gaps A4).
+  { href: "/zones", label: "nav.zones", needs: "admin.city.manage" },
   { href: "/catalogue", label: "ops.catalogue", needs: "admin.catalogue.manage" },
   { href: "/finance", label: "ops.finance", needs: "admin.finance.manage" },
   { href: "/disputes", label: "ops.disputes", needs: "admin.dispute.manage" },
