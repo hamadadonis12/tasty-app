@@ -169,7 +169,7 @@ final class PartnerReads
                     // does not sell this menu shows it as hidden.
                     'availability' => $branchIds->mapWithKeys(fn (string $public, int $id): array => [
                         $public => in_array($id, $sellers->get((int) $category->getAttribute('menu_id'), []), true)
-                            ? (string) ($settings->get($item->getKey())?->firstWhere('branch_id', $id)?->getAttribute('availability') ?? 'available')
+                            ? self::availabilityCode($settings->get($item->getKey())?->firstWhere('branch_id', $id)?->getAttribute('availability'))
                             : 'hidden',
                     ])->all(),
                     // Branch id => that branch's own price, only where it has one.
@@ -181,5 +181,11 @@ final class PartnerReads
                 ])->values()->all(),
             ])->values()->all(),
         ];
+    }
+
+    /** The setting's code; the model casts it to the enum. */
+    private static function availabilityCode(mixed $value): string
+    {
+        return $value instanceof \BackedEnum ? (string) $value->value : (string) ($value ?? 'available');
     }
 }

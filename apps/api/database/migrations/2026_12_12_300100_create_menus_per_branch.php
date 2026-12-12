@@ -75,7 +75,15 @@ return new class extends Migration
         DB::statement('alter table branch_menu_items add constraint branch_menu_items_price check (price_centimes is null or price_centimes >= 0) not valid');
         DB::statement('alter table branch_menu_items validate constraint branch_menu_items_price');
 
-        // Every restaurant's menu so far becomes its "Main menu", for all its branches.
+        $this->backfill();
+    }
+
+    /**
+     * Every restaurant's menu so far becomes its "Main menu", for all its
+     * branches. Safe to run again: it only fills what is missing.
+     */
+    public function backfill(): void
+    {
         DB::statement(<<<'SQL'
             insert into menus (public_id, restaurant_id, name, position, created_at, updated_at)
             select gen_random_uuid(), r.id, 'Main menu', 0, now(), now()

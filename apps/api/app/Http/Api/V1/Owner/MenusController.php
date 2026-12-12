@@ -238,8 +238,14 @@ final class MenusController extends Controller
             'windows' => ['present', 'array', 'max:42'],
             'windows.*.weekday' => ['required', 'integer', 'between:0,6'],
             'windows.*.starts_at' => ['required', 'date_format:H:i'],
-            'windows.*.ends_at' => ['required', 'date_format:H:i', 'after:windows.*.starts_at'],
+            'windows.*.ends_at' => ['required', 'date_format:H:i'],
         ]);
+
+        foreach ($validated['windows'] as $w) {
+            if ($w['ends_at'] <= $w['starts_at']) {
+                throw ValidationException::withMessages(['windows' => [__('The end time must be after the start time.')]]);
+            }
+        }
 
         $model = $this->writableMenuBranch($request, $branch);
         $record = $this->menuOf($model, $menu);

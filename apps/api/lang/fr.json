@@ -665,5 +665,6 @@
     "The branch has no more opening hours today, so there is nothing to pause.": "L'établissement n'a plus d'heures d'ouverture aujourd'hui : il n'y a rien à mettre en pause.",
     "A branch sells only this menu. Give that branch another menu first.": "Un établissement ne vend que cette carte. Donnez-lui d'abord une autre carte.",
     ":name (copy)": ":name (copie)",
-    ":branch would have no menu left. Give it another menu first.": ":branch n'aurait plus aucune carte. Donnez-lui d'abord une autre carte."
+    ":branch would have no menu left. Give it another menu first.": ":branch n'aurait plus aucune carte. Donnez-lui d'abord une autre carte.",
+    "The end time must be after the start time.": "L'heure de fin doit être après l'heure de début."
 }
