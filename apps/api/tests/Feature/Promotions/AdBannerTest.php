@@ -127,6 +127,26 @@ final class AdBannerTest extends TestCase
     }
 
     #[Test]
+    public function a_double_click_on_create_makes_one_banner(): void
+    {
+        // The same form sent twice with its picture: the second answer is the first banner.
+        $key = (string) Str::uuid();
+        $picture = $this->picture();
+        $send = fn (): TestResponse => $this->actingAs($this->admin)->post('/api/v1/admin/ads', [
+            'title' => 'Burger week at Burger Lab',
+            'placement' => 'home_carousel',
+            'target_type' => 'restaurant',
+            'target_restaurant_id' => $this->restaurant->public_id,
+            'starts_at' => '2026-12-01T00:00:00Z',
+            'image' => $picture,
+        ], ['Accept' => 'application/json', 'Content-Type' => 'multipart/form-data; boundary=x', 'Idempotency-Key' => $key]);
+
+        $first = $send()->assertCreated()->json('data.id');
+        $this->assertSame($first, $send()->assertSuccessful()->json('data.id'));
+        $this->assertSame(1, AdBanner::count());
+    }
+
+    #[Test]
     public function the_console_gets_what_the_form_chooses_from(): void
     {
         $this->actingAs($this->admin)->getJson('/api/v1/admin/ads')->assertOk()
