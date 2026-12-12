@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
+use App\Http\Api\V1\Admin\FinanceOverviewController as AdminFinanceOverviewController;
 use App\Http\Api\V1\Admin\LiveOperationsController as AdminLiveOperationsController;
 use App\Http\Api\V1\Admin\MarketingController as AdminMarketingController;
 use App\Http\Api\V1\Admin\SupportChatController as AdminSupportChatController;
@@ -31,6 +32,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         // Give an order to a driver operations chose; the driver still accepts.
         Route::post('deliveries/{delivery}/offer-to-driver', [AdminDeliveryController::class, 'offerToDriver'])
             ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.offer-to-driver');
+
+        // Finance overview: money in and out, commission, payouts, driver cash.
+        Route::get('finance/overview', [AdminFinanceOverviewController::class, 'show'])->middleware('read-replica')->name('finance.overview');
+        Route::get('finance/overview.csv', [AdminFinanceOverviewController::class, 'download'])->middleware(['read-replica', 'throttle:exports'])->name('finance.overview.download');
 
         // Live support chat: the queue, answering, ready answers.
         Route::prefix('support/chats')->name('support.chats.')->group(function (): void {

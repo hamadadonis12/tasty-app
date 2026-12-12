@@ -703,5 +703,6 @@
     "This payment is already being given back.": "Ce paiement est déjà en cours de remboursement.",
     "This payment is above your limit. Ask finance to give it back.": "Ce paiement dépasse votre limite. Demandez à la finance de le rembourser.",
     "Give a customer's payment back from a support chat": "Rembourser le paiement d’un client depuis une discussion du support",
-    ":message": ":message"
+    ":message": ":message",
+    "Choose a period of at most a year, starting before it ends.": "Choisissez une période d’un an au maximum, qui commence avant de finir."
 }

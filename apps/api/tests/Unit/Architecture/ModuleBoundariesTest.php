@@ -125,6 +125,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/ExportController.php' => 'Reporting',
         'Api/V1/Admin/FeatureController.php' => 'Platform',
         'Api/V1/Admin/FinanceController.php' => 'Payments',
+        // The finance overview (close-out).
+        'Api/V1/Admin/FinanceOverviewController.php' => 'Payments',
         'Api/V1/Admin/GrowthController.php' => 'Customers',
         // Vouchers: discount codes with a budget, funding and batches (close-out).
         'Api/V1/Admin/VoucherController.php' => 'Customers',
