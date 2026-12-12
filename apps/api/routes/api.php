@@ -769,3 +769,7 @@ require __DIR__.'/api_admin_contacts.php';
 
 // In-app calls between customer and driver (docs/ops/in-app-calls.md).
 require __DIR__.'/api_calls.php';
+
+// After ordering: chat between customer and driver (docs/ops/order-chat.md),
+// photos on a problem report and the automatic resolution rules.
+require __DIR__.'/api_after_ordering.php';

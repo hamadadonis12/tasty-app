@@ -697,6 +697,18 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('calls-signal', fn (Request $request) => Limit::perMinute(150)
             ->by('calls-signal:'.self::who($request)));
 
+        /*
+         * Chat between customer and driver (docs/ops/order-chat.md): enough
+         * to write freely, not enough to flood the other phone; reading,
+         * read ticks and "typing" more often.
+         */
+        RateLimiter::for('chat-send', fn (Request $request) => [
+            Limit::perMinute(20)->by('chat-send:'.self::who($request)),
+            Limit::perHour(200)->by('chat-send-hour:'.self::who($request)),
+        ]);
+        RateLimiter::for('chat-read', fn (Request $request) => Limit::perMinute(120)
+            ->by('chat-read:'.self::who($request)));
+
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute((int) config('services.rate_limits.api_per_minute'))
             ->by(self::who($request)));
     }
