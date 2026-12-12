@@ -8,6 +8,7 @@ import { Card, ErrorPanel, Pill } from "@/components/ui";
 import { StageActions } from "@/components/stage-actions";
 import { AdjustOrder } from "@/components/adjust-order";
 import { KitchenTicket } from "@/components/kitchen-ticket";
+import { ticketQr } from "@/lib/ticket-qr";
 import { AutoPrintToggle, PrintTicketButton } from "@/components/print-ticket";
 import type { OrderDetail } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -37,7 +38,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
     <>
       {/* Only the ticket prints (an 80 mm kitchen printer); the page does not. */}
       <div className="hidden print:block">
-        <KitchenTicket order={order} t={t} locale={locale} />
+        <KitchenTicket order={order} t={t} locale={locale} qrSvg={await ticketQr(order.id)} />
       </div>
 
       <div className="space-y-4 print:hidden">
@@ -70,7 +71,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
           <ErrorPanel title={t("order.deliveryFailed")} detail={t("order.deliveryFailedDetail")} />
         )}
 
-        <StageActions orderId={order.id} stages={order.available_stages} />
+        <StageActions orderId={order.id} stages={order.available_stages} branchId={order.branch?.id ?? null} />
 
         {order.adjustable && (order.item_lines?.length ?? 0) > 0 && (
           <Card title={t("adjust.title")}>

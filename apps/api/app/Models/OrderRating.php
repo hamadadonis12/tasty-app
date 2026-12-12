@@ -31,6 +31,8 @@ class OrderRating extends Model
             'moderated_at' => 'datetime',
             'restaurant_tags' => 'array',
             'driver_tags' => 'array',
+            'replied_at' => 'datetime',
+            'reported_at' => 'datetime',
         ];
     }
 

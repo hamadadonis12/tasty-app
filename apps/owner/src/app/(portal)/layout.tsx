@@ -33,6 +33,10 @@ const NAV: { group: MessageKey | null; items: NavItem[] }[] = [
     group: "group.menu",
     items: [
       { href: "/menu", label: "nav.menu", icon: "menu", needs: ["owner.menu.manage", "owner.inventory.manage"] },
+      // Many dishes at once, offers, reviews (restaurant portal, advanced pages).
+      { href: "/menu-table", label: "nav.menuTable", icon: "list", needs: ["owner.menu.manage", "owner.inventory.manage"] },
+      { href: "/offers", label: "nav.offers", icon: "tag", needs: ["owner.menu.manage"] },
+      { href: "/reviews", label: "nav.reviews", icon: "message", needs: ["owner.report.view", "owner.menu.manage"] },
       { href: "/menu-extras", label: "nav.menuExtras", icon: "extras", needs: ["owner.menu.manage"] },
       { href: "/hours", label: "nav.hours", icon: "clock", needs: ["owner.hours.manage"] },
       { href: "/listing", label: "nav.listing", icon: "store", needs: ["owner.menu.manage"] },

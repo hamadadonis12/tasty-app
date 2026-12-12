@@ -11,6 +11,7 @@ use App\Application\Orders\ActiveOrderLimit;
 use App\Application\Orders\OrderPayments;
 use App\Application\Orders\OrderScheduling;
 use App\Application\Orders\OrderTips;
+use App\Application\Promotions\OfferPricing;
 use App\Application\Realtime\EventBus;
 use App\Application\Risk\RiskRules;
 use App\Domain\Orders\OrderPaymentMethod;
@@ -331,9 +332,20 @@ final class OrderPlacement
              * (audit G-127). The code's limits are checked again here, under
              * the customer lock, and its use is written with the order.
              */
+            /*
+             * The restaurant's own offer first (restaurant portal, "Offers"):
+             * the best one for this basket, its limits checked again under a
+             * lock on the offer. The restaurant pays for it. The code and
+             * points below count from what is left of the food.
+             */
+            $offer = app(OfferPricing::class)->best($branch, $validated['lines'], (int) $validated['subtotal_centimes'],
+                (int) $validated['delivery_fee_centimes'], $pickup, $currency->value, (int) $customer->id, lock: true);
+            $offerFood = (int) ($offer['food_minor'] ?? 0);
+            $offerDiscount = (int) ($offer['amount_minor'] ?? 0);
+
             $codeQuote = $discountCode === null || trim($discountCode) === ''
                 ? null
-                : app(DiscountCodes::class)->quote($discountCode, $customer, $branch, Money::of($validated['subtotal_centimes'], $currency), lock: true);
+                : app(DiscountCodes::class)->quote($discountCode, $customer, $branch, Money::of($validated['subtotal_centimes'] - $offerFood, $currency), lock: true);
             $codeDiscount = $codeQuote['amount_minor'] ?? 0;
 
             if ($loyaltyPointsToRedeem > 0) {
@@ -351,12 +363,12 @@ final class OrderPlacement
 
                 // Only the points the discount actually used are spent, the
                 // same sum checkout showed (audit G-142, tracker CA-14).
-                $points = $this->loyalty->discountFor($loyaltyPointsToRedeem, $validated['subtotal_centimes'] - $codeDiscount, $currency);
+                $points = $this->loyalty->discountFor($loyaltyPointsToRedeem, $validated['subtotal_centimes'] - $offerFood - $codeDiscount, $currency);
                 $loyaltyPointsToRedeem = $points['points'];
                 $discount = $points['discount_minor'];
             }
 
-            $discount += $codeDiscount;
+            $discount += $codeDiscount + $offerDiscount;
             $total = max(0, $validated['total_centimes'] - $discount);
 
             /*
@@ -453,6 +465,11 @@ final class OrderPlacement
                     'discount_centimes' => $discount,
                     'code_discount_centimes' => $codeDiscount,
                     'discount_code_id' => $codeQuote['code_id'] ?? null,
+                    // The restaurant's offer: part of discount_centimes, and
+                    // what it gave, kept with the order.
+                    'offer_id' => $offer['offer_id'] ?? null,
+                    'offer_discount_centimes' => $offerDiscount,
+                    'offer_terms' => $offer['terms'] ?? null,
                     'total_centimes' => $total,
                     'allowed_vehicle_types' => $pickup ? [] : ['moto', 'car'],
                     'placed_at' => now(),
@@ -547,6 +564,10 @@ final class OrderPlacement
 
             if ($loyaltyPointsToRedeem > 0) {
                 $this->loyalty->redeem($customer, $loyaltyPointsToRedeem, $order);
+            }
+
+            if ($offer !== null && $offerDiscount > 0) {
+                app(OfferPricing::class)->redeem($offer['offer_id'], (int) $order->id, (int) $customer->id, $offerDiscount, $currency->value);
             }
 
             if ($codeQuote !== null && $codeDiscount > 0) {

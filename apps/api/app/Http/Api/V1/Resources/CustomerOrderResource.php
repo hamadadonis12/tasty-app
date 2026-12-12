@@ -9,6 +9,7 @@ use App\Application\Deliveries\DeliveryChat;
 use App\Application\Deliveries\FailedDeliveries;
 use App\Application\Orders\OrderTips;
 use App\Domain\Drivers\DriverCards;
+use App\Application\Promotions\OfferPricing;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderArrival;
 use App\Domain\Orders\OrderStatus;
@@ -180,6 +181,9 @@ final class CustomerOrderResource
                 'discount_centimes' => $order->discount_centimes ?? 0,
                 // The discount-code part of the discount (audit G-127).
                 'code_discount_centimes' => (int) ($order->code_discount_centimes ?? 0),
+                // The restaurant's own offer (restaurant portal, "Offers"), part of discount_centimes.
+                'offer_discount_centimes' => (int) ($order->getAttribute('offer_discount_centimes') ?? 0),
+                'offer_label' => OfferPricing::headlineFor($order->getAttribute('offer_terms')),
                 'loyalty_points_redeemed' => $order->loyalty_points_redeemed ?? 0,
                 // Fee rules and tax (audit G-115): shown on the receipt.
                 'small_order_fee_centimes' => (int) ($order->getAttribute('small_order_fee_centimes') ?? 0),

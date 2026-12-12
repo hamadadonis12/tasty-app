@@ -39,22 +39,110 @@ final class MenuImages
     /** Photos a dish may carry besides its cover (audit G-125). */
     public const MAX_EXTRA_PHOTOS = 6;
 
+    /** The cover photo's smallest size: below it, a dish looks blurred on a phone. */
+    public const MIN_WIDTH = 400;
+
+    public const MIN_HEIGHT = 300;
+
+    /** Square, for menu lists: cut from the centre, so the dish belongs in the middle. */
+    public const THUMB_EDGE = 400;
+
+    /** For the dish page, longest edge. */
+    public const MEDIUM_EDGE = 800;
+
     public function replace(MenuItem $item, UploadedFile $upload): string
     {
+        // The cover is shown everywhere, so it has a minimum size and comes
+        // in smaller copies (restaurant portal, "Menu table").
+        $size = @getimagesize($upload->getRealPath());
+        if ($size !== false && ($size[0] < self::MIN_WIDTH || $size[1] < self::MIN_HEIGHT)) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'image' => [__('Use a photo of at least :width × :height pixels.', ['width' => self::MIN_WIDTH, 'height' => self::MIN_HEIGHT])],
+            ]);
+        }
+
         $path = $this->store($item, $upload);
+        $variants = $this->variants($item, Storage::disk('menu_images')->get($path) ?? '');
         $disk = Storage::disk('menu_images');
 
-        // The old file is removed once the new one is safely written. It used
-        // to stay forever, so every replaced photo was storage nobody could
-        // reach and nobody would ever clean up.
+        // The old files are removed once the new ones are safely written. They
+        // used to stay forever, so every replaced photo was storage nobody
+        // could reach and nobody would ever clean up.
         $previous = $item->image_path;
-        $item->forceFill(['image_path' => $path])->save();
+        $previousVariants = (array) ($item->getAttribute('image_variants') ?? []);
+        $item->forceFill(['image_path' => $path, 'image_variants' => $variants])->save();
 
         if ($previous !== null && $previous !== $path) {
             $disk->delete($previous);
         }
+        foreach ($previousVariants as $old) {
+            if (is_string($old) && ! in_array($old, $variants, true)) {
+                $disk->delete($old);
+            }
+        }
 
         return $path;
+    }
+
+    /**
+     * The cover's smaller copies, by size name, as URLs (null for a photo
+     * uploaded before they existed).
+     *
+     * @return array{thumb: ?string, medium: ?string}
+     */
+    public static function variantUrls(MenuItem $item): array
+    {
+        $variants = (array) ($item->getAttribute('image_variants') ?? []);
+
+        return [
+            'thumb' => isset($variants['thumb']) ? self::url((string) $variants['thumb']) : null,
+            'medium' => isset($variants['medium']) ? self::url((string) $variants['medium']) : null,
+        ];
+    }
+
+    /**
+     * Make the square thumbnail and the medium copy from the stored (already
+     * cleaned) JPEG. A size the server could not make is left out; the
+     * apps then use the full photo.
+     *
+     * @return array{thumb?: string, medium?: string}
+     */
+    private function variants(MenuItem $item, string $jpeg): array
+    {
+        $disk = Storage::disk('menu_images');
+        $base = 'menu-items/'.$item->public_id.'/'.Str::random(16);
+        $made = [];
+
+        foreach (['thumb' => self::THUMB_EDGE, 'medium' => self::MEDIUM_EDGE] as $name => $edge) {
+            $image = @imagecreatefromstring($jpeg);
+            if ($image === false) {
+                continue;
+            }
+            $image = $name === 'thumb' ? $this->squareCrop($image, $edge) : $this->fitWithin($image, $edge);
+
+            ob_start();
+            imagejpeg($image, null, 82);
+            $bytes = (string) ob_get_clean();
+            imagedestroy($image);
+
+            $path = "{$base}-{$name}.jpg";
+            $disk->put($path, $bytes, ['visibility' => 'public', 'ContentType' => 'image/jpeg']);
+            $made[$name] = $path;
+        }
+
+        return $made;
+    }
+
+    private function squareCrop(GdImage $image, int $edge): GdImage
+    {
+        $width = imagesx($image);
+        $height = imagesy($image);
+        $side = min($width, $height);
+        $square = imagecreatetruecolor($edge, $edge);
+        imagecopyresampled($square, $image, 0, 0, intdiv($width - $side, 2), intdiv($height - $side, 2), $edge, $edge, $side, $side);
+        imagedestroy($image);
+
+        return $square;
     }
 
     /**

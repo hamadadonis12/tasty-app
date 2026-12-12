@@ -43,6 +43,7 @@ final class FinancePresenter
             // Cash the party already holds (a restaurant's counter takings,
             // a driver's cash from customers), taken off the net (review F1, F4).
             'cash_held_minor' => (int) $s->getAttribute('cash_held_minor'),
+            'offers_minor' => (int) $s->getAttribute('offers_minor'),
             'net_minor' => (int) $s->getAttribute('net_minor'),
             // Which way the money goes: to the party, or owed by it to
             // TastyLife when the net is negative.
@@ -70,6 +71,7 @@ final class FinancePresenter
                     'commission_minor' => (int) $l->getAttribute('commission_minor'),
                     'adjustment_minor' => (int) $l->getAttribute('adjustment_minor'),
                     'cash_held_minor' => (int) $l->getAttribute('cash_held_minor'),
+                    'offer_minor' => (int) $l->getAttribute('offer_minor'),
                     'net_minor' => (int) $l->getAttribute('net_minor'),
                 ])->values()->all();
         }

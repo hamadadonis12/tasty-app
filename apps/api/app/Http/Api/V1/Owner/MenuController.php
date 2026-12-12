@@ -538,6 +538,9 @@ final class MenuController extends Controller
             'description' => $item->description,
             'price_centimes' => $item->price_centimes,
             'image_url' => MenuImages::url($item->image_path),
+            // Smaller copies of the cover: a square for lists, a medium one for the dish page.
+            'image_variants' => MenuImages::variantUrls($item),
+            'category_id' => $item->category?->public_id,
             'position' => $item->position,
 
             'availability' => $setting?->availability->value ?? Availability::Available->value,

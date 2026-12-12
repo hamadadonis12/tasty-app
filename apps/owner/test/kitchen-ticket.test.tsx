@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { afterEach, before, beforeEach, describe, it } from "node:test";
 
-import { apiAnswers, cookieJar, resetNext } from "./support/next.ts";
-import { render, settle, type Rendered } from "./support/dom.tsx";
+import { apiAnswers, cookieJar, requestHeaders, resetNext } from "./support/next.ts";
+import { click, render, settle, type Rendered } from "./support/dom.tsx";
 import type { OrderDetail } from "../src/lib/types.ts";
 
 /**
@@ -13,6 +13,7 @@ let KitchenTicket: typeof import("../src/components/kitchen-ticket.tsx").Kitchen
 let printing: typeof import("../src/components/print-ticket.tsx");
 let tickets: typeof import("../src/lib/ticket-printing.ts");
 let OrderPage: typeof import("../src/app/(portal)/orders/[order]/page.tsx").default;
+let ticketQr: typeof import("../src/lib/ticket-qr.ts");
 let translatorFor: typeof import("../src/lib/i18n/translate.ts").translatorFor;
 
 let headers: typeof import("../security-headers.ts");
@@ -24,6 +25,7 @@ before(async () => {
   tickets = await import("../src/lib/ticket-printing.ts");
   OrderPage = (await import("../src/app/(portal)/orders/[order]/page.tsx")).default;
   ({ translatorFor } = await import("../src/lib/i18n/translate.ts"));
+  ticketQr = await import("../src/lib/ticket-qr.ts");
 });
 
 let view: Rendered | null = null;
@@ -136,10 +138,23 @@ describe("printing accepted orders by themselves", () => {
     const after = { id: "o-new", status: "preparing", accepted_at: "2026-12-08T09:01:00Z" };
     const cancelled = { id: "o-gone", status: "cancelled", accepted_at: "2026-12-08T09:02:00Z" };
 
-    view = await render(<printing.AutoPrintTickets branchId="b-gombe" orders={[before, after, cancelled]} />);
-    await settle();
+    // Every frame put on the page, even one removed again at once (the
+    // test browser refuses to load frames, which counts as a failed print).
+    const frames: (string | null)[] = [];
+    const append = document.body.appendChild.bind(document.body);
+    document.body.appendChild = (<T extends Node>(node: T): T => {
+      if (node instanceof HTMLIFrameElement) frames.push(node.getAttribute("src"));
+      return append(node);
+    }) as typeof document.body.appendChild;
 
-    const frames = [...document.querySelectorAll("iframe")].map((f) => f.getAttribute("src"));
+    try {
+      view = await render(<printing.AutoPrintTickets branchId="b-gombe" orders={[before, after, cancelled]} />);
+      await settle();
+      for (let i = 0; i < 50 && printing.ticketWaiting("o-new"); i++) await new Promise((r) => setTimeout(r, 20));
+    } finally {
+      document.body.appendChild = append;
+    }
+
     assert.deepEqual(frames, ["/ticket/o-new"]);
     // Not recorded until the ticket has loaded and print() has run (review H1).
     assert.equal(tickets.hasPrinted("o-new"), false);
@@ -198,6 +213,60 @@ describe("printing accepted orders by themselves", () => {
     assert.equal(tickets.hasPrinted("o-0"), false);
     assert.equal(tickets.hasPrinted("o-319"), true);
     assert.equal(tickets.shouldAutoPrint({ status: "accepted", accepted_at: null }, "2026-12-08T09:00:00Z"), false);
+  });
+});
+
+describe("the ticket's QR code, reprinting and printing on accept", () => {
+  it("prints a QR code linking to the order's page in this portal, with the reference under it", async () => {
+    requestHeaders.set("host", "owner.tastylife.test");
+    requestHeaders.set("x-forwarded-proto", "https");
+    assert.equal(await ticketQr.orderLink(ORDER), `https://owner.tastylife.test/orders/${ORDER}`);
+
+    const svg = await ticketQr.ticketQr(ORDER);
+    assert.ok(svg?.startsWith("<svg"));
+    view = await render(<KitchenTicket order={order()} t={translatorFor("fr")} locale="fr" qrSvg={svg} />, "fr");
+    assert.ok(view.get(".ticket-qr svg"));
+    assert.match(view.text(), /Scannez pour ouvrir la commande · TL-4821/);
+  });
+
+  it("the order page's ticket carries the QR code", async () => {
+    requestHeaders.set("host", "owner.tastylife.test");
+    apiAnswers(() => ({ body: { data: order() } }));
+    view = await render(await OrderPage({ params: Promise.resolve({ order: ORDER }) }));
+    assert.ok(view.get(".kitchen-ticket .ticket-qr svg"));
+  });
+
+  it("says Reprint ticket once this browser has printed it", async () => {
+    window.print = () => {};
+    view = await render(<printing.PrintTicketButton orderId={ORDER} />);
+    const button = view.byText("Print ticket", "button");
+    await click(button);
+    assert.ok(view.byText("Reprint ticket", "button"));
+    assert.equal(tickets.hasPrinted(ORDER), true);
+  });
+
+  it("printOrderTicket never queues the same order twice, and skips a printed one unless asked again", async () => {
+    const first = printing.printOrderTicket("o-a");
+    assert.equal(printing.printOrderTicket("o-a"), first);
+    assert.equal(printing.ticketWaiting("o-a"), true);
+
+    tickets.markPrinted("o-b");
+    assert.equal(await printing.printOrderTicket("o-b"), false);
+    assert.equal(printing.ticketWaiting("o-b"), false);
+    // Refused ids never reach a frame.
+    assert.equal(await printing.printOrderTicket("../admin"), false);
+  });
+
+  it("accepting prints at once only when automatic printing is on for the order's branch", () => {
+    printing.printIfAutoPrinting("o-c", "b-gombe");
+    assert.equal(printing.ticketWaiting("o-c"), false);
+
+    tickets.writeAutoPrint(true, "b-gombe");
+    printing.printIfAutoPrinting("o-c", null);
+    assert.equal(printing.ticketWaiting("o-c"), false);
+
+    printing.printIfAutoPrinting("o-c", "b-gombe");
+    assert.equal(printing.ticketWaiting("o-c"), true);
   });
 });
 

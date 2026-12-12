@@ -843,3 +843,5 @@ require __DIR__.'/api_privacy.php';
 // After ordering: chat between customer and driver (docs/ops/order-chat.md),
 // photos on a problem report and the automatic resolution rules.
 require __DIR__.'/api_after_ordering.php';
+// The restaurant portal's offers, reviews, bulk menu and report downloads.
+require __DIR__.'/api_restaurant_portal.php';
