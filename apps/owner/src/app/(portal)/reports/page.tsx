@@ -51,7 +51,7 @@ export default async function ReportsPage({
           <span className="text-black/65">{t("reports.to")}</span>
           <input type="date" name="to" defaultValue={report.to.slice(0, 10)} className="min-h-11 rounded-xl border border-black/15 bg-white px-3" />
         </label>
-        <button type="submit" className="min-h-11 rounded-xl bg-ink px-4 font-semibold text-white">
+        <button type="submit" className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-on-primary">
           {t("reports.show")}
         </button>
         <span className="pb-3 text-black/60">

@@ -8,7 +8,7 @@ import { ErrorPanel } from "@/components/ui";
 import { confirmTwoFactor, disableTwoFactor, startTwoFactor, type SetupState } from "@/lib/two-factor-actions";
 
 const input = "mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base";
-const primary = "rounded-xl bg-ink px-4 py-3 text-base font-semibold text-white disabled:opacity-60";
+const primary = "rounded-xl bg-primary px-4 py-3 text-base font-semibold text-on-primary disabled:opacity-60";
 
 /**
  * Turning two-factor on: a secret, a first code, then the recovery codes -

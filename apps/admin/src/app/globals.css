@@ -11,26 +11,198 @@
 @import "tailwindcss";
 
 /*
- * The palette. In Tailwind 4 a `--color-*` custom property *is* the theme
- * entry: defining `--color-paper` here is what makes `bg-paper` exist.
+ * The portal look (docs/product/portal-design.md).
+ *
+ * The owner said the portals looked like a desert: a sand page, sand cards,
+ * black buttons. Now: a cool light-grey page, white cards with a thin border,
+ * near-black text, and the TastyLife orange kept for the one thing on a
+ * screen we want pressed (the main button) and for "you are here" in the
+ * menu. Green, amber, red and blue only ever mean good, careful, wrong and
+ * for information.
+ *
+ * The same block is in apps/owner and apps/admin: keep the two in step.
+ * The values are plain CSS variables first so a dark version can be added
+ * later by changing them in one place.
  */
+:root {
+  --tl-page: #f7f8fa;
+  --tl-surface: #ffffff;
+  --tl-surface-muted: #f2f4f7;
+  --tl-border: #e4e7ec;
+  --tl-border-strong: #d0d5dd;
+
+  --tl-text: #101828;
+  --tl-text-muted: #475467;
+  --tl-text-subtle: #667085;
+
+  /* The logo orange, as in the apps (packages/design-tokens). Paired with
+     near-black text, like the logo: white on this orange is too faint to read. */
+  --tl-brand: #ff9930;
+  --tl-brand-hover: #f2861a;
+  --tl-brand-soft: #fff4e8;
+  --tl-brand-text: #9a4a00;
+  --tl-on-brand: #0a0a0a;
+
+  --tl-success: #067647;
+  --tl-success-soft: #ecfdf3;
+  --tl-warning: #b54708;
+  --tl-warning-soft: #fffaeb;
+  --tl-danger: #d92d20;
+  --tl-danger-soft: #fef3f2;
+  --tl-info: #175cd3;
+  --tl-info-soft: #eff8ff;
+
+  --tl-sidebar-width: 15rem;
+  --tl-sidebar-collapsed: 4.5rem;
+  --tl-topbar-height: 3.5rem;
+}
+
+/*
+ * In Tailwind 4 a `--color-*` entry *is* the theme: defining `--color-paper`
+ * is what makes `bg-paper` exist. `inline` makes each class use the variable
+ * itself, so the values above stay the only place a colour is written.
+ *
+ * Black is the near-black text colour rather than pure black, so the many
+ * `text-black/60` and `border-black/10` across the pages turn into cool greys
+ * instead of warm ones without touching each page.
+ */
+@theme inline {
+  --color-paper: var(--tl-page);
+  --color-surface: var(--tl-surface);
+  --color-muted: var(--tl-surface-muted);
+  --color-line: var(--tl-border);
+  --color-line-strong: var(--tl-border-strong);
+  --color-ink: var(--tl-text);
+  --color-black: var(--tl-text);
+  --color-brand: var(--tl-brand);
+  --color-brand-soft: var(--tl-brand-soft);
+  --color-brand-text: var(--tl-brand-text);
+  --color-primary: var(--tl-brand);
+  --color-primary-hover: var(--tl-brand-hover);
+  --color-on-primary: var(--tl-on-brand);
+  --color-success: var(--tl-success);
+  --color-warning: var(--tl-warning);
+  --color-danger: var(--tl-danger);
+  --color-info: var(--tl-info);
+}
+
 @theme {
-  --color-brand: #f39c2b;
-  --color-ink: #0a0a0a;
-  --color-paper: #fbf8ef;
-  --color-success: #4caf50;
-  --color-warning: #ffc107;
-  --color-danger: #f44336;
-  --color-info: #2196f3;
+  /* Corners: 8 px for controls, 10 px for panels inside cards, 12 px for cards. */
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.75rem;
+
+  /* One quiet shadow; borders do most of the work. */
+  --shadow-sm: 0 1px 2px 0 rgb(16 24 40 / 0.05);
+  --shadow-md: 0 4px 8px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.04);
+  --shadow-lg: 0 12px 16px -4px rgb(16 24 40 / 0.08), 0 4px 6px -2px rgb(16 24 40 / 0.03);
 
   /* No webfont: a portal used in a kitchen should not wait on a download, and
      every platform this runs on has a good interface face already. */
   --font-sans:
-    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
-body {
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font-family: var(--font-sans);
+@layer base {
+  body {
+    background: var(--tl-page);
+    color: var(--tl-text);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  h1 {
+    letter-spacing: -0.01em;
+  }
+
+  /* Tailwind 4 dropped the hand cursor on buttons; a portal wants it back. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Form fields: white, a visible grey edge, and an orange ring when in use. */
+  input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"])),
+  select,
+  textarea {
+    background-color: var(--tl-surface);
+    border-color: var(--tl-border-strong);
+    color: var(--tl-text);
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--tl-text-subtle);
+  }
+
+  input:where(:not([type="checkbox"], [type="radio"])):focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+    border-color: var(--tl-brand);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--tl-brand) 25%, transparent);
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--tl-brand);
+  }
+
+  /* Everything else that can be reached by keyboard shows where it is. */
+  :where(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--tl-brand);
+    outline-offset: 2px;
+  }
+
+  /* Tables: small grey headings, rows separated by a hairline. */
+  th {
+    font-weight: 500;
+    color: var(--tl-text-subtle);
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--tl-brand) 30%, transparent);
+  }
+}
+
+/* The main button's hover. Outside any layer so it wins over `bg-primary`. */
+.bg-primary:where(button, a, [role="button"]):not(:disabled):hover {
+  background-color: var(--tl-brand-hover);
+}
+
+@layer components {
+  /* A loading block that shimmers (still, when motion is turned down). */
+  .tl-skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--tl-surface-muted) 25%,
+      color-mix(in oklab, var(--tl-surface-muted) 40%, white) 50%,
+      var(--tl-surface-muted) 75%
+    );
+    background-size: 200% 100%;
+    animation: tl-shimmer 1.4s ease-in-out infinite;
+    border-radius: 0.5rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tl-skeleton {
+      animation: none;
+    }
+  }
+}
+
+@keyframes tl-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
 }

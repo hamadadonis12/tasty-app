@@ -100,7 +100,7 @@ export function KycDecision({
           label={t("src_c_kyc_decision.record_decision")}
           pendingLabel={t("src_c_kyc_decision.recording")}
           pending={pending}
-          className="rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+          className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary disabled:opacity-60"
         />
         )}
       </form>

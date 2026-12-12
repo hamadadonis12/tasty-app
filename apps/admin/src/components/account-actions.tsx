@@ -42,7 +42,7 @@ export function AccountActions({ userId, suspended }: { userId: string; suspende
         label={t(`accounts.action.${action}` as MessageKey)}
         pendingLabel={t("src_c_delivery_controls.working")}
         pending={pending}
-        className={`rounded-xl px-3 py-1.5 font-semibold ${action === "suspend" ? "bg-red-700 text-white" : "bg-ink text-white"}`}
+        className={`rounded-xl px-3 py-1.5 font-semibold ${action === "suspend" ? "bg-red-700 text-white" : "bg-primary text-on-primary"}`}
       />
       {state && !state.ok && <ErrorPanel title={t("accounts.failed")} detail={state.message} />}
       {state?.ok && (
@@ -66,7 +66,7 @@ export function AdministratorInvite() {
         label={t("accounts.addAdmin")}
         pendingLabel={t("src_c_delivery_controls.working")}
         pending={pending}
-        className="rounded-xl bg-ink px-3 py-1.5 font-semibold text-white"
+        className="rounded-xl bg-primary px-3 py-1.5 font-semibold text-on-primary"
       />
       {state && <p className={`w-full ${state.ok ? "text-emerald-800" : "text-red-800"}`}>{state.message}</p>}
     </form>

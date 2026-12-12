@@ -143,7 +143,7 @@ export default async function DeliveriesPage({
         <div className="flex flex-wrap gap-2 text-sm">
           <Link
             href="/deliveries"
-            className={`rounded-full px-3 py-1 ${!filters.stage && filters.stuck !== "1" ? "bg-ink text-white" : "bg-black/5"}`}
+            className={`rounded-full px-3 py-1 ${!filters.stage && filters.stuck !== "1" ? "bg-primary text-on-primary" : "bg-black/5"}`}
           >
             {t("src_deliveries_page.all")}
           </Link>
@@ -155,13 +155,13 @@ export default async function DeliveriesPage({
           </Link>
           <Link
             href="/deliveries?stuck=1"
-            className={`rounded-full px-3 py-1 ${filters.stuck === "1" ? "bg-ink text-white" : "bg-black/5"}`}
+            className={`rounded-full px-3 py-1 ${filters.stuck === "1" ? "bg-primary text-on-primary" : "bg-black/5"}`}
           >
             {t("src_deliveries_page.not_moving")}
           </Link>
           <Link
             href="/deliveries?grouped=1"
-            className={`rounded-full px-3 py-1 ${filters.grouped === "1" ? "bg-ink text-white" : "bg-black/5"}`}
+            className={`rounded-full px-3 py-1 ${filters.grouped === "1" ? "bg-primary text-on-primary" : "bg-black/5"}`}
           >
             {t("delivery.grouped")}
           </Link>
@@ -169,7 +169,7 @@ export default async function DeliveriesPage({
             <Link
               key={stage}
               href={`/deliveries?stage=${stage}`}
-              className={`rounded-full px-3 py-1 ${filters.stage === stage ? "bg-ink text-white" : "bg-black/5"}`}
+              className={`rounded-full px-3 py-1 ${filters.stage === stage ? "bg-primary text-on-primary" : "bg-black/5"}`}
             >
               {t(`chip.${stage}`)}
             </Link>

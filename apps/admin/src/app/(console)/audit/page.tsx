@@ -82,7 +82,7 @@ export default async function AuditPage({
         <div className="flex flex-wrap gap-2 text-sm">
           <Link
             href="/audit"
-            className={`rounded-full px-3 py-1 ${!filters.action ? "bg-ink text-white" : "bg-black/5"}`}
+            className={`rounded-full px-3 py-1 ${!filters.action ? "bg-primary text-on-primary" : "bg-black/5"}`}
           >
             {t("src_audit_page.everything")}
           </Link>
@@ -90,7 +90,7 @@ export default async function AuditPage({
             <Link
               key={filter.prefix}
               href={`/audit?action=${encodeURIComponent(filter.prefix)}`}
-              className={`rounded-full px-3 py-1 ${filters.action === filter.prefix ? "bg-ink text-white" : "bg-black/5"}`}
+              className={`rounded-full px-3 py-1 ${filters.action === filter.prefix ? "bg-primary text-on-primary" : "bg-black/5"}`}
             >
               {t(filter.label)}
             </Link>
@@ -111,7 +111,7 @@ export default async function AuditPage({
             <span className="text-black/60">{t("orders.to")}</span>
             <input type="date" name="to" defaultValue={kept.to ?? ""} className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2" />
           </label>
-          <button type="submit" className="rounded-lg bg-ink px-4 py-2 font-medium text-white">
+          <button type="submit" className="rounded-lg bg-primary px-4 py-2 font-medium text-on-primary">
             {t("orders.find")}
           </button>
         </form>

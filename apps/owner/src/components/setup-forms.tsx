@@ -10,7 +10,7 @@ import { useT } from "@/components/i18n-provider";
 import type { MessageKey } from "@/lib/i18n/translate";
 
 const input = "mt-1 min-h-11 w-full rounded-xl border border-black/15 bg-white px-3 text-sm";
-const primary = "min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-white disabled:opacity-60";
+const primary = "min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-60";
 
 /**
  * Getting a new restaurant ready to take orders (audit G-120).

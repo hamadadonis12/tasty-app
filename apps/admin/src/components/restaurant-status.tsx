@@ -78,7 +78,7 @@ export function RestaurantStatusForm({
         )}
 
         {status === current ? (
-          <button type="button" disabled className="rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white opacity-60">
+          <button type="button" disabled className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary opacity-60">
             {t("src_c_restaurant_status.no_change")}
           </button>
         ) : (
@@ -87,7 +87,7 @@ export function RestaurantStatusForm({
             pendingLabel={t("src_c_restaurant_status.saving")}
             pending={pending}
             className={`rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60 ${
-              status === "suspended" ? "bg-red-700 text-white" : "bg-ink text-white"
+              status === "suspended" ? "bg-red-700 text-white" : "bg-primary text-on-primary"
             }`}
           />
         )}

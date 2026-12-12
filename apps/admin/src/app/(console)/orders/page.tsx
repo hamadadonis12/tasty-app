@@ -92,7 +92,7 @@ export default async function OrdersPage({
             <span className="text-black/60">{t("orders.to")}</span>
             <input type="date" name="to" defaultValue={kept.to ?? ""} className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2" />
           </label>
-          <button type="submit" className="rounded-lg bg-ink px-4 py-2 font-medium text-white">
+          <button type="submit" className="rounded-lg bg-primary px-4 py-2 font-medium text-on-primary">
             {t("orders.find")}
           </button>
         </form>

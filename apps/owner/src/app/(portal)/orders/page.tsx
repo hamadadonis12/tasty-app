@@ -58,7 +58,7 @@ export default async function OrdersPage({
             href={`/orders?status=${tab}`}
             aria-current={status === tab ? "page" : undefined}
             className={`min-h-11 rounded-xl px-3 py-2 text-sm font-medium ${
-              status === tab ? "bg-ink text-white" : "border border-black/15 bg-white"
+              status === tab ? "bg-primary text-on-primary" : "border border-black/15 bg-white"
             }`}
           >
             {t(`orders.tab.${tab}`)}

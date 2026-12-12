@@ -76,7 +76,7 @@ export default async function CustomersPage({
               ))}
             </select>
           </label>
-          <button type="submit" className="rounded-lg bg-ink px-4 py-2 font-medium text-white">
+          <button type="submit" className="rounded-lg bg-primary px-4 py-2 font-medium text-on-primary">
             {t("orders.find")}
           </button>
         </form>
