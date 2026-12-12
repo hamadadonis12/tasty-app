@@ -22,12 +22,12 @@ to French.
 - Only the order's customer and the driver carrying it. A driver the order
   was taken away from no longer sees it; anyone else gets "not found".
 - Only while the delivery is under way and up to **30 minutes** after it was
-  delivered or cancelled (`CHAT` config: `chat.window_minutes_after`).
+  delivered or cancelled (`CHAT_WINDOW_MINUTES_AFTER`).
 - Phone numbers and email addresses typed into a message are replaced with
   `•••` before the message is stored; the message is marked so both sides see
   why.
 - Messages are stored encrypted and **deleted after 30 days**
-  (`chat:prune`, daily at 03:20 UTC; `chat.retention_days`).
+  (`chat:prune`, daily at 03:20 UTC; `CHAT_RETENTION_DAYS`).
 - At most 300 messages per delivery, 500 characters each.
 - The switch is the `order-chat` feature (console > Features, or
   `FEATURE_ORDER_CHAT_PERCENT`). Off: no chat button anywhere, the routes
