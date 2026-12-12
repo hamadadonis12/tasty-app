@@ -8,6 +8,7 @@ use App\Application\Audit\AuditLogger;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -30,7 +31,7 @@ use Illuminate\Support\Facades\Cache;
  */
 final class DriverLocationController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __construct(private readonly AuditLogger $audit) {}
 
@@ -39,7 +40,8 @@ final class DriverLocationController extends Controller
     {
         $this->requirePermission($request, Permission::AdminDriverLiveLocation);
 
-        $drivers = Driver::where('availability', 'online')
+        // Only the administrator's cities (tracker B1).
+        $drivers = $this->inAdminCities(Driver::where('availability', 'online'), 'city_id')
             ->with(['user:id,name', 'currentLocation', 'activeVehicle'])
             ->get();
 
@@ -62,7 +64,7 @@ final class DriverLocationController extends Controller
     {
         $this->requirePermission($request, Permission::AdminDriverLiveLocation);
 
-        $model = Driver::where('public_id', $driver)
+        $model = $this->inAdminCities(Driver::where('public_id', $driver), 'city_id')
             ->with(['user:id,name', 'currentLocation', 'activeVehicle'])
             ->first();
 

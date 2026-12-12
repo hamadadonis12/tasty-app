@@ -12,6 +12,7 @@ use App\Domain\Accounts\Permission;
 use App\Domain\Drivers\KycStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Resources\AdminDriverResource;
 use App\Http\Api\V1\Support\ApiResponse;
@@ -26,7 +27,7 @@ use Illuminate\Validation\Rule;
 
 final class DriverController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __construct(private readonly KycService $kyc) {}
 
@@ -39,7 +40,8 @@ final class DriverController extends Controller
         ]);
 
         // Shared with the drivers download (G-129).
-        $drivers = app(AdminDriverSearch::class)->query($validated)
+        // Only the administrator's cities (tracker B1).
+        $drivers = $this->inAdminCities(app(AdminDriverSearch::class)->query($validated), 'city_id')
             ->with(['user', 'activeVehicle', 'currentLocation', 'currentDelivery.order'])
             ->orderBy('id')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
@@ -56,7 +58,7 @@ final class DriverController extends Controller
     {
         $this->requirePermission($request, Permission::AdminDriverView);
 
-        $model = Driver::where('public_id', $driver)
+        $model = $this->inAdminCities(Driver::where('public_id', $driver), 'city_id')
             ->with(['user', 'vehicles', 'documents', 'kycEvents', 'currentLocation'])
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
@@ -83,7 +85,7 @@ final class DriverController extends Controller
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $model = Driver::where('public_id', $driver)
+        $model = $this->inAdminCities(Driver::where('public_id', $driver), 'city_id')
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
         $updated = $this->kyc->decide(
@@ -108,7 +110,7 @@ final class DriverController extends Controller
     {
         $this->requirePermission($request, Permission::AdminDriverKycReview);
 
-        $model = DriverDocument::where('public_id', $document)
+        $model = $this->inAdminCities(DriverDocument::where('public_id', $document), 'driver.city_id')
             ->whereHas('driver', fn ($q) => $q->where('public_id', $driver))
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
@@ -131,7 +133,7 @@ final class DriverController extends Controller
             'note' => ['required_if:decision,rejected', 'nullable', 'string', 'max:255'],
         ]);
 
-        $model = DriverDocument::where('public_id', $document)
+        $model = $this->inAdminCities(DriverDocument::where('public_id', $document), 'driver.city_id')
             ->whereHas('driver', fn ($q) => $q->where('public_id', $driver))
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
@@ -160,7 +162,7 @@ final class DriverController extends Controller
         $today = DocumentExpiry::today();
         $until = $today->addDays((int) ($validated['within_days'] ?? 30));
 
-        $rows = DriverDocument::query()
+        $rows = $this->inAdminCities(DriverDocument::query(), 'driver.city_id')
             ->where('status', 'approved')
             ->whereNotNull('expires_on')
             ->where('expires_on', '<=', $until->toDateString())

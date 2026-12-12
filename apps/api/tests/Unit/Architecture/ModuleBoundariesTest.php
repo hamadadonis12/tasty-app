@@ -102,6 +102,8 @@ final class ModuleBoundariesTest extends TestCase
     /** app/Http files => the module whose work they start or show. */
     private const HTTP_MODULE = [
         'Api/V1/Admin/AccountController.php' => 'Identity',
+        // Administrator roles and cities (tracker B1).
+        'Api/V1/Admin/TeamController.php' => 'Identity',
         // Promoted banners in the customer app (owner request, ads).
         'Api/V1/Admin/AdBannerController.php' => 'Catalogue',
         // Business figures, customer lookup and list downloads read every module (G-82, G-129).
@@ -177,6 +179,8 @@ final class ModuleBoundariesTest extends TestCase
         // Chat between an order's customer and its driver.
         'Api/V1/Chat/ChatController.php' => 'Fulfilment',
         'Api/V1/Concerns/RequiresPermission.php' => 'Identity',
+        // Keeping an administrator to their cities, for every module's endpoints (B1).
+        'Api/V1/Concerns/LimitsToAdminCities.php' => 'Platform',
         'Api/V1/Customer/AdController.php' => 'Catalogue',
         'Api/V1/Customer/AddressController.php' => 'Customers',
         'Api/V1/Customer/AuthController.php' => 'Customers',

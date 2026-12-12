@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Admin;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Cities\AdminCityScope;
 use App\Application\Support\ChatCustomerDirectory;
 use App\Application\Support\SupportChats;
 use App\Domain\Accounts\Permission;
@@ -17,6 +18,7 @@ use App\Models\SupportCannedReply;
 use App\Models\SupportChat;
 use App\Models\SupportChatMessage;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -50,7 +52,7 @@ final class SupportChatController extends Controller
         ]);
 
         $status = $validated['status'] ?? 'open';
-        $chats = SupportChat::query()
+        $chats = $this->chatsInMyCities()
             ->when($status === 'open', fn ($q) => $q->where('status', '!=', 'closed'))
             ->when($status !== 'open', fn ($q) => $q->where('status', $status))
             ->when($request->boolean('mine'), fn ($q) => $q->where('assigned_to', $request->user()->id))
@@ -74,7 +76,7 @@ final class SupportChatController extends Controller
         ]));
 
         return ApiResponse::paginated($chats, meta: [
-            'waiting' => SupportChat::query()->where('status', 'waiting')->count(),
+            'waiting' => $this->chatsInMyCities()->where('status', 'waiting')->count(),
             'first_response_minutes' => (int) config('support.chat.first_response_minutes'),
             'reply_minutes' => (int) config('support.chat.reply_minutes'),
         ]);
@@ -236,7 +238,19 @@ final class SupportChatController extends Controller
 
     private function find(string $publicId): SupportChat
     {
-        return SupportChat::query()->where('public_id', $publicId)->with('messages')
+        return $this->chatsInMyCities()->where('public_id', $publicId)->with('messages')
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+    }
+
+    /**
+     * Chats an administrator limited to cities may see (tracker B1): those
+     * about an order in their cities, and those about no order at all,
+     * which belong to everyone.
+     *
+     * @return Builder<SupportChat>
+     */
+    private function chatsInMyCities(): Builder
+    {
+        return app(AdminCityScope::class)->restrict(SupportChat::query(), request()->user(), 'order.branch.city_id', orUnlinked: true);
     }
 }

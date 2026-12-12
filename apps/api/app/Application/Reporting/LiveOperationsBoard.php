@@ -52,6 +52,7 @@ final class LiveOperationsBoard
 
     /**
      * @param  array{city?: ?string, stage?: ?string, late_only?: bool, vehicle?: ?string}  $filters
+     * @param  list<int>|null  $allowedCities  the cities the viewer is limited to, null for all (tracker B1)
      * @return array{
      *     generated_at: string,
      *     counts: array{active: int, late: int, waiting_for_driver: int, online_drivers: int, free_drivers: int},
@@ -60,7 +61,7 @@ final class LiveOperationsBoard
      *     drivers: list<array<string, mixed>>|null
      * }
      */
-    public function snapshot(array $filters, bool $withDriverPositions): array
+    public function snapshot(array $filters, bool $withDriverPositions, ?array $allowedCities = null): array
     {
         $now = CarbonImmutable::now();
         $cityId = $this->cityId($filters['city'] ?? null);
@@ -72,6 +73,7 @@ final class LiveOperationsBoard
         $query = Delivery::query()
             ->whereIn('stage', array_map(fn (DeliveryStage $s): string => $s->value, $stages))
             ->when($cityId !== null, fn (Builder $q) => $q->whereHas('order.branch', fn (Builder $b) => $b->where('city_id', $cityId)))
+            ->when($allowedCities !== null, fn (Builder $q) => $q->whereHas('order.branch', fn (Builder $b) => $b->whereIn('city_id', $allowedCities)))
             ->when(($filters['vehicle'] ?? null) !== null, fn (Builder $q) => $q->whereHas(
                 'driver.activeVehicle',
                 fn (Builder $v) => $v->where('type', $filters['vehicle']),
@@ -104,6 +106,7 @@ final class LiveOperationsBoard
 
         $drivers = Driver::query()->where('availability', 'online')
             ->when($cityId !== null, fn (Builder $q) => $q->where('city_id', $cityId))
+            ->when($allowedCities !== null, fn (Builder $q) => $q->whereIn('city_id', $allowedCities))
             ->when(($filters['vehicle'] ?? null) !== null, fn (Builder $q) => $q->whereHas('activeVehicle', fn (Builder $v) => $v->where('type', $filters['vehicle'])))
             ->with(['user:id,name', 'currentLocation', 'activeVehicle'])
             ->withCount('liveDeliveries')

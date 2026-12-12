@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Auth;
 
+use App\Application\Accounts\AdminRoles;
 use App\Application\Accounts\TwoFactor;
 use App\Application\Accounts\TwoFactorPolicy;
 use App\Application\Audit\AuditLogger;
+use App\Application\Cities\AdminCityScope;
 use App\Application\Devices\DeviceRegistry;
 use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Accounts\Role;
@@ -14,6 +16,7 @@ use App\Domain\Shared\ErrorCode;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Api\V1\Support\CurrentCredential;
 use App\Http\Controllers\Controller;
+use App\Models\AdministratorRole;
 use App\Models\Driver;
 use App\Models\User;
 use App\Support\Security\KnownSignIns;
@@ -214,6 +217,20 @@ final class LoginController extends Controller
             'role' => $user->primaryRole()?->value,
             'role_label' => $user->primaryRole()?->label(),
             'permissions' => $user->getAllPermissions()->pluck('name')->values(),
+            /**
+             * An administrator's roles, by name (tracker B1). Empty for everyone else.
+             *
+             * @var list<string>
+             */
+            'admin_roles' => $user->isAdmin()
+                ? array_map(fn (AdministratorRole $r): string => $r->displayName(), app(AdminRoles::class)->rolesOf($user))
+                : [],
+            /**
+             * The cities an administrator is limited to; empty for every city.
+             *
+             * @var list<array{id: string, name: string}>
+             */
+            'admin_cities' => $user->isAdmin() ? (app(AdminCityScope::class)->citiesOf([(int) $user->id])[(int) $user->id] ?? []) : [],
             'two_factor_enabled' => $user->hasTwoFactor(),
             // True when this account may not use the admin console until it
             // turns two-factor on, so the console can send them to set it up.

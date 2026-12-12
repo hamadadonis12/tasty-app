@@ -10,6 +10,7 @@ use App\Domain\Accounts\Permission;
 use App\Domain\Accounts\Role;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -28,7 +29,7 @@ use Illuminate\Validation\Rule;
  */
 final class SupportController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function cases(Request $request): JsonResponse
     {
@@ -40,7 +41,8 @@ final class SupportController extends Controller
             'mine' => ['nullable', 'boolean'],
         ]);
 
-        $cases = SupportCase::query()
+        // Only the administrator's cities (tracker B1).
+        $cases = $this->inAdminCities(SupportCase::query(), 'city_id')
             ->when(($validated['status'] ?? null) === 'unresolved', fn ($q) => $q->where('status', '!=', 'resolved'))
             ->when(isset($validated['status']) && $validated['status'] !== 'unresolved', fn ($q) => $q->where('status', $validated['status']))
             ->when(isset($validated['team']), fn ($q) => $q->whereHas('team', fn ($t) => $t->where('code', $validated['team'])))
@@ -53,7 +55,7 @@ final class SupportController extends Controller
         $cases->setCollection($cases->getCollection()->map(fn (SupportCase $c): array => $this->case($c)));
 
         return ApiResponse::paginated($cases, meta: [
-            'open_breached' => SupportCase::where('status', '!=', 'resolved')
+            'open_breached' => $this->inAdminCities(SupportCase::query(), 'city_id')->where('status', '!=', 'resolved')
                 ->where(fn ($b) => $b->whereNotNull('response_breached_at')->orWhereNotNull('resolution_breached_at'))->count(),
         ]);
     }
@@ -271,7 +273,7 @@ final class SupportController extends Controller
 
     private function find(string $publicId): SupportCase
     {
-        return SupportCase::where('public_id', $publicId)->with(['team', 'assignee:id,name', 'order:id,public_id,reference', 'requester:id,name'])
+        return $this->inAdminCities(SupportCase::query(), 'city_id')->where('public_id', $publicId)->with(['team', 'assignee:id,name', 'order:id,public_id,reference', 'requester:id,name'])
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
 

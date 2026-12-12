@@ -893,3 +893,5 @@ require __DIR__.'/api_restaurant_portal.php';
 require __DIR__.'/api_covers_ads.php';
 // Marketing, live operations map, support chat, vouchers, finance overview (close-out).
 require __DIR__.'/api_admin_advanced.php';
+// Administrator roles and cities: the console's Team page (tracker B1).
+require __DIR__.'/api_admin_team.php';

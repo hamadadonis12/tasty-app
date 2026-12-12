@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Domain\Accounts\AdminRole;
 use App\Domain\Accounts\Role;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -45,9 +46,24 @@ class UserFactory extends Factory
         return $this->afterCreating(fn (User $user) => $user->assignRole($role->value));
     }
 
+    /**
+     * An administrator who may do everything: the account type plus the
+     * Super admin role (tracker B1). Use adminWith() for a limited one.
+     */
     public function admin(): static
     {
-        return $this->withRole(Role::TastyLifeAdmin);
+        return $this->adminWith(AdminRole::SuperAdmin);
+    }
+
+    /** An administrator holding only these ready-made roles. */
+    public function adminWith(AdminRole ...$roles): static
+    {
+        return $this->afterCreating(function (User $user) use ($roles): void {
+            $user->assignRole(Role::TastyLifeAdmin->value);
+            foreach ($roles as $role) {
+                $user->assignRole($role->roleName());
+            }
+        });
     }
 
     public function owner(): static

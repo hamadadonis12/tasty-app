@@ -89,9 +89,16 @@ class User extends Authenticatable
 
     public function primaryRole(): ?Role
     {
-        $name = $this->getRoleNames()->first();
+        // An administrator also holds their permission roles ("admin:..."),
+        // which are not account types (tracker B1).
+        foreach ($this->getRoleNames() as $name) {
+            $role = Role::tryFrom((string) $name);
+            if ($role !== null) {
+                return $role;
+            }
+        }
 
-        return $name === null ? null : Role::tryFrom($name);
+        return null;
     }
 
     public function isDriver(): bool

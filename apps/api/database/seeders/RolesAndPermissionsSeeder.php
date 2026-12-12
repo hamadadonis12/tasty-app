@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Application\Accounts\AdminRoles;
 use App\Domain\Accounts\Permission as PermissionEnum;
 use App\Domain\Accounts\Role as RoleEnum;
 use Illuminate\Database\Seeder;
@@ -30,6 +31,10 @@ final class RolesAndPermissionsSeeder extends Seeder
                 array_map(fn (PermissionEnum $p): string => $p->value, $role->defaultPermissions())
             );
         }
+
+        // The ready-made administrator roles (tracker B1). A team's own
+        // roles are data, made in the console, and left alone.
+        app(AdminRoles::class)->syncSystemRoles();
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
