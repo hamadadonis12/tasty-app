@@ -2,6 +2,25 @@
 
 Newest first. See [versioning.md](versioning.md) for what needs notice.
 
+## 2026-12-12
+
+Added (new endpoints; nothing existing changes):
+
+- POS integration API v1 ([pos-api.md](../integrations/pos-api.md)): for a
+  restaurant's till, under `/pos/locations/{location}` with a partner key of
+  an app with the new scope `pos:integrate`: `GET` and `PATCH` the location,
+  `GET /orders`, `GET /orders/{order}`, `POST .../accept`, `.../reject`,
+  `.../status`, `GET /store`, `PUT /store/status`, `PUT` and `DELETE
+  /store/busy`, `POST /items/snooze`, `/items/unsnooze`, `POST /menu`, `GET
+  /menu/imports/{import}`. Events to the till's address: `order.created`,
+  `order.updated`, `order.cancelled`, `courier.assigned`, `courier.arrived`,
+  `courier.picked_up`, `store.status_changed`. Restaurant portal:
+  `/owner/branches/{branch}/integration...` (owners and managers; the
+  `attention` read for anyone who sees orders). Console:
+  `/admin/integrations...`.
+- Partner API: a key made for one POS location answers `403` on
+  `/partner/*`. Partner apps may now hold `pos:integrate`.
+
 ## 2026-12-11
 
 Added (new endpoints; older apps keep working):
