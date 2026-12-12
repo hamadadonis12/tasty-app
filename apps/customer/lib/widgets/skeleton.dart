@@ -251,39 +251,3 @@ class SkeletonMenu extends StatelessWidget {
     );
   }
 }
-
-/// An order card in the Orders tab.
-class SkeletonOrderCard extends StatelessWidget {
-  const SkeletonOrderCard({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.only(bottom: TastySpacing.stackMd),
-      padding: const EdgeInsets.all(TastySpacing.stackMd),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.lgRadius,
-      ),
-      child: const Row(
-        children: [
-          SkeletonBox(height: 44, circle: true),
-          SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SkeletonBox(width: 160, height: 15),
-                SizedBox(height: 8),
-                SkeletonBox(width: 110, height: 12),
-              ],
-            ),
-          ),
-          SizedBox(width: 12),
-          SkeletonBox(width: 60, height: 15),
-        ],
-      ),
-    );
-  }
-}
