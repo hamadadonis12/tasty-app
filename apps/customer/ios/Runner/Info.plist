@@ -45,13 +45,17 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.tastylife.customer</string>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>tastylife</string>
 			</array>
 		</dict>
 	</array>
+	<!-- The App Group shared by the app and the widget extension, from
+	     Flutter/AppGroup.xcconfig; read by TastyAppGroup.id. -->
+	<key>TastyLifeAppGroupId</key>
+	<string>$(APP_GROUP_ID)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

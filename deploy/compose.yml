@@ -448,13 +448,16 @@ services:
       APNS_KEY_PATH: ${APNS_KEY_PATH:-}
       APNS_KEY_ID: ${APNS_KEY_ID:-}
       APNS_TEAM_ID: ${APNS_TEAM_ID:-}
-      APNS_BUNDLE_ID: ${APNS_BUNDLE_ID:-com.tastylife.customer}
+      # The Customer app's iPhone bundle id (not Android's
+      # com.tastylife.customer): the Live Activity topic.
+      APNS_CUSTOMER_BUNDLE_ID: ${APNS_CUSTOMER_BUNDLE_ID:-com.hagobsarkissian.tastylife}
       APNS_ENVIRONMENT: ${APNS_ENVIRONMENT:-production}
       # In-app calls ring on closed iPhones through Apple PushKit, with the
       # same key (docs/ops/in-app-calls.md). Off until both apps have the
       # Voice over IP capability.
       APNS_VOIP_ENABLED: ${APNS_VOIP_ENABLED:-false}
-      APNS_VOIP_CUSTOMER_BUNDLE_ID: ${APNS_VOIP_CUSTOMER_BUNDLE_ID:-com.tastylife.customer}
+      # Empty: the same as APNS_CUSTOMER_BUNDLE_ID.
+      APNS_VOIP_CUSTOMER_BUNDLE_ID: ${APNS_VOIP_CUSTOMER_BUNDLE_ID:-}
       APNS_VOIP_DRIVER_BUNDLE_ID: ${APNS_VOIP_DRIVER_BUNDLE_ID:-com.tastylife.driver}
       # Error reports (audit G-23); off while empty.
       SENTRY_DSN: ${SENTRY_DSN:-}

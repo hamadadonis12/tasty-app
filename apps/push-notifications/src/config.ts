@@ -65,13 +65,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       keyPath: env.APNS_KEY_PATH?.trim() || '',
       keyId: env.APNS_KEY_ID?.trim() || '',
       teamId: env.APNS_TEAM_ID?.trim() || '',
-      bundleId: env.APNS_BUNDLE_ID?.trim() || 'com.tastylife.customer',
+      // The Customer app's iPhone bundle id: the Live Activity topic is
+      // "<bundle id>.push-type.liveactivity". APNS_BUNDLE_ID is the old name.
+      bundleId: customerBundleId(env),
       // The sandbox only for development builds run from Xcode.
       production: (env.APNS_ENVIRONMENT?.trim() || 'production') !== 'sandbox',
     },
     apnsVoip: {
       enabled: (env.APNS_VOIP_ENABLED?.trim() || 'false').toLowerCase() === 'true',
-      customerBundleId: env.APNS_VOIP_CUSTOMER_BUNDLE_ID?.trim() || env.APNS_BUNDLE_ID?.trim() || 'com.tastylife.customer',
+      customerBundleId: env.APNS_VOIP_CUSTOMER_BUNDLE_ID?.trim() || customerBundleId(env),
       driverBundleId: env.APNS_VOIP_DRIVER_BUNDLE_ID?.trim() || 'com.tastylife.driver',
     },
     sentry: {
@@ -82,6 +84,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       tracesSampleRate: sampleRate(env.SENTRY_TRACES_SAMPLE_RATE),
     },
   };
+}
+
+/**
+ * The Customer app's iPhone bundle id (it differs from the Android one,
+ * com.tastylife.customer). Must match the app as signed on the Mac, or Apple
+ * refuses every Live Activity update with "DeviceTokenNotForTopic".
+ */
+export const DEFAULT_CUSTOMER_BUNDLE_ID = 'com.hagobsarkissian.tastylife';
+
+function customerBundleId(env: NodeJS.ProcessEnv): string {
+  return env.APNS_CUSTOMER_BUNDLE_ID?.trim() || env.APNS_BUNDLE_ID?.trim() || DEFAULT_CUSTOMER_BUNDLE_ID;
 }
 
 /**

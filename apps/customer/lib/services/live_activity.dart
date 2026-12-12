@@ -19,6 +19,10 @@ import 'live_order_card.dart';
 ///          state} -> bool
 ///   update {orderId, state}
 ///   end {orderId, state?, dismissAfterMinutes}
+///   appGroup -> {id, reachable}  the App Group the app and the widget
+///                               extension share (APP_GROUP_ID in
+///                               ios/Flutter/AppGroup.xcconfig), and whether
+///                               it really is shared with this app
 ///
 /// and the native side calls back:
 ///
@@ -64,6 +68,42 @@ class LiveActivityMirror implements LiveOrderMirror {
 
   bool? _supported;
 
+  /// The App Group's id when nothing else says so: the same default as
+  /// ios/Flutter/AppGroup.xcconfig and Swift's TastyAppGroup.defaultId (a
+  /// test checks they agree). The iPhone app is com.hagobsarkissian.tastylife.
+  static const defaultAppGroupId = 'group.com.hagobsarkissian.tastylife';
+
+  /// The App Group the native side reported, once asked; null before.
+  String? get appGroupId => _appGroupId;
+  String? _appGroupId;
+
+  /// Whether the App Group is shared with the app; null until asked or when
+  /// the native side could not say.
+  bool? get appGroupReachable => _appGroupReachable;
+  bool? _appGroupReachable;
+  bool _appGroupAsked = false;
+
+  /// Asks the native side for the App Group once. When it is not shared with
+  /// the app (a signing set-up mistake), the card still works but shows a
+  /// bag instead of logos and the home screen widget stays empty: say so in
+  /// the log, where whoever builds on the Mac looks.
+  Future<void> checkAppGroup() async {
+    if (_appGroupAsked || !_isIos()) return;
+    _appGroupAsked = true;
+
+    final answer = await _invoke<Object?>('appGroup');
+    if (answer is! Map) return;
+    final id = answer['id'];
+    final reachable = answer['reachable'];
+    _appGroupId = id is String && id.isNotEmpty ? id : null;
+    _appGroupReachable = reachable is bool ? reachable : null;
+
+    if (_appGroupReachable == false) {
+      debugPrint('Live Activity: the App Group ${_appGroupId ?? defaultAppGroupId} is not shared with this app; '
+          'the card shows no logos and the widget no order (docs/ops/ios-live-activity.md).');
+    }
+  }
+
   /// The card's own words, in the app's language: the chip beside the
   /// arrival time, the button, and the short status the Dynamic Island shows
   /// when there is no arrival time yet.
@@ -95,6 +135,8 @@ class LiveActivityMirror implements LiveOrderMirror {
 
     _supported ??= await _invoke<bool>('isSupported') ?? false;
     if (_supported != true) return false;
+
+    await checkAppGroup();
 
     final state = content.toActivityState();
 

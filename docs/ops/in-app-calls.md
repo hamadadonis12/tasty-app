@@ -169,8 +169,9 @@ passes both directions through the server: about 0.7 MB per minute.
 over IP capability (next section): in the push service's settings
 `APNS_VOIP_ENABLED=true`, with the same `APNS_KEY_PATH`, `APNS_KEY_ID`,
 `APNS_TEAM_ID` as Live Activities, and `APNS_VOIP_CUSTOMER_BUNDLE_ID`,
-`APNS_VOIP_DRIVER_BUNDLE_ID` if the bundle ids differ from
-`com.tastylife.customer` / `com.tastylife.driver`. The topic is
+`APNS_VOIP_DRIVER_BUNDLE_ID` if the bundle ids differ from the iPhone apps'
+`com.hagobsarkissian.tastylife` (the customer one follows
+`APNS_CUSTOMER_BUNDLE_ID`) / `com.tastylife.driver`. The topic is
 `<bundle id>.voip`; `APNS_ENVIRONMENT=sandbox` for builds run from Xcode.
 Without it, iPhones get the ordinary alert (above).
 

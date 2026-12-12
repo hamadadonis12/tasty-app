@@ -52,7 +52,7 @@ const ok = (): Http2Response => ({ status: 200, headers: { 'apns-id': 'id-1' }, 
 const no = (status: number, reason: string) => (): Http2Response => ({ status, headers: {}, body: JSON.stringify({ reason }) });
 
 const sender = (post: (r: Http2Request) => Promise<Http2Response>, pem = key().pem, now = () => NOW) =>
-  new ApnsSender({ privateKey: pem, keyId: 'KEY123', teamId: 'TEAM45', bundleId: 'com.tastylife.customer', production: true }, post, now);
+  new ApnsSender({ privateKey: pem, keyId: 'KEY123', teamId: 'TEAM45', bundleId: 'com.hagobsarkissian.tastylife', production: true }, post, now);
 
 test('sends a Live Activity update the way Apple expects it', async () => {
   const k = key();
@@ -64,7 +64,7 @@ test('sends a Live Activity update the way Apple expects it', async () => {
   assert.equal(call.authority, 'https://api.push.apple.com');
   assert.equal(call.path, '/3/device/abc123');
   assert.equal(call.headers['apns-push-type'], 'liveactivity');
-  assert.equal(call.headers['apns-topic'], 'com.tastylife.customer.push-type.liveactivity');
+  assert.equal(call.headers['apns-topic'], 'com.hagobsarkissian.tastylife.push-type.liveactivity');
   assert.equal(call.headers['apns-priority'], '10');
   assert.equal(call.headers['apns-expiration'], String(Math.floor(NOW / 1000) + 3600));
 
@@ -133,8 +133,21 @@ test('without a key, updates are logged, not sent; with one, the real sender is 
   writeFileSync(path, key().pem);
   const config = loadConfig({ ...base, APNS_KEY_PATH: path, APNS_KEY_ID: 'K', APNS_TEAM_ID: 'T', APNS_ENVIRONMENT: 'sandbox' });
   assert.equal(config.apns.production, false);
-  assert.equal(config.apns.bundleId, 'com.tastylife.customer');
+  assert.equal(config.apns.bundleId, 'com.hagobsarkissian.tastylife');
   assert.ok(buildSenders(config, silentLogger).apns instanceof ApnsSender);
+});
+
+test('the Live Activity topic follows the Customer app\'s iPhone bundle id', () => {
+  const base = { KAFKA_BROKERS: 'localhost:9092' };
+  // The iPhone app is com.hagobsarkissian.tastylife; Android's id
+  // (com.tastylife.customer) must not be the default here.
+  assert.equal(loadConfig(base).apns.bundleId, 'com.hagobsarkissian.tastylife');
+  assert.equal(loadConfig({ ...base, APNS_CUSTOMER_BUNDLE_ID: ' com.example.app ' }).apns.bundleId, 'com.example.app');
+  // The old name still works, the new one wins.
+  assert.equal(loadConfig({ ...base, APNS_BUNDLE_ID: 'com.old.app' }).apns.bundleId, 'com.old.app');
+  assert.equal(loadConfig({ ...base, APNS_BUNDLE_ID: 'com.old.app', APNS_CUSTOMER_BUNDLE_ID: 'com.new.app' }).apns.bundleId, 'com.new.app');
+  // Calls ring on the same app unless told otherwise.
+  assert.equal(loadConfig({ ...base, APNS_CUSTOMER_BUNDLE_ID: 'com.new.app' }).apnsVoip.customerBundleId, 'com.new.app');
 });
 
 test('an apns delivery with no apns sender ends as a failure with a reason', async () => {

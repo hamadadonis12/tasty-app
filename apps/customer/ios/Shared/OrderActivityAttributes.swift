@@ -9,11 +9,34 @@ import UIKit
 import ActivityKit
 #endif
 
-/// The App Group the app and the widget extension share. The same id in both
-/// targets' entitlements (Runner.entitlements, OrderWidgets.entitlements):
-/// without it the widget cannot read the order or the logos.
+/// The App Group the app and the widget extension share. Without it the
+/// widget cannot read the order and the card cannot see the logos.
+///
+/// The id is set once, as APP_GROUP_ID in Flutter/AppGroup.xcconfig, which
+/// fills both targets' entitlements and their Info.plist key
+/// TastyLifeAppGroupId (read here), so the app, the extension and the
+/// signing always agree.
 enum TastyAppGroup {
-  static let id = "group.com.tastylife.customer"
+  /// Used only if the Info.plist key is missing (a target set up without
+  /// Flutter/AppGroup.xcconfig). The same default as AppGroup.xcconfig and
+  /// the Dart side (LiveActivityMirror.defaultAppGroupId).
+  static let defaultId = "group.com.hagobsarkissian.tastylife"
+  static let infoPlistKey = "TastyLifeAppGroupId"
+
+  static let id: String = {
+    let raw = (Bundle.main.object(forInfoDictionaryKey: infoPlistKey) as? String)?
+      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    // "$(APP_GROUP_ID)" left as it is means the setting was not defined for
+    // this target.
+    return raw.isEmpty || raw.contains("$(") ? defaultId : raw
+  }()
+
+  /// Whether this app or extension can actually open the group's folder:
+  /// false when the App Group is missing from its entitlements or not
+  /// switched on for its App ID.
+  static var isReachable: Bool {
+    FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) != nil
+  }
   static let currentOrderKey = "tastylife.current_order"
 
   static var defaults: UserDefaults? { UserDefaults(suiteName: id) }

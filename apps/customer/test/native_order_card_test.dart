@@ -71,7 +71,7 @@ void main() {
     final kotlin = read('android/app/src/main/kotlin/com/tastylife/customer/MainActivity.kt');
 
     expect(bridge, contains('"${LiveActivityMirror.channelName}"'));
-    for (final method in ['isSupported', 'start', 'update', 'end', 'pushToken', 'ended']) {
+    for (final method in ['isSupported', 'start', 'update', 'end', 'appGroup', 'pushToken', 'ended']) {
       expect(bridge, contains('"$method"'), reason: 'LiveActivityBridge.swift does not handle $method');
     }
 
@@ -91,10 +91,51 @@ void main() {
     expect(plist, contains('<string>tastylife</string>'));
     expect(plist, contains('<key>FlutterDeepLinkingEnabled</key>'));
 
-    final group = RegExp(r'static let id = "([^"]+)"').firstMatch(read('ios/Shared/OrderActivityAttributes.swift'))!.group(1)!;
-    expect(read('ios/Runner/Runner.entitlements'), contains(group));
-    expect(read('ios/OrderWidgets/OrderWidgets.entitlements'), contains(group));
     expect(read('ios/OrderWidgets/Info.plist'), contains('com.apple.widgetkit-extension'));
+  });
+
+  test('the App Group and the bundle ids come from one place, ios/Flutter/AppGroup.xcconfig', () {
+    final xcconfig = read('ios/Flutter/AppGroup.xcconfig');
+    String setting(String name) =>
+        RegExp('^$name = (.+)\$', multiLine: true).firstMatch(xcconfig)?.group(1)?.trim() ?? '';
+
+    // The iPhone app is com.hagobsarkissian.tastylife (Android stays
+    // com.tastylife.customer); the group and the widget follow it.
+    expect(setting('CUSTOMER_BUNDLE_ID'), 'com.hagobsarkissian.tastylife');
+    expect(setting('APP_GROUP_ID'), r'group.$(CUSTOMER_BUNDLE_ID)');
+    expect(setting('WIDGET_BUNDLE_ID'), r'$(CUSTOMER_BUNDLE_ID).OrderWidgets');
+    final group = 'group.${setting('CUSTOMER_BUNDLE_ID')}';
+
+    // Both targets get the settings: the app through Debug/Release.xcconfig.
+    for (final config in ['ios/Flutter/Debug.xcconfig', 'ios/Flutter/Release.xcconfig']) {
+      expect(read(config), contains('#include "AppGroup.xcconfig"'), reason: config);
+    }
+
+    // Entitlements and Info.plist take it from the setting, never a copy.
+    for (final file in [
+      'ios/Runner/Runner.entitlements',
+      'ios/OrderWidgets/OrderWidgets.entitlements',
+      'ios/Runner/Info.plist',
+      'ios/OrderWidgets/Info.plist',
+    ]) {
+      final text = read(file);
+      expect(text, contains(r'<string>$(APP_GROUP_ID)</string>'), reason: file);
+      expect(text, isNot(contains('group.com.')), reason: '$file has a written-out App Group');
+    }
+    for (final plist in ['ios/Runner/Info.plist', 'ios/OrderWidgets/Info.plist']) {
+      expect(read(plist), contains('<key>TastyLifeAppGroupId</key>'), reason: plist);
+    }
+
+    // Swift reads that Info.plist key; its fallback and Dart's are the same.
+    final swift = read('ios/Shared/OrderActivityAttributes.swift');
+    expect(swift, contains('infoPlistKey = "TastyLifeAppGroupId"'));
+    expect(swift, contains('defaultId = "$group"'));
+    expect(LiveActivityMirror.defaultAppGroupId, group);
+
+    // The server sends the card's updates to the same app.
+    final bundle = setting('CUSTOMER_BUNDLE_ID');
+    expect(read('../push-notifications/src/config.ts'), contains("DEFAULT_CUSTOMER_BUNDLE_ID = '$bundle'"));
+    expect(read('../../deploy/compose.yml'), contains('APNS_CUSTOMER_BUNDLE_ID: \${APNS_CUSTOMER_BUNDLE_ID:-$bundle}'));
   });
 
   test('the Android app registers the widget, the push receiver and the links', () {

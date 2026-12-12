@@ -87,6 +87,7 @@ void main() {
   group('the iPhone Live Activity', () {
     late List<MethodCall> calls;
     late bool supported;
+    late Object? appGroup;
     late List<String> sent;
     late List<String> forgotten;
     late LiveActivityMirror mirror;
@@ -94,12 +95,14 @@ void main() {
     setUp(() {
       calls = [];
       supported = true;
+      appGroup = {'id': 'group.com.hagobsarkissian.tastylife', 'reachable': true};
       sent = [];
       forgotten = [];
       messenger.setMockMethodCallHandler(const MethodChannel(LiveActivityMirror.channelName), (call) async {
         calls.add(call);
         return switch (call.method) {
           'isSupported' => supported,
+          'appGroup' => appGroup,
           'start' => true,
           _ => null,
         };
@@ -117,8 +120,9 @@ void main() {
       expect(await mirror.show(content()), isTrue);
       expect(await mirror.show(content(stage: 'picked_up/arrived')), isTrue);
 
-      expect(calls.map((c) => c.method), ['isSupported', 'start', 'update']);
-      final start = calls[1].arguments as Map;
+      // The App Group is asked about once, before the first card.
+      expect(calls.map((c) => c.method), ['isSupported', 'appGroup', 'start', 'update']);
+      final start = calls[2].arguments as Map;
       expect(start['orderId'], 'order-1');
       expect(start['reference'], 'TL-1000');
       expect(start['restaurant'], 'Burger Palace');
@@ -135,9 +139,9 @@ void main() {
       await mirror.show(content(orderId: 'order-2'));
       await mirror.show(content(stage: 'picked_up/arrived'));
 
-      expect(calls.map((c) => c.method), ['isSupported', 'start', 'start', 'update']);
-      expect((calls[2].arguments as Map)['orderId'], 'order-2');
-      expect((calls[3].arguments as Map)['orderId'], 'order-1');
+      expect(calls.map((c) => c.method), ['isSupported', 'appGroup', 'start', 'start', 'update']);
+      expect((calls[3].arguments as Map)['orderId'], 'order-2');
+      expect((calls[4].arguments as Map)['orderId'], 'order-1');
       expect(forgotten, isEmpty);
       expect(mirror.activeOrderIds, {'order-1', 'order-2'});
 
@@ -177,6 +181,30 @@ void main() {
       supported = false;
       expect(await mirror.show(content()), isFalse);
       expect(calls.map((c) => c.method), ['isSupported']);
+    });
+
+    test('the App Group comes from the native side (APP_GROUP_ID), asked once', () async {
+      expect(mirror.appGroupId, isNull);
+      await mirror.show(content());
+      await mirror.show(content(orderId: 'order-2'));
+
+      expect(calls.where((c) => c.method == 'appGroup'), hasLength(1));
+      expect(mirror.appGroupId, 'group.com.hagobsarkissian.tastylife');
+      expect(mirror.appGroupReachable, isTrue);
+    });
+
+    test('an App Group not shared with the app is noted, and the card still starts', () async {
+      appGroup = {'id': 'group.com.hagobsarkissian.tastylife', 'reachable': false};
+      expect(await mirror.show(content()), isTrue);
+      expect(mirror.appGroupReachable, isFalse);
+      expect(calls.map((c) => c.method), ['isSupported', 'appGroup', 'start']);
+    });
+
+    test('an older native side that does not know "appGroup" changes nothing', () async {
+      appGroup = null;
+      expect(await mirror.show(content()), isTrue);
+      expect(mirror.appGroupId, isNull);
+      expect(mirror.appGroupReachable, isNull);
     });
 
     test('never on Android', () async {

@@ -7,7 +7,8 @@ import WidgetKit
 /// The Dart side's way to the iPhone's Live Activity and home screen widget.
 ///
 /// Channel "tastylife/live_activity" (lib/services/live_activity.dart):
-///   isSupported -> Bool, start -> Bool, update, end
+///   isSupported -> Bool, start -> Bool, update, end,
+///   appGroup -> {id, reachable} (the App Group from APP_GROUP_ID)
 ///   (start also carries logoAsset and appLogoAsset: logos bundled with the
 ///   app, copied small into the App Group for the card - CardImageStore)
 /// and back to Dart: pushToken {orderId, token}, ended {orderId}.
@@ -48,6 +49,14 @@ final class LiveActivityBridge {
   }
 
   private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    // The App Group, on every iOS version (the home screen widget needs it
+    // too): its id from Flutter/AppGroup.xcconfig, and whether it really is
+    // shared with this app.
+    if call.method == "appGroup" {
+      result(["id": TastyAppGroup.id, "reachable": TastyAppGroup.isReachable])
+      return
+    }
+
     guard #available(iOS 16.1, *) else {
       result(call.method == "isSupported" || call.method == "start" ? false : nil)
       return
