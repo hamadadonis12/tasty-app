@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -217,10 +219,9 @@ class _Route extends StatelessWidget {
     final pickup = offer.pickup;
     final here = this.here;
     final restaurant = this.restaurant;
-    // As the crow flies, and said so: the road is longer.
-    final distance = here == null || restaurant == null
-        ? null
-        : formatDistance(straightLineMetres(here, restaurant), decimalSeparator: decimalSeparatorFor(context));
+    final separator = decimalSeparatorFor(context);
+    final toRestaurant = here == null || restaurant == null ? null : straightLineMetres(here, restaurant);
+    final dropGrid = offer.dropoffGridDistance;
 
     return Container(
       key: const Key('offer-route'),
@@ -239,7 +240,14 @@ class _Route extends StatelessWidget {
             title: '${pickup.restaurant} — ${pickup.branch}',
             subtitle: pickup.address.isEmpty ? null : pickup.address,
             facts: [
-              if (distance != null) (Icons.near_me_outlined, l.offerPickupDistance(distance)),
+              if (toRestaurant != null)
+                (
+                  Icons.near_me_outlined,
+                  l.offerPickupEta(
+                    formatDistance(toRestaurant, decimalSeparator: separator),
+                    pickupMinutesFor(toRestaurant),
+                  ),
+                ),
               if (pickup.preparationMinutes != null)
                 (Icons.restaurant_outlined, '${l.kitchenNeedsAbout} ${l.minutes(pickup.preparationMinutes!)}'),
             ],
@@ -250,9 +258,12 @@ class _Route extends StatelessWidget {
             caption: l.deliverTo,
             title: offer.dropoffArea,
             facts: [
-              if (offer.dropoffGridDistance != null)
-                (Icons.straighten, '${l.distanceFromRestaurant}: ${l.zones(offer.dropoffGridDistance!)}'),
-              if (offer.dropoffEtaAt != null) (Icons.schedule, '${l.estimatedArrival}: ${_time(offer.dropoffEtaAt!)}'),
+              if (dropGrid != null)
+                (
+                  Icons.straighten,
+                  l.offerDropDistance(formatDistance(gridStepsToMetres(dropGrid), decimalSeparator: separator)),
+                ),
+              if (offer.dropoffEtaAt != null) (Icons.schedule, l.offerArriveBy(_time(offer.dropoffEtaAt!))),
             ],
           ),
         ],
@@ -265,6 +276,20 @@ class _Route extends StatelessWidget {
     return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
   }
 }
+
+/// Minutes to ride to the restaurant, roughly: the straight line a third
+/// longer for the streets, at 18 km/h, a city pace on a motorbike in traffic.
+/// Said as "about" on screen.
+int pickupMinutesFor(double straightMetres) {
+  const metresPerMinute = 18000 / 60;
+  return math.max(1, (straightMetres * 1.35 / metresPerMinute).ceil());
+}
+
+/// Dispatch measures the drop in map cells (H3, resolution 8 in
+/// config/dispatch.php), about 800 m from one cell's centre to the next.
+/// Shown as "about" a distance, which a driver can picture; "3 zones" meant
+/// nothing to them.
+double gridStepsToMetres(int steps) => steps <= 0 ? 400 : steps * 800.0;
 
 /// The dot for a stop: filled orange for the restaurant, an orange ring for
 /// the customer.

@@ -14,14 +14,13 @@ import '../signup/documents_screen.dart';
 
 /// The menu that slides in from the left of the map (map-first layout).
 ///
-/// At the top, the driver: initials, name and vehicle, as in the leading
-/// rider apps. Then everything not needed while driving, one row each with
+/// At the top, the driver: photo (or initials), name, rating and vehicle,
+/// as in the leading rider apps. Then everything not needed while driving, one row each with
 /// its icon: earnings, documents, where pay goes, the driver terms, the
 /// language (one row that opens a picker), help, and signing out. The app's
 /// version sits at the bottom, for when operations ask for it.
 ///
-/// No rating here: the API does not send the driver's rating to the app yet
-/// (see docs/design.md).
+/// The rating shows when the server sends it (`rating` on the profile).
 class DriverMenu extends StatelessWidget {
   const DriverMenu({super.key});
 
@@ -33,6 +32,8 @@ class DriverMenu extends StatelessWidget {
     final profile = session.profile;
     final name = profile?.name ?? '';
     final vehicle = profile?.vehicle;
+    final rating = profile?.rating;
+    final english = Localizations.localeOf(context).languageCode == 'en';
 
     void open(Widget screen) {
       final navigator = Navigator.of(context);
@@ -53,7 +54,7 @@ class DriverMenu extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 20, 20, 20),
             child: Row(
               children: [
-                DriverAvatar(name: name, size: 64),
+                DriverAvatar(name: name, size: 64, photoUrl: profile?.photoUrl),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -71,6 +72,25 @@ class DriverMenu extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (rating != null) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          key: const Key('menu-rating'),
+                          children: [
+                            const Icon(Icons.star_rounded, size: 18, color: TastyColors.brandOrangeDeep),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                rating.average == null
+                                    ? l.ratingNone
+                                    : '${rating.average!.toStringAsFixed(1).replaceAll('.', english ? '.' : ',')}'
+                                          ' · ${l.ratingFrom(rating.count)}',
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: TastyColors.brandInk),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                       if (vehicle != null) ...[
                         const SizedBox(height: 4),
                         Row(

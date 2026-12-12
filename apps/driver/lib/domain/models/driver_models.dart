@@ -116,9 +116,20 @@ class DriverProfile {
     this.expiringSoon = false,
     this.mustAcceptAgreement = false,
     this.payoutAccount,
+    this.rating,
+    this.photoUrl,
   });
 
   final String id;
+
+  /// What customers gave the driver, when the server sends it (`rating`:
+  /// average and count, as the restaurant ratings are sent). Null when the
+  /// server does not send it; a count of zero means nobody has rated yet.
+  final DriverRating? rating;
+
+  /// The driver's profile photo, when the server sends one (`photo_url`).
+  /// The initials stand in for it otherwise.
+  final String? photoUrl;
 
   /// Terms are in force that the driver has not accepted yet (tracker
   /// G-121): the server refuses to put them online until they do.
@@ -167,6 +178,8 @@ class DriverProfile {
     expiringSoon: expiringSoon,
     mustAcceptAgreement: mustAcceptAgreement,
     payoutAccount: payoutAccount,
+    rating: rating,
+    photoUrl: photoUrl,
   );
 
   factory DriverProfile.fromJson(Map<String, dynamic> json) {
@@ -180,6 +193,11 @@ class DriverProfile {
     return DriverProfile(
       mustAcceptAgreement: agreement['must_accept'] as bool? ?? false,
       payoutAccount: json['payout_account'] as String?,
+      rating: json['rating'] is Map ? DriverRating.fromJson((json['rating'] as Map).cast<String, dynamic>()) : null,
+      photoUrl: switch (json['photo_url']) {
+        final String url when url.startsWith('https://') => url,
+        _ => null,
+      },
       expiredDocuments: (expiry['expired'] as List<dynamic>? ?? const []).whereType<String>().toList(),
       expiringSoon: documents.any((d) {
         final days = d['days_left'];
@@ -200,6 +218,20 @@ class DriverProfile {
           : DriverLocationStatus.fromJson(json['location'] as Map<String, dynamic>),
     );
   }
+}
+
+/// The driver's average rating from customers, and how many gave one.
+class DriverRating {
+  const DriverRating({required this.average, required this.count});
+
+  /// Null while nobody has rated: never a made-up figure.
+  final double? average;
+  final int count;
+
+  factory DriverRating.fromJson(Map<String, dynamic> json) => DriverRating(
+    average: (json['average'] as num?)?.toDouble(),
+    count: (json['count'] as num?)?.toInt() ?? 0,
+  );
 }
 
 class OfferPickup {

@@ -22,8 +22,7 @@ class AppLocalizationsLn extends AppLocalizations {
   String get networkOffline => 'Pas de connexion. Nous continuons d’essayer.';
 
   @override
-  String get signInNoSession =>
-      'La connexion n’a pas ouvert de session. Veuillez réessayer.';
+  String get signInNoSession => 'La connexion n’a pas abouti. Veuillez réessayer.';
 
   @override
   String get customer => 'Client';
@@ -140,8 +139,7 @@ class AppLocalizationsLn extends AppLocalizations {
   String get locationFresh => 'Position à jour';
 
   @override
-  String get simulatedLocation =>
-      'Version de développement : position fixe à Kinshasa, pas celle de cet appareil.';
+  String get simulatedLocation => 'Position de test';
 
   @override
   String get refreshLocation => 'Actualiser la position';
@@ -153,8 +151,7 @@ class AppLocalizationsLn extends AppLocalizations {
   String get signOut => 'Bima';
 
   @override
-  String get offlineBanner =>
-      'Vous êtes hors ligne. Nous continuons d’essayer et tout sera actualisé depuis le serveur dès votre retour.';
+  String get offlineBanner => 'Pas de connexion. Nous continuons d’essayer et tout sera mis à jour dès votre retour.';
 
   @override
   String get estimatedArrival => 'Arrivée estimée';
@@ -215,8 +212,7 @@ class AppLocalizationsLn extends AppLocalizations {
   String get delivery => 'Livraison';
 
   @override
-  String get offlineDeliverySafe =>
-      'Vous êtes hors ligne. Votre livraison est conservée — elle sera actualisée depuis le serveur à votre retour.';
+  String get offlineDeliverySafe => 'Pas de connexion. Votre livraison est conservée — elle sera mise à jour dès votre retour.';
 
   @override
   String get pickUp => 'Kozwa commande';
@@ -282,8 +278,7 @@ class AppLocalizationsLn extends AppLocalizations {
   }
 
   @override
-  String get offerEstimateNote =>
-      'La distance et les temps sont estimés à partir des zones, pas d’un itinéraire routier. L’adresse complète apparaît une fois la commande récupérée.';
+  String get offerEstimateNote => 'Les distances et les temps sont des estimations. L’adresse complète apparaît une fois la commande récupérée.';
 
   @override
   String get items => 'Articles';
@@ -335,11 +330,10 @@ class AppLocalizationsLn extends AppLocalizations {
   }
 
   @override
-  String get travelApproximate =>
-      'Les temps de trajet sont approximatifs, pas un itinéraire routier.';
+  String get travelApproximate => 'Les temps de trajet sont des estimations.';
 
   @override
-  String get estimatedNotRouting => 'Estimation, pas un itinéraire routier.';
+  String get estimatedNotRouting => 'Les temps sont des estimations.';
 
   @override
   String get language => 'Lokota';
@@ -1187,4 +1181,84 @@ class AppLocalizationsLn extends AppLocalizations {
 
   @override
   String get statusOnDelivery => 'En livraison';
+
+  @override
+  String get statOnlineTime => 'Temps en ligne';
+
+  @override
+  String get statAcceptance => 'Acceptées';
+
+  @override
+  String get statRating => 'Note';
+
+  @override
+  String durationHoursMinutes(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String durationMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get ratingNone => 'Pas encore de note';
+
+  @override
+  String ratingFrom(int count) {
+    return '$count notes';
+  }
+
+  @override
+  String offerPickupEta(String distance, int minutes) {
+    return 'À $distance · environ $minutes min';
+  }
+
+  @override
+  String offerDropDistance(String distance) {
+    return 'Environ $distance depuis le restaurant';
+  }
+
+  @override
+  String offerArriveBy(String time) {
+    return 'Arrivée vers $time';
+  }
+
+  @override
+  String get message => 'Message';
+
+  @override
+  String get messageCustomer => 'Envoyer un message au client';
+
+  @override
+  String get messageRestaurant => 'Envoyer un message au restaurant';
+
+  @override
+  String get quickMessagesTitle => 'Envoyer un message';
+
+  @override
+  String get quickMessagesBody => 'Choisissez un message. Il s’ouvre dans votre application de messages, prêt à envoyer.';
+
+  @override
+  String get quickMsgOnWayToRestaurant => 'Bonjour, je suis en route pour récupérer la commande.';
+
+  @override
+  String get quickMsgAtRestaurant => 'Bonjour, je suis au restaurant pour la commande.';
+
+  @override
+  String get quickMsgOnWayToCustomer => 'Bonjour, je suis en route avec votre commande.';
+
+  @override
+  String get quickMsgOutside => 'Bonjour, je suis devant chez vous avec votre commande.';
+
+  @override
+  String get quickMsgCannotFind => 'Bonjour, je ne trouve pas l’adresse. Pouvez-vous m’aider ?';
+
+  @override
+  String get writeOwnMessage => 'Écrire mon propre message';
+
+  @override
+  String couldNotMessage(String number) {
+    return 'Impossible d’ouvrir les messages pour $number.';
+  }
 }

@@ -124,10 +124,10 @@ abstract class AppLocalizations {
   /// **'No connection. We will keep trying.'**
   String get networkOffline;
 
-  /// Sign-in did not return a session. Please try again.
+  /// Sign-in did not work. Please try again.
   ///
   /// In en, this message translates to:
-  /// **'Sign-in did not return a session. Please try again.'**
+  /// **'Sign-in did not work. Please try again.'**
   String get signInNoSession;
 
   /// Customer
@@ -334,10 +334,10 @@ abstract class AppLocalizations {
   /// **'Location is up to date'**
   String get locationFresh;
 
-  /// Development build: using a fixed Kinshasa location, not this device.
+  /// Test location
   ///
   /// In en, this message translates to:
-  /// **'Development build: using a fixed Kinshasa location, not this device.'**
+  /// **'Test location'**
   String get simulatedLocation;
 
   /// Refresh location
@@ -358,10 +358,10 @@ abstract class AppLocalizations {
   /// **'Sign out'**
   String get signOut;
 
-  /// You are offline. We will keep trying, and refresh everything from the server as soon as you are back.
+  /// No connection. We will keep trying and update everything as soon as you are back.
   ///
   /// In en, this message translates to:
-  /// **'You are offline. We will keep trying, and refresh everything from the server as soon as you are back.'**
+  /// **'No connection. We will keep trying and update everything as soon as you are back.'**
   String get offlineBanner;
 
   /// Estimated arrival
@@ -472,10 +472,10 @@ abstract class AppLocalizations {
   /// **'Delivery'**
   String get delivery;
 
-  /// You are offline. Your delivery is safe — we will refresh it from the server when you reconnect.
+  /// No connection. Your delivery is safe — it will update as soon as you are back.
   ///
   /// In en, this message translates to:
-  /// **'You are offline. Your delivery is safe — we will refresh it from the server when you reconnect.'**
+  /// **'No connection. Your delivery is safe — it will update as soon as you are back.'**
   String get offlineDeliverySafe;
 
   /// Pick up
@@ -568,10 +568,10 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 zone} other{{count} zones}}'**
   String zones(int count);
 
-  /// Distance and times are estimated from zones, not road routing. The full address appears once you collect the order.
+  /// Distances and times are estimates. The full address appears once you collect the order.
   ///
   /// In en, this message translates to:
-  /// **'Distance and times are estimated from zones, not road routing. The full address appears once you collect the order.'**
+  /// **'Distances and times are estimates. The full address appears once you collect the order.'**
   String get offerEstimateNote;
 
   /// Items
@@ -658,16 +658,16 @@ abstract class AppLocalizations {
   /// **'Estimate only. {detail}'**
   String estimateOnly(String detail);
 
-  /// Travel times are approximate, not road routing.
+  /// Travel times are estimates.
   ///
   /// In en, this message translates to:
-  /// **'Travel times are approximate, not road routing.'**
+  /// **'Travel times are estimates.'**
   String get travelApproximate;
 
-  /// Estimated, not road routing.
+  /// Times are estimates.
   ///
   /// In en, this message translates to:
-  /// **'Estimated, not road routing.'**
+  /// **'Times are estimates.'**
   String get estimatedNotRouting;
 
   /// Language
@@ -2181,6 +2181,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On delivery'**
   String get statusOnDelivery;
+
+  /// Online time
+  ///
+  /// In en, this message translates to:
+  /// **'Online time'**
+  String get statOnlineTime;
+
+  /// Accepted
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted'**
+  String get statAcceptance;
+
+  /// Rating
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get statRating;
+
+  /// {hours} h {minutes} min
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h {minutes} min'**
+  String durationHoursMinutes(int hours, int minutes);
+
+  /// {minutes} min
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String durationMinutes(int minutes);
+
+  /// No ratings yet
+  ///
+  /// In en, this message translates to:
+  /// **'No ratings yet'**
+  String get ratingNone;
+
+  /// {count} ratings
+  ///
+  /// In en, this message translates to:
+  /// **'{count} ratings'**
+  String ratingFrom(int count);
+
+  /// {distance} away · about {minutes} min
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} away · about {minutes} min'**
+  String offerPickupEta(String distance, int minutes);
+
+  /// About {distance} from the restaurant
+  ///
+  /// In en, this message translates to:
+  /// **'About {distance} from the restaurant'**
+  String offerDropDistance(String distance);
+
+  /// Arrive by {time}
+  ///
+  /// In en, this message translates to:
+  /// **'Arrive by {time}'**
+  String offerArriveBy(String time);
+
+  /// Message
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get message;
+
+  /// Send the customer a message
+  ///
+  /// In en, this message translates to:
+  /// **'Send the customer a message'**
+  String get messageCustomer;
+
+  /// Send the restaurant a message
+  ///
+  /// In en, this message translates to:
+  /// **'Send the restaurant a message'**
+  String get messageRestaurant;
+
+  /// Send a message
+  ///
+  /// In en, this message translates to:
+  /// **'Send a message'**
+  String get quickMessagesTitle;
+
+  /// Choose a message. It opens in your messages app, ready to send.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a message. It opens in your messages app, ready to send.'**
+  String get quickMessagesBody;
+
+  /// Hello, I am on my way to collect the order.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello, I am on my way to collect the order.'**
+  String get quickMsgOnWayToRestaurant;
+
+  /// Hello, I am at the restaurant for the order.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello, I am at the restaurant for the order.'**
+  String get quickMsgAtRestaurant;
+
+  /// Hello, I am on my way with your order.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello, I am on my way with your order.'**
+  String get quickMsgOnWayToCustomer;
+
+  /// Hello, I am outside with your order.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello, I am outside with your order.'**
+  String get quickMsgOutside;
+
+  /// Hello, I cannot find the address. Can you help me?
+  ///
+  /// In en, this message translates to:
+  /// **'Hello, I cannot find the address. Can you help me?'**
+  String get quickMsgCannotFind;
+
+  /// Write my own message
+  ///
+  /// In en, this message translates to:
+  /// **'Write my own message'**
+  String get writeOwnMessage;
+
+  /// Could not open messages for {number}.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open messages for {number}.'**
+  String couldNotMessage(String number);
 }
 
 class _AppLocalizationsDelegate

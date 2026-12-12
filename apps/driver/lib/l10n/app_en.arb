@@ -16,9 +16,9 @@
   "@networkOffline": {
     "description": "No connection. We will keep trying."
   },
-  "signInNoSession": "Sign-in did not return a session. Please try again.",
+  "signInNoSession": "Sign-in did not work. Please try again.",
   "@signInNoSession": {
-    "description": "Sign-in did not return a session. Please try again."
+    "description": "Sign-in did not work. Please try again."
   },
   "customer": "Customer",
   "@customer": {
@@ -161,9 +161,9 @@
   "@locationFresh": {
     "description": "Location is up to date"
   },
-  "simulatedLocation": "Development build: using a fixed Kinshasa location, not this device.",
+  "simulatedLocation": "Test location",
   "@simulatedLocation": {
-    "description": "Development build: using a fixed Kinshasa location, not this device."
+    "description": "Test location"
   },
   "refreshLocation": "Refresh location",
   "@refreshLocation": {
@@ -177,9 +177,9 @@
   "@signOut": {
     "description": "Sign out"
   },
-  "offlineBanner": "You are offline. We will keep trying, and refresh everything from the server as soon as you are back.",
+  "offlineBanner": "No connection. We will keep trying and update everything as soon as you are back.",
   "@offlineBanner": {
-    "description": "You are offline. We will keep trying, and refresh everything from the server as soon as you are back."
+    "description": "No connection. We will keep trying and update everything as soon as you are back."
   },
   "estimatedArrival": "Estimated arrival",
   "@estimatedArrival": {
@@ -253,9 +253,9 @@
   "@delivery": {
     "description": "Delivery"
   },
-  "offlineDeliverySafe": "You are offline. Your delivery is safe — we will refresh it from the server when you reconnect.",
+  "offlineDeliverySafe": "No connection. Your delivery is safe — it will update as soon as you are back.",
   "@offlineDeliverySafe": {
-    "description": "You are offline. Your delivery is safe — we will refresh it from the server when you reconnect."
+    "description": "No connection. Your delivery is safe — it will update as soon as you are back."
   },
   "pickUp": "Pick up",
   "@pickUp": {
@@ -327,9 +327,9 @@
       }
     }
   },
-  "offerEstimateNote": "Distance and times are estimated from zones, not road routing. The full address appears once you collect the order.",
+  "offerEstimateNote": "Distances and times are estimates. The full address appears once you collect the order.",
   "@offerEstimateNote": {
-    "description": "Distance and times are estimated from zones, not road routing. The full address appears once you collect the order."
+    "description": "Distances and times are estimates. The full address appears once you collect the order."
   },
   "items": "Items",
   "@items": {
@@ -402,13 +402,13 @@
       }
     }
   },
-  "travelApproximate": "Travel times are approximate, not road routing.",
+  "travelApproximate": "Travel times are estimates.",
   "@travelApproximate": {
-    "description": "Travel times are approximate, not road routing."
+    "description": "Travel times are estimates."
   },
-  "estimatedNotRouting": "Estimated, not road routing.",
+  "estimatedNotRouting": "Times are estimates.",
   "@estimatedNotRouting": {
-    "description": "Estimated, not road routing."
+    "description": "Times are estimates."
   },
   "language": "Language",
   "@language": {
@@ -1590,5 +1590,134 @@
   "statusOnDelivery": "On delivery",
   "@statusOnDelivery": {
     "description": "On delivery"
+  },
+  "statOnlineTime": "Online time",
+  "@statOnlineTime": {
+    "description": "Online time"
+  },
+  "statAcceptance": "Accepted",
+  "@statAcceptance": {
+    "description": "Accepted"
+  },
+  "statRating": "Rating",
+  "@statRating": {
+    "description": "Rating"
+  },
+  "durationHoursMinutes": "{hours} h {minutes} min",
+  "@durationHoursMinutes": {
+    "description": "{hours} h {minutes} min",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutes": "{minutes} min",
+  "@durationMinutes": {
+    "description": "{minutes} min",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "ratingNone": "No ratings yet",
+  "@ratingNone": {
+    "description": "No ratings yet"
+  },
+  "ratingFrom": "{count} ratings",
+  "@ratingFrom": {
+    "description": "{count} ratings",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "offerPickupEta": "{distance} away · about {minutes} min",
+  "@offerPickupEta": {
+    "description": "{distance} away · about {minutes} min",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "offerDropDistance": "About {distance} from the restaurant",
+  "@offerDropDistance": {
+    "description": "About {distance} from the restaurant",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "offerArriveBy": "Arrive by {time}",
+  "@offerArriveBy": {
+    "description": "Arrive by {time}",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "message": "Message",
+  "@message": {
+    "description": "Message"
+  },
+  "messageCustomer": "Send the customer a message",
+  "@messageCustomer": {
+    "description": "Send the customer a message"
+  },
+  "messageRestaurant": "Send the restaurant a message",
+  "@messageRestaurant": {
+    "description": "Send the restaurant a message"
+  },
+  "quickMessagesTitle": "Send a message",
+  "@quickMessagesTitle": {
+    "description": "Send a message"
+  },
+  "quickMessagesBody": "Choose a message. It opens in your messages app, ready to send.",
+  "@quickMessagesBody": {
+    "description": "Choose a message. It opens in your messages app, ready to send."
+  },
+  "quickMsgOnWayToRestaurant": "Hello, I am on my way to collect the order.",
+  "@quickMsgOnWayToRestaurant": {
+    "description": "Hello, I am on my way to collect the order."
+  },
+  "quickMsgAtRestaurant": "Hello, I am at the restaurant for the order.",
+  "@quickMsgAtRestaurant": {
+    "description": "Hello, I am at the restaurant for the order."
+  },
+  "quickMsgOnWayToCustomer": "Hello, I am on my way with your order.",
+  "@quickMsgOnWayToCustomer": {
+    "description": "Hello, I am on my way with your order."
+  },
+  "quickMsgOutside": "Hello, I am outside with your order.",
+  "@quickMsgOutside": {
+    "description": "Hello, I am outside with your order."
+  },
+  "quickMsgCannotFind": "Hello, I cannot find the address. Can you help me?",
+  "@quickMsgCannotFind": {
+    "description": "Hello, I cannot find the address. Can you help me?"
+  },
+  "writeOwnMessage": "Write my own message",
+  "@writeOwnMessage": {
+    "description": "Write my own message"
+  },
+  "couldNotMessage": "Could not open messages for {number}.",
+  "@couldNotMessage": {
+    "description": "Could not open messages for {number}.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
   }
 }

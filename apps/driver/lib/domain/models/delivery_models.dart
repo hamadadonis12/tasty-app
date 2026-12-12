@@ -462,7 +462,18 @@ class EarningsSummary {
     this.adjustments = const [],
     this.cashHeld = const {},
     this.since,
+    this.onlineSeconds,
+    this.acceptanceRate,
   }) : _totals = totals;
+
+  /// Time spent online in the period, when the server sends it
+  /// (`online_seconds`). Null otherwise, and then not shown.
+  final int? onlineSeconds;
+
+  /// Share of offers accepted in the period, 0 to 100, when the server
+  /// sends it (`acceptance_rate`, as the admin dashboard has it). Null
+  /// otherwise, and then not shown.
+  final double? acceptanceRate;
 
   final String period;
 
@@ -516,6 +527,8 @@ class EarningsSummary {
           .toList(),
       cashHeld: _cashHeld(json),
       since: DateTime.tryParse(json['since'] as String? ?? ''),
+      onlineSeconds: (json['online_seconds'] as num?)?.toInt(),
+      acceptanceRate: (json['acceptance_rate'] as num?)?.toDouble(),
     );
   }
 

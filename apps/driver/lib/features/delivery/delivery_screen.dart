@@ -530,6 +530,17 @@ class _QuickActions extends StatelessWidget {
           tooltip: toCustomer ? l.callCustomer : l.callRestaurant,
           onPressed: () => callNumber(context, number!),
         ),
+      // A message, for "I am outside" without a call. No chat service exists
+      // between drivers and customers yet, so this opens the phone's own
+      // messages app with a ready sentence. Only with a number to write to.
+      if ((number ?? '').isNotEmpty)
+        DriverQuickAction(
+          key: Key(toCustomer ? 'message-customer' : 'message-restaurant'),
+          icon: Icons.chat_bubble_outline,
+          label: l.message,
+          tooltip: toCustomer ? l.messageCustomer : l.messageRestaurant,
+          onPressed: () => showQuickMessages(context, number: number!, toCustomer: toCustomer),
+        ),
       DriverQuickAction(
         key: const Key('delivery-help'),
         icon: Icons.support_agent,
@@ -894,4 +905,49 @@ class _PendingActionsCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Ready sentences for the restaurant or the customer, each opening the
+/// phone's messages app with it filled in, and a blank one to write freely.
+Future<void> showQuickMessages(BuildContext context, {required String number, required bool toCustomer}) {
+  final l = AppLocalizations.of(context);
+  final messages = toCustomer
+      ? [l.quickMsgOnWayToCustomer, l.quickMsgOutside, l.quickMsgCannotFind]
+      : [l.quickMsgOnWayToRestaurant, l.quickMsgAtRestaurant];
+
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    backgroundColor: TastyColors.surfaceContainerLowest,
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(DriverMetrics.pagePadding, 0, DriverMetrics.pagePadding, 16),
+        child: Column(
+          key: const Key('quick-messages'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l.quickMessagesTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text(l.quickMessagesBody, style: const TextStyle(color: TastyColors.onSurfaceVariant, height: 1.4)),
+            const SizedBox(height: 12),
+            for (final (index, text) in [...messages, ''].indexed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: DriverTaskRow(
+                  actionKey: Key('quick-message-$index'),
+                  icon: text.isEmpty ? Icons.edit_outlined : Icons.chat_bubble_outline,
+                  title: text.isEmpty ? l.writeOwnMessage : text,
+                  tone: TaskTone.info,
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    messageNumber(context, number, text);
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

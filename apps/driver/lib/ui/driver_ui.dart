@@ -553,6 +553,26 @@ Future<void> callNumber(BuildContext context, String number) async {
   }
 }
 
+/// Opens the phone's messages app on [number], with [text] ready to send.
+/// Says so when it could not.
+Future<void> messageNumber(BuildContext context, String number, String text) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final message = AppLocalizations.of(context).couldNotMessage(number);
+  var opened = false;
+  try {
+    // The body is encoded by hand: Uri's own query encoding writes spaces as
+    // "+", which some messages apps show as they are.
+    opened = await launchUrl(
+      Uri(scheme: 'sms', path: number.replaceAll(' ', ''), query: 'body=${Uri.encodeComponent(text)}'),
+    );
+  } catch (_) {
+    opened = false;
+  }
+  if (!opened) {
+    messenger?.showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
 /// A small "Call" button beside a detail row.
 class DriverCallButton extends StatelessWidget {
   const DriverCallButton({super.key, required this.label, required this.number});
@@ -637,14 +657,15 @@ class _Dot extends StatelessWidget {
   }
 }
 
-/// The driver's initials on an orange disc. The API sends no profile photo
-/// to the app (only the identity photo, which is never sent back), so the
-/// initials stand in for one, the way rider apps do before a photo exists.
+/// The driver's photo when the server sends one, otherwise their initials
+/// on an orange disc, the way rider apps do before a photo exists. A photo
+/// that fails to load falls back to the initials too.
 class DriverAvatar extends StatelessWidget {
-  const DriverAvatar({super.key, required this.name, this.size = 48});
+  const DriverAvatar({super.key, required this.name, this.size = 48, this.photoUrl});
 
   final String name;
   final double size;
+  final String? photoUrl;
 
   static String initialsOf(String name) {
     final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
@@ -657,23 +678,35 @@ class DriverAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final initials = initialsOf(name);
+    final fallback = initials.isEmpty
+        ? Icon(Icons.person, color: TastyColors.brandInk, size: size * 0.55)
+        : Text(
+            initials,
+            // Fixed: the initials must fit the disc at any text size.
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: size * 0.38, color: TastyColors.brandInk),
+          );
+    final url = photoUrl;
 
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: TastyColors.brandOrange,
         shape: BoxShape.circle,
         border: Border.all(color: Colors.white, width: size >= 56 ? 3 : 2),
       ),
-      child: initials.isEmpty
-          ? Icon(Icons.person, color: TastyColors.brandInk, size: size * 0.55)
-          : Text(
-              initials,
-              // Fixed: the initials must fit the disc at any text size.
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: size * 0.38, color: TastyColors.brandInk),
+      child: url == null
+          ? fallback
+          : Image.network(
+              url,
+              key: const Key('driver-photo'),
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => Center(child: fallback),
             ),
     );
   }
@@ -944,4 +977,11 @@ class DriverChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "45 min" or "3 h 20 min", from seconds.
+String formatDuration(AppLocalizations l, int seconds) {
+  final minutes = (seconds / 60).floor();
+  if (minutes < 60) return l.durationMinutes(minutes);
+  return l.durationHoursMinutes(minutes ~/ 60, minutes % 60);
 }

@@ -97,6 +97,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
                         Builder(
                           builder: (context) => _AvatarButton(
                             name: profile?.name ?? '',
+                            photoUrl: profile?.photoUrl,
                             onPressed: () => Scaffold.of(context).openDrawer(),
                           ),
                         ),
@@ -121,14 +122,30 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: MapFloatingButton(
-                        key: const Key('locate-me'),
-                        icon: Icons.my_location,
-                        tooltip: l.centreOnMe,
-                        onPressed: session.isBusy ? null : session.locateOnMap,
-                      ),
+                    Row(
+                      children: [
+                        /*
+                         * Only in a test build, which may use a fixed
+                         * position because a simulator often reports none.
+                         * A driver must never be shown an invented position
+                         * without being told, so it is marked on the map.
+                         */
+                        if (session.isUsingSimulatedLocation)
+                          DriverChip(
+                            key: const Key('test-location'),
+                            label: l.simulatedLocation,
+                            background: TastyColors.surfaceContainerLowest,
+                            foreground: TastyColors.brandInk,
+                            icon: Icons.science_outlined,
+                          ),
+                        const Spacer(),
+                        MapFloatingButton(
+                          key: const Key('locate-me'),
+                          icon: Icons.my_location,
+                          tooltip: l.centreOnMe,
+                          onPressed: session.isBusy ? null : session.locateOnMap,
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -165,17 +182,6 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
                   _Blockers(session: session),
                   if (session.earnings != null) _TodaySummary(session: session),
                 ],
-
-                /*
-                 * Says so when the position was not the device's: only in a
-                 * development build, which may use a fixed position because
-                 * the simulator often reports none. A driver must never be
-                 * shown an invented location without being told.
-                 */
-                if (session.isUsingSimulatedLocation) ...[
-                  const SizedBox(height: 12),
-                  SimulatedEstimateNote(detail: l.simulatedLocation),
-                ],
               ],
               // No going online while the account is blocked: it would be a
               // control that does nothing.
@@ -190,9 +196,10 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
 
 /// The driver's initials, top left: opens the menu.
 class _AvatarButton extends StatelessWidget {
-  const _AvatarButton({required this.name, required this.onPressed});
+  const _AvatarButton({required this.name, required this.onPressed, this.photoUrl});
 
   final String name;
+  final String? photoUrl;
   final VoidCallback onPressed;
 
   @override
@@ -212,7 +219,7 @@ class _AvatarButton extends StatelessWidget {
           onTap: onPressed,
           child: Container(
             decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: DriverShadows.float),
-            child: DriverAvatar(name: name, size: 52),
+            child: DriverAvatar(name: name, size: 52, photoUrl: photoUrl),
           ),
         ),
       ),
@@ -323,7 +330,7 @@ class _EarningsChip extends StatelessWidget {
         shadowColor: Colors.black54,
         child: InkWell(
           customBorder: const StadiumBorder(),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EarningsScreen())),
+          onTap: () => _openEarnings(context, session),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: DriverMetrics.minTouchTarget),
             child: Padding(
@@ -349,6 +356,13 @@ class _EarningsChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The earnings screen; back on the home screen, today's figures again,
+/// whatever period was looked at there.
+Future<void> _openEarnings(BuildContext context, DriverSession session) async {
+  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EarningsScreen()));
+  if (session.earningsPeriod != 'today') await session.refreshEarnings(period: 'today');
 }
 
 String _amountOf(EarningsSummary earnings) => earnings.totals.isEmpty
@@ -471,11 +485,9 @@ class _PulseState extends State<_Pulse> {
   }
 }
 
-/// Today (or the period chosen on the earnings screen) at a glance: what
-/// was earned and how many deliveries. Tapping opens the earnings screen.
-///
-/// Time online, acceptance rate and rating are not here: the API does not
-/// send them to the app yet (see docs/design.md).
+/// Today at a glance: what was earned and how many deliveries, then time
+/// online, the share of offers accepted and the rating. Those last three
+/// appear only when the server sends them: no figure is made up here.
 class _TodaySummary extends StatelessWidget {
   const _TodaySummary({required this.session});
 
@@ -486,6 +498,49 @@ class _TodaySummary extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final earnings = session.earnings!;
     final deliveries = earnings.deliveryCount;
+    final online = earnings.onlineSeconds;
+    final acceptance = earnings.acceptanceRate;
+    final rating = session.profile?.rating;
+    final english = Localizations.localeOf(context).languageCode == 'en';
+
+    final tiles = <Widget>[
+      DriverStatTile(
+        key: const Key('stat-earned'),
+        icon: Icons.payments_outlined,
+        value: _amountOf(earnings),
+        label: l.earned,
+      ),
+      DriverStatTile(
+        key: const Key('stat-deliveries'),
+        icon: Icons.delivery_dining_outlined,
+        value: '$deliveries',
+        label: deliveries == 1 ? l.deliveryOne : l.deliveriesLabel,
+      ),
+      if (online != null)
+        DriverStatTile(
+          key: const Key('stat-online-time'),
+          icon: Icons.timer_outlined,
+          value: formatDuration(l, online),
+          label: l.statOnlineTime,
+        ),
+      if (acceptance != null)
+        DriverStatTile(
+          key: const Key('stat-acceptance'),
+          icon: Icons.task_alt,
+          // "92%" in English, "92 %" in French and Lingala.
+          value: english ? '${acceptance.round()}%' : '${acceptance.round()} %',
+          label: l.statAcceptance,
+        ),
+      if (rating != null)
+        DriverStatTile(
+          key: const Key('stat-rating'),
+          icon: Icons.star_rounded,
+          value: rating.average == null
+              ? '–'
+              : rating.average!.toStringAsFixed(1).replaceAll('.', english ? '.' : ','),
+          label: rating.average == null ? l.ratingNone : l.statRating,
+        ),
+    ];
 
     return Column(
       key: const Key('home-today'),
@@ -494,30 +549,24 @@ class _TodaySummary extends StatelessWidget {
         DriverSectionTitle(
           _periodLabel(l, session.earningsPeriod),
           trailing: TextButton(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EarningsScreen())),
+            onPressed: () => _openEarnings(context, session),
             child: Text(l.seeEarnings),
           ),
         ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: DriverStatTile(
-                icon: Icons.payments_outlined,
-                value: _amountOf(earnings),
-                label: l.earned,
-              ),
+        // Two to a row.
+        for (var i = 0; i < tiles.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: 10),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: tiles[i]),
+                const SizedBox(width: 10),
+                Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox.shrink()),
+              ],
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: DriverStatTile(
-                icon: Icons.delivery_dining_outlined,
-                value: '$deliveries',
-                label: deliveries == 1 ? l.deliveryOne : l.deliveriesLabel,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ],
     );
   }
