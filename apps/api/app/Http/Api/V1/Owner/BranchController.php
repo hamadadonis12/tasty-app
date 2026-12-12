@@ -8,19 +8,23 @@ use App\Application\Audit\AuditLogger;
 use App\Application\Cities\CityDirectory;
 use App\Application\Customers\CatalogueCache;
 use App\Application\Reporting\BranchDashboard;
+use App\Application\Restaurants\BranchOperations;
 use App\Application\Restaurants\BranchSchedule;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Domain\Accounts\Permission;
 use App\Http\Api\V1\Resources\BranchResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Models\Branch;
 use App\Models\BranchClosure;
 use App\Models\BranchHour;
+use App\Models\BranchSpecialDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 final class BranchController extends Controller
@@ -66,29 +70,84 @@ final class BranchController extends Controller
     {
         $model = $this->authorizedBranchFor($request, $branch, 'view');
 
+        $ops = app(BranchOperations::class)->status($model);
+        $zone = (string) ($model->timezone ?: app(CityDirectory::class)->timezone((int) $model->city_id));
+
         return ApiResponse::data([
             'timezone' => $model->timezone,
             'is_open' => $this->schedule->isOpen($model),
             'next_opening_at' => $this->schedule->nextOpeningAt($model)?->toIso8601String(),
+            // Open now for each channel (restaurant ops, item 1).
+            'open_for' => [
+                'delivery' => $this->schedule->isOpen($model, channel: BranchHour::DELIVERY),
+                'pickup' => $this->schedule->isOpen($model, channel: BranchHour::PICKUP),
+            ],
             // Busy mode (audit G-131), shown beside the closures.
             'preparation_minutes' => $model->preparation_minutes,
-            'busy' => $model->isBusy() ? [
-                'extra_minutes' => (int) $model->getAttribute('busy_extra_minutes'),
-                'until' => $model->getAttribute('busy_until')?->toIso8601String(),
-            ] : null,
-            'hours' => $model->hours()->orderBy('weekday')->orderBy('opens_at')->get()
-                ->map(fn (BranchHour $h): array => [
-                    'weekday' => $h->weekday,
-                    'opens_at' => substr((string) $h->opens_at, 0, 5),
-                    'closes_at' => substr((string) $h->closes_at, 0, 5),
-                ])->values()->all(),
+            'busy' => $ops['busy'],
+            // A pause from the busy controls, with its countdown (item 2).
+            'pause' => $ops['pause'],
+            'busy_choices' => $ops['busy_choices'],
+            'pause_choices' => $ops['pause_choices'],
+            'hours' => $this->hoursOf($model, BranchHour::ALL),
+            // Empty: the same as hours.
+            'delivery_hours' => $this->hoursOf($model, BranchHour::DELIVERY),
+            'pickup_hours' => $this->hoursOf($model, BranchHour::PICKUP),
+            'special_days' => $model->specialDays()->where('date', '>=', now()->setTimezone($zone)->toDateString())
+                ->orderBy('date')->orderBy('channel')->orderBy('opens_at')->limit(200)->get()
+                ->map(fn (BranchSpecialDay $d): array => self::specialDayPayload($d))->values()->all(),
             'closures' => $model->closures()->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
                 ->get()->map(fn (Model $c): array => self::closurePayload($c))->values()->all(),
+            'auto_accept' => self::autoAcceptPayload($model),
         ]);
     }
 
+    /** @return list<array{weekday: int, opens_at: string, closes_at: string}> */
+    private function hoursOf(Branch $model, string $channel): array
+    {
+        return $model->hours()->where('channel', $channel)->orderBy('weekday')->orderBy('opens_at')->get()
+            ->map(fn (BranchHour $h): array => [
+                'weekday' => $h->weekday,
+                'opens_at' => substr((string) $h->opens_at, 0, 5),
+                'closes_at' => substr((string) $h->closes_at, 0, 5),
+            ])->values()->all();
+    }
+
+    /** @return array{id: string, date: string, channel: string, closed: bool, opens_at: ?string, closes_at: ?string, note: ?string} */
+    public static function specialDayPayload(BranchSpecialDay $d): array
+    {
+        return [
+            'id' => (string) $d->public_id,
+            'date' => $d->date->toDateString(),
+            'channel' => (string) $d->getAttribute('channel'),
+            'closed' => (bool) $d->getAttribute('closed'),
+            'opens_at' => $d->getAttribute('opens_at') === null ? null : substr((string) $d->getAttribute('opens_at'), 0, 5),
+            'closes_at' => $d->getAttribute('closes_at') === null ? null : substr((string) $d->getAttribute('closes_at'), 0, 5),
+            'note' => $d->getAttribute('note'),
+        ];
+    }
+
     /**
-     * @return array{id: string, starts_at: string, ends_at: string|null, reason: string|null, active: bool}
+     * Automatic acceptance as the portal shows it (restaurant ops, item 3).
+     *
+     * @return array{enabled: bool, owner_choice: bool, channels: list<string>, preparation_minutes: ?int, default_preparation_minutes: int, set_by_tastylife: ?string, note: ?string}
+     */
+    public static function autoAcceptPayload(Branch $model): array
+    {
+        return [
+            'enabled' => $model->autoAcceptsOrders(),
+            'owner_choice' => (bool) $model->getAttribute('auto_accept'),
+            'channels' => $model->autoAcceptChannels(),
+            'preparation_minutes' => $model->getAttribute('auto_accept_preparation_minutes'),
+            'default_preparation_minutes' => (int) $model->preparation_minutes,
+            // on | off when an administrator decided it for this branch.
+            'set_by_tastylife' => $model->getAttribute('auto_accept_override'),
+            'note' => $model->getAttribute('auto_accept_override_note'),
+        ];
+    }
+
+    /**
+     * @return array{id: string, kind: string, starts_at: string, ends_at: string|null, reason: string|null, active: bool}
      */
     private static function closurePayload(Model $c): array
     {
@@ -96,6 +155,8 @@ final class BranchController extends Controller
 
         return [
             'id' => $c->public_id,
+            // closure | pause (from the busy controls).
+            'kind' => (string) ($c->getAttribute('kind') ?? BranchClosure::CLOSURE),
             'starts_at' => $c->starts_at->toIso8601String(),
             'ends_at' => $c->ends_at?->toIso8601String(),
             'reason' => $c->reason,
@@ -115,6 +176,10 @@ final class BranchController extends Controller
     public function updateHours(Request $request, string $branch): JsonResponse
     {
         $validated = $request->validate([
+            // Which schedule: all orders (default), or delivery or pickup
+            // only (restaurant ops, item 1). An empty delivery or pickup
+            // schedule means "the same as for all orders".
+            'channel' => ['nullable', Rule::in(BranchHour::CHANNELS)],
             'hours' => ['present', 'array', 'max:50'],
             'hours.*.weekday' => ['required', 'integer', 'between:0,6'],
             'hours.*.opens_at' => ['required', 'date_format:H:i'],
@@ -123,15 +188,17 @@ final class BranchController extends Controller
 
         $model = $this->authorizedBranchFor($request, $branch, 'manageHours');
 
+        $channel = (string) ($validated['channel'] ?? BranchHour::ALL);
         $this->assertNoOverlaps($validated['hours']);
-        $before = $model->hours()->get(['weekday', 'opens_at', 'closes_at'])->toArray();
+        $before = $model->hours()->where('channel', $channel)->get(['weekday', 'opens_at', 'closes_at'])->toArray();
 
-        DB::transaction(function () use ($model, $validated): void {
-            $model->hours()->delete();
+        DB::transaction(function () use ($model, $validated, $channel): void {
+            $model->hours()->where('channel', $channel)->delete();
 
             foreach ($validated['hours'] as $row) {
                 BranchHour::create([
                     'branch_id' => $model->id,
+                    'channel' => $channel,
                     'weekday' => $row['weekday'],
                     'opens_at' => $row['opens_at'].':00',
                     'closes_at' => $row['closes_at'].':00',
@@ -139,7 +206,8 @@ final class BranchController extends Controller
             }
         });
 
-        $this->audit->record('branch.hours_changed', $model, $this->user($request), before: ['hours' => $before], after: ['hours' => $validated['hours']]);
+        $this->audit->record('branch.hours_changed', $model, $this->user($request), before: ['channel' => $channel, 'hours' => $before], after: ['channel' => $channel, 'hours' => $validated['hours']]);
+        app(CatalogueCache::class)->bump();
 
         return $this->hours($request, $branch);
     }
@@ -245,24 +313,18 @@ final class BranchController extends Controller
     {
         $validated = $request->validate([
             'extra_minutes' => ['required', 'integer', 'between:5,'.(int) config('orders.busy_max_extra_minutes', 90)],
-            'for_minutes' => ['required', 'integer', 'between:5,'.((int) config('orders.busy_max_hours', 12) * 60)],
+            // Left out: until the service running now ends (restaurant ops,
+            // item 2), or an hour when the branch is closed.
+            'for_minutes' => ['nullable', 'integer', 'between:5,'.((int) config('orders.busy_max_hours', 12) * 60)],
         ]);
 
         $model = $this->authorizedBranchFor($request, $branch, 'manageHours');
-        $until = now()->addMinutes((int) $validated['for_minutes']);
-
-        $model->forceFill([
-            'busy_extra_minutes' => (int) $validated['extra_minutes'],
-            'busy_until' => $until,
-        ])->save();
-
-        $this->audit->record('branch.busy', $model, $this->user($request), after: [
-            'extra_minutes' => (int) $validated['extra_minutes'],
-            'until' => $until->toIso8601String(),
-        ]);
-
-        // Menus and restaurant lists show the new wait at once.
-        app(CatalogueCache::class)->bump();
+        app(BranchOperations::class)->busy(
+            $model,
+            (int) $validated['extra_minutes'],
+            isset($validated['for_minutes']) ? (int) $validated['for_minutes'] : null,
+            $this->user($request),
+        );
 
         return ApiResponse::data(BranchResource::make($model->fresh()));
     }
@@ -271,11 +333,7 @@ final class BranchController extends Controller
     {
         $model = $this->authorizedBranchFor($request, $branch, 'manageHours');
 
-        if ($model->isBusy()) {
-            $model->forceFill(['busy_extra_minutes' => 0, 'busy_until' => null])->save();
-            $this->audit->record('branch.busy_ended', $model, $this->user($request));
-            app(CatalogueCache::class)->bump();
-        }
+        app(BranchOperations::class)->endBusy($model, $this->user($request));
 
         return ApiResponse::data(BranchResource::make($model->fresh()));
     }
@@ -290,10 +348,12 @@ final class BranchController extends Controller
             // Not started yet: cancelling it means it never happens.
             $record->delete();
         } elseif ($record->ends_at === null || $record->ends_at->gt(now())) {
-            $record->forceFill(['ends_at' => now()])->save();
+            // Ended by someone, not by itself (restaurant ops, item 1).
+            $record->forceFill(['ends_at' => now(), 'ended_reason' => BranchClosure::ENDED_REOPENED])->save();
         }
 
         $this->audit->record('branch.reopened', $model, $this->user($request));
+        app(CatalogueCache::class)->bump();
 
         return ApiResponse::data(BranchResource::make($model->fresh()));
     }

@@ -102,7 +102,7 @@ final class OrderScheduling
      *
      * @return list<array{starts_at: CarbonImmutable, ends_at: CarbonImmutable}>
      */
-    public function slots(Branch $branch, int $travelMinutes, ?CarbonImmutable $now = null): array
+    public function slots(Branch $branch, int $travelMinutes, ?CarbonImmutable $now = null, ?string $channel = null): array
     {
         $now ??= CarbonImmutable::now('UTC');
         $prep = $branch->effectivePreparationMinutes();
@@ -111,7 +111,8 @@ final class OrderScheduling
         $horizon = $this->horizon($branch, $now);
         $slots = [];
 
-        foreach ($this->schedule->openWindows($branch, $now, $horizon) as [$open, $close]) {
+        // The hours of the order's channel (restaurant ops, item 1).
+        foreach ($this->schedule->openWindows($branch, $now, $horizon, $channel) as [$open, $close]) {
             // T such that the kitchen gets it inside the window and the food
             // is ready before the window closes.
             $first = $this->onGrid($branch, $open->addMinutes($lead)->max($now->addMinutes($lead)));
@@ -137,7 +138,7 @@ final class OrderScheduling
     /**
      * Refuse a slot that cannot be met. Returns the slot as an instant.
      */
-    public function assertBookable(Branch $branch, CarbonImmutable $slot, int $travelMinutes, ?CarbonImmutable $now = null, bool $lockSlot = false): CarbonImmutable
+    public function assertBookable(Branch $branch, CarbonImmutable $slot, int $travelMinutes, ?CarbonImmutable $now = null, bool $lockSlot = false, ?string $channel = null): CarbonImmutable
     {
         $now ??= CarbonImmutable::now('UTC');
         $slot = $slot->utc();
@@ -161,7 +162,7 @@ final class OrderScheduling
             throw $this->refusal('too_far', __('That time is too far ahead. Choose a time in the next :days days.', ['days' => $this->maxDays()]));
         }
 
-        if (! $this->kitchenCanMake($branch, $release, $prep)) {
+        if (! $this->kitchenCanMake($branch, $release, $prep, $channel)) {
             throw $this->refusal('branch_closed', __('The restaurant is closed at that time. Choose another time.'));
         }
 
@@ -291,7 +292,8 @@ final class OrderScheduling
         $deadline = $slot->addMinutes(max(1, (int) config('orders.scheduling.late_release_cancel_minutes', 60)));
         $active = $branch->getAttribute('status') === 'active'
             && $branch->getRelationValue('restaurant')?->getAttribute('status')?->isOrderable() === true;
-        $open = $active && $this->schedule->isOpen($branch, $now);
+        $channel = (string) ($order->getAttribute('fulfilment') ?: 'delivery');
+        $open = $active && $this->schedule->isOpen($branch, $now, $channel);
 
         /*
          * Closed right now. Busy mode can move the release before opening
@@ -301,7 +303,7 @@ final class OrderScheduling
          * at once rather than at the slot.
          */
         if (! $open && $active && $now->lte($deadline)) {
-            $next = $this->schedule->nextOpeningAt($branch, $now);
+            $next = $this->schedule->nextOpeningAt($branch, $now, $channel);
 
             if ($next !== null && $next->addMinutes($branch->effectivePreparationMinutes())->lte($deadline)) {
                 return 'waiting';
@@ -338,16 +340,16 @@ final class OrderScheduling
         });
     }
 
-    private function kitchenCanMake(Branch $branch, CarbonImmutable $release, int $prep): bool
+    private function kitchenCanMake(Branch $branch, CarbonImmutable $release, int $prep, ?string $channel = null): bool
     {
-        foreach ($this->schedule->openWindows($branch, $release, $release->addMinutes($prep)->addSecond()) as [$open, $close]) {
+        foreach ($this->schedule->openWindows($branch, $release, $release->addMinutes($prep)->addSecond(), $channel) as [$open, $close]) {
             if ($open->lte($release) && $close->gte($release->addMinutes($prep))) {
                 return true;
             }
         }
 
         // A zero-length preparation inside a window.
-        return $prep === 0 && $this->schedule->isOpen($branch, $release);
+        return $prep === 0 && $this->schedule->isOpen($branch, $release, $channel);
     }
 
     /** The first slot boundary at or after $at, in the branch's local time. */

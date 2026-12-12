@@ -23,6 +23,18 @@ class BranchClosure extends Model
 {
     use HasFactory;
 
+    /** Closed from the hours page: a power cut, a holiday. */
+    public const CLOSURE = 'closure';
+
+    /** Paused from the busy controls: 15, 30, 60 minutes or the rest of the day. */
+    public const PAUSE = 'pause';
+
+    /** Reached its end by itself. */
+    public const ENDED_EXPIRED = 'expired';
+
+    /** Someone pressed Reopen. */
+    public const ENDED_REOPENED = 'reopened';
+
     protected $guarded = [];
 
     protected static function booted(): void
@@ -39,6 +51,18 @@ class BranchClosure extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class)->withTrashed();
+    }
+
+    public function isPause(): bool
+    {
+        return $this->getAttribute('kind') === self::PAUSE;
+    }
+
+    public function isActive(?Carbon $at = null): bool
+    {
+        $at ??= now();
+
+        return $this->starts_at->lte($at) && ($this->ends_at === null || $this->ends_at->gt($at));
     }
 
     public function coversIndefinitely(): bool

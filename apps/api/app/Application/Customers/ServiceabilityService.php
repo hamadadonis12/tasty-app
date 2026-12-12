@@ -106,8 +106,11 @@ final class ServiceabilityService
 
         return $ordered->map(function (array $row) use ($cell): array {
             $branch = $row['branch'];
-            $isOpen = $this->schedule->isOpen($branch);
-            $nextOpening = $isOpen ? null : $this->schedule->nextOpeningAt($branch);
+            // The listing is about delivering here: the delivery hours
+            // (restaurant ops, item 1), which are the general hours unless
+            // the branch set delivery hours of its own.
+            $isOpen = $this->schedule->isOpen($branch, channel: 'delivery');
+            $nextOpening = $isOpen ? null : $this->schedule->nextOpeningAt($branch, channel: 'delivery');
             $estimate = $this->routes->estimate($branch->h3_cell, $cell);
 
             return [
@@ -118,7 +121,7 @@ final class ServiceabilityService
                 'next_opening_at' => $nextOpening?->toIso8601String(),
                 // One plain state for the app's labels (customer app audit
                 // P0 item 1): open, busy, paused, closed, closed_today.
-                'state' => $this->state->describe($branch, $isOpen, $nextOpening),
+                'state' => $this->state->describe($branch, $isOpen, $nextOpening, channel: 'delivery'),
                 // Orderable is coverage *and* open *and* the restaurant being
                 // active - all three, decided here rather than in three places.
                 'orderable' => $isOpen && $row['orderable'],

@@ -117,7 +117,8 @@ final class ExploreRanking
             return false;
         }
 
-        if (! $this->schedule->isOpen($branch)) {
+        // Promoted for delivering here: the delivery hours (restaurant ops, item 1).
+        if (! $this->schedule->isOpen($branch, channel: 'delivery')) {
             return false;
         }
 

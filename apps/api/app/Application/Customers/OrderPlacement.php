@@ -212,7 +212,7 @@ final class OrderPlacement
 
             if ($scheduledFor !== null) {
                 $travelMinutes = $this->scheduling->travelMinutes($branch, $this->dropoffCell($address), $pickup);
-                $scheduledFor = $this->scheduling->assertBookable($branch, $scheduledFor, $travelMinutes, lockSlot: true);
+                $scheduledFor = $this->scheduling->assertBookable($branch, $scheduledFor, $travelMinutes, lockSlot: true, channel: $fulfilment);
                 $kitchenAt = $scheduledFor->subMinutes($branch->effectivePreparationMinutes() + $travelMinutes);
             }
 
@@ -690,7 +690,7 @@ final class OrderPlacement
             $kitchenAt = null;
             if ($scheduledFor !== null) {
                 $travel = $this->scheduling->travelMinutes($branch, $this->dropoffCell($address), $pickup);
-                $slot = $this->scheduling->assertBookable($branch, $scheduledFor, $travel);
+                $slot = $this->scheduling->assertBookable($branch, $scheduledFor, $travel, channel: $pickup ? CartValidator::PICKUP : CartValidator::DELIVERY);
                 $kitchenAt = $slot->subMinutes($branch->effectivePreparationMinutes() + $travel);
             }
 

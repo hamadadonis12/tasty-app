@@ -123,7 +123,8 @@ The restaurants your key may read: `id`, `name`, `currency`.
         "id": "...", "name": "Lab Classic", "description": "...", "price_centimes": 850000,
         "option_groups": [{"id": "...", "name": "Extras", "min_select": 0, "max_select": 2,
           "options": [{"id": "...", "name": "Cheese", "price_delta_centimes": 50000}]}],
-        "availability": {"a81d...": "available"}
+        "availability": {"a81d...": "available"},
+        "branch_prices": {"a81d...": 900000}
       }]
     }]
   }
@@ -131,7 +132,9 @@ The restaurants your key may read: `id`, `name`, `currency`.
 ```
 
 `availability` is per branch: `available`, `out_of_stock_until_open` or
-`hidden`.
+`hidden`. A branch that does not sell the menu a dish is on shows it as `hidden`.
+`branch_prices` lists only the branches that sell the dish at their own price; every other branch
+charges `price_centimes`.
 
 ## Webhooks
 

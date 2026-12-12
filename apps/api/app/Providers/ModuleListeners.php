@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Application\Deliveries\DeliveriesFollowOrder;
 use App\Application\Dispatch\DeliveriesFollowDriver;
 use App\Application\Notifications\PushNotifier;
+use App\Application\Orders\AutoAcceptOrders;
 use App\Application\Orders\OrderFollowsDelivery;
 use App\Application\Payments\PaymentsFollowOrder;
 use App\Events\CallRinging;
@@ -72,7 +73,9 @@ final class ModuleListeners
         // Platform (realtime feed) -> Notifications.
         PushRequested::class => [[PushNotifier::class, 'onPushRequested']],
         OfferMade::class => [[PushNotifier::class, 'onOfferMade']],
-        OrderStatusShown::class => [[PushNotifier::class, 'onOrderStatusShown']],
+        // ...and to Ordering: a new order at a branch that accepts
+        // automatically is accepted (restaurant ops, item 3).
+        OrderStatusShown::class => [[PushNotifier::class, 'onOrderStatusShown'], [AutoAcceptOrders::class, 'onOrderStatusShown']],
         DeliveryShown::class => [[PushNotifier::class, 'onDeliveryShown']],
 
         // Fulfilment -> Notifications: an in-app call rings, or stops ringing.

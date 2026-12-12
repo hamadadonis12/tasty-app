@@ -49,6 +49,10 @@ class Order extends Model
             'total_centimes' => 'integer',
             'placed_at' => 'datetime',
             'accepted_at' => 'datetime',
+            // Accepted by the branch's automatic acceptance, and with what
+            // preparation time (restaurant ops, item 3).
+            'auto_accepted_at' => 'datetime',
+            'preparation_minutes' => 'integer',
             'ready_at' => 'datetime',
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',

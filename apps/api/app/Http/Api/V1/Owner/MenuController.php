@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Owner;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Menus\AvailabilityService;
+use App\Application\Menus\BranchMenus;
 use App\Application\Menus\MenuImages;
 use App\Application\Menus\MenuSchedule;
 use App\Domain\Accounts\Permission;
@@ -19,6 +20,7 @@ use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\BranchMenuItem;
+use App\Models\Menu;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\MenuItemModifier;
@@ -46,9 +48,15 @@ final class MenuController extends Controller
      */
     public function index(Request $request, string $branch): JsonResponse
     {
+        $request->validate(['menu' => ['nullable', 'uuid']]);
         $model = $this->authorizedBranchFor($request, $branch, 'view');
 
+        // One menu at a time (restaurant ops, item 4): the one asked for,
+        // else the first this branch sells, else the restaurant's first.
+        $menu = $this->menuFor($model, $request->query('menu'));
+
         $categories = MenuCategory::where('restaurant_id', $model->restaurant_id)
+            ->where('menu_id', $menu->id)
             ->with(['windows', 'items.windows', 'items.photos', 'items.modifierGroups.modifiers', 'items.branchSettings' => fn ($q) => $q->where('branch_id', $model->id)])
             ->orderBy('position')
             ->get();
@@ -56,6 +64,14 @@ final class MenuController extends Controller
         return ApiResponse::data([
             // Prices on this menu are in this currency (audit G-40).
             'branch' => ['id' => $model->public_id, 'name' => $model->name, 'currency' => (string) ($model->getAttribute('currency') ?? 'CDF')],
+            'menu' => [
+                'id' => (string) $menu->public_id,
+                'name' => (string) $menu->name,
+                // Whether this branch sells it; sections and dishes are
+                // shared by every branch listed.
+                'sold_here' => in_array((int) $menu->id, app(BranchMenus::class)->menuIds($model), true),
+                'branch_ids' => $menu->branches()->pluck('branches.public_id')->values()->all(),
+            ],
             'categories' => $categories->map(fn (MenuCategory $c): array => [
                 'id' => $c->public_id,
                 'name' => $c->name,
@@ -71,13 +87,17 @@ final class MenuController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'position' => ['nullable', 'integer', 'min:0', 'max:999'],
+            // Which menu (restaurant ops, item 4); left out, the branch's first.
+            'menu_id' => ['nullable', 'uuid'],
         ]);
 
         $model = $this->writableBranchFor($request, $branch);
         $this->authorizeMenu($request, $model);
+        $menu = $this->menuFor($model, $validated['menu_id'] ?? null);
 
         $category = MenuCategory::create([
             'restaurant_id' => $model->restaurant_id,
+            'menu_id' => $menu->id,
             'name' => $validated['name'],
             'position' => $validated['position'] ?? 0,
         ]);
@@ -525,6 +545,19 @@ final class MenuController extends Controller
         }
     }
 
+    /** A menu of the branch's restaurant: the one named, or the branch's first. */
+    private function menuFor(Branch $branch, mixed $publicId): Menu
+    {
+        if (is_string($publicId) && $publicId !== '') {
+            return Menu::where('public_id', $publicId)->where('restaurant_id', $branch->restaurant_id)
+                ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        }
+
+        $ids = app(BranchMenus::class)->menuIds($branch);
+
+        return ($ids === [] ? null : Menu::find($ids[0])) ?? app(BranchMenus::class)->defaultMenu((int) $branch->restaurant_id);
+    }
+
     private function item(MenuItem $item, Branch $branch): array
     {
         $setting = $item->branchSettings->firstWhere('branch_id', $branch->id)
@@ -537,6 +570,10 @@ final class MenuController extends Controller
             'name' => $item->name,
             'description' => $item->description,
             'price_centimes' => $item->price_centimes,
+            // This branch's own price, null when it sells at the menu price,
+            // and what customers here pay (restaurant ops, item 4).
+            'branch_price_centimes' => $setting?->getAttribute('price_centimes'),
+            'effective_price_centimes' => BranchMenus::price($item, $setting),
             'image_url' => MenuImages::url($item->image_path),
             'position' => $item->position,
 

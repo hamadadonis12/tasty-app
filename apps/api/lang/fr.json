@@ -660,5 +660,10 @@
     "There is no driver to call yet.": "Aucun livreur à appeler pour le moment.",
     "Incoming call": "Appel entrant",
     "Someone is calling you about order :reference.": "Quelqu'un vous appelle au sujet de la commande :reference.",
-    ":name is calling you about order :reference.": ":name vous appelle au sujet de la commande :reference."
+    ":name is calling you about order :reference.": ":name vous appelle au sujet de la commande :reference.",
+    "Choose a date from today to a year ahead.": "Choisissez une date entre aujourd'hui et dans un an.",
+    "The branch has no more opening hours today, so there is nothing to pause.": "L'établissement n'a plus d'heures d'ouverture aujourd'hui : il n'y a rien à mettre en pause.",
+    "A branch sells only this menu. Give that branch another menu first.": "Un établissement ne vend que cette carte. Donnez-lui d'abord une autre carte.",
+    ":name (copy)": ":name (copie)",
+    ":branch would have no menu left. Give it another menu first.": ":branch n'aurait plus aucune carte. Donnez-lui d'abord une autre carte."
 }

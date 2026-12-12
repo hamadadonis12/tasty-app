@@ -25,6 +25,8 @@ class BranchMenuItem extends Model
             'out_of_stock_until' => 'datetime',
             'stock_count' => 'integer',
             'low_stock_threshold' => 'integer',
+            // This branch's own price; null sells at the menu price.
+            'price_centimes' => 'integer',
         ];
     }
 

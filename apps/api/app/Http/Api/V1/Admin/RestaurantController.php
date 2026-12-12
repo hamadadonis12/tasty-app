@@ -17,6 +17,7 @@ use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Models\Branch;
 use App\Models\Restaurant;
 use App\Models\RestaurantUser;
 use App\Models\User;
@@ -197,6 +198,39 @@ final class RestaurantController extends Controller
         ], status: 201);
     }
 
+    /**
+     * TastyLife decides automatic acceptance for a branch (restaurant ops,
+     * item 3): forced on, forced off, or (null) left to the owner again.
+     * The owner's own choice is kept underneath and is not changed.
+     */
+    public function autoAccept(Request $request, string $branch): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminRestaurantManage);
+
+        $validated = $request->validate([
+            'override' => ['present', 'nullable', Rule::in(['on', 'off'])],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $model = Branch::where('public_id', $branch)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        $before = ['override' => $model->getAttribute('auto_accept_override'), 'note' => $model->getAttribute('auto_accept_override_note')];
+
+        $model->forceFill([
+            'auto_accept_override' => $validated['override'],
+            'auto_accept_override_note' => $validated['override'] === null ? null : ($validated['note'] ?? null),
+        ])->save();
+
+        $after = ['override' => $model->getAttribute('auto_accept_override'), 'note' => $model->getAttribute('auto_accept_override_note')];
+        $this->audit->record('branch.auto_accept_overridden', $model, $request->user(), $validated['note'] ?? null, before: $before, after: $after);
+
+        return ApiResponse::data([
+            'branch_id' => (string) $model->public_id,
+            'enabled' => $model->autoAcceptsOrders(),
+            'owner_choice' => (bool) $model->getAttribute('auto_accept'),
+            ...$after,
+        ]);
+    }
+
     private function find(string $publicId): Restaurant
     {
         return Restaurant::where('public_id', $publicId)
@@ -238,6 +272,13 @@ final class RestaurantController extends Controller
                 'timezone' => $b->timezone,
                 'is_open' => $this->schedule->isOpen($b),
                 'next_opening_at' => $this->schedule->nextOpeningAt($b)?->toIso8601String(),
+                // Automatic acceptance and who decided it (restaurant ops, item 3).
+                'auto_accept' => [
+                    'enabled' => $b->autoAcceptsOrders(),
+                    'owner_choice' => (bool) $b->getAttribute('auto_accept'),
+                    'override' => $b->getAttribute('auto_accept_override'),
+                    'note' => $b->getAttribute('auto_accept_override_note'),
+                ],
             ])->values()->all(),
 
             'members' => $restaurant->members->map(fn (RestaurantUser $m): array => [
