@@ -273,6 +273,10 @@ final class PosIntegrationTest extends TestCase
         $this->assertSame('R-1001', $accepted['pos_order_id']);
         $this->assertNotNull($accepted['estimated_ready_at']);
         $this->assertSame(15, PosOrder::query()->where('order_id', $order->id)->value('prep_minutes'));
+        // The POS's minutes reach the order itself: the customer's arrival
+        // window and lock-screen card follow them (close-out).
+        $this->assertSame(15, $order->fresh()->preparation_minutes);
+        $this->assertNotNull($order->fresh()->estimated_ready_at);
 
         // Again: not an error.
         $this->pos($key)->postJson("{$base}/accept")->assertOk()->assertJsonPath('data.status', 'accepted');

@@ -338,7 +338,9 @@ class LiveOrderCard {
     if (statuses.contains('delivered') || statuses.contains('cancelled')) return null;
 
     final status = order.status;
-    final eta = tracking?.dropoffEtaAt;
+    // The delivery's estimate, or before a driver the kitchen's prep time
+    // (close-out): a new prep time moves the window at the next poll.
+    final eta = tracking?.arrivalEtaAt;
     final window = arrivalFor(order, eta, now: now);
     final (step, fraction) = stepFor(status, tracking?.stage);
 

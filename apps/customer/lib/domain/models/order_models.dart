@@ -752,6 +752,7 @@ class OrderTracking {
     this.stage,
     this.stageLabel,
     this.dropoffEtaAt,
+    this.kitchenEtaAt,
     this.pickupEtaAt,
     this.driverFirstName,
     this.driverVehicleType,
@@ -792,6 +793,7 @@ class OrderTracking {
       stageLabel: delivery?['stage_label'] as String?,
       pickupEtaAt: _parseDate(delivery?['pickup_eta_at']),
       dropoffEtaAt: _parseDate(delivery?['dropoff_eta_at']),
+      kitchenEtaAt: _parseDate(order['estimated_arrival_at']),
       driverFirstName: driver?['first_name'] as String?,
       driverVehicleType: driver?['vehicle_type'] as String?,
       driverVehicleModel: driver?['vehicle_model'] as String?,
@@ -822,6 +824,15 @@ class OrderTracking {
   final String? stageLabel;
   final DateTime? pickupEtaAt;
   final DateTime? dropoffEtaAt;
+
+  /// Before a driver is found: when it should arrive by the kitchen's own
+  /// prep time ("accept, ready in 25 minutes"; close-out). The delivery's
+  /// estimate wins once there is one.
+  final DateTime? kitchenEtaAt;
+
+  /// The best arrival estimate the server gave: the delivery's, else the
+  /// kitchen's.
+  DateTime? get arrivalEtaAt => dropoffEtaAt ?? kitchenEtaAt;
   final String? driverFirstName;
   final String? driverVehicleType;
 

@@ -123,6 +123,8 @@ final class CustomerOrderResource
 
         $delivery = $order->getRelationValue('delivery');
         $eta = $delivery instanceof Delivery ? $delivery->getAttribute('dropoff_eta_at') : null;
+        // Before a driver is found: the kitchen's own prep time (close-out).
+        $eta ??= self::kitchenArrival($order);
 
         return OrderArrival::window($eta instanceof CarbonInterface ? $eta : null, $now);
     }
@@ -276,6 +278,12 @@ final class CustomerOrderResource
                 // The time of each step, so the timeline fills in as the
                 // order moves without reading the whole receipt again.
                 'status_history' => self::statusHistory($order),
+                // When it should arrive by the kitchen's own prep time,
+                // until a driver is found and the delivery's estimate
+                // (delivery.dropoff_eta_at) takes over (close-out).
+                'estimated_arrival_at' => ($order->getAttribute('fulfilment') ?? 'delivery') === 'pickup'
+                    ? null
+                    : self::kitchenArrival($order)?->toIso8601String(),
             ],
 
             'delivery_failure' => self::deliveryFailure($order),
@@ -415,6 +423,21 @@ final class CustomerOrderResource
      *
      * @return array{date: string, time: string, timezone: string}|null
      */
+    /**
+     * When the order should arrive by the kitchen's own prep time, while it
+     * is being prepared and before there is a delivery with its own estimate
+     * (close-out; KitchenEstimate). Null otherwise.
+     */
+    public static function kitchenArrival(Order $order): ?CarbonInterface
+    {
+        if (! in_array($order->status, [OrderStatus::Accepted, OrderStatus::Preparing, OrderStatus::Ready], true)) {
+            return null;
+        }
+        $at = $order->getAttribute('estimated_arrival_at');
+
+        return $at instanceof CarbonInterface ? $at : null;
+    }
+
     /**
      * The restaurant's logo for the order card on the lock screen: the
      * smallest stored size still at least 120 pixels wide, as a JPEG any

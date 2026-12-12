@@ -144,8 +144,10 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
   /// A proxy number when a provider supplies one. Never the driver's own.
   String? get driverContact => _tracking?.driverContact;
 
-  /// The backend's estimate, when it gave one. No local arithmetic.
-  DateTime? get arrivingAt => _tracking?.dropoffEtaAt;
+  /// The backend's estimate, when it gave one: the delivery's, or before a
+  /// driver is found the kitchen's prep time (close-out). No local
+  /// arithmetic.
+  DateTime? get arrivingAt => _tracking?.arrivalEtaAt;
 
   String get statusLabel => orderStatusLabel(_order, _tracking);
 

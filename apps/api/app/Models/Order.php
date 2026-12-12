@@ -80,6 +80,9 @@ class Order extends Model
             'tip_centimes' => 'integer',
             'tip_added_at' => 'datetime',
             'leave_at_door' => 'boolean',
+            // What the kitchen said when it accepted (close-out).
+            'estimated_ready_at' => 'datetime',
+            'estimated_arrival_at' => 'datetime',
         ];
     }
 

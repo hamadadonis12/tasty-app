@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Integrations;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Orders\KitchenEstimate;
 use App\Application\Orders\OrderStateMachine;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
@@ -43,6 +44,7 @@ final class PosOrders
         private readonly OrderStateMachine $machine,
         private readonly PosWebhooks $webhooks,
         private readonly AuditLogger $audit,
+        private readonly KitchenEstimate $estimates,
     ) {}
 
     /** @return array<string, mixed> */
@@ -117,6 +119,13 @@ final class PosOrders
             ])->save();
 
             $this->audit->record('order.accepted_by_pos', $order, null, $this->who($connection), after: ['prep_minutes' => $prepMinutes, 'pos_order_id' => $posOrderId]);
+
+            // The kitchen's minutes move the customer's arrival window and
+            // the lock-screen card (close-out). Accepting again with new
+            // minutes ("10 more") counts from now.
+            if ($prepMinutes !== null) {
+                $this->estimates->record($order->fresh() ?? $order, $prepMinutes);
+            }
         });
 
         return PosPayloads::order($order->fresh() ?? $order, $link->fresh());

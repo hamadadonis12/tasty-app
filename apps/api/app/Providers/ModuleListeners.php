@@ -28,6 +28,7 @@ use App\Events\OfferMade;
 use App\Events\OrderBecameReady;
 use App\Events\OrderCancelled;
 use App\Events\OrderCancelling;
+use App\Events\OrderEstimateChanged;
 use App\Events\OrderStatusShown;
 use App\Events\PushRequested;
 use App\Events\RepeatedClaimsSeen;
@@ -81,6 +82,9 @@ final class ModuleListeners
         // automatically is accepted (restaurant ops, item 3).
         OrderStatusShown::class => [[PushNotifier::class, 'onOrderStatusShown'], [AutoAcceptOrders::class, 'onOrderStatusShown']],
         DeliveryShown::class => [[PushNotifier::class, 'onDeliveryShown']],
+        // Ordering -> Notifications: the kitchen's prep time moved the
+        // arrival window on the lock-screen card (close-out).
+        OrderEstimateChanged::class => [[PushNotifier::class, 'onOrderEstimateChanged']],
 
         // Fulfilment -> Notifications: an in-app call rings, or stops ringing.
         CallRinging::class => [[PushNotifier::class, 'onCallRinging']],
