@@ -8,6 +8,7 @@ import '../../domain/models/order_models.dart';
 import '../../features/session/customer_session.dart';
 import '../../l10n/tr.dart';
 import 'idempotency_key.dart';
+import '../../services/analytics.dart';
 
 /// Paying for a mobile-money order that waits for its payment (tracker
 /// RM-21).
@@ -127,6 +128,7 @@ class OrderPayment extends ChangeNotifier {
       _paying = false;
       _failure = failure;
       notifyListeners();
+      Analytics.instance.track(AnalyticsEvent.paymentFailed, {'order_id': order.id, 'method': methodLabel, 'reason': failure.code.name});
       return false;
     }
 
@@ -197,6 +199,8 @@ class OrderPayment extends ChangeNotifier {
     }
 
     notifyListeners();
+    if (attempt != null && attempt.succeeded) Analytics.instance.track(AnalyticsEvent.paymentSuccess, {'order_id': order.id, 'method': methodLabel});
+    if (attempt != null && attempt.failed) Analytics.instance.track(AnalyticsEvent.paymentFailed, {'order_id': order.id, 'method': methodLabel, 'reason': 'declined'});
     return attempt?.succeeded == true;
   }
 

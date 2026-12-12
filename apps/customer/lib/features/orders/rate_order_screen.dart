@@ -10,6 +10,7 @@ import '../../l10n/tr.dart';
 import '../../state/app_state.dart';
 import '../session/customer_services.dart';
 import 'tip_payment.dart';
+import '../../services/analytics.dart';
 
 /// "How was it?" after delivery (package "After ordering"): the food and the
 /// driver, each with stars, quick tags and one comment, and a tip for the
@@ -125,6 +126,7 @@ class _RateOrderScreenState extends State<RateOrderScreen> {
         return;
       }
       _rated = true;
+      Analytics.instance.track(AnalyticsEvent.rateOrder, {'order_id': widget.order.id, 'rating': _food, 'driver_rating': screen.driverRateable && _driver > 0 ? _driver : null});
     }
 
     var tipped = false;

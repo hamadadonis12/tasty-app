@@ -32,6 +32,14 @@
 	<string>TastyLife uses your photo library so you can choose a profile photo.</string>
 	<key>FirebaseCrashlyticsCollectionEnabled</key>
 	<false/>
+	<!-- Analytics sends nothing until the user says yes (close-out B3);
+	     nothing is used for ads. -->
+	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED</key>
+	<false/>
 	<!-- The order card on the lock screen and in the Dynamic Island
 	     (LiveActivityBridge.swift, the OrderWidgets extension). -->
 	<key>NSSupportsLiveActivities</key>

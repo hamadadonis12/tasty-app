@@ -19,6 +19,7 @@ import 'customize_order_screen.dart';
 import 'restaurant_detail_screen.dart';
 import '../../features/catalogue/search_text.dart';
 import '../../l10n/tr.dart';
+import '../../services/analytics.dart';
 
 /// `smart_search_experience` — global search across dishes + restaurants.
 ///
@@ -88,6 +89,7 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
       // Only the answer to what is typed now.
       if (!mounted || _askedFor != _query) return;
       setState(() => _serverDishes = result.valueOrNull ?? const []);
+      Analytics.instance.track(AnalyticsEvent.search, {'query_length': query.length, 'results': _allHits.length, 'no_results': _allHits.isEmpty});
     });
   }
 

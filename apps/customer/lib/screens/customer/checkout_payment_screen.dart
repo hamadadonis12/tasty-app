@@ -24,6 +24,7 @@ import '../../state/cart_controller.dart';
 import 'cart_screen.dart';
 import 'delivery_address_setup_screen.dart';
 import '../../l10n/tr.dart';
+import '../../services/analytics.dart';
 
 /// `checkout_payment` — finalise the order.
 ///
@@ -89,6 +90,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     // rather than gaining two invented lines with no menu behind them.
     // Ask the server for the real price straight away - cart pricing is open
     // to guests - so the totals shown are the totals charged.
+    Analytics.instance.track(AnalyticsEvent.beginCheckout, {'branch_id': CartController.instance.branchId, 'items': CartController.instance.itemCount, 'value': CartController.instance.subtotal});
     _refreshQuote();
     // Which ways to pay exist, and whether payments are simulated, are the
     // API's to say (tracker CA-14).
