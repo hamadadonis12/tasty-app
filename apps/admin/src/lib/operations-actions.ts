@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { ApiError, api } from "./api";
 import { getT } from "./i18n/server";
 import type { MessageKey } from "./i18n/messages";
+import { cashLimitRule } from "./cash-limit-rule";
 import { proofPhotoRule } from "./proof-photo-rule";
 
 /**
@@ -87,6 +88,10 @@ export async function createCity(_s: OperationResult | null, form: FormData): Pr
 export async function updateCity(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
   const id = text(form, "city");
   if (!uuid(id)) return refuse("ops.failed");
+  // Driver cash limit (enterprise gaps B2): an amount that cannot be read
+  // is refused here rather than sent as "no limit".
+  const cash = cashLimitRule(form);
+  if (cash.invalid) return refuse("cities.cashLimit.invalid");
 
   return send(`/admin/cities/${id}`, "PATCH", {
     support_phone: optional(form, "support_phone"),
@@ -94,7 +99,8 @@ export async function updateCity(_s: OperationResult | null, form: FormData): Pr
     support_whatsapp: optional(form, "support_whatsapp"),
     active: form.get("active") === "on",
     ...proofPhotoRule(form),
-  }, "ops.saved", ["/cities"]);
+    ...cash.fields,
+  }, "ops.saved", ["/cities", "/finance"]);
 }
 
 export async function addDistrict(_s: OperationResult | null, form: FormData): Promise<OperationResult> {

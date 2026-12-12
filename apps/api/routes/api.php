@@ -898,3 +898,5 @@ require __DIR__.'/api_admin_advanced.php';
 
 // Trust and safety v2 (enterprise gaps B4).
 require __DIR__.'/api_trust_safety.php';
+// Driver cash limit, demand map and the driver's own figures (enterprise gaps B2).
+require __DIR__.'/api_driver_ops.php';

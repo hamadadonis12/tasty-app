@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Admin;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Cities\CashLimits;
 use App\Application\Customers\CatalogueCache;
 use App\Application\Money\ExchangeRates;
 use App\Domain\Accounts\Permission;
@@ -53,6 +54,12 @@ final class CityController extends Controller
             // null follows the platform setting, which is reported beside it.
             'proof_photo_required' => $c->getAttribute('proof_photo_required') === null ? null : (bool) $c->getAttribute('proof_photo_required'),
             'proof_photo_required_by_platform' => (bool) config('handover.proof_photo.required', false),
+            // Driver cash limit (enterprise gaps B2): what the city set (null
+            // follows the platform), and what applies.
+            'cash_limit_minor' => $c->getAttribute('cash_limit_minor') === null ? null : (int) $c->getAttribute('cash_limit_minor'),
+            'cash_warning_minor' => $c->getAttribute('cash_warning_minor') === null ? null : (int) $c->getAttribute('cash_warning_minor'),
+            'cash_hand_in_note' => $c->getAttribute('cash_hand_in_note'),
+            'cash_limit_in_force' => CashLimits::of($c),
         ])->values()->all());
     }
 
@@ -61,6 +68,7 @@ final class CityController extends Controller
         $this->requirePermission($request, Permission::AdminCityManage);
         $validated = $request->validate($this->rules(creating: true));
 
+        $this->checkCashLimit(new City, $validated);
         $city = City::create($validated + ['active' => $validated['active'] ?? true, 'is_default' => false]);
         app(AuditLogger::class)->record('city.created', $city, $request->user(), null, null, $validated);
 
@@ -84,6 +92,8 @@ final class CityController extends Controller
         if (($validated['active'] ?? true) === false && $model->getAttribute('is_default')) {
             throw DomainException::of(ErrorCode::ValidationFailed, ['active' => [__('The default city cannot be switched off.')]]);
         }
+
+        $this->checkCashLimit($model, $validated);
 
         $before = $model->only(array_keys($validated));
         $model->forceFill($validated)->save();
@@ -237,7 +247,30 @@ final class CityController extends Controller
             'active' => ['sometimes', 'boolean'],
             // Feature #41: true or false for this city, null to follow the platform.
             'proof_photo_required' => ['sometimes', 'nullable', 'boolean'],
+            // Driver cash limit (enterprise gaps B2), in the city's currency,
+            // minor units; null follows the platform setting.
+            'cash_limit_minor' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:100000000000'],
+            'cash_warning_minor' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:100000000000'],
+            'cash_hand_in_note' => ['sometimes', 'nullable', 'string', 'max:500'],
         ];
+    }
+
+    /**
+     * The warning comes before the limit: never above it, with the values
+     * after this change (one may be changed without the other).
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function checkCashLimit(City $city, array $validated): void
+    {
+        $limit = array_key_exists('cash_limit_minor', $validated) ? $validated['cash_limit_minor'] : $city->getAttribute('cash_limit_minor');
+        $warning = array_key_exists('cash_warning_minor', $validated) ? $validated['cash_warning_minor'] : $city->getAttribute('cash_warning_minor');
+
+        if ($limit !== null && $warning !== null && (int) $warning > (int) $limit) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'cash_warning_minor' => [__('The warning amount must not be above the cash limit.')],
+            ]);
+        }
     }
 
     private function city(string $publicId): City

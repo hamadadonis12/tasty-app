@@ -526,7 +526,12 @@ It is not a language preference of the person (tracker N-10, rule in
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
 | `proof_photo_required` | boolean | yes |  |
+| `cash_limit_minor` | bigint | yes |  |
+| `cash_warning_minor` | bigint | yes |  |
+| `cash_hand_in_note` | character varying(500) | yes |  |
 
+- Rule: `CHECK (((cash_limit_minor IS NULL) OR (cash_limit_minor > 0)))`
+- Rule: `CHECK (((cash_warning_minor IS NULL) OR ((cash_warning_minor > 0) AND ((cash_limit_minor IS NULL) OR (cash_warning_minor <= cash_limit_minor)))))`
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
 - Unique: `UNIQUE (code)`
 - Unique: `UNIQUE (public_id)`
@@ -1322,6 +1327,22 @@ Partitioned by day; one partition per day plus a catch-all.
 - Rule: `CHECK ((((lat >= ('-90'::integer)::numeric) AND (lat <= (90)::numeric)) AND ((lng >= ('-180'::integer)::numeric) AND (lng <= (180)::numeric)))) NOT VALID`
 - Link: `FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE CASCADE`
 - Unique: `(driver_id)`
+
+### `driver_online_sessions`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `driver_id` | bigint |  |  |
+| `started_at` | timestamp(0) with time zone |  |  |
+| `ended_at` | timestamp(0) with time zone | yes |  |
+| `end_reason` | character varying(24) | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((ended_at IS NULL) OR (ended_at >= started_at)))`
+- Link: `FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE CASCADE`
+- Unique: `(driver_id) WHERE (ended_at IS NULL)`
 
 ### `driver_payout_accounts`
 

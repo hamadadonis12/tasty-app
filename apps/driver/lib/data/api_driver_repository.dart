@@ -5,6 +5,7 @@ import '../core/api_error.dart';
 import '../core/result.dart';
 import '../domain/models/delivery_models.dart';
 import '../domain/models/driver_models.dart';
+import '../domain/models/driver_ops_models.dart';
 import '../domain/repositories/driver_repository.dart';
 import 'api_client.dart';
 import 'token_store.dart';
@@ -523,6 +524,26 @@ class ApiDriverRepository implements DriverRepository {
 
     return result.fold(
       (json) => Success(EarningsSummary.fromJson(json['data'] as Map<String, dynamic>)),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<CashStatus>> cashStatus() async {
+    final result = await _client.get('/driver/cash');
+
+    return result.fold(
+      (json) => Success(CashStatus.fromJson(json['data'] as Map<String, dynamic>)),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<DemandMap>> demandMap() async {
+    final result = await _client.get('/driver/demand');
+
+    return result.fold(
+      (json) => Success(DemandMap.fromJson(json['data'] as Map<String, dynamic>)),
       (failure) => Failure(failure),
     );
   }

@@ -1,6 +1,7 @@
 import '../../core/result.dart';
 import '../models/delivery_models.dart';
 import '../models/driver_models.dart';
+import '../models/driver_ops_models.dart';
 
 /// How many past deliveries one page holds (audit NF-114).
 const historyPageSize = 25;
@@ -138,6 +139,14 @@ abstract class DriverRepository {
   Future<Result<PayoutAccountSummary>> submitPayoutAccount(PayoutAccountInput input, {required String idempotencyKey});
 
   Future<Result<EarningsSummary>> earnings({String period = 'today'});
+
+  /// The cash held against the city's limit, and where to hand it in
+  /// (`GET /driver/cash`, enterprise gaps B2).
+  Future<Result<CashStatus>> cashStatus();
+
+  /// Busy areas of the driver's city (`GET /driver/demand`). Sends nothing
+  /// about where the driver is.
+  Future<Result<DemandMap>> demandMap();
 
   /// One page of past deliveries, newest first; [historyPageSize] a page.
   Future<Result<List<DeliveryHistoryEntry>>> history({int page = 1});

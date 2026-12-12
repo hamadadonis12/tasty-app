@@ -14,7 +14,9 @@ import '../../ui/driver_ui.dart';
 import '../../ui/map_sheet.dart';
 import '../session/driver_session.dart';
 import '../agreement/agreement_screen.dart';
+import '../cash/hand_in_cash_banner.dart';
 import '../earnings/earnings_screen.dart';
+import '../heatmap/busy_areas.dart';
 import '../shell/driver_menu.dart';
 import '../signup/documents_screen.dart';
 import '../../l10n/app_localizations.dart';
@@ -77,6 +79,8 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
               // While the first fix is on its way; otherwise the sheet says
               // what is wrong with the location, with the button that fixes it.
               emptyMessage: locating ? l.mapLocating : null,
+              // Busy areas, while the driver has the layer on (B2).
+              areas: blocked ? const [] : demandAreasOnMap(session.demandMap),
             ),
           ),
 
@@ -139,6 +143,11 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
                             icon: Icons.science_outlined,
                           ),
                         const Spacer(),
+                        // Busy areas of the city (B2); not while blocked.
+                        if (!blocked) ...[
+                          DemandToggleButton(session: session),
+                          const SizedBox(width: 10),
+                        ],
                         MapFloatingButton(
                           key: const Key('locate-me'),
                           icon: Icons.my_location,
@@ -177,10 +186,20 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
                   _EndedNotice(ended: session.endedNotice!, onDismiss: session.dismissEnded),
                 ],
 
+                // More cash held than the city's warning amount (B2).
+                if (!blocked && session.cashStatus != null && session.cashStatus!.needsHandIn) ...[
+                  const SizedBox(height: 14),
+                  HandInCashBanner(status: session.cashStatus!),
+                ],
+
                 if (!blocked) ...[
                   const SizedBox(height: 16),
                   _Blockers(session: session),
                   if (session.earnings != null) _TodaySummary(session: session),
+                  if (session.showDemand) ...[
+                    const SizedBox(height: 16),
+                    BusyAreasCard(session: session),
+                  ],
                 ],
               ],
               // No going online while the account is blocked: it would be a

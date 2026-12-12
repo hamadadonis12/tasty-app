@@ -27,7 +27,13 @@ class DriverMap extends StatelessWidget {
     this.leg,
     this.padding = EdgeInsets.zero,
     this.emptyMessage,
+    this.areas = const [],
   });
+
+  /// Busy areas, drawn as coloured circles under the markers (the demand
+  /// layer, enterprise gaps B2). Not used to fit the view: the driver stays
+  /// in the middle. Without a Maps key the sheet lists them instead.
+  final List<DriverMapArea> areas;
 
   /// What to show. The view is fitted so all of them are inside [padding].
   final List<DriverMapMarker> markers;
@@ -45,7 +51,7 @@ class DriverMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (StreetMapAvailability.enabledOf(context)) {
-      return StreetMap(markers: markers, leg: leg, padding: padding, emptyMessage: emptyMessage);
+      return StreetMap(markers: markers, leg: leg, padding: padding, emptyMessage: emptyMessage, areas: areas);
     }
 
     return MapUnavailable(padding: padding);
@@ -206,6 +212,17 @@ class DriverMapPoint {
 }
 
 enum DriverMapMarkerKind { driver, restaurant, customer }
+
+/// A busy area on the map: a circle around [centre], darker the busier
+/// (level 1 to 3).
+class DriverMapArea {
+  const DriverMapArea({required this.id, required this.centre, required this.radiusMetres, required this.level});
+
+  final String id;
+  final DriverMapPoint centre;
+  final double radiusMetres;
+  final int level;
+}
 
 class DriverMapMarker {
   const DriverMapMarker({required this.kind, required this.point, required this.label});

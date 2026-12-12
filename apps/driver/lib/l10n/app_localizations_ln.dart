@@ -1374,4 +1374,108 @@ class AppLocalizationsLn extends AppLocalizations {
 
   @override
   String get analyticsAskNote => 'Vous pouvez changer cela à tout moment dans Choix de confidentialité.';
+
+  @override
+  String get demandShow => 'Afficher les zones animées';
+
+  @override
+  String get demandHide => 'Masquer les zones animées';
+
+  @override
+  String get busyAreasTitle => 'Zones animées près de vous';
+
+  @override
+  String get busyAreasTitleCity => 'Zones animées dans votre ville';
+
+  @override
+  String get busyAreasLoading => 'Recherche des zones animées…';
+
+  @override
+  String get busyAreasNone => 'Aucune zone animée pour le moment. Regardez à nouveau dans quelques minutes.';
+
+  @override
+  String get busyAreasFailed => 'Impossible de charger les zones animées. Tirez vers le bas pour réessayer.';
+
+  @override
+  String get busyAreaVeryBusy => 'Très animée';
+
+  @override
+  String get busyAreaBusy => 'Animée';
+
+  @override
+  String get busyAreaSome => 'Quelques commandes';
+
+  @override
+  String get busyAreaNow => 'Animée en ce moment';
+
+  @override
+  String get busyAreaUsually => 'Souvent animée à cette heure';
+
+  @override
+  String busyAreaAway(String distance) {
+    return 'à $distance';
+  }
+
+  @override
+  String busyAreasWaiting(int count) {
+    return 'Commandes en attente d’un livreur dans la ville : $count';
+  }
+
+  @override
+  String get busyAreasLocationNote => 'Autorisez l’application à utiliser votre position pour voir les plus proches en premier. Votre position reste sur votre téléphone pour cela.';
+
+  @override
+  String get busyAreasPrivacy => 'D’après les lieux où les commandes sont récupérées. Rien sur les clients n’est montré.';
+
+  @override
+  String get cashHandInTitle => 'Remettez les espèces';
+
+  @override
+  String cashHeldOfLimit(String held, String limit) {
+    return '$held détenus sur $limit';
+  }
+
+  @override
+  String cashUsedPercent(int percent) {
+    return '$percent pour cent de votre limite d’espèces utilisés';
+  }
+
+  @override
+  String get cashOrdersPaused => 'Les commandes payées en espèces sont suspendues jusqu’à ce que vous remettiez l’argent. Les commandes payées par mobile money continuent d’arriver.';
+
+  @override
+  String get cashCloseToLimit => 'Vous approchez de votre limite d’espèces. Remettez l’argent bientôt pour continuer à recevoir des commandes en espèces.';
+
+  @override
+  String cashToHandInAmount(String amount) {
+    return 'Remettez $amount pour repasser sous le montant d’alerte.';
+  }
+
+  @override
+  String cashQuestions(String phone) {
+    return 'Des questions ? Appelez le $phone';
+  }
+
+  @override
+  String payoutNextStatement(String date) {
+    return 'Prochain relevé : $date';
+  }
+
+  @override
+  String payoutCoversWeek(String from, String to) {
+    return 'Pour la semaine du $from au $to';
+  }
+
+  @override
+  String payoutWithinDays(int days) {
+    return 'L’argent est en général envoyé dans les $days jours qui suivent le relevé.';
+  }
+
+  @override
+  String get payoutFollowsStatement => 'TastyLife envoie l’argent une fois le relevé établi.';
+
+  @override
+  String payoutWaiting(String amount, String number) {
+    return '$amount du relevé $number est en attente de paiement.';
+  }
 }

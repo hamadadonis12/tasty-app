@@ -44,23 +44,56 @@ the offline stream stops when the app is put away.
 
 ### Figures that appear when the server sends them
 
-The home sheet and the menu have room for figures the API does not send to
-the app yet. Each one shows as soon as the server adds it, and is left out
-until then, never made up:
+The home sheet and the menu show the driver's own figures. Each shows when
+the server sends it and is left out otherwise, never made up. Since
+enterprise gaps B2 the server sends all of them:
 
-- `rating` on `GET /driver/profile`: `{"average": 4.8, "count": 120}`, the same
-  shape as restaurant ratings (`OrderRatings::summary`; the drivers table
-  already keeps `rating_count` and `rating_total`). Shown in the menu and
-  on the home sheet.
-- `photo_url` on `GET /driver/profile`: an `https://` address of the profile
-  photo. The initials stand in for it otherwise.
-- `online_seconds` and `acceptance_rate` (0 to 100) on
-  `GET /driver/earnings`, for the period asked. Shown on the home sheet.
-  Online time needs the server to record when drivers go online and
-  offline, which it does not do yet.
+- `rating` on `GET /driver/profile`: `{"average": 4.8, "count": 120}`, from
+  the drivers table's `rating_count` and `rating_total`.
+- `photo_url` on `GET /driver/profile`: a signed `https://` link, good for
+  an hour, to the "photo of you" from the driver's documents once an
+  administrator approved it (a small re-encoded copy, without camera or GPS
+  details). The initials stand in for it until then.
+- `online_seconds` on `GET /driver/earnings`, for the period asked: the
+  server records when the driver goes online and offline
+  (`driver_online_sessions`); a silent app is closed at its last position.
+- `acceptance_rate` (0 to 100) on `GET /driver/earnings`: offers accepted out
+  of those accepted, declined or missed over the last 7 days, whatever the
+  period. Offers another driver took first are not counted.
+- `next_payout` on `GET /driver/earnings`: the next weekly statement, the
+  week it covers, how many days the money usually follows (when operations
+  set it) and a statement still waiting to be paid. The earnings screen
+  shows it under "How you are paid".
 
-The earnings screen says how pay is sent; a next-payout date needs a payout
-calendar on the server.
+### Hand in cash (B2)
+
+`GET /driver/cash` gives the cash the driver holds for TastyLife against
+their city's limit (set per city in the admin console). Above the warning
+amount, the home sheet shows **Hand in cash**: what they hold of the limit,
+with a bar, what to hand in to be back at the warning amount, and where and
+how (the city's own note). Above the limit it says cash orders are paused:
+dispatch sends no orders paid in cash until cash is handed in, and orders
+paid by mobile money still come. Reloaded with the earnings (after every
+delivery) and when the home screen is pulled down.
+
+### Busy areas (B2)
+
+The flame button on the home map switches the busy-areas layer on and off
+(off at first). `GET /driver/demand` gives busy neighbourhoods of the
+driver's city by where orders are collected - never customers' addresses -
+as a level 1 to 3, busy now or usually busy at this hour; an area with fewer
+than three orders is left out. The server works it out every few minutes;
+the app asks again as often while the layer is on.
+
+- On the street map: orange circles, stronger the busier.
+- In the sheet, always while the layer is on (and the whole layer without a
+  Maps key): **Busy areas near you**, nearest first, with distances.
+- The phone's position is never sent for this. Nearness is worked out on
+  the phone, and only when the driver allowed the app to use their
+  location; otherwise the list is **Busy areas in your city**, busiest
+  first, with a line on how to see the nearest.
+
+Tests: `test/cash_and_demand_test.dart`.
 
 ### Setting up the key (as in the customer app)
 

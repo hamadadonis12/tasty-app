@@ -555,16 +555,21 @@ class _CashToHandIn extends StatelessWidget {
   }
 }
 
-/// Where pay goes and when. The API has no payout calendar for the app yet,
-/// so this says only what is true: pay goes with each statement, to the
-/// account shown, and the row opens the account screen.
+/// Where pay goes and when. With `next_payout` from the server (enterprise
+/// gaps B2): the date of the next weekly statement and the week it covers,
+/// when the money usually follows, and a statement still waiting to be paid.
+/// Without it (an older server), only what is always true: pay goes with
+/// each statement, to the account shown. The row opens the account screen.
 class _HowYouArePaid extends StatelessWidget {
   const _HowYouArePaid();
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final account = context.watch<DriverSession>().profile?.payoutAccount;
+    final session = context.watch<DriverSession>();
+    final account = session.profile?.payoutAccount;
+    final next = session.earnings?.nextPayout;
+    final waiting = next?.waiting;
 
     return DriverCard(
       key: const Key('earnings-payout'),
@@ -578,6 +583,44 @@ class _HowYouArePaid extends StatelessWidget {
             padding: const EdgeInsets.only(right: 6),
             child: Text(l.payoutScheduleNote, style: const TextStyle(color: TastyColors.onSurfaceVariant, height: 1.4)),
           ),
+          if (next != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              key: const Key('earnings-next-payout'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.event_outlined, color: TastyColors.brandInk),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l.payoutNextStatement(_day(next.nextStatementAt)), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      if (next.coversFrom != null && next.coversTo != null)
+                        Text(
+                          // The week ends the day before the statement's Monday.
+                          l.payoutCoversWeek(_day(next.coversFrom!), _day(next.coversTo!.subtract(const Duration(days: 1)))),
+                          style: const TextStyle(color: TastyColors.onSurfaceVariant),
+                        ),
+                      const SizedBox(height: 2),
+                      Text(
+                        next.paidWithinDays == null ? l.payoutFollowsStatement : l.payoutWithinDays(next.paidWithinDays!),
+                        style: const TextStyle(color: TastyColors.onSurfaceVariant, height: 1.35),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (waiting != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              l.payoutWaiting(formatMoney(waiting.netCentimes, waiting.currency), waiting.number),
+              key: const Key('earnings-payout-waiting'),
+              style: const TextStyle(fontWeight: FontWeight.w700, color: TastyColors.brandOrangeDeep),
+            ),
+          ],
           const SizedBox(height: 6),
           ListTile(
             key: const Key('earnings-payout-account'),
@@ -595,6 +638,13 @@ class _HowYouArePaid extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "14/12", in the phone's time.
+String _day(DateTime at) {
+  final local = at.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(local.day)}/${two(local.month)}';
 }
 
 String _time(DateTime? at) {

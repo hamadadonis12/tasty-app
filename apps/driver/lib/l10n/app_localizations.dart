@@ -2529,6 +2529,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You can change this at any time in Privacy choices.'**
   String get analyticsAskNote;
+
+  /// Show busy areas
+  ///
+  /// In en, this message translates to:
+  /// **'Show busy areas'**
+  String get demandShow;
+
+  /// Hide busy areas
+  ///
+  /// In en, this message translates to:
+  /// **'Hide busy areas'**
+  String get demandHide;
+
+  /// Busy areas near you
+  ///
+  /// In en, this message translates to:
+  /// **'Busy areas near you'**
+  String get busyAreasTitle;
+
+  /// Busy areas in your city
+  ///
+  /// In en, this message translates to:
+  /// **'Busy areas in your city'**
+  String get busyAreasTitleCity;
+
+  /// Looking for busy areas…
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for busy areas…'**
+  String get busyAreasLoading;
+
+  /// No busy areas right now. Look again in a few minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'No busy areas right now. Look again in a few minutes.'**
+  String get busyAreasNone;
+
+  /// Busy areas could not be loaded. Pull down to try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Busy areas could not be loaded. Pull down to try again.'**
+  String get busyAreasFailed;
+
+  /// Very busy
+  ///
+  /// In en, this message translates to:
+  /// **'Very busy'**
+  String get busyAreaVeryBusy;
+
+  /// Busy
+  ///
+  /// In en, this message translates to:
+  /// **'Busy'**
+  String get busyAreaBusy;
+
+  /// Some orders
+  ///
+  /// In en, this message translates to:
+  /// **'Some orders'**
+  String get busyAreaSome;
+
+  /// Busy now
+  ///
+  /// In en, this message translates to:
+  /// **'Busy now'**
+  String get busyAreaNow;
+
+  /// Usually busy at this hour
+  ///
+  /// In en, this message translates to:
+  /// **'Usually busy at this hour'**
+  String get busyAreaUsually;
+
+  /// {distance} away
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} away'**
+  String busyAreaAway(String distance);
+
+  /// Orders waiting for a driver in the city: {count}
+  ///
+  /// In en, this message translates to:
+  /// **'Orders waiting for a driver in the city: {count}'**
+  String busyAreasWaiting(int count);
+
+  /// Allow the app to use your location to see the nearest first. Your position stays on your phone for this.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow the app to use your location to see the nearest first. Your position stays on your phone for this.'**
+  String get busyAreasLocationNote;
+
+  /// From where orders are collected. Nothing about customers is shown.
+  ///
+  /// In en, this message translates to:
+  /// **'From where orders are collected. Nothing about customers is shown.'**
+  String get busyAreasPrivacy;
+
+  /// Hand in cash
+  ///
+  /// In en, this message translates to:
+  /// **'Hand in cash'**
+  String get cashHandInTitle;
+
+  /// {held} held of {limit}
+  ///
+  /// In en, this message translates to:
+  /// **'{held} held of {limit}'**
+  String cashHeldOfLimit(String held, String limit);
+
+  /// {percent} percent of your cash limit used
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} percent of your cash limit used'**
+  String cashUsedPercent(int percent);
+
+  /// Cash orders are paused until you hand cash in. Orders paid by mobile money still come.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash orders are paused until you hand cash in. Orders paid by mobile money still come.'**
+  String get cashOrdersPaused;
+
+  /// You are close to your cash limit. Hand cash in soon to keep getting cash orders.
+  ///
+  /// In en, this message translates to:
+  /// **'You are close to your cash limit. Hand cash in soon to keep getting cash orders.'**
+  String get cashCloseToLimit;
+
+  /// Hand in {amount} to be back under the warning amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand in {amount} to be back under the warning amount.'**
+  String cashToHandInAmount(String amount);
+
+  /// Questions? Call {phone}
+  ///
+  /// In en, this message translates to:
+  /// **'Questions? Call {phone}'**
+  String cashQuestions(String phone);
+
+  /// Next statement: {date}
+  ///
+  /// In en, this message translates to:
+  /// **'Next statement: {date}'**
+  String payoutNextStatement(String date);
+
+  /// For the week of {from} to {to}
+  ///
+  /// In en, this message translates to:
+  /// **'For the week of {from} to {to}'**
+  String payoutCoversWeek(String from, String to);
+
+  /// The money is usually sent within {days} days of the statement.
+  ///
+  /// In en, this message translates to:
+  /// **'The money is usually sent within {days} days of the statement.'**
+  String payoutWithinDays(int days);
+
+  /// TastyLife sends the money after the statement is made.
+  ///
+  /// In en, this message translates to:
+  /// **'TastyLife sends the money after the statement is made.'**
+  String get payoutFollowsStatement;
+
+  /// {amount} on statement {number} is waiting to be paid.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} on statement {number} is waiting to be paid.'**
+  String payoutWaiting(String amount, String number);
 }
 
 class _AppLocalizationsDelegate

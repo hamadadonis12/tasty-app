@@ -1364,4 +1364,108 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get analyticsAskNote => 'You can change this at any time in Privacy choices.';
+
+  @override
+  String get demandShow => 'Show busy areas';
+
+  @override
+  String get demandHide => 'Hide busy areas';
+
+  @override
+  String get busyAreasTitle => 'Busy areas near you';
+
+  @override
+  String get busyAreasTitleCity => 'Busy areas in your city';
+
+  @override
+  String get busyAreasLoading => 'Looking for busy areas…';
+
+  @override
+  String get busyAreasNone => 'No busy areas right now. Look again in a few minutes.';
+
+  @override
+  String get busyAreasFailed => 'Busy areas could not be loaded. Pull down to try again.';
+
+  @override
+  String get busyAreaVeryBusy => 'Very busy';
+
+  @override
+  String get busyAreaBusy => 'Busy';
+
+  @override
+  String get busyAreaSome => 'Some orders';
+
+  @override
+  String get busyAreaNow => 'Busy now';
+
+  @override
+  String get busyAreaUsually => 'Usually busy at this hour';
+
+  @override
+  String busyAreaAway(String distance) {
+    return '$distance away';
+  }
+
+  @override
+  String busyAreasWaiting(int count) {
+    return 'Orders waiting for a driver in the city: $count';
+  }
+
+  @override
+  String get busyAreasLocationNote => 'Allow the app to use your location to see the nearest first. Your position stays on your phone for this.';
+
+  @override
+  String get busyAreasPrivacy => 'From where orders are collected. Nothing about customers is shown.';
+
+  @override
+  String get cashHandInTitle => 'Hand in cash';
+
+  @override
+  String cashHeldOfLimit(String held, String limit) {
+    return '$held held of $limit';
+  }
+
+  @override
+  String cashUsedPercent(int percent) {
+    return '$percent percent of your cash limit used';
+  }
+
+  @override
+  String get cashOrdersPaused => 'Cash orders are paused until you hand cash in. Orders paid by mobile money still come.';
+
+  @override
+  String get cashCloseToLimit => 'You are close to your cash limit. Hand cash in soon to keep getting cash orders.';
+
+  @override
+  String cashToHandInAmount(String amount) {
+    return 'Hand in $amount to be back under the warning amount.';
+  }
+
+  @override
+  String cashQuestions(String phone) {
+    return 'Questions? Call $phone';
+  }
+
+  @override
+  String payoutNextStatement(String date) {
+    return 'Next statement: $date';
+  }
+
+  @override
+  String payoutCoversWeek(String from, String to) {
+    return 'For the week of $from to $to';
+  }
+
+  @override
+  String payoutWithinDays(int days) {
+    return 'The money is usually sent within $days days of the statement.';
+  }
+
+  @override
+  String get payoutFollowsStatement => 'TastyLife sends the money after the statement is made.';
+
+  @override
+  String payoutWaiting(String amount, String number) {
+    return '$amount on statement $number is waiting to be paid.';
+  }
 }

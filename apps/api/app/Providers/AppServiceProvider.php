@@ -31,12 +31,14 @@ use App\Application\Restaurants\StorefrontFees;
 use App\Application\Restaurants\StorefrontOffers;
 use App\Application\Settlements\DriverAdjustmentLedger;
 use App\Application\Settlements\DriverCashLedger;
+use App\Application\Settlements\DriverPayoutCalendar;
 use App\Application\Settlements\PayoutDestinations;
 use App\Application\Support\ChatCustomerDirectory;
 use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DriverAdjustments;
 use App\Domain\Deliveries\DriverCash;
+use App\Domain\Deliveries\DriverPayouts;
 use App\Domain\Drivers\DriverCards;
 use App\Domain\Orders\PaymentMethodAvailability;
 use App\Domain\Payments\PaymentGateway;
@@ -223,6 +225,8 @@ class AppServiceProvider extends ServiceProvider
         // The cash a driver holds: Fulfilment records and shows it, Payments
         // keeps the ledger (review F4).
         $this->app->bind(DriverCash::class, DriverCashLedger::class);
+        // When the driver is next paid (enterprise gaps B2): the same join.
+        $this->app->bind(DriverPayouts::class, DriverPayoutCalendar::class);
         // Who is bringing an order, as the customer may see it: Notifications
         // asks (Live Activity, order push), Drivers answers.
         $this->app->bind(DriverCards::class, CustomerFacingDrivers::class);

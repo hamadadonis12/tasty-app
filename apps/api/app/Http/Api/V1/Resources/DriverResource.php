@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Resources;
 
 use App\Application\Drivers\DocumentExpiry;
 use App\Application\Drivers\DriverAgreements;
+use App\Application\Drivers\DriverPhoto;
 use App\Application\Drivers\PayoutAccounts;
 use App\Models\Driver;
 
@@ -57,6 +58,11 @@ final class DriverResource
             // (package "After ordering"): the average of published driver
             // stars, and how many. Null average until someone has rated.
             'rating' => self::rating($driver),
+
+            // The approved "photo of you" from the driver's documents, as a
+            // signed link that works for an hour (enterprise gaps B2). Null
+            // until one is approved: the app shows initials.
+            'photo_url' => app(DriverPhoto::class)->url($driver),
 
             // Expiry dates of the documents in force, and any that have run
             // out and keep the driver offline (audit G-121).

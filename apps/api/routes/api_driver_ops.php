@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Api\V1\Admin\FinanceController as AdminFinanceController;
+use App\Http\Api\V1\Driver\DriverCashController;
+use App\Http\Api\V1\Driver\DriverDemandController;
+use App\Http\Api\V1\Public\DriverPhotoController;
+use Illuminate\Support\Facades\Route;
+
+/*
+ * Driver cash limit, demand map and the driver's own figures (enterprise
+ * gaps B2). Kept in its own file, loaded from api.php.
+ */
+
+/*
+ * The driver's profile photo, by a short-lived signed link only. The link is
+ * the permission: it is handed out on the driver's own profile
+ * (GET /driver/profile, photo_url).
+ */
+Route::get('files/driver-photos/{document}', DriverPhotoController::class)
+    ->whereUuid('document')->middleware(['signed:relative', 'throttle:discovery'])->name('files.driver-photo');
+
+Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
+    // The driver's own record only, as every driver route (`driver` middleware).
+    Route::prefix('driver')->name('driver.')->middleware('driver')->group(function (): void {
+        // Cash held against the city's limit, and where to hand it in.
+        Route::get('cash', [DriverCashController::class, 'show'])->name('cash.show');
+        // Busy areas of the driver's city, refreshed every few minutes.
+        Route::get('demand', [DriverDemandController::class, 'show'])->name('demand.show');
+    });
+
+    Route::prefix('admin')->name('admin.')->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
+        // Drivers over their city's cash limit, or close to it (finance).
+        Route::get('drivers/cash-limits', [AdminFinanceController::class, 'cashOverLimit'])->name('drivers.cash-limits');
+    });
+});

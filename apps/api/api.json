@@ -18813,6 +18813,29 @@
                                             "boolean",
                                             "null"
                                         ]
+                                    },
+                                    "cash_limit_minor": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 1,
+                                        "maximum": 100000000000
+                                    },
+                                    "cash_warning_minor": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 1,
+                                        "maximum": 100000000000
+                                    },
+                                    "cash_hand_in_note": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 500
                                     }
                                 },
                                 "required": [
@@ -19002,6 +19025,29 @@
                                             "boolean",
                                             "null"
                                         ]
+                                    },
+                                    "cash_limit_minor": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 1,
+                                        "maximum": 100000000000
+                                    },
+                                    "cash_warning_minor": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 1,
+                                        "maximum": 100000000000
+                                    },
+                                    "cash_hand_in_note": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 500
                                     }
                                 }
                             }
@@ -30728,6 +30774,71 @@
                 }
             }
         },
+        "/driver/cash": {
+            "get": {
+                "operationId": "driver.cash.show",
+                "tags": [
+                    "DriverCash"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": [
+                                                        "string",
+                                                        "array"
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
         "/driver/delivery/current": {
             "get": {
                 "operationId": "driver.delivery.current",
@@ -33908,6 +34019,138 @@
                 }
             }
         },
+        "/driver/demand": {
+            "get": {
+                "operationId": "driver.demand.show",
+                "tags": [
+                    "DriverDemand"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "generated_at": {
+                                                                    "type": "string"
+                                                                },
+                                                                "refresh_seconds": {},
+                                                                "resolution": {},
+                                                                "radius_m": {
+                                                                    "type": "integer",
+                                                                    "description": "A circle of this radius covers about one hexagon on the map."
+                                                                },
+                                                                "cells": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "cell": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "lat": {
+                                                                                "type": "number"
+                                                                            },
+                                                                            "lng": {
+                                                                                "type": "number"
+                                                                            },
+                                                                            "level": {
+                                                                                "type": "integer",
+                                                                                "description": "Relative to the busiest hexagon of the city right now.",
+                                                                                "enum": [
+                                                                                    3,
+                                                                                    2,
+                                                                                    1
+                                                                                ]
+                                                                            },
+                                                                            "now": {
+                                                                                "type": "string",
+                                                                                "description": "Busy now, rather than only usually at this hour."
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "cell",
+                                                                            "lat",
+                                                                            "lng",
+                                                                            "level",
+                                                                            "now"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "waiting_orders": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "generated_at",
+                                                                "refresh_seconds",
+                                                                "resolution",
+                                                                "radius_m",
+                                                                "cells",
+                                                                "waiting_orders"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
         "/driver/documents": {
             "get": {
                 "operationId": "driver.documents.index",
@@ -34330,6 +34573,79 @@
                                                                     "type": "array",
                                                                     "items": {}
                                                                 },
+                                                                "online_seconds": {
+                                                                    "type": "integer",
+                                                                    "description": "Time online in the period, from when the driver went online\nand offline (driver_online_sessions), the current stretch\ncounted up to now."
+                                                                },
+                                                                "acceptance_rate": {
+                                                                    "type": [
+                                                                        "number",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Offers accepted out of those answered or missed, 0 to 100,\nover the last acceptance_rate_days days whatever the period.\nNull with no offers in that time."
+                                                                },
+                                                                "acceptance_rate_days": {},
+                                                                "acceptance_offers": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "next_payout": {
+                                                                    "type": "object",
+                                                                    "description": "When pay is next worked out, and any statement still to be\npaid (settlement calendar, config/settlements.php).",
+                                                                    "properties": {
+                                                                        "schedule": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "next_statement_at": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "covers_from": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "covers_to": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "paid_within_days": {
+                                                                            "type": [
+                                                                                "integer",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "waiting": {
+                                                                            "type": [
+                                                                                "object",
+                                                                                "null"
+                                                                            ],
+                                                                            "properties": {
+                                                                                "number": {
+                                                                                    "type": "string"
+                                                                                },
+                                                                                "net_minor": {
+                                                                                    "type": "integer"
+                                                                                },
+                                                                                "currency": {
+                                                                                    "type": "string"
+                                                                                },
+                                                                                "period_end": {
+                                                                                    "type": "string"
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "number",
+                                                                                "net_minor",
+                                                                                "currency",
+                                                                                "period_end"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "schedule",
+                                                                        "next_statement_at",
+                                                                        "covers_from",
+                                                                        "covers_to",
+                                                                        "paid_within_days",
+                                                                        "waiting"
+                                                                    ]
+                                                                },
                                                                 "entries": {
                                                                     "type": "array",
                                                                     "items": {
@@ -34453,6 +34769,11 @@
                                                                 "totals",
                                                                 "cash_held_centimes",
                                                                 "cash_held",
+                                                                "online_seconds",
+                                                                "acceptance_rate",
+                                                                "acceptance_rate_days",
+                                                                "acceptance_offers",
+                                                                "next_payout",
                                                                 "entries",
                                                                 "adjustments"
                                                             ]
@@ -36867,6 +37188,81 @@
                 }
             }
         },
+        "/files/driver-photos/{document}": {
+            "get": {
+                "operationId": "files.driver-photo",
+                "tags": [
+                    "DriverPhoto"
+                ],
+                "parameters": [
+                    {
+                        "name": "document",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "image/jpeg": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "inline; filename=\"driver.jpg\""
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "private, max-age=600"
+                                }
+                            },
+                            "X-Content-Type-Options": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "nosniff"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
         "/driver/profile": {
             "get": {
                 "operationId": "driver.profile",
@@ -37020,6 +37416,10 @@
                                                                         "count"
                                                                     ]
                                                                 },
+                                                                "photo_url": {
+                                                                    "type": "string",
+                                                                    "description": "The approved \"photo of you\" from the driver's documents, as a\nsigned link that works for an hour (enterprise gaps B2). Null\nuntil one is approved: the app shows initials."
+                                                                },
                                                                 "document_expiry": {
                                                                     "type": "string",
                                                                     "description": "Expiry dates of the documents in force, and any that have run\nout and keep the driver offline (audit G-121)."
@@ -37061,6 +37461,7 @@
                                                                 "location",
                                                                 "has_active_delivery",
                                                                 "rating",
+                                                                "photo_url",
                                                                 "document_expiry",
                                                                 "agreement",
                                                                 "payout_account"
@@ -37283,6 +37684,10 @@
                                                                         "count"
                                                                     ]
                                                                 },
+                                                                "photo_url": {
+                                                                    "type": "string",
+                                                                    "description": "The approved \"photo of you\" from the driver's documents, as a\nsigned link that works for an hour (enterprise gaps B2). Null\nuntil one is approved: the app shows initials."
+                                                                },
                                                                 "document_expiry": {
                                                                     "type": "string",
                                                                     "description": "Expiry dates of the documents in force, and any that have run\nout and keep the driver offline (audit G-121)."
@@ -37324,6 +37729,7 @@
                                                                 "location",
                                                                 "has_active_delivery",
                                                                 "rating",
+                                                                "photo_url",
                                                                 "document_expiry",
                                                                 "agreement",
                                                                 "payout_account"
@@ -37967,6 +38373,10 @@
                                                                                 "count"
                                                                             ]
                                                                         },
+                                                                        "photo_url": {
+                                                                            "type": "string",
+                                                                            "description": "The approved \"photo of you\" from the driver's documents, as a\nsigned link that works for an hour (enterprise gaps B2). Null\nuntil one is approved: the app shows initials."
+                                                                        },
                                                                         "document_expiry": {
                                                                             "type": "string",
                                                                             "description": "Expiry dates of the documents in force, and any that have run\nout and keep the driver offline (audit G-121)."
@@ -38008,6 +38418,7 @@
                                                                         "location",
                                                                         "has_active_delivery",
                                                                         "rating",
+                                                                        "photo_url",
                                                                         "document_expiry",
                                                                         "agreement",
                                                                         "payout_account"
@@ -44475,6 +44886,135 @@
                     },
                     "404": {
                         "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                }
+            }
+        },
+        "/admin/drivers/cash-limits": {
+            "get": {
+                "operationId": "admin.drivers.cash-limits",
+                "summary": "Drivers over their city's cash limit (no cash orders until they hand\ncash in) or above the warning amount (enterprise gaps B2)",
+                "tags": [
+                    "Finance"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "driver_id": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "level": {
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "none",
+                                                                            "over",
+                                                                            "warning",
+                                                                            "ok"
+                                                                        ]
+                                                                    },
+                                                                    "currency": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "held_minor": {
+                                                                        "type": "integer",
+                                                                        "const": 0
+                                                                    },
+                                                                    "limit_minor": {
+                                                                        "type": [
+                                                                            "integer",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "warning_minor": {},
+                                                                    "over_by_minor": {
+                                                                        "description": "How far over the limit, and what to hand in to be back under\nthe warning amount (where cash orders come again with room)."
+                                                                    },
+                                                                    "to_hand_in_minor": {},
+                                                                    "last_hand_in_at": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "driver_id",
+                                                                    "name",
+                                                                    "level",
+                                                                    "currency",
+                                                                    "held_minor",
+                                                                    "limit_minor",
+                                                                    "warning_minor",
+                                                                    "over_by_minor",
+                                                                    "to_hand_in_minor",
+                                                                    "last_hand_in_at"
+                                                                ]
+                                                            }
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
