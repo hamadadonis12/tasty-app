@@ -16,9 +16,10 @@ import 'branch_state_label.dart';
 /// Cuisines, tags, district and ratings come from the backend too (audit
 /// G-111); the demo storefronts' made-up values are no longer used. What is
 /// still local is the bundled logo, looked up by a stable key rather than by
-/// a display name. Photos are the restaurant's own or none: where it has
-/// none, screens show its logo on the brand colour, never a bundled photo of
-/// other food (tracker RM-39).
+/// a display name. A dish photo is the restaurant's own or none (tracker
+/// RM-39). The cover photo is the restaurant's own too; without one, the
+/// owner asked for a food photo matching its cuisine rather than the plain
+/// brand colour (see RestaurantCover).
 class CatalogueAssembler {
   const CatalogueAssembler._();
 
@@ -46,9 +47,14 @@ class CatalogueAssembler {
       cuisine: source.cuisines.map((c) => c.name).join(', '),
       // The branch's district when the restaurant set one; its name otherwise.
       district: source.district ?? source.branchName,
-      // The API sends no storefront photo yet: the branded placeholder
-      // (RM-39), not a bundled one.
-      heroImage: '',
+      // The restaurant's own cover photo (owner request, like HungerStation),
+      // or none: screens then show a food photo for its cuisine with its
+      // logo on top (see RestaurantCover).
+      heroImage: source.coverUrl ?? '',
+      coverUrl: source.coverUrl,
+      coverSizes: source.coverSizes,
+      logoUrl: source.logoUrl,
+      cuisineCodes: [for (final c in source.cuisines) c.code.toLowerCase()],
       // Customers' own ratings. Zero (no stars shown) until somebody rates.
       rating: source.ratingAverage ?? 0.0,
       reviewCount: source.ratingCount,

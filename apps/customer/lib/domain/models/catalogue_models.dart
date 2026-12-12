@@ -30,6 +30,10 @@ class ServiceableRestaurant {
     this.ratingCount = 0,
     this.currency = 'CDF',
     this.branchState,
+    this.coverUrl,
+    this.coverSizes = const [],
+    this.logoUrl,
+    this.logoSizes = const [],
   });
 
   factory ServiceableRestaurant.fromJson(Map<String, dynamic> json) {
@@ -59,6 +63,12 @@ class ServiceableRestaurant {
       // One state for the labels (customer app audit P0 item 1), or worked
       // out from the yes/no fields when the API sends none.
       branchState: json['state'] is Map ? BranchStatus.fromApi(json['state']) : null,
+      // The cover photo (the branch's own when it has one) and the logo the
+      // restaurant uploaded; none from an older API.
+      coverUrl: ImageSize.secureUrl(json['cover_url']),
+      coverSizes: ImageSize.listFrom(json['cover_sizes']),
+      logoUrl: ImageSize.secureUrl(json['logo_url']),
+      logoSizes: ImageSize.listFrom(json['logo_sizes']),
     );
   }
 
@@ -106,6 +116,13 @@ class ServiceableRestaurant {
   /// The API's `state`, when it sent one.
   final BranchStatus? branchState;
 
+  /// The restaurant's cover photo and logo (owner request, like
+  /// HungerStation), largest size first. Null and empty when it has none.
+  final String? coverUrl;
+  final List<ImageSize> coverSizes;
+  final String? logoUrl;
+  final List<ImageSize> logoSizes;
+
   /// Open, busy, paused, closed... as the server decided it, or worked out
   /// from is_open, orderable and next_opening_at for an API without it.
   BranchStatus get status =>
@@ -115,6 +132,48 @@ class ServiceableRestaurant {
         orderable: orderable,
         opensAt: DateTime.tryParse(nextOpeningAt ?? ''),
       );
+}
+
+/// One stored size of an uploaded picture (a cover, a logo, a banner), as the
+/// API sends it: the same picture as JPEG and WebP.
+@immutable
+class ImageSize {
+  const ImageSize({required this.width, required this.height, this.jpeg, this.webp});
+
+  factory ImageSize.fromJson(Map<String, dynamic> json) => ImageSize(
+        width: (json['width'] as num?)?.toInt() ?? 0,
+        height: (json['height'] as num?)?.toInt() ?? 0,
+        jpeg: secureUrl(json['jpeg']),
+        webp: secureUrl(json['webp']),
+      );
+
+  final int width;
+  final int height;
+  final String? jpeg;
+  final String? webp;
+
+  /// WebP when there is one (smaller), JPEG otherwise.
+  String? get url => webp ?? jpeg;
+
+  /// An https address, or null. A picture is only ever loaded over https.
+  static String? secureUrl(Object? raw) => raw is String && raw.startsWith('https://') ? raw : null;
+
+  static List<ImageSize> listFrom(Object? raw) => ((raw as List?) ?? const [])
+      .whereType<Map>()
+      .map((e) => ImageSize.fromJson(e.cast<String, dynamic>()))
+      .where((s) => s.width > 0 && s.url != null)
+      .toList(growable: false);
+
+  /// The smallest size at least [width] pixels wide (the largest when none
+  /// is that wide), so a 600-pixel card never downloads the 1200 one.
+  static String? pick(List<ImageSize> sizes, double width, {String? fallback}) {
+    if (sizes.isEmpty) return fallback;
+    final sorted = [...sizes]..sort((a, b) => a.width.compareTo(b.width));
+    for (final size in sorted) {
+      if (size.width >= width) return size.url;
+    }
+    return sorted.last.url;
+  }
 }
 
 /// A cuisine or tag: a stable code to match on and a name to show.

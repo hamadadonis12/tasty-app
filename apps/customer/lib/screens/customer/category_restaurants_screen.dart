@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../features/session/customer_services.dart';
 import '../../widgets/tasty_brand_logos.dart';
-import '../../widgets/tasty_food_image.dart';
+import '../../widgets/restaurant_cover.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/restaurant.dart';
@@ -154,13 +154,9 @@ class _RestaurantTile extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      TastyFoodImage(path: 
-                        restaurant.heroImage,
-                        logoAsset: restaurant.logoAsset,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) =>
-                            Container(color: scheme.surfaceContainer),
-                      ),
+                      // The cover, or a food photo for its cuisine; the
+                      // logo is on the right of the row.
+                      RestaurantCover(restaurant: restaurant, width: 160, showLogo: false),
                       Positioned(
                         top: 4,
                         right: 4,
@@ -258,6 +254,7 @@ class _RestaurantTile extends StatelessWidget {
                   RestaurantLogoBadge(
                     restaurantId: restaurant.assetKey ?? restaurant.id,
                     restaurantName: restaurant.name,
+                    logoUrl: restaurant.logoUrl,
                   ),
                   const SizedBox(height: 6),
                   Text(
