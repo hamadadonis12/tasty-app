@@ -201,10 +201,20 @@ void main() {
     });
 
     test('an older native side that does not know "appGroup" changes nothing', () async {
-      appGroup = null;
+      messenger.setMockMethodCallHandler(const MethodChannel(LiveActivityMirror.channelName), (call) async {
+        calls.add(call);
+        return switch (call.method) {
+          'isSupported' => true,
+          'appGroup' => throw MissingPluginException(),
+          'start' => true,
+          _ => null,
+        };
+      });
       expect(await mirror.show(content()), isTrue);
+      expect(await mirror.show(content(orderId: 'order-2')), isTrue);
       expect(mirror.appGroupId, isNull);
       expect(mirror.appGroupReachable, isNull);
+      expect(calls.map((c) => c.method), ['isSupported', 'appGroup', 'start', 'start']);
     });
 
     test('never on Android', () async {

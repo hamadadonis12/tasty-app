@@ -91,7 +91,16 @@ class LiveActivityMirror implements LiveOrderMirror {
     if (_appGroupAsked || !_isIos()) return;
     _appGroupAsked = true;
 
-    final answer = await _invoke<Object?>('appGroup');
+    Object? answer;
+    try {
+      answer = await _channel.invokeMethod<Object?>('appGroup');
+    } on MissingPluginException {
+      // A native side from before "appGroup": the cards still work.
+      return;
+    } on PlatformException catch (e) {
+      debugPrint('Live Activity appGroup failed: ${e.code}');
+      return;
+    }
     if (answer is! Map) return;
     final id = answer['id'];
     final reachable = answer['reachable'];
