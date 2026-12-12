@@ -7,7 +7,7 @@ import { useT } from "@/components/i18n-provider";
 import { issueSandboxCredentials } from "@/lib/integration-actions";
 import type { PosProvider, SandboxCredentials as Credentials } from "@/lib/integration-types";
 
-const box = "mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm";
+const box = "mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm";
 
 /**
  * "Create sandbox credentials": a test location, an API key and a signing
@@ -46,7 +46,7 @@ export function SandboxCredentials({ providers }: { providers: PosProvider[] }) 
       <button
         type="button"
         disabled={pending || provider === ""}
-        className="rounded-xl bg-ink px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
+        className="rounded-xl bg-primary px-3 py-2 text-sm font-semibold text-on-primary disabled:opacity-60"
         onClick={() => {
           setError(null);
           startTransition(async () => {
@@ -73,13 +73,13 @@ export function SandboxCredentials({ providers }: { providers: PosProvider[] }) 
             <dd><code className="break-all text-xs">{made.webhook_secret ?? "—"}</code></dd>
           </dl>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="rounded-xl border border-black/15 bg-white px-3 py-2" onClick={() => void navigator.clipboard?.writeText(environment)}>
+            <button type="button" className="rounded-xl border border-black/15 bg-surface px-3 py-2" onClick={() => void navigator.clipboard?.writeText(environment)}>
               {t("integrations.copyEnvironment")}
             </button>
-            <a href={download} download="TastyLife-POS-Sandbox.postman_environment.json" className="rounded-xl border border-black/15 bg-white px-3 py-2">
+            <a href={download} download="TastyLife-POS-Sandbox.postman_environment.json" className="rounded-xl border border-black/15 bg-surface px-3 py-2">
               {t("integrations.downloadEnvironment")}
             </a>
-            <button type="button" className="rounded-xl border border-black/15 bg-white px-3 py-2" onClick={() => setMade(null)}>
+            <button type="button" className="rounded-xl border border-black/15 bg-surface px-3 py-2" onClick={() => setMade(null)}>
               {t("integrations.savedIt")}
             </button>
           </div>

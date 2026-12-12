@@ -41,7 +41,7 @@ export function OwnerInvite({
             id="owner-name"
             name="name"
             required
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
           />
         </div>
 
@@ -54,7 +54,7 @@ export function OwnerInvite({
             name="email"
             type="email"
             required
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
           />
         </div>
 

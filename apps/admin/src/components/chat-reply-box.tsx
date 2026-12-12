@@ -45,7 +45,7 @@ export function ChatReplyBox({ chatId, language, canned }: { chatId: string; lan
         <span className="text-black/65">{t("chat.yourAnswer")}</span>
         <textarea ref={box} name="body" rows={3} maxLength={2000} required className="rounded-lg border border-black/20 px-2 py-1 text-sm" />
       </label>
-      <button type="submit" disabled={pending} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">
+      <button type="submit" disabled={pending} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary disabled:opacity-60">
         {pending ? t("common.saving") : t("chat.send")}
       </button>
       {state && (

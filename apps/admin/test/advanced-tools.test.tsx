@@ -86,7 +86,9 @@ describe("the live operations map", () => {
     assert.ok(apiCalls.some((c) => c.path === "/admin/live-operations?late_only=1"));
     assert.match(view.text(), /TL-LATE1/);
     assert.match(view.text(), /No driver, 7 min over/);
-    assert.ok(view.container.querySelectorAll("svg circle").length >= 2);
+    // A real street map now (Leaflet): the map's box is on the page; Leaflet draws into it in a browser.
+    assert.ok(view.get('[data-testid="live-map"]'));
+    assert.match(view.text(), /Waiting for a driver/);
     assert.ok(view.get(`select[name="driver_id"] option[value="${DRIVER}"]`));
     assert.ok(view.get(`a[href="/deliveries/${DELIVERY}"]`));
   });

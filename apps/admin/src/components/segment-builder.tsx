@@ -15,7 +15,20 @@ const PLATFORMS = ["android", "ios", "huawei"];
  * customers who agreed to offers are counted, as only they would be sent
  * anything.
  */
-export function SegmentBuilder({ segment, cities, cuisines, tiers }: { segment?: Segment; cities: Option[]; cuisines: Option[]; tiers: { code: string; name: string }[] }) {
+export function SegmentBuilder({
+  segment,
+  cities,
+  cuisines,
+  tiers,
+  zones = [],
+}: {
+  segment?: Segment;
+  cities: Option[];
+  cuisines: Option[];
+  tiers: { code: string; name: string }[];
+  /** Delivery zones by city: customers with a saved address inside one of the ticked zones. */
+  zones?: { city: string; zones: Option[] }[];
+}) {
   const t = useT();
   const form = useRef<HTMLFormElement>(null);
   const [count, setCount] = useState<AudienceCount | null | undefined>(undefined);
@@ -60,6 +73,28 @@ export function SegmentBuilder({ segment, cities, cuisines, tiers }: { segment?:
         <input name="name" required defaultValue={segment?.name} className="rounded-lg border border-black/20 px-2 py-1 text-sm" />
       </label>
       {cities.length > 0 && multi("city_ids", cities.map((c) => ({ value: c.id, label: c.name })), r.city_ids)}
+      {zones.some((c) => c.zones.length > 0) && (
+        <fieldset className="text-xs" data-testid="zone-picker">
+          <legend className="text-black/65">{t("mkt.rule_zone_ids")}</legend>
+          <p className="mt-0.5 text-black/55">{t("mkt.zoneHint")}</p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            {zones
+              .filter((c) => c.zones.length > 0)
+              .map((c) => (
+                <div key={c.city} className="rounded-lg border border-line p-2">
+                  <p className="mb-1 font-medium text-black/70">{c.city}</p>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1">
+                    {c.zones.map((z) => (
+                      <label key={z.id} className="flex items-center gap-1">
+                        <input type="checkbox" name="zone_ids" value={z.id} defaultChecked={(r.zone_ids ?? []).includes(z.id)} /> {z.name}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              ))}
+          </div>
+        </fieldset>
+      )}
       {cuisines.length > 0 && multi("cuisine_ids", cuisines.map((c) => ({ value: c.id, label: c.name })), r.cuisine_ids)}
       {multi("languages", LANGUAGES.map((l) => ({ value: l, label: l.toUpperCase() })), r.languages)}
       {multi("platforms", PLATFORMS.map((p) => ({ value: p, label: p })), r.platforms)}
@@ -92,7 +127,7 @@ export function SegmentBuilder({ segment, cities, cuisines, tiers }: { segment?:
             : t("mkt.liveCount", { people: count.people, withApp: count.with_app })}
       </p>
 
-      <button type="submit" disabled={pending} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">
+      <button type="submit" disabled={pending} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary disabled:opacity-60">
         {pending ? t("common.saving") : t("mkt.saveSegment")}
       </button>
       {state && <p className={state.ok ? "text-xs text-emerald-800" : "text-xs text-red-800"}>{state.message}</p>}

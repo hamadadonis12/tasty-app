@@ -53,7 +53,7 @@ export default async function FinanceOverviewPage({ searchParams }: { searchPara
             <span className="text-black/65">{t("fin.to")}</span>
             <input type="date" name="to" defaultValue={to ?? data.to.slice(0, 10)} className="rounded-lg border border-black/20 px-2 py-1 text-sm" />
           </label>
-          <button type="submit" className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white">
+          <button type="submit" className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary">
             {t("fin.show")}
           </button>
           <a href={`/downloads/finance-overview?${query}`} className="text-xs underline">

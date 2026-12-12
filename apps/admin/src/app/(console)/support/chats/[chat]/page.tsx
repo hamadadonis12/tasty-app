@@ -69,9 +69,9 @@ export default async function SupportChatPage({ params }: { params: Promise<{ ch
                     {systemLine(m.body)} · {shortDateTime(m.at, locale)}
                   </li>
                 ) : (
-                  <li key={m.id} className={`max-w-[85%] rounded-2xl px-3 py-2 ${m.author === "agent" ? "ml-auto bg-ink text-white" : "bg-black/5"}`}>
+                  <li key={m.id} className={`max-w-[85%] rounded-2xl px-3 py-2 ${m.author === "agent" ? "ml-auto bg-ink text-surface" : "bg-black/5"}`}>
                     <p className="whitespace-pre-wrap">{m.body}</p>
-                    <p className={`mt-1 text-xs ${m.author === "agent" ? "text-white/70" : "text-black/50"}`}>
+                    <p className={`mt-1 text-xs ${m.author === "agent" ? "text-surface/70" : "text-black/50"}`}>
                       {m.author === "agent" ? m.author_name ?? t("chat.fromSupport") : t("chat.fromCustomer")} · {shortDateTime(m.at, locale)}
                     </p>
                   </li>

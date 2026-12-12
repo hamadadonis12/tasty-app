@@ -155,7 +155,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
               <p className="mb-2 text-sm">{t("risk.heldExplain")}</p>
               <DecisionForm action={releaseHold} label={t("risk.release")} confirm className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="order" value={order.id} />
-                <input name="note" placeholder={t("risk.note")} className="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
+                <input name="note" placeholder={t("risk.note")} className="rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm" />
               </DecisionForm>
             </div>
           )}
@@ -235,7 +235,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
               <span className="text-black/65">{t("chat.reason")}</span>
               <input name="reason" required maxLength={255} className="min-w-64 rounded-lg border border-black/20 px-2 py-1 text-sm" />
             </label>
-            <button type="submit" className="rounded-lg border border-black/20 bg-white px-3 py-1.5 text-xs font-semibold">
+            <button type="submit" className="rounded-lg border border-black/20 bg-surface px-3 py-1.5 text-xs font-semibold">
               {t("chat.open")}
             </button>
           </form>

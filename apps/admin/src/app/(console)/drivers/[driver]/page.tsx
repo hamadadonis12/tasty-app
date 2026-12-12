@@ -222,7 +222,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
                           type="date"
                           name="expires_on"
                           defaultValue={doc.expires_on ?? ""}
-                          className="mt-1 block rounded-xl border border-black/15 bg-white px-2 py-1 text-sm"
+                          className="mt-1 block rounded-xl border border-black/15 bg-surface px-2 py-1 text-sm"
                         />
                       </label>
                     </DecisionForm>
@@ -230,7 +230,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
                       <input type="hidden" name="driver" value={driver.id} />
                       <input type="hidden" name="document" value={doc.id} />
                       <input type="hidden" name="decision" value="rejected" />
-                      <input name="note" required placeholder={t("documents.rejectReason")} className="rounded-xl border border-black/15 bg-white px-2 py-1 text-sm" />
+                      <input name="note" required placeholder={t("documents.rejectReason")} className="rounded-xl border border-black/15 bg-surface px-2 py-1 text-sm" />
                     </DecisionForm>
                   </div>
                 )}

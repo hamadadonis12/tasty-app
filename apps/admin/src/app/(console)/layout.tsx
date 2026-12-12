@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { AppShell, type ShellGroup } from "@/components/app-shell";
 import type { IconName } from "@/components/icons";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { NotificationMenu, UserMenu, type Notice } from "@/components/menus";
 import { PageSearch } from "@/components/page-search";
 import { IdleSignOut } from "@/components/idle-sign-out";
@@ -51,6 +52,9 @@ const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey;
       { href: "/restaurants", label: "src_layout.restaurants", icon: "store", needs: "admin.restaurant.manage" },
       { href: "/applications", label: "nav.applications", icon: "file", needs: "admin.restaurant.manage" },
       { href: "/catalogue", label: "ops.catalogue", icon: "menu", needs: "admin.catalogue.manage" },
+      // Approval queues for restaurant offers and reported reviews (admin design close-out).
+      { href: "/offers", label: "nav.restaurantOffers", icon: "tag", needs: "admin.promotion.manage" },
+      { href: "/reviews", label: "nav.reportedReviews", icon: "message", needs: "admin.catalogue.manage" },
       // Restaurant papers, contracts and payout accounts (close-out A5).
       { href: "/restaurant-kyc", label: "nav.restaurantKyc", icon: "file", needs: "admin.restaurant.status" },
     ],
@@ -165,6 +169,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
             detail={user?.role_label}
             links={[{ href: "/security", label: t("security.title"), icon: "shield" }]}
           >
+            <ThemeSwitcher />
             <LanguageSwitcher />
             <SignOutButton />
           </UserMenu>

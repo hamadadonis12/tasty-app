@@ -81,6 +81,8 @@ export async function rulesFromForm(form: FormData): Promise<SegmentRules> {
 
   const cities = many("city_ids").filter(uuid);
   if (cities.length) rules.city_ids = cities;
+  const zones = many("zone_ids").filter(uuid);
+  if (zones.length) rules.zone_ids = zones;
   const cuisines = many("cuisine_ids").filter(uuid);
   if (cuisines.length) rules.cuisine_ids = cuisines;
   const languages = many("languages");

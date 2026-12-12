@@ -202,6 +202,8 @@ export type Restaurant = RestaurantRow & {
     timezone: string | null;
     is_open: boolean;
     next_opening_at: string | null;
+    /** Accepting orders by itself, and who decided (restaurant ops, item 3). */
+    auto_accept?: { enabled: boolean; owner_choice: boolean; override: "on" | "off" | null; note: string | null };
   }[];
   members: { name: string; email: string; role: string; suspended: boolean }[];
   /** The owner's setup checklist (audit G-120). */

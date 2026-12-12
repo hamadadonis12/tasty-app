@@ -21,8 +21,8 @@
  * for information.
  *
  * The same block is in apps/owner and apps/admin: keep the two in step.
- * The values are plain CSS variables first so a dark version can be added
- * later by changing them in one place.
+ * The admin console also has a dark version (below): the same names with
+ * other values, so pages never name a colour of their own.
  */
 :root {
   --tl-page: #f7f8fa;
@@ -52,10 +52,113 @@
   --tl-info: #175cd3;
   --tl-info-soft: #eff8ff;
 
+  /* Charts (admin design close-out). One blue for the figure being read,
+     a grey for what it is compared with. Orange stays for buttons and
+     "you are here", so a chart never looks like something to press. */
+  --tl-chart-1: #257de0;
+  --tl-chart-compare: #98a2b3;
+  --tl-chart-grid: #eaecf0;
+
+  /* Behind a pop-up (the phone menu drawer). */
+  --tl-overlay: rgb(16 24 40 / 0.45);
+
   --tl-sidebar-width: 15rem;
   --tl-sidebar-collapsed: 4.5rem;
   --tl-topbar-height: 3.5rem;
 }
+
+/*
+ * Dark mode (admin design close-out).
+ *
+ * Chosen in the user menu (Light, Dark, or "Same as this computer"), kept on
+ * this computer, and set on <html data-theme> by a small script in the root
+ * layout before the page is drawn, so it never flashes white first.
+ *
+ * Text and its background were checked for contrast (WCAG AA, 4.5:1 for
+ * body text): near-white on the dark surfaces is above 14:1, the grey for
+ * less important text above 7:1, and the coloured text of badges and
+ * notices above 7:1 on their tinted backgrounds. Near-black stays on the
+ * orange button, as in light mode.
+ *
+ * Pages still use a few of Tailwind's own colours directly (red-50 behind
+ * an error, emerald-800 for a "saved" line). Rather than edit every page,
+ * those shades are given dark values here too: pale backgrounds become
+ * dark tinted ones and dark text becomes light tinted text. Strong colours
+ * used as buttons (red-700 with white text) are left as they are.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --tl-page: #0c111d;
+  --tl-surface: #161b26;
+  --tl-surface-muted: #1f242f;
+  --tl-border: #2c313c;
+  --tl-border-strong: #4b5262;
+
+  --tl-text: #f5f5f6;
+  --tl-text-muted: #cecfd2;
+  --tl-text-subtle: #a3a6ad;
+
+  --tl-brand: #ff9930;
+  --tl-brand-hover: #ffad5c;
+  --tl-brand-soft: #3a2411;
+  --tl-brand-text: #ffbf80;
+  --tl-on-brand: #0a0a0a;
+
+  --tl-success: #47cd89;
+  --tl-success-soft: #0b2a1d;
+  --tl-warning: #fdb022;
+  --tl-warning-soft: #2e1f0a;
+  --tl-danger: #f97066;
+  --tl-danger-soft: #2d1512;
+  --tl-info: #53b1fd;
+  --tl-info-soft: #0f2440;
+
+  --tl-chart-1: #338ced;
+  --tl-chart-compare: #667085;
+  --tl-chart-grid: #2c313c;
+
+  --tl-overlay: rgb(0 0 0 / 0.6);
+
+  /* Tailwind's own shades as the pages use them. */
+  --color-white: #ffffff;
+  --color-red-50: #2d1512;
+  --color-red-100: #3d1712;
+  --color-red-200: #6e2a20;
+  --color-red-300: #8f3428;
+  --color-red-800: #fda29b;
+  --color-red-900: #fecdca;
+  --color-emerald-50: #0b2a1d;
+  --color-emerald-200: #1f5c3f;
+  --color-emerald-700: #47cd89;
+  --color-emerald-800: #75e0a7;
+  --color-emerald-900: #a6f4c5;
+  --color-green-800: #75e0a7;
+  --color-amber-50: #2e1f0a;
+  --color-amber-100: #3d290c;
+  --color-amber-200: #6b4710;
+  --color-amber-300: #8a5a12;
+  --color-amber-800: #fec84b;
+  --color-amber-900: #fedf89;
+  --color-sky-50: #0f2440;
+  --color-sky-200: #1e4a7a;
+  --color-sky-800: #84caff;
+  --color-sky-900: #b2ddff;
+  --color-blue-700: #84caff;
+  --color-slate-50: #1f242f;
+}
+
+/* Map pictures have no dark version: darken them so the page does not glare. */
+:root[data-theme="dark"] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
+}
+
+:root[data-theme="dark"] .leaflet-container {
+  background: var(--tl-surface-muted);
+}
+
+/* `dark:` in class names, for the rare place a page needs its own. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
  * In Tailwind 4 a `--color-*` entry *is* the theme: defining `--color-paper`
@@ -84,6 +187,10 @@
   --color-warning: var(--tl-warning);
   --color-danger: var(--tl-danger);
   --color-info: var(--tl-info);
+  --color-chart-1: var(--tl-chart-1);
+  --color-chart-compare: var(--tl-chart-compare);
+  --color-chart-grid: var(--tl-chart-grid);
+  --color-overlay: var(--tl-overlay);
 }
 
 @theme {
@@ -183,7 +290,7 @@
     background: linear-gradient(
       90deg,
       var(--tl-surface-muted) 25%,
-      color-mix(in oklab, var(--tl-surface-muted) 40%, white) 50%,
+      color-mix(in oklab, var(--tl-surface-muted) 40%, var(--tl-surface)) 50%,
       var(--tl-surface-muted) 75%
     );
     background-size: 200% 100%;

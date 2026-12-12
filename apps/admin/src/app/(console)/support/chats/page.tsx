@@ -49,11 +49,11 @@ export default async function SupportChatsPage({ searchParams }: { searchParams:
       <Card>
         <div className="flex flex-wrap gap-2 text-sm">
           {VIEWS.map((v) => (
-            <Link key={v} href={`/support/chats?view=${v}${mine === "1" ? "&mine=1" : ""}`} className={`rounded-full px-3 py-1 ${view === v ? "bg-ink text-white" : "bg-black/5"}`}>
+            <Link key={v} href={`/support/chats?view=${v}${mine === "1" ? "&mine=1" : ""}`} className={`rounded-full px-3 py-1 ${view === v ? "bg-ink text-surface" : "bg-black/5"}`}>
               {t(`chat.view_${v}`)}
             </Link>
           ))}
-          <Link href={`/support/chats?view=${view}${mine === "1" ? "" : "&mine=1"}`} className={`rounded-full px-3 py-1 ${mine === "1" ? "bg-ink text-white" : "bg-black/5"}`}>
+          <Link href={`/support/chats?view=${view}${mine === "1" ? "" : "&mine=1"}`} className={`rounded-full px-3 py-1 ${mine === "1" ? "bg-ink text-surface" : "bg-black/5"}`}>
             {t("chat.mine")}
           </Link>
         </div>

@@ -59,7 +59,7 @@ export function KycDecision({
             name="decision"
             value={decision}
             onChange={(event) => setDecision(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
           >
             <option value="" disabled>
               {t("kyc.choose")}
@@ -82,7 +82,7 @@ export function KycDecision({
             name="reason"
             required={kycNeedsReason(decision)}
             placeholder={t("src_c_kyc_decision.shown_to_the_driver_and_kept_in_the_audi")}
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
           />
         </div>
 

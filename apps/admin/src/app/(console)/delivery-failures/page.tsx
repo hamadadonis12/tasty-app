@@ -101,7 +101,7 @@ export default async function DeliveryFailuresPage({ searchParams }: { searchPar
                       >
                         <input type="hidden" name="failure" value={failure.id} />
                         <input type="hidden" name="outcome" value={outcome} />
-                        <input name="note" placeholder={t("failures.note")} className="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
+                        <input name="note" placeholder={t("failures.note")} className="rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm" />
                       </DecisionForm>
                     ))}
                   </div>

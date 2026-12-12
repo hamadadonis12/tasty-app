@@ -41,25 +41,39 @@ export async function Pager({
     return `${path}?${query}`;
   };
 
+  const button = "inline-flex min-h-9 items-center rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink hover:bg-muted";
+  const off = "inline-flex min-h-9 items-center rounded-lg border border-line px-3 text-sm text-black/35";
+  const from = (page - 1) * perPage + 1;
+  const to = (page - 1) * perPage + shown;
+
   return (
-    <nav className="flex items-center justify-between gap-3 pt-3 text-sm" aria-label={t("pager.label")}>
-      {page > 1 ? (
-        <Link href={href(page - 1)} className="rounded-full bg-black/5 px-3 py-1">
-          {t("pager.previous")}
-        </Link>
-      ) : (
-        <span />
-      )}
-      <span className="text-black/60">
-        {last === null ? t("pager.page", { page }) : t("pager.pageOf", { page, last })}
+    <nav className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-sm" aria-label={t("pager.label")}>
+      <span className="text-black/60 tabular-nums">
+        {total === null || shown === 0 ? (last === null ? t("pager.page", { page }) : t("pager.pageOf", { page, last })) : t("pager.showing", { from, to, total })}
       </span>
-      {hasNext ? (
-        <Link href={href(page + 1)} className="rounded-full bg-black/5 px-3 py-1">
-          {t("pager.next")}
-        </Link>
-      ) : (
-        <span />
-      )}
+      <span className="flex items-center gap-2">
+        {page > 1 ? (
+          <Link href={href(page - 1)} className={button} rel="prev">
+            {t("pager.previous")}
+          </Link>
+        ) : (
+          <span className={off} aria-disabled="true">
+            {t("pager.previous")}
+          </span>
+        )}
+        {last !== null && (
+          <span className="px-1 text-black/60 tabular-nums">{t("pager.pageOf", { page, last })}</span>
+        )}
+        {hasNext ? (
+          <Link href={href(page + 1)} className={button} rel="next">
+            {t("pager.next")}
+          </Link>
+        ) : (
+          <span className={off} aria-disabled="true">
+            {t("pager.next")}
+          </span>
+        )}
+      </span>
     </nav>
   );
 }

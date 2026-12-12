@@ -52,7 +52,7 @@ export async function ExportForm({
           <span>{t("exports.withContacts")}</span>
         </label>
       )}
-      <button type="submit" className="rounded-lg border border-black/20 bg-white px-3 py-1.5 font-medium">
+      <button type="submit" className="rounded-lg border border-black/20 bg-surface px-3 py-1.5 font-medium">
         {t("exports.download")}
       </button>
       <p className="basis-full text-xs text-black/65">

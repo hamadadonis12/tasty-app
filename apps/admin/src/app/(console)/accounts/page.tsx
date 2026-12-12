@@ -41,7 +41,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
           defaultValue={term}
           minLength={3}
           placeholder={t("accounts.search")}
-          className="min-w-0 flex-1 rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
+          className="min-w-0 flex-1 rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
         />
         <button type="submit" className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary">
           {t("accounts.find")}

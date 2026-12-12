@@ -23,7 +23,7 @@ export function AccountActions({ userId, suspended }: { userId: string; suspende
         name="action"
         value={action}
         onChange={(event) => setAction(event.target.value as (typeof ACTIONS)[number])}
-        className="rounded-xl border border-black/15 bg-white px-2 py-1.5"
+        className="rounded-xl border border-black/15 bg-surface px-2 py-1.5"
       >
         {ACTIONS.filter((a) => (suspended ? a !== "suspend" : a !== "reinstate")).map((a) => (
           <option key={a} value={a}>
@@ -36,7 +36,7 @@ export function AccountActions({ userId, suspended }: { userId: string; suspende
         required
         minLength={3}
         placeholder={t("src_c_delivery_controls.recorded_in_the_audit_trail")}
-        className="min-w-48 flex-1 rounded-xl border border-black/15 bg-white px-3 py-1.5"
+        className="min-w-48 flex-1 rounded-xl border border-black/15 bg-surface px-3 py-1.5"
       />
       <ConfirmSubmit
         label={t(`accounts.action.${action}` as MessageKey)}
@@ -60,8 +60,8 @@ export function AdministratorInvite() {
 
   return (
     <form action={submit} className="flex flex-wrap items-end gap-2 text-sm">
-      <input name="name" required placeholder={t("accounts.name")} className="rounded-xl border border-black/15 bg-white px-3 py-1.5" />
-      <input name="email" type="email" required placeholder={t("src_c_owner_invite.email")} className="rounded-xl border border-black/15 bg-white px-3 py-1.5" />
+      <input name="name" required placeholder={t("accounts.name")} className="rounded-xl border border-black/15 bg-surface px-3 py-1.5" />
+      <input name="email" type="email" required placeholder={t("src_c_owner_invite.email")} className="rounded-xl border border-black/15 bg-surface px-3 py-1.5" />
       <ConfirmSubmit
         label={t("accounts.addAdmin")}
         pendingLabel={t("src_c_delivery_controls.working")}

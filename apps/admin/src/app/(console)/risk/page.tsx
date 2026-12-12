@@ -10,7 +10,7 @@ import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-const box = "mt-1 w-24 rounded-xl border border-black/15 bg-white px-3 py-2 text-sm";
+const box = "mt-1 w-24 rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm";
 
 /**
  * Fraud and risk (audit G-118).
@@ -107,7 +107,7 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
                       >
                         <input type="hidden" name="flag" value={flag.id} />
                         <input type="hidden" name="decision" value={decision} />
-                        <input name="note" placeholder={t("risk.note")} className="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
+                        <input name="note" placeholder={t("risk.note")} className="rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm" />
                       </DecisionForm>
                     ))}
                     {flag.order?.on_risk_hold && (

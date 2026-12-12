@@ -117,7 +117,7 @@ export function AppShell({
             type="button"
             aria-label={t("shell.closeMenu")}
             onClick={() => setDrawer(false)}
-            className="absolute inset-0 bg-black/40"
+            className="absolute inset-0 bg-overlay"
           />
           <div className="relative flex h-full w-72 max-w-[85vw] flex-col bg-surface shadow-lg" onClick={(e) => {
             if ((e.target as HTMLElement).closest("a")) setDrawer(false);

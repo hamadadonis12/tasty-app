@@ -214,7 +214,7 @@ export function AdBannerForm({ choices, banner }: { choices: AdFormChoices; bann
       </fieldset>
 
       <div className="sm:col-span-2">
-        <button type="submit" disabled={pending} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">
+        <button type="submit" disabled={pending} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary disabled:opacity-60">
           {pending ? t("common.saving") : banner ? t("common.save") : t("ads.create")}
         </button>
         {state && (

@@ -30,7 +30,7 @@ type Props = {
 
 const box = "rounded-lg border border-black/20 px-2 py-1 text-sm";
 const button = "rounded-lg border border-black/20 px-3 py-1.5 text-xs font-semibold disabled:opacity-50";
-const active = "bg-ink text-white border-ink";
+const active = "bg-ink text-surface border-ink";
 
 export function ZoneEditor(props: Props) {
   const t = useT();
@@ -340,7 +340,7 @@ function PreviewPanel({ preview }: { preview: ZonePreview }) {
   const t = useT();
 
   return (
-    <section className="rounded-2xl border border-black/10 bg-white p-4 text-sm" aria-label={t("zones.previewTitle")} data-testid="zone-preview">
+    <section className="rounded-2xl border border-black/10 bg-surface p-4 text-sm" aria-label={t("zones.previewTitle")} data-testid="zone-preview">
       <h3 className="mb-2 font-semibold">{t("zones.previewTitle")}</h3>
       <ul className="space-y-1">
         <li>{t("zones.cells", { count: preview.cell_count, resolution: preview.resolution })}</li>

@@ -68,7 +68,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                     <DecisionForm action={decideApplication} label={t("applications.approve")} confirm className="flex flex-wrap items-end gap-2">
                       <input type="hidden" name="application" value={application.id} />
                       <input type="hidden" name="decision" value="approve" />
-                      <input name="note" placeholder={t("applications.note")} className="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
+                      <input name="note" placeholder={t("applications.note")} className="rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm" />
                     </DecisionForm>
                     <DecisionForm action={decideApplication} label={t("applications.reject")} confirm danger className="flex flex-wrap items-end gap-2">
                       <input type="hidden" name="application" value={application.id} />
@@ -77,7 +77,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                         name="note"
                         required
                         placeholder={t("applications.reason")}
-                        className="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
+                        className="rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
                       />
                     </DecisionForm>
                   </div>
