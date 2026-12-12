@@ -33,6 +33,7 @@ export type DashboardSummary = {
     offers_to_review: number;
     reported_reviews: number;
     network_requests: number;
+    drivers_over_cash_limit?: number;
   };
 };
 
@@ -107,6 +108,7 @@ export function problems(
       ? []
       : [{ id: "pos", count: posConnections.filter(posFailing).length, href: "/integrations", needs: "admin.partner.manage", tone: "bad" as const }]),
     { id: "failed", count: attention?.failed_deliveries ?? 0, href: "/delivery-failures", needs: "admin.delivery.view", tone: "warn" },
+    { id: "cashLimit", count: q.drivers_over_cash_limit ?? 0, href: "/finance", needs: "admin.finance.manage", tone: "warn" },
     { id: "chats", count: summary.support.waiting_chats, href: "/support/chats", needs: "admin.support.manage", tone: "warn" },
     { id: "held", count: attention?.orders_on_hold ?? 0, href: "/risk", needs: "admin.risk.manage", tone: "warn" },
     { id: "flags", count: attention?.risk_flags ?? 0, href: "/risk", needs: "admin.risk.manage", tone: "warn" },

@@ -7,6 +7,7 @@ namespace App\Http\Api\V1\Admin;
 use App\Application\Accounts\AdminAccessRequests;
 use App\Application\Cities\CityDirectory;
 use App\Application\Reporting\LiveOperationsBoard;
+use App\Application\Settlements\CashLimitReport;
 use App\Domain\Accounts\Permission;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
@@ -60,6 +61,7 @@ final class DashboardSummaryController extends Controller
     public function __construct(
         private readonly LiveOperationsBoard $board,
         private readonly AdminAccessRequests $accessRequests,
+        private readonly CashLimitReport $cashLimits,
     ) {}
 
     public function __invoke(Request $request): JsonResponse
@@ -131,6 +133,11 @@ final class DashboardSummaryController extends Controller
                 'offers_to_review' => Offer::query()->where('review_status', 'pending')->count(),
                 'reported_reviews' => OrderRating::query()->reportedAndUnhandled()->count(),
                 'network_requests' => $this->accessRequests->waitingCount(),
+                // Drivers holding more cash than their city allows (B2).
+                'drivers_over_cash_limit' => count(array_filter(
+                    $this->cashLimits->driversToCallIn(),
+                    fn (array $d): bool => $d['level'] === 'over',
+                )),
             ],
         ]);
     }

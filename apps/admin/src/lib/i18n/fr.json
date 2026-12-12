@@ -2520,5 +2520,6 @@
   "drivers.never": "Jamais",
   "drivers.profileTab": "Profil",
   "drivers.moneyTab": "Espèces détenues",
-  "page.download": "Télécharger"
+  "page.download": "Télécharger",
+  "problem.cashLimit": "Livreur au-delà de la limite d'espèces|Livreurs au-delà de la limite d'espèces"
 }

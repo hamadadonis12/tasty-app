@@ -2520,5 +2520,6 @@
   "drivers.never": "Never",
   "drivers.profileTab": "Profile",
   "drivers.moneyTab": "Cash held",
-  "page.download": "Download"
+  "page.download": "Download",
+  "problem.cashLimit": "Driver over the cash limit|Drivers over the cash limit"
 }
