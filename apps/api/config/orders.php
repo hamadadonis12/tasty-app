@@ -97,6 +97,23 @@ return [
         explode(',', strtoupper((string) env('ORDER_ACCEPTED_CURRENCIES', 'CDF'))),
     ))),
 
+    /*
+     * A very late order (HungerStation plan S4). Once the end of its arrival
+     * window is more than grace_minutes behind and the driver has not picked
+     * it up, the customer may cancel it for a full refund. Picked up, they
+     * are offered a support case instead.
+     *
+     * The window comes from the delivery's arrival estimate. Before there is
+     * one (the kitchen is still cooking, no driver yet), the order counts as
+     * promised promise_minutes_without_estimate after it reached the
+     * restaurant.
+     */
+    'late_cancel' => [
+        'enabled' => (bool) env('ORDER_LATE_CANCEL_ENABLED', true),
+        'grace_minutes' => (int) env('ORDER_LATE_CANCEL_GRACE_MINUTES', 20),
+        'promise_minutes_without_estimate' => (int) env('ORDER_LATE_CANCEL_PROMISE_MINUTES', 60),
+    ],
+
     // Busy mode: the most extra minutes a kitchen can add, and for how long.
     'busy_max_extra_minutes' => 90,
     'busy_max_hours' => 12,

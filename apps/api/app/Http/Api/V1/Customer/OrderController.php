@@ -11,6 +11,7 @@ use App\Application\Customers\OrderPlacement;
 use App\Application\Customers\QuoteBook;
 use App\Application\Growth\DiscountCodes;
 use App\Application\Orders\ActiveOrderLimit;
+use App\Application\Orders\LateCancellation;
 use App\Application\Orders\OrderScheduling;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Orders\OrderTips;
@@ -401,17 +402,29 @@ final class OrderController extends Controller
     /**
      * The customer cancels their own order.
      *
-     * Only while the restaurant has not accepted it. After that the kitchen
-     * may already be cooking, and cancelling is for the restaurant or
-     * TastyLife support (audit G-137).
+     * Freely while the restaurant has not accepted it. After that the
+     * kitchen may already be cooking, and cancelling is for the restaurant or
+     * TastyLife support (audit G-137) - unless the order is very late and the
+     * driver has not picked it up: then the customer may cancel it for a
+     * full refund (plan S4, LateCancellation; the order's `late_cancel` says
+     * from when).
      */
-    public function cancel(Request $request, string $order): JsonResponse
+    public function cancel(Request $request, string $order, LateCancellation $late): JsonResponse
     {
         $validated = $request->validate([
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
 
         $model = $this->ownOrder($request, $order);
+
+        // Accepted and very late: the late rule decides, on the locked order.
+        // Not late yet, the answer stays the one it always was.
+        $rule = in_array($model->status, [OrderStatus::Scheduled, OrderStatus::Placed], true) ? null : $late->describe($model);
+        if ($rule !== null && ($rule['available'] || $rule['support_instead'])) {
+            $late->cancel($model, $request->user(), $validated['reason'] ?? null);
+
+            return ApiResponse::data(CustomerOrderResource::make($this->ownOrder($request, $order)));
+        }
 
         // An order for later is free to cancel until it is released (G-124).
         $stillPlaced = function (Order $current): bool {

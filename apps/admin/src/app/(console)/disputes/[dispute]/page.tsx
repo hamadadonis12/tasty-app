@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ActionForm, Choice, Field } from "@/components/action-form";
 import { DeliveryProof } from "@/components/delivery-proof";
+import { DisputePhotos } from "@/components/dispute-photos";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Pill, Table } from "@/components/ui";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
@@ -63,6 +64,25 @@ export default async function DisputePage({ params }: { params: Promise<{ disput
         )}
       </p>
       {d.description && <blockquote className="border-l-4 border-black/10 pl-3 text-sm">{d.description}</blockquote>}
+
+      {/* The support case opened with a customer's report, and when it is due an answer (plan S2). */}
+      {d.case && (
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="font-medium">{t("ops.disputeCase", { reference: d.case.reference })}</span>
+          {d.case.first_response_at ? (
+            <span className="text-black/70">{t("ops.disputeAnswered", { when: shortDateTime(d.case.first_response_at, locale) })}</span>
+          ) : d.case.respond_by ? (
+            <span className="text-black/70">{t("ops.disputeReplyBy", { when: shortDateTime(d.case.respond_by, locale) })}</span>
+          ) : null}
+          {d.case.response_breached && <Pill tone="bad">{t("ops.disputeReplyOverdue")}</Pill>}
+        </p>
+      )}
+
+      {(d.photos ?? []).length > 0 && (
+        <Card title={t("ops.disputePhotos")}>
+          <DisputePhotos disputeId={d.id} photos={d.photos ?? []} t={t} locale={locale} />
+        </Card>
+      )}
 
       {proofs.length > 0 && (
         <Card title={t("proof.title")}>

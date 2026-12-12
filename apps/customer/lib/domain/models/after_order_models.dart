@@ -19,6 +19,9 @@ class OrderDispute {
     this.reason,
     this.resolutionCode,
     this.createdAt,
+    this.caseReference,
+    this.replyBy,
+    this.photos = const [],
   });
 
   factory OrderDispute.fromJson(Map<String, dynamic> json) => OrderDispute(
@@ -29,6 +32,12 @@ class OrderDispute {
         status: json['status'] as String? ?? 'open',
         resolutionCode: json['resolution_code'] as String?,
         createdAt: DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal(),
+        caseReference: json['case_reference'] as String?,
+        replyBy: DateTime.tryParse(json['reply_by'] as String? ?? '')?.toLocal(),
+        photos: ((json['photos'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => DisputePhotoLink.fromJson(e.cast<String, dynamic>()))
+            .toList(growable: false),
       );
 
   final String id;
@@ -48,7 +57,35 @@ class OrderDispute {
   final String? resolutionCode;
   final DateTime? createdAt;
 
+  /// The support case's own reference (plan S2), when the server opened one.
+  final String? caseReference;
+
+  /// When support answers by, while nobody has answered yet (plan S2).
+  final DateTime? replyBy;
+
+  /// The photos sent with the report; their links last a few minutes.
+  final List<DisputePhotoLink> photos;
+
   bool get isClosed => status == 'resolved' || status == 'rejected';
+}
+
+/// A photo sent with a reported problem (plan S2). The link is short-lived
+/// and signed; a photo removed after the retention period has no link.
+@immutable
+class DisputePhotoLink {
+  const DisputePhotoLink({required this.id, this.url, this.expiresAt, this.removed = false});
+
+  factory DisputePhotoLink.fromJson(Map<String, dynamic> json) => DisputePhotoLink(
+        id: json['id'] as String? ?? '',
+        url: json['url'] as String?,
+        expiresAt: DateTime.tryParse(json['expires_at'] as String? ?? '')?.toLocal(),
+        removed: json['removed'] == true,
+      );
+
+  final String id;
+  final String? url;
+  final DateTime? expiresAt;
+  final bool removed;
 }
 
 /// The answer to "Get help" on an order (`POST /customer/orders/{order}/help`):

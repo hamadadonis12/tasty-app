@@ -59,12 +59,35 @@ class ApiClient {
   Future<Result<Map<String, dynamic>>> delete(String path, {Map<String, dynamic>? body}) =>
       _send('DELETE', path, body: body);
 
+  /// One file sent as a form (a photo with a reported problem, plan S2).
+  ///
+  /// The server works out what the file is from its bytes, not from a name
+  /// or a type sent with it. Given longer than a JSON call: a photo on a
+  /// slow connection takes a while to go up.
+  Future<Result<Map<String, dynamic>>> upload(
+    String path, {
+    required String field,
+    required List<int> bytes,
+    required String filename,
+    String? idempotencyKey,
+  }) =>
+      _send(
+        'POST',
+        path,
+        idempotencyKey: idempotencyKey,
+        file: (field: field, bytes: bytes, filename: filename),
+      );
+
+  /// How long a file has to go up and be answered.
+  Duration get uploadTimeout => timeout * 4;
+
   Future<Result<Map<String, dynamic>>> _send(
     String method,
     String path, {
     Map<String, dynamic>? body,
     Map<String, String>? query,
     String? idempotencyKey,
+    ({String field, List<int> bytes, String filename})? file,
   }) async {
     final uri = Uri.parse('$baseUrl$path')
         .replace(queryParameters: query == null || query.isEmpty ? null : query);
@@ -76,7 +99,8 @@ class ApiClient {
 
       final headers = <String, String>{
         'Accept': 'application/json',
-        'Content-Type': 'application/json',
+        // A form sets its own type, with the boundary between its parts.
+        if (file == null) 'Content-Type': 'application/json',
         // The server's own messages - a refused code, a closed restaurant -
         // come back in the language on screen.
         'Accept-Language': AppLocale.active,
@@ -84,14 +108,22 @@ class ApiClient {
         'Idempotency-Key': ?idempotencyKey,
       };
 
-      final request = http.Request(method, uri)..headers.addAll(headers);
-      request.body = body == null ? '' : jsonEncode(body);
+      final http.BaseRequest request;
+      if (file != null) {
+        request = http.MultipartRequest(method, uri)
+          ..headers.addAll(headers)
+          ..files.add(http.MultipartFile.fromBytes(file.field, file.bytes, filename: file.filename));
+      } else {
+        request = http.Request(method, uri)
+          ..headers.addAll(headers)
+          ..body = body == null ? '' : jsonEncode(body);
+      }
 
       // The limit covers the whole answer, body included (audit CA-18).
       final response = await _http
           .send(request)
           .then(http.Response.fromStream)
-          .timeout(timeout);
+          .timeout(file == null ? timeout : uploadTimeout);
 
       return _decode(response);
     } on TimeoutException {

@@ -840,6 +840,22 @@ It is not a language preference of the person (tracker N-10, rule in
 - Link: `FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (dispute_id) REFERENCES disputes(id) ON DELETE CASCADE`
 
+### `dispute_photos`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `dispute_id` | bigint |  |  |
+| `path` | character varying(255) | yes |  |
+| `size_bytes` | integer |  | `0` |
+| `removed_at` | timestamp(0) with time zone | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Link: `FOREIGN KEY (dispute_id) REFERENCES disputes(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (public_id)`
+
 ### `disputes`
 
 | Column | Type | Null | Default |

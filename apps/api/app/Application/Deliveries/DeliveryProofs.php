@@ -11,11 +11,9 @@ use App\Models\Branch;
 use App\Models\City;
 use App\Models\Delivery;
 use App\Models\Driver;
-use GdImage;
+use App\Support\Files\PrivatePhotos;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -42,15 +40,7 @@ final class DeliveryProofs
     /** Stages at which the driver is at, or nearly at, the door. */
     private const STAGES = [DeliveryStage::ToCustomer, DeliveryStage::Arrived, DeliveryStage::Handover];
 
-    private const MAX_EDGE = 1600;
-
-    /*
-     * About 16 megapixels (review of PR #52): any phone camera's own photo,
-     * and one decoded buffer of at most ~64 MB, inside the workers' 256 MB.
-     * Checked from the file header before anything is decoded; the driver
-     * app sends 1600 px already.
-     */
-    private const MAX_PIXELS = 16_000_000;
+    public function __construct(private readonly PrivatePhotos $photos) {}
 
     /**
      * Whether a hand-over with the customer's code needs a photo first: by
@@ -83,9 +73,8 @@ final class DeliveryProofs
      */
     public function store(Delivery $delivery, Driver $driver, UploadedFile $photo): Delivery
     {
-        $bytes = $this->clean($photo);
         $path = "deliveries/{$delivery->public_id}/proof-".Str::uuid().'.jpg.enc';
-        Storage::disk('documents')->put($path, Crypt::encryptString($bytes));
+        $this->photos->store($photo, $path);
 
         try {
             [$updated, $previous] = DB::transaction(function () use ($delivery, $driver, $path): array {
@@ -115,13 +104,13 @@ final class DeliveryProofs
                 return [$locked, $previous];
             });
         } catch (\Throwable $e) {
-            Storage::disk('documents')->delete($path);
+            $this->photos->delete($path);
 
             throw $e;
         }
 
         if (is_string($previous) && $previous !== $path) {
-            Storage::disk('documents')->delete($previous);
+            $this->photos->delete($previous);
         }
 
         return $updated;
@@ -131,13 +120,8 @@ final class DeliveryProofs
     public function bytes(Delivery $delivery): string
     {
         $path = $delivery->getAttribute('proof_photo_path');
-        $stored = is_string($path) ? Storage::disk('documents')->get($path) : null;
 
-        if ($stored === null) {
-            throw DomainException::of(ErrorCode::NotFound);
-        }
-
-        return Crypt::decryptString($stored);
+        return $this->photos->read(is_string($path) ? $path : null);
     }
 
     /**
@@ -160,66 +144,11 @@ final class DeliveryProofs
             // handled, and offset paging would skip every other page.
             ->lazyById(500)
             ->each(function (Delivery $delivery) use (&$removed): void {
-                $path = (string) $delivery->getAttribute('proof_photo_path');
-                Storage::disk('documents')->delete($path);
+                $this->photos->delete((string) $delivery->getAttribute('proof_photo_path'));
                 $delivery->forceFill(['proof_photo_path' => null, 'proof_photo_removed_at' => now()])->save();
                 $removed++;
             });
 
         return $removed;
-    }
-
-    /**
-     * Decode, check, scale and re-encode an upload as a JPEG.
-     *
-     * Re-encoding keeps the pixels and nothing else: EXIF (GPS position,
-     * camera, time), XMP and any embedded payload are gone.
-     */
-    private function clean(UploadedFile $photo): string
-    {
-        $size = @getimagesize((string) $photo->getRealPath());
-
-        if ($size === false || ! in_array($size[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) || $size[0] < 1 || $size[1] < 1) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'photo' => [__('Upload a photo (JPEG, PNG or WebP).')],
-            ]);
-        }
-
-        if ($size[0] * $size[1] > self::MAX_PIXELS) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'photo' => [__('That photograph is too large. Use one under 16 megapixels.')],
-            ]);
-        }
-
-        $image = @imagecreatefromstring((string) file_get_contents((string) $photo->getRealPath()));
-
-        if (! $image instanceof GdImage) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'photo' => [__('That file could not be read as a photograph.')],
-            ]);
-        }
-
-        /*
-         * Decoded once, then copied straight into a canvas of at most
-         * MAX_EDGE, white behind any transparency: one full-size buffer,
-         * never two.
-         */
-        $width = imagesx($image);
-        $height = imagesy($image);
-        $scale = min(1.0, self::MAX_EDGE / max($width, $height));
-        $targetWidth = max(1, (int) round($width * $scale));
-        $targetHeight = max(1, (int) round($height * $scale));
-
-        $flat = imagecreatetruecolor($targetWidth, $targetHeight);
-        imagefill($flat, 0, 0, (int) imagecolorallocate($flat, 255, 255, 255));
-        imagecopyresampled($flat, $image, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);
-        imagedestroy($image);
-
-        ob_start();
-        imagejpeg($flat, null, 82);
-        $bytes = (string) ob_get_clean();
-        imagedestroy($flat);
-
-        return $bytes;
     }
 }

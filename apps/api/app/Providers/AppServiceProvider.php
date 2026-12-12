@@ -7,6 +7,8 @@ namespace App\Providers;
 use App\Application\Accounts\OtpService;
 use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\ReviewerShortNames;
+use App\Application\Customers\OrderUpdateSettings;
+use App\Application\Deliveries\OrderDeliveryEstimates;
 use App\Application\Devices\PushResultHandler;
 use App\Application\Growth\LiveRestaurantCodes;
 use App\Application\Notifications\BroadcastAudience;
@@ -28,6 +30,8 @@ use App\Domain\Deliveries\DriverAdjustments;
 use App\Domain\Deliveries\DriverCash;
 use App\Domain\Deliveries\DropoffPoints;
 use App\Domain\Menus\PopularDishes;
+use App\Domain\Notifications\OrderUpdatePreferences;
+use App\Domain\Orders\DeliveryEstimates;
 use App\Domain\Orders\PaymentMethodAvailability;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Promotions\RestaurantDiscountCodes;
@@ -201,6 +205,12 @@ class AppServiceProvider extends ServiceProvider
         // Catalogue asks, Customers answers.
         $this->app->bind(RestaurantDiscountCodes::class, LiveRestaurantCodes::class);
         $this->app->bind(ReviewerNames::class, ReviewerShortNames::class);
+        // A case update reaches a locked phone only if the customer left
+        // order updates on (plan S3): Notifications asks, Customers answers.
+        $this->app->bind(OrderUpdatePreferences::class, OrderUpdateSettings::class);
+        // When a late order may be cancelled for a refund (plan S4) depends
+        // on its delivery's arrival estimate: Ordering asks, Fulfilment answers.
+        $this->app->bind(DeliveryEstimates::class, OrderDeliveryEstimates::class);
         // The cash a driver holds: Fulfilment records and shows it, Payments
         // keeps the ledger (review F4).
         $this->app->bind(DriverCash::class, DriverCashLedger::class);

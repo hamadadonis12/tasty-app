@@ -99,7 +99,26 @@ abstract class AfterOrderRepository {
 AfterOrderRepository? afterOrderRepository(EngagementRepository? engagement) =>
     engagement is AfterOrderRepository ? engagement as AfterOrderRepository : null;
 
-class ApiEngagementRepository implements EngagementRepository, AfterOrderRepository {
+/// Photos sent with a reported problem (plan S2).
+///
+/// Its own interface again, so the fakes that have no photos did not have to
+/// change: a problem report without it is sent without photos, as before.
+abstract class DisputePhotoRepository {
+  /// Adds one photo to a report the customer opened; returns the report with
+  /// its photos.
+  Future<Result<OrderDispute>> addDisputePhoto(
+    String disputeId, {
+    required List<int> bytes,
+    required String filename,
+    required String idempotencyKey,
+  });
+}
+
+/// The photo call, when the app's engagement repository has it.
+DisputePhotoRepository? disputePhotoRepository(EngagementRepository? engagement) =>
+    engagement is DisputePhotoRepository ? engagement as DisputePhotoRepository : null;
+
+class ApiEngagementRepository implements EngagementRepository, AfterOrderRepository, DisputePhotoRepository {
   ApiEngagementRepository({required ApiClient client}) : _client = client;
 
   final ApiClient _client;
@@ -289,6 +308,26 @@ class ApiEngagementRepository implements EngagementRepository, AfterOrderReposit
         'reason_code': reasonCode,
         if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
       },
+      idempotencyKey: idempotencyKey,
+    );
+    return result.fold(
+      (json) => Success(OrderDispute.fromJson(_data(json))),
+      (failure) => Failure<OrderDispute>(failure),
+    );
+  }
+
+  @override
+  Future<Result<OrderDispute>> addDisputePhoto(
+    String disputeId, {
+    required List<int> bytes,
+    required String filename,
+    required String idempotencyKey,
+  }) async {
+    final result = await _client.upload(
+      '/customer/disputes/$disputeId/photos',
+      field: 'photo',
+      bytes: bytes,
+      filename: filename,
       idempotencyKey: idempotencyKey,
     );
     return result.fold(

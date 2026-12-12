@@ -54,6 +54,7 @@ use App\Http\Api\V1\Partner\PartnerMenuController;
 use App\Http\Api\V1\Partner\PartnerOrderController;
 use App\Http\Api\V1\Payments\PaymentWebhookController;
 use App\Http\Api\V1\Public\DeliveryProofPhotoController;
+use App\Http\Api\V1\Public\DisputePhotoController;
 use App\Http\Api\V1\Public\RestaurantApplicationController;
 use App\Http\Api\V1\Realtime\EventController;
 use App\Http\Api\V1\System\AppVersionController;
@@ -115,6 +116,13 @@ Route::post('auth/password/reset', [PasswordController::class, 'reset'])
  */
 Route::get('files/delivery-proofs/{delivery}', DeliveryProofPhotoController::class)
     ->whereUuid('delivery')->middleware(['signed:relative', 'throttle:discovery'])->name('files.delivery-proof');
+
+/*
+ * A photo the customer added to a problem report (plan S2), the same way: a
+ * short-lived signed link, handed out only in the customer's own reports.
+ */
+Route::get('files/dispute-photos/{photo}', DisputePhotoController::class)
+    ->whereUuid('photo')->middleware(['signed:relative', 'throttle:discovery'])->name('files.dispute-photo');
 
 // A restaurant asking to join (audit G-120). Creates only an application.
 Route::post('restaurant-applications', [RestaurantApplicationController::class, 'store'])

@@ -679,5 +679,16 @@
     "Once per customer.": "Une fois par client.",
     "Up to :count times per customer.": "Jusqu’à :count fois par client.",
     "While uses last.": "Dans la limite des utilisations disponibles.",
-    "Until :date.": "Jusqu’au :date."
+    "Until :date.": "Jusqu’au :date.",
+    "This report is closed. Send us a message if you still need help.": "Ce signalement est clos. Envoyez-nous un message si vous avez encore besoin d’aide.",
+    "A report can carry up to :count photos.": "Un signalement peut contenir jusqu’à :count photos.",
+    "Your driver has already picked up this order. Contact TastyLife support about it.": "Votre livreur a déjà récupéré cette commande. Contactez l’assistance TastyLife à ce sujet.",
+    "You cancelled this order because it was late. Anything you paid is refunded in full.": "Vous avez annulé cette commande parce qu’elle était en retard. Tout ce que vous avez payé vous est remboursé intégralement.",
+    "The customer cancelled it because it was late": "Le client l’a annulée parce qu’elle était en retard",
+    "We are looking into it": "Nous examinons votre dossier",
+    "Our team is looking into your case :reference.": "Notre équipe examine votre dossier :reference.",
+    "Case resolved": "Dossier résolu",
+    "Your case :reference is resolved. See how in My cases.": "Votre dossier :reference est résolu. Voyez comment dans Mes dossiers.",
+    "Case closed": "Dossier clos",
+    "Your case :reference is closed. See why in My cases.": "Votre dossier :reference est clos. Voyez pourquoi dans Mes dossiers."
 }

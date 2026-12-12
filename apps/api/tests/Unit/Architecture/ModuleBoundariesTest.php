@@ -180,6 +180,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Payments/PaymentWebhookController.php' => 'Payments',
         // A proof-of-delivery photo behind a signed link (feature #41).
         'Api/V1/Public/DeliveryProofPhotoController.php' => 'Fulfilment',
+        // A photo on a customer's problem report behind a signed link (plan S2).
+        'Api/V1/Public/DisputePhotoController.php' => 'Support',
         'Api/V1/Public/RestaurantApplicationController.php' => 'Catalogue',
         'Api/V1/Realtime/EventController.php' => 'Platform',
         'Api/V1/Resources/AdminDriverResource.php' => 'Drivers',

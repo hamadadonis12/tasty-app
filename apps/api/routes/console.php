@@ -114,6 +114,9 @@ Schedule::command('drivers:document-expiry')->hourly()->withoutOverlapping(30);
 // Proof-of-delivery photos past their retention period (feature #41).
 Schedule::command('deliveries:prune-proof-photos')->dailyAt('03:30')->timezone('UTC')->withoutOverlapping(60);
 
+// Photos on problem reports closed longer than the retention period (plan S2).
+Schedule::command('disputes:prune-photos')->dailyAt('03:35')->timezone('UTC')->withoutOverlapping(60);
+
 // Unused checkout quotes (audit G-119).
 Schedule::command('orders:prune-quotes')->dailyAt('03:15')->timezone('UTC')->withoutOverlapping(60);
 

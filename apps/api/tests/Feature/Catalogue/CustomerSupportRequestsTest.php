@@ -76,7 +76,7 @@ final class CustomerSupportRequestsTest extends TestCase
             ->assertJsonPath('data.messages.1.body', 'Sorry! We have refunded the fries.')
             ->assertJsonPath('data.replies', 1);
 
-        $this->assertDatabaseHas('user_notifications', ['user_id' => $user->id, 'type' => 'support.replied']);
+        $this->assertDatabaseHas('user_notifications', ['user_id' => $user->id, 'type' => 'support.case_changed']);
 
         $this->actingAs($user)->getJson('/api/v1/customer/support/cases')->assertOk()
             ->assertJsonCount(1, 'data')

@@ -29,6 +29,7 @@ use App\Events\OrderCancelled;
 use App\Events\OrderCancelling;
 use App\Events\OrderStatusShown;
 use App\Events\PushRequested;
+use App\Events\SupportCaseChanged;
 use App\Events\TipConfirmed;
 use App\Listeners\QueueDispatchForReadyOrder;
 use App\Listeners\RecordTipForDriver;
@@ -86,6 +87,9 @@ final class ModuleListeners
         // Fulfilment -> Notifications: an in-app call rings, or stops ringing.
         CallRinging::class => [[PushNotifier::class, 'onCallRinging']],
         CallStopped::class => [[PushNotifier::class, 'onCallStopped']],
+
+        // Support -> Notifications: a customer's case moved on or was answered (plan S3).
+        SupportCaseChanged::class => [[PushNotifier::class, 'onSupportCaseChanged']],
     ];
 
     public static function register(): void
