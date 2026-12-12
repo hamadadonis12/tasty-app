@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:tastylife_push/tastylife_push.dart';
 
 import '../api/api_client.dart';
@@ -476,7 +477,18 @@ class ApiDiscoveryRepository with _Envelope implements DiscoveryRepository {
 
   @override
   Future<Result<AppUpdate>> versionCheck(String version) async {
-    final result = await _client.get('/app/version', query: {'app': 'customer', 'version': version});
+    // The phone system lets the server apply that system's limits (the
+    // console sets Android and iPhone separately).
+    final platform = switch (defaultTargetPlatform) {
+      TargetPlatform.android => 'android',
+      TargetPlatform.iOS => 'ios',
+      _ => null,
+    };
+    final result = await _client.get('/app/version', query: {
+      'app': 'customer',
+      'version': version,
+      if (platform != null) 'platform': platform,
+    });
 
     return result.fold(
       (json) {

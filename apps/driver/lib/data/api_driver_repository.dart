@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:tastylife_push/tastylife_push.dart';
 
 import '../core/api_error.dart';
@@ -540,7 +541,18 @@ class ApiDriverRepository implements DriverRepository {
 
   @override
   Future<Result<bool>> updateRequired(String version) async {
-    final result = await _client.get('/app/version', query: {'app': 'driver', 'version': version});
+    // The phone system lets the server apply that system's limits (the
+    // console sets Android and iPhone separately).
+    final platform = switch (defaultTargetPlatform) {
+      TargetPlatform.android => 'android',
+      TargetPlatform.iOS => 'ios',
+      _ => null,
+    };
+    final result = await _client.get('/app/version', query: {
+      'app': 'driver',
+      'version': version,
+      if (platform != null) 'platform': platform,
+    });
 
     return result.fold(
       (json) => Success(((json['data'] as Map?)?['update_required'] as bool?) ?? false),
