@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +13,7 @@ import '../../ui/driver_map.dart';
 import '../../ui/driver_ui.dart';
 import '../../ui/map_sheet.dart';
 import '../calls/driver_calls.dart';
+import '../chat/delivery_chat_screen.dart';
 import '../handover/handover_sheet.dart';
 import 'delivery_steps.dart';
 import 'help_sheet.dart';
@@ -404,6 +407,22 @@ class _QuickActions extends StatelessWidget {
           label: l.call,
           tooltip: toCustomer ? l.callCustomer : l.callRestaurant,
           onPressed: () => callNumber(context, number!),
+        ),
+      // Messages with the customer, beside the call (package "After
+      // ordering"), with the number unread. Only while the server allows it.
+      if (delivery.chatAvailable)
+        DriverQuickAction(
+          key: const Key('delivery-chat'),
+          icon: Icons.chat_bubble_outline,
+          label: l.chatMessage,
+          tooltip: delivery.chatUnread > 0 ? l.chatUnreadTooltip(delivery.chatUnread) : l.chatWithCustomer,
+          badge: delivery.chatUnread,
+          onPressed: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => DeliveryChatScreen(deliveryId: delivery.id)),
+            );
+            unawaited(session.refreshFromPush());
+          },
         ),
       DriverQuickAction(
         key: const Key('delivery-help'),

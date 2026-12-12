@@ -44,6 +44,7 @@ class DriverSession extends ChangeNotifier {
         RealtimeSynchroniser(
           repository: repository,
           onEvents: _onRealtimeEvents,
+          onLiveEvent: _onLiveEvent,
           onStatusChanged: _onSyncStatus,
           isIdle: () => !isOnline && delivery == null,
           // The live-update socket (G-20), found through the feed. Not in
@@ -1361,6 +1362,19 @@ class DriverSession extends ChangeNotifier {
   /// In-app calls (docs/ops/in-app-calls.md, features/calls): told when a
   /// call event arrives on the feed. Null in tests and without calls.
   static void Function()? onCallEvents;
+
+  /// The chat with the customer (docs/ops/order-chat.md, features/chat):
+  /// told about chat events from the socket. Set by the chat screen while
+  /// it is open.
+  static void Function(String type, Map<String, dynamic> data)? onChatEvent;
+
+  void _onLiveEvent(String type, Map<String, dynamic> data) {
+    if (!type.startsWith('chat.')) return;
+    onChatEvent?.call(type, data);
+    // A new message changes the unread count on the delivery's Message
+    // button: the delivery is read again.
+    if (type == 'chat.message') unawaited(_refreshAuthoritativeState());
+  }
 
   void _onRealtimeEvents(Set<String> types) {
     // A call ringing, answered or ended says nothing about deliveries.

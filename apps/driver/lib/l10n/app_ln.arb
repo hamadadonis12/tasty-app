@@ -297,5 +297,20 @@
   "callEndedCancelled": "L’appelant a raccroché.",
   "callEndedFailed": "L’appel n’a pas pu passer. Vérifiez votre réseau et réessayez.",
   "callEndedUnavailable": "Les appels ne sont pas disponibles pour le moment.",
-  "callEndedMicrophone": "Autorisez le micro dans les réglages du téléphone pour passer des appels."
+  "callEndedMicrophone": "Autorisez le micro dans les réglages du téléphone pour passer des appels.",
+  "chatMessage": "Message",
+  "chatWithCustomer": "Écrire au client",
+  "chatUnreadTooltip": "Messages du client : {count} non lus",
+  "chatTheCustomer": "Le client",
+  "chatTyping": "écrit…",
+  "chatUnavailable": "Les messages ne sont pas disponibles pour le moment.",
+  "chatClosed": "Les messages sont possibles pendant la livraison et jusqu'à 30 minutes après.",
+  "chatEmpty": "Écrivez au client au sujet de la livraison, ou touchez un message tout prêt.",
+  "chatWrite": "Écrire un message",
+  "chatSend": "Envoyer",
+  "chatNotSent": "Non envoyé. Touchez pour réessayer.",
+  "chatSending": "Envoi…",
+  "chatRead": "Lu",
+  "chatSent": "Envoyé",
+  "chatMasked": "Un numéro de téléphone ou un e-mail a été masqué."
 }

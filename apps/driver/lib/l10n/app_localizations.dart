@@ -1887,6 +1887,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Allow the microphone in your phone settings to make calls.'**
   String get callEndedMicrophone;
+
+  /// Message
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get chatMessage;
+
+  /// Write to the customer
+  ///
+  /// In en, this message translates to:
+  /// **'Write to the customer'**
+  String get chatWithCustomer;
+
+  /// Messages from the customer: {count} unread
+  ///
+  /// In en, this message translates to:
+  /// **'Messages from the customer: {count} unread'**
+  String chatUnreadTooltip(int count);
+
+  /// The customer
+  ///
+  /// In en, this message translates to:
+  /// **'The customer'**
+  String get chatTheCustomer;
+
+  /// typing…
+  ///
+  /// In en, this message translates to:
+  /// **'typing…'**
+  String get chatTyping;
+
+  /// Messages are not available right now.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages are not available right now.'**
+  String get chatUnavailable;
+
+  /// Messages are possible during the delivery and up to 30 minutes after it.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages are possible during the delivery and up to 30 minutes after it.'**
+  String get chatClosed;
+
+  /// Write to the customer about the delivery, or tap a ready-made message.
+  ///
+  /// In en, this message translates to:
+  /// **'Write to the customer about the delivery, or tap a ready-made message.'**
+  String get chatEmpty;
+
+  /// Write a message
+  ///
+  /// In en, this message translates to:
+  /// **'Write a message'**
+  String get chatWrite;
+
+  /// Send
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get chatSend;
+
+  /// Not sent. Tap to try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent. Tap to try again.'**
+  String get chatNotSent;
+
+  /// Sending…
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get chatSending;
+
+  /// Read
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get chatRead;
+
+  /// Sent
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get chatSent;
+
+  /// A phone number or email was hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'A phone number or email was hidden.'**
+  String get chatMasked;
 }
 
 class _AppLocalizationsDelegate
