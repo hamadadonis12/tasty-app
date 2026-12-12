@@ -16,6 +16,7 @@ use App\Domain\Accounts\Permission;
 use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Resources\FinancePresenter;
 use App\Http\Api\V1\Support\ApiResponse;
@@ -30,6 +31,7 @@ use App\Models\Restaurant;
 use App\Models\SettlementAdjustment;
 use App\Models\SettlementStatement;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -41,7 +43,7 @@ use Illuminate\Validation\Rule;
  */
 final class FinanceController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     // --- Commission -----------------------------------------------------------
 
@@ -87,7 +89,8 @@ final class FinanceController extends Controller
             'city_id' => ['nullable', 'uuid'],
         ]);
 
-        $statements = SettlementStatement::query()
+        // Only the administrator's cities (tracker B1), here and in the totals.
+        $statements = $this->inAdminCities(SettlementStatement::query(), 'city_id')
             ->when(isset($validated['party_type']), fn ($q) => $q->where('party_type', $validated['party_type']))
             ->when(isset($validated['status']), fn ($q) => $q->where('status', $validated['status']))
             ->when(isset($validated['city_id']), fn ($q) => $q->whereHas('city', fn ($c) => $c->where('public_id', $validated['city_id'])))
@@ -102,7 +105,7 @@ final class FinanceController extends Controller
          * receivable_by_currency what parties still owe it. Over every
          * statement, not just this page.
          */
-        $totals = SettlementStatement::where('status', 'issued')
+        $totals = $this->inAdminCities(SettlementStatement::query(), 'city_id')->where('status', 'issued')
             ->when(isset($validated['party_type']), fn ($q) => $q->where('party_type', $validated['party_type']))
             ->selectRaw('currency, sum(case when net_minor > 0 then net_minor else 0 end) as payable, sum(case when net_minor < 0 then -net_minor else 0 end) as receivable')
             ->groupBy('currency')->orderBy('currency')->toBase()->get();
@@ -117,6 +120,7 @@ final class FinanceController extends Controller
             ->where('reason_code', SettlementGenerator::CARRIED_FORWARD)
             ->whereNull('settlement_statement_id')
             ->where('amount_minor', '<', 0)
+            ->tap(fn ($q) => $this->partiesInMyCities($q))
             ->when(isset($validated['party_type']), fn ($q) => $q->where('party_type', $validated['party_type']))
             ->selectRaw('currency, sum(-amount_minor) as receivable')
             ->groupBy('currency')->toBase()->get()
@@ -195,7 +199,7 @@ final class FinanceController extends Controller
     {
         $this->requirePermission($request, Permission::AdminFinanceManage);
 
-        $rows = SettlementAdjustment::with(['restaurant:id,public_id,name', 'driver.user:id,name', 'creator:id,name', 'statement:id,public_id,number'])
+        $rows = $this->partiesInMyCities(SettlementAdjustment::query())->with(['restaurant:id,public_id,name', 'driver.user:id,name', 'creator:id,name', 'statement:id,public_id,number'])
             ->orderByDesc('id')->paginate(50);
         $rows->setCollection($rows->getCollection()->map(fn (SettlementAdjustment $a): array => [
             'id' => $a->getAttribute('public_id'),
@@ -228,8 +232,8 @@ final class FinanceController extends Controller
         ]);
 
         $party = $validated['party_type'] === 'restaurant'
-            ? Restaurant::where('public_id', $validated['party_id'])->first()
-            : Driver::where('public_id', $validated['party_id'])->first();
+            ? $this->inAdminCities(Restaurant::query(), 'city_id')->where('public_id', $validated['party_id'])->first()
+            : $this->inAdminCities(Driver::query(), 'city_id')->where('public_id', $validated['party_id'])->first();
         if ($party === null) {
             throw DomainException::of(ErrorCode::NotFound);
         }
@@ -265,7 +269,7 @@ final class FinanceController extends Controller
             'filter' => ['nullable', Rule::in(['late_success', 'refund_due', 'refund_failed'])],
         ]);
 
-        $rows = Payment::query()
+        $rows = $this->inAdminCities(Payment::query(), 'order.branch.city_id')
             ->with('order:id,public_id,reference')
             ->when(($validated['filter'] ?? 'refund_due') === 'late_success', fn ($q) => $q->whereNotNull('late_succeeded_at'))
             ->when(($validated['filter'] ?? 'refund_due') === 'refund_due', fn ($q) => $q->whereNotNull('refund_required_at')->whereNull('refunded_at'))
@@ -306,7 +310,7 @@ final class FinanceController extends Controller
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $model = Payment::where('public_id', $payment)->first() ?? throw DomainException::of(ErrorCode::NotFound);
+        $model = $this->inAdminCities(Payment::query(), 'order.branch.city_id')->where('public_id', $payment)->first() ?? throw DomainException::of(ErrorCode::NotFound);
         $settled = $payments->refundedByHand($model, $request->user(), $validated['reference'], $validated['note'] ?? null);
 
         return ApiResponse::data([
@@ -358,9 +362,28 @@ final class FinanceController extends Controller
         return ApiResponse::data($report->driversToCallIn());
     }
 
+    /**
+     * Adjustments for restaurants and drivers in the administrator's cities
+     * (tracker B1). An adjustment has no city of its own; its party does.
+     *
+     * @param  Builder<SettlementAdjustment>  $query
+     * @return Builder<SettlementAdjustment>
+     */
+    private function partiesInMyCities(Builder $query): Builder
+    {
+        $cities = $this->adminCityIds();
+        if ($cities === null) {
+            return $query;
+        }
+
+        return $query->where(fn ($p) => $p
+            ->where(fn ($r) => $r->where('party_type', 'restaurant')->whereIn('party_id', Restaurant::query()->whereIn('city_id', $cities)->select('id')))
+            ->orWhere(fn ($d) => $d->where('party_type', 'driver')->whereIn('party_id', Driver::query()->whereIn('city_id', $cities)->select('id'))));
+    }
+
     private function driverByPublicId(string $publicId): Driver
     {
-        return Driver::where('public_id', $publicId)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        return $this->inAdminCities(Driver::query(), 'city_id')->where('public_id', $publicId)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
 
     /** @return array{driver_id: string, held: list<array{currency: string, held_minor: int}>, entries: list<array<string, mixed>>} */
@@ -384,7 +407,7 @@ final class FinanceController extends Controller
     {
         $this->requirePermission($request, Permission::AdminFinanceManage);
 
-        $reports = ReconciliationReport::with('city:id,public_id,name')->orderByDesc('business_date')->orderBy('city_id')->paginate(30);
+        $reports = $this->inAdminCities(ReconciliationReport::query(), 'city_id')->with('city:id,public_id,name')->orderByDesc('business_date')->orderBy('city_id')->paginate(30);
         $reports->setCollection($reports->getCollection()->map(fn (ReconciliationReport $r): array => $this->report($r)));
 
         return ApiResponse::paginated($reports);
@@ -393,7 +416,7 @@ final class FinanceController extends Controller
     public function reconciliation(Request $request, string $report): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminFinanceManage);
-        $model = ReconciliationReport::where('public_id', $report)->with('city')->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        $model = $this->inAdminCities(ReconciliationReport::query(), 'city_id')->where('public_id', $report)->with('city')->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
         return ApiResponse::data($this->report($model) + [
             'mismatches' => ReconciliationMismatch::where('reconciliation_report_id', $model->getKey())
@@ -437,17 +460,17 @@ final class FinanceController extends Controller
 
     private function statementFor(string $publicId): SettlementStatement
     {
-        return SettlementStatement::where('public_id', $publicId)->with(['restaurant', 'driver.user', 'city'])
+        return $this->inAdminCities(SettlementStatement::query(), 'city_id')->where('public_id', $publicId)->with(['restaurant', 'driver.user', 'city'])
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
 
     private function restaurant(string $publicId): Restaurant
     {
-        return Restaurant::where('public_id', $publicId)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        return $this->inAdminCities(Restaurant::query(), 'city_id')->where('public_id', $publicId)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
 
     private function city(string $publicId): City
     {
-        return City::where('public_id', $publicId)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        return $this->inAdminCities(City::query(), 'id')->where('public_id', $publicId)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
 }

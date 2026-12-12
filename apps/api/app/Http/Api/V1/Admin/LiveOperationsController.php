@@ -8,6 +8,7 @@ use App\Application\Audit\AuditLogger;
 use App\Application\Reporting\LiveOperationsBoard;
 use App\Domain\Accounts\Permission;
 use App\Domain\Drivers\VehicleType;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -25,10 +26,11 @@ use Illuminate\Validation\Rule;
  * without it the map still shows the orders and the driver counts, and says
  * the positions are hidden. Watching positions is written to the audit log
  * once per administrator per ten minutes, sharing the drivers page's entry.
+ * An administrator limited to cities sees only those cities (tracker B1).
  */
 final class LiveOperationsController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __construct(
         private readonly LiveOperationsBoard $board,
@@ -57,7 +59,7 @@ final class LiveOperationsController extends Controller
             'stage' => $validated['stage'] ?? null,
             'late_only' => $request->boolean('late_only'),
             'vehicle' => $validated['vehicle'] ?? null,
-        ], $positions);
+        ], $positions, $this->adminCityIds());
 
         return ApiResponse::data($snapshot + [
             'driver_positions_hidden' => ! $positions,

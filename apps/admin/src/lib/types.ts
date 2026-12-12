@@ -1,5 +1,7 @@
 import type { Assert, Corrected, ResponseData, ResponseItem, SameFields } from "@tastylife/types";
 
+import type { TeamCatalogue, TeamMember } from "./team-types";
+
 /**
  * The shapes the admin API returns.
  *
@@ -278,6 +280,10 @@ export type AdminUser = {
    * (audit G-69): when it ends. Null otherwise, and from older servers.
    */
   two_factor_grace_ends_at?: string | null;
+  /** An administrator's roles, by name (tracker B1). */
+  admin_roles: string[];
+  /** The cities an administrator is limited to; empty for every city. */
+  admin_cities: { id: string; name: string }[];
 };
 
 /** One row of the order search (audit NF-135). */
@@ -568,6 +574,9 @@ export type Account = Corrected<ResponseItem<"admin.accounts.index">, { id: stri
 export type FieldChecks = [
   Assert<SameFields<AdminOrderDetail, ResponseData<"admin.orders.show">>>,
   Assert<SameFields<AdminUser, ResponseData<"auth.me">["user"]>>,
+  // The Team page (tracker B1).
+  Assert<SameFields<TeamMember, ResponseItem<"admin.team.members">>>,
+  Assert<SameFields<TeamCatalogue, ResponseData<"admin.team.roles">>>,
 ];
 
 

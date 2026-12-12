@@ -9,6 +9,7 @@ use App\Application\Reporting\BusinessAnalytics;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -25,7 +26,7 @@ use Illuminate\Http\Request;
  */
 final class AnalyticsController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __construct(
         private readonly BusinessAnalytics $analytics,
@@ -35,6 +36,8 @@ final class AnalyticsController extends Controller
     public function __invoke(Request $request): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminReportView);
+        // Platform-wide figures (tracker B1).
+        $this->refuseWhenLimitedToCities();
 
         $validated = $request->validate([
             'from' => ['nullable', 'date_format:Y-m-d'],

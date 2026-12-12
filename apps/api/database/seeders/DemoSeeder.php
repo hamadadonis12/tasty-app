@@ -12,6 +12,7 @@ use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
 use App\Application\Handover\HandoverService;
 use App\Application\Menus\AvailabilityService;
+use App\Domain\Accounts\AdminRole;
 use App\Domain\Accounts\Role;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Drivers\KycStatus;
@@ -315,7 +316,8 @@ final class DemoSeeder extends Seeder
             ['name' => $name, 'password' => $password, 'phone' => $phone, 'email_verified_at' => now()],
         );
 
-        $user->syncRoles([$role->value]);
+        // The demo administrator may do everything (tracker B1).
+        $user->syncRoles($role === Role::TastyLifeAdmin ? [$role->value, AdminRole::SuperAdmin->roleName()] : [$role->value]);
 
         return $user;
     }

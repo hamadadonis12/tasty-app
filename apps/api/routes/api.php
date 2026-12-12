@@ -903,3 +903,5 @@ require __DIR__.'/api_admin_advanced.php';
 require __DIR__.'/api_trust_safety.php';
 // Driver cash limit, demand map and the driver's own figures (enterprise gaps B2).
 require __DIR__.'/api_driver_ops.php';
+// Administrator roles and cities: the console's Team page (tracker B1).
+require __DIR__.'/api_admin_team.php';

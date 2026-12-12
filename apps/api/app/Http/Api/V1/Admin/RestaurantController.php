@@ -15,6 +15,7 @@ use App\Domain\Accounts\Role;
 use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -30,7 +31,7 @@ use Illuminate\Validation\Rule;
 
 final class RestaurantController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __construct(
         private readonly AuditLogger $audit,
@@ -46,7 +47,9 @@ final class RestaurantController extends Controller
         ]);
 
         // Shared with the restaurants download (G-129).
-        $restaurants = app(AdminRestaurantSearch::class)->query($validated)
+        // Only the administrator's cities (tracker B1): a restaurant belongs
+        // to the city it is registered in.
+        $restaurants = $this->inAdminCities(app(AdminRestaurantSearch::class)->query($validated), 'city_id')
             ->with(['branches', 'members.user'])
             ->orderBy('name')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
@@ -213,7 +216,7 @@ final class RestaurantController extends Controller
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $model = Branch::where('public_id', $branch)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        $model = $this->inAdminCities(Branch::where('public_id', $branch), 'city_id')->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
         $before = ['override' => $model->getAttribute('auto_accept_override'), 'note' => $model->getAttribute('auto_accept_override_note')];
 
         $model->forceFill([
@@ -234,7 +237,7 @@ final class RestaurantController extends Controller
 
     private function find(string $publicId): Restaurant
     {
-        return Restaurant::where('public_id', $publicId)
+        return $this->inAdminCities(Restaurant::where('public_id', $publicId), 'city_id')
             ->with(['branches', 'members.user'])
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }

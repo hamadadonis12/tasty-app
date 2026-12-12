@@ -6,6 +6,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
@@ -44,6 +45,17 @@ final class SupportChat extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(SupportChatMessage::class)->orderBy('id');
+    }
+
+    /**
+     * The order the chat is about, when there is one: it decides the city,
+     * for administrators limited to cities (tracker B1).
+     *
+     * @return BelongsTo<Order, $this>
+     */
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
     }
 
     public function isClosed(): bool

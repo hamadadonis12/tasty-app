@@ -14,6 +14,7 @@ use App\Application\Handover\HandoverService;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Resources\DeliveryProofPresenter;
 use App\Http\Api\V1\Support\ApiResponse;
@@ -29,7 +30,7 @@ use Illuminate\Http\Response;
 
 final class DeliveryController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __construct(
         private readonly DeliveryStateMachine $stages,
@@ -47,7 +48,8 @@ final class DeliveryController extends Controller
         ]);
 
         // Shared with the deliveries download (G-129).
-        $deliveries = app(AdminDeliverySearch::class)->query($validated)
+        // Only the administrator's cities (tracker B1).
+        $deliveries = $this->inAdminCities(app(AdminDeliverySearch::class)->query($validated), 'order.branch.city_id')
             ->with(['order.branch.restaurant', 'driver.user', 'driver.activeVehicle'])
             ->orderByDesc('id')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
@@ -218,7 +220,7 @@ final class DeliveryController extends Controller
         ]);
 
         $model = $this->find($delivery);
-        $driver = Driver::query()->where('public_id', $validated['driver_id'])->with('activeVehicle')
+        $driver = $this->inAdminCities(Driver::query(), 'city_id')->where('public_id', $validated['driver_id'])->with('activeVehicle')
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
         if ((int) $model->driver_id === (int) $driver->id && ! $model->stage->isTerminal()) {
@@ -269,7 +271,7 @@ final class DeliveryController extends Controller
 
         $request->validate(['per_page' => ['nullable', 'integer', 'min:1', 'max:100']]);
 
-        $offers = DispatchOffer::query()
+        $offers = $this->inAdminCities(DispatchOffer::query(), 'delivery.order.branch.city_id')
             ->with(['driver.user', 'delivery.order', 'groupedWith.order'])
             ->orderByDesc('id')
             ->paginate(min((int) $request->integer('per_page', 25), 100));
@@ -302,7 +304,7 @@ final class DeliveryController extends Controller
 
     private function find(string $publicId): Delivery
     {
-        return Delivery::where('public_id', $publicId)
+        return $this->inAdminCities(Delivery::where('public_id', $publicId), 'order.branch.city_id')
             ->with([
                 'order.branch.restaurant', 'driver.user', 'driver.activeVehicle',
                 'events', 'offers.driver.user', 'attempts.rejections.driver.user',

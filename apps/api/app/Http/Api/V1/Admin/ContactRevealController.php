@@ -8,6 +8,7 @@ use App\Application\Audit\PhoneReveals;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -29,7 +30,7 @@ use Illuminate\Http\Request;
  */
 final class ContactRevealController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __construct(private readonly PhoneReveals $reveals) {}
 
@@ -39,7 +40,7 @@ final class ContactRevealController extends Controller
         $this->requirePermission($request, Permission::AdminOrderView);
         $this->requirePermission($request, Permission::AdminContactReveal);
 
-        $model = Order::query()->where('public_id', $order)->with('customer')
+        $model = $this->inAdminCities(Order::query(), 'branch.city_id')->where('public_id', $order)->with('customer')
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
         $customer = $model->customer;
 
@@ -66,7 +67,7 @@ final class ContactRevealController extends Controller
         $this->requirePermission($request, Permission::AdminDriverView);
         $this->requirePermission($request, Permission::AdminContactReveal);
 
-        $model = Driver::query()->where('public_id', $driver)->with('user')
+        $model = $this->inAdminCities(Driver::query(), 'city_id')->where('public_id', $driver)->with('user')
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
         return ApiResponse::data(['phone' => $this->reveals->reveal($model->user, 'driver', $request->user())]);

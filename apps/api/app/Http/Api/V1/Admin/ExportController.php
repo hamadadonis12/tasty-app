@@ -10,6 +10,7 @@ use App\Application\Reporting\Exports\CsvFile;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\UseReadReplica;
@@ -34,7 +35,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class ExportController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     private const VIEW = [
         'orders' => Permission::AdminOrderView,
@@ -64,6 +65,8 @@ final class ExportController extends Controller
 
         $this->requirePermission($request, self::VIEW[$kind]);
         $this->requirePermission($request, Permission::AdminDataExport);
+        // The downloads are not split by city yet (tracker B1).
+        $this->refuseWhenLimitedToCities();
 
         $filters = $request->validate(AdminExports::rules($kind));
 

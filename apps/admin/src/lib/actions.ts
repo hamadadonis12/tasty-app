@@ -431,31 +431,6 @@ export async function accountAction(_state: ActionResult | null, formData: FormD
   return { ok: true, message: t("accounts.done") };
 }
 
-/** Invite a new administrator (audit NF-006). */
-export async function createAdministrator(_state: ActionResult | null, formData: FormData): Promise<ActionResult> {
-  const t = await getT();
-  const name = String(formData.get("name") ?? "").trim();
-  const email = String(formData.get("email") ?? "").trim();
-
-  if (name === "" || email === "") return { ok: false, message: t("action.ownerFields") };
-
-  try {
-    const body = { name, email };
-    const result = await api<{ invitation_sent: boolean }>("/admin/administrators", {
-      method: "POST",
-      body,
-      idempotencyKey: keyFor("administrators", body),
-    });
-
-    return {
-      ok: true,
-      message: result.invitation_sent ? t("action.ownerInvited", { name }) : t("action.ownerNotEmailed", { name }),
-    };
-  } catch (error) {
-    return await failure(error, t("accounts.failed"));
-  }
-}
-
 /** Change a promotion's priority or dates (audit AP-13). */
 export async function updatePromotion(
   _state: ActionResult | null,

@@ -118,6 +118,48 @@ enum Permission: string
     // the support limit; above it the finance permission is needed too.
     case AdminSupportRefund = 'admin.support.refund';
 
+    /**
+     * Whether only TastyLife staff may hold it (tracker B1). Everything that
+     * is not a restaurant's, a driver's or a customer's own permission.
+     */
+    public function isAdministrative(): bool
+    {
+        return ! str_starts_with($this->value, 'owner.')
+            && $this !== self::DriverSelfManage
+            && $this !== self::CustomerSelfManage;
+    }
+
+    /** @return list<self> every permission an administrator's role can hold */
+    public static function administrative(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $p): bool => $p->isAdministrative()));
+    }
+
+    /**
+     * The part of the console it belongs to, so the role editor can group the
+     * checklist (tracker B1). The console words each area itself.
+     */
+    public function area(): string
+    {
+        return match ($this) {
+            self::AdminDashboardView, self::AdminOrderView, self::AdminDeliveryView, self::AdminDispatchView,
+            self::AdminDeliveryIntervene => 'operations',
+            self::AdminDriverView, self::AdminDriverLiveLocation, self::AdminDriverKycReview, self::AdminDriverKycDecide,
+            self::AdminDriverAgreementManage, self::AdminDriverPayoutVerify => 'drivers',
+            self::AdminRestaurantManage, self::AdminRestaurantStatus, self::AdminOwnerManage,
+            self::AdminCatalogueManage => 'restaurants',
+            self::AdminSupportManage, self::AdminSupportRefund, self::AdminCustomerCredit, self::AdminDisputeManage,
+            self::AdminContactReveal => 'support',
+            self::AdminFinanceManage, self::AdminEarningsView, self::AdminPricingManage, self::AdminReportView,
+            self::AdminDataExport, self::AdminCustomerContactExport => 'money',
+            self::AdminPromotionManage, self::AdminGrowthManage, self::AdminAdManage, self::AdminMarketingManage,
+            self::AdminBroadcastSend => 'marketing',
+            self::AdminCityManage, self::AdminFeatureManage, self::AdminPartnerManage, self::AdminRiskManage => 'platform',
+            self::AdminAdministratorManage, self::AdminNetworkManage, self::AdminAuditView => 'security',
+            default => 'own',
+        };
+    }
+
     public function describe(): string
     {
         return match ($this) {
@@ -134,21 +176,21 @@ enum Permission: string
             self::DriverSelfManage => 'Manage own availability, delivery and earnings',
             self::CustomerSelfManage => 'Manage own profile, addresses, orders and rewards',
             self::AdminDashboardView => __('View operational dashboards'),
-            self::AdminRestaurantManage => 'Create and edit restaurants and branches',
-            self::AdminRestaurantStatus => 'Approve, suspend or close restaurants and branches',
+            self::AdminRestaurantManage => __('Create and edit restaurants and branches'),
+            self::AdminRestaurantStatus => __('Approve, suspend or close restaurants and branches'),
             self::AdminOwnerManage => __('Manage restaurant owner accounts'),
             self::AdminAdministratorManage => __('Manage administrator accounts and permissions'),
-            self::AdminDriverView => 'View the driver roster and status',
-            self::AdminDriverLiveLocation => 'Watch driver positions on the operations map',
+            self::AdminDriverView => __('View the driver roster and status'),
+            self::AdminDriverLiveLocation => __('Watch driver positions on the operations map'),
             self::AdminDriverKycReview => __('View driver identity documents'),
-            self::AdminDriverKycDecide => 'Approve, reject or suspend drivers',
+            self::AdminDriverKycDecide => __('Approve, reject or suspend drivers'),
             self::AdminDriverAgreementManage => __('Publish the driver agreement'),
             self::AdminDriverPayoutVerify => __('See and verify where drivers are paid'),
             self::AdminOrderView => __('View customers and orders'),
             self::AdminDeliveryView => __('View deliveries and their history'),
             self::AdminDispatchView => __('View dispatch offers and attempts'),
             self::AdminDeliveryIntervene => __('Cancel or reassign a delivery'),
-            self::AdminPromotionManage => 'Manage manual Explore promotions',
+            self::AdminPromotionManage => __('Manage manual Explore promotions'),
             self::AdminAuditView => __('View audit and security logs'),
             self::AdminReportView => __('View operational and financial reporting'),
             self::AdminEarningsView => __('View the driver earnings ledger'),

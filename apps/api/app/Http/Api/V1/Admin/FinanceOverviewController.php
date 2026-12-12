@@ -9,6 +9,7 @@ use App\Application\Settlements\FinanceOverview;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -24,7 +25,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class FinanceOverviewController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __construct(
         private readonly FinanceOverview $overview,
@@ -34,6 +35,8 @@ final class FinanceOverviewController extends Controller
     public function show(Request $request): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminFinanceManage);
+        // Platform-wide figures (tracker B1).
+        $this->refuseWhenLimitedToCities();
         [$from, $to] = $this->period($request);
 
         return ApiResponse::data($this->overview->for($from, $to));
@@ -42,6 +45,8 @@ final class FinanceOverviewController extends Controller
     public function download(Request $request): StreamedResponse
     {
         $this->requirePermission($request, Permission::AdminFinanceManage);
+        // Platform-wide figures (tracker B1).
+        $this->refuseWhenLimitedToCities();
         [$from, $to] = $this->period($request);
         $rows = FinanceOverview::csvRows($this->overview->for($from, $to));
 

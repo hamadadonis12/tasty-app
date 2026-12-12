@@ -13,6 +13,7 @@ use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Resources\DeliveryProofPresenter;
 use App\Http\Api\V1\Resources\OrderMoney;
@@ -44,7 +45,7 @@ use Illuminate\Http\Request;
  */
 final class OrderController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __construct(
         private readonly DispatchService $dispatch,
@@ -68,7 +69,8 @@ final class OrderController extends Controller
         ]);
 
         // Shared with the orders download (G-129): the file holds what the page shows.
-        $query = app(AdminOrderSearch::class)->query($filters)->with(['branch.restaurant', 'customer'])->withCount('items');
+        // Only the administrator's cities (tracker B1).
+        $query = $this->inAdminCities(app(AdminOrderSearch::class)->query($filters), 'branch.city_id')->with(['branch.restaurant', 'customer'])->withCount('items');
 
         $orders = $query->orderByDesc('id')->paginate(min((int) $request->integer('per_page', 25), 100));
 
@@ -90,7 +92,7 @@ final class OrderController extends Controller
         $this->requirePermission($request, Permission::AdminOrderView);
 
         /** @var Order $model */
-        $model = Order::where('public_id', $order)
+        $model = $this->inAdminCities(Order::where('public_id', $order), 'branch.city_id')
             ->with(['branch.restaurant', 'customer', 'items.modifiers', 'events', 'deliveries.driver.user'])
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
@@ -262,7 +264,7 @@ final class OrderController extends Controller
 
         $request->validate(['per_page' => ['nullable', 'integer', 'min:1', 'max:100']]);
 
-        $orders = Order::query()
+        $orders = $this->inAdminCities(Order::query(), 'branch.city_id')
             /*
              * Ready orders, and orders whose delivery was reassigned and that
              * nobody has taken since (audit NF-034). A reassigned order stays
@@ -325,7 +327,7 @@ final class OrderController extends Controller
     {
         $this->requirePermission($request, Permission::AdminDeliveryIntervene);
 
-        $model = Order::where('public_id', $order)
+        $model = $this->inAdminCities(Order::where('public_id', $order), 'branch.city_id')
             ->with('delivery')
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
