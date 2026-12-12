@@ -32,6 +32,12 @@ final class AuthenticatePartner
 
         $app = $key->getRelationValue('app');
 
+        // A key made for one POS location calls the POS API only
+        // (docs/integrations/pos-api.md), never the partner read API.
+        if ($key->getAttribute('pos_connection_id') !== null) {
+            return ApiResponse::error(ErrorCode::Forbidden);
+        }
+
         if ($scope !== null && ($app === null || ! PartnerKeys::allows($app, $scope))) {
             return ApiResponse::error(ErrorCode::Forbidden);
         }

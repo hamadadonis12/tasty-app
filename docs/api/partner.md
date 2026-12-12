@@ -1,5 +1,9 @@
 # TastyLife partner API and webhooks
 
+> A restaurant's till that takes orders, accepts them and sends its menu uses
+> the **POS integration API** instead: [docs/integrations/pos-api.md](../integrations/pos-api.md).
+> It runs on the same keys and the same webhook sender described here.
+
 Tracker G-126 (#58). For partners - a restaurant's till or kitchen screen, an
 accounting tool, a delivery aggregator - that need TastyLife orders and menus
 in their own system.
@@ -35,6 +39,7 @@ A TastyLife administrator creates your **partner app** in the admin console
 |---|---|
 | `orders:read` | `GET /partner/orders`, `GET /partner/orders/{id}` |
 | `menu:read` | `GET /partner/restaurants`, `GET /partner/restaurants/{id}/menu` |
+| `pos:integrate` | A POS provider: the POS integration API for the locations connected to it ([pos-api.md](../integrations/pos-api.md)). Gives no access to the read API above; such an app may have no restaurants of its own |
 
 ## Calling the API
 
@@ -296,3 +301,23 @@ request.
 - The permission `admin.partner.manage` (administrators have it) opens the
   console's Partners page. Every change - apps, keys, endpoints, secrets,
   resends - is in the audit log; keys and secrets never are.
+
+### POS integrations (operators)
+
+- POS events go out through the same sender (`partners:webhooks`) and need
+  `PARTNER_WEBHOOKS_ENABLED=true`; without it, connected kitchens are told in
+  their portal and take every order there.
+- Settings in `config/pos.php`: when the kitchen portal rings for an order the
+  POS did not take (`POS_FALLBACK_AFTER_SECONDS`, 60;
+  `POS_ACCEPT_ALERT_AFTER_SECONDS`, 180), how old a new order may be and
+  still be sent (`POS_MAX_ORDER_AGE_MINUTES`, 30), the POS API's limits, and
+  menu images.
+- Menu pushes run on the queue (`RunPosMenuImport`): the queue worker must be
+  running.
+- Sandbox credentials for a POS company: admin console, POS integrations,
+  "Create sandbox credentials", or `php artisan pos:sandbox-issue "<partner
+  app name or id>" [--branch=<id>] [--webhook-url=https://...]
+  [--postman=/path/outside/git.json]`. The demo restaurant can be made ahead
+  with `php artisan db:seed --class=PosSandboxSeeder`.
+- The published OpenAPI document for POS companies is cut from `api.json`:
+  `node scripts/pos-openapi.mjs` after `artisan scramble:export`.

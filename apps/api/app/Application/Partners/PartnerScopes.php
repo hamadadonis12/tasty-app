@@ -14,7 +14,14 @@ final class PartnerScopes
 
     public const MENU_READ = 'menu:read';
 
-    public const ALL = [self::ORDERS_READ, self::MENU_READ];
+    /**
+     * A POS provider (docs/integrations/pos-api.md): may be chosen for a
+     * branch's POS connection, and its keys may call the POS API for the
+     * locations connected to it - never other restaurants' data.
+     */
+    public const POS = 'pos:integrate';
+
+    public const ALL = [self::ORDERS_READ, self::MENU_READ, self::POS];
 
     /** The scope an app needs to receive each event type: they are all about orders. */
     public const EVENT_SCOPES = [

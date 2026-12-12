@@ -4,6 +4,269 @@
  */
 
 export interface paths {
+    "/pos/locations/{location}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The location: which branch, whether it is switched on, and the store's state
+         * @description Call it first to check a key and a location id work together.
+         */
+        get: operations["pos.location.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Tell TastyLife the POS's own id for this store (optional) */
+        patch: operations["pos.location.update"];
+        trace?: never;
+    };
+    "/pos/locations/{location}/store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The store's state: open, busy, paused, closed or unavailable */
+        get: operations["pos.store.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/locations/{location}/store/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Open or pause the store
+         * @description `closed` pauses new orders until `until` (ISO 8601), or until the POS
+         *     sends `open`, when `until` is left out. `open` ends a pause; it does not
+         *     open a store outside its opening hours.
+         */
+        put: operations["pos.store.status"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/locations/{location}/store/busy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Busy mode: `extra_minutes` more on every order's wait, for `minutes`
+         * @description Customers see the longer wait before they order; it ends by itself.
+         */
+        put: operations["pos.store.busy"];
+        post?: never;
+        /** Ends busy mode */
+        delete: operations["pos.store.busy.end"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/locations/{location}/items/snooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause dishes (snooze) by PLU until `until`, or until unpaused
+         * @description PLUs are the `external_id`s of a menu push. Unknown PLUs are listed in
+         *     `not_found`; options cannot be paused per branch yet and are listed in
+         *     `not_supported`.
+         */
+        post: operations["pos.items.snooze"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/locations/{location}/items/unsnooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make paused dishes available again, by PLU */
+        post: operations["pos.items.unsnooze"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/locations/{location}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Orders of the location, most recently changed first
+         * @description For catching up after the POS was offline: `updated_since` (ISO 8601)
+         *     returns only orders changed since then.
+         */
+        get: operations["pos.orders.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/locations/{location}/orders/{order}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One order, in the same shape as the order.created webhook's `data.order` */
+        get: operations["pos.orders.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/locations/{location}/orders/{order}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a new order, with the kitchen's preparation time
+         * @description `prep_minutes` gives `estimated_ready_at`; `pos_order_id` is the POS's
+         *     own id (its receipt), sent back in every later event.
+         */
+        post: operations["pos.orders.accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/locations/{location}/orders/{order}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refuse (or cancel) an order, with a reason the customer is told
+         * @description `reason`: item_unavailable, kitchen_closed, too_busy, customer_asked or
+         *     other. `note` is for TastyLife's staff only. An order the driver has
+         *     already collected cannot be cancelled here.
+         */
+        post: operations["pos.orders.reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/locations/{location}/orders/{order}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move an order: preparing, ready, or picked_up
+         * @description The stages in between are taken too (preparing on a new order accepts
+         *     it). `picked_up` is for a pickup order collected at the counter; a
+         *     driver confirms their own pickup.
+         */
+        post: operations["pos.orders.status"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/locations/{location}/menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the location's whole menu
+         * @description Checked at once (422 when it is not valid), then applied in the
+         *     background: the answer (202) gives the import id; read its result from
+         *     GET .../menu/imports/{import}. `dry_run=true` returns what would change
+         *     and changes nothing; on a sandbox location every push is a dry run.
+         */
+        post: operations["pos.menu.push"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/locations/{location}/menu/imports/{import}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The result of a menu push: queued, running, succeeded (with the diff) or failed (with the errors) */
+        get: operations["pos.menu.imports.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/accounts": {
         parameters: {
             query?: never;
@@ -2997,6 +3260,370 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/owner/branches/{branch}/integration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["owner.branches.integration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["owner.branches.integration.update"];
+        trace?: never;
+    };
+    "/owner/branches/{branch}/integration/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["owner.branches.integration.enable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/integration/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["owner.branches.integration.disable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/integration/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A new API key for the POS. `key` is shown in this answer only */
+        post: operations["owner.branches.integration.keys.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/integration/keys/{key}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["owner.branches.integration.keys.rotate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/integration/keys/{key}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["owner.branches.integration.keys.revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/integration/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** The POS's webhook address and events. The first save answers the signing secret, once */
+        put: operations["owner.branches.integration.webhook"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/integration/webhook/rotate-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["owner.branches.integration.webhook.rotate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/integration/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["owner.branches.integration.test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/integration/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["owner.branches.integration.deliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/integration/deliveries/{delivery}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["owner.branches.integration.resend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/integration/attention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * For the kitchen screen: is a POS connected and working, and which new
+         *     orders need a person (the POS did not get them, or nobody accepted them)
+         */
+        get: operations["owner.branches.integration.attention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.integrations.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrations/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.integrations.connections.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrations/sandbox-credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sandbox credentials for a POS company, shown once: a test location, an
+         *     API key, a webhook signing secret, and a Postman environment with them
+         */
+        post: operations["admin.integrations.sandbox-credentials"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrations/connections/{connection}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.integrations.connections.show"];
+        put?: never;
+        post?: never;
+        delete: operations["admin.integrations.connections.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrations/connections/{connection}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.integrations.connections.enable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrations/connections/{connection}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.integrations.connections.disable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrations/connections/{connection}/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** The POS webhook address, for a sandbox location without a restaurant behind it */
+        put: operations["admin.integrations.connections.webhook"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrations/connections/{connection}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.integrations.connections.test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrations/connections/{connection}/simulate-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sandbox only: a made-up order sent to the POS as order.created */
+        post: operations["admin.integrations.connections.simulate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrations/connections/{connection}/deliveries/{delivery}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.integrations.connections.resend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/orders/{order}/live-activity": {
         parameters: {
             query?: never;
@@ -5247,6 +5874,1359 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "pos.location.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            location_id: string;
+                            environment: string;
+                            /** @description pending: the restaurant has not switched it on yet; disabled: switched off. */
+                            status: string;
+                            auto_accept: boolean;
+                            external_location_id: string | null;
+                            branch: {
+                                name: string;
+                                restaurant: string;
+                                currency: string;
+                                timezone: string;
+                            };
+                            store: {
+                                status: string;
+                                opens_at: string | null;
+                                busy: {
+                                    extra_minutes: number;
+                                    until: string | null;
+                                } | null;
+                                paused_until: string | null;
+                            } | {
+                                status: string;
+                                opens_at: null;
+                                busy: null;
+                                paused_until: null;
+                            };
+                            events: [
+                                "order.created",
+                                "order.updated",
+                                "order.cancelled",
+                                "courier.assigned",
+                                "courier.arrived",
+                                "courier.picked_up",
+                                "store.status_changed"
+                            ];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pos.location.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    external_location_id?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            location_id: string;
+                            environment: string;
+                            /** @description pending: the restaurant has not switched it on yet; disabled: switched off. */
+                            status: string;
+                            auto_accept: boolean;
+                            external_location_id: string | null;
+                            branch: {
+                                name: string;
+                                restaurant: string;
+                                currency: string;
+                                timezone: string;
+                            };
+                            store: {
+                                status: string;
+                                opens_at: string | null;
+                                busy: {
+                                    extra_minutes: number;
+                                    until: string | null;
+                                } | null;
+                                paused_until: string | null;
+                            } | {
+                                status: string;
+                                opens_at: null;
+                                busy: null;
+                                paused_until: null;
+                            };
+                            events: [
+                                "order.created",
+                                "order.updated",
+                                "order.cancelled",
+                                "courier.assigned",
+                                "courier.arrived",
+                                "courier.picked_up",
+                                "store.status_changed"
+                            ];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pos.store.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            status: string;
+                            opens_at: string | null;
+                            busy: {
+                                extra_minutes: number;
+                                until: string | null;
+                            } | null;
+                            paused_until: string | null;
+                        } | {
+                            status: string;
+                            opens_at: null;
+                            busy: null;
+                            paused_until: null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pos.store.status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "open" | "closed";
+                    /** Format: date-time */
+                    until?: string | null;
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            status: string;
+                            opens_at: string | null;
+                            busy: {
+                                extra_minutes: number;
+                                until: string | null;
+                            } | null;
+                            paused_until: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: string | {
+                            /** @enum {string} */
+                            status: "open" | "paused";
+                            opens_at: null;
+                            busy: null;
+                            paused_until: string | null;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pos.store.busy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    extra_minutes: number;
+                    minutes: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            status: string;
+                            opens_at: string | null;
+                            busy: {
+                                extra_minutes: number;
+                                until: string | null;
+                            } | null;
+                            paused_until: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: string | {
+                            /** @constant */
+                            status: "busy";
+                            opens_at: null;
+                            busy: {
+                                extra_minutes: number;
+                                until: string;
+                            };
+                            paused_until: null;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pos.store.busy.end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            status: string;
+                            opens_at: string | null;
+                            busy: {
+                                extra_minutes: number;
+                                until: string | null;
+                            } | null;
+                            paused_until: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: string | {
+                            /** @constant */
+                            status: "open";
+                            opens_at: null;
+                            busy: null;
+                            paused_until: null;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pos.items.snooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    plus: string[];
+                    /** Format: date-time */
+                    until?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            snoozed: string[];
+                            unsnoozed: string[];
+                            until: string | null;
+                            not_found: unknown[];
+                            not_supported: unknown[];
+                            applied: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pos.items.unsnooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    plus: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            snoozed: string[];
+                            unsnoozed: string[];
+                            until: null;
+                            not_found: unknown[];
+                            not_supported: unknown[];
+                            applied: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pos.orders.index": {
+        parameters: {
+            query?: {
+                status?: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled" | null;
+                updated_since?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                location: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            reference: string;
+                            /** @enum {string} */
+                            status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
+                            /** @enum {string} */
+                            fulfilment: "pickup" | "delivery";
+                            placed_at: string | null;
+                            scheduled_for: string | null;
+                            accepted_at: string | null;
+                            ready_at: string | null;
+                            delivered_at: string | null;
+                            cancelled_at: string | null;
+                            /** @description What the POS said when it accepted (prep_minutes), and when that makes it ready. */
+                            estimated_ready_at: string | null;
+                            pos_order_id: string | null;
+                            customer: {
+                                first_name: string;
+                            };
+                            items: {
+                                id: string;
+                                menu_item_id: string | null;
+                                /** @description The POS's own id for the dish, when its menu came from the POS. */
+                                plu: unknown;
+                                name: string;
+                                quantity: number;
+                                unit_price_centimes: number;
+                                line_total_centimes: number;
+                                notes: string | null;
+                                options: {
+                                    option_id: string | null;
+                                    plu: unknown;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                                /** @description A combo's dishes (G-125). */
+                                components: unknown[];
+                            }[];
+                            currency: string;
+                            totals: {
+                                subtotal_centimes: number;
+                                delivery_fee_centimes: number;
+                                small_order_fee_centimes: number;
+                                busy_fee_centimes: number;
+                                tax_centimes: number;
+                                tax_inclusive: boolean;
+                                discount_centimes: number;
+                                adjusted_centimes: number;
+                                total_centimes: number;
+                                /** @description The driver's tip: not the restaurant's money, not in the total. */
+                                tip_centimes: number;
+                            };
+                            payment: {
+                                /** @enum {string} */
+                                method: "cash" | "mpesa" | "orange_money" | "airtel_money";
+                                /**
+                                 * @description paid | awaiting_payment | cash_on_delivery | refund_required | refunded
+                                 * @enum {string}
+                                 */
+                                status: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
+                                cash_to_collect_centimes: number;
+                            };
+                            delivery: {
+                                area: string;
+                            } | null;
+                            cancellation: {
+                                code: string;
+                                message: string | "TastyLife a annulé cette commande.";
+                            } | null;
+                        }[] | {
+                            [key: string]: unknown;
+                        }[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pos.orders.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            reference: string;
+                            /** @enum {string} */
+                            status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
+                            /** @enum {string} */
+                            fulfilment: "pickup" | "delivery";
+                            placed_at: string | null;
+                            scheduled_for: string | null;
+                            accepted_at: string | null;
+                            ready_at: string | null;
+                            delivered_at: string | null;
+                            cancelled_at: string | null;
+                            /** @description What the POS said when it accepted (prep_minutes), and when that makes it ready. */
+                            estimated_ready_at: string | null;
+                            pos_order_id: string | null;
+                            customer: {
+                                first_name: string;
+                            };
+                            items: {
+                                id: string;
+                                menu_item_id: string | null;
+                                /** @description The POS's own id for the dish, when its menu came from the POS. */
+                                plu: unknown;
+                                name: string;
+                                quantity: number;
+                                unit_price_centimes: number;
+                                line_total_centimes: number;
+                                notes: string | null;
+                                options: {
+                                    option_id: string | null;
+                                    plu: unknown;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                                /** @description A combo's dishes (G-125). */
+                                components: unknown[];
+                            }[];
+                            currency: string;
+                            totals: {
+                                subtotal_centimes: number;
+                                delivery_fee_centimes: number;
+                                small_order_fee_centimes: number;
+                                busy_fee_centimes: number;
+                                tax_centimes: number;
+                                tax_inclusive: boolean;
+                                discount_centimes: number;
+                                adjusted_centimes: number;
+                                total_centimes: number;
+                                /** @description The driver's tip: not the restaurant's money, not in the total. */
+                                tip_centimes: number;
+                            };
+                            payment: {
+                                /** @enum {string} */
+                                method: "cash" | "mpesa" | "orange_money" | "airtel_money";
+                                /**
+                                 * @description paid | awaiting_payment | cash_on_delivery | refund_required | refunded
+                                 * @enum {string}
+                                 */
+                                status: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
+                                cash_to_collect_centimes: number;
+                            };
+                            delivery: {
+                                area: string;
+                            } | null;
+                            cancellation: {
+                                code: string;
+                                message: string | "TastyLife a annulé cette commande.";
+                            } | null;
+                        } | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pos.orders.accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    prep_minutes?: number | null;
+                    pos_order_id?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            reference: string;
+                            /** @enum {string} */
+                            status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
+                            /** @enum {string} */
+                            fulfilment: "pickup" | "delivery";
+                            placed_at: string | null;
+                            scheduled_for: string | null;
+                            accepted_at: string | null;
+                            ready_at: string | null;
+                            delivered_at: string | null;
+                            cancelled_at: string | null;
+                            /** @description What the POS said when it accepted (prep_minutes), and when that makes it ready. */
+                            estimated_ready_at: string | null;
+                            pos_order_id: string | null;
+                            customer: {
+                                first_name: string;
+                            };
+                            items: {
+                                id: string;
+                                menu_item_id: string | null;
+                                /** @description The POS's own id for the dish, when its menu came from the POS. */
+                                plu: unknown;
+                                name: string;
+                                quantity: number;
+                                unit_price_centimes: number;
+                                line_total_centimes: number;
+                                notes: string | null;
+                                options: {
+                                    option_id: string | null;
+                                    plu: unknown;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                                /** @description A combo's dishes (G-125). */
+                                components: unknown[];
+                            }[];
+                            currency: string;
+                            totals: {
+                                subtotal_centimes: number;
+                                delivery_fee_centimes: number;
+                                small_order_fee_centimes: number;
+                                busy_fee_centimes: number;
+                                tax_centimes: number;
+                                tax_inclusive: boolean;
+                                discount_centimes: number;
+                                adjusted_centimes: number;
+                                total_centimes: number;
+                                /** @description The driver's tip: not the restaurant's money, not in the total. */
+                                tip_centimes: number;
+                            };
+                            payment: {
+                                /** @enum {string} */
+                                method: "cash" | "mpesa" | "orange_money" | "airtel_money";
+                                /**
+                                 * @description paid | awaiting_payment | cash_on_delivery | refund_required | refunded
+                                 * @enum {string}
+                                 */
+                                status: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
+                                cash_to_collect_centimes: number;
+                            };
+                            delivery: {
+                                area: string;
+                            } | null;
+                            cancellation: {
+                                code: string;
+                                message: string | "TastyLife a annulé cette commande.";
+                            } | null;
+                        } | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pos.orders.reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    reason: "item_unavailable" | "kitchen_closed" | "too_busy" | "customer_asked" | "other";
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            reference: string;
+                            /** @enum {string} */
+                            status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
+                            /** @enum {string} */
+                            fulfilment: "pickup" | "delivery";
+                            placed_at: string | null;
+                            scheduled_for: string | null;
+                            accepted_at: string | null;
+                            ready_at: string | null;
+                            delivered_at: string | null;
+                            cancelled_at: string | null;
+                            /** @description What the POS said when it accepted (prep_minutes), and when that makes it ready. */
+                            estimated_ready_at: string | null;
+                            pos_order_id: string | null;
+                            customer: {
+                                first_name: string;
+                            };
+                            items: {
+                                id: string;
+                                menu_item_id: string | null;
+                                /** @description The POS's own id for the dish, when its menu came from the POS. */
+                                plu: unknown;
+                                name: string;
+                                quantity: number;
+                                unit_price_centimes: number;
+                                line_total_centimes: number;
+                                notes: string | null;
+                                options: {
+                                    option_id: string | null;
+                                    plu: unknown;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                                /** @description A combo's dishes (G-125). */
+                                components: unknown[];
+                            }[];
+                            currency: string;
+                            totals: {
+                                subtotal_centimes: number;
+                                delivery_fee_centimes: number;
+                                small_order_fee_centimes: number;
+                                busy_fee_centimes: number;
+                                tax_centimes: number;
+                                tax_inclusive: boolean;
+                                discount_centimes: number;
+                                adjusted_centimes: number;
+                                total_centimes: number;
+                                /** @description The driver's tip: not the restaurant's money, not in the total. */
+                                tip_centimes: number;
+                            };
+                            payment: {
+                                /** @enum {string} */
+                                method: "cash" | "mpesa" | "orange_money" | "airtel_money";
+                                /**
+                                 * @description paid | awaiting_payment | cash_on_delivery | refund_required | refunded
+                                 * @enum {string}
+                                 */
+                                status: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
+                                cash_to_collect_centimes: number;
+                            };
+                            delivery: {
+                                area: string;
+                            } | null;
+                            cancellation: {
+                                code: string;
+                                message: string | "TastyLife a annulé cette commande.";
+                            } | null;
+                        } | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pos.orders.status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "preparing" | "ready" | "picked_up";
+                    pos_order_id?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            reference: string;
+                            /** @enum {string} */
+                            status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
+                            /** @enum {string} */
+                            fulfilment: "pickup" | "delivery";
+                            placed_at: string | null;
+                            scheduled_for: string | null;
+                            accepted_at: string | null;
+                            ready_at: string | null;
+                            delivered_at: string | null;
+                            cancelled_at: string | null;
+                            /** @description What the POS said when it accepted (prep_minutes), and when that makes it ready. */
+                            estimated_ready_at: string | null;
+                            pos_order_id: string | null;
+                            customer: {
+                                first_name: string;
+                            };
+                            items: {
+                                id: string;
+                                menu_item_id: string | null;
+                                /** @description The POS's own id for the dish, when its menu came from the POS. */
+                                plu: unknown;
+                                name: string;
+                                quantity: number;
+                                unit_price_centimes: number;
+                                line_total_centimes: number;
+                                notes: string | null;
+                                options: {
+                                    option_id: string | null;
+                                    plu: unknown;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                                /** @description A combo's dishes (G-125). */
+                                components: unknown[];
+                            }[];
+                            currency: string;
+                            totals: {
+                                subtotal_centimes: number;
+                                delivery_fee_centimes: number;
+                                small_order_fee_centimes: number;
+                                busy_fee_centimes: number;
+                                tax_centimes: number;
+                                tax_inclusive: boolean;
+                                discount_centimes: number;
+                                adjusted_centimes: number;
+                                total_centimes: number;
+                                /** @description The driver's tip: not the restaurant's money, not in the total. */
+                                tip_centimes: number;
+                            };
+                            payment: {
+                                /** @enum {string} */
+                                method: "cash" | "mpesa" | "orange_money" | "airtel_money";
+                                /**
+                                 * @description paid | awaiting_payment | cash_on_delivery | refund_required | refunded
+                                 * @enum {string}
+                                 */
+                                status: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
+                                cash_to_collect_centimes: number;
+                            };
+                            delivery: {
+                                area: string;
+                            } | null;
+                            cancellation: {
+                                code: string;
+                                message: string | "TastyLife a annulé cette commande.";
+                            } | null;
+                        } | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pos.menu.push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    currency?: string | null;
+                    categories: {
+                        external_id: string;
+                        name: string;
+                        position?: number | null;
+                        schedule?: {
+                            weekday: number;
+                            starts_at: string;
+                            ends_at: string;
+                        }[] | null;
+                    }[];
+                    option_groups?: {
+                        external_id: string;
+                        name: string;
+                        min_select?: number | null;
+                        max_select?: number | null;
+                        options: {
+                            external_id: string;
+                            name: string;
+                            price_centimes?: number | null;
+                            available?: boolean | null;
+                        }[];
+                    }[] | null;
+                    items: {
+                        external_id: string;
+                        category_external_id: string;
+                        name: string;
+                        description?: string | null;
+                        price_centimes: number;
+                        available?: boolean | null;
+                        image_url?: string | null;
+                        position?: number | null;
+                        option_group_external_ids?: string[] | null;
+                        schedule?: {
+                            weekday: number;
+                            starts_at: string;
+                            ends_at: string;
+                        }[] | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pos.menu.imports.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+                import: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "admin.accounts.index": {
         parameters: {
             query: {
@@ -19288,6 +21268,1652 @@ export interface operations {
             };
         };
     };
+    "owner.branches.integration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            connection: {
+                                [key: string]: unknown;
+                            } | null;
+                            event_types: [
+                                "order.created",
+                                "order.updated",
+                                "order.cancelled",
+                                "courier.assigned",
+                                "courier.arrived",
+                                "courier.picked_up",
+                                "store.status_changed"
+                            ];
+                            webhooks_enabled: boolean;
+                            /** @constant */
+                            docs_url: "https://github.com/hagsak/tastylife-mobile-app-and-portals-/blob/main/docs/integrations/pos-api.md";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.branches.integration.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    auto_accept: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            connection: {
+                                [key: string]: unknown;
+                            } | null;
+                            event_types: [
+                                "order.created",
+                                "order.updated",
+                                "order.cancelled",
+                                "courier.assigned",
+                                "courier.arrived",
+                                "courier.picked_up",
+                                "store.status_changed"
+                            ];
+                            webhooks_enabled: boolean;
+                            /** @constant */
+                            docs_url: "https://github.com/hagsak/tastylife-mobile-app-and-portals-/blob/main/docs/integrations/pos-api.md";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.branches.integration.enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    auto_accept?: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            connection: {
+                                [key: string]: unknown;
+                            } | null;
+                            event_types: [
+                                "order.created",
+                                "order.updated",
+                                "order.cancelled",
+                                "courier.assigned",
+                                "courier.arrived",
+                                "courier.picked_up",
+                                "store.status_changed"
+                            ];
+                            webhooks_enabled: boolean;
+                            /** @constant */
+                            docs_url: "https://github.com/hagsak/tastylife-mobile-app-and-portals-/blob/main/docs/integrations/pos-api.md";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.branches.integration.disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            connection: {
+                                [key: string]: unknown;
+                            } | null;
+                            event_types: [
+                                "order.created",
+                                "order.updated",
+                                "order.cancelled",
+                                "courier.assigned",
+                                "courier.arrived",
+                                "courier.picked_up",
+                                "store.status_changed"
+                            ];
+                            webhooks_enabled: boolean;
+                            /** @constant */
+                            docs_url: "https://github.com/hagsak/tastylife-mobile-app-and-portals-/blob/main/docs/integrations/pos-api.md";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.branches.integration.keys.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            key: string;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.branches.integration.keys.rotate": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    grace_hours?: number | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            key: string;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.branches.integration.keys.revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            connection: {
+                                [key: string]: unknown;
+                            } | null;
+                            event_types: [
+                                "order.created",
+                                "order.updated",
+                                "order.cancelled",
+                                "courier.assigned",
+                                "courier.arrived",
+                                "courier.picked_up",
+                                "store.status_changed"
+                            ];
+                            webhooks_enabled: boolean;
+                            /** @constant */
+                            docs_url: "https://github.com/hagsak/tastylife-mobile-app-and-portals-/blob/main/docs/integrations/pos-api.md";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.branches.integration.webhook": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    url: string;
+                    event_types: ("order.created" | "order.updated" | "order.cancelled" | "courier.assigned" | "courier.arrived" | "courier.picked_up" | "store.status_changed")[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            url: string;
+                            event_types: string[];
+                            secret: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.branches.integration.webhook.rotate": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            secret: string;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.branches.integration.test": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            event_id: string;
+                            event_type: string;
+                            status: string;
+                            attempts: number;
+                            response_code: number | null;
+                            error: string | null;
+                            duration_ms: number | null;
+                            next_attempt_at: string | null;
+                            delivered_at: string | null;
+                            created_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.branches.integration.deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            event_id: string;
+                            event_type: string;
+                            status: string;
+                            attempts: number;
+                            response_code: number | null;
+                            error: string | null;
+                            duration_ms: number | null;
+                            next_attempt_at: string | null;
+                            delivered_at: string | null;
+                            created_at: string | null;
+                        }[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.branches.integration.resend": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            event_id: string;
+                            event_type: string;
+                            status: string;
+                            attempts: number;
+                            response_code: number | null;
+                            error: string | null;
+                            duration_ms: number | null;
+                            next_attempt_at: string | null;
+                            delivered_at: string | null;
+                            created_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.branches.integration.attention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string;
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.integrations.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            providers: {
+                                id: string;
+                                name: string;
+                                active: boolean;
+                                connections: number;
+                                failure_rate: number;
+                            }[];
+                            connections: {
+                                [key: string]: unknown;
+                            }[];
+                            event_types: [
+                                "order.created",
+                                "order.updated",
+                                "order.cancelled",
+                                "courier.assigned",
+                                "courier.arrived",
+                                "courier.picked_up",
+                                "store.status_changed"
+                            ];
+                            /** @description For the "connect a branch" picker. */
+                            branches: {
+                                id: string;
+                                name: string;
+                                restaurant: string;
+                            }[];
+                            /** @description Off: nothing reaches any POS (config/partners.php). */
+                            webhooks_enabled: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.integrations.connections.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    provider_id: string;
+                    /** Format: uuid */
+                    branch_id: string;
+                    /** @enum {string} */
+                    environment: "production" | "sandbox";
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.integrations.sandbox-credentials": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    provider_id: string;
+                    /** Format: uuid */
+                    branch_id?: string | null;
+                    webhook_url?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            location_id: string;
+                            api_key: string;
+                            webhook_secret: string;
+                            base_url: string;
+                            connection: {
+                                [key: string]: unknown;
+                            };
+                            postman_environment: {
+                                id: string;
+                                /** @constant */
+                                name: "TastyLife POS Sandbox";
+                                values: [
+                                    {
+                                        /** @constant */
+                                        key: "base_url";
+                                        value: string;
+                                        /** @enum {string} */
+                                        type: "secret" | "default";
+                                        enabled: boolean;
+                                    },
+                                    {
+                                        /** @constant */
+                                        key: "location_id";
+                                        value: string;
+                                        /** @enum {string} */
+                                        type: "secret" | "default";
+                                        enabled: boolean;
+                                    },
+                                    {
+                                        /** @constant */
+                                        key: "api_key";
+                                        value: string;
+                                        /** @constant */
+                                        type: "secret";
+                                        enabled: boolean;
+                                    },
+                                    {
+                                        /** @constant */
+                                        key: "webhook_secret";
+                                        value: string;
+                                        /** @constant */
+                                        type: "secret";
+                                        enabled: boolean;
+                                    },
+                                    {
+                                        /** @constant */
+                                        key: "webhook_test_url";
+                                        value: string;
+                                        /** @enum {string} */
+                                        type: "secret" | "default";
+                                        enabled: boolean;
+                                    },
+                                    {
+                                        /** @constant */
+                                        key: "order_id";
+                                        value: string;
+                                        /** @enum {string} */
+                                        type: "secret" | "default";
+                                        enabled: boolean;
+                                    },
+                                    {
+                                        /** @constant */
+                                        key: "import_id";
+                                        value: string;
+                                        /** @enum {string} */
+                                        type: "secret" | "default";
+                                        enabled: boolean;
+                                    }
+                                ];
+                                /** @constant */
+                                _postman_variable_scope: "environment";
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.integrations.connections.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.integrations.connections.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.integrations.connections.enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.integrations.connections.disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.integrations.connections.webhook": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                connection: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    url: string;
+                    event_types: ("order.created" | "order.updated" | "order.cancelled" | "courier.assigned" | "courier.arrived" | "courier.picked_up" | "store.status_changed")[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            url: string;
+                            event_types: string[];
+                            secret: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.integrations.connections.test": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                connection: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            event_id: string;
+                            event_type: string;
+                            status: string;
+                            attempts: number;
+                            response_code: number | null;
+                            error: string | null;
+                            duration_ms: number | null;
+                            next_attempt_at: string | null;
+                            delivered_at: string | null;
+                            created_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.integrations.connections.simulate": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                connection: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string|null} */
+                    fulfilment?: "delivery" | "pickup" | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            order: {
+                                [key: string]: unknown;
+                            } | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.integrations.connections.resend": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                connection: string;
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            event_id: string;
+                            event_type: string;
+                            status: string;
+                            attempts: number;
+                            response_code: number | null;
+                            error: string | null;
+                            duration_ms: number | null;
+                            next_attempt_at: string | null;
+                            delivered_at: string | null;
+                            created_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "customer.orders.live-activity.store": {
         parameters: {
             query?: never;
@@ -24636,6 +28262,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: string | {
+                            /** @description Keys and endpoints of POS connections are on the Integrations page. */
                             apps: {
                                 id: string;
                                 name: string;
@@ -24674,7 +28301,8 @@ export interface operations {
                             }[];
                             scopes: [
                                 "orders:read",
-                                "menu:read"
+                                "menu:read",
+                                "pos:integrate"
                             ];
                             event_types: [
                                 "order.placed",
@@ -24727,7 +28355,7 @@ export interface operations {
                 "application/json": {
                     name: string;
                     description?: string | null;
-                    scopes: ("orders:read" | "menu:read")[];
+                    scopes: ("orders:read" | "menu:read" | "pos:integrate")[];
                     platform_wide?: boolean;
                     restaurant_ids?: string[] | null;
                     active?: boolean;
@@ -24824,7 +28452,7 @@ export interface operations {
                 "application/json": {
                     name?: string;
                     description?: string | null;
-                    scopes?: ("orders:read" | "menu:read")[];
+                    scopes?: ("orders:read" | "menu:read" | "pos:integrate")[];
                     platform_wide?: boolean;
                     restaurant_ids?: string[];
                     active?: boolean;

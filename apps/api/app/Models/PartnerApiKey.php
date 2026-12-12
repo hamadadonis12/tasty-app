@@ -24,6 +24,7 @@ use Illuminate\Support\Str;
  * @property ?Carbon $last_used_at
  * @property ?Carbon $expires_at
  * @property ?Carbon $revoked_at
+ * @property ?int $pos_connection_id a key for one POS location only
  */
 class PartnerApiKey extends Model
 {

@@ -8,7 +8,13 @@ use App\Application\Accounts\OtpService;
 use App\Application\Customers\CatalogueCache;
 use App\Application\Devices\PushResultHandler;
 use App\Application\Drivers\CustomerFacingDrivers;
+use App\Application\Integrations\CurrentStoreControls;
+use App\Application\Integrations\PosEndpointRules;
+use App\Application\Integrations\PosEventFanout;
+use App\Application\Integrations\StoreControls;
 use App\Application\Notifications\BroadcastAudience;
+use App\Application\Partners\DedicatedEndpoints;
+use App\Application\Partners\WebhookFanout;
 use App\Application\Payments\PaymentOptions;
 use App\Application\Pricing\StorefrontFeeQuote;
 use App\Application\Realtime\StaffBranches;
@@ -110,6 +116,17 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(StaffBranches::class, RestaurantAccess::class);
         // The restaurant page's fees come from Ordering's pricing (QA TL-029).
         $this->app->bind(StorefrontFees::class, StorefrontFeeQuote::class);
+
+        // POS integrations (docs/integrations/pos-api.md): the partner
+        // webhook sender asks the POS module about its connections' endpoints,
+        // and hands it the outbox events it reads; both through Partners' own
+        // ports. Store changes go through StoreControls, today on the
+        // branch's own fields (to be pointed at Catalogue's busy-mode service
+        // once the restaurant operations work provides one).
+        $this->app->bind(DedicatedEndpoints::class, PosEndpointRules::class);
+        $this->app->bind(StoreControls::class, CurrentStoreControls::class);
+        $this->app->tag([PosEventFanout::class], 'partners.outbox_listeners');
+        $this->app->when(WebhookFanout::class)->needs('$listeners')->giveTagged('partners.outbox_listeners');
 
         // Where a driver's statement is paid (G-121): Payments asks through
         // its own port; Reporting answers from the Drivers module.
@@ -686,6 +703,31 @@ class AppServiceProvider extends ServiceProvider
 
             return $limits;
         });
+
+        /*
+         * The POS API (docs/integrations/pos-api.md): the same two limits as
+         * the partner API - refused keys per address, then each verified
+         * key's own budget - with the POS's budget; and menu pushes, which
+         * are heavy, per location per hour.
+         */
+        RateLimiter::for('pos', function (Request $request): array {
+            $limits = [
+                Limit::perMinute(max(1, (int) config('partners.api.failed_per_minute', 30)))
+                    ->by('pos-refused:'.$request->ip())
+                    ->after(fn (SymfonyResponse $response): bool => $response->getStatusCode() === 401),
+            ];
+            $prefix = self::partnerPrefix($request);
+
+            if ($prefix !== null) {
+                $limits[] = Limit::perMinute(max(1, (int) config('pos.api.per_minute', 300)))
+                    ->by('pos:'.$prefix)
+                    ->after(fn (SymfonyResponse $response): bool => $response->getStatusCode() !== 401);
+            }
+
+            return $limits;
+        });
+        RateLimiter::for('pos-menu', fn (Request $request) => Limit::perHour(max(1, (int) config('pos.api.menu_pushes_per_hour', 30)))
+            ->by('pos-menu:'.(string) $request->route('location')));
 
         // Every API request, per account or per IP for guests. Configurable so
         // a staging target can be load-tested from one machine.

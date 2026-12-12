@@ -26,6 +26,7 @@ use Illuminate\Support\Str;
  * @property ?string $disabled_reason
  * @property ?Carbon $last_success_at
  * @property ?Carbon $last_failure_at
+ * @property ?int $pos_connection_id the endpoint of a POS connection
  */
 class PartnerWebhookEndpoint extends Model
 {

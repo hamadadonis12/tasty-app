@@ -1,0 +1,1759 @@
+{
+  "info": {
+    "_postman_id": "35f1194c-2e8b-5402-b184-5b3692653187",
+    "name": "TastyLife POS API (v1)",
+    "description": "Every endpoint of the TastyLife POS integration API, with examples and checks, and a Webhooks folder of signed sample events to test your own endpoint.\n\n1. Import this collection and the environment `TastyLife-POS-Sandbox.postman_environment.json`.\n2. Fill in `location_id`, `api_key` and `webhook_secret` (from TastyLife), and `webhook_test_url` (your endpoint).\n3. Run **Location / Check the key** first.\n\nWrites get an `Idempotency-Key` automatically (collection pre-request script). The guide: docs/integrations/pos-api.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{api_key}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Every write is made safe to retry: one Idempotency-Key per request sent.",
+          "// Sending the same request again from Postman is a new request; to test a",
+          "// retry, copy the key from the console and set it by hand.",
+          "if (pm.request.method !== 'GET' && !pm.request.headers.has('Idempotency-Key')) {",
+          "    pm.request.headers.add({ key: 'Idempotency-Key', value: pm.variables.replaceIn('{{$guid}}') });",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.response.code === 401) console.warn('401: check api_key in the environment.');",
+          "if (pm.response.code === 404) console.warn('404: check location_id (and order_id / import_id) - a location of another POS is not found either.');"
+        ]
+      }
+    }
+  ],
+  "variable": [],
+  "item": [
+    {
+      "name": "Location",
+      "item": [
+        {
+          "id": "015da6c6-7087-58e4-bc10-4b7fa0c12e69",
+          "name": "Check the key",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}"
+              ]
+            },
+            "description": "The location: its branch, whether the restaurant switched it on, and the store's state. Call it first."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('a location', () => pm.expect(pm.response.json().data.location_id).to.eql(pm.environment.get('location_id')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "452122db-45f7-5eaa-b045-04c45a06d642",
+          "name": "Set your own store id",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}"
+              ]
+            },
+            "description": "Optional: your id for this store.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"external_location_id\": \"STORE-12\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "id": "8e19d09e-10c3-566f-a95d-c6962dac07e8",
+          "name": "List orders",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/orders?limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Most recently changed first. Saves the first order's id as order_id. In the sandbox, simulate an order first (admin console)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().data;",
+                  "pm.test('a list', () => pm.expect(list).to.be.an('array'));",
+                  "if (list.length > 0) pm.environment.set('order_id', list[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "f8bef515-e755-5955-a844-e963e1152852",
+          "name": "Catch up since a time",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/orders?updated_since=2026-12-12T00:00:00Z",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "updated_since",
+                  "value": "2026-12-12T00:00:00Z"
+                }
+              ]
+            },
+            "description": "After being offline: orders changed since a time."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "35a73624-6f2a-5d4f-bc0c-cd2ee9dc62eb",
+          "name": "Get an order",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/orders/{{order_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "orders",
+                "{{order_id}}"
+              ]
+            },
+            "description": "The order, in the same shape as order.created's data.order."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('answers the order', () => pm.expect(pm.response.json().data).to.have.property('status'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "32126ba8-d0f3-5d82-8043-ca530fbac867",
+          "name": "Accept",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/orders/{{order_id}}/accept",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "orders",
+                "{{order_id}}",
+                "accept"
+              ]
+            },
+            "description": "Accept with the preparation time; pos_order_id comes back in later events.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prep_minutes\": 15,\n  \"pos_order_id\": \"R-1001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('accepted (or further)', () => pm.expect(pm.response.json().data.status).to.not.eql('placed'));",
+                  "pm.test('estimated ready time', () => pm.expect(pm.response.json().data.estimated_ready_at).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "a6b62adb-4b4d-57f6-8109-7315dffdd17c",
+          "name": "Preparing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/orders/{{order_id}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "orders",
+                "{{order_id}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"preparing\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('answers the order', () => pm.expect(pm.response.json().data).to.have.property('status'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "a9b2cd5d-c910-5116-8be4-c57eab9bf6b2",
+          "name": "Ready",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/orders/{{order_id}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "orders",
+                "{{order_id}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ready\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('ready', () => pm.expect(['ready','dispatched','picked_up','delivered']).to.include(pm.response.json().data.status));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "65503d99-663e-5331-8505-ea98b7d1eb8d",
+          "name": "Collected at the counter (pickup only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/orders/{{order_id}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "orders",
+                "{{order_id}}",
+                "status"
+              ]
+            },
+            "description": "For a pickup order: it becomes delivered. A delivery order answers 409 (the driver confirms pickup).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"picked_up\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('200 for pickup, 409 for delivery', () => pm.expect([200, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "cf134cf3-1f8c-5fab-b49f-c29d6d8758a4",
+          "name": "Refuse",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/orders/{{order_id}}/reject",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "orders",
+                "{{order_id}}",
+                "reject"
+              ]
+            },
+            "description": "reason: item_unavailable, kitchen_closed, too_busy, customer_asked, other.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"item_unavailable\",\n  \"note\": \"Out of buns\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('200, or 409 once collected', () => pm.expect([200, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Store",
+      "item": [
+        {
+          "id": "b6adc1f8-f820-53e3-8d77-dc1cb86d4d7b",
+          "name": "Store state",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/store",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "store"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('a status', () => pm.expect(['open','busy','paused','closed','unavailable']).to.include(pm.response.json().data.status));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "a8ac2040-1d2b-5a43-b1b9-941906dbf5c5",
+          "name": "Busy mode on",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/store/busy",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "store",
+                "busy"
+              ]
+            },
+            "description": "Longer waits for a while; ends by itself.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"extra_minutes\": 20,\n  \"minutes\": 60\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('busy', () => pm.expect(pm.response.json().data.status).to.eql('busy'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "4e5a487a-49d7-5989-9675-0bf8420fc109",
+          "name": "Busy mode off",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/store/busy",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "store",
+                "busy"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "564a417f-c708-58fd-8f4d-50b440535420",
+          "name": "Pause until a time",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/store/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "store",
+                "status"
+              ]
+            },
+            "description": "Replace until with a time in the future. Without until: paused until you send open.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"closed\",\n  \"until\": \"{{$isoTimestamp}}\",\n  \"reason\": \"Gas cut\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('200 or 422 for a past time', () => pm.expect([200, 422]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "e8bb9326-1f31-5c05-99e3-f1565b3564a6",
+          "name": "Pause until reopened",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/store/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "store",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"closed\",\n  \"reason\": \"Gas cut\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "50656f36-7be6-5e40-8cf0-6539b2ec9efa",
+          "name": "Open again",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/store/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "store",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"open\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Items",
+      "item": [
+        {
+          "id": "0bf71bd3-c341-5970-8ba9-2dffb325d47b",
+          "name": "Snooze dishes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/items/snooze",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "items",
+                "snooze"
+              ]
+            },
+            "description": "Sold out until a time (until, ISO 8601) or until unsnoozed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plus\": [\n    \"PLU-1001\"\n  ],\n  \"until\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('lists what was snoozed', () => pm.expect(pm.response.json().data.snoozed).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "46a26b0d-8e8d-5c09-9e30-83c313dc3802",
+          "name": "Unsnooze dishes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/items/unsnooze",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "items",
+                "unsnooze"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plus\": [\n    \"PLU-1001\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Menu",
+      "item": [
+        {
+          "id": "ee025848-a2a5-5bff-a5c2-3cbb44f831cd",
+          "name": "Push the menu (dry run)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/menu?dry_run=true",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "menu"
+              ],
+              "query": [
+                {
+                  "key": "dry_run",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "Returns what would change and changes nothing. Saves import_id.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currency\": \"CDF\",\n  \"categories\": [\n    {\n      \"external_id\": \"CAT-BURGERS\",\n      \"name\": \"Burgers\",\n      \"position\": 0,\n      \"schedule\": [\n        {\n          \"weekday\": 0,\n          \"starts_at\": \"11:00\",\n          \"ends_at\": \"22:00\"\n        }\n      ]\n    },\n    {\n      \"external_id\": \"CAT-DRINKS\",\n      \"name\": \"Drinks\",\n      \"position\": 1\n    }\n  ],\n  \"option_groups\": [\n    {\n      \"external_id\": \"GRP-EXTRAS\",\n      \"name\": \"Extras\",\n      \"min_select\": 0,\n      \"max_select\": 2,\n      \"options\": [\n        {\n          \"external_id\": \"OPT-CHEESE\",\n          \"name\": \"Cheese\",\n          \"price_centimes\": 50000\n        },\n        {\n          \"external_id\": \"OPT-BACON\",\n          \"name\": \"Bacon\",\n          \"price_centimes\": 100000\n        }\n      ]\n    }\n  ],\n  \"items\": [\n    {\n      \"external_id\": \"PLU-1001\",\n      \"category_external_id\": \"CAT-BURGERS\",\n      \"name\": \"Classic burger\",\n      \"description\": \"Beef, cheddar, tomato, house sauce\",\n      \"price_centimes\": 900000,\n      \"available\": true,\n      \"option_group_external_ids\": [\n        \"GRP-EXTRAS\"\n      ],\n      \"position\": 0\n    },\n    {\n      \"external_id\": \"PLU-1002\",\n      \"category_external_id\": \"CAT-BURGERS\",\n      \"name\": \"Chicken burger\",\n      \"price_centimes\": 850000,\n      \"available\": true,\n      \"option_group_external_ids\": [\n        \"GRP-EXTRAS\"\n      ],\n      \"position\": 1\n    },\n    {\n      \"external_id\": \"PLU-2001\",\n      \"category_external_id\": \"CAT-DRINKS\",\n      \"name\": \"Ginger juice\",\n      \"price_centimes\": 250000,\n      \"available\": false\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 202', () => pm.response.to.have.status(202));",
+                  "const data = pm.response.json().data;",
+                  "pm.test('queued, with a status address', () => { pm.expect(data.id).to.be.a('string'); pm.expect(data.status_url).to.include('/menu/imports/'); });",
+                  "pm.environment.set('import_id', data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "4dfa963e-6762-5718-8718-6dda81098fd5",
+          "name": "Push the menu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/menu",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "menu"
+              ]
+            },
+            "description": "Applied in the background (always a dry run on a sandbox location). Saves import_id.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currency\": \"CDF\",\n  \"categories\": [\n    {\n      \"external_id\": \"CAT-BURGERS\",\n      \"name\": \"Burgers\",\n      \"position\": 0,\n      \"schedule\": [\n        {\n          \"weekday\": 0,\n          \"starts_at\": \"11:00\",\n          \"ends_at\": \"22:00\"\n        }\n      ]\n    },\n    {\n      \"external_id\": \"CAT-DRINKS\",\n      \"name\": \"Drinks\",\n      \"position\": 1\n    }\n  ],\n  \"option_groups\": [\n    {\n      \"external_id\": \"GRP-EXTRAS\",\n      \"name\": \"Extras\",\n      \"min_select\": 0,\n      \"max_select\": 2,\n      \"options\": [\n        {\n          \"external_id\": \"OPT-CHEESE\",\n          \"name\": \"Cheese\",\n          \"price_centimes\": 50000\n        },\n        {\n          \"external_id\": \"OPT-BACON\",\n          \"name\": \"Bacon\",\n          \"price_centimes\": 100000\n        }\n      ]\n    }\n  ],\n  \"items\": [\n    {\n      \"external_id\": \"PLU-1001\",\n      \"category_external_id\": \"CAT-BURGERS\",\n      \"name\": \"Classic burger\",\n      \"description\": \"Beef, cheddar, tomato, house sauce\",\n      \"price_centimes\": 900000,\n      \"available\": true,\n      \"option_group_external_ids\": [\n        \"GRP-EXTRAS\"\n      ],\n      \"position\": 0\n    },\n    {\n      \"external_id\": \"PLU-1002\",\n      \"category_external_id\": \"CAT-BURGERS\",\n      \"name\": \"Chicken burger\",\n      \"price_centimes\": 850000,\n      \"available\": true,\n      \"option_group_external_ids\": [\n        \"GRP-EXTRAS\"\n      ],\n      \"position\": 1\n    },\n    {\n      \"external_id\": \"PLU-2001\",\n      \"category_external_id\": \"CAT-DRINKS\",\n      \"name\": \"Ginger juice\",\n      \"price_centimes\": 250000,\n      \"available\": false\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 202', () => pm.response.to.have.status(202));",
+                  "const data = pm.response.json().data;",
+                  "pm.test('queued, with a status address', () => { pm.expect(data.id).to.be.a('string'); pm.expect(data.status_url).to.include('/menu/imports/'); });",
+                  "pm.environment.set('import_id', data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "663da87e-4f67-5973-a2ce-b24ebbfd0edc",
+          "name": "Menu push result",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/menu/imports/{{import_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "menu",
+                "imports",
+                "{{import_id}}"
+              ]
+            },
+            "description": "queued, running, succeeded (with summary and diff) or failed (with errors)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('a known status', () => pm.expect(['queued','running','succeeded','failed']).to.include(pm.response.json().data.status));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "95132cd4-ded4-55f6-b3fd-5ee1de718a7c",
+          "name": "A menu that is refused (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/menu",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "menu"
+              ]
+            },
+            "description": "Shows the validation answer: every problem in error.details, nothing changed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categories\": [],\n  \"items\": [\n    {\n      \"external_id\": \"X\",\n      \"category_external_id\": \"NOPE\",\n      \"name\": \"Broken\",\n      \"price_centimes\": 100\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers in the TastyLife envelope', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
+                  "});",
+                  "pm.test('status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('VALIDATION_FAILED', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_FAILED'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Webhooks (to your endpoint)",
+      "description": "Each request in this folder is a sample of an event TastyLife sends, signed exactly as TastyLife signs it, and sent to **your** endpoint (`{{webhook_test_url}}`). Use them to build and test your receiver before TastyLife sends real events.\n\nCheck every request like this (Node.js):\n\n```js\nconst [, t, v1] = /^t=(\\d+),v1=([0-9a-f]{64})$/.exec(req.get('TastyLife-Signature'));\nconst expected = crypto.createHmac('sha256', secret).update(`${t}.${rawBody}`).digest('hex');\nconst valid = Math.abs(Date.now() / 1000 - Number(t)) <= 300\n  && crypto.timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(v1, 'hex'));\n```\n\nPHP, Python and C# versions: docs/integrations/pos-api.md, \"Checking the signature\". Answer 2xx within 5 seconds.",
+      "item": [
+        {
+          "id": "77589e0f-041f-5993-b22a-e32316275079",
+          "name": "Sample: order.created",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Signs the body exactly as TastyLife does, so your endpoint can be tested",
+                  "// before TastyLife sends real events. TastyLife-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>",
+                  "// of '<t>.<raw body>', keyed with your webhook signing secret.",
+                  "const body = pm.variables.replaceIn(pm.request.body.raw);",
+                  "pm.request.body.raw = body;",
+                  "const t = Math.floor(Date.now() / 1000).toString();",
+                  "const secret = pm.environment.get('webhook_secret') || '';",
+                  "const v1 = CryptoJS.HmacSHA256(t + '.' + body, secret).toString(CryptoJS.enc.Hex);",
+                  "const id = JSON.parse(body).id;",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Signature', value: `t=${t},v1=${v1}` });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Event-Id', value: id });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Event-Type', value: JSON.parse(body).type });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Delivery-Id', value: pm.variables.replaceIn('{{$guid}}') });",
+                  "pm.request.headers.upsert({ key: 'User-Agent', value: 'TastyLife-Webhooks/1' });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('your endpoint answers 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('within 5 seconds', () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{webhook_test_url}}",
+              "host": [
+                "{{webhook_test_url}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schema\": \"pos.order.created.v1\",\n  \"id\": \"{{$guid}}\",\n  \"type\": \"order.created\",\n  \"version\": 1,\n  \"occurred_at\": \"{{$isoTimestamp}}\",\n  \"location_id\": \"{{location_id}}\",\n  \"environment\": \"sandbox\",\n  \"data\": {\n    \"order\": {\n      \"id\": \"0b9c8d7e-6f5a-4b3c-2d1e-0f9a8b7c6d5e\",\n      \"reference\": \"TL-7K2Q9D\",\n      \"status\": \"placed\",\n      \"fulfilment\": \"delivery\",\n      \"placed_at\": \"2026-12-12T11:02:10+00:00\",\n      \"scheduled_for\": null,\n      \"accepted_at\": null,\n      \"ready_at\": null,\n      \"delivered_at\": null,\n      \"cancelled_at\": null,\n      \"estimated_ready_at\": null,\n      \"pos_order_id\": null,\n      \"customer\": {\n        \"first_name\": \"Amani\"\n      },\n      \"items\": [\n        {\n          \"id\": \"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a\",\n          \"menu_item_id\": \"9e8d7c6b-5a4f-4e3d-2c1b-0a9f8e7d6c5b\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"quantity\": 2,\n          \"unit_price_centimes\": 900000,\n          \"line_total_centimes\": 1800000,\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"option_id\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"components\": []\n        }\n      ],\n      \"currency\": \"CDF\",\n      \"totals\": {\n        \"subtotal_centimes\": 1800000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"tax_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"discount_centimes\": 0,\n        \"adjusted_centimes\": 0,\n        \"total_centimes\": 2000000,\n        \"tip_centimes\": 100000\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2100000\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"cancellation\": null\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "A sample `order.created` event, signed with `{{webhook_secret}}`. See docs/integrations/pos-api.md, \"Events\"."
+          }
+        },
+        {
+          "id": "07d1c787-0785-591b-85d2-6cbf0806768e",
+          "name": "Sample: order.updated",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Signs the body exactly as TastyLife does, so your endpoint can be tested",
+                  "// before TastyLife sends real events. TastyLife-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>",
+                  "// of '<t>.<raw body>', keyed with your webhook signing secret.",
+                  "const body = pm.variables.replaceIn(pm.request.body.raw);",
+                  "pm.request.body.raw = body;",
+                  "const t = Math.floor(Date.now() / 1000).toString();",
+                  "const secret = pm.environment.get('webhook_secret') || '';",
+                  "const v1 = CryptoJS.HmacSHA256(t + '.' + body, secret).toString(CryptoJS.enc.Hex);",
+                  "const id = JSON.parse(body).id;",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Signature', value: `t=${t},v1=${v1}` });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Event-Id', value: id });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Event-Type', value: JSON.parse(body).type });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Delivery-Id', value: pm.variables.replaceIn('{{$guid}}') });",
+                  "pm.request.headers.upsert({ key: 'User-Agent', value: 'TastyLife-Webhooks/1' });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('your endpoint answers 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('within 5 seconds', () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{webhook_test_url}}",
+              "host": [
+                "{{webhook_test_url}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schema\": \"pos.order.updated.v1\",\n  \"id\": \"{{$guid}}\",\n  \"type\": \"order.updated\",\n  \"version\": 1,\n  \"occurred_at\": \"{{$isoTimestamp}}\",\n  \"location_id\": \"{{location_id}}\",\n  \"environment\": \"sandbox\",\n  \"data\": {\n    \"change\": {\n      \"type\": \"status\",\n      \"from\": \"placed\",\n      \"to\": \"accepted\"\n    },\n    \"order\": {\n      \"id\": \"0b9c8d7e-6f5a-4b3c-2d1e-0f9a8b7c6d5e\",\n      \"reference\": \"TL-7K2Q9D\",\n      \"status\": \"accepted\",\n      \"fulfilment\": \"delivery\",\n      \"placed_at\": \"2026-12-12T11:02:10+00:00\",\n      \"scheduled_for\": null,\n      \"accepted_at\": \"2026-12-12T11:03:00+00:00\",\n      \"ready_at\": null,\n      \"delivered_at\": null,\n      \"cancelled_at\": null,\n      \"estimated_ready_at\": null,\n      \"pos_order_id\": null,\n      \"customer\": {\n        \"first_name\": \"Amani\"\n      },\n      \"items\": [\n        {\n          \"id\": \"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a\",\n          \"menu_item_id\": \"9e8d7c6b-5a4f-4e3d-2c1b-0a9f8e7d6c5b\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"quantity\": 2,\n          \"unit_price_centimes\": 900000,\n          \"line_total_centimes\": 1800000,\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"option_id\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"components\": []\n        }\n      ],\n      \"currency\": \"CDF\",\n      \"totals\": {\n        \"subtotal_centimes\": 1800000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"tax_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"discount_centimes\": 0,\n        \"adjusted_centimes\": 0,\n        \"total_centimes\": 2000000,\n        \"tip_centimes\": 100000\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2100000\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"cancellation\": null\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "A sample `order.updated` event, signed with `{{webhook_secret}}`. See docs/integrations/pos-api.md, \"Events\"."
+          }
+        },
+        {
+          "id": "7b1cf177-a8e0-5622-a313-c9bbda0507c7",
+          "name": "Sample: order.cancelled",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Signs the body exactly as TastyLife does, so your endpoint can be tested",
+                  "// before TastyLife sends real events. TastyLife-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>",
+                  "// of '<t>.<raw body>', keyed with your webhook signing secret.",
+                  "const body = pm.variables.replaceIn(pm.request.body.raw);",
+                  "pm.request.body.raw = body;",
+                  "const t = Math.floor(Date.now() / 1000).toString();",
+                  "const secret = pm.environment.get('webhook_secret') || '';",
+                  "const v1 = CryptoJS.HmacSHA256(t + '.' + body, secret).toString(CryptoJS.enc.Hex);",
+                  "const id = JSON.parse(body).id;",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Signature', value: `t=${t},v1=${v1}` });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Event-Id', value: id });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Event-Type', value: JSON.parse(body).type });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Delivery-Id', value: pm.variables.replaceIn('{{$guid}}') });",
+                  "pm.request.headers.upsert({ key: 'User-Agent', value: 'TastyLife-Webhooks/1' });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('your endpoint answers 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('within 5 seconds', () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{webhook_test_url}}",
+              "host": [
+                "{{webhook_test_url}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schema\": \"pos.order.cancelled.v1\",\n  \"id\": \"{{$guid}}\",\n  \"type\": \"order.cancelled\",\n  \"version\": 1,\n  \"occurred_at\": \"{{$isoTimestamp}}\",\n  \"location_id\": \"{{location_id}}\",\n  \"environment\": \"sandbox\",\n  \"data\": {\n    \"order\": {\n      \"id\": \"0b9c8d7e-6f5a-4b3c-2d1e-0f9a8b7c6d5e\",\n      \"reference\": \"TL-7K2Q9D\",\n      \"status\": \"cancelled\",\n      \"fulfilment\": \"delivery\",\n      \"placed_at\": \"2026-12-12T11:02:10+00:00\",\n      \"scheduled_for\": null,\n      \"accepted_at\": null,\n      \"ready_at\": null,\n      \"delivered_at\": null,\n      \"cancelled_at\": \"2026-12-12T11:09:44+00:00\",\n      \"estimated_ready_at\": null,\n      \"pos_order_id\": null,\n      \"customer\": {\n        \"first_name\": \"Amani\"\n      },\n      \"items\": [\n        {\n          \"id\": \"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a\",\n          \"menu_item_id\": \"9e8d7c6b-5a4f-4e3d-2c1b-0a9f8e7d6c5b\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"quantity\": 2,\n          \"unit_price_centimes\": 900000,\n          \"line_total_centimes\": 1800000,\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"option_id\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"components\": []\n        }\n      ],\n      \"currency\": \"CDF\",\n      \"totals\": {\n        \"subtotal_centimes\": 1800000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"tax_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"discount_centimes\": 0,\n        \"adjusted_centimes\": 0,\n        \"total_centimes\": 2000000,\n        \"tip_centimes\": 100000\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2100000\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"cancellation\": {\n        \"code\": \"customer_cancelled\",\n        \"message\": \"You cancelled this order.\"\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "A sample `order.cancelled` event, signed with `{{webhook_secret}}`. See docs/integrations/pos-api.md, \"Events\"."
+          }
+        },
+        {
+          "id": "5d294351-14ea-5aa4-bc77-8f7d0853330f",
+          "name": "Sample: courier.assigned",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Signs the body exactly as TastyLife does, so your endpoint can be tested",
+                  "// before TastyLife sends real events. TastyLife-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>",
+                  "// of '<t>.<raw body>', keyed with your webhook signing secret.",
+                  "const body = pm.variables.replaceIn(pm.request.body.raw);",
+                  "pm.request.body.raw = body;",
+                  "const t = Math.floor(Date.now() / 1000).toString();",
+                  "const secret = pm.environment.get('webhook_secret') || '';",
+                  "const v1 = CryptoJS.HmacSHA256(t + '.' + body, secret).toString(CryptoJS.enc.Hex);",
+                  "const id = JSON.parse(body).id;",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Signature', value: `t=${t},v1=${v1}` });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Event-Id', value: id });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Event-Type', value: JSON.parse(body).type });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Delivery-Id', value: pm.variables.replaceIn('{{$guid}}') });",
+                  "pm.request.headers.upsert({ key: 'User-Agent', value: 'TastyLife-Webhooks/1' });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('your endpoint answers 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('within 5 seconds', () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{webhook_test_url}}",
+              "host": [
+                "{{webhook_test_url}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schema\": \"pos.courier.assigned.v1\",\n  \"id\": \"{{$guid}}\",\n  \"type\": \"courier.assigned\",\n  \"version\": 1,\n  \"occurred_at\": \"{{$isoTimestamp}}\",\n  \"location_id\": \"{{location_id}}\",\n  \"environment\": \"sandbox\",\n  \"data\": {\n    \"order_id\": \"0b9c8d7e-6f5a-4b3c-2d1e-0f9a8b7c6d5e\",\n    \"reference\": \"TL-7K2Q9D\",\n    \"stage\": \"assigned\",\n    \"courier\": {\n      \"display_name\": \"Jean K.\",\n      \"vehicle_type\": \"moto\"\n    },\n    \"pickup_eta_at\": \"2026-12-12T11:20:00+00:00\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "A sample `courier.assigned` event, signed with `{{webhook_secret}}`. See docs/integrations/pos-api.md, \"Events\"."
+          }
+        },
+        {
+          "id": "4fdf346b-4de8-54aa-93d4-7b086758d3b5",
+          "name": "Sample: courier.arrived",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Signs the body exactly as TastyLife does, so your endpoint can be tested",
+                  "// before TastyLife sends real events. TastyLife-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>",
+                  "// of '<t>.<raw body>', keyed with your webhook signing secret.",
+                  "const body = pm.variables.replaceIn(pm.request.body.raw);",
+                  "pm.request.body.raw = body;",
+                  "const t = Math.floor(Date.now() / 1000).toString();",
+                  "const secret = pm.environment.get('webhook_secret') || '';",
+                  "const v1 = CryptoJS.HmacSHA256(t + '.' + body, secret).toString(CryptoJS.enc.Hex);",
+                  "const id = JSON.parse(body).id;",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Signature', value: `t=${t},v1=${v1}` });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Event-Id', value: id });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Event-Type', value: JSON.parse(body).type });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Delivery-Id', value: pm.variables.replaceIn('{{$guid}}') });",
+                  "pm.request.headers.upsert({ key: 'User-Agent', value: 'TastyLife-Webhooks/1' });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('your endpoint answers 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('within 5 seconds', () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{webhook_test_url}}",
+              "host": [
+                "{{webhook_test_url}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schema\": \"pos.courier.arrived.v1\",\n  \"id\": \"{{$guid}}\",\n  \"type\": \"courier.arrived\",\n  \"version\": 1,\n  \"occurred_at\": \"{{$isoTimestamp}}\",\n  \"location_id\": \"{{location_id}}\",\n  \"environment\": \"sandbox\",\n  \"data\": {\n    \"order_id\": \"0b9c8d7e-6f5a-4b3c-2d1e-0f9a8b7c6d5e\",\n    \"reference\": \"TL-7K2Q9D\",\n    \"stage\": \"atRestaurant\",\n    \"courier\": {\n      \"display_name\": \"Jean K.\",\n      \"vehicle_type\": \"moto\"\n    },\n    \"pickup_eta_at\": \"2026-12-12T11:20:00+00:00\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "A sample `courier.arrived` event, signed with `{{webhook_secret}}`. See docs/integrations/pos-api.md, \"Events\"."
+          }
+        },
+        {
+          "id": "56ffc658-fa45-59ed-bc5c-9b8d2cdf4e40",
+          "name": "Sample: courier.picked_up",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Signs the body exactly as TastyLife does, so your endpoint can be tested",
+                  "// before TastyLife sends real events. TastyLife-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>",
+                  "// of '<t>.<raw body>', keyed with your webhook signing secret.",
+                  "const body = pm.variables.replaceIn(pm.request.body.raw);",
+                  "pm.request.body.raw = body;",
+                  "const t = Math.floor(Date.now() / 1000).toString();",
+                  "const secret = pm.environment.get('webhook_secret') || '';",
+                  "const v1 = CryptoJS.HmacSHA256(t + '.' + body, secret).toString(CryptoJS.enc.Hex);",
+                  "const id = JSON.parse(body).id;",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Signature', value: `t=${t},v1=${v1}` });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Event-Id', value: id });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Event-Type', value: JSON.parse(body).type });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Delivery-Id', value: pm.variables.replaceIn('{{$guid}}') });",
+                  "pm.request.headers.upsert({ key: 'User-Agent', value: 'TastyLife-Webhooks/1' });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('your endpoint answers 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('within 5 seconds', () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{webhook_test_url}}",
+              "host": [
+                "{{webhook_test_url}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schema\": \"pos.courier.picked_up.v1\",\n  \"id\": \"{{$guid}}\",\n  \"type\": \"courier.picked_up\",\n  \"version\": 1,\n  \"occurred_at\": \"{{$isoTimestamp}}\",\n  \"location_id\": \"{{location_id}}\",\n  \"environment\": \"sandbox\",\n  \"data\": {\n    \"order_id\": \"0b9c8d7e-6f5a-4b3c-2d1e-0f9a8b7c6d5e\",\n    \"reference\": \"TL-7K2Q9D\",\n    \"stage\": \"pickedUp\",\n    \"courier\": {\n      \"display_name\": \"Jean K.\",\n      \"vehicle_type\": \"moto\"\n    },\n    \"pickup_eta_at\": null\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "A sample `courier.picked_up` event, signed with `{{webhook_secret}}`. See docs/integrations/pos-api.md, \"Events\"."
+          }
+        },
+        {
+          "id": "e97fe5df-9379-5c90-939f-8544cddb7099",
+          "name": "Sample: store.status_changed",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Signs the body exactly as TastyLife does, so your endpoint can be tested",
+                  "// before TastyLife sends real events. TastyLife-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>",
+                  "// of '<t>.<raw body>', keyed with your webhook signing secret.",
+                  "const body = pm.variables.replaceIn(pm.request.body.raw);",
+                  "pm.request.body.raw = body;",
+                  "const t = Math.floor(Date.now() / 1000).toString();",
+                  "const secret = pm.environment.get('webhook_secret') || '';",
+                  "const v1 = CryptoJS.HmacSHA256(t + '.' + body, secret).toString(CryptoJS.enc.Hex);",
+                  "const id = JSON.parse(body).id;",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Signature', value: `t=${t},v1=${v1}` });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Event-Id', value: id });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Event-Type', value: JSON.parse(body).type });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Delivery-Id', value: pm.variables.replaceIn('{{$guid}}') });",
+                  "pm.request.headers.upsert({ key: 'User-Agent', value: 'TastyLife-Webhooks/1' });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('your endpoint answers 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('within 5 seconds', () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{webhook_test_url}}",
+              "host": [
+                "{{webhook_test_url}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schema\": \"pos.store.status_changed.v1\",\n  \"id\": \"{{$guid}}\",\n  \"type\": \"store.status_changed\",\n  \"version\": 1,\n  \"occurred_at\": \"{{$isoTimestamp}}\",\n  \"location_id\": \"{{location_id}}\",\n  \"environment\": \"sandbox\",\n  \"data\": {\n    \"previous\": \"open\",\n    \"status\": \"busy\",\n    \"opens_at\": null,\n    \"busy\": {\n      \"extra_minutes\": 20,\n      \"until\": \"2026-12-12T13:00:00+00:00\"\n    },\n    \"paused_until\": null\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "A sample `store.status_changed` event, signed with `{{webhook_secret}}`. See docs/integrations/pos-api.md, \"Events\"."
+          }
+        },
+        {
+          "id": "d105ddeb-3ce1-5790-8ce6-cbcdaacccec8",
+          "name": "Sample: test.ping",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Signs the body exactly as TastyLife does, so your endpoint can be tested",
+                  "// before TastyLife sends real events. TastyLife-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>",
+                  "// of '<t>.<raw body>', keyed with your webhook signing secret.",
+                  "const body = pm.variables.replaceIn(pm.request.body.raw);",
+                  "pm.request.body.raw = body;",
+                  "const t = Math.floor(Date.now() / 1000).toString();",
+                  "const secret = pm.environment.get('webhook_secret') || '';",
+                  "const v1 = CryptoJS.HmacSHA256(t + '.' + body, secret).toString(CryptoJS.enc.Hex);",
+                  "const id = JSON.parse(body).id;",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Signature', value: `t=${t},v1=${v1}` });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Event-Id', value: id });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Event-Type', value: JSON.parse(body).type });",
+                  "pm.request.headers.upsert({ key: 'TastyLife-Delivery-Id', value: pm.variables.replaceIn('{{$guid}}') });",
+                  "pm.request.headers.upsert({ key: 'User-Agent', value: 'TastyLife-Webhooks/1' });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('your endpoint answers 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('within 5 seconds', () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{webhook_test_url}}",
+              "host": [
+                "{{webhook_test_url}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schema\": \"pos.test.ping.v1\",\n  \"id\": \"{{$guid}}\",\n  \"type\": \"test.ping\",\n  \"version\": 1,\n  \"occurred_at\": \"{{$isoTimestamp}}\",\n  \"location_id\": \"{{location_id}}\",\n  \"environment\": \"sandbox\",\n  \"data\": {\n    \"message\": \"This is a test event from TastyLife. Answer 2xx to confirm your endpoint works.\",\n    \"sent_by\": \"tastylife\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "A sample `test.ping` event, signed with `{{webhook_secret}}`. See docs/integrations/pos-api.md, \"Events\"."
+          }
+        }
+      ]
+    }
+  ]
+}

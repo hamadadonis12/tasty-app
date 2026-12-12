@@ -79,6 +79,8 @@ final class ModuleBoundariesTest extends TestCase
         'Settings' => 'Platform',
         // Partner apps, keys, the read-only partner API and webhooks (G-126).
         'Partners' => 'Partners',
+        // POS connections, the POS API and its events (docs/integrations/pos-api.md).
+        'Integrations' => 'Integrations',
     ];
 
     /** Files whose namespace is not (yet) their module's. */
@@ -124,6 +126,7 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/GrowthController.php' => 'Customers',
         // Who may use the admin console, by network address (docs/ops/admin-vpn.md).
         'Api/V1/Admin/NetworkAccessController.php' => 'Identity',
+        'Api/V1/Admin/IntegrationController.php' => 'Integrations',
         'Api/V1/Admin/OrderController.php' => 'Ordering',
         'Api/V1/Admin/PartnerController.php' => 'Partners',
         'Api/V1/Admin/PricingController.php' => 'Ordering',
@@ -166,6 +169,7 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Driver/DriverSignupController.php' => 'Drivers',
         'Api/V1/Owner/BranchController.php' => 'Catalogue',
         'Api/V1/Owner/FinanceController.php' => 'Payments',
+        'Api/V1/Owner/IntegrationController.php' => 'Integrations',
         'Api/V1/Owner/MenuController.php' => 'Catalogue',
         'Api/V1/Owner/MenuDetailsController.php' => 'Catalogue',
         'Api/V1/Owner/OnboardingController.php' => 'Catalogue',
@@ -178,6 +182,10 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Partner/PartnerMenuController.php' => 'Partners',
         'Api/V1/Partner/PartnerOrderController.php' => 'Partners',
         'Api/V1/Payments/PaymentWebhookController.php' => 'Payments',
+        'Api/V1/Pos/PosLocationController.php' => 'Integrations',
+        'Api/V1/Pos/PosMenuController.php' => 'Integrations',
+        'Api/V1/Pos/PosOrderController.php' => 'Integrations',
+        'Api/V1/Pos/ResolvesPosConnection.php' => 'Integrations',
         // A proof-of-delivery photo behind a signed link (feature #41).
         'Api/V1/Public/DeliveryProofPhotoController.php' => 'Fulfilment',
         'Api/V1/Public/RestaurantApplicationController.php' => 'Catalogue',
@@ -203,6 +211,8 @@ final class ModuleBoundariesTest extends TestCase
         'Controllers/Controller.php' => 'Platform',
         'Middleware/AssignRequestId.php' => 'Platform',
         'Middleware/AuthenticatePartner.php' => 'Partners',
+        'Middleware/AuthenticatePos.php' => 'Integrations',
+        'Middleware/EnforcesPosIdempotency.php' => 'Integrations',
         'Middleware/EnforcesIdempotency.php' => 'Platform',
         'Middleware/EnsureAccountIsActive.php' => 'Identity',
         'Middleware/HideInternalRoutesOnPublicHost.php' => 'Platform',
@@ -242,6 +252,11 @@ final class ModuleBoundariesTest extends TestCase
         'Reporting' => ['Identity', 'Customers', 'Catalogue', 'Ordering', 'Payments', 'Fulfilment', 'Drivers', 'Notifications', 'Support', 'Risk'],
         // Reads orders and menus for its partners, read-only (G-126).
         'Partners' => ['Identity', 'Catalogue', 'Ordering'],
+        // A POS acts on its branch's orders, store and menu through those
+        // modules' own code, and reaches it through partner keys and
+        // webhooks; the courier facts it is sent come from Fulfilment and
+        // Drivers, read-only (docs/integrations/pos-api.md).
+        'Integrations' => ['Identity', 'Catalogue', 'Ordering', 'Partners', 'Fulfilment', 'Drivers'],
         'Platform' => [],
     ];
 
