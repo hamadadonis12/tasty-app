@@ -20,6 +20,10 @@ use DateTimeImmutable;
  * still be used. The limits that depend on who asks - one use per customer,
  * a first order - are not checked here: they travel with the code and the
  * offer says them.
+ *
+ * Only codes staff chose to show to customers (`advertised`) are offered: a
+ * code handed to a few people, or to one customer, never becomes a label
+ * everyone sees.
  */
 final class LiveRestaurantCodes implements RestaurantDiscountCodes
 {
@@ -34,6 +38,7 @@ final class LiveRestaurantCodes implements RestaurantDiscountCodes
         DiscountCode::query()
             ->whereIn('restaurant_id', $restaurantIds)
             ->where('active', true)
+            ->where('advertised', true)
             ->where('starts_at', '<=', now())
             ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
             ->where(fn ($q) => $q->whereNull('max_uses_total')->orWhereColumn('uses_count', '<', 'max_uses_total'))

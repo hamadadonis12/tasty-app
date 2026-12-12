@@ -104,6 +104,12 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   @override
   void initState() {
     super.initState();
+    // A code chosen in "My codes" (plan A2) is in the field already.
+    final chosen = _checkout.discountCode;
+    if (chosen != null) {
+      _discountCtrl.text = chosen;
+      _codeOpen = true;
+    }
     // No demo items any more (audit CA-38): an empty basket stays empty
     // rather than gaining two invented lines with no menu behind them.
     // Ask the server for the real price straight away - cart pricing is open

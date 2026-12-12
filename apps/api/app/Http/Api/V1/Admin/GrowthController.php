@@ -14,6 +14,7 @@ use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\City;
+use App\Models\Customer;
 use App\Models\DiscountCode;
 use App\Models\LoyaltyTier;
 use App\Models\Referral;
@@ -33,7 +34,7 @@ final class GrowthController extends Controller
     {
         $this->requirePermission($request, Permission::AdminGrowthManage);
 
-        $codes = DiscountCode::with(['restaurant:id,public_id,name', 'city:id,public_id,name'])->orderByDesc('id')->paginate(50);
+        $codes = DiscountCode::with(['restaurant:id,public_id,name', 'city:id,public_id,name', 'customer:id,public_id,name'])->orderByDesc('id')->paginate(50);
         $codes->setCollection($codes->getCollection()->map(fn (DiscountCode $c): array => $this->code($c)));
 
         return ApiResponse::paginated($codes);
@@ -57,11 +58,29 @@ final class GrowthController extends Controller
             'first_order_only' => ['sometimes', 'boolean'],
             'restaurant_id' => ['nullable', 'uuid'],
             'city_id' => ['nullable', 'uuid'],
+            // Shown to every customer in the app: in "My codes" (plan A2)
+            // and in the restaurant's offers (plan F4). Off unless set.
+            'advertised' => ['sometimes', 'boolean'],
+            // Given to this one customer: only they may use it, and it is in
+            // their "My codes" (plan A2). Never advertised.
+            'customer_id' => ['nullable', 'uuid'],
         ]);
+        $advertised = (bool) ($validated['advertised'] ?? false);
 
         $code = DiscountCodes::normalise($validated['code']);
         if (DiscountCode::where('code', $code)->exists()) {
             throw DomainException::of(ErrorCode::ValidationFailed, ['code' => [__('That code is already used.')]]);
+        }
+
+        $customerId = null;
+        if (isset($validated['customer_id'])) {
+            $customerId = Customer::where('public_id', $validated['customer_id'])->value('id');
+            if ($customerId === null) {
+                throw DomainException::of(ErrorCode::ValidationFailed, ['customer_id' => [__('No customer has that id.')]]);
+            }
+            if ($advertised) {
+                throw DomainException::of(ErrorCode::ValidationFailed, ['advertised' => [__('A code given to one customer cannot be shown to every customer.')]]);
+            }
         }
 
         $record = DiscountCode::create([
@@ -79,12 +98,19 @@ final class GrowthController extends Controller
             'first_order_only' => (bool) ($validated['first_order_only'] ?? false),
             'restaurant_id' => isset($validated['restaurant_id']) ? Restaurant::where('public_id', $validated['restaurant_id'])->value('id') : null,
             'city_id' => isset($validated['city_id']) ? City::where('public_id', $validated['city_id'])->value('id') : null,
+            'advertised' => $advertised,
+            'customer_id' => $customerId,
             'active' => true,
             'created_by' => $request->user()->getKey(),
         ]);
-        app(AuditLogger::class)->record('discount_code.created', $record, $request->user(), null, null, ['code' => $code, 'kind' => $validated['kind']]);
+        app(AuditLogger::class)->record('discount_code.created', $record, $request->user(), null, null, [
+            'code' => $code,
+            'kind' => $validated['kind'],
+            'advertised' => $advertised,
+            'for_customer' => $validated['customer_id'] ?? null,
+        ]);
 
-        return ApiResponse::data($this->code($record->load(['restaurant', 'city'])), status: 201);
+        return ApiResponse::data($this->code($record->load(['restaurant', 'city', 'customer'])), status: 201);
     }
 
     public function updateCode(Request $request, string $code): JsonResponse
@@ -92,6 +118,8 @@ final class GrowthController extends Controller
         $this->requirePermission($request, Permission::AdminGrowthManage);
         $validated = $request->validate([
             'active' => ['sometimes', 'boolean'],
+            // Shown to every customer in the app or not (plans A2, F4).
+            'advertised' => ['sometimes', 'boolean'],
             'ends_at' => ['sometimes', 'nullable', 'date'],
             'max_uses_total' => ['sometimes', 'nullable', 'integer', 'min:1'],
         ]);
@@ -100,12 +128,15 @@ final class GrowthController extends Controller
         if (isset($validated['max_uses_total']) && $validated['max_uses_total'] < (int) $record->getAttribute('uses_count')) {
             throw DomainException::of(ErrorCode::ValidationFailed, ['max_uses_total' => [__('The limit cannot be below the uses already made.')]]);
         }
+        if (($validated['advertised'] ?? false) && $record->getAttribute('customer_id') !== null) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['advertised' => [__('A code given to one customer cannot be shown to every customer.')]]);
+        }
 
         $before = $record->only(array_keys($validated));
         $record->forceFill($validated)->save();
         app(AuditLogger::class)->record('discount_code.updated', $record, $request->user(), null, $before, $validated);
 
-        return ApiResponse::data($this->code($record->load(['restaurant', 'city'])));
+        return ApiResponse::data($this->code($record->load(['restaurant', 'city', 'customer'])));
     }
 
     public function tiers(Request $request): JsonResponse
@@ -184,6 +215,14 @@ final class GrowthController extends Controller
             'restaurant' => $c->getRelationValue('restaurant')?->getAttribute('name'),
             'city' => $c->getRelationValue('city')?->getAttribute('name'),
             'active' => (bool) $c->getAttribute('active'),
+            // Shown to every customer in the app: "My codes" and the
+            // restaurant's offers (plans A2, F4).
+            'advertised' => (bool) $c->getAttribute('advertised'),
+            // Given to one customer: only they may use it (plan A2).
+            'customer' => $c->getRelationValue('customer') === null ? null : [
+                'id' => (string) $c->getRelationValue('customer')->getAttribute('public_id'),
+                'name' => (string) $c->getRelationValue('customer')->getAttribute('name'),
+            ],
         ];
     }
 }

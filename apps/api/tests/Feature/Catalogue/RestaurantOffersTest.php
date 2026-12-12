@@ -62,7 +62,7 @@ final class RestaurantOffersTest extends TestCase
         return DiscountCode::create($overrides + [
             'code' => 'BURGER20', 'kind' => 'percent', 'percent_bps' => 2000, 'currency' => 'CDF',
             'starts_at' => now()->subDay(), 'max_uses_per_customer' => 1, 'active' => true,
-            'restaurant_id' => $this->restaurant->id,
+            'advertised' => true, 'restaurant_id' => $this->restaurant->id,
         ]);
     }
 
@@ -136,6 +136,8 @@ final class RestaurantOffersTest extends TestCase
         $elsewhere = City::factory()->create(['code' => 'lubumbashi', 'name' => 'Lubumbashi', 'timezone' => 'Africa/Lubumbashi']);
 
         $this->code(['code' => 'OFF', 'active' => false]);
+        // Not chosen by staff to show to customers: handed out privately.
+        $this->code(['code' => 'PRIVATE', 'advertised' => false]);
         $this->code(['code' => 'LATER', 'starts_at' => now()->addDay()]);
         $this->code(['code' => 'OVER', 'starts_at' => now()->subWeek(), 'ends_at' => now()->subMinute()]);
         $this->code(['code' => 'GONE', 'max_uses_total' => 5, 'uses_count' => 5]);

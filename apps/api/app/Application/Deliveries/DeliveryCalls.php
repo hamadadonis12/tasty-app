@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Application\Deliveries;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Features\FeatureFlags;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Orders\DriverCallWindow;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Events\CallRinging;
@@ -16,6 +18,7 @@ use App\Models\CallSignal;
 use App\Models\Delivery;
 use App\Models\Driver;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -45,8 +48,13 @@ use Illuminate\Support\Facades\DB;
  * phone whose socket is down still connects, by reading. Doing it here keeps
  * every message behind the same who-may-call check, size limit and rate
  * limit, which messages relayed between apps on the socket would not have.
+ *
+ * The customer's order and tracking say until when the customer may call
+ * (`calls_allowed_until`, DriverCallWindow), worked out by the same rule
+ * (openUntil) the call endpoint checks, so the app shows the call-back row
+ * exactly while a call would be let through.
  */
-final class DeliveryCalls
+final class DeliveryCalls implements DriverCallWindow
 {
     /** Why a call ended, as an app may say it. */
     public const END_REASONS = ['hangup', 'failed', 'network'];
@@ -60,9 +68,13 @@ final class DeliveryCalls
         DeliveryStage::PickedUp, DeliveryStage::ToCustomer, DeliveryStage::Arrived, DeliveryStage::Handover,
     ];
 
+    /** The switch the call routes sit behind (routes/api_calls.php). */
+    public const FEATURE = 'in-app-calls';
+
     public function __construct(
         private readonly EventBus $events,
         private readonly AuditLogger $audit,
+        private readonly FeatureFlags $flags,
     ) {}
 
     // ------------------------------------------------------------- starting --
@@ -72,11 +84,9 @@ final class DeliveryCalls
     {
         // The customer's own order only, scoped in the query: someone else's
         // order is "not found", as everywhere in the customer API.
-        $delivery = Delivery::query()
+        $delivery = self::callableDelivery()
             ->whereHas('order', fn (Builder $q) => $q->where('public_id', $orderPublicId)
                 ->whereHas('customer', fn (Builder $c) => $c->where('user_id', $user->getKey())))
-            ->whereNotNull('driver_id')
-            ->orderByDesc('id')
             ->first();
 
         if ($delivery === null) {
@@ -206,10 +216,29 @@ final class DeliveryCalls
      */
     private function assertWithinWindow(Delivery $delivery): void
     {
+        $until = $this->openUntil($delivery);
+
+        if ($until !== null && $until->greaterThanOrEqualTo(now())) {
+            return;
+        }
+
+        throw self::refused($delivery->stageValue() === DeliveryStage::Reassigned ? 'not_party' : 'window_closed');
+    }
+
+    /**
+     * Until when calls on this delivery are let through: while the driver is
+     * working it, the earliest the window could close (now plus the window);
+     * after delivery or cancellation, that moment plus the window. Null for
+     * any other stage (an offer, a delivery taken from its driver) and for
+     * an end with no time recorded.
+     */
+    private function openUntil(Delivery $delivery): ?CarbonImmutable
+    {
         $stage = $delivery->stageValue();
+        $window = (int) config('calls.window_minutes_after', 30);
 
         if (in_array($stage, self::WORKING, true)) {
-            return;
+            return now()->toImmutable()->addMinutes($window);
         }
 
         $endedAt = match ($stage) {
@@ -218,13 +247,41 @@ final class DeliveryCalls
             default => null,
         };
 
-        $window = (int) config('calls.window_minutes_after', 30);
+        return $endedAt instanceof Carbon ? CarbonImmutable::instance($endedAt)->addMinutes($window) : null;
+    }
 
-        if ($endedAt instanceof Carbon && $endedAt->greaterThanOrEqualTo(now()->subMinutes($window))) {
-            return;
+    /**
+     * The delivery a customer's call goes to: the order's latest one that
+     * had a driver.
+     *
+     * @return Builder<Delivery>
+     */
+    private static function callableDelivery(): Builder
+    {
+        return Delivery::query()->whereNotNull('driver_id')->orderByDesc('id');
+    }
+
+    /**
+     * Until when this order's customer may call its driver (DriverCallWindow):
+     * the delivery startAsCustomer would call, the rule assertWithinWindow
+     * checks, and the switch the route sits behind.
+     */
+    public function customerMayCallUntil(int $orderId): ?CarbonImmutable
+    {
+        $delivery = self::callableDelivery()->where('order_id', $orderId)->first();
+        $until = $delivery === null ? null : $this->openUntil($delivery);
+
+        if ($delivery === null || $until === null) {
+            return null;
         }
 
-        throw self::refused($stage === DeliveryStage::Reassigned ? 'not_party' : 'window_closed');
+        // The route answers "not found" while the switch is off for this
+        // person, so there is no call to offer either.
+        $customer = $delivery->order()->with('customer')->first()?->getRelationValue('customer');
+        $userId = $customer instanceof Model ? $customer->getAttribute('user_id') : null;
+        $user = $userId === null ? null : User::query()->find($userId);
+
+        return $this->flags->active(self::FEATURE, $user instanceof User ? $user : null) ? $until : null;
     }
 
     // ------------------------------------------------------------ answering --

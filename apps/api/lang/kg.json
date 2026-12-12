@@ -42,5 +42,14 @@
     "Until :date.": "Tii na :date.",
     "Your case :reference is closed. See why in My cases.": "Dossier na nge :reference me kangama. Tala sambu na nki na Ba dossier na mono.",
     "Your case :reference is resolved. See how in My cases.": "Dossier na nge :reference me manisama. Tala nki mutindu na Ba dossier na mono.",
-    "Your driver has already picked up this order. Contact TastyLife support about it.": "Livreur na nge me baka commande yai dezia. Tuba ti lusadisu ya TastyLife sambu na yo."
+    "Your driver has already picked up this order. Contact TastyLife support about it.": "Livreur na nge me baka commande yai dezia. Tuba ti lusadisu ya TastyLife sambu na yo.",
+    "Late order credit": "Dikabu sambu na commande yina me lembana",
+    "Missing item credit": "Dikabu sambu na kima yina kondaka",
+    "Wrong item credit": "Dikabu sambu na kima ya kifu",
+    "Food quality credit": "Dikabu sambu na mbote ya madia",
+    "Credit from TastyLife": "Dikabu ya TastyLife",
+    "That discount code belongs to another account.": "Code ya réduction yai kele ya compte ya nkaka.",
+    "No customer has that id.": "Client mosi ve kele ti identifiant yai.",
+    ":percent% off, up to :amount": ":percent % ya réduction, tii :amount",
+    "A code given to one customer cannot be shown to every customer.": "Code yina bo me pesa na client mosi lenda monisama ve na ba client yonso."
 }

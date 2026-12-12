@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { useT } from "@/components/i18n-provider";
 import { giveGoodwill, type SupportResult } from "@/lib/support-actions";
+import { GOODWILL_REASONS } from "@/lib/support-types";
 import { FormIdInput } from "@/components/form-id-input";
 
 
@@ -12,7 +13,9 @@ type Round = { result: SupportResult | null; round: number };
 /**
  * Goodwill points for one customer (tracker G-129).
  *
- * Asks once before giving. The form carries an id of its own, so a double
+ * With a reason from a fixed list, which the customer sees as a credit
+ * ("Late order credit", plan S5), and support's own words, which only staff
+ * see. Asks once before giving. The form carries an id of its own, so a double
  * click gives once; after a gift the form is cleared with a new id, ready
  * for a separate one.
  */
@@ -41,6 +44,20 @@ export function GoodwillForm({ customerId, maxPerGrant, left }: { customerId: st
           required
           className="mt-1 block w-32 rounded-lg border border-black/15 px-3 py-1.5"
         />
+      </label>
+      <label className="block">
+        <span className="text-black/60">{t("customers.goodwillReasonCode")}</span>
+        {/* Required, and with no reason chosen until support picks one (plan S5). */}
+        <select name="reason_code" required defaultValue="" className="mt-1 block rounded-lg border border-black/15 px-3 py-1.5">
+          <option value="" disabled>
+            {t("customers.goodwillReasonChoose")}
+          </option>
+          {GOODWILL_REASONS.map((code) => (
+            <option key={code} value={code}>
+              {t(`customers.goodwillReasonCode.${code}`)}
+            </option>
+          ))}
+        </select>
       </label>
       <label className="block min-w-64 flex-1">
         <span className="text-black/60">{t("customers.goodwillWhy")}</span>

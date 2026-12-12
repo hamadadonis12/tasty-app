@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 
 import { ApiError, api } from "./api";
 import { getT } from "./i18n/server";
-import type { BroadcastPreview } from "./support-types";
+import { isGoodwillReason, type BroadcastPreview } from "./support-types";
 
 /**
  * Goodwill points and messages to many people (tracker G-129, G-127/#51).
@@ -49,20 +49,25 @@ async function failure(error: unknown, fallback: string): Promise<SupportResult>
   return { ok: false, message: fallback };
 }
 
-/** Give a customer goodwill points, with the reason support recorded. */
+/**
+ * Give a customer goodwill points, with the reason chosen from the list (the
+ * customer sees it, plan S5) and the words support recorded (staff only).
+ */
 export async function giveGoodwill(_state: SupportResult | null, form: FormData): Promise<SupportResult> {
   const t = await getT();
   const customer = text(form, "customer");
   const reason = text(form, "reason");
+  const reasonCode = text(form, "reason_code");
   const points = Number.parseInt(text(form, "points"), 10);
   const formId = text(form, "form_id") || String(Date.now());
 
   if (!uuid(customer)) return { ok: false, message: t("customers.goodwillFailed") };
   if (!Number.isFinite(points) || points < 1) return { ok: false, message: t("customers.goodwillPoints") };
+  if (!isGoodwillReason(reasonCode)) return { ok: false, message: t("customers.goodwillReasonCodeMissing") };
   if (reason.length < 5) return { ok: false, message: t("customers.goodwillReason") };
 
   const path = `/admin/customers/${customer}/goodwill`;
-  const body = { points, reason };
+  const body = { points, reason, reason_code: reasonCode };
   let balance: number;
 
   try {

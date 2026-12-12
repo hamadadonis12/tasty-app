@@ -104,6 +104,12 @@ class FakeBackend {
   /// Discount codes the fake accepts, with what each takes off.
   Map<String, int> discountCodes = {'WELCOME10': 85000};
 
+  /// What GET /customer/discount-codes answers ("My codes", plan A2), and
+  /// the branch it was last asked about. A failure answers with it instead.
+  List<MyDiscountCode> myCodes = const [];
+  String? lastMyCodesBranchId;
+  ApiFailure? myCodesFailure;
+
   /// What the last cart question and the last placement carried.
   int lastQuotedLoyaltyPoints = 0;
   String? lastQuotedDiscountCode;
@@ -174,6 +180,11 @@ class FakeBackend {
   String? trackingDriverContact;
   ApiFailure? trackingFailure;
 
+  /// Until when the driver can be called (calls_allowed_until). Unset, it is
+  /// the server's rule: half an hour on from now while a driver carries the
+  /// order, and half an hour after [finishOrder] when one did.
+  DateTime? trackingCallsAllowedUntil;
+
   /// Order history in pages of this size; null answers with every order.
   int? historyPageSize;
 
@@ -187,6 +198,9 @@ class FakeBackend {
   /// stops being active, the delivery stops carrying a driver, and tracking
   /// reports the final state.
   void finishOrder(String status, {int awardPoints = 0}) {
+    if (trackingDriverFirstName != null) {
+      trackingCallsAllowedUntil ??= DateTime.now().add(const Duration(minutes: 30));
+    }
     orderStatus = status;
     trackingActive = false;
     deliveryStage = status == 'delivered' ? 'delivered' : 'cancelled';
@@ -211,6 +225,7 @@ class FakeBackend {
         deliveredAt: status == 'delivered' ? DateTime.now() : null,
         totals: orders[i].totals,
         items: orders[i].items,
+        callsAllowedUntil: trackingCallsAllowedUntil,
       );
     }
   }
@@ -230,6 +245,10 @@ class FakeBackend {
       driverLocationAt: trackingDriverLat == null ? null : DateTime.now(),
       dropoffEtaAt: trackingDropoffEtaAt,
       driverContact: trackingDriverContact,
+      callsAllowedUntil: trackingCallsAllowedUntil ??
+          (trackingActive && trackingDriverFirstName != null
+              ? DateTime.now().add(const Duration(minutes: 30))
+              : null),
     );
   }
   int loyaltyPoints = 0;
@@ -237,6 +256,9 @@ class FakeBackend {
   /// The order the ledger's "earned" line names, when a test wants one
   /// (plan A1: "+120 points" on that order).
   String? loyaltyOrderReference;
+
+  /// More ledger lines after that one, such as goodwill (plan S5).
+  List<LoyaltyEntry> loyaltyEntries = const [];
 
   CustomerProfile _profile = const CustomerProfile(
     id: 'customer-1',
@@ -1521,12 +1543,24 @@ class FakeLoyaltyRepository implements LoyaltyRepository {
               orderReference: backend.loyaltyOrderReference,
               occurredAt: DateTime.now(),
             ),
+          ...backend.loyaltyEntries,
         ],
         page: page,
         perPage: perPage,
-        total: backend.loyaltyPoints > 0 ? 1 : 0,
+        total: (backend.loyaltyPoints > 0 ? 1 : 0) + backend.loyaltyEntries.length,
       ),
     );
+  }
+
+  @override
+  Future<Result<List<MyDiscountCode>>> discountCodes({String? branchId}) async {
+    backend.calls.add('myCodes');
+    backend.lastMyCodesBranchId = branchId;
+
+    final failure = backend.myCodesFailure;
+    if (failure != null) return Failure(failure);
+
+    return Success(backend.myCodes);
   }
 }
 

@@ -1389,6 +1389,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/discount-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * `branch_id`: the branch of the customer's bag, when it has one. Each
+         *     code then says whether it works there (`applies_to_bag`) and, when it
+         *     does not, why (`bag_reason`, `bag_message`)
+         */
+        get: operations["customer.discount-codes.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/serviceability": {
         parameters: {
             query?: never;
@@ -5204,6 +5225,12 @@ export interface components {
                 app_version?: string | null;
             };
         };
+        /**
+         * GoodwillReason
+         * @description Why support gave a customer goodwill points (plan S5): a code on the loyalty ledger line, chosen from this list in the admin console. The customer sees the reason as a credit ("Late order credit"); support's own words, kept in the line's note, stay with staff.
+         * @enum {string}
+         */
+        GoodwillReason: "late_order" | "missing_item" | "wrong_item" | "quality" | "other";
         /** LoyaltyEntry */
         LoyaltyEntry: {
             id: number;
@@ -5220,6 +5247,7 @@ export interface components {
             created_at: string | null;
             /** Format: date-time */
             updated_at: string | null;
+            goodwill_reason: string | null;
         };
         /** Order */
         Order: {
@@ -10389,6 +10417,8 @@ export interface operations {
                 "application/json": {
                     points: number;
                     reason: string;
+                    /** @description late_order, missing_item, wrong_item, quality or other. */
+                    reason_code: components["schemas"]["GoodwillReason"];
                 };
             };
         };
@@ -10402,6 +10432,7 @@ export interface operations {
                         data: string | {
                             id: unknown;
                             points: number;
+                            reason_code: string;
                             balance: number;
                         };
                         meta: unknown[];
@@ -11588,6 +11619,90 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    "customer.discount-codes.index": {
+        parameters: {
+            query?: {
+                branch_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            code: string;
+                            /** @description "20% off", "5 000 FC off", in the reader's language. */
+                            label: string;
+                            /** @enum {string} */
+                            kind: "percent" | "fixed";
+                            /** @description For a percentage: 1500 is 15%. */
+                            percent_bps: number;
+                            /** @description For a fixed amount, in the code's currency. */
+                            amount_minor: number;
+                            /** @description The most a percentage takes off; null for no cap. */
+                            max_discount_minor: number | null;
+                            /** @enum {string} */
+                            currency: "CDF" | "USD";
+                            conditions: {
+                                /** @description In the code's currency; 0 when there is no minimum. */
+                                min_subtotal_minor: number;
+                                /** @description When it stops working; null for no end. */
+                                ends_at: string | null;
+                                first_order_only: boolean;
+                                /** @description Only at this restaurant; null for any. */
+                                restaurant: {
+                                    id: string;
+                                    name: string;
+                                } | null;
+                                /** @description Only in this city; null for any. */
+                                city: string | null;
+                            };
+                            /** @description Given to this customer by TastyLife, rather than advertised to all. */
+                            for_you: string;
+                            /** @description Whether it works for the bag's restaurant; null when no branch_id was sent. */
+                            applies_to_bag: string;
+                            /**
+                             * @description Why it does not work for the bag: `wrong_restaurant` or
+                             *     `wrong_city`. Null when it does, or when no branch was sent.
+                             * @enum {string|null}
+                             */
+                            bag_reason: "wrong_restaurant" | "wrong_city" | null;
+                            /** @description The same, as checkout would say it, in the reader's language. */
+                            bag_message: string;
+                        }[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
         };
     };
     "customer.serviceability": {
@@ -19213,6 +19328,17 @@ export interface operations {
                     restaurant_id?: string | null;
                     /** Format: uuid */
                     city_id?: string | null;
+                    /**
+                     * @description Shown to every customer in the app: in "My codes" (plan A2)
+                     *     and in the restaurant's offers (plan F4). Off unless set.
+                     */
+                    advertised?: boolean;
+                    /**
+                     * Format: uuid
+                     * @description Given to this one customer: only they may use it, and it is in
+                     *     their "My codes" (plan A2). Never advertised.
+                     */
+                    customer_id?: string | null;
                 };
             };
         };
@@ -19241,6 +19367,16 @@ export interface operations {
                             restaurant: string | null;
                             city: string | null;
                             active: boolean;
+                            /**
+                             * @description Shown to every customer in the app: "My codes" and the
+                             *     restaurant's offers (plans A2, F4).
+                             */
+                            advertised: boolean;
+                            /** @description Given to one customer: only they may use it (plan A2). */
+                            customer: {
+                                id: string;
+                                name: string;
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -19288,6 +19424,8 @@ export interface operations {
             content: {
                 "application/json": {
                     active?: boolean;
+                    /** @description Shown to every customer in the app or not (plans A2, F4). */
+                    advertised?: boolean;
                     /** Format: date-time */
                     ends_at?: string | null;
                     max_uses_total?: number | null;
@@ -19319,6 +19457,16 @@ export interface operations {
                             restaurant: string | null;
                             city: string | null;
                             active: boolean;
+                            /**
+                             * @description Shown to every customer in the app: "My codes" and the
+                             *     restaurant's offers (plans A2, F4).
+                             */
+                            advertised: boolean;
+                            /** @description Given to one customer: only they may use it (plan A2). */
+                            customer: {
+                                id: string;
+                                name: string;
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -23947,6 +24095,8 @@ export interface operations {
                              * @constant
                              */
                             poll_after_seconds: 5;
+                            /** @description As on the order: the call-back row shows while this is ahead. */
+                            calls_allowed_until: string | null;
                             delivery: {
                                 /** @enum {string} */
                                 stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
@@ -24018,6 +24168,8 @@ export interface operations {
                              * @constant
                              */
                             poll_after_seconds: 5;
+                            /** @description As on the order: the call-back row shows while this is ahead. */
+                            calls_allowed_until: string | null;
                             delivery: {
                                 /** @enum {string} */
                                 stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
@@ -24071,6 +24223,8 @@ export interface operations {
                              * @constant
                              */
                             poll_after_seconds: 5;
+                            /** @description As on the order: the call-back row shows while this is ahead. */
+                            calls_allowed_until: string | null;
                             delivery: null;
                             driver: null;
                         };

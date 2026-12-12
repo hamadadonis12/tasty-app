@@ -836,4 +836,22 @@ class ApiLoyaltyRepository with _Envelope implements LoyaltyRepository {
       LoyaltyEntry.fromJson,
     );
   }
+
+  @override
+  Future<Result<List<MyDiscountCode>>> discountCodes({String? branchId}) async {
+    final result = await _client.get(
+      '/customer/discount-codes',
+      query: {'branch_id': ?branchId},
+    );
+
+    return result.fold(
+      (json) => Success(
+        ((json['data'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => MyDiscountCode.fromJson(e.cast<String, dynamic>()))
+            .toList(),
+      ),
+      (failure) => Failure<List<MyDiscountCode>>(failure),
+    );
+  }
 }

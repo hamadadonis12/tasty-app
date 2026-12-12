@@ -66,5 +66,14 @@
     "Up to :count times per customer.": "Tii mbala :count mpo na client moko.",
     "While uses last.": "Soki esili te.",
     "Until :date.": "Tii na :date.",
-    "Your driver has already picked up this order. Contact TastyLife support about it.": "Livreur na yo azwi commande oyo kala. Benga lisalisi ya TastyLife mpo na yango."
+    "Your driver has already picked up this order. Contact TastyLife support about it.": "Livreur na yo azwi commande oyo kala. Benga lisalisi ya TastyLife mpo na yango.",
+    "Late order credit": "Likabo mpo na commande oyo eumelaki",
+    "Missing item credit": "Likabo mpo na eloko oyo ezangaki",
+    "Wrong item credit": "Likabo mpo na eloko ya libunga",
+    "Food quality credit": "Likabo mpo na bolamu ya bilei",
+    "Credit from TastyLife": "Likabo ya TastyLife",
+    "That discount code belongs to another account.": "Code ya réduction oyo ezali ya compte mosusu.",
+    "No customer has that id.": "Client moko te azali na identifiant oyo.",
+    ":percent% off, up to :amount": ":percent % ya réduction, tii :amount",
+    "A code given to one customer cannot be shown to every customer.": "Code oyo epesami na client moko ekoki kolakisama na ba client nyonso te."
 }

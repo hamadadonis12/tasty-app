@@ -6,6 +6,7 @@ namespace App\Application\Customers;
 
 use App\Application\Growth\LoyaltyTiers;
 use App\Application\Money\ExchangeRates;
+use App\Domain\Customers\GoodwillReason;
 use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -237,14 +238,15 @@ final class LoyaltyLedger
      * administrator's own lock, are held while the totals are read, so two
      * gifts at once cannot both slip under a cap. A gift refused by the
      * administrator's cap says so in the error (details.limit), for the
-     * audit trail. The reason is kept
-     * on the entry for staff; the customer sees "a gift from TastyLife"
-     * (LoyaltyController), never the internal note.
+     * audit trail. Support's words are kept
+     * on the entry for staff; the customer sees the reason code as a credit
+     * ("Late order credit", plan S5; LoyaltyController), never the internal
+     * note.
      *
      * Refused for a deleted account (ACCOUNT_DELETED, NF-166): nobody can
      * spend the points, so they would only inflate the ledger.
      */
-    public function goodwill(Customer $customer, int $points, User $actor, string $reason): LoyaltyEntry
+    public function goodwill(Customer $customer, int $points, User $actor, string $reason, GoodwillReason $code): LoyaltyEntry
     {
         $login = $customer->getAttribute('user_id') === null ? null : User::query()->find($customer->getAttribute('user_id'));
         if (! $login instanceof User || $login->isDeleted()) {
@@ -262,7 +264,7 @@ final class LoyaltyLedger
 
         $perAdmin = (int) config('growth.goodwill.max_points_per_admin_per_day', 300000);
 
-        return DB::transaction(function () use ($customer, $points, $actor, $reason, $perMonth, $perAdmin): LoyaltyEntry {
+        return DB::transaction(function () use ($customer, $points, $actor, $reason, $code, $perMonth, $perAdmin): LoyaltyEntry {
             DB::table('customers')->where('id', $customer->id)->lockForUpdate()->first();
             // Always after the customer's lock, so two gifts never wait on
             // each other in opposite orders.
@@ -301,6 +303,7 @@ final class LoyaltyLedger
             return LoyaltyEntry::create([
                 'customer_id' => $customer->id,
                 'reason' => 'goodwill',
+                'goodwill_reason' => $code->value,
                 'points' => $points,
                 'actor_id' => $actor->id,
                 'note' => mb_substr($reason, 0, 255),

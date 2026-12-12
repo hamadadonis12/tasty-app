@@ -964,6 +964,8 @@ class CustomerSession extends ChangeNotifier {
     _cancelRestore();
     // A signed-out phone keeps no handover codes (audit NF-087).
     HandoverCodeKeeper.clear();
+    // Nor the code chosen in "My codes" (plan A2): it may be theirs alone.
+    ChosenDiscountCode.clear();
     _profile = null;
     _addresses = const [];
     _loyaltyBalance = null;

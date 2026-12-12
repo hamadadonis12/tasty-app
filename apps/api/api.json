@@ -11897,11 +11897,16 @@
                                         "type": "string",
                                         "minLength": 5,
                                         "maxLength": 255
+                                    },
+                                    "reason_code": {
+                                        "description": "late_order, missing_item, wrong_item, quality or other.",
+                                        "$ref": "#/components/schemas/GoodwillReason"
                                     }
                                 },
                                 "required": [
                                     "points",
-                                    "reason"
+                                    "reason",
+                                    "reason_code"
                                 ]
                             }
                         }
@@ -11929,6 +11934,9 @@
                                                                 "points": {
                                                                     "type": "integer"
                                                                 },
+                                                                "reason_code": {
+                                                                    "type": "string"
+                                                                },
                                                                 "balance": {
                                                                     "type": "integer"
                                                                 }
@@ -11936,6 +11944,7 @@
                                                             "required": [
                                                                 "id",
                                                                 "points",
+                                                                "reason_code",
                                                                 "balance"
                                                             ]
                                                         }
@@ -14812,6 +14821,223 @@
                                     },
                                     "required": [
                                         "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
+        "/customer/discount-codes": {
+            "get": {
+                "operationId": "customer.discount-codes.index",
+                "summary": "`branch_id`: the branch of the customer's bag, when it has one. Each\ncode then says whether it works there (`applies_to_bag`) and, when it\ndoes not, why (`bag_reason`, `bag_message`)",
+                "tags": [
+                    "DiscountCode"
+                ],
+                "parameters": [
+                    {
+                        "name": "branch_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "code": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "label": {
+                                                                        "type": "string",
+                                                                        "description": "\"20% off\", \"5 000 FC off\", in the reader's language."
+                                                                    },
+                                                                    "kind": {
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "percent",
+                                                                            "fixed"
+                                                                        ]
+                                                                    },
+                                                                    "percent_bps": {
+                                                                        "type": "integer",
+                                                                        "description": "For a percentage: 1500 is 15%."
+                                                                    },
+                                                                    "amount_minor": {
+                                                                        "type": "integer",
+                                                                        "description": "For a fixed amount, in the code's currency."
+                                                                    },
+                                                                    "max_discount_minor": {
+                                                                        "type": [
+                                                                            "integer",
+                                                                            "null"
+                                                                        ],
+                                                                        "description": "The most a percentage takes off; null for no cap."
+                                                                    },
+                                                                    "currency": {
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "CDF",
+                                                                            "USD"
+                                                                        ]
+                                                                    },
+                                                                    "conditions": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "min_subtotal_minor": {
+                                                                                "type": "integer",
+                                                                                "description": "In the code's currency; 0 when there is no minimum."
+                                                                            },
+                                                                            "ends_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ],
+                                                                                "description": "When it stops working; null for no end."
+                                                                            },
+                                                                            "first_order_only": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "restaurant": {
+                                                                                "type": [
+                                                                                    "object",
+                                                                                    "null"
+                                                                                ],
+                                                                                "description": "Only at this restaurant; null for any.",
+                                                                                "properties": {
+                                                                                    "id": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "name": {
+                                                                                        "type": "string"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "id",
+                                                                                    "name"
+                                                                                ]
+                                                                            },
+                                                                            "city": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ],
+                                                                                "description": "Only in this city; null for any."
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "min_subtotal_minor",
+                                                                            "ends_at",
+                                                                            "first_order_only",
+                                                                            "restaurant",
+                                                                            "city"
+                                                                        ]
+                                                                    },
+                                                                    "for_you": {
+                                                                        "type": "string",
+                                                                        "description": "Given to this customer by TastyLife, rather than advertised to all."
+                                                                    },
+                                                                    "applies_to_bag": {
+                                                                        "type": "string",
+                                                                        "description": "Whether it works for the bag's restaurant; null when no branch_id was sent."
+                                                                    },
+                                                                    "bag_reason": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "description": "Why it does not work for the bag: `wrong_restaurant` or\n`wrong_city`. Null when it does, or when no branch was sent.",
+                                                                        "enum": [
+                                                                            "wrong_restaurant",
+                                                                            "wrong_city",
+                                                                            null
+                                                                        ]
+                                                                    },
+                                                                    "bag_message": {
+                                                                        "type": "string",
+                                                                        "description": "The same, as checkout would say it, in the reader's language."
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "code",
+                                                                    "label",
+                                                                    "kind",
+                                                                    "percent_bps",
+                                                                    "amount_minor",
+                                                                    "max_discount_minor",
+                                                                    "currency",
+                                                                    "conditions",
+                                                                    "for_you",
+                                                                    "applies_to_bag",
+                                                                    "bag_reason",
+                                                                    "bag_message"
+                                                                ]
+                                                            }
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
                                     ]
                                 }
                             }
@@ -32616,6 +32842,18 @@
                                             "null"
                                         ],
                                         "format": "uuid"
+                                    },
+                                    "advertised": {
+                                        "type": "boolean",
+                                        "description": "Shown to every customer in the app: in \"My codes\" (plan A2)\nand in the restaurant's offers (plan F4). Off unless set."
+                                    },
+                                    "customer_id": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "uuid",
+                                        "description": "Given to this one customer: only they may use it, and it is in\ntheir \"My codes\" (plan A2). Never advertised."
                                     }
                                 },
                                 "required": [
@@ -32697,6 +32935,29 @@
                                                                 },
                                                                 "active": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "advertised": {
+                                                                    "type": "boolean",
+                                                                    "description": "Shown to every customer in the app: \"My codes\" and the\nrestaurant's offers (plans A2, F4)."
+                                                                },
+                                                                "customer": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Given to one customer: only they may use it (plan A2).",
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "name"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -32716,7 +32977,9 @@
                                                                 "first_order_only",
                                                                 "restaurant",
                                                                 "city",
-                                                                "active"
+                                                                "active",
+                                                                "advertised",
+                                                                "customer"
                                                             ]
                                                         }
                                                     ]
@@ -32794,6 +33057,10 @@
                                 "properties": {
                                     "active": {
                                         "type": "boolean"
+                                    },
+                                    "advertised": {
+                                        "type": "boolean",
+                                        "description": "Shown to every customer in the app or not (plans A2, F4)."
                                     },
                                     "ends_at": {
                                         "type": [
@@ -32882,6 +33149,29 @@
                                                                 },
                                                                 "active": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "advertised": {
+                                                                    "type": "boolean",
+                                                                    "description": "Shown to every customer in the app: \"My codes\" and the\nrestaurant's offers (plans A2, F4)."
+                                                                },
+                                                                "customer": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Given to one customer: only they may use it (plan A2).",
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "name"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -32901,7 +33191,9 @@
                                                                 "first_order_only",
                                                                 "restaurant",
                                                                 "city",
-                                                                "active"
+                                                                "active",
+                                                                "advertised",
+                                                                "customer"
                                                             ]
                                                         }
                                                     ]
@@ -44894,6 +45186,13 @@
                                                                     "description": "Told by the server, so three clients do not each invent a rate.",
                                                                     "const": 5
                                                                 },
+                                                                "calls_allowed_until": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "As on the order: the call-back row shows while this is ahead."
+                                                                },
                                                                 "delivery": {
                                                                     "type": "object",
                                                                     "properties": {
@@ -45008,6 +45307,7 @@
                                                                 "pickup",
                                                                 "dropoff",
                                                                 "poll_after_seconds",
+                                                                "calls_allowed_until",
                                                                 "delivery",
                                                                 "driver"
                                                             ]
@@ -45177,6 +45477,13 @@
                                                                     "type": "integer",
                                                                     "description": "Told by the server, so three clients do not each invent a rate.",
                                                                     "const": 5
+                                                                },
+                                                                "calls_allowed_until": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "As on the order: the call-back row shows while this is ahead."
                                                                 },
                                                                 "delivery": {
                                                                     "type": "object",
@@ -45241,6 +45548,7 @@
                                                                 "pickup",
                                                                 "dropoff",
                                                                 "poll_after_seconds",
+                                                                "calls_allowed_until",
                                                                 "delivery",
                                                                 "driver"
                                                             ]
@@ -45411,6 +45719,13 @@
                                                                     "description": "Told by the server, so three clients do not each invent a rate.",
                                                                     "const": 5
                                                                 },
+                                                                "calls_allowed_until": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "As on the order: the call-back row shows while this is ahead."
+                                                                },
                                                                 "delivery": {
                                                                     "type": "null"
                                                                 },
@@ -45424,6 +45739,7 @@
                                                                 "pickup",
                                                                 "dropoff",
                                                                 "poll_after_seconds",
+                                                                "calls_allowed_until",
                                                                 "delivery",
                                                                 "driver"
                                                             ]
@@ -59849,6 +60165,18 @@
                 },
                 "title": "DeviceRegistry"
             },
+            "GoodwillReason": {
+                "type": "string",
+                "description": "Why support gave a customer goodwill points (plan S5): a code on the loyalty ledger line, chosen from this list in the admin console. The customer sees the reason as a credit (\"Late order credit\"); support's own words, kept in the line's note, stay with staff.\n",
+                "enum": [
+                    "late_order",
+                    "missing_item",
+                    "wrong_item",
+                    "quality",
+                    "other"
+                ],
+                "title": "GoodwillReason"
+            },
             "LoyaltyEntry": {
                 "type": "object",
                 "properties": {
@@ -59902,6 +60230,12 @@
                             "null"
                         ],
                         "format": "date-time"
+                    },
+                    "goodwill_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -59915,7 +60249,8 @@
                     "note",
                     "occurred_at",
                     "created_at",
-                    "updated_at"
+                    "updated_at",
+                    "goodwill_reason"
                 ],
                 "title": "LoyaltyEntry"
             },

@@ -690,5 +690,14 @@
     "Case resolved": "Dossier résolu",
     "Your case :reference is resolved. See how in My cases.": "Votre dossier :reference est résolu. Voyez comment dans Mes dossiers.",
     "Case closed": "Dossier clos",
-    "Your case :reference is closed. See why in My cases.": "Votre dossier :reference est clos. Voyez pourquoi dans Mes dossiers."
+    "Your case :reference is closed. See why in My cases.": "Votre dossier :reference est clos. Voyez pourquoi dans Mes dossiers.",
+    "Late order credit": "Geste pour une commande en retard",
+    "Missing item credit": "Geste pour un article manquant",
+    "Wrong item credit": "Geste pour un article erroné",
+    "Food quality credit": "Geste pour la qualité du repas",
+    "Credit from TastyLife": "Geste de TastyLife",
+    "That discount code belongs to another account.": "Ce code de réduction appartient à un autre compte.",
+    "No customer has that id.": "Aucun client n’a cet identifiant.",
+    ":percent% off, up to :amount": ":percent % de réduction, jusqu’à :amount",
+    "A code given to one customer cannot be shown to every customer.": "Un code donné à un seul client ne peut pas être montré à tous les clients."
 }
