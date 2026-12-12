@@ -68,6 +68,75 @@ The plan is in `docs/handoff/hungerstation-experience-plan.md`: 12 journeys, eac
 
 API additions needed before these: the delivery fee per restaurant in the list, and the time of each order step in the order response.
 
+
+## Added on 12 Dec 2026 (second round)
+All in this branch, merged and checked together: 1,848 API tests passed, 5 skipped for Kafka; phpstan 0 errors; owner and admin portals tested and built; push service and deploy tests passed.
+
+- **Firebase:**
+  - staging and production projects, settings for both apps in `apps/firebase/`;
+  - `scripts/mobile/firebase-config.sh`;
+  - `docs/ops/firebase.md`.
+- **iPhone Live Activity v2:**
+  - HungerStation layout: logo plus arrival time in the Dynamic Island; driver, car and plate on the card;
+  - one setting for the bundle and App Group in `apps/customer/ios/Flutter/AppGroup.xcconfig` (bundle `com.hagobsarkissian.tastylife`);
+  - `APNS_CUSTOMER_BUNDLE_ID`.
+- **Driver app redesign v2:**
+  - real map, or a "Map unavailable" card;
+  - location explainer, slide to go online, swipe to accept;
+  - earnings chart and documents.
+- **Customer app:**
+  - quick add, address sheet, Offers, "Your usual", placeholders and cached lists;
+  - cover photos and banners;
+  - live tracking map and timeline;
+  - Help with photos and automatic credit;
+  - rating with tip;
+  - driver–customer chat;
+  - consent prompts;
+  - remote config screens.
+- **Restaurant portal:**
+  - new look and live kitchen board;
+  - offers, reports, reviews, bulk menu table, kitchen tickets;
+  - Deliverect-style hours (per channel, special days), busy/pause, auto-accept;
+  - several menus with per-branch prices;
+  - compliance (papers, contract, payout account);
+  - POS Integrations page.
+- **Admin console:**
+  - new look;
+  - banners (ads), zones on a map, app settings, status page;
+  - restaurant papers queue;
+  - POS integrations;
+  - order chat view;
+  - help rules.
+- **POS integration:**
+  - `docs/integrations/pos-api.md`, the Postman kit in `docs/integrations/postman/`;
+  - `pos:sandbox-issue`;
+  - needs `PARTNER_WEBHOOKS_ENABLED=true`.
+- **Crash reports and analytics** (consent-based): `docs/events/client-events.md`.
+
+## Mac developer, in this order
+1. `scripts/mobile/firebase-config.sh staging`.
+2. In `apps/customer` and `apps/driver`:
+   - `flutter pub get`, `pod install`;
+   - `flutter analyze`, `flutter test`;
+   - commit the lock files.
+   New packages: `flutter_webrtc`, `flutter_callkit_incoming`, `firebase_analytics`, `firebase_crashlytics`, `google_maps_flutter` (driver).
+3. Driver goldens: `flutter test test/driver_screens_test.dart --update-goldens`.
+4. Xcode:
+   - widget extension and App Group `group.com.hagobsarkissian.tastylife` (`docs/ops/ios-live-activity.md`);
+   - VoIP and push capabilities (`docs/ops/in-app-calls.md`);
+   - add `GoogleService-Info.plist` to Runner.
+5. Apple `.p8` key into both Firebase projects and onto the server (`APNS_*`).
+
+## Still to build
+- Admin console marketing, live map, support chat, vouchers and finance (`closeout/admin-advanced`): merge when pushed.
+- Trust and safety v2 (`closeout/trust-safety`): merge when pushed.
+- **Wave B left** (`/home/claude/work/enterprise-gaps.md` copy in `docs/handoff/enterprise-gaps.md`):
+  - B1 limited admin roles;
+  - B2 driver cash limit and heat map;
+  - B5 wallet and payouts (needs the payment provider);
+  - B6 admin SSO.
+- **Server fields the driver app shows when sent:** online time, acceptance rate, rating, photo, next payout (`apps/driver/docs/map-first.md`).
+
 ## Checks to run before pushing
 - **API** (`apps/api`):
   - `php vendor/bin/pint --test`
