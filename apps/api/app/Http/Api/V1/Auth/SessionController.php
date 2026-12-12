@@ -40,11 +40,7 @@ final class SessionController extends Controller
     public function signOutOthers(Request $request): JsonResponse
     {
         return ApiResponse::data([
-            /**
-             * How many other devices were signed out.
-             *
-             * @var int
-             */
+            /** How many other devices were signed out. */
             'signed_out' => $this->sessions->revokeOthers($this->user($request), self::current($request)),
         ]);
     }
