@@ -29,7 +29,7 @@ data lines and the controllers to these rules: see
 | **Payments** | `Payments`, `Settlements` | `payments`, `payment_events`, `commission_rules`, `settlement_statements`, `settlement_lines`, `settlement_adjustments`, `reconciliation_reports`, `reconciliation_mismatches`, `driver_cash_entries` |
 | **Fulfilment** | `Deliveries`, `Dispatch`, `Handover`, `Earnings` | `deliveries`, `delivery_events`, `dispatch_offers`, `dispatch_attempts`, `dispatch_attempt_rejections`, `handover_codes`, `handover_attempts`, `driver_earnings`, `delivery_failures`, `call_sessions`, `call_signals` |
 | **Drivers** | `Drivers` | `drivers`, `driver_vehicles`, `driver_documents`, `driver_kyc_events`, `driver_locations`, `driver_location_history`, `driver_document_notices`, `driver_agreements`, `driver_agreement_acceptances`, `driver_payout_accounts` |
-| **Notifications** | `Notifications`, `Devices` | `device_tokens`, `device_accounts`, `user_notifications`, `broadcasts`, `live_activity_tokens` |
+| **Notifications** | `Notifications`, `Devices` | `device_tokens`, `device_accounts`, `user_notifications`, `broadcasts`, `live_activity_tokens`, `marketing_segments`, `marketing_campaigns`, `marketing_variants`, `marketing_runs`, `marketing_messages`, `marketing_test_recipients` |
 | **Support** | `Support`, `Disputes` | `support_teams`, `support_team_members`, `support_sla_targets`, `support_cases`, `support_case_events`, `help_articles`, `disputes`, `dispute_events` |
 | **Risk** | `Risk` | `risk_flags` |
 | **Reporting** | `Reporting` | none: reads, from the replica where there is one |
@@ -81,6 +81,8 @@ only its own interface, so the boundary holds.
 | Port (owner) | Answered by | What it answers |
 |---|---|---|
 | `Notifications\BroadcastAudience` | `Reporting\BroadcastRecipients` | Who a message to many customers or drivers reaches (G-127, #51): logins that are not suspended, customers who turned offers on, people in a city. When Notifications leaves, this becomes a call to that read model. |
+| `Notifications\CampaignAudience` | `Reporting\CampaignRecipients` | Who a marketing campaign reaches (close-out): customers who agreed to offers and match a segment's rules (city, zone, orders, spend, cuisine, language, platform, points tier), their time zone and first name, and who an automated campaign should write to now (a bag left, a first order, gone quiet, a birthday). |
+| `Notifications\CampaignAttribution` | `Reporting\CampaignOrders` | Which customers ordered within 24 hours of a campaign message, per A/B variant (close-out). |
 | `Settlements\PayoutDestinations` | `Reporting\DriverPayoutDestinations` | Where a driver's statement is paid, masked (G-121): Payments writes it on the statement when issued and when paid; the accounts belong to Drivers. |
 | `Restaurants\StorefrontFees` | `Pricing\StorefrontFeeQuote` | The lowest delivery fee and the minimum order on a restaurant's menu page (QA TL-029), from the fee rules checkout uses. |
 | `Realtime\StaffBranches` | `Restaurants\RestaurantAccess` | Which branches' realtime feeds a restaurant member may join (G-181). Stays a synchronous read: a subscription needs the answer now. |

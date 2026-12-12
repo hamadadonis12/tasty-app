@@ -8,10 +8,14 @@ use App\Application\Accounts\OtpService;
 use App\Application\Customers\CatalogueCache;
 use App\Application\Devices\PushResultHandler;
 use App\Application\Notifications\BroadcastAudience;
+use App\Application\Notifications\CampaignAttribution;
+use App\Application\Notifications\CampaignAudience;
 use App\Application\Payments\PaymentOptions;
 use App\Application\Pricing\StorefrontFeeQuote;
 use App\Application\Realtime\StaffBranches;
 use App\Application\Reporting\BroadcastRecipients;
+use App\Application\Reporting\CampaignOrders;
+use App\Application\Reporting\CampaignRecipients;
 use App\Application\Reporting\DriverPayoutDestinations;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Application\Restaurants\StorefrontFees;
@@ -102,6 +106,9 @@ class AppServiceProvider extends ServiceProvider
         // asks through its own port; Reporting, which may read customers and
         // drivers, answers. See BroadcastAudience.
         $this->app->bind(BroadcastAudience::class, BroadcastRecipients::class);
+        // Marketing campaigns: who they reach and what followed (close-out).
+        $this->app->bind(CampaignAudience::class, CampaignRecipients::class);
+        $this->app->bind(CampaignAttribution::class, CampaignOrders::class);
 
         // Which branches' realtime feeds a restaurant member may join
         // (G-181): the feed asks through its own port; Catalogue answers.

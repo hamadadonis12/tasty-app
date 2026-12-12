@@ -362,6 +362,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('notifications/read-all', [CustomerNotificationController::class, 'readAll'])->name('notifications.read-all');
         Route::post('notifications/{notification}/read', [CustomerNotificationController::class, 'read'])
             ->whereUuid('notification')->name('notifications.read');
+        // A campaign message opened from its push (close-out: marketing and push).
+        Route::post('campaign-messages/{message}/opened', [CustomerNotificationController::class, 'campaignOpened'])
+            ->whereUuid('message')->name('campaign-messages.opened');
         Route::get('notification-settings', [CustomerNotificationController::class, 'settings'])->name('notification-settings.show');
         Route::patch('notification-settings', [CustomerNotificationController::class, 'updateSettings'])
             ->middleware('throttle:cart')->name('notification-settings.update');
@@ -769,3 +772,6 @@ require __DIR__.'/api_admin_contacts.php';
 
 // In-app calls between customer and driver (docs/ops/in-app-calls.md).
 require __DIR__.'/api_calls.php';
+
+// Marketing, live operations map, support chat, vouchers, finance overview (close-out).
+require __DIR__.'/api_admin_advanced.php';

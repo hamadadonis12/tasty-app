@@ -6,6 +6,7 @@ namespace App\Application\Devices;
 
 use App\Models\DeviceToken;
 use App\Models\LiveActivityToken;
+use App\Models\MarketingMessage;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -89,6 +90,16 @@ final class PushResultHandler
         }
 
         $this->count($service, $status);
+
+        /*
+         * A marketing campaign's push reached a phone (close-out: marketing
+         * and push): its message counts as delivered. The push's id is the
+         * campaign message's id; any other push matches no row.
+         */
+        $notification = $result['notification_id'] ?? null;
+        if ($status === 'delivered' && is_string($notification) && preg_match('/^[0-9a-f-]{36}$/i', $notification) === 1) {
+            MarketingMessage::query()->where('public_id', $notification)->whereNull('delivered_at')->update(['delivered_at' => now()]);
+        }
 
         if ($status === 'unregistered') {
             // Marked only; settle() decides once the window has closed.

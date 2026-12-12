@@ -1,6 +1,7 @@
 import { buildSenders, loadConfig } from './config.ts';
 import { startHealthServer } from './health.ts';
 import { jsonLogger } from './log.ts';
+import { limitAll } from './rate-limit.ts';
 import { noReporter, sentryReporter, type ErrorReporter } from './sentry.ts';
 import { startService } from './service.ts';
 
@@ -13,7 +14,7 @@ try {
   if (reporter.enabled) log.info('error reports go to Sentry', { release: config.sentry.release });
   process.on('unhandledRejection', (e) => void reporter.capture(e));
 
-  const service = await startService({ config, senders: buildSenders(config, log), log, reporter });
+  const service = await startService({ config, senders: limitAll(buildSenders(config, log), config.maxPerSecond), log, reporter });
   const health = startHealthServer(config.healthPort, service.healthy);
 
   const shutdown = async (signal: string) => {

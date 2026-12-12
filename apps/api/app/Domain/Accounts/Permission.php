@@ -108,6 +108,9 @@ enum Permission: string
     // Which network addresses may use the admin console, and deciding on
     // "Request access" (docs/ops/admin-vpn.md).
     case AdminNetworkManage = 'admin.network.manage';
+    // Customer segments and marketing campaigns (close-out). Launching one
+    // also needs AdminBroadcastSend.
+    case AdminMarketingManage = 'admin.marketing.manage';
 
     public function describe(): string
     {
@@ -159,6 +162,7 @@ enum Permission: string
             self::AdminContactReveal => __('See a customer\'s or driver\'s full phone number'),
             self::AdminPartnerManage => __('Manage partner apps, API keys and webhooks'),
             self::AdminNetworkManage => __('Decide which network addresses may use the admin console'),
+            self::AdminMarketingManage => __('Build customer segments and marketing campaigns'),
         };
     }
 }

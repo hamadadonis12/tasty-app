@@ -44,6 +44,21 @@ export const isCallEnded = (data: Record<string, string>): boolean => data.type 
 /** The Driver app's notification channel for offers (OfferAlerts.kt). */
 export const OFFER_CHANNEL = 'delivery_offers';
 
+/**
+ * A marketing campaign's picture (data.image), shown in the notification.
+ * Only an HTTPS address is used: the phone fetches it itself, and a plain
+ * HTTP or odd address is dropped rather than sent on.
+ */
+export function notificationImage(data: Record<string, string>): string | null {
+  const image = data.image;
+  if (typeof image !== 'string' || image.length > 500) return null;
+  try {
+    return new URL(image).protocol === 'https:' ? image : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Whole seconds until expiresAt, at least 1; null without an expiry. */
 export function secondsLeft(expiresAt: string | undefined, now: number): number | null {
   if (!expiresAt) return null;

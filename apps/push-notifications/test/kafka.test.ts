@@ -23,6 +23,7 @@ test('notifications in, one result per phone out, bad messages set aside', { ski
     notificationsTopic: `push.notifications.${run}`,
     resultsTopic: `push.results.${run}`,
     deadLetterTopic: `push.notifications.dead.${run}`,
+    maxPerSecond: 0,
     partitions: 1,
     replicationFactor: 1,
     healthPort: 0,
