@@ -14940,7 +14940,7 @@
         "/customer/restaurants": {
             "get": {
                 "operationId": "customer.restaurants",
-                "description": "Each row carries what delivery to this point costs, priced as\n`cart/validate` prices it for an address here (same fee rule, same\ndistance), so the fee on the row is the one checkout charges:\n`delivery_fee_centimes` (the quote's delivery fee; a busy-time fee is\na separate checkout line while it applies), `free_delivery_over_centimes`\n(null: no fee rule makes delivery free above an amount today) and\n`small_order_threshold_centimes` (below this subtotal a small-order fee\nis added; null when none applies). Each is null when it cannot be\npriced. `logo_url` and `cover_url` are https links, or null.",
+                "description": "Each row carries what delivery to this point costs, priced as\n`cart/validate` prices it for an address here (same fee rule, same\ndistance), so the fee on the row is the one checkout charges:\n`delivery_fee_centimes` (the quote's delivery fee; a busy-time fee is\na separate checkout line while it applies), `free_delivery_over_centimes`\n(null: no fee rule makes delivery free above an amount today) and\n`small_order_threshold_centimes` (below this subtotal a small-order fee\nis added; null when none applies). Each is null when it cannot be\npriced. `logo_url` and `cover_url` are https links, or null.\n\n`offers` lists what the restaurant takes off (plan F4), best for\neveryone first, at most five, empty when it has none: each\n`{label, kind, conditions}`, with `label` short enough for the row\n(\"20% off\"), `kind` `percent_off` or `amount_off`, and `conditions`\nthe sentences behind it (the code to type at checkout, the minimum\norder, the cap, the end date). Worded in the request's language.",
                 "summary": "Restaurants that can reach this point",
                 "tags": [
                     "Discovery"
@@ -15186,7 +15186,7 @@
         "/customer/branches/{branch}/menu": {
             "get": {
                 "operationId": "customer.menu",
-                "description": "`branch` carries what delivery to this point costs, priced as the\nrestaurant list and `cart/validate` price it: `delivery_fee_centimes`,\n`free_delivery_over_centimes` and `small_order_threshold_centimes`\n(see the restaurant list). `popular_item_ids` lists up to six dishes of\nthis menu, most ordered here over the last 30 days first, that can be\nordered now; empty with no history.",
+                "description": "`branch` carries what delivery to this point costs, priced as the\nrestaurant list and `cart/validate` price it: `delivery_fee_centimes`,\n`free_delivery_over_centimes` and `small_order_threshold_centimes`\n(see the restaurant list). `popular_item_ids` lists up to six dishes of\nthis menu, most ordered here over the last 30 days first, that can be\nordered now; empty with no history. `restaurant.offers` lists what\nthe restaurant takes off, as on the restaurant list (plan F4).",
                 "summary": "The menu for one branch, as it stands for this customer's location",
                 "tags": [
                     "Discovery"
@@ -15212,6 +15212,154 @@
                                             "type": "object",
                                             "properties": {
                                                 "data": {},
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
+        "/customer/restaurants/{restaurant}/ratings": {
+            "get": {
+                "operationId": "customer.restaurants.ratings",
+                "description": "`average` (null when nobody has rated) and `count` are the same\nfigures as the restaurant row. `comments` are the 20 newest written\nones, newest first: `author` is a first name and an initial, as\n\"Amani K.\", or null when the customer gave no usable name; `score`\nis 1 to 5; `created_at` is when it was written. Ratings hidden by\nmoderation neither count nor show. No ids, phone numbers or full\nnames.",
+                "summary": "A restaurant's ratings, for its Reviews tab (plan R6)",
+                "tags": [
+                    "Discovery"
+                ],
+                "parameters": [
+                    {
+                        "name": "restaurant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "average": {
+                                                                    "type": [
+                                                                        "number",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "comments": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "author": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "score": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "comment": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "created_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "author",
+                                                                            "score",
+                                                                            "comment",
+                                                                            "created_at"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "average",
+                                                                "count",
+                                                                "comments"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
                                                 "meta": {
                                                     "type": "array",
                                                     "items": {}

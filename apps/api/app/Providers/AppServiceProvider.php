@@ -6,7 +6,9 @@ namespace App\Providers;
 
 use App\Application\Accounts\OtpService;
 use App\Application\Customers\CatalogueCache;
+use App\Application\Customers\ReviewerShortNames;
 use App\Application\Devices\PushResultHandler;
+use App\Application\Growth\LiveRestaurantCodes;
 use App\Application\Notifications\BroadcastAudience;
 use App\Application\Orders\OrderDropoffs;
 use App\Application\Orders\OrderedDishes;
@@ -28,6 +30,7 @@ use App\Domain\Deliveries\DropoffPoints;
 use App\Domain\Menus\PopularDishes;
 use App\Domain\Orders\PaymentMethodAvailability;
 use App\Domain\Payments\PaymentGateway;
+use App\Domain\Promotions\RestaurantDiscountCodes;
 use App\Domain\Providers\EventPublisher;
 use App\Domain\Providers\H3Index;
 use App\Domain\Providers\HostResolver;
@@ -37,6 +40,7 @@ use App\Domain\Providers\PushSender;
 use App\Domain\Providers\RealtimeTransport;
 use App\Domain\Providers\RouteEstimator;
 use App\Domain\Providers\SmsSender;
+use App\Domain\Ratings\ReviewerNames;
 use App\Infrastructure\Dispatch\FfiH3Index;
 use App\Infrastructure\Dispatch\H3GridRouteEstimator;
 use App\Infrastructure\Dispatch\UnavailableH3Index;
@@ -192,6 +196,11 @@ class AppServiceProvider extends ServiceProvider
         // Catalogue and Fulfilment ask, Ordering answers.
         $this->app->bind(PopularDishes::class, OrderedDishes::class);
         $this->app->bind(DropoffPoints::class, OrderDropoffs::class);
+        // A restaurant's offer labels come from the discount codes tied to
+        // it, and a review names its writer "Amani K." (plan F4, R6):
+        // Catalogue asks, Customers answers.
+        $this->app->bind(RestaurantDiscountCodes::class, LiveRestaurantCodes::class);
+        $this->app->bind(ReviewerNames::class, ReviewerShortNames::class);
         // The cash a driver holds: Fulfilment records and shows it, Payments
         // keeps the ledger (review F4).
         $this->app->bind(DriverCash::class, DriverCashLedger::class);

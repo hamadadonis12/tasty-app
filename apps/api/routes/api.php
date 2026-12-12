@@ -145,6 +145,9 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
         Route::get('search', [CustomerDiscoveryController::class, 'search'])->name('search');
         Route::get('branches/{branch}/menu', [CustomerDiscoveryController::class, 'menu'])
             ->whereUuid('branch')->name('menu');
+        // A restaurant's ratings and newest comments (plan R6).
+        Route::get('restaurants/{restaurant}/ratings', [CustomerDiscoveryController::class, 'ratings'])
+            ->whereUuid('restaurant')->name('restaurants.ratings');
     });
 
     /*

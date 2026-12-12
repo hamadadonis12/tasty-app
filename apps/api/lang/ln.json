@@ -42,5 +42,16 @@
     "Your TastyLife verification code is %s. It expires in %d minutes.": "Code na yo ya kondimisa na TastyLife ezali %s. Ekosila na minute %d.",
     "Your cart is empty.": "Panier na yo ezali pamba.",
     "Your code appears once a driver has collected your order.": "Code na yo ekobima soki livreur azwi commande na yo.",
-    "Your driver is close": "Livreur na yo akomi pene"
+    "Your driver is close": "Livreur na yo akomi pene",
+    ":percent% off": ":percent % ya réduction",
+    ":amount off": ":amount ya réduction",
+    "Use the code :code at checkout.": "Kotisa code :code ntango ozali kofuta.",
+    "On orders of :amount or more.": "Mpo na commande ya :amount to koleka.",
+    "Up to :amount off.": "Réduction ekoki koleka :amount te.",
+    "On the food only: delivery is still charged.": "Kaka na bilei: livraison ekofutama ndenge na yango.",
+    "For your first TastyLife order only.": "Kaka mpo na commande na yo ya liboso na TastyLife.",
+    "Once per customer.": "Mbala moko kaka mpo na client moko.",
+    "Up to :count times per customer.": "Tii mbala :count mpo na client moko.",
+    "While uses last.": "Soki esili te.",
+    "Until :date.": "Tii na :date."
 }

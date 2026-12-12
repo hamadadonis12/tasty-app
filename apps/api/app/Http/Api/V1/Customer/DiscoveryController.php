@@ -9,10 +9,13 @@ use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\ServiceabilityService;
 use App\Application\Menus\MenuImages;
 use App\Application\Menus\MenuSchedule;
+use App\Application\Promotions\RestaurantOffers;
+use App\Application\Ratings\RestaurantReviews;
 use App\Application\Restaurants\BranchState;
 use App\Application\Restaurants\StorefrontFees;
 use App\Domain\Menus\Availability;
 use App\Domain\Menus\PopularDishes;
+use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Resources\CataloguePresenter;
@@ -76,6 +79,13 @@ final class DiscoveryController extends Controller
      * `small_order_threshold_centimes` (below this subtotal a small-order fee
      * is added; null when none applies). Each is null when it cannot be
      * priced. `logo_url` and `cover_url` are https links, or null.
+     *
+     * `offers` lists what the restaurant takes off (plan F4), best for
+     * everyone first, at most five, empty when it has none: each
+     * `{label, kind, conditions}`, with `label` short enough for the row
+     * ("20% off"), `kind` `percent_off` or `amount_off`, and `conditions`
+     * the sentences behind it (the code to type at checkout, the minimum
+     * order, the cap, the end date). Worded in the request's language.
      */
     public function restaurants(Request $request): JsonResponse
     {
@@ -85,11 +95,58 @@ final class DiscoveryController extends Controller
         // Keyed on the cell, not the point: everything in this answer -
         // coverage, ranking, the grid ETA - is decided per cell, so every
         // customer in the same hexagon gets the same list.
-        return ApiResponse::data($this->cache->remember(
+        $payload = $this->cache->remember(
             "restaurants:{$cell}",
             CatalogueCache::LISTING_SECONDS,
             fn (): array => $this->restaurantsPayload($validated['lat'], $validated['lng'], $cell),
-        ));
+        );
+
+        return ApiResponse::data($this->withOffers($payload));
+    }
+
+    /**
+     * The offers of each row (plan F4), outside the cache: a discount code
+     * switched off or used up writes nothing that would empty it, and must
+     * stop being offered at once.
+     */
+    private function withOffers(mixed $payload): mixed
+    {
+        if (! is_array($payload) || ! is_array($payload['restaurants'] ?? null) || $payload['restaurants'] === []) {
+            return $payload;
+        }
+
+        $branches = Branch::query()
+            ->whereIn('public_id', array_column($payload['restaurants'], 'branch_id'))
+            ->get(['id', 'public_id', 'restaurant_id', 'city_id', 'currency', 'timezone']);
+        $offers = app(RestaurantOffers::class)->forBranches($branches);
+        $byPublicId = $branches->mapWithKeys(fn (Branch $b): array => [(string) $b->public_id => $offers[(int) $b->getKey()] ?? []])->all();
+
+        foreach ($payload['restaurants'] as $i => $row) {
+            $payload['restaurants'][$i]['offers'] = $byPublicId[(string) ($row['branch_id'] ?? '')] ?? [];
+        }
+
+        return $payload;
+    }
+
+    /**
+     * A restaurant's ratings, for its Reviews tab (plan R6).
+     *
+     * `average` (null when nobody has rated) and `count` are the same
+     * figures as the restaurant row. `comments` are the 20 newest written
+     * ones, newest first: `author` is a first name and an initial, as
+     * "Amani K.", or null when the customer gave no usable name; `score`
+     * is 1 to 5; `created_at` is when it was written. Ratings hidden by
+     * moderation neither count nor show. No ids, phone numbers or full
+     * names.
+     */
+    public function ratings(string $restaurant, RestaurantReviews $reviews): JsonResponse
+    {
+        $model = Restaurant::query()
+            ->where('public_id', $restaurant)
+            ->where('status', RestaurantStatus::Active->value)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        return ApiResponse::data($reviews->for($model));
     }
 
     /**
@@ -253,7 +310,8 @@ final class DiscoveryController extends Controller
      * `free_delivery_over_centimes` and `small_order_threshold_centimes`
      * (see the restaurant list). `popular_item_ids` lists up to six dishes of
      * this menu, most ordered here over the last 30 days first, that can be
-     * ordered now; empty with no history.
+     * ordered now; empty with no history. `restaurant.offers` lists what
+     * the restaurant takes off, as on the restaurant list (plan F4).
      */
     public function menu(Request $request, string $branch): JsonResponse
     {
@@ -309,6 +367,9 @@ final class DiscoveryController extends Controller
             $model->restaurant->loadMissing('cuisines');
             $payload['restaurant']['cuisines'] = $model->restaurant->cuisines->where('active', true)
                 ->map(fn (Cuisine $c): array => CataloguePresenter::listEntry($c))->values()->all();
+            // What the restaurant takes off (plan F4), as on its row: live,
+            // so outside the cache too.
+            $payload['restaurant']['offers'] = app(RestaurantOffers::class)->forBranches([$model])[(int) $model->getKey()] ?? [];
         }
     }
 
