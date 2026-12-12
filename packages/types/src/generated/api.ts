@@ -2154,6 +2154,10 @@ export interface paths {
          * Search restaurants and dishes that can reach this point (audit CA-32)
          * @description The app only searched what it had already downloaded, so a dish in a
          *     menu the customer had not opened was never found.
+         *
+         *     With `item` (a dish id) instead of `q`, it answers where that one dish
+         *     is sold within reach: a marketing message that links to a dish opens
+         *     it at a branch that can deliver it (close-out, marketing inbox).
          */
         get: operations["customer.search"];
         put?: never;
@@ -8175,6 +8179,10 @@ export interface components {
             /** Format: date-time */
             auto_accepted_at: string | null;
             preparation_minutes: number | null;
+            /** Format: date-time */
+            estimated_ready_at: string | null;
+            /** Format: date-time */
+            estimated_arrival_at: string | null;
         };
         /**
          * OrderPaymentMethod
@@ -11510,6 +11518,7 @@ export interface operations {
             query: {
                 app: "customer" | "driver";
                 version: string;
+                platform?: "android" | "ios" | null;
             };
             header?: never;
             path?: never;
@@ -11526,8 +11535,8 @@ export interface operations {
                         data: string | {
                             minimum: string;
                             latest: string;
-                            update_required: number | boolean;
-                            update_available: number | boolean;
+                            update_required: boolean;
+                            update_available: boolean;
                         };
                         meta: unknown[];
                     } | {
@@ -17348,6 +17357,8 @@ export interface operations {
         parameters: {
             query?: {
                 city_id?: string | null;
+                lat?: number | null;
+                lng?: number | null;
             };
             header?: never;
             path?: never;
@@ -18594,8 +18605,9 @@ export interface operations {
     };
     "customer.search": {
         parameters: {
-            query: {
-                q: string;
+            query?: {
+                q?: string | null;
+                item?: string | null;
             };
             header?: never;
             path?: never;
@@ -36100,6 +36112,12 @@ export interface operations {
                                     status: string;
                                     at: string;
                                 }[];
+                                /**
+                                 * @description When it should arrive by the kitchen's own prep time,
+                                 *     until a driver is found and the delivery's estimate
+                                 *     (delivery.dropoff_eta_at) takes over (close-out).
+                                 */
+                                estimated_arrival_at: string | null;
                             };
                             delivery_failure: {
                                 reason: string;
@@ -36181,6 +36199,12 @@ export interface operations {
                                     status: string;
                                     at: string;
                                 }[];
+                                /**
+                                 * @description When it should arrive by the kitchen's own prep time,
+                                 *     until a driver is found and the delivery's estimate
+                                 *     (delivery.dropoff_eta_at) takes over (close-out).
+                                 */
+                                estimated_arrival_at: string | null;
                             };
                             delivery_failure: {
                                 reason: string;
@@ -36238,6 +36262,12 @@ export interface operations {
                                     status: string;
                                     at: string;
                                 }[];
+                                /**
+                                 * @description When it should arrive by the kitchen's own prep time,
+                                 *     until a driver is found and the delivery's estimate
+                                 *     (delivery.dropoff_eta_at) takes over (close-out).
+                                 */
+                                estimated_arrival_at: string | null;
                             };
                             delivery_failure: {
                                 reason: string;
@@ -36602,6 +36632,11 @@ export interface operations {
                      * @enum {string|null}
                      */
                     reason_code?: "item_unavailable" | "kitchen_closed" | "too_busy" | "customer_asked" | "other" | null;
+                    /**
+                     * @description "Accept, ready in 25 minutes" (close-out): moves the customer's
+                     *     arrival window and lock-screen card. Accepted or preparing only.
+                     */
+                    preparation_minutes?: number | null;
                 };
             };
         };

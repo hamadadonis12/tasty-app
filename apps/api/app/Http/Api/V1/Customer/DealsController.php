@@ -77,13 +77,17 @@ final class DealsController extends Controller
         $withOffers = Offer::query()->where('state', 'active')->where('review_status', 'approved')
             ->distinct()->pluck('restaurant_id')->map(fn ($id): int => (int) $id)->all();
 
-        $branches = new EloquentCollection($this->serviceability->serviceableBranches($lat, $lng)
-            ->pluck('branch')
-            ->filter(fn (Branch $branch): bool => in_array((int) $branch->getAttribute('restaurant_id'), $withOffers, true))
-            ->values()
-            ->all());
+        $branches = [];
+        foreach ($this->serviceability->serviceableBranches($lat, $lng) as $row) {
+            if (in_array((int) $row['branch']->getAttribute('restaurant_id'), $withOffers, true)) {
+                $branches[] = $row['branch'];
+            }
+        }
 
-        return $branches->load('restaurant');
+        $collection = new EloquentCollection($branches);
+        $collection->load('restaurant');
+
+        return $collection;
     }
 
     /** @return array<string, mixed> */

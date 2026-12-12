@@ -2216,6 +2216,8 @@ Partitioned by day; one partition per day plus a catch-all.
 | `offer_terms` | jsonb | yes |  |
 | `auto_accepted_at` | timestamp(0) with time zone | yes |  |
 | `preparation_minutes` | smallint | yes |  |
+| `estimated_ready_at` | timestamp(0) with time zone | yes |  |
+| `estimated_arrival_at` | timestamp(0) with time zone | yes |  |
 
 - Rule: `CHECK ((adjusted_centimes >= 0))`
 - Rule: `CHECK (((subtotal_centimes >= 0) AND (delivery_fee_centimes >= 0) AND (discount_centimes >= 0) AND (total_centimes >= 0)))`
