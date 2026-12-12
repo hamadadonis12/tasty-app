@@ -1376,5 +1376,43 @@
   "callEndedMicrophone": "Allow the microphone in your phone settings to make calls.",
   "@callEndedMicrophone": {
     "description": "Allow the microphone in your phone settings to make calls."
+  },
+  "remoteMaintenanceTitle": "The app is under maintenance",
+  "@remoteMaintenanceTitle": {
+    "description": "The app is under maintenance"
+  },
+  "remoteMaintenanceBack": "Expected back at {time}",
+  "@remoteMaintenanceBack": {
+    "description": "Expected back at {time}",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteSupport": "Support: {phone}",
+  "@remoteSupport": {
+    "description": "Support: {phone}",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteUpdateBody": "This version of the driver app is no longer supported. Install the latest version from the store to keep receiving deliveries.",
+  "@remoteUpdateBody": {
+    "description": "This version of the driver app is no longer supported. Install the latest version from the store to keep receiving deliveries."
+  },
+  "remoteUpdateAvailable": "A new version of the driver app is available.",
+  "@remoteUpdateAvailable": {
+    "description": "A new version of the driver app is available."
+  },
+  "remoteUpdateNow": "Update",
+  "@remoteUpdateNow": {
+    "description": "Update"
+  },
+  "remoteUpdateLater": "Later",
+  "@remoteUpdateLater": {
+    "description": "Later"
   }
 }

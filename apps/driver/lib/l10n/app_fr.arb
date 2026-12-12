@@ -297,5 +297,12 @@
   "callEndedCancelled": "L’appelant a raccroché.",
   "callEndedFailed": "L’appel n’a pas pu passer. Vérifiez votre réseau et réessayez.",
   "callEndedUnavailable": "Les appels ne sont pas disponibles pour le moment.",
-  "callEndedMicrophone": "Autorisez le micro dans les réglages du téléphone pour passer des appels."
+  "callEndedMicrophone": "Autorisez le micro dans les réglages du téléphone pour passer des appels.",
+  "remoteMaintenanceTitle": "L’application est en maintenance",
+  "remoteMaintenanceBack": "Retour prévu à {time}",
+  "remoteSupport": "Support : {phone}",
+  "remoteUpdateBody": "Cette version de l’application livreur n’est plus prise en charge. Installez la dernière version depuis la boutique pour continuer à recevoir des livraisons.",
+  "remoteUpdateAvailable": "Une nouvelle version de l’application livreur est disponible.",
+  "remoteUpdateNow": "Mettre à jour",
+  "remoteUpdateLater": "Plus tard"
 }

@@ -26,6 +26,7 @@ import 'state/app_state.dart';
 import 'state/basket_store.dart';
 import 'state/cart_controller.dart';
 import 'widgets/listenable_selector.dart';
+import 'widgets/remote_config_gate.dart';
 import 'screens/customer/home_shell.dart';
 import 'screens/customer/splash_screen_1.dart';
 
@@ -215,7 +216,12 @@ class _CustomerAppState extends State<CustomerApp> {
         initialRoute: '/',
         // The call screen over every page, when a call is on.
         builder: (context, child) => CustomerCallOverlay(child: child ?? const SizedBox.shrink()),
-        home: const CustomerBootstrap(),
+        // Maintenance mode and forced or gentle updates set by the team
+        // (enterprise gaps A8; lib/widgets/remote_config_gate.dart).
+        home: RemoteConfigGate(
+          otherUpdatePromptShown: () => CustomerServices.instance.session.updateSuggested,
+          child: const CustomerBootstrap(),
+        ),
       ),
     );
   }

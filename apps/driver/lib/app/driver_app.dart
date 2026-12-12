@@ -4,19 +4,25 @@ import 'package:provider/provider.dart';
 
 import '../features/calls/driver_calls.dart';
 import '../features/earnings/earnings_screen.dart';
+import '../features/remote_config/remote_config_gate.dart';
 import '../features/session/driver_session.dart';
 import '../features/shell/driver_shell.dart';
 import '../l10n/app_localizations.dart';
+import '../services/remote_config.dart';
 import '../ui/driver_map.dart';
 import 'app_config.dart';
 import 'locale_controller.dart';
 
 class DriverApp extends StatefulWidget {
-  const DriverApp({super.key, required this.session, required this.config, required this.locale});
+  const DriverApp({super.key, required this.session, required this.config, required this.locale, this.remoteConfig});
 
   final DriverSession session;
   final AppConfig config;
   final LocaleController locale;
+
+  /// Maintenance mode and updates set by the team (enterprise gaps A8);
+  /// null in tests that do not install it.
+  final RemoteConfigController? remoteConfig;
 
   @override
   State<DriverApp> createState() => _DriverAppState();
@@ -94,7 +100,7 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
           localizationsDelegates: LocaleController.delegates,
           // The call screen over every page, when a call is on.
           builder: (context, child) => DriverCallOverlay(child: child ?? const SizedBox.shrink()),
-          home: const DriverShell(),
+          home: RemoteConfigGate(controller: widget.remoteConfig, child: const DriverShell()),
           routes: {'/earnings': (_) => const EarningsScreen()},
         ),
       ),
