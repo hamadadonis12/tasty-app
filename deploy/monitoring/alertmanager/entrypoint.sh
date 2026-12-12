@@ -13,6 +13,10 @@
 # Opsgenie or Better Stack, which phones the person on call),
 # ALERT_SLACK_WEBHOOK_URL, ALERT_EMAIL_TO. With none set, alerts are only
 # visible in Alertmanager and Grafana - release.sh warns about it.
+#
+# With STATUS_WEBHOOK_TOKEN set, every alert is also sent to the API, which
+# shows the public ones on the status page (docs/ops/status-page.md). It is
+# resent every 5 minutes, so a message lost while the API restarts is made up.
 set -eu
 
 config=/alertmanager/alertmanager.yml
@@ -35,6 +39,14 @@ umask 077
     echo "  group_interval: 5m"
     echo "  repeat_interval: 4h"
     echo "  routes:"
+    if [ -n "${STATUS_WEBHOOK_TOKEN:-}" ]; then
+        echo "    - receiver: status-page"
+        echo "      group_by: [alertname, component]"
+        echo "      group_wait: 10s"
+        echo "      group_interval: 1m"
+        echo "      repeat_interval: 5m"
+        echo "      continue: true"
+    fi
     echo "    - matchers: ['severity=\"sev1\"']"
     echo "      receiver: team"
     echo "      repeat_interval: 30m"
@@ -68,6 +80,16 @@ umask 077
         echo "    email_configs:"
         echo "      - to: '${ALERT_EMAIL_TO}'"
         echo "        send_resolved: true"
+    fi
+    if [ -n "${STATUS_WEBHOOK_TOKEN:-}" ]; then
+        echo "  - name: status-page"
+        echo "    webhook_configs:"
+        echo "      - url: 'http://web:8080/api/v1/admin/status-alerts'"
+        echo "        send_resolved: true"
+        echo "        http_config:"
+        echo "          authorization:"
+        echo "            type: Bearer"
+        echo "            credentials: '${STATUS_WEBHOOK_TOKEN}'"
     fi
 } > "$config"
 

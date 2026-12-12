@@ -133,6 +133,8 @@ x-api-env: &api-env
   TURN_CREDENTIAL_TTL_SECONDS: ${TURN_CREDENTIAL_TTL_SECONDS:-5400}
   LOG_SLACK_WEBHOOK_URL: ${LOG_SLACK_WEBHOOK_URL:-}
   METRICS_TOKEN: ${METRICS_TOKEN:-}
+  # Alertmanager sends alerts to the status page with this (docs/ops/status-page.md).
+  STATUS_WEBHOOK_TOKEN: ${STATUS_WEBHOOK_TOKEN:-}
   PAYMENT_GATEWAY: ${PAYMENT_GATEWAY:-}
   # How long a driver has to accept an offer before it moves on.
   DISPATCH_OFFER_TTL_SECONDS: ${DISPATCH_OFFER_TTL_SECONDS:-120}
@@ -558,6 +560,10 @@ services:
       TASTYLIFE_SOCKET_URL: wss://${API_HOST:?Set API_HOST}
       # "staging" shows a STAGING band on every page (audit G-62).
       TASTYLIFE_ENVIRONMENT: ${APP_ENV:-production}
+      # Map pictures for the zone drawing tool (enterprise gaps A4). Empty:
+      # OpenStreetMap. Another provider also needs ADMIN_MAP_TILE_ORIGINS.
+      ADMIN_MAP_TILE_URL: ${ADMIN_MAP_TILE_URL:-}
+      ADMIN_MAP_ATTRIBUTION: ${ADMIN_MAP_ATTRIBUTION:-}
     restart: unless-stopped
     # The portal answers its sign-in page (audits NF-148, NF-069).
     healthcheck:
@@ -719,12 +725,19 @@ services:
       AUTH_RATE_PER_MINUTE: ${AUTH_RATE_PER_MINUTE:-20}
       OTP_RATE_PER_MINUTE: ${OTP_RATE_PER_MINUTE:-6}
       API_RATE_PER_MINUTE: ${API_RATE_PER_MINUTE:-600}
+      # The public status page (docs/ops/status-page.md). Plain http on a
+      # local name until set, so no certificate is asked for.
+      STATUS_HOST: ${STATUS_HOST:-http://status.localhost}
+      # Where the admin console's zone map may load pictures from (A4).
+      ADMIN_MAP_TILE_ORIGINS: ${ADMIN_MAP_TILE_ORIGINS:-https://tile.openstreetmap.org}
     volumes:
       # The Caddyfile is in the image (so a release can tell whether it
       # changed); the block list and per-environment snippets are mounted, so
       # an address can be blocked with a reload, without a release.
       - ./caddy:/etc/caddy/conf.d:ro
       - api-storage:/srv/storage:ro
+      # The status page's own files (docs/ops/status-page.md).
+      - ./status-page:/srv/status:ro
       - caddy-data:/data
       - caddy-config:/config
     restart: unless-stopped

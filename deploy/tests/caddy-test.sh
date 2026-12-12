@@ -39,6 +39,7 @@ env_args=(
     -e ADMIN_HOST=http://admin.test -e RESTAURANT_HOST=http://restaurant.test -e API_HOST=http://api.test
     -e "ADMIN_ALLOWED_IPS=203.0.113.0/24" -e "ADMIN_VPN_RANGE=10.99.0.0/24" -e "BLOCKED_IPS=198.51.100.7"
     -e DEPLOY_ENV=staging -e OTP_RATE_PER_MINUTE=3 -e AUTH_RATE_PER_MINUTE=5 -e API_RATE_PER_MINUTE=600
+    -e STATUS_HOST=http://status.test -e ADMIN_MAP_TILE_ORIGINS=https://tiles.example.test
 )
 
 echo "==> caddy validate"
@@ -113,6 +114,11 @@ header_has "no path or query in a Referer" '^referrer-policy: strict-origin\s*$'
 echo "==> passes through"
 check "an API read reaches the API" 200 "${apih[@]}" "$base/api/v1/health"
 check "a portal page reaches the portal" 200 -H 'Host: restaurant.test' "http://127.0.0.1:$port/login"
+
+echo "==> status page (docs/ops/status-page.md)"
+check "the status page's data reaches the API" 200 -H 'Host: status.test' "http://127.0.0.1:$port/live.json"
+header_has "status page content policy" "^content-security-policy: default-src 'none'; script-src 'self'" -H 'Host: status.test' "http://127.0.0.1:$port/live.json"
+check "the alert webhook is hidden on the API's address" 404 "${apih[@]}" -X POST "$base/api/v1/admin/status-alerts"
 
 echo "==> hidden and refused"
 check "admin API hidden" 404 "${apih[@]}" "$base/api/v1/admin/orders"
