@@ -5,6 +5,7 @@ import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api } from "@/lib/api";
 import { getT } from "@/lib/i18n/server";
 import type { ZoneList } from "@/lib/zones-types";
+import { ActionLink, PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -26,15 +27,11 @@ export default async function ZonesPage() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t("zones.title")}</h1>
-        <form method="get" action="/zones/export">
-          <button type="submit" className="rounded-lg border border-black/20 px-3 py-1.5 text-xs font-semibold">
-            {t("zones.exportAll")}
-          </button>
-        </form>
-      </div>
-      <p className="text-sm text-black/65">{t("zones.intro")}</p>
+      <PageHeader
+        title={t("zones.title")}
+        description={t("zones.intro")}
+        actions={<ActionLink href="/zones/export" plain>{t("zones.exportAll")}</ActionLink>}
+      />
 
       {list.cities.map((city) => {
         const zones = list.zones.filter((z) => z.city?.id === city.id);
@@ -43,7 +40,7 @@ export default async function ZonesPage() {
             key={city.id}
             title={city.name}
             action={
-              <Link href={`/zones/new?city=${city.id}`} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white">
+              <Link href={`/zones/new?city=${city.id}`} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary">
                 {t("zones.new")}
               </Link>
             }

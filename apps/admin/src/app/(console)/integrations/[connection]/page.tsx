@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { DecisionForm } from "@/components/decision-form";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill, Table } from "@/components/ui";
@@ -7,10 +5,11 @@ import { ApiError, api, shortDateTime } from "@/lib/api";
 import { changeConnection } from "@/lib/integration-actions";
 import { percent, type PosConnection, type PosDelivery } from "@/lib/integration-types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
-const box = "mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm";
+const box = "mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm";
 
 const STATUS_LABEL = {
   pending: "partners.delivery.pending",
@@ -53,12 +52,10 @@ export default async function ConnectionPage({ params }: { params: Promise<{ con
 
   return (
     <>
-      <Link href="/integrations" className="text-sm underline">
-        {t("integrations.title")}
-      </Link>
-      <h1 className="text-xl font-semibold">
-        {c.branch?.restaurant} · {c.branch?.name}
-      </h1>
+      <PageHeader
+        title={<>{c.branch?.restaurant} · {c.branch?.name}</>}
+        breadcrumbs={[{ label: t("integrations.title"), href: "/integrations" }]}
+      />
 
       <Card title={t("integrations.connection")}>
         <div className="flex flex-wrap items-center gap-2 text-sm">

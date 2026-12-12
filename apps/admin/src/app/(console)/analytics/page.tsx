@@ -5,6 +5,7 @@ import { ApiError, api, money } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { Analytics, CityOption } from "@/lib/support-types";
+import { PageHeader, FilterBar, FilterField, filterControl } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -58,40 +59,29 @@ export default async function AnalyticsPage({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t("analytics.title")}</h1>
-        <p className="text-sm text-black/65">
-          {t("analytics.period", { from: dayLabel(data.period.from, locale), to: dayLabel(data.period.to, locale), days: data.period.days, where })}
-        </p>
-      </div>
+      <PageHeader
+        title={t("analytics.title")}
+        description={<>{t("analytics.period", { from: dayLabel(data.period.from, locale), to: dayLabel(data.period.to, locale), days: data.period.days, where })} {t("analytics.periodHint", { timezone: data.period.timezone })}</>}
+      />
 
-      <Card>
-        <form method="get" className="grid gap-3 text-sm sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
-          <label className="block">
-            <span className="text-black/60">{t("analytics.from")}</span>
-            <input type="date" name="from" defaultValue={kept.from ?? data.period.from} className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2" />
-          </label>
-          <label className="block">
-            <span className="text-black/60">{t("analytics.to")}</span>
-            <input type="date" name="to" defaultValue={kept.to ?? data.period.to} className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2" />
-          </label>
-          <label className="block">
-            <span className="text-black/60">{t("analytics.city")}</span>
-            <select name="city_id" defaultValue={kept.city_id ?? ""} className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2">
-              <option value="">{t("analytics.allCities")}</option>
-              {cities.map((city) => (
-                <option key={city.id} value={city.id}>
-                  {city.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="submit" className="rounded-lg bg-primary px-4 py-2 font-medium text-on-primary">
-            {t("analytics.show")}
-          </button>
-        </form>
-        <p className="mt-2 text-xs text-black/65">{t("analytics.periodHint", { timezone: data.period.timezone })}</p>
-      </Card>
+      <FilterBar action="/analytics" active={Boolean(kept.from || kept.to || kept.city_id)} submitLabel={t("analytics.show")}>
+        <FilterField label={t("analytics.from")}>
+          <input type="date" name="from" defaultValue={kept.from ?? data.period.from} className={filterControl} />
+        </FilterField>
+        <FilterField label={t("analytics.to")}>
+          <input type="date" name="to" defaultValue={kept.to ?? data.period.to} className={filterControl} />
+        </FilterField>
+        <FilterField label={t("analytics.city")}>
+          <select name="city_id" defaultValue={kept.city_id ?? ""} className={filterControl}>
+            <option value="">{t("analytics.allCities")}</option>
+            {cities.map((city) => (
+              <option key={city.id} value={city.id}>
+                {city.name}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+      </FilterBar>
 
       <StatRow>
         <Stat label={t("analytics.orders")} value={String(totals.orders)} hint={t("analytics.ordersHint")} />

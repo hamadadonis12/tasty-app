@@ -7,6 +7,7 @@ import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import { decideApplication } from "@/lib/decision-actions";
 import type { RestaurantApplication } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { PageHeader, ViewTabs } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -33,15 +34,12 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("applications.title")}</h1>
+      <PageHeader title={t("applications.title")} description={t("desc.applications")} />
 
-      <nav className="flex gap-3 text-sm">
-        {(["submitted", "approved", "rejected"] as const).map((s) => (
-          <Link key={s} href={`/applications?status=${s}`} className={s === status ? "font-semibold underline" : "text-black/70"}>
-            {t(`applications.status.${s}`)}
-          </Link>
-        ))}
-      </nav>
+      <ViewTabs
+        label={t("page.filters")}
+        items={(["submitted", "approved", "rejected"] as const).map((s) => ({ href: `/applications?status=${s}`, label: t(`applications.status.${s}`), current: s === status }))}
+      />
 
       <Card title={t("applications.title")}>
         {applications.items.length === 0 ? (
@@ -68,7 +66,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                     <DecisionForm action={decideApplication} label={t("applications.approve")} confirm className="flex flex-wrap items-end gap-2">
                       <input type="hidden" name="application" value={application.id} />
                       <input type="hidden" name="decision" value="approve" />
-                      <input name="note" placeholder={t("applications.note")} className="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
+                      <input name="note" placeholder={t("applications.note")} className="rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm" />
                     </DecisionForm>
                     <DecisionForm action={decideApplication} label={t("applications.reject")} confirm danger className="flex flex-wrap items-end gap-2">
                       <input type="hidden" name="application" value={application.id} />
@@ -77,7 +75,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                         name="note"
                         required
                         placeholder={t("applications.reason")}
-                        className="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
+                        className="rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
                       />
                     </DecisionForm>
                   </div>

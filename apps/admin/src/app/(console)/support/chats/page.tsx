@@ -7,6 +7,7 @@ import { saveCannedReply, takeChat } from "@/lib/advanced-actions";
 import type { CannedReply, ChatSummary } from "@/lib/advanced-types";
 import { ApiError, ago, api, apiPage } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { PageHeader, ViewTabs } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -38,26 +39,22 @@ export default async function SupportChatsPage({ searchParams }: { searchParams:
 
   return (
     <>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-semibold">{t("chat.title")}</h1>
-        <p className="text-sm text-black/60">
-          {t("chat.waitingNow", { count: Number(meta.waiting ?? 0) })} ·{" "}
-          {t("chat.targets", { first: Number(meta.first_response_minutes ?? 0), reply: Number(meta.reply_minutes ?? 0) })}
-        </p>
-      </div>
+      <PageHeader
+        title={t("chat.title")}
+        description={t("chat.targets", { first: Number(meta.first_response_minutes ?? 0), reply: Number(meta.reply_minutes ?? 0) })}
+        badges={<Pill tone={Number(meta.waiting ?? 0) > 0 ? "warn" : "neutral"}>{t("chat.waitingNow", { count: Number(meta.waiting ?? 0) })}</Pill>}
+      />
 
-      <Card>
-        <div className="flex flex-wrap gap-2 text-sm">
-          {VIEWS.map((v) => (
-            <Link key={v} href={`/support/chats?view=${v}${mine === "1" ? "&mine=1" : ""}`} className={`rounded-full px-3 py-1 ${view === v ? "bg-ink text-white" : "bg-black/5"}`}>
-              {t(`chat.view_${v}`)}
-            </Link>
-          ))}
-          <Link href={`/support/chats?view=${view}${mine === "1" ? "" : "&mine=1"}`} className={`rounded-full px-3 py-1 ${mine === "1" ? "bg-ink text-white" : "bg-black/5"}`}>
-            {t("chat.mine")}
-          </Link>
-        </div>
-      </Card>
+      <div className="flex flex-wrap items-center gap-3">
+        <ViewTabs
+          label={t("page.filters")}
+          items={VIEWS.map((v) => ({ href: `/support/chats?view=${v}${mine === "1" ? "&mine=1" : ""}`, label: t(`chat.view_${v}`), current: view === v }))}
+        />
+        <ViewTabs
+          label={t("chat.mine")}
+          items={[{ href: `/support/chats?view=${view}${mine === "1" ? "" : "&mine=1"}`, label: t("chat.mine"), current: mine === "1" }]}
+        />
+      </div>
 
       <Card title={t("chat.queue")}>
         {chats.length === 0 ? (

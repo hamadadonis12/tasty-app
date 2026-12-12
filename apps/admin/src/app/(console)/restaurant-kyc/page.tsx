@@ -10,6 +10,7 @@ import { getLocale, getT } from "@/lib/i18n/server";
 
 import { approveDocument, rejectDocument } from "./actions";
 import { EXPIRING_TYPES, type KycDocument } from "./types";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -40,8 +41,7 @@ export default async function RestaurantKycPage({ searchParams }: { searchParams
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("rkyc.title")}</h1>
-      <p className="text-sm text-black/65">{t("rkyc.intro")}</p>
+      <PageHeader title={t("rkyc.title")} description={t("rkyc.intro")} />
       <nav className="flex flex-wrap gap-3 text-sm">
         <Link href="/restaurant-kyc/contracts" className="underline">
           {t("rkyc.contracts")}

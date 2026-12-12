@@ -8,10 +8,11 @@ import { ApiError, api } from "@/lib/api";
 import { createConnection } from "@/lib/integration-actions";
 import { percent, type Integrations } from "@/lib/integration-types";
 import { getT } from "@/lib/i18n/server";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
-const box = "mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm";
+const box = "mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm";
 
 /**
  * POS integrations (docs/integrations/pos-api.md): providers (partner apps
@@ -30,8 +31,7 @@ export default async function IntegrationsPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("integrations.title")}</h1>
-      <p className="text-sm text-black/65">{t("integrations.intro")}</p>
+      <PageHeader title={t("integrations.title")} description={t("integrations.intro")} />
       {!data.webhooks_enabled && (
         <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
           {t("integrations.webhooksOff")}

@@ -7,6 +7,7 @@ import { getLocale, getT } from "@/lib/i18n/server";
 import { markStatementPaid } from "@/lib/operations-actions";
 import type { Statement } from "@/lib/operations-types";
 import { StatementStatus } from "@/components/statement-status";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -29,18 +30,20 @@ export default async function StatementPage({ params }: { params: Promise<{ stat
 
   return (
     <>
-      <h1 className="text-xl font-semibold">
-        {t("ops.statement")} {s.number} <StatementStatus status={s.status} t={t} />
-      </h1>
-      <p className="text-sm text-black/70">
-        {s.party_name} · {shortDate(s.period_start, locale)} — {shortDate(s.period_end, locale)} · {s.currency}
-      </p>
-      {s.party_type === "driver" && (
-        // Where the driver's pay goes, masked (tracker G-121).
-        <p className="text-sm text-black/70">
-          {s.payout_destination ? t("payout.statementTo", { label: s.payout_destination }) : t("payout.statementNoAccount")}
-        </p>
-      )}
+      <PageHeader
+        title={<>{t("ops.statement")} {s.number}</>}
+        breadcrumbs={[{ label: t("ops.finance"), href: "/finance" }]}
+        badges={<StatementStatus status={s.status} t={t} />}
+        description={
+          <>
+            {s.party_name} · {shortDate(s.period_start, locale)} — {shortDate(s.period_end, locale)} · {s.currency}
+            {/* Where the driver's pay goes, masked (tracker G-121). */}
+            {s.party_type === "driver" && (
+              <span className="block">{s.payout_destination ? t("payout.statementTo", { label: s.payout_destination }) : t("payout.statementNoAccount")}</span>
+            )}
+          </>
+        }
+      />
 
       <StatRow>
         <Stat label={t("ops.gross")} value={money(s.gross_minor, s.currency)} />

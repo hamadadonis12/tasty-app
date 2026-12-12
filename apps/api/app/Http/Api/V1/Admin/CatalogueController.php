@@ -98,7 +98,7 @@ final class CatalogueController extends Controller
         $ratings = OrderRating::query()
             ->when(isset($validated['status']), fn ($q) => $q->where('status', $validated['status']))
             ->when($request->boolean('with_comment'), fn ($q) => $q->whereNotNull('comment'))
-            ->when($request->boolean('reported'), fn ($q) => $q->whereNotNull('reported_at')->where('status', 'published')->reorder()->orderBy('reported_at'))
+            ->when($request->boolean('reported'), fn ($q) => $q->reportedAndUnhandled()->reorder()->orderBy('reported_at'))
             ->with(['order:id,public_id,reference', 'restaurant:id,name', 'driver.user:id,name', 'moderator:id,name'])
             ->orderByDesc('id')
             ->paginate(25);

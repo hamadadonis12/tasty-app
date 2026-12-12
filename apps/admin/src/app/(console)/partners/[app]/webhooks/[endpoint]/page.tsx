@@ -1,8 +1,7 @@
-import Link from "next/link";
-
 import { DecisionForm } from "@/components/decision-form";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { PageHeader } from "@/components/page";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import { redeliverWebhook } from "@/lib/partner-actions";
@@ -53,10 +52,10 @@ export default async function WebhookLogPage({
 
   return (
     <>
-      <Link href="/partners" className="text-sm underline">
-        {t("partners.title")}
-      </Link>
-      <h1 className="text-xl font-semibold">{t("partners.log")}</h1>
+      <PageHeader
+        title={t("partners.log")}
+        breadcrumbs={[{ label: t("partners.title"), href: "/partners" }]}
+      />
       <Card title={t("partners.log")}>
         {deliveries.length === 0 ? (
           <Empty title={t("partners.noDeliveries")} />

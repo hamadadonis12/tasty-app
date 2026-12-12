@@ -5,6 +5,7 @@ import { Card, Empty, Table } from "@/components/ui";
 import type { FinanceOverview } from "@/lib/advanced-types";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { ActionLink, PageHeader, FilterBar, FilterField, filterControl } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -36,32 +37,26 @@ export default async function FinanceOverviewPage({ searchParams }: { searchPara
 
   return (
     <>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-semibold">{t("fin.title")}</h1>
-        <Link href="/finance" className="text-sm underline">
-          {t("fin.statements")}
-        </Link>
-      </div>
+      <PageHeader
+        title={t("fin.title")}
+        description={t("fin.period", { from: shortDateTime(data.from, locale), to: shortDateTime(data.to, locale) })}
+        breadcrumbs={[{ label: t("ops.finance"), href: "/finance" }]}
+        actions={
+          <>
+            <ActionLink href={`/downloads/finance-overview?${query}`} plain>{t("fin.download")}</ActionLink>
+            <ActionLink href="/finance">{t("fin.statements")}</ActionLink>
+          </>
+        }
+      />
 
-      <Card>
-        <form method="get" className="flex flex-wrap items-end gap-3 text-sm">
-          <label className="flex flex-col text-xs">
-            <span className="text-black/65">{t("fin.from")}</span>
-            <input type="date" name="from" defaultValue={from ?? data.from.slice(0, 10)} className="rounded-lg border border-black/20 px-2 py-1 text-sm" />
-          </label>
-          <label className="flex flex-col text-xs">
-            <span className="text-black/65">{t("fin.to")}</span>
-            <input type="date" name="to" defaultValue={to ?? data.to.slice(0, 10)} className="rounded-lg border border-black/20 px-2 py-1 text-sm" />
-          </label>
-          <button type="submit" className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white">
-            {t("fin.show")}
-          </button>
-          <a href={`/downloads/finance-overview?${query}`} className="text-xs underline">
-            {t("fin.download")}
-          </a>
-        </form>
-        <p className="mt-2 text-xs text-black/55">{t("fin.period", { from: shortDateTime(data.from, locale), to: shortDateTime(data.to, locale) })}</p>
-      </Card>
+      <FilterBar action="/finance/overview" active={Boolean(from || to)} submitLabel={t("fin.show")}>
+        <FilterField label={t("fin.from")}>
+          <input type="date" name="from" defaultValue={from ?? data.from.slice(0, 10)} className={filterControl} />
+        </FilterField>
+        <FilterField label={t("fin.to")}>
+          <input type="date" name="to" defaultValue={to ?? data.to.slice(0, 10)} className={filterControl} />
+        </FilterField>
+      </FilterBar>
 
       <div className="grid gap-5 md:grid-cols-2">
         <Card title={t("fin.moneyIn")}>

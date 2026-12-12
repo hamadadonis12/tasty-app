@@ -8,6 +8,7 @@ import type { MessageKey } from "@/lib/i18n/messages";
 import { getLocale, getT } from "@/lib/i18n/server";
 
 import { percent, type RestaurantCompliance } from "../types";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -35,12 +36,11 @@ export default async function RestaurantCompliancePage({ params }: { params: Pro
 
   return (
     <>
-      <Link href="/restaurant-kyc" className="text-sm underline">
-        {t("rkyc.title")}
-      </Link>
-      <h1 className="text-xl font-semibold">
-        {c.restaurant.name} <Pill tone={c.ready ? "good" : "warn"}>{c.ready ? t("rkyc.ready") : t("rkyc.notReady")}</Pill>
-      </h1>
+      <PageHeader
+        title={c.restaurant.name}
+        breadcrumbs={[{ label: t("rkyc.title"), href: "/restaurant-kyc" }]}
+        badges={<><Pill tone={c.ready ? "good" : "warn"}>{c.ready ? t("rkyc.ready") : t("rkyc.notReady")}</Pill></>}
+      />
       {!c.ready && (
         <ul className="list-disc pl-5 text-sm">
           {c.missing.map((m) => (

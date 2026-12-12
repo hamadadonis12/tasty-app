@@ -6,6 +6,7 @@ import { ApiError, api, shortDateTime } from "@/lib/api";
 import { addIncidentUpdate, openIncident, overrideComponent } from "@/lib/app-settings-actions";
 import { COMPONENT_STATES, INCIDENT_IMPACTS, INCIDENT_STATUSES, type ComponentState, type StatusPageData } from "@/lib/app-settings-types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -43,8 +44,7 @@ export default async function StatusPageAdmin() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("statusPage.title")}</h1>
-      <p className="text-sm text-black/65">{t("statusPage.intro")}</p>
+      <PageHeader title={t("statusPage.title")} description={t("statusPage.intro")} />
       {!data.webhook_configured && (
         <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
           {t("statusPage.noWebhook")}

@@ -137,7 +137,7 @@ export function UserMenu({
       width="w-72"
       button={
         <>
-          <span aria-hidden="true" className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-ink text-xs font-semibold text-white">
+          <span aria-hidden="true" className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-ink text-xs font-semibold text-surface">
             {initials || "·"}
           </span>
           <span className="hidden max-w-40 truncate lg:inline">{name}</span>

@@ -7,6 +7,7 @@ import { ApiError, api, apiPage, money, shortDateTime } from "@/lib/api";
 import type { Translator } from "@/lib/i18n/translate";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { City } from "@/lib/operations-types";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ export default async function VouchersPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("vch.title")}</h1>
+      <PageHeader title={t("vch.title")} description={t("desc.vouchers")} />
 
       <Card title={t("vch.batches")}>
         {batches.length === 0 ? (

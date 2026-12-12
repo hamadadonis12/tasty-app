@@ -9,6 +9,7 @@ import type { Campaign, Option, Segment, TestRecipient } from "@/lib/advanced-ty
 import { ApiError, api, apiPage, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { City, LoyaltyTier } from "@/lib/operations-types";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,8 @@ export default async function MarketingPage() {
   let campaigns: Campaign[];
   let testers: TestRecipient[];
   let cities: Option[] = [];
+  // Delivery zones by city, for the segment's zone rule.
+  let zones: { city: string; zones: Option[] }[] = [];
   let cuisines: Option[] = [];
   let tiers: { code: string; name: string }[] = [];
   try {
@@ -42,6 +45,7 @@ export default async function MarketingPage() {
       api<LoyaltyTier[]>("/admin/loyalty-tiers").catch(() => []),
     ]);
     cities = rawCities.map((c) => ({ id: c.id, name: c.name }));
+    zones = rawCities.map((c) => ({ city: c.name, zones: (c.zones ?? []).map((z) => ({ id: z.id, name: z.active ? z.name : `${z.name} (${t("mkt.zoneOff")})` })) }));
     cuisines = rawCuisines.map((c) => ({ id: c.id, name: locale === "en" ? c.name_en : c.name_fr }));
     tiers = rawTiers.map((x) => ({ code: x.code, name: locale === "en" ? x.name_en : x.name_fr }));
   } catch (error) {
@@ -50,7 +54,7 @@ export default async function MarketingPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("mkt.title")}</h1>
+      <PageHeader title={t("mkt.title")} description={t("desc.marketing")} />
 
       <Card title={t("mkt.campaigns")}>
         {campaigns.length === 0 ? (
@@ -158,7 +162,7 @@ export default async function MarketingPage() {
                 <details>
                   <summary className="cursor-pointer text-sm font-medium">{s.name}</summary>
                   <div className="mt-3 space-y-3">
-                    <SegmentBuilder segment={s} cities={cities} cuisines={cuisines} tiers={tiers} />
+                    <SegmentBuilder segment={s} cities={cities} cuisines={cuisines} tiers={tiers} zones={zones} />
                     <ActionForm action={archiveSegment} submitLabel={t("mkt.archiveSegment")} tone="quiet">
                       <input type="hidden" name="segment" value={s.id} />
                     </ActionForm>
@@ -171,7 +175,7 @@ export default async function MarketingPage() {
       </Card>
 
       <Card title={t("mkt.newSegment")}>
-        <SegmentBuilder cities={cities} cuisines={cuisines} tiers={tiers} />
+        <SegmentBuilder cities={cities} cuisines={cuisines} tiers={tiers} zones={zones} />
       </Card>
 
       <Card title={t("mkt.testList")}>

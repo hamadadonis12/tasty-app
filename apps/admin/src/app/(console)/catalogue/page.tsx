@@ -5,6 +5,7 @@ import { ApiError, api, apiPage, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { addCatalogueEntry, moderateRating, toggleCatalogueEntry } from "@/lib/operations-actions";
 import type { CatalogueEntry, Rating } from "@/lib/operations-types";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -71,7 +72,7 @@ export default async function CataloguePage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("ops.catalogue")}</h1>
+      <PageHeader title={t("ops.catalogue")} description={t("desc.catalogue")} />
       <div className="grid gap-4 lg:grid-cols-2">
         {list("cuisines", cuisines)}
         {list("tags", tags)}

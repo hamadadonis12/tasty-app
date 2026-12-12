@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api } from "@/lib/api";
 import { getT } from "@/lib/i18n/server";
@@ -8,6 +6,7 @@ import { mapTiles } from "@/lib/zones-map";
 import type { ZoneFeature, ZoneList } from "@/lib/zones-types";
 
 import { ZoneEditor } from "../zone-editor";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -28,13 +27,7 @@ export default async function NewZonePage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <p className="text-sm">
-        <Link href="/zones" className="underline">
-          {t("zones.title")}
-        </Link>
-      </p>
-      <h1 className="text-xl font-semibold">{t("zones.newTitle")}</h1>
-      <p className="text-sm text-black/65">{t("zones.newIntro")}</p>
+      <PageHeader title={t("zones.newTitle")} breadcrumbs={[{ label: t("zones.title"), href: "/zones" }]} description={t("zones.newIntro")} />
       <ZoneEditor kind="create" cities={list.cities} cityId={cityId} others={others} {...mapTiles()} />
     </>
   );

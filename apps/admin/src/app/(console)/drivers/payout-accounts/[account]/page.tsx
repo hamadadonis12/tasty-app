@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { ActionForm, Field } from "@/components/action-form";
 import { Card, Pill } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
@@ -7,6 +5,7 @@ import { ApiError, api, shortDateTime } from "@/lib/api";
 import { rejectPayoutAccount, verifyPayoutAccount } from "@/lib/driver-terms-actions";
 import type { PayoutAccount } from "@/lib/driver-terms-types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -36,13 +35,12 @@ export default async function PayoutAccountPage({ params }: { params: Promise<{ 
 
   return (
     <>
-      <Link href="/drivers/payout-accounts" className="text-sm underline">
-        {t("payout.title")}
-      </Link>
-      <h1 className="text-xl font-semibold">
-        {account.label} <Pill tone={account.state === "in_use" ? "good" : account.state === "pending" ? "warn" : "neutral"}>{t(`payout.state.${account.state}`)}</Pill>
-      </h1>
-      <p className="text-sm text-black/60">{t("payout.audited")}</p>
+      <PageHeader
+        title={account.label}
+        breadcrumbs={[{ label: t("payout.title"), href: "/drivers/payout-accounts" }]}
+        badges={<><Pill tone={account.state === "in_use" ? "good" : account.state === "pending" ? "warn" : "neutral"}>{t(`payout.state.${account.state}`)}</Pill></>}
+        description={t("payout.audited")}
+      />
 
       <Card title={t("payout.details")}>
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">

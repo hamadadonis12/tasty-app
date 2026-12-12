@@ -2,6 +2,7 @@ import { BroadcastComposer } from "@/components/broadcast-composer";
 import { ResumeBroadcast } from "@/components/resume-broadcast";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { PageHeader } from "@/components/page";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, api, apiPage, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -37,7 +38,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("messages.pageTitle")}</h1>
+      <PageHeader title={t("messages.pageTitle")} description={t("desc.messages")} />
 
       <Card title={t("messages.new")}>
         <p className="mb-3 text-sm text-black/65">{t("messages.intro")}</p>

@@ -10,10 +10,11 @@ import { getLocale, getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/messages";
 import type { RiskBlock, RiskDecision, TrustRules } from "@/lib/trust-safety-types";
 import { BlocksCard, DecisionsCard, FlagBlockActions, TrustRulesCard } from "./trust-safety";
+import { PageHeader, ViewTabs } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
-const box = "mt-1 w-24 rounded-xl border border-black/15 bg-white px-3 py-2 text-sm";
+const box = "mt-1 w-24 rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm";
 
 /**
  * Fraud and risk (audit G-118).
@@ -55,7 +56,7 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("risk.title")}</h1>
+      <PageHeader title={t("risk.title")} description={t("desc.risk")} />
 
       <StatRow>
         <Stat label={t("risk.shown")} value={String(flags.total ?? flags.items.length)} />
@@ -63,13 +64,10 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
         <Stat label={t("risk.holding")} value={settings.hold_before_dispatch ? t("risk.on") : t("risk.off")} />
       </StatRow>
 
-      <nav className="flex gap-3 text-sm">
-        {(["open", "cleared", "confirmed"] as const).map((s) => (
-          <Link key={s} href={`/risk?status=${s}`} className={s === status ? "font-semibold underline" : "text-black/70"}>
-            {t(`risk.status.${s}`)}
-          </Link>
-        ))}
-      </nav>
+      <ViewTabs
+        label={t("page.filters")}
+        items={(["open", "cleared", "confirmed"] as const).map((s) => ({ href: `/risk?status=${s}`, label: t(`risk.status.${s}`), current: s === status }))}
+      />
 
       <Card title={t("risk.flags")}>
         {flags.items.length === 0 ? (
@@ -120,7 +118,7 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
                       >
                         <input type="hidden" name="flag" value={flag.id} />
                         <input type="hidden" name="decision" value={decision} />
-                        <input name="note" placeholder={t("risk.note")} className="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
+                        <input name="note" placeholder={t("risk.note")} className="rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm" />
                       </DecisionForm>
                     ))}
                     {flag.order?.on_risk_hold && (

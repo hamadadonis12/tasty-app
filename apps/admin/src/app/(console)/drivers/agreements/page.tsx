@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { ActionForm, Field } from "@/components/action-form";
 import { Card, Empty, Pill } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
@@ -7,6 +5,7 @@ import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import { draftAgreement, publishAgreement } from "@/lib/driver-terms-actions";
 import type { AgreementVersion } from "@/lib/driver-terms-types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -36,13 +35,11 @@ export default async function AgreementsPage() {
 
   return (
     <>
-      <Link href="/drivers" className="text-sm underline">
-        {t("src_layout.drivers")}
-      </Link>
-      <h1 className="text-xl font-semibold">{t("terms.title")}</h1>
-      <p className="text-sm text-black/70">
-        {typeof meta.version_in_force === "string" ? t("terms.inForce", { version: meta.version_in_force }) : t("terms.noneInForce")}
-      </p>
+      <PageHeader
+        title={t("terms.title")}
+        breadcrumbs={[{ label: t("src_layout.drivers"), href: "/drivers" }]}
+        description={<>{typeof meta.version_in_force === "string" ? t("terms.inForce", { version: meta.version_in_force }) : t("terms.noneInForce")}</>}
+      />
 
       <Card title={t("terms.versions")}>
         {versions.length === 0 ? (

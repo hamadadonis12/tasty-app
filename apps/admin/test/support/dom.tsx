@@ -35,11 +35,29 @@ export async function resolveServer(node: ReactNode): Promise<ReactNode> {
     return resolveServer(await (kind as (props: unknown) => Promise<ReactNode>)(element.props));
   }
 
-  const children = element.props.children as ReactNode | undefined;
-  if (children === undefined) return element;
-
   const { cloneElement } = await import("react");
-  return cloneElement(element, undefined, await resolveServer(children));
+
+  /*
+   * Server components passed to a component as props other than children
+   * (a page header's badges and actions, a tab's content) are rendered on
+   * the server too, as Next.js does before handing them to a client
+   * component.
+   */
+  const props: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(element.props)) {
+    if (key === "children") continue;
+    if (isValidElement(value)) props[key] = await resolveServer(value);
+    else if (Array.isArray(value) && value.some((v) => v !== null && typeof v === "object" && !isValidElement(v) && "content" in v)) {
+      props[key] = await Promise.all(
+        value.map(async (v) => (v !== null && typeof v === "object" && "content" in v ? { ...v, content: await resolveServer((v as { content: ReactNode }).content) } : v)),
+      );
+    }
+  }
+
+  const children = element.props.children as ReactNode | undefined;
+  if (children === undefined) return Object.keys(props).length === 0 ? element : cloneElement(element, props);
+
+  return cloneElement(element, props, await resolveServer(children));
 }
 
 export type Rendered = {

@@ -52,7 +52,7 @@ function LoginForm() {
               autoComplete="one-time-code"
               autoFocus
               required
-              className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base tracking-widest"
+              className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-3 text-base tracking-widest"
             />
           </div>
 
@@ -91,7 +91,7 @@ function LoginForm() {
             type="email"
             autoComplete="username"
             required
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-3 text-base"
           />
         </div>
 
@@ -105,7 +105,7 @@ function LoginForm() {
             type="password"
             autoComplete="current-password"
             required
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-3 text-base"
           />
         </div>
 

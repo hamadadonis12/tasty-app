@@ -45,7 +45,7 @@ export function RestaurantStatusForm({
             name="status"
             value={status}
             onChange={(event) => setStatus(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
           >
             {offered("active") && <option value="active">{t("src_c_restaurant_status.active_takes_orders")}</option>}
             {offered("pending") && <option value="pending">{t("src_c_restaurant_status.pending_not_yet_live")}</option>}
@@ -66,7 +66,7 @@ export function RestaurantStatusForm({
             name="reason"
             required={statusNeedsReason(status)}
             placeholder={t("src_c_restaurant_status.shown_to_the_owner")}
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
           />
         </div>
 

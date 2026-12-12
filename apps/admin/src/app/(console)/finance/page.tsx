@@ -14,6 +14,7 @@ import {
   runReconciliation,
 } from "@/lib/operations-actions";
 import type { Adjustment, City, DriverOverCashLimit, ReconciliationReport, Statement } from "@/lib/operations-types";
+import { ActionLink, PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -78,10 +79,16 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("ops.finance")}</h1>
-      <p className="text-sm">
-        <Link className="underline" href="/finance/payments">{t("ops.paymentsOwedBack")}</Link>
-      </p>
+      <PageHeader
+        title={t("ops.finance")}
+        description={t("desc.finance")}
+        actions={
+          <>
+            <ActionLink href="/finance/overview">{t("nav.financeOverview")}</ActionLink>
+            <ActionLink href="/finance/payments">{t("ops.paymentsOwedBack")}</ActionLink>
+          </>
+        }
+      />
 
       <Card
         title={t("ops.statements")}

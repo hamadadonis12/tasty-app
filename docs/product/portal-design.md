@@ -62,10 +62,8 @@ We made `black` in the theme the near-black text colour. That turned the many `t
 
 ### Dark mode
 
-**Not added.** Neither portal had dark mode before, and the pages still use white and pale-colour
-classes directly in many places. A half-dark portal would look worse than a light one. All colours are
-now CSS variables, so dark mode means one more block of values plus a review of each page. That is left
-for later.
+**Admin console: added** in the second round (see "Admin console, second round" below). **Restaurant
+portal: not yet.** It still uses white and pale-colour classes directly in many places.
 
 ## The frame round every page (app shell)
 
@@ -75,7 +73,7 @@ for later.
   nothing extra is downloaded.
   - Owner: *Service* (Dashboard, Orders) · *Menu* (Menu, Menu extras, Hours, Listing) · *Business*
     (Reports, Payments) · *Settings* (Staff, Setup, Account).
-  - Admin: Overview · *Operations* (Deliveries, Orders, Offers, Failed deliveries, Support) ·
+  - Admin: Overview · *Operations* (Deliveries, Orders, Offers to drivers, Failed deliveries, Support) ·
     *Customers and drivers* · *Restaurants* · *Money* · *Growth* · *Platform*.
   - As before, each person only sees the pages their permissions allow.
 - **Folds to icons.** The button at the bottom switches between wide and narrow, and this computer
@@ -152,8 +150,134 @@ After only: [owner orders on a phone](portal-design/owner-orders-phone-after.png
 
 ## Left for later
 
-- Dark mode (see above).
-- Some pages still set their own sizes and colours (for example the owner dashboard's own tiles, and
-  page titles at 20 px on some pages and 24 px on others). They follow the new colours already. Moving
-  them onto the shared pieces is page-by-page tidying.
-- The charts keep their pale orange bars. A chart colour set is a separate piece of work.
+- Restaurant portal: dark mode, and moving its pages onto shared page parts like the admin console's
+  (some pages still set their own title sizes and tiles).
+- Restaurant portal charts still use pale orange bars (the admin console's are fixed, below).
+
+## Admin console, second round (December 2026)
+
+Built on branch `closeout/admin-design`. The owner asked for the admin console at an enterprise level.
+
+### The overview is an operations home
+
+The first page now answers "what needs a person right now, and is today normal?"
+
+- **Eight figures**, each with today beside **the same weekday last week, up to the same time of day**
+  (so 11:00 today is compared with 11:00 last Wednesday, never with a whole day): orders today, order
+  value (orders placed and not cancelled, in the city's own currency), orders in progress, late orders,
+  drivers online, average delivery time (placing to delivery), cancelled today and support waiting
+  (open cases plus chats waiting). An arrow and a colour say which way it went and whether that is
+  good: more orders is green, more cancellations or a longer delivery is red. Late orders get a red
+  edge when there are any. Tiles open the page behind them.
+- **Orders by hour**: today's bars in blue, last week's same day in grey behind them (the whole day,
+  so the rest of today can be read against it). "Show as a table" gives the numbers.
+- **Needs action**: every queue waiting for a person, worst first, each a link to its page: late
+  orders, orders waiting for a driver, deliveries not moving, till (POS) connections failing, failed
+  deliveries, support chats waiting, orders held and risk flags, drivers waiting for verification,
+  restaurant papers, driver and restaurant payout accounts, restaurant offers to approve, reported
+  reviews, network access requests, restaurant applications, restaurants asking to go live and driver
+  documents expiring. Only what the person may open is listed. Queues at zero fold into "N more checked,
+  nothing waiting", so the person can see they were checked.
+- **Late right now** lists the first five late orders with the reason, as the live map counts them.
+- Revenue for 14 days, top restaurants and a short "platform at a glance" row stay below.
+
+**Drivers over their cash limit are not listed**: there is no cash limit for drivers in TastyLife yet
+(no such field exists), only the cash each one holds. Adding a limit is a product decision first.
+
+The figures come from one new endpoint, `GET /admin/dashboard/summary` (permission
+`admin.dashboard.view`, tests in `tests/Feature/Reporting/DashboardSummaryTest.php`). Till connection
+failures are not in it: they belong to the integrations module, which reporting may not read
+(`ModuleBoundariesTest`), so the page counts them from `GET /admin/integrations` for people allowed to
+open that page. A connection counts as failing when it is live (production, switched on) and a
+message to the till was given up on in the last 24 hours, or its address was switched off.
+
+### One layout on every page
+
+Shared parts in `src/components/page.tsx`, `tabs.tsx` and `ui.tsx`, used by **every page under
+`(console)`** (each page's own title sizes, chip rows and tiles were replaced):
+
+| Part | What it does |
+|---|---|
+| `PageHeader` | Breadcrumbs (on record pages), title (24 px), one sentence saying what the page is for, status badges beside the title, the page's actions on the right. |
+| `FilterBar`, `FilterField` | The filters of a list in one white bar, sent in the address bar as before (a filtered list can be bookmarked), with "Clear" when a filter is set. |
+| `ViewTabs` | Quick views (Waiting / Approved / Rejected, delivery stages, KYC status) as a segmented bar. Replaces the orange chips: orange stays for the main button only. |
+| `ActionPanel` | A header button that opens a small panel. The "Download" (spreadsheet) form of each list lives here instead of under the filters. |
+| `Table` | The heading row stays in view: long lists scroll inside their box (at most 70% of the screen tall). |
+| `Pager` | "Showing 1–25 of 984", previous and next as buttons, page n of m. Keeps the open tab on record pages. |
+| `Empty`, `LoadFailure`, `loading.tsx` | Empty states with a sentence; failures say the call failed (never an empty table); loading shows grey blocks in the shape of a page. |
+| `SummaryCard` + `Tabs` | Record pages: key facts in a grid at the top, then tabs. The open tab is kept in the address (`#history`), arrow keys move between tabs. |
+
+Record pages with a summary card and tabs: order (details, history, deliveries, calls and chat),
+delivery (details, what happened, offers, proof, actions), driver (profile, papers, cash held; a driver
+waiting for verification **opens on their papers**), customer (details, orders, points, problems) and
+restaurant (branches, people, setup, pictures, status). Problems that need a person (a risk hold, a
+driver asking for help, a locked handover) stay above the tabs, never hidden in one.
+
+### Charts
+
+Chart colours are tokens (`--tl-chart-1`, `--tl-chart-compare`, `--tl-chart-grid`), each with a dark
+value: one blue for the figure being read, a grey for what it is compared with. No more pale orange
+bars (orange looked like something to press). Bars have rounded tops on the baseline, a wider
+invisible hover target shows the exact value, and each chart has "Show as a table".
+
+### Dark mode
+
+- Chosen in the **user menu**: Automatic (the computer's setting, followed live), Light or Dark.
+  Remembered on this computer (`localStorage`, key `tastylife.theme`).
+- A small script in `<head>` (`src/lib/theme.ts`) sets `<html data-theme>` before the page is drawn, so
+  a dark page never flashes white. Caddy's policy already allows inline scripts for the portals.
+- One block of dark values in `globals.css`. Pages still use a few of Tailwind's own shades directly
+  (red-50 behind an error, emerald-800 for "saved"); those shades get dark values in the same block, so
+  no page needed its own dark classes. Strong button colours (red-700 with white text) are unchanged.
+  Map pictures are darkened in dark mode.
+- **Contrast** (WCAG AA asks 4.5:1 for text), dark: text on cards 15.8:1; less important grey text
+  7.1:1 (6.4:1 on a grey panel); half-strength text 4.9:1; coloured badge and notice text 8.8:1 or more
+  on its tinted background; near-black on the orange button 9.3:1; chart bars 5.0:1 (blue) and 3.5:1
+  (grey). Light: the grey chart colour was darkened to reach 3.1:1, and new text uses at least 60%
+  strength (4.7:1).
+
+### Screens that were missing
+
+- **Restaurant offers** (`/offers`, menu: Restaurants): the offers restaurants make in their portal,
+  waiting ones first, with the text exactly as customers read it, approve, and reject with a reason the
+  restaurant sees. The switch "Approve new offers before they go live" is on the same page. API:
+  `OfferReviewController` (already there).
+- **Reported reviews** (`/reviews`): reviews a restaurant reported, oldest report first, with the
+  reason and note. "Hide review" (with a reason code) or "Keep it published". **API fix:** keeping a
+  review used to leave it in the reported queue forever (the queue only looked at "reported and still
+  published"). It now also leaves out reviews moderated after the report (`OrderRating::
+  scopeReportedAndUnhandled`); the report itself stays on record. The overview counts the same way.
+- **Accepting orders by itself** on the restaurant page (Branches tab): per branch, whether it is on
+  now, who decided (the restaurant or TastyLife), the restaurant's own choice, and TastyLife's decision
+  (let the restaurant choose / always on / always off) with a note the restaurant sees.
+- **Delivery zones in marketing segments**: the segment builder lists each city's delivery zones
+  (switched-off ones marked) for the "has a saved address in these zones" rule the API already had.
+- **Live operations map**: a real street map (Leaflet with OpenStreetMap pictures, as on the zones page;
+  `ADMIN_MAP_TILE_URL` can point elsewhere) instead of dots on a blank square. Restaurants, drop-off
+  areas (still rounded to about 100 m), drivers (free, busy, position too old), late orders in red and
+  orders waiting for a driver dashed. Clicking an order selects it for "give to a driver". The map frames
+  everything when it opens or the city changes, then stays where the person put it during live
+  refreshes.
+
+### Screenshots
+
+Demo data (`DemoSeeder`) on a scratch database, 1440 px wide, in
+[`portal-design/admin/`](portal-design/admin/). The sandbox these were taken in could not reach
+OpenStreetMap, so the live map shows its markers on a grey background; on a real server the streets
+appear behind them.
+
+| | Before | After |
+|---|---|---|
+| Overview | ![](portal-design/admin/admin-home-before.png) | ![](portal-design/admin/admin-home-after.png) |
+| Orders | ![](portal-design/admin/admin-orders-before.png) | ![](portal-design/admin/admin-orders-after.png) |
+| Deliveries | ![](portal-design/admin/admin-deliveries-before.png) | ![](portal-design/admin/admin-deliveries-after.png) |
+| Live map | ![](portal-design/admin/admin-live-map-before.png) | ![](portal-design/admin/admin-live-map-after.png) |
+| Restaurants | ![](portal-design/admin/admin-restaurants-before.png) | ![](portal-design/admin/admin-restaurants-after.png) |
+| Drivers | ![](portal-design/admin/admin-drivers-before.png) | ![](portal-design/admin/admin-drivers-after.png) |
+| A restaurant | ![](portal-design/admin/admin-restaurant-detail-before.png) | ![](portal-design/admin/admin-restaurant-detail-after.png) |
+
+Dark mode: [overview](portal-design/admin/admin-home-dark-after.png),
+[live map](portal-design/admin/admin-live-map-dark-after.png),
+[restaurant offers](portal-design/admin/admin-offers-dark-after.png),
+[reported reviews](portal-design/admin/admin-reviews-dark-after.png),
+[a restaurant](portal-design/admin/admin-restaurant-detail-dark-after.png).
