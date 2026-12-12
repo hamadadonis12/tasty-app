@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Deliveries;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Features\FeatureFlags;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Shared\ErrorCode;
@@ -177,6 +178,31 @@ final class DeliveryChat
             // Masked numbers are said, so neither side wonders where theirs went.
             'privacy_note' => __('Phone numbers and email addresses are hidden in messages.'),
         ];
+    }
+
+    /**
+     * For the button on the order (customer) or the delivery (driver):
+     * whether the chat can be opened now, and how many messages from the
+     * other side wait unread - the badge. Closed (no driver yet, past the
+     * window, or the order-chat switch off for this person): no button.
+     *
+     * @return array{available: bool, unread: int}
+     */
+    public function badge(Delivery $delivery, string $role): array
+    {
+        $closed = ['available' => false, 'unread' => 0];
+
+        if ($delivery->getAttribute('driver_id') === null || ! $this->isOpen($delivery)) {
+            return $closed;
+        }
+
+        $user = User::query()->find($this->party($delivery, $role)['user_id']);
+
+        if (! $user instanceof User || ! app(FeatureFlags::class)->active('order-chat', $user)) {
+            return $closed;
+        }
+
+        return ['available' => true, 'unread' => $this->unread($delivery, $role)];
     }
 
     /** Messages from the other side not read yet. */

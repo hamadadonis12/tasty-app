@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Resources;
 
 use App\Application\Cities\CityDirectory;
+use App\Application\Deliveries\DeliveryChat;
 use App\Application\Deliveries\FailedDeliveries;
 use App\Application\Orders\OrderArrival;
 use App\Application\Orders\OrderTips;
@@ -292,6 +293,7 @@ final class CustomerOrderResource
         if ($delivery === null) {
             $tracking['delivery'] = null;
             $tracking['driver'] = null;
+            $tracking['chat'] = null;
 
             return $tracking;
         }
@@ -307,9 +309,14 @@ final class CustomerOrderResource
 
         if ($driver === null) {
             $tracking['driver'] = null;
+            $tracking['chat'] = null;
 
             return $tracking;
         }
+
+        // The chat with the driver (package "After ordering"): whether it can
+        // be opened and how many of the driver's messages are unread.
+        $tracking['chat'] = app(DeliveryChat::class)->badge($delivery, 'customer');
 
         $location = $delivery->stage->isActive() ? $driver->currentLocation : null;
 

@@ -287,6 +287,8 @@ final class ModuleBoundariesTest extends TestCase
         // Payments -> Support: an owner opens a dispute from the finance screen.
         'Api/V1/Owner/FinanceController.php => App\Application\Disputes\Disputes',
         // Ordering -> Fulfilment: the customer's order says why its delivery failed.
+        // Ordering -> Fulfilment: the chat button's unread badge on the tracking answer.
+        'Api/V1/Resources/CustomerOrderResource.php => App\Application\Deliveries\DeliveryChat',
         'Api/V1/Resources/CustomerOrderResource.php => App\Application\Deliveries\FailedDeliveries',
     ];
 

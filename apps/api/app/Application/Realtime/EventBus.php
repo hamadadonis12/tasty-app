@@ -326,16 +326,6 @@ final class EventBus
     }
 
     /**
-     * Who is entitled to hear about this delivery.
-     *
-     * The assigned driver, the branch, the restaurant, and the customer whose
-     * order it is. Deliberately not other drivers - a driver learning the
-     * progress of deliveries that are not theirs is a map of everyone else's
-     * work - and deliberately not other customers.
-     *
-     * @return array<int, array{0: string, 1: int}>
-     */
-    /**
      * The driver's position moved: the customer whose order they carry is
      * nudged, so the tracking map moves at once instead of at the next
      * check. Socket only and identifiers only, like everything on the
@@ -370,6 +360,16 @@ final class EventBus
         }
     }
 
+    /**
+     * Who is entitled to hear about this delivery.
+     *
+     * The assigned driver, the branch, the restaurant, and the customer whose
+     * order it is. Deliberately not other drivers - a driver learning the
+     * progress of deliveries that are not theirs is a map of everyone else's
+     * work - and deliberately not other customers.
+     *
+     * @return array<int, array{0: string, 1: int}>
+     */
     private function deliveryAudiences(Delivery $delivery): array
     {
         $audiences = [

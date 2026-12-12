@@ -272,4 +272,32 @@ final class OrderChatTest extends TestCase
 
         $this->actingAs($this->customerUser)->getJson($this->customerPath())->assertNotFound();
     }
+
+    #[Test]
+    public function the_order_and_the_delivery_carry_the_unread_badge(): void
+    {
+        $this->actingAs($this->driver->user)->postJson($this->driverPath(), ['quick_reply' => 'outside'])->assertCreated();
+        $this->actingAs($this->driver->user)->postJson($this->driverPath(), ['text' => 'Blue gate?'])->assertCreated();
+
+        $this->actingAs($this->customerUser)->getJson("/api/v1/customer/orders/{$this->order->public_id}/tracking")
+            ->assertOk()
+            ->assertJsonPath('data.chat.available', true)
+            ->assertJsonPath('data.chat.unread', 2);
+
+        $this->actingAs($this->driver->user)->getJson('/api/v1/driver/delivery/current')
+            ->assertOk()
+            ->assertJsonPath('data.delivery.chat.available', true)
+            ->assertJsonPath('data.delivery.chat.unread', 0);
+
+        $last = (int) DeliveryChatMessage::query()->max('id');
+        $this->actingAs($this->customerUser)->postJson($this->customerPath('/read'), ['up_to' => $last])->assertOk();
+        $this->actingAs($this->customerUser)->getJson("/api/v1/customer/orders/{$this->order->public_id}/tracking")
+            ->assertJsonPath('data.chat.unread', 0);
+
+        // Past the window after delivery: no button any more.
+        $this->delivery->forceFill(['stage' => DeliveryStage::Delivered, 'delivered_at' => now()->subMinutes(31)])->save();
+        $this->order->forceFill(['status' => 'delivered', 'delivered_at' => now()->subMinutes(31)])->save();
+        $after = $this->actingAs($this->customerUser)->getJson("/api/v1/customer/orders/{$this->order->public_id}/tracking")->assertOk();
+        $this->assertNotTrue($after->json('data.chat.available'));
+    }
 }
