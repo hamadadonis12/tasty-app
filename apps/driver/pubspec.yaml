@@ -44,6 +44,17 @@ dependencies:
   # flutter_callkit_incoming; run `flutter pub get` to update pubspec.lock.
   tastylife_calls:
     path: ../../packages/tastylife_calls
+  # Crash reports from release builds to Firebase Crashlytics, beside Sentry,
+  # and product analytics behind the driver's consent (close-out B3); see
+  # lib/services/crash_reporting.dart and lib/services/analytics.dart. The
+  # versions released together with the firebase_core tastylife_push uses
+  # (Flutter BoM 5.2.0), as in the customer app. crypto (already in
+  # pubspec.lock) turns the driver id into a code that does not show it.
+  # Run `flutter pub get` to update pubspec.lock.
+  firebase_core: ">=5.1.0 <6.0.0"
+  firebase_crashlytics: ">=6.1.0 <7.0.0"
+  firebase_analytics: ">=13.1.0 <14.0.0"
+  crypto: ^3.0.7
   cupertino_icons: ^2.0.0
   http: ^1.6.0
   flutter_secure_storage: ^11.2.0

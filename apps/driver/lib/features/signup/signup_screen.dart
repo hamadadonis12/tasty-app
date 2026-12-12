@@ -6,6 +6,7 @@ import '../../domain/models/driver_models.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/driver_ui.dart';
 import '../session/driver_session.dart';
+import '../../services/analytics.dart';
 
 /// Applying to drive (audit DA-20): details, then the code sent by text.
 ///
@@ -30,6 +31,12 @@ class _DriverSignupScreenState extends State<DriverSignupScreen> {
   final _code = TextEditingController();
   String _vehicle = 'moto';
   bool _codeSent = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Analytics.instance.track(AnalyticsEvent.signUpStart);
+  }
 
   @override
   void dispose() {

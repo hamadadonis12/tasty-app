@@ -11,6 +11,7 @@ import '../../ui/map_sheet.dart';
 import '../session/driver_session.dart';
 import '../../l10n/app_localizations.dart';
 import 'offer_alert.dart';
+import '../../services/analytics.dart';
 
 /// A pending offer: a card that slides up over the map.
 ///
@@ -33,6 +34,7 @@ class OfferScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Analytics.instance.trackOnce(AnalyticsEvent.offerShown, offer.id, {'offer_id': offer.id, 'grouped': offer.isGrouped});
     final l = AppLocalizations.of(context);
     final session = context.watch<DriverSession>();
     final size = MediaQuery.sizeOf(context);

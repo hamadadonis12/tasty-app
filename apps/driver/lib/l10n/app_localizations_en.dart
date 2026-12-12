@@ -1352,4 +1352,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatMasked => 'A phone number or email was hidden.';
+
+  @override
+  String get analyticsAskTitle => 'Help improve the app?';
+
+  @override
+  String get analyticsAskYes => 'Yes, share';
+
+  @override
+  String get analyticsAskNo => 'No thanks';
+
+  @override
+  String get analyticsAskNote => 'You can change this at any time in Privacy choices.';
 }

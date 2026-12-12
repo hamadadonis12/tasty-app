@@ -4,6 +4,7 @@ import '../../domain/models/order_models.dart';
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
 import '../../state/cart_controller.dart';
+import '../../services/analytics.dart';
 
 /// What "Reorder" managed to put back in the bag (TL-060).
 @immutable
@@ -86,5 +87,6 @@ ReorderOutcome reorderInto(CartController cart, CustomerOrder order, Restaurant 
     added += line.quantity;
   }
 
+  Analytics.instance.track(AnalyticsEvent.reorder, {'order_id': order.id, 'items': added, 'missing': missing.length});
   return ReorderOutcome(added: added, missing: missing);
 }

@@ -40,6 +40,60 @@ to the Runner target once (tick "Copy items if needed" off, target Runner on).
 The GitHub release build uses the production file when no
 `*_GOOGLE_SERVICES_JSON_BASE64` secret is set.
 
+## Crash reports (Crashlytics)
+
+Both apps (customer RM-42; driver close-out B3) send crashes to Crashlytics,
+beside Sentry when the build has `--dart-define=SENTRY_DSN=...`.
+
+- **Release builds only**, and only with Firebase settings (the files above,
+  or the `FIREBASE_*` dart-defines). Debug runs and tests send nothing.
+  Collection is off in the Android manifest and Info.plist until the app turns
+  it on (`lib/services/crash_reporting.dart`).
+- Flutter errors, uncaught Dart errors, and native crashes. The driver app
+  also runs everything in a guarded zone, so an error that escapes every
+  other handler is still reported (to Crashlytics and Sentry).
+- **No personal data.** Customer reports have no user id. Driver reports
+  carry a code made from the driver id (SHA-256 with a fixed prefix, first 32
+  characters), never the id, name or phone number. To find the driver behind a
+  code, compute the same code for the ids in our database.
+- Readable native stack traces need the Crashlytics Gradle plugin or a mapping
+  upload (Android) and dSYM upload (iPhone): see docs/ops/mobile-release.md,
+  "Crash reports". Without them Dart stacks are still readable.
+- Where: Firebase console > TastyLife (or TastyLife Staging) > Crashlytics,
+  then the app.
+
+## Analytics
+
+Product analytics in both apps (close-out B3), through one small facade per
+app (`lib/services/analytics.dart`). The full event list, with what each
+event carries, is [docs/events/client-events.md](../events/client-events.md).
+
+- **Only with the person's yes** to "Help improve the app" (consent purpose
+  `analytics`). Before an answer, events wait in memory only; a no stops
+  everything and deletes the phone's analytics id.
+- Release builds with Firebase settings only.
+- Automatic collection, the advertising id and ad personalisation are off in
+  the Android manifest and Info.plist; the Android AD_ID permission is
+  removed. In the Play Console data safety form: analytics data, collected
+  with consent, not shared, not used for ads. Answer "no" to "does your app
+  use an advertising ID".
+- Where: Firebase console > Analytics > Events (events show within a day;
+  for live checks use DebugView with
+  `adb shell setprop debug.firebase.analytics.app com.tastylife.customer` on a
+  release build of a phone that said yes).
+
+**Packages.** `firebase_analytics` 13.1 and `firebase_crashlytics` 6.1 are the
+versions released with `firebase_core` 5.2 (Flutter BoM 5.2.0). The driver app
+now lists `firebase_core`, `firebase_crashlytics`, `firebase_analytics` and
+`crypto`; the customer app adds `firebase_analytics`. After pulling, run
+`flutter pub get` in `apps/customer` and `apps/driver`, then `pod install` in
+each `ios/` folder, and commit the updated `pubspec.lock` and `Podfile.lock`.
+
+The driver Android build now reads `android/app/google-services.json` the same
+way the customer build does (no Google services Gradle plugin needed), so the
+file copied by `scripts/mobile/firebase-config.sh` starts push, Crashlytics
+and Analytics in the driver app too.
+
 ## Still to do by hand
 
 1. **Apple push key (iPhone pushes, Live Activities, call rings).** Apple

@@ -28,6 +28,7 @@ import '../../widgets/restaurant_facts.dart';
 import '../../widgets/skeleton.dart';
 import 'offers_screen.dart' show showOfferSheet;
 import '../../l10n/tr.dart';
+import '../../services/analytics.dart';
 
 /// `restaurant_detail` — parallax hero → sticky tab bar (Menu / Reviews /
 /// Info) → menu list / reviews list / info panel → sticky bottom bag pill.
@@ -189,6 +190,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   @override
   void initState() {
     super.initState();
+    Analytics.instance.track(AnalyticsEvent.viewRestaurant, {'restaurant_id': widget.restaurant.id, 'branch_id': widget.restaurant.branchId});
     _loadMenu();
     // A menu already in hand: open the banner's dish after the first frame.
     if (widget.openItemId != null) {

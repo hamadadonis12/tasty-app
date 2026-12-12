@@ -8,6 +8,7 @@ import '../../features/session/customer_session.dart';
 import '../../state/cart_controller.dart';
 import 'idempotency_key.dart';
 import '../../l10n/tr.dart';
+import '../../services/analytics.dart';
 
 /// Where checkout has got to.
 enum CheckoutStage {
@@ -639,6 +640,7 @@ class CheckoutController extends ChangeNotifier {
         _keyFor = null;
 
         notifyListeners();
+        Analytics.instance.track(AnalyticsEvent.placeOrder, {'order_id': order.id, 'branch_id': order.branchId, 'value': order.totalCentimes / 100, 'currency': order.currency, 'method': _paymentMethod, 'fulfilment': _fulfilment});
         return true;
       },
       (failure) {
@@ -646,6 +648,7 @@ class CheckoutController extends ChangeNotifier {
           _failure = failure;
           _stage = CheckoutStage.needsReview;
           notifyListeners();
+          Analytics.instance.track(AnalyticsEvent.checkoutProblem, {'reason': failure.code.name});
           return false;
         }
 
@@ -662,6 +665,7 @@ class CheckoutController extends ChangeNotifier {
           _failure = failure;
           _stage = CheckoutStage.ready;
           notifyListeners();
+          Analytics.instance.track(AnalyticsEvent.checkoutProblem, {'reason': failure.code.name});
           return false;
         }
 
@@ -909,6 +913,7 @@ class CheckoutController extends ChangeNotifier {
     _failure = failure;
     _stage = CheckoutStage.failed;
     notifyListeners();
+    Analytics.instance.track(AnalyticsEvent.checkoutProblem, {'reason': failure.code.name});
   }
 
   bool _failAndReturn(ApiFailure failure) {

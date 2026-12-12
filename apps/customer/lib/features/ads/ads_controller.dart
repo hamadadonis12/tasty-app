@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../data/api_ads_repository.dart';
 import '../../domain/models/ad_models.dart';
 import '../session/customer_session.dart';
+import '../../services/analytics.dart';
 
 /// The promoted banners for where the customer is, and the views and taps
 /// to send back (owner request, like HungerStation).
@@ -95,6 +96,7 @@ class AdsController extends ChangeNotifier {
   /// A banner came into view. Counted once per app session.
   void seen(PromotedBanner banner) {
     if (!_seen.add(banner.id)) return;
+    Analytics.instance.track(AnalyticsEvent.bannerView, {'banner_id': banner.id, 'placement': banner.placement});
     _enqueue(AdEvent(banner.id, AdEventKind.impression));
   }
 
@@ -103,6 +105,7 @@ class AdsController extends ChangeNotifier {
     // A tap on a banner never reported as seen still counts as a view.
     seen(banner);
     _enqueue(AdEvent(banner.id, AdEventKind.tap));
+    Analytics.instance.track(AnalyticsEvent.bannerTap, {'banner_id': banner.id, 'placement': banner.placement});
   }
 
   void _enqueue(AdEvent event) {

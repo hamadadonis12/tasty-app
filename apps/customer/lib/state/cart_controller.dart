@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../services/analytics.dart';
 
 /// A single line in the cart.
 @immutable
@@ -291,6 +292,7 @@ class CartController extends ChangeNotifier {
       _items[i] = _items[i].copyWith(quantity: total > maxQuantity ? maxQuantity : total);
     }
     notifyListeners();
+    Analytics.instance.track(AnalyticsEvent.addToBag, {'item_id': item.isCombo ? item.comboId : item.menuItemId, 'branch_id': _branchId, 'quantity': item.quantity, 'value': item.price * item.quantity});
   }
 
   /// Change a line already in the bag (TL-051): its options or quantity.

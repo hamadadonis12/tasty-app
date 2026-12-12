@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/driver_ui.dart';
 import 'driver_privacy.dart';
+import 'analytics_consent.dart';
 
 /// `privacy` - what the driver agrees to (close-out A6): help improving the
 /// app, location in the background, offers by notification or SMS. Off
@@ -56,6 +57,8 @@ class _DriverPrivacyScreenState extends State<DriverPrivacyScreen> {
       ];
     });
     final result = await repository.save({choice.purpose: value});
+    // Analytics follows the switch at once (close-out B3).
+    if (choice.purpose == 'analytics' && result.isSuccess) await AnalyticsConsent.remember(value);
     if (!mounted) return;
     setState(() {
       _saving.remove(choice.purpose);

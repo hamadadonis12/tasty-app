@@ -14,6 +14,7 @@ import 'features/privacy/consent_gate.dart';
 import 'features/chat/order_chat.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
+import 'services/analytics.dart';
 import 'services/crash_reporting.dart';
 import 'services/customer_live_updates.dart';
 import 'services/live_activity.dart';
@@ -54,6 +55,10 @@ void main() async {
   // And to Firebase Crashlytics, from release builds with Firebase settings
   // only (RM-42).
   await CrashReporting.start();
+  // Product analytics, only once the customer said yes to "Help improve
+  // TastyLife?" (close-out B3, docs/events/client-events.md).
+  await Analytics.start(consent: ConsentPrompts.analyticsAllowed);
+  Analytics.instance.track(AnalyticsEvent.appOpen);
   final problem = AppConfig.releaseProblem(AppConfig.fromEnvironment().apiBaseUrl);
   if (problem != null) {
     runApp(MaterialApp(home: Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(problem))))));

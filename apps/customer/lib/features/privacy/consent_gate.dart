@@ -4,6 +4,7 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/tr.dart';
+import '../../services/analytics.dart';
 import '../../state/local_store.dart';
 import '../session/customer_services.dart';
 import 'consents.dart';
@@ -49,7 +50,11 @@ class ConsentPrompts {
         _ => null,
       };
 
-  static Future<void> rememberAnalytics(bool given) => store.setString(analyticsKey, given ? 'yes' : 'no');
+  static Future<void> rememberAnalytics(bool given) async {
+    await store.setString(analyticsKey, given ? 'yes' : 'no');
+    // Takes effect at once: events start, or stop and are forgotten (B3).
+    await Analytics.instance.setAllowed(given);
+  }
 
   /// An answer given as a guest, sent once signed in.
   static Future<void> sendUnsentAnalytics() async {

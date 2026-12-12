@@ -54,6 +54,11 @@ dependencies:
   # same range tastylife_push uses.
   firebase_core: ">=5.1.0 <6.0.0"
   firebase_crashlytics: ">=6.1.0 <7.0.0"
+  # Product analytics behind the customer's consent (close-out B3); see
+  # lib/services/analytics.dart and docs/events/client-events.md. 13.1 is
+  # the line released with firebase_core 5.2 (Flutter BoM 5.2.0). Run
+  # `flutter pub get` to add it to pubspec.lock.
+  firebase_analytics: ">=13.1.0 <14.0.0"
   cupertino_icons: ^2.0.0
   pdf: ^3.13.1
   printing: ^5.15.1

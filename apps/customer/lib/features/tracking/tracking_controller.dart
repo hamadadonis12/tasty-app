@@ -8,6 +8,7 @@ import '../session/customer_session.dart';
 import '../../l10n/tr.dart';
 import '../../services/customer_live_updates.dart';
 import '../../services/live_order_card.dart';
+import '../../services/analytics.dart';
 
 /// Following a real order.
 ///
@@ -289,6 +290,7 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
     // Delivered earns points; cancelled does not. The server decides which,
     // and these only re-read what it decided.
     if (status == 'delivered') {
+      Analytics.instance.trackOnce(AnalyticsEvent.orderDelivered, _order!.id, {'order_id': _order!.id});
       await onDelivered?.call();
     } else if (status == 'cancelled') {
       await onCancelled?.call();
