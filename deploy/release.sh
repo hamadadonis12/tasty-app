@@ -115,6 +115,17 @@ if tl_profile_enabled calls; then
             tl_die "The call relay is on but TURN_SECRET is missing from the encrypted settings. Add one (openssl rand -hex 32): sops $TL_ENV_BASE.sops"
         fi
     fi
+    # TURN over TLS needs its certificate; without it the relay would not
+    # start at all, so stop here and say what is missing.
+    turn_tls_port="$(tl_setting TURN_TLS_PORT)"
+    if [ -n "$turn_tls_port" ] && [ "$turn_tls_port" != "0" ]; then
+        turn_tls_dir="$(tl_setting TURN_TLS_DIR)"
+        turn_tls_dir="${turn_tls_dir:-./turn-tls}"
+        case "$turn_tls_dir" in /*) ;; *) turn_tls_dir="$TL_ROOT/deploy/${turn_tls_dir#./}" ;; esac
+        for file in fullchain.pem privkey.pem; do
+            [ -r "$turn_tls_dir/$file" ] || tl_die "TURN_TLS_PORT is $turn_tls_port but $turn_tls_dir/$file is missing: put the certificate for $(tl_setting TURN_HOST) there, or set TURN_TLS_PORT=0 (docs/ops/in-app-calls.md)."
+        done
+    fi
 fi
 
 if tl_profile_enabled monitoring && [ -z "$(tl_setting METRICS_TOKEN)" ]; then

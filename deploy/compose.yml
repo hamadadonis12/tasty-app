@@ -129,6 +129,8 @@ x-api-env: &api-env
   FEATURE_IN_APP_CALLS_PERCENT: ${FEATURE_IN_APP_CALLS_PERCENT:-100}
   TURN_HOST: ${TURN_HOST:-}
   TURN_PORT: ${TURN_PORT:-3478}
+  # TURN over TLS (turns:) on this port, offered to the phones; 0 off.
+  TURN_TLS_PORT: ${TURN_TLS_PORT:-0}
   TURN_SECRET: ${TURN_SECRET:-}
   TURN_CREDENTIAL_TTL_SECONDS: ${TURN_CREDENTIAL_TTL_SECONDS:-5400}
   LOG_SLACK_WEBHOOK_URL: ${LOG_SLACK_WEBHOOK_URL:-}
@@ -648,6 +650,13 @@ services:
   # (ansible: tastylife_turn_enabled). The API gives each call a password
   # made from TURN_SECRET that expires; the secret is written to a file
   # inside the container, never put on the command line.
+  #
+  # TURN over TLS (turns:, close-out), for networks that let only
+  # HTTPS-like traffic out (hotel and office Wi-Fi): TURN_TLS_PORT (5349,
+  # or 443 on an address Caddy does not use, TURN_LISTEN_IP) with a
+  # certificate for TURN_HOST in TURN_TLS_DIR (fullchain.pem, privkey.pem,
+  # readable by the relay). 0, the default, leaves it off. A renewed
+  # certificate restarts the relay within ten minutes so it is read again.
   coturn:
     profiles: [calls]
     logging: *logging
@@ -659,9 +668,14 @@ services:
       TURN_PORT: ${TURN_PORT:-3478}
       TURN_MIN_PORT: ${TURN_MIN_PORT:-49160}
       TURN_MAX_PORT: ${TURN_MAX_PORT:-49360}
+      TURN_TLS_PORT: ${TURN_TLS_PORT:-0}
+      # Only to listen on one address (TURN over TLS on 443 beside Caddy).
+      TURN_LISTEN_IP: ${TURN_LISTEN_IP:-}
       # Only behind a NAT (the server's public address is not on its own
       # network card): "public-address" or "public-address/private-address".
       TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
+    volumes:
+      - ${TURN_TLS_DIR:-./turn-tls}:/etc/tastylife-turn-tls:ro
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -673,15 +687,13 @@ services:
         conf=/tmp/turnserver.conf
         umask 077
         printf 'static-auth-secret=%s\n' "$$TURN_SECRET" > "$$conf"
-        set -- -c "$$conf"
-        if [ -n "$$TURN_EXTERNAL_IP" ]; then set -- "$$@" --external-ip="$$TURN_EXTERNAL_IP"; fi
-        exec turnserver "$$@" \
+        set -- -c "$$conf" \
           --log-file=stdout --simple-log --no-cli \
           --listening-port="$$TURN_PORT" \
           --min-port="$$TURN_MIN_PORT" --max-port="$$TURN_MAX_PORT" \
           --realm="$$TURN_HOST" --server-name="$$TURN_HOST" \
           --use-auth-secret --fingerprint --stale-nonce=600 \
-          --no-tls --no-dtls --no-tcp-relay --no-multicast-peers \
+          --no-dtls --no-tcp-relay --no-multicast-peers \
           --no-software-attribute \
           --user-quota=8 --total-quota=1000 --max-bps=64000 \
           --denied-peer-ip=0.0.0.0-0.255.255.255 \
@@ -696,6 +708,36 @@ services:
           --denied-peer-ip=::1 \
           --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
           --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+        if [ -n "$$TURN_EXTERNAL_IP" ]; then set -- "$$@" --external-ip="$$TURN_EXTERNAL_IP"; fi
+        if [ -n "$$TURN_LISTEN_IP" ]; then set -- "$$@" --listening-ip="$$TURN_LISTEN_IP"; fi
+
+        cert=/etc/tastylife-turn-tls/fullchain.pem
+        key=/etc/tastylife-turn-tls/privkey.pem
+        if [ "$$TURN_TLS_PORT" = "0" ] || [ -z "$$TURN_TLS_PORT" ]; then
+          exec turnserver "$$@" --no-tls
+        fi
+        if [ ! -r "$$cert" ] || [ ! -r "$$key" ]; then
+          echo "coturn: TURN_TLS_PORT is set but $$cert or $$key cannot be read (TURN_TLS_DIR; docs/ops/in-app-calls.md)." >&2
+          exit 1
+        fi
+        # Modern TLS only; plain TURN keeps working on TURN_PORT.
+        turnserver "$$@" --tls-listening-port="$$TURN_TLS_PORT" --cert="$$cert" --pkey="$$key" \
+          --no-tlsv1 --no-tlsv1_1 &
+        pid=$$!
+        trap 'kill -TERM "$$pid" 2>/dev/null || true' TERM INT
+        stamp=$$(cat "$$cert" "$$key" | cksum)
+        # A renewed certificate is read at start only: stop, and Docker's
+        # restart policy starts the relay again with it.
+        while kill -0 "$$pid" 2>/dev/null; do
+          sleep 600 &
+          wait $$! || true
+          if [ "$$(cat "$$cert" "$$key" 2>/dev/null | cksum)" != "$$stamp" ]; then
+            echo "coturn: the certificate changed; restarting to use it." >&2
+            kill -TERM "$$pid" 2>/dev/null || true
+            break
+          fi
+        done
+        wait "$$pid" || true
     stop_grace_period: 10s
     restart: unless-stopped
 

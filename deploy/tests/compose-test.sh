@@ -144,9 +144,20 @@ else:
             failures.append(f"the call relay is started without {needed}")
     if not turn.get("image", "").startswith("coturn/coturn:") or turn["image"].endswith(":latest"):
         failures.append("the call relay's image is not a pinned coturn release")
+    # TURN over TLS (close-out): off unless TURN_TLS_PORT is set, then old
+    # TLS versions refused, the certificate mounted read-only, and plain
+    # TLS off when it is not wanted.
+    if turn.get("environment", {}).get("TURN_TLS_PORT") != "0":
+        failures.append("TURN over TLS is not off by default")
+    for needed in ("--tls-listening-port=", "--no-tlsv1 --no-tlsv1_1", "--no-tls", "--no-dtls"):
+        if needed not in script:
+            failures.append(f"the call relay's TLS set-up lacks {needed}")
+    tls_mounts = [v for v in turn.get("volumes") or [] if v.get("target") == "/etc/tastylife-turn-tls"]
+    if len(tls_mounts) != 1 or not tls_mounts[0].get("read_only"):
+        failures.append("the call relay's certificate folder is not mounted read-only")
 for name in ("app", "worker", "scheduler"):
     env = production[name]["environment"]
-    for setting in ("TURN_HOST", "TURN_SECRET", "TURN_PORT", "TURN_CREDENTIAL_TTL_SECONDS"):
+    for setting in ("TURN_HOST", "TURN_SECRET", "TURN_PORT", "TURN_TLS_PORT", "TURN_CREDENTIAL_TTL_SECONDS"):
         if setting not in env:
             failures.append(f"{name} does not get {setting}")
 if production["push-notifications"]["environment"].get("APNS_VOIP_ENABLED") != "false":
@@ -157,6 +168,27 @@ for f in failures:
 if failures:
     sys.exit(1)
 print(f"{len(production)} production services, {len(staging)} staging services: ok")
+PY
+
+echo "==> TURN over TLS reaches the relay and the API when turned on"
+{ cat "$work/production.env"; echo "TURN_TLS_PORT=5349"; echo "TURN_TLS_DIR=/srv/turn-tls"; } > "$work/turn-tls.env"
+docker compose -p tastylife -f "$root/compose.yml" --env-file "$work/turn-tls.env" --profile calls config --format json > "$work/turn-tls.json"
+python3 - "$work/turn-tls.json" <<'PY'
+import json, sys
+services = json.load(open(sys.argv[1]))["services"]
+failures = []
+if services["coturn"]["environment"].get("TURN_TLS_PORT") != "5349":
+    failures.append("the relay does not get TURN_TLS_PORT")
+if services["app"]["environment"].get("TURN_TLS_PORT") != "5349":
+    failures.append("the API does not offer turns: when TURN_TLS_PORT is set")
+sources = [v.get("source") for v in services["coturn"].get("volumes") or [] if v.get("target") == "/etc/tastylife-turn-tls"]
+if sources != ["/srv/turn-tls"]:
+    failures.append(f"the relay's certificate folder is not TURN_TLS_DIR: {sources}")
+for f in failures:
+    print("FAIL:", f)
+if failures:
+    sys.exit(1)
+print("turns: ok")
 PY
 
 echo "==> production refuses to start without a Redis password"
