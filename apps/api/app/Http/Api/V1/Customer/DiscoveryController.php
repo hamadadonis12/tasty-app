@@ -23,6 +23,7 @@ use App\Models\BranchHour;
 use App\Models\BranchMenuItem;
 use App\Models\BranchSpecialDay;
 use App\Models\Cuisine;
+use App\Models\Menu;
 use App\Models\MenuCategory;
 use App\Models\MenuCombo;
 use App\Models\MenuItem;
@@ -387,8 +388,8 @@ final class DiscoveryController extends Controller
                 // Its own serving times, or its menu's (a breakfast menu).
                 'serving_times' => MenuSchedule::present($c->getRelationValue('windows')->isNotEmpty()
                     ? $c->getRelationValue('windows')
-                    : ($c->menu?->windows ?? collect())),
-                'menu_id' => $c->menu?->public_id,
+                    : ($c->getRelationValue('menu') instanceof Menu ? $c->getRelationValue('menu')->windows : collect())),
+                'menu_id' => $c->getRelationValue('menu') instanceof Menu ? $c->getRelationValue('menu')->public_id : null,
                 'items' => $c->items
                     // Hidden items are absent entirely; an out-of-stock item is
                     // shown and marked, because a regular who came for it
