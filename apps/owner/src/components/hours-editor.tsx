@@ -3,6 +3,8 @@
 import { useMemo, useState, useTransition } from "react";
 
 import { saveHours } from "@/lib/actions";
+import { saveChannelHours } from "@/lib/ops-actions";
+import type { Channel } from "@/lib/ops-types";
 import { ErrorPanel } from "@/components/ui";
 import { WEEKDAYS, type OpeningHour } from "@/lib/types";
 import { findProblems, newKey, toPayload, toShifts, type Shift } from "@/lib/hours";
@@ -20,7 +22,16 @@ import type { MessageKey } from "@/lib/i18n/translate";
  * A day can have several shifts (lunch and dinner); every shift the API holds
  * is shown and kept. Day 0 is Monday, the same numbering as the API.
  */
-export function HoursEditor({ branchId, hours }: { branchId: string; hours: OpeningHour[] }) {
+export function HoursEditor({
+  branchId,
+  hours,
+  channel = "all",
+}: {
+  branchId: string;
+  hours: OpeningHour[];
+  /** Which week: all orders, or delivery or pickup only (restaurant ops, item 1). */
+  channel?: Channel;
+}) {
   const [shifts, setShifts] = useState<Shift[]>(() => toShifts(hours));
 
   const t = useT();
@@ -57,7 +68,11 @@ export function HoursEditor({ branchId, hours }: { branchId: string; hours: Open
     setSaved(false);
 
     startTransition(async () => {
-      const result = await saveHours(branchId, toPayload(shifts), intent.key(JSON.stringify(toPayload(shifts))));
+      const key = intent.key(JSON.stringify([channel, toPayload(shifts)]));
+      const result =
+        channel === "all"
+          ? await saveHours(branchId, toPayload(shifts), key)
+          : await saveChannelHours(branchId, channel, toPayload(shifts), key);
 
       if (result.ok) {
         setSaved(true);

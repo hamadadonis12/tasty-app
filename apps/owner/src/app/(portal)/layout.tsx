@@ -17,6 +17,9 @@ const NAV = [
   { href: "/", label: "nav.dashboard", needs: [] },
   { href: "/orders", label: "nav.orders", needs: ["owner.order.view"] },
   { href: "/menu", label: "nav.menu", needs: ["owner.menu.manage", "owner.inventory.manage"] },
+  // Several menus and which branch sells which (restaurant ops, item 4).
+  { href: "/menus", label: "nav.menus", needs: ["owner.menu.manage"] },
+  // Hours, busy and pause, automatic acceptance (restaurant ops, items 1-3).
   { href: "/hours", label: "nav.hours", needs: ["owner.hours.manage"] },
   { href: "/menu-extras", label: "nav.menuExtras", needs: ["owner.menu.manage"] },
   { href: "/listing", label: "nav.listing", needs: ["owner.menu.manage"] },
