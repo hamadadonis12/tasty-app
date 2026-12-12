@@ -9,6 +9,7 @@ use App\Application\Deliveries\DeliveryChat;
 use App\Application\Deliveries\FailedDeliveries;
 use App\Application\Orders\OrderTips;
 use App\Application\Promotions\OfferPricing;
+use App\Application\Restaurants\RestaurantImages;
 use App\Domain\Drivers\DriverCards;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderArrival;
@@ -17,6 +18,7 @@ use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 use App\Models\DeliveryFailure;
 use App\Models\Order;
+use App\Models\Restaurant;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -236,6 +238,9 @@ final class CustomerOrderResource
             'status_history' => self::statusHistory($order),
             // The restaurant's slug, for the logo bundled with the app.
             'restaurant_slug' => $order->branch?->restaurant?->slug,
+            // The restaurant's own logo, small, for the iPhone's Live
+            // Activity: the app downloads it when the card starts (close-out).
+            'restaurant_logo_url' => self::logoUrl($order),
 
             'cancelled_at' => $order->cancelled_at?->toIso8601String(),
             // Translated from a fixed list; a restaurant's own words are
@@ -410,6 +415,31 @@ final class CustomerOrderResource
      *
      * @return array{date: string, time: string, timezone: string}|null
      */
+    /**
+     * The restaurant's logo for the order card on the lock screen: the
+     * smallest stored size still at least 120 pixels wide, as a JPEG any
+     * phone reads; the main logo when there are no sizes; null when the
+     * restaurant has no logo.
+     */
+    public static function logoUrl(Order $order): ?string
+    {
+        $restaurant = $order->branch?->restaurant;
+        if (! $restaurant instanceof Restaurant) {
+            return null;
+        }
+
+        $logo = RestaurantImages::present($restaurant);
+        $best = $logo['logo_url'];
+        // Largest first: the last one still wide enough is the smallest.
+        foreach ($logo['logo_sizes'] as $size) {
+            if ($size['width'] >= 120 && $size['jpeg'] !== null) {
+                $best = $size['jpeg'];
+            }
+        }
+
+        return $best;
+    }
+
     private static function scheduledLocal(Order $order): ?array
     {
         $for = $order->getAttribute('scheduled_for');

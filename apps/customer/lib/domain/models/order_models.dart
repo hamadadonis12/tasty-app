@@ -336,6 +336,7 @@ class CustomerOrder {
     this.cancellationCode,
     this.arrival,
     this.restaurantSlug,
+    this.restaurantLogoUrl,
   });
 
   factory CustomerOrder.fromJson(Map<String, dynamic> json) {
@@ -355,6 +356,7 @@ class CustomerOrder {
           ? ArrivalWindow.fromJson((json['arrival'] as Map).cast<String, dynamic>())
           : null,
       restaurantSlug: json['restaurant_slug'] as String?,
+      restaurantLogoUrl: _httpsOnly(json['restaurant_logo_url']),
       // Ordered for later (G-124).
       scheduledFor: _parseDate(json['scheduled_for']),
       // The same time on the restaurant's clock (QA TL-052).
@@ -533,6 +535,13 @@ class CustomerOrder {
 
   /// The restaurant's slug, for the logo bundled with the app.
   final String? restaurantSlug;
+
+  /// The restaurant's own logo on the server, small (close-out): downloaded
+  /// for the iPhone's Live Activity when its card starts. Only https.
+  final String? restaurantLogoUrl;
+
+  static String? _httpsOnly(Object? value) =>
+      value is String && value.startsWith('https://') ? value : null;
 
   /// Waiting for a payment that can still be made now.
   bool get canPayNow => awaitingPayment && status != 'cancelled' && amountDue > 0;

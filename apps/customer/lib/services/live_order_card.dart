@@ -61,6 +61,7 @@ class LiveOrderCardContent {
     this.plate = '',
     this.driverAvatar,
     this.logoAsset,
+    this.logoUrl,
   });
 
   final String orderId;
@@ -114,6 +115,11 @@ class LiveOrderCardContent {
   /// or null. The native side copies it where the Live Activity and the
   /// widgets can read it.
   final String? logoAsset;
+
+  /// The restaurant's own logo on the server (https), or null. The iPhone's
+  /// Live Activity downloads it when the card starts (CardLogoStore) and
+  /// falls back to [logoAsset] when it cannot.
+  final String? logoUrl;
 
   /// The whole journey as one number, 0...1, for a plain progress bar.
   double get progress => ((step + stepFraction) / 3).clamp(0.0, 1.0);
@@ -322,6 +328,7 @@ class LiveOrderCard {
       onTime: null,
       stage: status,
       logoAsset: logoFor(order),
+      logoUrl: order.restaurantLogoUrl,
     );
   }
 
@@ -356,6 +363,7 @@ class LiveOrderCard {
       onTime: window == null ? null : !window.isLate,
       stage: '$status/${tracking?.stage ?? ''}',
       logoAsset: logoFor(order),
+      logoUrl: order.restaurantLogoUrl,
     );
   }
 

@@ -8,9 +8,11 @@ import WidgetKit
 ///
 /// Channel "tastylife/live_activity" (lib/services/live_activity.dart):
 ///   isSupported -> Bool, start -> Bool, update, end,
-///   appGroup -> {id, reachable} (the App Group from APP_GROUP_ID)
+///   appGroup -> {id, reachable, imagesPath} (the App Group from APP_GROUP_ID)
 ///   (start also carries logoAsset and appLogoAsset: logos bundled with the
-///   app, copied small into the App Group for the card - CardImageStore)
+///   app, copied small into the App Group for the card - CardImageStore -
+///   and logoFile when the app has just downloaded the restaurant's own logo
+///   into imagesPath/downloaded; that one is preferred)
 /// and back to Dart: pushToken {orderId, token}, ended {orderId}.
 ///
 /// Channel "tastylife/order_widget" (lib/services/order_widget.dart):
@@ -53,7 +55,16 @@ final class LiveActivityBridge {
     // too): its id from Flutter/AppGroup.xcconfig, and whether it really is
     // shared with this app.
     if call.method == "appGroup" {
-      result(["id": TastyAppGroup.id, "reachable": TastyAppGroup.isReachable])
+      var answer: [String: Any] = ["id": TastyAppGroup.id, "reachable": TastyAppGroup.isReachable]
+      // Where the app downloads the restaurant's logo for the card.
+      if TastyAppGroup.isReachable, let folder = TastyAppGroup.imagesFolder {
+        try? FileManager.default.createDirectory(
+          at: folder.appendingPathComponent(CardImageStore.downloadsFolder, isDirectory: true),
+          withIntermediateDirectories: true
+        )
+        answer["imagesPath"] = folder.path
+      }
+      result(answer)
       return
     }
 
@@ -108,7 +119,10 @@ final class LiveActivityBridge {
       restaurant: args["restaurant"] as? String ?? "",
       // Copied now: the card cannot load an image while it is drawn, and
       // the server's updates reuse these names.
-      restaurantLogo: CardImageStore.store(asset: args["logoAsset"] as? String),
+      // The restaurant's own logo the app just downloaded, else the one
+      // bundled with the app.
+      restaurantLogo: CardImageStore.store(downloaded: args["logoFile"] as? String)
+        ?? CardImageStore.store(asset: args["logoAsset"] as? String),
       appLogo: CardImageStore.store(asset: args["appLogoAsset"] as? String),
       labels: labels
     )
@@ -212,6 +226,14 @@ enum CardImageStore {
   /// what a Live Activity may hold.
   static let side: CGFloat = 120
 
+  /// Where the Dart side downloads restaurants' own logos (CardLogoStore in
+  /// lib/services/card_logo_store.dart), inside imagesFolder.
+  static let downloadsFolder = "downloaded"
+
+  /// The largest downloaded file read: the Dart side already stops at
+  /// 256 KB; this is a second guard.
+  static let maxDownloadBytes = 512 * 1024
+
   static func store(asset: String?) -> String? {
     guard let asset = asset, !asset.isEmpty, let folder = TastyAppGroup.imagesFolder else { return nil }
     let name = (asset as NSString).lastPathComponent
@@ -222,8 +244,41 @@ enum CardImageStore {
 
     let key = FlutterDartProject.lookupKey(forAsset: asset)
     guard let path = Bundle.main.path(forResource: key, ofType: nil),
-          let image = UIImage(contentsOfFile: path),
-          image.size.width > 0, image.size.height > 0 else { return nil }
+          let image = UIImage(contentsOfFile: path) else { return nil }
+    return write(image, to: target, name: name)
+  }
+
+  /// A restaurant logo the app downloaded into downloaded/<file> (close-out):
+  /// read, made small and stored beside the bundled ones as <file>.png.
+  /// Nil when the name is not one the app makes, the file is missing, too
+  /// big or not an image - the bundled logo is used then.
+  static func store(downloaded file: String?) -> String? {
+    guard let file = file, file.hasPrefix("logo-"), file.count <= 64,
+          file.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+          let folder = TastyAppGroup.imagesFolder else { return nil }
+    let source = folder.appendingPathComponent(downloadsFolder, isDirectory: true).appendingPathComponent(file)
+    let name = "\(file).png"
+    let target = folder.appendingPathComponent(name)
+
+    // The same address was made small before: the file name changes with it.
+    if FileManager.default.fileExists(atPath: target.path),
+       let made = (try? FileManager.default.attributesOfItem(atPath: target.path))?[.modificationDate] as? Date,
+       let downloaded = (try? FileManager.default.attributesOfItem(atPath: source.path))?[.modificationDate] as? Date,
+       made >= downloaded {
+      return name
+    }
+
+    guard let size = (try? FileManager.default.attributesOfItem(atPath: source.path))?[.size] as? NSNumber,
+          size.intValue > 0, size.intValue <= maxDownloadBytes,
+          let data = try? Data(contentsOf: source),
+          let image = UIImage(data: data) else { return nil }
+    return write(image, to: target, name: name)
+  }
+
+  /// Draws [image] at most [side] pixels on its longest side and writes it
+  /// as a PNG. Returns the name, or nil.
+  private static func write(_ image: UIImage, to target: URL, name: String) -> String? {
+    guard image.size.width > 0, image.size.height > 0, let folder = TastyAppGroup.imagesFolder else { return nil }
 
     let scale = min(1, side / max(image.size.width, image.size.height))
     let size = CGSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded())
