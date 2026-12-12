@@ -164,6 +164,9 @@ class FakeBackend {
   Completer<void>? holdNextRestaurants;
   List<SearchDish> searchResults = const [];
 
+  /// Dish id => the branch within reach that sells it (marketing links).
+  Map<String, String> dishBranches = {};
+
   /// The restaurant list a test wants instead of the four demo storefronts
   /// (fees, offers, ratings); null for the usual four.
   List<ServiceableRestaurant>? restaurantsOverride;
@@ -599,7 +602,18 @@ class FakeAuthRepository implements AuthRepository {
     backend.inbox = [
       for (final n in backend.inbox)
         (id == null || n.id == id)
-            ? InboxNotification(id: n.id, type: n.type, title: n.title, body: n.body, read: true, createdAt: n.createdAt)
+            ? InboxNotification(
+                id: n.id,
+                type: n.type,
+                title: n.title,
+                body: n.body,
+                read: true,
+                createdAt: n.createdAt,
+                orderId: n.orderId,
+                supportCaseId: n.supportCaseId,
+                imageUrl: n.imageUrl,
+                link: n.link,
+              )
             : n,
     ];
     return const Success<void>(null);
@@ -790,6 +804,16 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   }) async {
     backend.calls.add('search:$query');
     return Success(backend.searchResults);
+  }
+
+  @override
+  Future<Result<String?>> branchSellingDish({
+    required String itemId,
+    required double lat,
+    required double lng,
+  }) async {
+    backend.calls.add('dish:$itemId');
+    return Success(backend.dishBranches[itemId]);
   }
 
   @override

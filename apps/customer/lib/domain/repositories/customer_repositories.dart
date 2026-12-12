@@ -271,6 +271,14 @@ abstract class DiscoveryRepository {
     required double lat,
     required double lng,
   });
+
+  /// The branch within reach of this point that sells the dish, or null
+  /// when none does (a marketing message that links to a dish).
+  Future<Result<String?>> branchSellingDish({
+    required String itemId,
+    required double lat,
+    required double lng,
+  });
 }
 
 /// Pricing a cart, placing an order, and reading orders back.

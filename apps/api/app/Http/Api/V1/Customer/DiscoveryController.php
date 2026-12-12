@@ -86,15 +86,21 @@ final class DiscoveryController extends Controller
      *
      * The app only searched what it had already downloaded, so a dish in a
      * menu the customer had not opened was never found.
+     *
+     * With `item` (a dish id) instead of `q`, it answers where that one dish
+     * is sold within reach: a marketing message that links to a dish opens
+     * it at a branch that can deliver it (close-out, marketing inbox).
      */
     public function search(Request $request): JsonResponse
     {
         $validated = $this->coordinates($request) + $request->validate([
-            'q' => ['required', 'string', 'min:2', 'max:60'],
+            'q' => ['required_without:item', 'nullable', 'string', 'min:2', 'max:60'],
+            'item' => ['sometimes', 'nullable', 'uuid'],
         ]);
 
+        $item = isset($validated['item']) ? (string) $validated['item'] : null;
         // Accents, apostrophes, plurals and spaces forgiven (QA TL-045).
-        $words = SearchText::words((string) $validated['q']);
+        $words = $item === null ? SearchText::words((string) $validated['q']) : [];
 
         /*
          * The branches that reach this point, as plain values: restaurant id
@@ -105,7 +111,7 @@ final class DiscoveryController extends Controller
          */
         $reach = [];
         // Only punctuation typed: nothing to look for, so nothing is in reach.
-        $branches = $words === [] ? [] : $this->serviceability->serviceableBranches($validated['lat'], $validated['lng']);
+        $branches = $words === [] && $item === null ? [] : $this->serviceability->serviceableBranches($validated['lat'], $validated['lng']);
         foreach ($branches as $row) {
             $branch = $row['branch'];
             $restaurant = $branch->getRelationValue('restaurant');
@@ -125,7 +131,7 @@ final class DiscoveryController extends Controller
         // A restaurant is found by its name and by its cuisines and tags, in
         // both languages and by code: "shawarma", "desserts", "late night"
         // (QA TL-024, TL-044).
-        if ($reach !== []) {
+        if ($reach !== [] && $item === null) {
             Restaurant::query()->whereIn('id', array_keys($reach))->with(['cuisines', 'tags'])->get()
                 ->each(function (Restaurant $restaurant) use (&$reach): void {
                     $labels = [];
@@ -138,7 +144,7 @@ final class DiscoveryController extends Controller
 
         $restaurants = [];
         foreach ($reach as $r) {
-            if (count($restaurants) < 20 && SearchText::matches($r['name'].' '.$r['known_as'], $words)) {
+            if ($item === null && count($restaurants) < 20 && SearchText::matches($r['name'].' '.$r['known_as'], $words)) {
                 $restaurants[] = ['id' => $r['restaurant'], 'branch_id' => $r['branch'], 'name' => $r['name'], 'orderable' => $r['orderable']];
             }
         }
@@ -156,13 +162,14 @@ final class DiscoveryController extends Controller
                     ->whereIn('branch_menus.branch_id', array_column($reach, 'branch_id')))
                 // The dish's name, description, section ("Crepes") and
                 // marks ("spicy", "vegetarian"), compared in plain form.
-                ->where(function ($q) use ($words): void {
+                ->when($item !== null, fn ($q) => $q->where('menu_items.public_id', $item))
+                ->when($item === null, fn ($q) => $q->where(function ($q) use ($words): void {
                     $text = SearchText::compactSql("menu_items.name || ' ' || coalesce(menu_items.description, '') || ' ' || menu_categories.name || ' ' || coalesce(menu_items.dietary::text, '')");
                     foreach ($words as $word) {
                         // Letters and digits only, by construction.
                         $q->whereRaw("{$text} like ?", ['%'.$word.'%']);
                     }
-                })
+                }))
                 ->orderBy('menu_items.name')
                 ->limit(40)
                 ->get(['menu_items.id', 'menu_items.public_id', 'menu_items.name', 'menu_items.price_centimes', 'menu_categories.restaurant_id']);

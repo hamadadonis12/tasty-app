@@ -6,6 +6,7 @@ import '../../features/session/customer_services.dart';
 import '../../features/support/support_screens.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../l10n/tr.dart';
+import '../../services/campaign_link.dart';
 
 /// `notifications_updates` — live log of every notification the user has
 /// received, grouped by date (Today / This Week / Earlier).
@@ -26,6 +27,7 @@ class NotificationEvent {
     this.orderId,
     this.supportCaseId,
     this.imageUrl,
+    this.link,
   });
 
   final String id;
@@ -44,6 +46,9 @@ class NotificationEvent {
 
   /// A marketing message's picture (close-out).
   final String? imageUrl;
+
+  /// Where a marketing message leads when tapped (close-out).
+  final CampaignLink? link;
 }
 
 class NotificationsScreen extends StatefulWidget {
@@ -93,12 +98,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   /// Tapping a notification opens what it is about (TL-055); it used to
-  /// only mark it read.
+  /// only mark it read. A marketing message opens the restaurant, dish,
+  /// offer or screen it leads to (close-out, marketing inbox); marking it
+  /// read also counts it as opened on the server.
   void _open(NotificationEvent event) {
     _markRead(event.id);
     final orderId = event.orderId;
     final caseId = event.supportCaseId;
-    if (orderId != null) {
+    final link = event.link;
+    if (link != null) {
+      openCampaignLink(Navigator.of(context), link, messenger: ScaffoldMessenger.maybeOf(context));
+    } else if (orderId != null) {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => LiveTrackingScreen(orderId: orderId)));
     } else if (caseId != null) {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => SupportRequestScreen(id: caseId)));
@@ -165,6 +175,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             orderId: n.orderId,
             supportCaseId: n.supportCaseId,
             imageUrl: n.imageUrl,
+            link: n.link,
           ),
       ];
       _readIds.addAll(items.where((n) => n.read).map((n) => n.id));

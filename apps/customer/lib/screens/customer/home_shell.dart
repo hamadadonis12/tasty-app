@@ -12,6 +12,8 @@ import '../../features/session/customer_services.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/orders/order_history_screen.dart';
 import '../../features/orders/rate_order_screen.dart';
+import '../../domain/models/notification_models.dart';
+import '../../services/campaign_link.dart';
 import '../../services/order_link.dart';
 import '../../widgets/update_banner.dart';
 import 'smart_search_screen.dart';
@@ -52,6 +54,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     // that there is somewhere to open it (RM-42).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) OrderLink.instance.attach(_openOrder);
+      // Likewise a marketing message's push (close-out, marketing inbox).
+      if (mounted) CampaignLinks.instance.attach(_openCampaign);
       // An order delivered while the app was closed: "How was it?" once
       // (package "After ordering"), if the server says it was never shown.
       if (mounted) unawaited(RatingPrompt.maybeShowLatest(context));
@@ -61,6 +65,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     OrderLink.instance.detach(_openOrder);
+    CampaignLinks.instance.detach(_openCampaign);
     _activeOrderTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -72,6 +77,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => LiveTrackingScreen(orderId: orderId)),
     );
+  }
+
+  /// Where a tapped marketing push leads.
+  Future<void> _openCampaign(CampaignLink link) async {
+    if (!mounted) return;
+    await openCampaignLink(Navigator.of(context), link, messenger: ScaffoldMessenger.maybeOf(context));
   }
 
   @override

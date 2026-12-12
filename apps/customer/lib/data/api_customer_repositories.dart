@@ -551,6 +551,22 @@ class ApiDiscoveryRepository with _Envelope implements DiscoveryRepository {
   }
 
   @override
+  Future<Result<String?>> branchSellingDish({
+    required String itemId,
+    required double lat,
+    required double lng,
+  }) async {
+    final result = await _client.get('/customer/search', query: {..._point(lat, lng), 'item': itemId});
+    return map(result, (data) {
+      for (final dish in ((data['dishes'] as List?) ?? const []).whereType<Map>()) {
+        final branchId = dish['branch_id'];
+        if (branchId is String && branchId.isNotEmpty) return branchId;
+      }
+      return null;
+    });
+  }
+
+  @override
   Future<Result<BranchMenu>> menu({
     required String branchId,
     required double lat,
