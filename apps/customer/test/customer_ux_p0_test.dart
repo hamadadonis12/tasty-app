@@ -80,6 +80,12 @@ void main() {
       expect(short(const BranchStatus(BranchState.busy, extraMinutes: 20)), 'Busy · +20 min');
       expect(short(const BranchStatus(BranchState.busy, extraMinutes: 20)), isNot(contains('Closed')));
       expect(short(BranchStatus(BranchState.paused, opensAt: DateTime(2026, 12, 3, 10, 45))), 'Paused · back at 10:45');
+      // Paused for the rest of the day (restaurant ops): back tomorrow, said so.
+      expect(short(BranchStatus(BranchState.paused, opensAt: DateTime(2026, 12, 4, 9))), 'Paused · back tomorrow at 09:00');
+      expect(
+        BranchStateText.sentence(BranchStatus(BranchState.paused, opensAt: DateTime(2026, 12, 4, 9)), now: now),
+        'Not taking orders right now. Back tomorrow at 09:00.',
+      );
       expect(short(BranchStatus(BranchState.closed, opensAt: DateTime(2026, 12, 3, 18))), 'Closed now · opens at 18:00');
       expect(
         short(BranchStatus(BranchState.closedToday, opensAt: DateTime(2026, 12, 4, 11))),

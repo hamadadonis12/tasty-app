@@ -1084,6 +1084,10 @@ const frenchStrings = <String, String>{
       'Ne prend pas de commandes pour le moment.',
   'Not taking orders right now. Back at {time}.':
       'Ne prend pas de commandes pour le moment. De retour à {time}.',
+  'Not taking orders right now. Back tomorrow at {time}.':
+      'Ne prend pas de commandes pour le moment. De retour demain à {time}.',
+  'Not taking orders right now. Back {day} at {time}.':
+      'Ne prend pas de commandes pour le moment. De retour le {day} à {time}.',
   'Nothing was charged.':
       'Rien n’a été débité.',
   'Nothing was charged: a cash order is paid only when it arrives.':
@@ -1094,6 +1098,10 @@ const frenchStrings = <String, String>{
       'En pause',
   'Paused · back at {time}':
       'En pause · de retour à {time}',
+  'Paused · back tomorrow at {time}':
+      'En pause · de retour demain à {time}',
+  'Paused · back {day} at {time}':
+      'En pause · de retour le {day} à {time}',
   'Pay another way':
       'Payer autrement',
   'Pay now':
