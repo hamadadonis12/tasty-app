@@ -7,7 +7,6 @@ namespace App\Application\Settlements;
 use App\Domain\Payments\PaymentStatus;
 use App\Models\DriverCashEntry;
 use App\Models\Payment;
-use App\Models\SettlementLine;
 use App\Models\SettlementStatement;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +39,7 @@ final class FinanceOverview
     /** @return array<string, mixed> */
     public function for(CarbonImmutable $from, CarbonImmutable $to): array
     {
-        $mobileMoney = Payment::query()
+        $mobileMoney = DB::table('payments')
             ->where('purpose', Payment::FOR_ORDER)
             ->whereIn('status', [PaymentStatus::Succeeded->value, PaymentStatus::Refunded->value])
             ->whereBetween('succeeded_at', [$from, $to])
@@ -68,7 +67,7 @@ final class FinanceOverview
             ->groupBy('party_type', 'currency')->orderBy('party_type')->orderBy('currency')
             ->selectRaw('party_type, currency, count(*) as n, sum(net_minor) as amount')->get();
 
-        $commission = SettlementLine::query()
+        $commission = DB::table('settlement_lines')
             ->join('settlement_statements', 'settlement_statements.id', '=', 'settlement_lines.settlement_statement_id')
             ->where('settlement_lines.kind', 'order')
             ->whereBetween('settlement_lines.occurred_at', [$from, $to])
@@ -160,7 +159,7 @@ final class FinanceOverview
     /** @return array{totals: list<array{currency: string, drivers: int, held_minor: int}>, drivers: list<array<string, mixed>>, truncated: bool} */
     private function driverCash(): array
     {
-        $held = DriverCashEntry::query()
+        $held = DB::table('driver_cash_entries')
             ->groupBy('driver_id', 'currency')
             ->havingRaw('sum(amount_minor) <> 0')
             ->selectRaw('driver_id, currency, sum(amount_minor) as held, max(occurred_at) filter (where kind = \'handed_in\') as last_hand_in')

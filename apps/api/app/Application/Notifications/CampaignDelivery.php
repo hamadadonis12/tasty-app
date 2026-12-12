@@ -461,7 +461,10 @@ final class CampaignDelivery
     private function devices(array $userIds): Collection
     {
         return DeviceToken::query()->whereIn('user_id', $userIds)->where('app', 'customer')->whereNotNull('token')
-            ->orderByDesc('last_seen_at')->orderBy('id')->get()->groupBy('user_id');
+            ->orderByDesc('last_seen_at')->orderBy('id')->get()
+            ->groupBy('user_id')
+            ->mapWithKeys(fn ($tokens, $userId): array => [(int) $userId => collect($tokens->all())])
+            ->toBase();
     }
 
     private function finishCampaignIfDone(MarketingCampaign $campaign): void

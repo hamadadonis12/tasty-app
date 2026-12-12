@@ -88,7 +88,7 @@ final class SupportChatController extends Controller
         $userId = (int) $model->getAttribute('user_id');
         $names = $this->customers->names([$userId]);
         $agents = User::query()->whereIn('id', array_filter([$model->getAttribute('assigned_to')]))->pluck('name', 'id')->all();
-        $orders = $this->customers->orderReferences(array_values(array_filter([(int) $model->getAttribute('order_id')])));
+        $orders = $this->customers->orderReferences($model->getAttribute('order_id') === null ? [] : [(int) $model->getAttribute('order_id')]);
         $authors = User::query()->whereIn('id', $model->messages->where('author', 'agent')->pluck('author_user_id')->unique()->values())->pluck('name', 'id');
 
         return ApiResponse::data($this->summary($model, $names, $agents, $orders) + [

@@ -93,7 +93,7 @@ final class SegmentRules
         }
 
         foreach (['min_orders', 'max_orders', 'spend_min', 'spend_max', 'lapsed_days'] as $number) {
-            if (isset($rules[$number]) && $rules[$number] !== '' && $rules[$number] !== null) {
+            if (isset($rules[$number]) && $rules[$number] !== '') {
                 $out[$number] = (int) $rules[$number];
             }
         }

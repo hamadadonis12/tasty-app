@@ -159,21 +159,16 @@ final class CampaignRecipients implements CampaignAudience
                 ->selectRaw("'win-back:' || latest.last_id as trigger_key")
                 ->orderBy('users.id'),
 
-            // Their birthday is today (in UTC; the message itself still waits
-            // for the end of quiet hours in their own time zone).
-            'birthday' => $people
+            // 'birthday': their birthday is today (in UTC; the message itself
+            // still waits for the end of quiet hours in their own time zone).
+            default => $people
                 ->whereNotNull('customers.birthday')
                 ->whereRaw('extract(month from customers.birthday) = ?', [(int) now()->utc()->month])
                 ->whereRaw('extract(day from customers.birthday) = ?', [(int) now()->utc()->day])
                 ->selectRaw("'birthday:' || ? as trigger_key", [(string) now()->utc()->year])
                 ->orderBy('users.id'),
 
-            default => null,
         };
-
-        if ($rows === null) {
-            return [];
-        }
 
         return $rows->limit($limit)->get()
             ->map(fn ($row): array => ['user_id' => (int) $row->id, 'key' => (string) $row->trigger_key])
@@ -215,9 +210,9 @@ final class CampaignRecipients implements CampaignAudience
      */
     private static function withRecordedConsent(Builder $query): Builder
     {
-        $consents = 'App\\Application\\Privacy\\Consents';
+        $consents = config('marketing.consent_records_class');
 
-        if (class_exists($consents) && method_exists($consents, 'whereAllowed') && config('marketing.use_consent_records', true)) {
+        if (is_string($consents) && class_exists($consents) && method_exists($consents, 'whereAllowed') && config('marketing.use_consent_records', true)) {
             /** @var Builder $query */
             $query = $consents::whereAllowed($query, 'marketing_push', 'users.id');
         }

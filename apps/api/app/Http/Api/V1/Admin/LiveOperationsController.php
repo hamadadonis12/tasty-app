@@ -46,7 +46,7 @@ final class LiveOperationsController extends Controller
             'vehicle' => ['nullable', Rule::enum(VehicleType::class)],
         ]);
 
-        $positions = (bool) $request->user()?->hasPermissionTo(Permission::AdminDriverLiveLocation->value);
+        $positions = (bool) $request->user()->hasPermissionTo(Permission::AdminDriverLiveLocation->value);
 
         if ($positions && Cache::add('audit:live-map:'.$request->user()?->getAuthIdentifier(), true, now()->addMinutes(10))) {
             $this->audit->record('drivers.live_location.view', actor: $request->user());

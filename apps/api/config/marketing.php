@@ -45,6 +45,7 @@ return [
      * Off only for a deliberate, documented reason.
      */
     'use_consent_records' => (bool) env('MARKETING_USE_CONSENT_RECORDS', true),
+    'consent_records_class' => 'App\\Application\\Privacy\\Consents',
 
     // What {first_name} becomes when a customer's name is unknown.
     'first_name_fallback' => ['en' => 'there', 'fr' => 'à vous'],

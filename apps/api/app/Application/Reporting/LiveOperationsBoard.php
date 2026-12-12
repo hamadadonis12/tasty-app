@@ -150,8 +150,8 @@ final class LiveOperationsBoard
             'restaurant' => $branch instanceof Branch ? $branch->restaurant?->name : null,
             'branch' => $branch instanceof Branch ? [
                 'name' => $branch->name,
-                'lat' => $branch->lat === null ? null : (float) $branch->lat,
-                'lng' => $branch->lng === null ? null : (float) $branch->lng,
+                'lat' => $branch->lat,
+                'lng' => $branch->lng,
             ] : null,
             'dropoff' => [
                 'area' => $order instanceof Order ? $order->dropoffArea() : null,
