@@ -164,6 +164,9 @@ class FakeBackend {
   Completer<void>? holdNextRestaurants;
   List<SearchDish> searchResults = const [];
 
+  /// Offers restaurants run themselves (close-out), each at a branch.
+  List<RestaurantDeal> deals = [];
+
   /// Dish id => the branch within reach that sells it (marketing links).
   Map<String, String> dishBranches = {};
 
@@ -807,6 +810,19 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   }
 
   @override
+  Future<Result<List<RestaurantDeal>>> deals({
+    required double lat,
+    required double lng,
+  }) async {
+    // Not recorded in calls: it is asked alongside the restaurant list, and
+    // tests count those calls.
+    return Success([
+      for (final deal in backend.deals)
+        if (backend.restaurantsFor(lat, lng).any((r) => r.branchId == deal.branchId)) deal,
+    ]);
+  }
+
+  @override
   Future<Result<String?>> branchSellingDish({
     required String itemId,
     required double lat,
@@ -845,6 +861,7 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
         openingHours: List.of(backend.openingHours),
         minimumOrderCentimes: backend.minimumOrderCentimes,
         deliveryFeeFromCentimes: backend.deliveryFeeFromCentimes,
+        deals: [for (final deal in backend.deals) if (deal.branchId == branchId) deal],
       ),
     );
   }

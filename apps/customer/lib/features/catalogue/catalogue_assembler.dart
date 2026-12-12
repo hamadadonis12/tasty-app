@@ -1,3 +1,4 @@
+import '../../domain/models/browse_models.dart';
 import '../../domain/models/catalogue_models.dart';
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
@@ -24,7 +25,10 @@ class CatalogueAssembler {
   const CatalogueAssembler._();
 
   /// Build a storefront from a serviceable branch, with its menu if loaded.
-  static Restaurant restaurant(ServiceableRestaurant source, {BranchMenu? menu}) {
+  ///
+  /// [deals] are the restaurant's own offers from the list for the place;
+  /// the menu's own, read on every request, win once it is loaded.
+  static Restaurant restaurant(ServiceableRestaurant source, {BranchMenu? menu, List<RestaurantDeal>? deals}) {
     final assetKey = MenuBridge.localIdFor(source.slug);
 
     return Restaurant(
@@ -84,6 +88,7 @@ class CatalogueAssembler {
       smallOrderThresholdCentimes: source.smallOrderThresholdCentimes,
       smallOrderFeeCentimes: source.smallOrderFeeCentimes,
       offers: source.offers,
+      deals: menu?.deals ?? deals ?? const [],
 
       menu: menu == null ? const [] : items(menu, assetKey),
     );

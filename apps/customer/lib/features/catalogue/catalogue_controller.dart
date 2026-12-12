@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../api/api_error.dart';
+import '../../domain/models/browse_models.dart';
 import '../../domain/models/catalogue_models.dart';
 import '../../models/restaurant.dart' as local;
 import '../session/customer_session.dart';
@@ -24,6 +25,8 @@ class CatalogueController extends ChangeNotifier {
   CatalogueController({required CustomerSession session}) : _session = session {
     _session.addListener(_onSessionChanged);
     _lastPointKey = _pointKey;
+    // The restaurants' own offers for where the customer already is.
+    if (_lastPointKey != null) scheduleMicrotask(refreshDeals);
   }
 
   final CustomerSession _session;
@@ -32,6 +35,12 @@ class CatalogueController extends ChangeNotifier {
   final Map<String, DateTime> _menuReadAt = {};
   final Map<String, ApiFailure> _menuFailures = {};
   final Set<String> _loading = {};
+
+  /// The offers restaurants run themselves (close-out), by branch, for the
+  /// chosen place. A menu read later carries its own, fresher list.
+  final Map<String, List<RestaurantDeal>> _deals = {};
+  int _dealsAsk = 0;
+  bool _disposed = false;
 
   /// How long a menu is trusted before it is read again (customer app audit
   /// P0 item 2). Menus used to be kept for the whole session, so a dish sold
@@ -46,6 +55,7 @@ class CatalogueController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _session.removeListener(_onSessionChanged);
     super.dispose();
   }
@@ -66,8 +76,37 @@ class CatalogueController extends ChangeNotifier {
       _menus.clear();
       _menuReadAt.clear();
       _menuFailures.clear();
+      // Offers are per place too.
+      _deals.clear();
+      if (_lastPointKey != null) unawaited(refreshDeals());
     }
 
+    notifyListeners();
+  }
+
+  /// The offers a branch's restaurant runs itself, usable now: from its menu
+  /// when that has been read, otherwise from the list for the place.
+  List<RestaurantDeal> dealsFor(String branchId) => _menus[branchId]?.deals ?? _deals[branchId] ?? const [];
+
+  /// Read the restaurants' own offers for the chosen place
+  /// (`GET /customer/deals`). A failed read keeps what is on screen.
+  Future<void> refreshDeals() async {
+    final point = _session.deliveryPoint;
+    if (point == null || _disposed) return;
+    final ask = ++_dealsAsk;
+
+    final result = await _session.discovery.deals(lat: point.lat, lng: point.lng);
+
+    // A newer question was asked meanwhile, or the customer moved.
+    final now = _session.deliveryPoint;
+    if (_disposed || ask != _dealsAsk || now == null || now.lat != point.lat || now.lng != point.lng) return;
+    final deals = result.valueOrNull;
+    if (deals == null) return;
+
+    _deals.clear();
+    for (final deal in deals) {
+      (_deals[deal.branchId] ??= <RestaurantDeal>[]).add(deal);
+    }
     notifyListeners();
   }
 
@@ -88,7 +127,7 @@ class CatalogueController extends ChangeNotifier {
   /// cannot introduce a restaurant that cannot reach the customer.
   List<local.Restaurant> get restaurants {
     final assembled = _session.restaurants
-        .map((r) => CatalogueAssembler.restaurant(r, menu: _menus[r.branchId]))
+        .map((r) => CatalogueAssembler.restaurant(r, menu: _menus[r.branchId], deals: _deals[r.branchId]))
         .toList();
 
     assembled.sort((a, b) {
@@ -201,6 +240,7 @@ class CatalogueController extends ChangeNotifier {
     if (_session.deliveryPoint == null) return;
     await Future.wait<Object?>([
       _session.refreshDiscovery(quiet: true),
+      refreshDeals(),
       for (final branchId in _menus.keys.toList()) loadMenu(branchId, force: true),
     ]);
   }

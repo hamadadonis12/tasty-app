@@ -5,6 +5,7 @@ import '../api/api_client.dart';
 import '../api/api_error.dart';
 import '../api/result.dart';
 import '../domain/models/notification_models.dart';
+import '../domain/models/browse_models.dart';
 import '../domain/models/catalogue_models.dart';
 import '../domain/models/checkout_models.dart';
 import '../domain/models/customer_models.dart';
@@ -548,6 +549,18 @@ class ApiDiscoveryRepository with _Envelope implements DiscoveryRepository {
           .map((e) => SearchDish.fromJson(e.cast<String, dynamic>()))
           .toList();
     });
+  }
+
+  @override
+  Future<Result<List<RestaurantDeal>>> deals({
+    required double lat,
+    required double lng,
+  }) async {
+    final result = await _client.get('/customer/deals', query: _point(lat, lng));
+    return result.fold(
+      (json) => Success(RestaurantDeal.listFrom(json['data'])),
+      (failure) => Failure(failure),
+    );
   }
 
   @override

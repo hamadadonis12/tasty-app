@@ -82,17 +82,30 @@ class BrowseController extends ChangeNotifier {
 
   /// Restaurants with a deal on, best first.
   ///
-  /// The server's ranking once it has answered for this place; until then
-  /// (and without the endpoint) the same ranking worked out from the
-  /// restaurant list on screen.
+  /// The server's list once it has answered for this place; until then
+  /// (and without the endpoint) the restaurant list on screen. Either way
+  /// with the restaurants' own offers (close-out): the server's list knows
+  /// advertised codes, free delivery and promotions, so a restaurant whose
+  /// only deal is one of its own joins from the restaurant list, and all are
+  /// ranked together by the same rule.
   List<Restaurant> get offers {
     final rows = _offerRows;
     if (rows == null) return rankDeals(_catalogue.restaurants);
-    return [
+    final listed = [
       for (final row in rows)
         // The menu if it is already here, so the restaurant page opens full.
-        CatalogueAssembler.restaurant(row, menu: _catalogue.cachedMenu(row.branchId)),
+        CatalogueAssembler.restaurant(
+          row,
+          menu: _catalogue.cachedMenu(row.branchId),
+          deals: _catalogue.dealsFor(row.branchId),
+        ),
     ];
+    final seen = {for (final r in listed) r.branchId};
+    return rankDeals([
+      ...listed,
+      for (final r in _catalogue.restaurants)
+        if (r.deals.isNotEmpty && !seen.contains(r.branchId)) r,
+    ]);
   }
 
   /// Read the Offers list for the chosen place. What is on screen stays
@@ -126,14 +139,20 @@ class BrowseController extends ChangeNotifier {
   /// free delivery, then the promoted ones, then those taking orders now -
   /// the same order as `GET /customer/offers`.
   static List<Restaurant> rankDeals(List<Restaurant> restaurants) {
-    int saving(Restaurant r) => r.offers.isEmpty ? 0 : r.offers.first.savingBps;
+    // The best of its codes and its own offers.
+    int saving(Restaurant r) => [
+          for (final offer in r.offers) offer.savingBps,
+          for (final deal in r.deals) deal.savingBps,
+          0,
+        ].reduce((a, b) => a > b ? a : b);
     int flag(bool value) => value ? 1 : 0;
+    bool free(Restaurant r) => r.freeDelivery || r.deals.any((deal) => deal.isFreeDelivery);
 
     final deals = restaurants.where((r) => r.hasDeal).toList();
     deals.sort((a, b) {
       final bySaving = saving(b).compareTo(saving(a));
       if (bySaving != 0) return bySaving;
-      final byFree = flag(b.freeDelivery).compareTo(flag(a.freeDelivery));
+      final byFree = flag(free(b)).compareTo(flag(free(a)));
       if (byFree != 0) return byFree;
       final byPromoted = flag(b.promoted).compareTo(flag(a.promoted));
       if (byPromoted != 0) return byPromoted;

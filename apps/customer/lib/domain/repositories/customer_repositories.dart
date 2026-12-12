@@ -1,5 +1,6 @@
 import '../../api/result.dart';
 import '../models/notification_models.dart';
+import '../models/browse_models.dart';
 import '../models/catalogue_models.dart';
 import '../models/checkout_models.dart';
 import '../models/customer_models.dart';
@@ -268,6 +269,13 @@ abstract class DiscoveryRepository {
   /// (audit CA-32).
   Future<Result<List<SearchDish>>> search({
     required String query,
+    required double lat,
+    required double lng,
+  });
+
+  /// The offers restaurants run themselves at branches that deliver to this
+  /// point (`GET /customer/deals`, close-out).
+  Future<Result<List<RestaurantDeal>>> deals({
     required double lat,
     required double lng,
   });

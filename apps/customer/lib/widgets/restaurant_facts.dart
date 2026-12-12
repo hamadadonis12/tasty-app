@@ -23,6 +23,18 @@ String offerLabel(StorefrontOffer offer) => offer.isPercent
     ? tr('{percent}% off', {'percent': offer.percentText})
     : tr('{amount} off', {'amount': formatMoney(offer.amountMinor, offer.currency)});
 
+/// A restaurant's own offer as a short badge (close-out): "20% off",
+/// "5 000 FC off", "Free delivery", "Buy 2, get 1 free". The server's
+/// headline for a kind this version does not know.
+String dealLabel(RestaurantDeal deal) => switch (deal.kind) {
+      'percent' => tr('{percent}% off', {'percent': deal.percentText}),
+      'fixed' => tr('{amount} off', {'amount': formatMoney(deal.amountMinor, deal.currency)}),
+      'free_delivery' => tr('Free delivery'),
+      'buy_x_get_y' when deal.buyQuantity != null && deal.getQuantity != null =>
+        tr('Buy {buy}, get {get} free', {'buy': deal.buyQuantity, 'get': deal.getQuantity}),
+      _ => deal.headline,
+    };
+
 /// The conditions of an offer, in plain words, one per line: the minimum,
 /// the ceiling, first order only, the end date.
 List<String> offerConditions(StorefrontOffer offer) => [
@@ -106,7 +118,8 @@ class RestaurantFactsLine extends StatelessWidget {
 }
 
 /// The best deal on a restaurant, as a small label: its first advertised
-/// code ("15% off"), or "Free delivery". Nothing when there is none.
+/// code ("15% off"), or else its first offer of its own ("20% off", "Free
+/// delivery"). Nothing when there is none.
 class RestaurantDealTag extends StatelessWidget {
   const RestaurantDealTag({super.key, required this.restaurant});
 
@@ -115,7 +128,12 @@ class RestaurantDealTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final offer = restaurant.offers.isEmpty ? null : restaurant.offers.first;
-    final label = offer != null ? offerLabel(offer) : null;
+    final deal = restaurant.deals.isEmpty ? null : restaurant.deals.first;
+    final label = offer != null
+        ? offerLabel(offer)
+        : deal != null
+            ? dealLabel(deal)
+            : null;
     if (label == null) return const SizedBox.shrink();
     return DealPill(key: Key('row-deal-${restaurant.id}'), label: label);
   }

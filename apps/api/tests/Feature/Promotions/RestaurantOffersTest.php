@@ -363,6 +363,27 @@ final class RestaurantOffersTest extends TestCase
     }
 
     #[Test]
+    public function deals_for_a_point_list_only_branches_that_deliver_there_with_the_numbers_for_a_badge(): void
+    {
+        // The customer app's Offers screen and restaurant badges (close-out).
+        $this->offer();
+        $this->offer(['name' => 'Free', 'kind' => OfferKind::FreeDelivery, 'percent_bps' => 0]);
+
+        $deals = $this->getJson('/api/v1/customer/deals?lat='.self::HOME[0].'&lng='.self::HOME[1])
+            ->assertOk()->assertJsonCount(2, 'data')->json('data');
+        $byKind = array_column($deals, null, 'kind');
+        $this->assertSame(2000, $byKind['percent']['percent_bps']);
+        $this->assertSame('CDF', $byKind['percent']['currency']);
+        $this->assertSame($this->branch->public_id, $byKind['percent']['branch']['id']);
+        $this->assertSame('Free delivery', $byKind['free_delivery']['headline']);
+
+        // Nobody delivers there.
+        $this->getJson('/api/v1/customer/deals?lat=-11.66&lng=27.48')->assertOk()->assertJsonCount(0, 'data');
+        // Half a point is refused.
+        $this->getJson('/api/v1/customer/deals?lat='.self::HOME[0])->assertUnprocessable();
+    }
+
+    #[Test]
     public function scheduled_offers_start_and_end_on_time(): void
     {
         $later = $this->offer(['state' => PromotionState::Scheduled, 'starts_at' => now()->addHour()]);
