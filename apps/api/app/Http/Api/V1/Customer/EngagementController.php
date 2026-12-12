@@ -103,18 +103,37 @@ final class EngagementController extends Controller
         $dispute = $disputes->open($this->ownOrder($request, $order), 'customer', $request->user(),
             $validated['reason_code'], $validated['description'] ?? null);
 
-        return ApiResponse::data($this->dispute($dispute), status: 201);
+        // With the case reference and the time support answers by (plan S2).
+        return ApiResponse::data($disputes->forCustomer($dispute), status: 201);
     }
 
-    public function disputes(Request $request): JsonResponse
+    /**
+     * A photo for the customer's own open report (plan S2): the missing
+     * drink, the wrong dish. Multipart, one photo per request, up to
+     * support.dispute_photos.max_per_report on a report. Kept private and
+     * without its location data; answered with the report as it is now.
+     */
+    public function addDisputePhoto(Request $request, string $dispute, Disputes $disputes): JsonResponse
+    {
+        $validated = $request->validate([
+            'photo' => ['required', 'file', 'mimetypes:image/jpeg,image/png,image/webp', 'max:'.Disputes::photoMaxKilobytes()],
+        ]);
+        $this->customer($request);
+
+        $photo = $disputes->addPhoto($dispute, $request->user(), $validated['photo']);
+
+        return ApiResponse::data($disputes->forCustomer($photo->dispute()->firstOrFail()), status: 201);
+    }
+
+    public function disputes(Request $request, Disputes $disputes): JsonResponse
     {
         $customer = $this->customer($request);
 
         return ApiResponse::data(Dispute::whereHas('order', fn ($q) => $q->where('customer_id', $customer->id))
             ->where('opened_by_party', 'customer')
-            ->with('order:id,reference')
+            ->with(['order:id,reference', 'photos'])
             ->orderByDesc('id')->limit(50)->get()
-            ->map(fn (Dispute $d): array => $this->dispute($d))->values()->all());
+            ->map(fn (Dispute $d): array => $disputes->forCustomer($d))->values()->all());
     }
 
     // --- Referrals and tiers --------------------------------------------------
@@ -208,21 +227,6 @@ final class EngagementController extends Controller
             'driver_score' => $rating->getAttribute('driver_score'),
             'comment' => $rating->getAttribute('comment'),
             'created_at' => $rating->getAttribute('created_at')?->toIso8601String(),
-        ];
-    }
-
-    /** @return array<string, mixed> */
-    private function dispute(Dispute $dispute): array
-    {
-        return [
-            'id' => $dispute->getAttribute('public_id'),
-            'order_reference' => $dispute->getRelationValue('order')?->getAttribute('reference')
-                ?? Order::whereKey($dispute->getAttribute('order_id'))->value('reference'),
-            'reason_code' => $dispute->getAttribute('reason_code'),
-            'reason' => DisputeReason::tryFrom((string) $dispute->getAttribute('reason_code'))?->label(),
-            'status' => $dispute->getAttribute('status'),
-            'resolution_code' => $dispute->getAttribute('resolution_code'),
-            'created_at' => $dispute->getAttribute('created_at')?->toIso8601String(),
         ];
     }
 }

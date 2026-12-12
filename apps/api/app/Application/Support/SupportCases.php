@@ -6,9 +6,9 @@ namespace App\Application\Support;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Cities\CityDirectory;
-use App\Application\Realtime\EventBus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Events\SupportCaseChanged;
 use App\Models\Branch;
 use App\Models\Delivery;
 use App\Models\Dispute;
@@ -50,7 +50,7 @@ final class SupportCases
         'urgent' => [5, 60], 'high' => [15, 240], 'normal' => [60, 1440], 'low' => [240, 4320],
     ];
 
-    public function __construct(private readonly AuditLogger $audit, private readonly EventBus $events) {}
+    public function __construct(private readonly AuditLogger $audit) {}
 
     /**
      * @param  array{order?: ?Order, delivery?: ?Delivery, dispute?: ?Dispute}  $about
@@ -161,6 +161,7 @@ final class SupportCases
         return DB::transaction(function () use ($case, $actor, $note): SupportCase {
             $case->forceFill(['status' => 'acknowledged', 'first_response_at' => now()])->save();
             $this->event($case, 'acknowledged', $actor, $note);
+            $this->tellRequester($case, 'status');
 
             return $case;
         });
@@ -180,6 +181,7 @@ final class SupportCases
                 'first_response_at' => $case->getAttribute('first_response_at') ?? now(),
             ])->save();
             $this->event($case, 'resolved', $actor, $note);
+            $this->tellRequester($case, 'status');
 
             return $case;
         });
@@ -252,26 +254,52 @@ final class SupportCases
      */
     public function reply(SupportCase $case, User $actor, string $message): SupportCaseEvent
     {
-        $event = DB::transaction(function () use ($case, $actor, $message): SupportCaseEvent {
+        return DB::transaction(function () use ($case, $actor, $message): SupportCaseEvent {
             if ($case->getAttribute('status') === 'open') {
                 $case->forceFill(['status' => 'acknowledged', 'first_response_at' => now()])->save();
             }
 
-            return $this->event($case, 'replied', $actor, $message);
-        });
+            $event = $this->event($case, 'replied', $actor, $message);
+            $this->tellRequester($case, 'reply');
 
+            return $event;
+        });
+    }
+
+    /**
+     * A customer's own message to support moved on or was answered: they
+     * are told, in their inbox and on their phone unless they turned order
+     * updates off (plan S3; Notifications decides, on SupportCaseChanged).
+     * Only for what they sent from the app: a dispute's case tells them
+     * through the dispute (Disputes::transition), and a driver's is not a
+     * customer's.
+     */
+    private function tellRequester(SupportCase $case, string $change): void
+    {
         $requesterId = $case->getAttribute('requester_id');
-        if ($requesterId !== null && $case->getAttribute('source') === 'customer') {
-            $this->events->notify((int) $requesterId, 'customer', [
-                EventBus::translatable('Support replied'),
-                EventBus::translatable('Support answered your request :reference.'),
-            ], ['reference' => (string) $case->getAttribute('reference')], [
-                'type' => 'support.replied',
-                'case_id' => (string) $case->getAttribute('public_id'),
-            ]);
+
+        if ($requesterId === null || $case->getAttribute('source') !== 'customer') {
+            return;
         }
 
-        return $event;
+        event(new SupportCaseChanged(
+            (int) $requesterId,
+            (string) $case->getAttribute('public_id'),
+            'request',
+            (string) $case->getAttribute('reference'),
+            $change,
+            (string) $case->getAttribute('status'),
+        ));
+    }
+
+    /**
+     * The case opened with a dispute: its reference is the one the customer
+     * is given, and its response target the time they are promised an
+     * answer by (plan S2).
+     */
+    public static function forDispute(int $disputeId): ?SupportCase
+    {
+        return SupportCase::where('dispute_id', $disputeId)->where('source', 'dispute')->orderBy('id')->first();
     }
 
     private function ownCase(User $requester, string $publicId): SupportCase

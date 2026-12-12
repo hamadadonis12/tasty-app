@@ -1512,6 +1512,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/disputes/{dispute}/photos/{photo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of the customer's photos on a report (plan S2), for the console's
+         *     own route: permission checked and each view audited, never a link
+         */
+        get: operations["admin.disputes.photos.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/disputes/{dispute}/status": {
         parameters: {
             query?: never;
@@ -1554,6 +1574,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["admin.disputes.comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/dispute-photos/{photo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["files.dispute-photo"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2348,6 +2384,28 @@ export interface paths {
         get: operations["customer.disputes.index"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/disputes/{dispute}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A photo for the customer's own open report (plan S2): the missing
+         *     drink, the wrong dish. Multipart, one photo per request, up to
+         *     support.dispute_photos.max_per_report on a report. Kept private and
+         *     without its location data; answered with the report as it is now
+         */
+        post: operations["customer.disputes.photos.store"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3866,9 +3924,12 @@ export interface paths {
         put?: never;
         /**
          * The customer cancels their own order
-         * @description Only while the restaurant has not accepted it. After that the kitchen
-         *     may already be cooking, and cancelling is for the restaurant or
-         *     TastyLife support (audit G-137).
+         * @description Freely while the restaurant has not accepted it. After that the
+         *     kitchen may already be cooking, and cancelling is for the restaurant or
+         *     TastyLife support (audit G-137) - unless the order is very late and the
+         *     driver has not picked it up: then the customer may cancel it for a
+         *     full refund (plan S4, LateCancellation; the order's `late_cancel` says
+         *     from when).
          */
         post: operations["customer.orders.cancel"];
         delete?: never;
@@ -11769,6 +11830,21 @@ export interface operations {
                                 internal: boolean;
                                 occurred_at: string | null;
                             }[];
+                            case: {
+                                id: unknown;
+                                reference: unknown;
+                                status: unknown;
+                                respond_by: string | null;
+                                resolve_by: string | null;
+                                first_response_at: string | null;
+                                response_breached: boolean;
+                            } | null;
+                            photos: {
+                                id: string;
+                                size_bytes: number;
+                                added_at: string | null;
+                                removed_at: string | null;
+                            }[];
                         };
                         meta: unknown[];
                     } | {
@@ -11777,6 +11853,52 @@ export interface operations {
                         };
                         meta: unknown[];
                     };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.disputes.photos.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dispute: string;
+                photo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: "inline; filename=\"photo.jpg\"";
+                    "Cache-Control"?: "private, no-store";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
                 };
             };
             /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
@@ -11860,6 +11982,21 @@ export interface operations {
                                 /** @description Shown to administrators only; always false for the restaurant. */
                                 internal: boolean;
                                 occurred_at: string | null;
+                            }[];
+                            case: {
+                                id: unknown;
+                                reference: unknown;
+                                status: unknown;
+                                respond_by: string | null;
+                                resolve_by: string | null;
+                                first_response_at: string | null;
+                                response_breached: boolean;
+                            } | null;
+                            photos: {
+                                id: string;
+                                size_bytes: number;
+                                added_at: string | null;
+                                removed_at: string | null;
                             }[];
                         };
                         meta: unknown[];
@@ -12076,6 +12213,49 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "files.dispute-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: "inline; filename=\"photo.jpg\"";
+                    "Cache-Control"?: "private, no-store";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "admin.drivers.index": {
@@ -16412,6 +16592,16 @@ export interface operations {
                             reason: string | null;
                             status: unknown;
                             resolution_code: unknown;
+                            /** @description The reference to quote, e.g. SC-7Q2M4KX1 (the support case's). */
+                            case_reference: unknown;
+                            /** @description "We will reply before 20:30": until support first answers. */
+                            reply_by: string | null;
+                            photos: {
+                                id: string;
+                                url: string | null;
+                                expires_at: null;
+                                removed: boolean;
+                            }[];
                             created_at: string | null;
                         };
                         meta: unknown[];
@@ -16488,6 +16678,16 @@ export interface operations {
                             reason: string | null;
                             status: unknown;
                             resolution_code: unknown;
+                            /** @description The reference to quote, e.g. SC-7Q2M4KX1 (the support case's). */
+                            case_reference: unknown;
+                            /** @description "We will reply before 20:30": until support first answers. */
+                            reply_by: string | null;
+                            photos: {
+                                id: string;
+                                url: string | null;
+                                expires_at: null;
+                                removed: boolean;
+                            }[];
                             created_at: string | null;
                         }[];
                         meta: unknown[];
@@ -16512,6 +16712,107 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    "customer.disputes.photos.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                dispute: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 8192 kilobytes.
+                     */
+                    photo: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            order_reference: unknown;
+                            reason_code: unknown;
+                            reason: string | null;
+                            status: unknown;
+                            resolution_code: unknown;
+                            /** @description The reference to quote, e.g. SC-7Q2M4KX1 (the support case's). */
+                            case_reference: unknown;
+                            /** @description "We will reply before 20:30": until support first answers. */
+                            reply_by: string | null;
+                            photos: {
+                                id: string;
+                                url: string | null;
+                                expires_at: null;
+                                removed: boolean;
+                            }[];
+                            created_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
             };
         };
     };

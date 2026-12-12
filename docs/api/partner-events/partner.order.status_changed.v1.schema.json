@@ -89,6 +89,7 @@
                 "delivery_failed",
                 "payment_not_received",
                 "schedule_missed",
+                "late_order",
                 null
               ],
               "description": "Set only when to is cancelled."

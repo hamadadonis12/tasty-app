@@ -15466,6 +15466,79 @@
                                                                             "occurred_at"
                                                                         ]
                                                                     }
+                                                                },
+                                                                "case": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "id": {},
+                                                                        "reference": {},
+                                                                        "status": {},
+                                                                        "respond_by": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "resolve_by": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "first_response_at": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "response_breached": {
+                                                                            "type": "boolean"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "reference",
+                                                                        "status",
+                                                                        "respond_by",
+                                                                        "resolve_by",
+                                                                        "first_response_at",
+                                                                        "response_breached"
+                                                                    ]
+                                                                },
+                                                                "photos": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "size_bytes": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "added_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "removed_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "size_bytes",
+                                                                            "added_at",
+                                                                            "removed_at"
+                                                                        ]
+                                                                    }
                                                                 }
                                                             },
                                                             "required": [
@@ -15485,7 +15558,9 @@
                                                                 "order_total_minor",
                                                                 "created_at",
                                                                 "resolved_at",
-                                                                "events"
+                                                                "events",
+                                                                "case",
+                                                                "photos"
                                                             ]
                                                         }
                                                     ]
@@ -15520,6 +15595,74 @@
                                             ]
                                         }
                                     ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                }
+            }
+        },
+        "/admin/disputes/{dispute}/photos/{photo}": {
+            "get": {
+                "operationId": "admin.disputes.photos.show",
+                "summary": "One of the customer's photos on a report (plan S2), for the console's\nown route: permission checked and each view audited, never a link",
+                "tags": [
+                    "Dispute"
+                ],
+                "parameters": [
+                    {
+                        "name": "dispute",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "photo",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "image/jpeg": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "inline; filename=\"photo.jpg\""
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "private, no-store"
+                                }
+                            },
+                            "X-Content-Type-Options": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "nosniff"
                                 }
                             }
                         }
@@ -15721,6 +15864,79 @@
                                                                             "occurred_at"
                                                                         ]
                                                                     }
+                                                                },
+                                                                "case": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "id": {},
+                                                                        "reference": {},
+                                                                        "status": {},
+                                                                        "respond_by": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "resolve_by": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "first_response_at": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "response_breached": {
+                                                                            "type": "boolean"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "reference",
+                                                                        "status",
+                                                                        "respond_by",
+                                                                        "resolve_by",
+                                                                        "first_response_at",
+                                                                        "response_breached"
+                                                                    ]
+                                                                },
+                                                                "photos": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "size_bytes": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "added_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "removed_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "size_bytes",
+                                                                            "added_at",
+                                                                            "removed_at"
+                                                                        ]
+                                                                    }
                                                                 }
                                                             },
                                                             "required": [
@@ -15740,7 +15956,9 @@
                                                                 "order_total_minor",
                                                                 "created_at",
                                                                 "resolved_at",
-                                                                "events"
+                                                                "events",
+                                                                "case",
+                                                                "photos"
                                                             ]
                                                         }
                                                     ]
@@ -16242,6 +16460,81 @@
                         "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
+            }
+        },
+        "/files/dispute-photos/{photo}": {
+            "get": {
+                "operationId": "files.dispute-photo",
+                "tags": [
+                    "DisputePhoto"
+                ],
+                "parameters": [
+                    {
+                        "name": "photo",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "image/jpeg": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "inline; filename=\"photo.jpg\""
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "private, no-store"
+                                }
+                            },
+                            "X-Content-Type-Options": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "nosniff"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
             }
         },
         "/admin/drivers": {
@@ -26923,6 +27216,45 @@
                                                                 },
                                                                 "status": {},
                                                                 "resolution_code": {},
+                                                                "case_reference": {
+                                                                    "description": "The reference to quote, e.g. SC-7Q2M4KX1 (the support case's)."
+                                                                },
+                                                                "reply_by": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "\"We will reply before 20:30\": until support first answers."
+                                                                },
+                                                                "photos": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "url": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "expires_at": {
+                                                                                "type": "null"
+                                                                            },
+                                                                            "removed": {
+                                                                                "type": "boolean"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "url",
+                                                                            "expires_at",
+                                                                            "removed"
+                                                                        ]
+                                                                    }
+                                                                },
                                                                 "created_at": {
                                                                     "type": [
                                                                         "string",
@@ -26937,6 +27269,9 @@
                                                                 "reason",
                                                                 "status",
                                                                 "resolution_code",
+                                                                "case_reference",
+                                                                "reply_by",
+                                                                "photos",
                                                                 "created_at"
                                                             ]
                                                         }
@@ -27050,6 +27385,45 @@
                                                                     },
                                                                     "status": {},
                                                                     "resolution_code": {},
+                                                                    "case_reference": {
+                                                                        "description": "The reference to quote, e.g. SC-7Q2M4KX1 (the support case's)."
+                                                                    },
+                                                                    "reply_by": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "description": "\"We will reply before 20:30\": until support first answers."
+                                                                    },
+                                                                    "photos": {
+                                                                        "type": "array",
+                                                                        "items": {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                                "id": {
+                                                                                    "type": "string"
+                                                                                },
+                                                                                "url": {
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
+                                                                                },
+                                                                                "expires_at": {
+                                                                                    "type": "null"
+                                                                                },
+                                                                                "removed": {
+                                                                                    "type": "boolean"
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "id",
+                                                                                "url",
+                                                                                "expires_at",
+                                                                                "removed"
+                                                                            ]
+                                                                        }
+                                                                    },
                                                                     "created_at": {
                                                                         "type": [
                                                                             "string",
@@ -27064,6 +27438,9 @@
                                                                     "reason",
                                                                     "status",
                                                                     "resolution_code",
+                                                                    "case_reference",
+                                                                    "reply_by",
+                                                                    "photos",
                                                                     "created_at"
                                                                 ]
                                                             }
@@ -27109,6 +27486,213 @@
                     },
                     "403": {
                         "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
+        "/customer/disputes/{dispute}/photos": {
+            "post": {
+                "operationId": "customer.disputes.photos.store",
+                "summary": "A photo for the customer's own open report (plan S2): the missing\ndrink, the wrong dish. Multipart, one photo per request, up to\nsupport.dispute_photos.max_per_report on a report. Kept private and\nwithout its location data; answered with the report as it is now",
+                "tags": [
+                    "Engagement"
+                ],
+                "parameters": [
+                    {
+                        "name": "dispute",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "photo": {
+                                        "type": "string",
+                                        "format": "binary",
+                                        "contentMediaType": "application/octet-stream",
+                                        "description": "Maximum file size: 8192 kilobytes."
+                                    }
+                                },
+                                "required": [
+                                    "photo"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {},
+                                                                "order_reference": {},
+                                                                "reason_code": {},
+                                                                "reason": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "status": {},
+                                                                "resolution_code": {},
+                                                                "case_reference": {
+                                                                    "description": "The reference to quote, e.g. SC-7Q2M4KX1 (the support case's)."
+                                                                },
+                                                                "reply_by": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "\"We will reply before 20:30\": until support first answers."
+                                                                },
+                                                                "photos": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "url": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "expires_at": {
+                                                                                "type": "null"
+                                                                            },
+                                                                            "removed": {
+                                                                                "type": "boolean"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "url",
+                                                                            "expires_at",
+                                                                            "removed"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "created_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "order_reference",
+                                                                "reason_code",
+                                                                "reason",
+                                                                "status",
+                                                                "resolution_code",
+                                                                "case_reference",
+                                                                "reply_by",
+                                                                "photos",
+                                                                "created_at"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -44747,7 +45331,7 @@
         "/customer/orders/{order}/cancel": {
             "post": {
                 "operationId": "customer.orders.cancel",
-                "description": "Only while the restaurant has not accepted it. After that the kitchen\nmay already be cooking, and cancelling is for the restaurant or\nTastyLife support (audit G-137).",
+                "description": "Freely while the restaurant has not accepted it. After that the\nkitchen may already be cooking, and cancelling is for the restaurant or\nTastyLife support (audit G-137) - unless the order is very late and the\ndriver has not picked it up: then the customer may cancel it for a\nfull refund (plan S4, LateCancellation; the order's `late_cancel` says\nfrom when).",
                 "summary": "The customer cancels their own order",
                 "tags": [
                     "Order"

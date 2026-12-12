@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Resources;
 
 use App\Application\Cities\CityDirectory;
 use App\Application\Deliveries\FailedDeliveries;
+use App\Application\Orders\LateCancellation;
 use App\Application\Orders\OrderArrival;
 use App\Application\Orders\OrderTips;
 use App\Domain\Orders\CancellationReason;
@@ -64,6 +65,15 @@ final class CustomerOrderResource
             'is_scheduled' => $order->isScheduled(),
             'released_at' => $order->getAttribute('released_at')?->toIso8601String(),
             'can_cancel' => in_array($order->status, [OrderStatus::Scheduled, OrderStatus::Placed], true),
+            /*
+             * A very late order (plan S4): when it was promised for, from
+             * when the customer may cancel it for a full refund
+             * (`available`), or - picked up already - be offered a support
+             * case instead (`support_instead`), and how much comes back.
+             * Null once accepted rules do not apply: before the restaurant
+             * accepts (can_cancel covers it), finished, for later, pickup.
+             */
+            'late_cancel' => app(LateCancellation::class)->describe($order),
             // The driver's tip (tracker #54) and what the customer pays in
             // all: the order total and a tip chosen at checkout.
             'tip_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),

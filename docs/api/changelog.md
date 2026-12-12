@@ -2,6 +2,37 @@
 
 Newest first. See [versioning.md](versioning.md) for what needs notice.
 
+## 2026-12-12
+
+Added (older apps keep working):
+
+- Photos on a problem report (HungerStation plan S2):
+  `POST /customer/disputes/{dispute}/photos` (multipart, one `photo`: JPEG,
+  PNG or WebP, up to `SUPPORT_DISPUTE_PHOTO_MAX_KB`, at most
+  `SUPPORT_DISPUTE_PHOTOS_MAX` (3) on a report, only on the customer's own
+  open report). Stored re-encoded without metadata and encrypted; each photo
+  is shown through `GET /files/dispute-photos/{photo}`, a signed link that
+  works for `SUPPORT_DISPUTE_PHOTO_LINK_MINUTES` (5). Console:
+  `GET /admin/disputes/{dispute}/photos/{photo}` (audited).
+- A customer's dispute (`POST /customer/orders/{order}/disputes`,
+  `GET /customer/disputes`) now carries `case_reference` (the support case's,
+  e.g. `SC-7Q2M4KX1`), `reply_by` (the case's response target, until support
+  first answers) and `photos[]` (`id`, `url`, `expires_at`, `removed`). The
+  console's `GET /admin/disputes/{dispute}` adds `case` and `photos[]`.
+- A push and inbox entry of type `support.case_changed` (`case_id`,
+  `case_kind`: `dispute` or `request`, `status`, `reference`) when staff move
+  a customer's problem report on, or acknowledge, answer or close a message
+  they sent. It replaces `support.replied` and, like order pushes, is not
+  pushed to a customer who turned order updates off.
+- A very late order (plan S4): orders carry `late_cancel` (`promised_by`,
+  `opens_at`, `available`, `support_instead`, `refund_centimes`), null where
+  it does not apply. While `available`, `POST /customer/orders/{order}/cancel`
+  also cancels an accepted order, for a full refund; it is refused with
+  `INVALID_STAGE_TRANSITION` and `details.hint` `picked_up`
+  (`details.support_instead: true`) or `not_late_enough`. Such an order's
+  `cancellation_code` is the new `late_order` (also in the
+  `order.status_changed` event schemas).
+
 ## 2026-12-11
 
 Added (new endpoints; older apps keep working):

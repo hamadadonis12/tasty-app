@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Notifications;
 
 use App\Application\Features\FeatureFlags;
+use App\Domain\Notifications\OrderUpdatePreferences;
 use App\Domain\Orders\OrderStatus;
 use App\Events\CallRinging;
 use App\Events\CallStopped;
@@ -13,6 +14,7 @@ use App\Events\DriverNearby;
 use App\Events\OfferMade;
 use App\Events\OrderStatusShown;
 use App\Events\PushRequested;
+use App\Events\SupportCaseChanged;
 use App\Jobs\SendCallPush;
 use App\Jobs\SendPushNotification;
 use App\Models\Delivery;
@@ -40,6 +42,7 @@ final class PushNotifier
     public function __construct(
         private readonly FeatureFlags $flags,
         private readonly LiveActivities $liveActivities,
+        private readonly OrderUpdatePreferences $preferences,
     ) {}
 
     /**
@@ -136,6 +139,45 @@ final class PushNotifier
             self::translatable('Your driver is close'),
             self::translatable('Order :reference is nearly there. Have your code ready.'),
         ], 'order.driver_nearby');
+    }
+
+    /**
+     * Support moved a customer's case on, or answered it (plan S3): kept in
+     * the inbox, and pushed unless the customer turned order updates off -
+     * a case is about one of their orders, so it follows the same switch.
+     * A tap opens My cases (`support.case_changed`, with the case's id).
+     */
+    public function onSupportCaseChanged(SupportCaseChanged $event): void
+    {
+        $message = match (true) {
+            $event->change === 'reply' => [self::translatable('Support replied'), self::translatable('Support answered your request :reference.')],
+            in_array($event->status, ['investigating', 'acknowledged'], true) => [self::translatable('We are looking into it'), self::translatable('Our team is looking into your case :reference.')],
+            $event->status === 'resolved' => [self::translatable('Case resolved'), self::translatable('Your case :reference is resolved. See how in My cases.')],
+            $event->status === 'rejected' => [self::translatable('Case closed'), self::translatable('Your case :reference is closed. See why in My cases.')],
+            default => null,
+        };
+
+        if ($message === null) {
+            return;
+        }
+
+        $replace = ['reference' => $event->reference];
+        $data = [
+            'type' => 'support.case_changed',
+            'case_id' => $event->caseId,
+            'case_kind' => $event->kind,
+            'status' => $event->status,
+            'reference' => $event->reference,
+        ];
+
+        // Kept in the inbox whatever the push settings (audit G-112).
+        $this->keep($event->userId, $message, $replace, $data);
+
+        if (! $this->preferences->wantsOrderUpdates($event->userId)) {
+            return;
+        }
+
+        $this->queue($event->userId, 'customer', $message, $replace, $data);
     }
 
     public function onOrderStatusShown(OrderStatusShown $event): void

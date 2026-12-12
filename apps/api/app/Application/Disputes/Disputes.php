@@ -11,14 +11,17 @@ use App\Domain\Orders\OrderStatus;
 use App\Domain\Payments\PaymentStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Events\SupportCaseChanged;
 use App\Models\Branch;
 use App\Models\Dispute;
 use App\Models\DisputeEvent;
+use App\Models\DisputePhoto;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\SettlementAdjustment;
 use App\Models\User;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -49,7 +52,7 @@ final class Disputes
         'rejected' => [],
     ];
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly DisputePhotos $photos) {}
 
     public function open(Order $order, string $party, User $opener, string $reason, ?string $description): Dispute
     {
@@ -179,8 +182,113 @@ final class Disputes
                 app(SupportCases::class)->resolveForDispute($locked, $actor);
             }
 
+            $this->tellCustomer($locked, $to);
+
             return $locked;
         });
+    }
+
+    /** The largest photo a report takes, in kilobytes (plan S2). */
+    public static function photoMaxKilobytes(): int
+    {
+        return DisputePhotos::maxKilobytes();
+    }
+
+    /**
+     * A photo for the customer's own report (plan S2), while it is open.
+     * Another person's report, or one that does not exist, is not found.
+     */
+    public function addPhoto(string $disputeId, User $customer, UploadedFile $photo): DisputePhoto
+    {
+        $dispute = Dispute::where('public_id', $disputeId)
+            ->where('opened_by', $customer->id)
+            ->where('opened_by_party', 'customer')
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        return $this->photos->add($dispute, $customer, $photo);
+    }
+
+    /**
+     * A report as the customer who sent it sees it (plan S2, S3): the case
+     * reference they were given, when support promised to answer (the case's
+     * response target, from the support targets by priority) while nobody
+     * has yet, and their photos behind short-lived links. No staff notes,
+     * no assignee, no amounts.
+     *
+     * @return array<string, mixed>
+     */
+    public function forCustomer(Dispute $dispute, ?string $orderReference = null): array
+    {
+        $case = SupportCases::forDispute((int) $dispute->getKey());
+        $waiting = $dispute->getAttribute('status') === 'open' && $case?->getAttribute('first_response_at') === null;
+
+        return [
+            'id' => $dispute->getAttribute('public_id'),
+            'order_reference' => $orderReference
+                ?? $dispute->getRelationValue('order')?->getAttribute('reference')
+                ?? Order::whereKey($dispute->getAttribute('order_id'))->value('reference'),
+            'reason_code' => $dispute->getAttribute('reason_code'),
+            'reason' => DisputeReason::tryFrom((string) $dispute->getAttribute('reason_code'))?->label(),
+            'status' => $dispute->getAttribute('status'),
+            'resolution_code' => $dispute->getAttribute('resolution_code'),
+            // The reference to quote, e.g. SC-7Q2M4KX1 (the support case's).
+            'case_reference' => $case?->getAttribute('reference'),
+            // "We will reply before 20:30": until support first answers.
+            'reply_by' => $waiting ? $case?->getAttribute('respond_by')?->toIso8601String() : null,
+            'photos' => $this->photos->forCustomer($dispute),
+            'created_at' => $dispute->getAttribute('created_at')?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * What staff see beside a report in the console: its support case
+     * (reference, answer and resolution targets) and the customer's photos,
+     * fetched one by one through the console's own audited route.
+     *
+     * @return array{case: array<string, mixed>|null, photos: list<array<string, mixed>>}
+     */
+    public function forStaff(Dispute $dispute): array
+    {
+        $case = SupportCases::forDispute((int) $dispute->getKey());
+
+        return [
+            'case' => $case === null ? null : [
+                'id' => $case->getAttribute('public_id'),
+                'reference' => $case->getAttribute('reference'),
+                'status' => $case->getAttribute('status'),
+                'respond_by' => $case->getAttribute('respond_by')?->toIso8601String(),
+                'resolve_by' => $case->getAttribute('resolve_by')?->toIso8601String(),
+                'first_response_at' => $case->getAttribute('first_response_at')?->toIso8601String(),
+                'response_breached' => $case->getAttribute('response_breached_at') !== null,
+            ],
+            'photos' => $this->photos->forStaff($dispute),
+        ];
+    }
+
+    /**
+     * The customer who reported a problem hears when it moves on (plan S3):
+     * Notifications keeps it in their inbox and pushes it, on
+     * SupportCaseChanged. A restaurant's dispute tells no customer.
+     */
+    private function tellCustomer(Dispute $dispute, string $status): void
+    {
+        $opener = $dispute->getAttribute('opened_by');
+
+        if ($opener === null || $dispute->getAttribute('opened_by_party') !== 'customer') {
+            return;
+        }
+
+        event(new SupportCaseChanged(
+            (int) $opener,
+            (string) $dispute->getAttribute('public_id'),
+            'dispute',
+            // The case reference they were given; the order's for a report
+            // from before reports had one.
+            (string) (SupportCases::forDispute((int) $dispute->getKey())?->getAttribute('reference')
+                ?? Order::whereKey($dispute->getAttribute('order_id'))->value('reference')),
+            'status',
+            $status,
+        ));
     }
 
     /**

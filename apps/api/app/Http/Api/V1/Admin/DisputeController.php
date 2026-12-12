@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Disputes\DisputePhotos;
 use App\Application\Disputes\Disputes;
 use App\Domain\Accounts\Permission;
 use App\Domain\Accounts\Role;
@@ -17,6 +18,7 @@ use App\Models\Dispute;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 
 /**
@@ -42,11 +44,30 @@ final class DisputeController extends Controller
         return ApiResponse::paginated($disputes, meta: ['resolutions' => Disputes::RESOLUTIONS]);
     }
 
-    public function show(Request $request, string $dispute): JsonResponse
+    public function show(Request $request, string $dispute, Disputes $disputes): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminDisputeManage);
+        $model = $this->find($dispute);
+
+        // With its support case (reference, reply-by time) and the
+        // customer's photos (plan S2).
+        return ApiResponse::data([...FinancePresenter::dispute($model, withEvents: true), ...$disputes->forStaff($model)]);
+    }
+
+    /**
+     * One of the customer's photos on a report (plan S2), for the console's
+     * own route: permission checked and each view audited, never a link.
+     */
+    public function photo(Request $request, string $dispute, string $photo, DisputePhotos $photos): Response
     {
         $this->requirePermission($request, Permission::AdminDisputeManage);
 
-        return ApiResponse::data(FinancePresenter::dispute($this->find($dispute), withEvents: true));
+        return new Response($photos->openForStaff($this->find($dispute), $photo, $request->user()), 200, [
+            'Content-Type' => 'image/jpeg',
+            'Content-Disposition' => 'inline; filename="photo.jpg"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function transition(Request $request, string $dispute, Disputes $disputes): JsonResponse
@@ -64,7 +85,7 @@ final class DisputeController extends Controller
             isset($validated['resolution_amount_minor']) ? (int) $validated['resolution_amount_minor'] : null,
             $validated['note'] ?? null);
 
-        return ApiResponse::data(FinancePresenter::dispute($updated->load(['order', 'assignee']), withEvents: true));
+        return ApiResponse::data([...FinancePresenter::dispute($updated->load(['order', 'assignee']), withEvents: true), ...$disputes->forStaff($updated)]);
     }
 
     public function assign(Request $request, string $dispute, Disputes $disputes): JsonResponse
