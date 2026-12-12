@@ -32,6 +32,8 @@ const NAV = [
   { href: "/pricing", label: "nav.pricing", needs: "admin.pricing.manage" },
   { href: "/risk", label: "nav.risk", needs: "admin.risk.manage" },
   { href: "/promotions", label: "src_layout.promotions", needs: "admin.promotion.manage" },
+  // Promoted banners in the customer app (owner request, like HungerStation).
+  { href: "/ads", label: "nav.ads", needs: "admin.ads.manage" },
   { href: "/dispatch", label: "nav.dispatch", needs: "admin.dispatch.view" },
   { href: "/features", label: "nav.features", needs: "admin.feature.manage" },
   // Partner API keys and webhooks (tracker G-126).
