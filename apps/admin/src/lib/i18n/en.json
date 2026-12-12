@@ -2387,7 +2387,7 @@
   "mkt.zoneHint": "Customers with a saved address inside one of the ticked zones. None ticked: every zone.",
   "mkt.zoneOff": "switched off",
   "lmap.description": "Orders in progress and online drivers on a street map, late ones first. Click an order to give it to a driver.",
-  "lmap.legendWaiting": "Waiting for a driver",
+  "lmap.legendWaiting": "waiting for a driver",
   "lmap.roundedDropoff": "Drop-off points are rounded to about 100 metres. The full address is on the order page.",
   "home.minutes": "{minutes} min",
   "desc.delivery-failures": "Deliveries the driver could not complete, with the evidence, waiting for a decision.",
@@ -2416,5 +2416,6 @@
   "orders.contactTab": "Calls and chat",
   "drivers.never": "Never",
   "drivers.profileTab": "Profile",
-  "drivers.moneyTab": "Cash held"
+  "drivers.moneyTab": "Cash held",
+  "page.download": "Download"
 }

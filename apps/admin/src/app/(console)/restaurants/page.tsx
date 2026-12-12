@@ -3,9 +3,9 @@ import { codeLabel } from "@/lib/labels";
 
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
-import { ExportForm } from "@/components/export-form";
+import { ExportForm, mayExport } from "@/components/export-form";
 import { currentUser } from "@/lib/session";
-import { PageHeader, ViewTabs, FilterBar, FilterField, filterControl } from "@/components/page";
+import { PageHeader, ViewTabs, FilterBar, FilterField, filterControl, ActionPanel } from "@/components/page";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage } from "@/lib/api";
 import type { RestaurantRow, RestaurantStatus } from "@/lib/types";
@@ -54,13 +54,13 @@ export default async function RestaurantsPage({
       <PageHeader
         title={t("src_layout.restaurants")}
         description={t("desc.restaurants")}
-        actions={
-          <ExportForm
-            kind="restaurants"
-            filters={{ status: filters.status && filters.status !== "all" ? filters.status : undefined, search }}
-            permissions={(await currentUser())?.permissions ?? null}
-          />
-        }
+        actions={mayExport((await currentUser())?.permissions ?? null) ? (<ActionPanel label={t("page.download")}>
+            <ExportForm
+              kind="restaurants"
+              filters={{ status: filters.status && filters.status !== "all" ? filters.status : undefined, search }}
+              permissions={(await currentUser())?.permissions ?? null}
+            />
+          </ActionPanel>) : undefined}
       />
 
       <ViewTabs

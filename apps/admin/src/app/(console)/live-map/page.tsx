@@ -190,7 +190,7 @@ export default async function LiveMapPage({
                 {t("lmap.legendWaiting")}
               </span>
             </figcaption>
-            <p className="mt-1 text-xs text-black/55">{t("lmap.roundedDropoff")}</p>
+            <p className="mt-1 text-xs text-black/60">{t("lmap.roundedDropoff")}</p>
             {board.driver_positions_hidden && <p className="mt-1 text-xs text-amber-800">{t("lmap.positionsHidden")}</p>}
           </figure>
         )}
@@ -229,7 +229,7 @@ export default async function LiveMapPage({
                     </span>
                   )}
                 </td>
-                <td className="py-2 pr-3">{o.driver?.name ?? <span className="text-black/50">{t("lmap.noDriver")}</span>}</td>
+                <td className="py-2 pr-3">{o.driver?.name ?? <span className="text-black/60">{t("lmap.noDriver")}</span>}</td>
                 <td className="py-2 pr-3 text-black/60">
                   {o.dropoff_eta_at ? shortTime(o.dropoff_eta_at, locale) : "—"}
                   {o.placed_at && <span className="block text-xs">{t("lmap.placed", { ago: ago(o.placed_at, locale) })}</span>}
@@ -283,7 +283,7 @@ async function SelectedOrder({ order, freeDrivers, locale }: { order: LiveOrder;
       ) : (
         <p className="mt-2 text-sm text-black/60">{t("lmap.collectedAlready")}</p>
       )}
-      <p className="mt-2 text-xs text-black/55">{order.driver ? t("lmap.offerTakesOff") : t("lmap.offerExplain")}</p>
+      <p className="mt-2 text-xs text-black/60">{order.driver ? t("lmap.offerTakesOff") : t("lmap.offerExplain")}</p>
     </Card>
   );
 }

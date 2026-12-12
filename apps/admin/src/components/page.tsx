@@ -155,11 +155,11 @@ export function SummaryCard({
       <dl className={`grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4 ${children ? "mt-4" : ""}`}>
         {items.map((item) => (
           <div key={item.label} className="min-w-0">
-            <dt className="text-xs font-medium text-black/55">{item.label}</dt>
+            <dt className="text-xs font-medium text-black/60">{item.label}</dt>
             <dd className="mt-1 break-words text-sm font-medium text-ink">
               {item.value === null || item.value === undefined || item.value === "" ? <span className="text-black/40">—</span> : item.value}
             </dd>
-            {item.hint && <dd className="mt-0.5 text-xs text-black/55">{item.hint}</dd>}
+            {item.hint && <dd className="mt-0.5 text-xs text-black/60">{item.hint}</dd>}
           </div>
         ))}
       </dl>
@@ -205,9 +205,28 @@ export function ViewTabs({ items, label }: { items: { href: string; label: strin
           }`}
         >
           {item.label}
-          {item.count !== undefined && <span className="tabular-nums text-black/50">{item.count}</span>}
+          {item.count !== undefined && <span className="tabular-nums text-black/60">{item.count}</span>}
         </Link>
       ))}
     </nav>
+  );
+}
+
+/**
+ * A page action that opens a small panel under its button, e.g. the
+ * download form of a list: its dates and options stay out of the way until
+ * asked for. A plain <details>, so it works without JavaScript.
+ */
+export function ActionPanel({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <details className="group relative">
+      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-muted [&::-webkit-details-marker]:hidden">
+        {label}
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="transition-transform group-open:rotate-180">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </summary>
+      <div className="absolute right-0 z-20 mt-2 w-[min(40rem,90vw)] rounded-xl border border-line bg-surface p-4 shadow-lg">{children}</div>
+    </details>
   );
 }

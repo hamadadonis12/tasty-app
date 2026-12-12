@@ -150,7 +150,7 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
                         </DecisionForm>
                       </div>
                     ) : (
-                      <span className="text-xs text-black/50">—</span>
+                      <span className="text-xs text-black/60">—</span>
                     )}
                   </td>
                 </tr>

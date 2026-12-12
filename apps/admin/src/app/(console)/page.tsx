@@ -258,7 +258,7 @@ export default async function OverviewPage() {
             ] as const
           ).map(([label, value]) => (
             <div key={label}>
-              <dt className="text-xs font-medium text-black/55">{t(label)}</dt>
+              <dt className="text-xs font-medium text-black/60">{t(label)}</dt>
               <dd className="mt-1 text-lg font-semibold tabular-nums text-ink">{String(value)}</dd>
             </div>
           ))}

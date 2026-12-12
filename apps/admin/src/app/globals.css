@@ -56,7 +56,7 @@
      a grey for what it is compared with. Orange stays for buttons and
      "you are here", so a chart never looks like something to press. */
   --tl-chart-1: #257de0;
-  --tl-chart-compare: #98a2b3;
+  --tl-chart-compare: #8792a2;
   --tl-chart-grid: #eaecf0;
 
   /* Behind a pop-up (the phone menu drawer). */
@@ -74,11 +74,13 @@
  * this computer, and set on <html data-theme> by a small script in the root
  * layout before the page is drawn, so it never flashes white first.
  *
- * Text and its background were checked for contrast (WCAG AA, 4.5:1 for
- * body text): near-white on the dark surfaces is above 14:1, the grey for
- * less important text above 7:1, and the coloured text of badges and
- * notices above 7:1 on their tinted backgrounds. Near-black stays on the
- * orange button, as in light mode.
+ * Text and its background were checked for contrast (WCAG AA asks 4.5:1
+ * for text): near-white on the dark surfaces is about 16:1, the grey for
+ * less important text about 7:1 (6.4:1 on a grey panel), half-strength text
+ * (text-black/50) about 4.9:1, and the coloured text of badges and notices
+ * 8.8:1 or more on their tinted backgrounds. Near-black stays on the orange
+ * button (9.3:1), as in light mode. Chart bars are 5:1 (blue) and 3.5:1
+ * (the grey of last week) against the card.
  *
  * Pages still use a few of Tailwind's own colours directly (red-50 behind
  * an error, emerald-800 for a "saved" line). Rather than edit every page,

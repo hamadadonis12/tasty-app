@@ -2387,7 +2387,7 @@
   "mkt.zoneHint": "Clients ayant une adresse enregistrée dans l’une des zones cochées. Aucune cochée : toutes les zones.",
   "mkt.zoneOff": "désactivée",
   "lmap.description": "Les commandes en cours et les livreurs en ligne sur un plan des rues, les retards en premier. Cliquez sur une commande pour la confier à un livreur.",
-  "lmap.legendWaiting": "En attente d’un livreur",
+  "lmap.legendWaiting": "en attente d’un livreur",
   "lmap.roundedDropoff": "Les points de livraison sont arrondis à environ 100 mètres. L’adresse complète est sur la page de la commande.",
   "home.minutes": "{minutes} min",
   "desc.delivery-failures": "Les livraisons que le livreur n’a pas pu terminer, avec les preuves, en attente d’une décision.",
@@ -2416,5 +2416,6 @@
   "orders.contactTab": "Appels et discussion",
   "drivers.never": "Jamais",
   "drivers.profileTab": "Profil",
-  "drivers.moneyTab": "Espèces détenues"
+  "drivers.moneyTab": "Espèces détenues",
+  "page.download": "Télécharger"
 }

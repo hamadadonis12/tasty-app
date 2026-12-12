@@ -3,14 +3,14 @@ import Link from "next/link";
 import { DispatchButton } from "@/components/dispatch-button";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
-import { ExportForm } from "@/components/export-form";
+import { ExportForm, mayExport } from "@/components/export-form";
 import { currentUser } from "@/lib/session";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import { stageTone } from "@/lib/rules";
 import type { AwaitingDispatch, DeliveryRow } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
-import { PageHeader, ViewTabs } from "@/components/page";
+import { PageHeader, ViewTabs, ActionPanel } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -84,17 +84,17 @@ export default async function DeliveriesPage({
         title={t("src_layout.deliveries")}
         description={t("desc.deliveries")}
         badges={<Pill>{total === null ? t("manual.shown", { count: deliveries.length }) : t("manual.inTotal", { count: total })}</Pill>}
-        actions={
-          <ExportForm
-            kind="deliveries"
-            filters={{
-              stage: filters.stage && STAGES.includes(filters.stage) ? filters.stage : undefined,
-              stuck: filters.stuck === "1" ? "1" : undefined,
-              needs_help: filters.needs_help === "1" ? "1" : undefined,
-            }}
-            permissions={(await currentUser())?.permissions ?? null}
-          />
-        }
+        actions={mayExport((await currentUser())?.permissions ?? null) ? (<ActionPanel label={t("page.download")}>
+            <ExportForm
+              kind="deliveries"
+              filters={{
+                stage: filters.stage && STAGES.includes(filters.stage) ? filters.stage : undefined,
+                stuck: filters.stuck === "1" ? "1" : undefined,
+                needs_help: filters.needs_help === "1" ? "1" : undefined,
+              }}
+              permissions={(await currentUser())?.permissions ?? null}
+            />
+          </ActionPanel>) : undefined}
       />
 
       <Card title={t("src_page.waiting_for_a_driver")}>

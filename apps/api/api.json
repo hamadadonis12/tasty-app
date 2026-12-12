@@ -23605,6 +23605,316 @@
                 }
             }
         },
+        "/admin/dashboard/summary": {
+            "get": {
+                "operationId": "admin.dashboard.summary",
+                "tags": [
+                    "DashboardSummary"
+                ],
+                "parameters": [
+                    {
+                        "name": "city_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "generated_at": {
+                                                                    "type": "string"
+                                                                },
+                                                                "currency": {
+                                                                    "type": "string"
+                                                                },
+                                                                "timezone": {
+                                                                    "type": "string"
+                                                                },
+                                                                "today": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "orders": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "gmv_minor": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "delivered": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "cancelled": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "average_delivery_minutes": {
+                                                                            "type": [
+                                                                                "integer",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "orders",
+                                                                        "gmv_minor",
+                                                                        "delivered",
+                                                                        "cancelled",
+                                                                        "average_delivery_minutes"
+                                                                    ]
+                                                                },
+                                                                "same_day_last_week": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "orders": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "gmv_minor": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "delivered": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "cancelled": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "average_delivery_minutes": {
+                                                                            "type": [
+                                                                                "integer",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "orders",
+                                                                        "gmv_minor",
+                                                                        "delivered",
+                                                                        "cancelled",
+                                                                        "average_delivery_minutes"
+                                                                    ]
+                                                                },
+                                                                "live": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "active_orders": {
+                                                                            "type": "integer",
+                                                                            "minimum": 0
+                                                                        },
+                                                                        "late_orders": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        },
+                                                                        "waiting_for_driver": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        },
+                                                                        "online_drivers": {
+                                                                            "type": "integer",
+                                                                            "minimum": 0
+                                                                        },
+                                                                        "free_drivers": {
+                                                                            "type": "integer",
+                                                                            "minimum": 0
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "active_orders",
+                                                                        "late_orders",
+                                                                        "waiting_for_driver",
+                                                                        "online_drivers",
+                                                                        "free_drivers"
+                                                                    ]
+                                                                },
+                                                                "by_hour": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "today": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "hour": {
+                                                                                        "type": "integer"
+                                                                                    },
+                                                                                    "orders": {
+                                                                                        "type": "integer"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "hour",
+                                                                                    "orders"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "same_day_last_week": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "hour": {
+                                                                                        "type": "integer"
+                                                                                    },
+                                                                                    "orders": {
+                                                                                        "type": "integer"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "hour",
+                                                                                    "orders"
+                                                                                ]
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "today",
+                                                                        "same_day_last_week"
+                                                                    ]
+                                                                },
+                                                                "support": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "open_cases": {
+                                                                            "type": "integer",
+                                                                            "minimum": 0
+                                                                        },
+                                                                        "waiting_chats": {
+                                                                            "type": "integer",
+                                                                            "minimum": 0
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "open_cases",
+                                                                        "waiting_chats"
+                                                                    ]
+                                                                },
+                                                                "late_orders": {
+                                                                    "type": "array",
+                                                                    "description": "The oldest-late first is what the live map shows; the page lists a few.",
+                                                                    "items": {}
+                                                                },
+                                                                "queues": {
+                                                                    "type": "object",
+                                                                    "description": "Work waiting for a decision, each with its own page.",
+                                                                    "properties": {
+                                                                        "drivers_kyc": {
+                                                                            "type": "integer",
+                                                                            "minimum": 0
+                                                                        },
+                                                                        "restaurant_documents": {
+                                                                            "type": "integer",
+                                                                            "minimum": 0
+                                                                        },
+                                                                        "driver_payout_accounts": {
+                                                                            "type": "integer",
+                                                                            "minimum": 0
+                                                                        },
+                                                                        "restaurant_payout_accounts": {
+                                                                            "type": "integer",
+                                                                            "minimum": 0
+                                                                        },
+                                                                        "offers_to_review": {
+                                                                            "type": "integer",
+                                                                            "minimum": 0
+                                                                        },
+                                                                        "reported_reviews": {
+                                                                            "type": "integer",
+                                                                            "minimum": 0
+                                                                        },
+                                                                        "network_requests": {
+                                                                            "type": "integer",
+                                                                            "minimum": 0
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "drivers_kyc",
+                                                                        "restaurant_documents",
+                                                                        "driver_payout_accounts",
+                                                                        "restaurant_payout_accounts",
+                                                                        "offers_to_review",
+                                                                        "reported_reviews",
+                                                                        "network_requests"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "generated_at",
+                                                                "currency",
+                                                                "timezone",
+                                                                "today",
+                                                                "same_day_last_week",
+                                                                "live",
+                                                                "by_hour",
+                                                                "support",
+                                                                "late_orders",
+                                                                "queues"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
         "/customer/deals": {
             "get": {
                 "operationId": "customer.deals.index",

@@ -2,12 +2,12 @@ import Link from "next/link";
 
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
-import { ExportForm } from "@/components/export-form";
+import { ExportForm, mayExport } from "@/components/export-form";
 import { currentUser } from "@/lib/session";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import type { AdminOrderRow } from "@/lib/types";
-import { FilterBar, FilterField, PageHeader, filterControl } from "@/components/page";
+import { FilterBar, FilterField, PageHeader, filterControl, ActionPanel } from "@/components/page";
 import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -62,7 +62,7 @@ export default async function OrdersPage({
         title={t("orders.title")}
         description={t("desc.orders")}
         badges={result.total !== null ? <Pill>{t("manual.inTotal", { count: result.total })}</Pill> : undefined}
-        actions={<ExportForm kind="orders" filters={kept} permissions={(await currentUser())?.permissions ?? null} />}
+        actions={mayExport((await currentUser())?.permissions ?? null) ? (<ActionPanel label={t("page.download")}><ExportForm kind="orders" filters={kept} permissions={(await currentUser())?.permissions ?? null} /></ActionPanel>) : undefined}
       />
 
       <FilterBar action="/orders" active={Boolean(kept.q || kept.status || kept.from || kept.to)} submitLabel={t("orders.find")}>

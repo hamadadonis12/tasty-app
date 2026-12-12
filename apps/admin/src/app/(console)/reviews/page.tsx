@@ -121,7 +121,7 @@ export default async function ReportedReviewsPage({ searchParams }: { searchPara
                     <input type="hidden" name="rating" value={review.id} />
                     <input type="hidden" name="decision" value="keep" />
                   </DecisionForm>
-                  <p className="basis-full text-xs text-black/55">{t("reviews.decisionHint")}</p>
+                  <p className="basis-full text-xs text-black/60">{t("reviews.decisionHint")}</p>
                 </div>
               </Card>
             </li>

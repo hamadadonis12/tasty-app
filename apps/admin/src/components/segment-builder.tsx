@@ -76,7 +76,7 @@ export function SegmentBuilder({
       {zones.some((c) => c.zones.length > 0) && (
         <fieldset className="text-xs" data-testid="zone-picker">
           <legend className="text-black/65">{t("mkt.rule_zone_ids")}</legend>
-          <p className="mt-0.5 text-black/55">{t("mkt.zoneHint")}</p>
+          <p className="mt-0.5 text-black/60">{t("mkt.zoneHint")}</p>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
             {zones
               .filter((c) => c.zones.length > 0)

@@ -1802,6 +1802,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/dashboard/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.dashboard.summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/deals": {
         parameters: {
             query?: never;
@@ -17057,6 +17073,103 @@ export interface operations {
                                 revenue_centimes: number;
                                 currency: string;
                             }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.dashboard.summary": {
+        parameters: {
+            query?: {
+                city_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            generated_at: string;
+                            currency: string;
+                            timezone: string;
+                            today: {
+                                orders: number;
+                                gmv_minor: number;
+                                delivered: number;
+                                cancelled: string;
+                                average_delivery_minutes: number | null;
+                            };
+                            same_day_last_week: {
+                                orders: number;
+                                gmv_minor: number;
+                                delivered: number;
+                                cancelled: string;
+                                average_delivery_minutes: number | null;
+                            };
+                            live: {
+                                active_orders: number;
+                                /** @constant */
+                                late_orders: 0;
+                                /** @constant */
+                                waiting_for_driver: 0;
+                                online_drivers: number;
+                                free_drivers: number;
+                            };
+                            by_hour: {
+                                today: {
+                                    hour: number;
+                                    orders: number;
+                                }[];
+                                same_day_last_week: {
+                                    hour: number;
+                                    orders: number;
+                                }[];
+                            };
+                            support: {
+                                open_cases: number;
+                                waiting_chats: number;
+                            };
+                            /** @description The oldest-late first is what the live map shows; the page lists a few. */
+                            late_orders: unknown[];
+                            /** @description Work waiting for a decision, each with its own page. */
+                            queues: {
+                                drivers_kyc: number;
+                                restaurant_documents: number;
+                                driver_payout_accounts: number;
+                                restaurant_payout_accounts: number;
+                                offers_to_review: number;
+                                reported_reviews: number;
+                                network_requests: number;
+                            };
                         };
                         meta: unknown[];
                     } | {
