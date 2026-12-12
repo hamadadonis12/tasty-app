@@ -302,8 +302,19 @@ final class OfferService
 
         $schedule = $this->schedule((array) ($input['schedule'] ?? []), $errors);
 
-        $startsAt = isset($input['starts_at']) ? CarbonImmutable::parse((string) $input['starts_at']) : CarbonImmutable::now();
-        $endsAt = isset($input['ends_at']) ? CarbonImmutable::parse((string) $input['ends_at']) : null;
+        /*
+         * A date and time typed without an offset ("2026-12-20T18:00", from
+         * the portal's form) is on the branch's own clock, like happy hours:
+         * 18:00 in Lubumbashi is not 18:00 in Kinshasa. A time with an offset
+         * keeps it.
+         */
+        $timezone = (string) (Branch::whereKey($branchId)->value('timezone')
+            ?? Branch::where('restaurant_id', $restaurant->getKey())->orderBy('id')->value('timezone')
+            ?? 'Africa/Kinshasa');
+        // Kept on the application's clock: a model writes a date without its offset.
+        $appZone = (string) config('app.timezone', 'UTC');
+        $startsAt = isset($input['starts_at']) ? CarbonImmutable::parse((string) $input['starts_at'], $timezone)->setTimezone($appZone) : CarbonImmutable::now();
+        $endsAt = isset($input['ends_at']) ? CarbonImmutable::parse((string) $input['ends_at'], $timezone)->setTimezone($appZone) : null;
         if ($endsAt !== null && ! $endsAt->gt($startsAt)) {
             $errors['ends_at'] = [__('The end must be after the start.')];
         }

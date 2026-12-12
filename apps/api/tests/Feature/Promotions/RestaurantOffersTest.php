@@ -130,6 +130,20 @@ final class RestaurantOffersTest extends TestCase
     }
 
     #[Test]
+    public function dates_typed_without_an_offset_are_on_the_branch_clock(): void
+    {
+        $this->branch->forceFill(['timezone' => 'Africa/Lubumbashi'])->save();
+
+        $this->actingAs($this->owner)->postJson($this->url(), ['name' => 'Weekend', 'kind' => 'free_delivery',
+            'starts_at' => '2026-12-05T18:00', 'ends_at' => '2026-12-06T23:59'], ['Idempotency-Key' => 'tz-1'])
+            ->assertCreated()->assertJsonPath('data.state', 'scheduled');
+
+        $offer = Offer::firstOrFail();
+        // 18:00 in Lubumbashi (UTC+2) is 16:00 UTC.
+        $this->assertSame('2026-12-05 16:00:00', $offer->getAttribute('starts_at')->utc()->format('Y-m-d H:i:s'));
+    }
+
+    #[Test]
     public function the_form_is_checked_against_the_restaurants_own_menu(): void
     {
         $elsewhere = MenuItem::factory()->create();
