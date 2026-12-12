@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Application\Accounts\OtpService;
 use App\Application\Customers\CatalogueCache;
 use App\Application\Devices\PushResultHandler;
+use App\Application\Drivers\CustomerFacingDrivers;
 use App\Application\Notifications\BroadcastAudience;
 use App\Application\Payments\PaymentOptions;
 use App\Application\Pricing\StorefrontFeeQuote;
@@ -22,6 +23,7 @@ use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DriverAdjustments;
 use App\Domain\Deliveries\DriverCash;
+use App\Domain\Drivers\DriverCards;
 use App\Domain\Orders\PaymentMethodAvailability;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Providers\EventPublisher;
@@ -186,6 +188,9 @@ class AppServiceProvider extends ServiceProvider
         // The cash a driver holds: Fulfilment records and shows it, Payments
         // keeps the ledger (review F4).
         $this->app->bind(DriverCash::class, DriverCashLedger::class);
+        // Who is bringing an order, as the customer may see it: Notifications
+        // asks (Live Activity, order push), Drivers answers.
+        $this->app->bind(DriverCards::class, CustomerFacingDrivers::class);
 
         $this->app->singleton(PushSender::class, function (): PushSender {
             $fcm = FcmPushSender::fromConfig();

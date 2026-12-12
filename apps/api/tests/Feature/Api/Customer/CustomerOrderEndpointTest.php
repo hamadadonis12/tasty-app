@@ -774,6 +774,13 @@ final class CustomerOrderEndpointTest extends TestCase
         // A first name, not a surname, a photo or a phone number.
         $this->assertSame('Papy', $during->json('data.driver.first_name'));
         $this->assertNotNull($during->json('data.driver.location.lat'));
+        // The vehicle in use now, to recognise it in the street (lock-screen card).
+        $vehicle = $driver->vehicles()->where('active', true)->sole();
+        $vehicle->forceFill(['model' => 'TVS Apache'])->save();
+        $again = $this->getJson('/api/v1/customer/orders/'.$placed->json('data.id').'/tracking', $this->headers())->assertOk();
+        $this->assertSame('moto', $again->json('data.driver.vehicle_type'));
+        $this->assertSame('TVS Apache', $again->json('data.driver.vehicle_model'));
+        $this->assertSame($vehicle->plate, $again->json('data.driver.plate'));
 
         $delivery->forceFill(['stage' => 'delivered', 'delivered_at' => now()])->save();
 

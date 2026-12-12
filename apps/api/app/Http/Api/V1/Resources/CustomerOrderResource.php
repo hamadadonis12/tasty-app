@@ -6,9 +6,10 @@ namespace App\Http\Api\V1\Resources;
 
 use App\Application\Cities\CityDirectory;
 use App\Application\Deliveries\FailedDeliveries;
-use App\Application\Orders\OrderArrival;
 use App\Application\Orders\OrderTips;
+use App\Domain\Drivers\DriverCards;
 use App\Domain\Orders\CancellationReason;
+use App\Domain\Orders\OrderArrival;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
@@ -300,6 +301,8 @@ final class CustomerOrderResource
         }
 
         $location = $delivery->stage->isActive() ? $driver->currentLocation : null;
+        // Asked of the Drivers module, which owns vehicles (DriverCards).
+        $card = app(DriverCards::class)->forCustomer((int) $driver->getKey());
 
         $tracking['driver'] = [
             // A first name, because that is what you need to greet someone at
@@ -307,6 +310,10 @@ final class CustomerOrderResource
             // number.
             'first_name' => self::firstName($driver->user?->name),
             'vehicle_type' => $driver->activeVehicle?->type,
+            // The vehicle's model and plate, to recognise it in the street
+            // (the lock-screen card's bottom row). Null when not on file.
+            'vehicle_model' => $card?->vehicleModel,
+            'plate' => $card?->plate,
 
             // A proxy number when one is configured, and null when it is not.
             // Never the driver's own number as a fallback.

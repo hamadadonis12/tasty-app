@@ -23548,6 +23548,12 @@ export interface operations {
                                 first_name: string | null;
                                 vehicle_type: components["schemas"]["VehicleType"] | null;
                                 /**
+                                 * @description The vehicle's model and plate, to recognise it in the street
+                                 *     (the lock-screen card's bottom row). Null when not on file.
+                                 */
+                                vehicle_model: string | null;
+                                plate: string | null;
+                                /**
                                  * @description A proxy number when one is configured, and null when it is not.
                                  *     Never the driver's own number as a fallback.
                                  */

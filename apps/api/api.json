@@ -44213,6 +44213,19 @@
                                                                                 }
                                                                             ]
                                                                         },
+                                                                        "vehicle_model": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ],
+                                                                            "description": "The vehicle's model and plate, to recognise it in the street\n(the lock-screen card's bottom row). Null when not on file."
+                                                                        },
+                                                                        "plate": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
                                                                         "contact": {
                                                                             "type": "string",
                                                                             "description": "A proxy number when one is configured, and null when it is not.\nNever the driver's own number as a fallback."
@@ -44243,6 +44256,8 @@
                                                                     "required": [
                                                                         "first_name",
                                                                         "vehicle_type",
+                                                                        "vehicle_model",
+                                                                        "plate",
                                                                         "contact",
                                                                         "location"
                                                                     ]

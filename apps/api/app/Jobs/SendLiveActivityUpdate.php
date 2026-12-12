@@ -41,7 +41,7 @@ final class SendLiveActivityUpdate implements ShouldQueue
 
     public function handle(PushGateway $gateway, LiveActivities $activities): void
     {
-        $order = Order::with(['delivery.driver.user'])->find($this->orderId);
+        $order = Order::with(['delivery', 'branch.restaurant'])->find($this->orderId);
         $tokens = LiveActivityToken::where('order_id', $this->orderId)->orderBy('id')->get();
 
         if ($order === null || $tokens->isEmpty()) {
