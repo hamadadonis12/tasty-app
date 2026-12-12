@@ -740,6 +740,8 @@ class OrderTracking {
     this.pickupEtaAt,
     this.driverFirstName,
     this.driverVehicleType,
+    this.driverVehicleModel,
+    this.driverPlate,
     this.driverContact,
     this.driverLat,
     this.driverLng,
@@ -773,6 +775,8 @@ class OrderTracking {
       dropoffEtaAt: _parseDate(delivery?['dropoff_eta_at']),
       driverFirstName: driver?['first_name'] as String?,
       driverVehicleType: driver?['vehicle_type'] as String?,
+      driverVehicleModel: driver?['vehicle_model'] as String?,
+      driverPlate: driver?['plate'] as String?,
       driverContact: driver?['contact'] as String?,
       driverLat: _toDoubleOrNull(location?['lat']),
       driverLng: _toDoubleOrNull(location?['lng']),
@@ -798,6 +802,11 @@ class OrderTracking {
   final DateTime? dropoffEtaAt;
   final String? driverFirstName;
   final String? driverVehicleType;
+
+  /// The vehicle's model and plate, to recognise it in the street (the
+  /// lock-screen card's bottom row). Null when not on file.
+  final String? driverVehicleModel;
+  final String? driverPlate;
 
   /// A proxy number when one is configured, and null when it is not. Never the
   /// driver's own number.

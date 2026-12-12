@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import com.huawei.hms.aaid.HmsInstanceId
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
@@ -37,20 +38,12 @@ class MainActivity : FlutterActivity() {
             val labels = labelsOf(call.argument<Map<String, Any?>>("labels"))
             when (call.method) {
                 "update" -> {
-                    val orderId = call.argument<String>("orderId")
-                    if (orderId.isNullOrEmpty()) {
+                    val order = orderOf(call)
+                    if (order == null) {
                         result.error("order_widget", "orderId missing", null)
                         return@setMethodCallHandler
                     }
-                    OrderWidgetStore.save(
-                        applicationContext,
-                        orderId = orderId,
-                        restaurant = call.argument<String>("restaurant") ?: "",
-                        headline = call.argument<String>("headline") ?: "",
-                        progress = call.argument<Number>("progress")?.toDouble() ?: 0.0,
-                        etaEpochSeconds = call.argument<Number>("etaEpoch")?.toLong(),
-                        labels = labels,
-                    )
+                    OrderWidgetStore.save(applicationContext, order, labels)
                     OrderWidgetProvider.refreshAll(applicationContext)
                     result.success(null)
                 }
@@ -62,6 +55,56 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // The ongoing order notification in the card's layout (OrderCardViews.kt,
+        // lib/services/live_order_notification.dart). "show" answers false when
+        // the phone does not allow it; the app then shows its plain one.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tastylife/order_card").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "show" -> {
+                    val order = orderOf(call)
+                    if (order == null) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    OrderWidgetStore.save(applicationContext, order, labelsOf(call.argument<Map<String, Any?>>("labels")))
+                    OrderWidgetProvider.refreshAll(applicationContext)
+                    result.success(OrderCardNotification.refresh(applicationContext, call.argument<Boolean>("alert") == true))
+                }
+                "clear" -> {
+                    OrderCardNotification.cancel(applicationContext)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    /**
+     * The card's fields as the app sends them: the Live Activity's state
+     * (LiveOrderCardContent.toActivityState) plus orderId and the logos.
+     */
+    private fun orderOf(call: MethodCall): OrderWidgetStore.Order? {
+        val orderId = call.argument<String>("orderId")
+        if (orderId.isNullOrEmpty()) return null
+        return OrderWidgetStore.Order(
+            orderId = orderId,
+            restaurant = call.argument<String>("restaurant") ?: "",
+            headline = call.argument<String>("headline") ?: "",
+            status = call.argument<String>("status") ?: "",
+            step = call.argument<Number>("step")?.toInt() ?: 0,
+            stepFraction = call.argument<Number>("stepFraction")?.toDouble() ?: 0.0,
+            etaFrom = call.argument<Number>("etaFrom")?.toLong(),
+            etaTo = call.argument<Number>("etaTo")?.toLong(),
+            onTime = call.argument<Boolean>("onTime"),
+            driverName = call.argument<String>("driverName"),
+            vehicleModel = call.argument<String>("vehicleModel"),
+            plate = call.argument<String>("plate"),
+            reference = call.argument<String>("reference") ?: "",
+            deepLink = call.argument<String>("deepLink") ?: "tastylife://open/order/$orderId",
+            logoAsset = call.argument<String>("logoAsset"),
+            appLogoAsset = call.argument<String>("appLogoAsset"),
+        )
     }
 
     private fun labelsOf(raw: Map<String, Any?>?): Map<String, String>? =

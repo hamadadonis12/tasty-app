@@ -4,13 +4,16 @@
     <string name="order_widget_description">Suivez votre commande depuis l\'écran d\'accueil.</string>
     <string name="order_widget_no_order">Aucune commande en cours</string>
     <string name="order_widget_order">Commander</string>
-    <string name="order_widget_arriving">Arrivée vers</string>
-    <string name="order_status_scheduled">Programmée</string>
-    <string name="order_status_placed">Envoyée au restaurant</string>
-    <string name="order_status_accepted">Le restaurant prépare votre commande</string>
-    <string name="order_status_preparing">En préparation</string>
-    <string name="order_status_ready">Prête, en attente d\'un livreur</string>
-    <string name="order_status_dispatched">Un livreur vient la chercher</string>
-    <string name="order_status_picked_up">En route vers vous</string>
-    <string name="order_status_following">Suivi de votre commande</string>
+    <string name="order_card_on_time">À l\'heure</string>
+    <string name="order_card_late">En retard</string>
+    <string name="order_card_track">Suivre la commande</string>
+    <string name="order_card_channel">Suivi de commande en direct</string>
+    <string name="order_card_channel_description">Affiche l\'avancement de votre commande sur l\'écran verrouillé jusqu\'à la livraison.</string>
+    <string name="order_the_restaurant">Le restaurant</string>
+    <string name="order_sentence_placed">En attente de l\'acceptation de {restaurant}</string>
+    <string name="order_sentence_preparing">{restaurant} prépare votre commande</string>
+    <string name="order_sentence_ready">Votre commande est prête pour le livreur</string>
+    <string name="order_sentence_dispatched">Un livreur récupère votre commande</string>
+    <string name="order_sentence_picked_up">Votre commande est en route</string>
+    <string name="order_sentence_following">Suivez votre commande</string>
 </resources>

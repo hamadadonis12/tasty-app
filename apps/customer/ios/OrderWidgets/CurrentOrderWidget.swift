@@ -1,8 +1,8 @@
 import SwiftUI
 import WidgetKit
 
-/// The current order on the home screen (small and medium), or "No active
-/// order" with a button to order. Reads what the app last wrote into the App
+/// The current order on the home screen (small and medium) in the same layout
+/// as the Live Activity, or "No active order" with a button to order. Reads what the app last wrote into the App
 /// Group (OrderWidgetSnapshot); the app redraws it whenever the order moves.
 struct CurrentOrderWidget: Widget {
   var body: some WidgetConfiguration {
@@ -45,9 +45,9 @@ struct CurrentOrderView: View {
 
   var body: some View {
     Group {
-      if let order = entry.snapshot, order.hasCurrentOrder, let orderId = order.orderId {
-        active(order)
-          .widgetURL(TastyLinks.order(orderId))
+      if let order = entry.snapshot, order.hasCurrentOrder, let state = order.state {
+        active(order, state)
+          .widgetURL(state.link)
       } else {
         empty(entry.snapshot)
           .widgetURL(TastyLinks.home)
@@ -56,25 +56,20 @@ struct CurrentOrderView: View {
     .tastyWidgetBackground()
   }
 
-  private func active(_ order: OrderWidgetSnapshot) -> some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text(order.restaurant ?? order.label("yourOrder", String(localized: "Your order")))
-        .font(.caption).lineLimit(1).foregroundColor(.tastyInk.opacity(0.8))
-      Text(order.headline ?? "")
-        .font(family == .systemSmall ? .subheadline : .headline).bold()
-        .lineLimit(family == .systemSmall ? 3 : 2)
-        .foregroundColor(.tastyInk)
-      Spacer(minLength: 0)
-      if let eta = order.eta {
-        (Text(order.label("arriving", String(localized: "Arriving around"))) + Text(" ") + Text(eta, style: .time))
-          .font(.caption).foregroundColor(.tastyInk)
-      }
-      if family == .systemMedium, let driver = order.driverName {
-        Label(driver, systemImage: "scooter").font(.caption).foregroundColor(.tastyInk)
-      }
-      ProgressView(value: order.progress ?? 0).tint(.tastyInk)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+  /// The order in the card's layout (OrderCardView), the same as the
+  /// Live Activity: the medium widget shows all of it; the small one the
+  /// restaurant, sentence, arrival window and bar (a small widget can only be
+  /// tapped as a whole, so it has no "Track order" button).
+  @ViewBuilder
+  private func active(_ order: OrderWidgetSnapshot, _ state: OrderCardState) -> some View {
+    let model = OrderCardModel(
+      state: state,
+      restaurantLogo: order.restaurantLogo,
+      appLogo: order.appLogo,
+      labels: order.labels
+    )
+    OrderCardView(model: model, style: .onOrange, showsBottomRow: family != .systemSmall)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
   }
 
   private func empty(_ snapshot: OrderWidgetSnapshot?) -> some View {

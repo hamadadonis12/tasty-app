@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/tr.dart';
+import '../widgets/tasty_brand_logos.dart';
+import 'live_activity.dart';
 import 'live_order_card.dart';
 
 /// The home screen widgets: the current order on Android
@@ -13,14 +15,22 @@ import 'live_order_card.dart';
 /// LiveActivityBridge.swift in the App Group the iPhone widget reads - and
 /// the widgets redraw:
 ///
-///   update {orderId, reference, restaurant, headline, status, progress,
-///           etaEpoch, driverName, labels}
+///   update {orderId, logoAsset, appLogoAsset, labels, ...the Live Activity's
+///           state fields (restaurant, headline, status, step, stepFraction,
+///           etaFrom, etaTo, onTime, driverName, vehicleModel, plate,
+///           driverAvatar, reference, deepLink)}
 ///   clear {labels}
 ///
+/// The same layout as the iPhone Live Activity: restaurant and TastyLife
+/// logo, the status sentence, the arrival window in large type with "On
+/// time" / "Running late", the three-part bar, and the driver (or, before
+/// one, the restaurant's logo and the order reference) with "Track order".
 /// `labels` are the widget's own words in the app's language ("No active
-/// order", "Order", "Arriving around"), so the native side needs no
-/// translations of its own. On Android a closed app's widget is also brought
-/// up to date by the order push itself (OrderPushReceiver.kt).
+/// order", "Order", "On time", "Track order"...), so the native side needs no
+/// translations of its own. The logos are assets bundled with the app; the
+/// native side reads them from the app's own files. On Android a closed
+/// app's widget is also brought up to date by the order push itself
+/// (OrderPushReceiver.kt).
 class OrderWidgetMirror implements LiveOrderMirror {
   OrderWidgetMirror({MethodChannel? channel, bool Function()? supported})
       : _channel = channel ?? const MethodChannel(channelName),
@@ -37,16 +47,26 @@ class OrderWidgetMirror implements LiveOrderMirror {
   static Map<String, String> labels() => {
         'noOrder': tr('No active order'),
         'order': tr('Order'),
-        'arriving': tr('Arriving around'),
         'yourOrder': tr('Your order'),
+        ...LiveActivityMirror.labels(),
+        // The sentence for an order moved on while the app is closed
+        // (Android, OrderPushReceiver.sentenceFor): the app's words, with
+        // {restaurant} filled in there.
+        'theRestaurant': tr('The restaurant'),
+        'sentencePlaced': tr('Waiting for {restaurant} to accept your order'),
+        'sentencePreparing': tr('{restaurant} is preparing your order'),
+        'sentenceReady': tr('Your order is ready for its driver'),
+        'sentenceDispatched': tr('A driver is collecting your order'),
+        'sentencePickedUp': tr('Your order is on the way'),
+        'sentenceOther': tr('Follow your order'),
       };
 
   /// What the widget is sent for [content]. Exposed for tests.
   static Map<String, Object?> payloadFor(LiveOrderCardContent content) => {
         'orderId': content.orderId,
-        'reference': content.reference,
-        'restaurant': content.restaurantName,
         ...content.toActivityState(),
+        'logoAsset': content.logoAsset,
+        'appLogoAsset': TastyLogoAssets.tastyLife,
         'labels': labels(),
       };
 

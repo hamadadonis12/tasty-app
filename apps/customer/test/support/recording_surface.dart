@@ -22,6 +22,7 @@ class RecordingSurface implements LiveOrderSurface {
     required double progress,
     required bool? onTime,
     bool alert = false,
+    LiveOrderCardContent? content,
   }) async {
     updates.add({
       'restaurant': restaurantName,
@@ -31,6 +32,7 @@ class RecordingSurface implements LiveOrderSurface {
       'progress': progress,
       'onTime': onTime,
       'alert': alert,
+      'content': content,
     });
   }
 

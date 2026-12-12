@@ -1,6 +1,9 @@
 import '../domain/models/order_models.dart';
+import '../features/checkout/menu_bridge.dart';
+import '../features/orders/active_order_card.dart';
 import '../features/tracking/tracking_controller.dart';
 import '../l10n/tr.dart';
+import '../widgets/tasty_brand_logos.dart';
 
 /// Where the lock-screen card is shown: [LiveOrderNotification] on a phone,
 /// a recording stand-in in tests.
@@ -16,6 +19,7 @@ abstract class LiveOrderSurface {
     required double progress,
     required bool? onTime,
     bool alert = false,
+    LiveOrderCardContent? content,
   });
 
   Future<void> clear();
@@ -46,9 +50,17 @@ class LiveOrderCardContent {
     required this.headline,
     required this.etaWindow,
     required this.driverName,
-    required this.progress,
     required this.onTime,
     required this.stage,
+    this.sentence = '',
+    this.step = 0,
+    this.stepFraction = 0,
+    this.etaFrom,
+    this.etaTo,
+    this.vehicleModel = '',
+    this.plate = '',
+    this.driverAvatar,
+    this.logoAsset,
   });
 
   final String orderId;
@@ -63,24 +75,75 @@ class LiveOrderCardContent {
   final DateTime? etaAt;
 
   final String restaurantName;
+
+  /// The tracking screen's words for the stage (the notification's title).
   final String headline;
+
+  /// "12:40 – 12:55", or empty without an estimate.
   final String etaWindow;
   final String driverName;
-  final double progress;
+
+  /// True "On time", false "Running late", null when the server gave no
+  /// estimate.
   final bool? onTime;
 
   /// Changes when the order moves on; the card buzzes once per change.
   final String stage;
 
-  /// What the iPhone's Live Activity and widgets show: the same fields, by
-  /// the same names, as the Swift ContentState and the API's
-  /// LiveActivities::contentState, so the app and the server agree.
+  /// The order card's sentence ("Burger Lab is preparing your order"), shown
+  /// on the Live Activity and the widgets. Empty: [headline] is used.
+  final String sentence;
+
+  /// The three-part progress bar: which part (0, 1, 2) and how much of it
+  /// is filled (0...1). See [LiveOrderCard.stepFor].
+  final int step;
+  final double stepFraction;
+
+  /// The arrival window, the same two times as the order card.
+  final DateTime? etaFrom;
+  final DateTime? etaTo;
+
+  /// The driver's vehicle, once one is assigned and on file.
+  final String vehicleModel;
+  final String plate;
+
+  /// A driver photo's file key; null while drivers have none to show.
+  final String? driverAvatar;
+
+  /// The restaurant's logo bundled with the app ("assets/logos/burger-lab.png"),
+  /// or null. The native side copies it where the Live Activity and the
+  /// widgets can read it.
+  final String? logoAsset;
+
+  /// The whole journey as one number, 0...1, for a plain progress bar.
+  double get progress => ((step + stepFraction) / 3).clamp(0.0, 1.0);
+
+  /// Opens the app on this order (lib/services/order_deep_link.dart).
+  String get deepLink => 'tastylife://open/order/$orderId';
+
+  static double? _epoch(DateTime? at) => at == null ? null : at.millisecondsSinceEpoch / 1000;
+
+  static String? _orNull(String value) => value.trim().isEmpty ? null : value.trim();
+
+  /// What the iPhone's Live Activity and the widgets show: the same fields,
+  /// by the same names and in the same order, as the Swift ContentState and
+  /// the API's LiveActivities::contentState, so the app and the server agree
+  /// (test/native_order_card_test.dart checks the names).
   Map<String, Object?> toActivityState() => {
-        'headline': headline,
+        'restaurant': restaurantName,
+        'headline': sentence.isEmpty ? headline : sentence,
         'status': status,
-        'progress': progress,
-        'etaEpoch': etaAt == null ? null : etaAt!.millisecondsSinceEpoch / 1000,
-        'driverName': driverName.isEmpty ? null : driverName,
+        'step': step,
+        'stepFraction': stepFraction,
+        'etaFrom': _epoch(etaFrom),
+        'etaTo': _epoch(etaTo),
+        'onTime': onTime,
+        'driverName': _orNull(driverName),
+        'vehicleModel': _orNull(vehicleModel),
+        'plate': _orNull(plate),
+        'driverAvatar': driverAvatar,
+        'reference': reference,
+        'deepLink': deepLink,
       };
 }
 
@@ -195,6 +258,7 @@ class LiveOrderCard {
       progress: content.progress,
       onTime: content.onTime,
       alert: alert,
+      content: content,
     );
   }
 
@@ -250,11 +314,14 @@ class LiveOrderCard {
       status: status,
       restaurantName: order.restaurant ?? tracking?.pickupRestaurant ?? tr('Your order'),
       headline: status == 'delivered' ? tr('Delivered') : tr('Cancelled'),
+      sentence: status == 'delivered' ? tr('Delivered') : tr('Cancelled'),
       etaWindow: '',
       driverName: '',
-      progress: status == 'delivered' ? 1.0 : 0.0,
+      step: status == 'delivered' ? 2 : 0,
+      stepFraction: status == 'delivered' ? 1.0 : 0.0,
       onTime: null,
       stage: status,
+      logoAsset: logoFor(order),
     );
   }
 
@@ -265,6 +332,8 @@ class LiveOrderCard {
 
     final status = order.status;
     final eta = tracking?.dropoffEtaAt;
+    final window = arrivalFor(order, eta, now: now);
+    final (step, fraction) = stepFor(status, tracking?.stage);
 
     return LiveOrderCardContent(
       orderId: order.id,
@@ -273,36 +342,84 @@ class LiveOrderCard {
       etaAt: eta,
       restaurantName: order.restaurant ?? tracking?.pickupRestaurant ?? tr('Your order'),
       headline: TrackingController.orderStatusLabel(order, tracking),
-      etaWindow: eta == null ? '' : tr('Arriving around {arrivingAt}', {'arrivingAt': _time(eta.toLocal())}),
+      sentence: ActiveOrderCard.sentence(order),
+      etaWindow: window == null ? '' : '${_time(window.from.toLocal())} – ${_time(window.to.toLocal())}',
       driverName: tracking?.driverFirstName ?? '',
-      progress: _progress(status, tracking?.stage),
-      // Only with the backend's own estimate: on time until it has passed.
-      onTime: eta == null ? null : !now.isAfter(eta.add(const Duration(minutes: 5))),
+      vehicleModel: tracking?.driverVehicleModel ?? '',
+      plate: tracking?.driverPlate ?? '',
+      step: step,
+      stepFraction: fraction,
+      etaFrom: window?.from,
+      etaTo: window?.to,
+      // Only with the backend's own estimate: on time until its window has
+      // passed, as the server says it.
+      onTime: window == null ? null : !window.isLate,
       stage: '$status/${tracking?.stage ?? ''}',
+      logoAsset: logoFor(order),
     );
   }
 
-  /// How far along the journey, for the progress bar. Fixed steps by stage,
-  /// never a timer.
-  static double _progress(String status, String? stage) {
+  /// The arrival window: the server's own (the order's `arrival`) when it
+  /// sent one, otherwise worked out from the delivery's estimate with the
+  /// server's rule (OrderArrival in the API): from the five-minute mark at or
+  /// before the estimate minus five minutes, for fifteen minutes; late once
+  /// that has passed. None for a pickup or without an estimate.
+  static ArrivalWindow? arrivalFor(CustomerOrder order, DateTime? eta, {required DateTime now}) {
+    if (order.isPickup) return null;
+    final given = order.arrival;
+    if (given != null) {
+      return given.status != null
+          ? given
+          : ArrivalWindow(from: given.from, to: given.to, status: now.isAfter(given.to) ? 'late' : 'on_time');
+    }
+    if (eta == null) return null;
+
+    final utc = eta.toUtc();
+    final start = utc.subtract(const Duration(minutes: 5));
+    final from = DateTime.utc(start.year, start.month, start.day, start.hour, start.minute - start.minute % 5);
+    final to = from.add(const Duration(minutes: 15));
+    return ArrivalWindow(from: from, to: to, status: now.isAfter(to) ? 'late' : 'on_time');
+  }
+
+  /// The restaurant's logo bundled with the app, or null.
+  static String? logoFor(CustomerOrder order) {
+    final slug = order.restaurantSlug;
+    if (slug == null || slug.isEmpty) return null;
+    return TastyLogoAssets.logoForRestaurant(MenuBridge.localIdFor(slug));
+  }
+
+  /// Where the order is on the three-part bar: which part (0, 1, 2) and how
+  /// much of it is filled. The parts are the gaps between four moments -
+  /// sent, preparing, on the way, delivered. Fixed steps by stage, never a
+  /// timer; the same table as the API (LiveActivities::step) and the Android
+  /// widget (OrderPushReceiver.stepFor).
+  static (int, double) stepFor(String status, String? stage) {
+    switch (status) {
+      case 'delivered':
+        return (2, 1.0);
+      case 'cancelled':
+        return (0, 0.0);
+    }
+
     switch (stage) {
       case 'arrived':
       case 'handover':
-        return 0.95;
-      case 'pickedUp':
+        return (2, 0.9);
       case 'toCustomer':
-        return 0.8;
+        return (2, 0.5);
+      case 'pickedUp':
+        return (2, 0.25);
     }
 
     return switch (status) {
-      'scheduled' => 0.05,
-      'placed' => 0.1,
-      'accepted' => 0.25,
-      'preparing' => 0.4,
-      'ready' => 0.55,
-      'dispatched' => 0.65,
-      'picked_up' => 0.8,
-      _ => 0.1,
+      'scheduled' => (0, 0.1),
+      'placed' => (0, 0.35),
+      'accepted' => (0, 0.7),
+      'preparing' => (1, 0.3),
+      'ready' => (1, 0.65),
+      'dispatched' => (1, 0.85),
+      'picked_up' => (2, 0.25),
+      _ => (0, 0.35),
     };
   }
 
@@ -327,6 +444,7 @@ class _SilentSurface implements LiveOrderSurface {
     required double progress,
     required bool? onTime,
     bool alert = false,
+    LiveOrderCardContent? content,
   }) async {}
 
   @override

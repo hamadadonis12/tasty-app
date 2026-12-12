@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/tr.dart';
+import '../widgets/tasty_brand_logos.dart';
 import 'live_order_card.dart';
 
 /// The iPhone's Live Activity: the order card on the lock screen and in the
@@ -14,7 +15,8 @@ import 'live_order_card.dart';
 /// ios/Runner/LiveActivityBridge.swift answers:
 ///
 ///   isSupported            -> bool: iOS 16.1+, and Live Activities allowed
-///   start {orderId, reference, restaurant, etaLabel, state} -> bool
+///   start {orderId, reference, restaurant, logoAsset, appLogoAsset, labels,
+///          state} -> bool
 ///   update {orderId, state}
 ///   end {orderId, state?, dismissAfterMinutes}
 ///
@@ -26,9 +28,15 @@ import 'live_order_card.dart';
 ///   ended {orderId}             the customer removed the card
 ///
 /// `state` has the fields of the Swift ContentState (see
-/// [LiveOrderCardContent.toActivityState]). On Android, on an older iPhone,
-/// or with Live Activities switched off, nothing is started and the ordinary
-/// notification card is shown instead.
+/// [LiveOrderCardContent.toActivityState]). `logoAsset` and `appLogoAsset`
+/// are logos bundled with the app: the native side copies them, made small,
+/// into the App Group the widget extension shares, because a Live Activity
+/// cannot load an image while it is drawn. Server updates reuse them.
+/// `labels` are the card's few words of its own ("On time", "Track order"),
+/// in the app's language, fixed for the life of the card.
+///
+/// On Android, on an older iPhone, or with Live Activities switched off,
+/// nothing is started and the ordinary notification card is shown instead.
 class LiveActivityMirror implements LiveOrderMirror {
   LiveActivityMirror({
     required this.sendToken,
@@ -55,6 +63,20 @@ class LiveActivityMirror implements LiveOrderMirror {
   final Future<void> Function(String orderId) forgetToken;
 
   bool? _supported;
+
+  /// The card's own words, in the app's language: the chip beside the
+  /// arrival time, the button, and the short status the Dynamic Island shows
+  /// when there is no arrival time yet.
+  static Map<String, String> labels() => {
+        'onTime': tr('On time'),
+        'late': tr('Running late'),
+        'track': tr('Track order'),
+        'sent': tr('Sent'),
+        'preparing': tr('Preparing'),
+        'onTheWay': tr('On the way'),
+        'delivered': tr('Delivered'),
+        'cancelled': tr('Cancelled'),
+      };
 
   /// The orders with a card on the lock screen, oldest first: one Live
   /// Activity per order, so a customer with a few orders on the way sees
@@ -87,9 +109,9 @@ class LiveActivityMirror implements LiveOrderMirror {
           'orderId': content.orderId,
           'reference': content.reference,
           'restaurant': content.restaurantName,
-          // Shown beside the time on the card; the card itself has no words of
-          // its own, so it is always in the app's language.
-          'etaLabel': tr('Arriving around'),
+          'logoAsset': content.logoAsset,
+          'appLogoAsset': TastyLogoAssets.tastyLife,
+          'labels': labels(),
           'state': state,
         }) ??
         false;

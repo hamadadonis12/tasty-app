@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:customer/services/live_activity.dart';
+import 'package:customer/services/live_order_card.dart';
 import 'package:customer/services/order_widget.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,17 +14,55 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   String read(String path) => File(path).readAsStringSync();
 
-  const stateFields = ['headline', 'status', 'progress', 'etaEpoch', 'driverName'];
+  // The Live Activity's content state (Live Activity v2): what the app and
+  // the API send, what Swift decodes and what Android stores.
+  const stateFields = [
+    'restaurant', 'headline', 'status', 'step', 'stepFraction', 'etaFrom', 'etaTo', 'onTime',
+    'driverName', 'vehicleModel', 'plate', 'driverAvatar', 'reference', 'deepLink',
+  ];
 
-  test('the Live Activity state has the same fields in Dart, Swift and the API', () {
+  test('the Live Activity state has the same fields, in the same order, in Dart, Swift and the API', () {
     final swift = read('ios/Shared/OrderActivityAttributes.swift');
     final dart = read('lib/services/live_order_card.dart');
     final api = read('../api/app/Application/Notifications/LiveActivities.php');
+    final kotlin = read('android/app/src/main/kotlin/com/tastylife/customer/MainActivity.kt');
 
     for (final field in stateFields) {
-      expect(swift, contains('var $field:'), reason: 'Swift ContentState lacks $field');
+      expect(swift, contains('var $field:'), reason: 'Swift OrderCardState lacks $field');
+      expect(swift, anyOf(contains('map["$field"]'), contains('text("$field")')), reason: 'OrderCardState.from does not read $field');
       expect(dart, contains("'$field':"), reason: 'toActivityState lacks $field');
       expect(api, contains("'$field' =>"), reason: 'LiveActivities::contentState lacks $field');
+    }
+
+    // The same order: the API's test compares its keys with this list too.
+    int at(String source, String field, String pattern) => source.indexOf(pattern.replaceAll('#', field));
+    for (var i = 1; i < stateFields.length; i++) {
+      expect(at(dart, stateFields[i - 1], "'#':"), lessThan(at(dart, stateFields[i], "'#':")), reason: 'Dart order at ${stateFields[i]}');
+      expect(at(api, stateFields[i - 1], "'#' =>"), lessThan(at(api, stateFields[i], "'#' =>")), reason: 'API order at ${stateFields[i]}');
+    }
+
+    // Android keeps the fields its card draws, by the same names.
+    for (final field in stateFields.where((f) => f != 'driverAvatar')) {
+      expect(kotlin, contains('"$field"'), reason: 'MainActivity.kt does not read $field');
+    }
+  });
+
+  test('the card is started with the logos and its own words, which Swift reads', () {
+    final bridge = read('ios/Runner/LiveActivityBridge.swift');
+    final dart = read('lib/services/live_activity.dart');
+    for (final key in ['logoAsset', 'appLogoAsset', 'labels']) {
+      expect(dart, contains("'$key':"));
+      expect(bridge, contains('args["$key"]'));
+    }
+    final card = read('ios/OrderWidgets/OrderCardView.swift');
+    for (final label in LiveActivityMirror.labels().keys) {
+      expect('$card${read('ios/OrderWidgets/OrderLiveActivity.swift')}', contains('label("$label"'), reason: 'the card never shows label $label');
+    }
+    // A label the app sends in English has a French fallback in the widget.
+    final english = read('ios/OrderWidgets/en.lproj/Localizable.strings');
+    final french = read('ios/OrderWidgets/fr.lproj/Localizable.strings');
+    for (final key in RegExp(r'^"([^"]+)" =', multiLine: true).allMatches(english).map((m) => m.group(1)!)) {
+      expect(french, contains('"$key" ='), reason: '$key has no French in the widget');
     }
   });
 
@@ -77,13 +116,26 @@ void main() {
     }
   });
 
-  test('the progress steps are the same in the app, the API and the Android widget', () {
+  test('the three-part bar steps are the same in the app, the API and the Android widget', () {
+    final dart = read('lib/services/live_order_card.dart');
     final kotlin = read('android/app/src/main/kotlin/com/tastylife/customer/OrderWidget.kt');
     final api = read('../api/app/Application/Notifications/LiveActivities.php');
 
-    for (final step in {'placed': '0.1', 'accepted': '0.25', 'preparing': '0.4', 'ready': '0.55', 'dispatched': '0.65', 'picked_up': '0.8'}.entries) {
-      expect(kotlin, contains('"${step.key}" -> ${step.value}'));
-      expect(api, contains('=> ${step.value},'));
+    const steps = {
+      'scheduled': ('Scheduled', 0, '0.1'),
+      'placed': ('Placed', 0, '0.35'),
+      'accepted': ('Accepted', 0, '0.7'),
+      'preparing': ('Preparing', 1, '0.3'),
+      'ready': ('Ready', 1, '0.65'),
+      'dispatched': ('Dispatched', 1, '0.85'),
+      'picked_up': ('PickedUp', 2, '0.25'),
+    };
+    for (final MapEntry(key: status, value: (enumCase, part, fraction)) in steps.entries) {
+      expect(dart, contains("'$status' => ($part, $fraction)"), reason: 'Dart step for $status');
+      expect(kotlin, contains('"$status" -> Step($part, $fraction)'), reason: 'Kotlin step for $status');
+      expect(api, contains('OrderStatus::$enumCase => [$part, $fraction]'), reason: 'API step for $status');
+      final (dartPart, dartFraction) = LiveOrderCard.stepFor(status, null);
+      expect((dartPart, dartFraction), (part, double.parse(fraction)));
     }
   });
 }

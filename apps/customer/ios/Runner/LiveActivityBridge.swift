@@ -1,12 +1,15 @@
 import ActivityKit
 import Flutter
 import Foundation
+import UIKit
 import WidgetKit
 
 /// The Dart side's way to the iPhone's Live Activity and home screen widget.
 ///
 /// Channel "tastylife/live_activity" (lib/services/live_activity.dart):
 ///   isSupported -> Bool, start -> Bool, update, end
+///   (start also carries logoAsset and appLogoAsset: logos bundled with the
+///   app, copied small into the App Group for the card - CardImageStore)
 /// and back to Dart: pushToken {orderId, token}, ended {orderId}.
 ///
 /// Channel "tastylife/order_widget" (lib/services/order_widget.dart):
@@ -70,14 +73,7 @@ final class LiveActivityBridge {
 
   @available(iOS 16.1, *)
   private func state(_ raw: Any?) -> OrderActivityAttributes.ContentState? {
-    guard let map = raw as? [String: Any] else { return nil }
-    return OrderActivityAttributes.ContentState(
-      headline: map["headline"] as? String ?? "",
-      status: map["status"] as? String ?? "",
-      progress: (map["progress"] as? NSNumber)?.doubleValue ?? 0,
-      etaEpoch: (map["etaEpoch"] as? NSNumber)?.doubleValue,
-      driverName: map["driverName"] as? String
-    )
+    OrderCardState.from(raw)
   }
 
   @available(iOS 16.1, *)
@@ -96,11 +92,16 @@ final class LiveActivityBridge {
       return true
     }
 
+    let labels = (args["labels"] as? [String: Any])?.compactMapValues { $0 as? String } ?? [:]
     let attributes = OrderActivityAttributes(
       orderId: orderId,
       reference: args["reference"] as? String ?? "",
       restaurant: args["restaurant"] as? String ?? "",
-      etaLabel: args["etaLabel"] as? String ?? ""
+      // Copied now: the card cannot load an image while it is drawn, and
+      // the server's updates reuse these names.
+      restaurantLogo: CardImageStore.store(asset: args["logoAsset"] as? String),
+      appLogo: CardImageStore.store(asset: args["appLogoAsset"] as? String),
+      labels: labels
     )
 
     do {
@@ -171,19 +172,15 @@ enum OrderWidgetWriter {
     case "update":
       OrderWidgetSnapshot(
         orderId: args["orderId"] as? String,
-        reference: args["reference"] as? String,
-        restaurant: args["restaurant"] as? String,
-        headline: args["headline"] as? String,
-        progress: (args["progress"] as? NSNumber)?.doubleValue,
-        etaEpoch: (args["etaEpoch"] as? NSNumber)?.doubleValue,
-        driverName: args["driverName"] as? String,
+        state: OrderCardState.from(args),
+        restaurantLogo: CardImageStore.store(asset: args["logoAsset"] as? String),
+        appLogo: CardImageStore.store(asset: args["appLogoAsset"] as? String),
         labels: labels,
         updatedAt: now
       ).save()
     case "clear":
       OrderWidgetSnapshot(
-        orderId: nil, reference: nil, restaurant: nil, headline: nil,
-        progress: nil, etaEpoch: nil, driverName: nil,
+        orderId: nil, state: nil, restaurantLogo: nil, appLogo: nil,
         labels: labels, updatedAt: now
       ).save()
     default:
@@ -193,5 +190,48 @@ enum OrderWidgetWriter {
 
     WidgetCenter.shared.reloadAllTimelines()
     result(nil)
+  }
+}
+
+/// Copies a logo bundled with the app (a Flutter asset such as
+/// "assets/logos/burger-lab.png") into the App Group, made small, so the Live
+/// Activity and the widget can show it: they cannot load images while they
+/// are drawn, and they cannot read the app's own files. Returns the file
+/// name, or nil when there is no such logo.
+enum CardImageStore {
+  /// Pixels on the longest side: plenty for a 30-point logo, and well under
+  /// what a Live Activity may hold.
+  static let side: CGFloat = 120
+
+  static func store(asset: String?) -> String? {
+    guard let asset = asset, !asset.isEmpty, let folder = TastyAppGroup.imagesFolder else { return nil }
+    let name = (asset as NSString).lastPathComponent
+    let target = folder.appendingPathComponent(name)
+
+    // Already copied (the logos ship with the app and do not change).
+    if FileManager.default.fileExists(atPath: target.path) { return name }
+
+    let key = FlutterDartProject.lookupKey(forAsset: asset)
+    guard let path = Bundle.main.path(forResource: key, ofType: nil),
+          let image = UIImage(contentsOfFile: path),
+          image.size.width > 0, image.size.height > 0 else { return nil }
+
+    let scale = min(1, side / max(image.size.width, image.size.height))
+    let size = CGSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded())
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    format.opaque = false
+    let small = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+      image.draw(in: CGRect(origin: .zero, size: size))
+    }
+
+    guard let png = small.pngData() else { return nil }
+    do {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      try png.write(to: target, options: .atomic)
+      return name
+    } catch {
+      return nil
+    }
   }
 }
