@@ -524,5 +524,8 @@
   "account.disableHint": "La désactiver demande votre mot de passe et un code actuel de l’application (ou un code de secours).",
   "account.turnOff": "Désactiver la connexion en deux étapes",
   "account.failed": "Cela n’a pas fonctionné",
-  "account.passwordLabel": "Mot de passe"
+  "account.passwordLabel": "Mot de passe",
+  "ticket.reprint": "Réimprimer le ticket",
+  "ticket.qr": "Code QR de cette commande",
+  "ticket.qrHint": "Scannez pour ouvrir la commande"
 }

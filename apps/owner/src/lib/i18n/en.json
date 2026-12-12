@@ -524,5 +524,8 @@
   "account.disableHint": "Turning it off needs your password and a current code from the app (or a recovery code).",
   "account.turnOff": "Turn off two-step sign-in",
   "account.failed": "That did not work",
-  "account.passwordLabel": "Password"
+  "account.passwordLabel": "Password",
+  "ticket.reprint": "Reprint ticket",
+  "ticket.qr": "QR code for this order",
+  "ticket.qrHint": "Scan to open the order"
 }

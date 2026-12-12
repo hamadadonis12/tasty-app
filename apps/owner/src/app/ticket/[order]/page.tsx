@@ -1,4 +1,5 @@
 import { KitchenTicket } from "@/components/kitchen-ticket";
+import { ticketQr } from "@/lib/ticket-qr";
 import { ApiError, api } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { requireSession } from "@/lib/session";
@@ -30,7 +31,7 @@ export default async function TicketPage({ params }: { params: Promise<{ order: 
 
   return (
     <div className="mx-auto w-[80mm] bg-white p-2 print:w-auto print:p-0">
-      <KitchenTicket order={order} t={t} locale={locale} />
+      <KitchenTicket order={order} t={t} locale={locale} qrSvg={await ticketQr(order.id)} />
     </div>
   );
 }
