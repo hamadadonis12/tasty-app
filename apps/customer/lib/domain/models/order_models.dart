@@ -274,11 +274,6 @@ class PricedLine {
   final int lineTotalCentimes;
   final String? notes;
   final List<PricedModifier> modifiers;
-
-  /// The menu's dish or meal deal, for "Reorder" (TL-060); null when it has
-  /// since been taken off the menu.
-  final String? itemId;
-  final String? comboId;
 }
 
 @immutable
@@ -697,9 +692,11 @@ class OrderLine {
     this.modifiers = const [],
     this.itemId,
     this.comboId,
+    this.lineId,
   });
 
   factory OrderLine.fromJson(Map<String, dynamic> json) => OrderLine(
+        lineId: json['line_id'] as String?,
         itemId: json['item_id'] as String?,
         comboId: json['combo_id'] as String?,
         name: json['name'] as String? ?? '',
@@ -719,6 +716,15 @@ class OrderLine {
   final int lineTotalCentimes;
   final String? notes;
   final List<PricedModifier> modifiers;
+
+  /// The menu's dish or meal deal, for "Reorder" (TL-060); null when it has
+  /// since been taken off the menu.
+  final String? itemId;
+  final String? comboId;
+
+  /// This line of this order (not the menu's id): which line a problem is
+  /// about (package "After ordering"). Null from an older API.
+  final String? lineId;
 }
 
 /// Where the order is, and where the driver carrying it is.
@@ -753,6 +759,9 @@ class OrderTracking {
     this.dropoffLat,
     this.dropoffLng,
     this.dropoffAddress,
+    this.statusHistory = const [],
+    this.chatAvailable = false,
+    this.chatUnread = 0,
   });
 
   factory OrderTracking.fromJson(Map<String, dynamic> json) {
@@ -762,6 +771,7 @@ class OrderTracking {
     final location = (driver?['location'] as Map?)?.cast<String, dynamic>();
     final pickup = (json['pickup'] as Map?)?.cast<String, dynamic>() ?? const {};
     final dropoff = (json['dropoff'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final chat = (json['chat'] as Map?)?.cast<String, dynamic>();
 
     return OrderTracking(
       orderId: order['id'] as String? ?? '',
@@ -788,6 +798,9 @@ class OrderTracking {
       dropoffLat: _toDoubleOrNull(dropoff['lat']),
       dropoffLng: _toDoubleOrNull(dropoff['lng']),
       dropoffAddress: dropoff['address'] as String?,
+      statusHistory: OrderStep.listFrom(order['status_history']),
+      chatAvailable: chat?['available'] as bool? ?? false,
+      chatUnread: (chat?['unread'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -825,11 +838,42 @@ class OrderTracking {
   final double? dropoffLng;
   final String? dropoffAddress;
 
+  /// When each step happened, oldest first, from the order's own history
+  /// (package "After ordering"): the timeline on the tracking screen.
+  final List<OrderStep> statusHistory;
+
+  /// Whether the chat with the driver can be opened now, and how many of
+  /// the driver's messages are unread (the badge). The server decides both.
+  final bool chatAvailable;
+  final int chatUnread;
+
   bool get hasDriver => driverFirstName != null;
 
   /// Only true when the backend actually sent a position. A tracking map with
   /// no fix shows no marker rather than a plausible one.
   bool get hasDriverPosition => driverLat != null && driverLng != null;
+}
+
+/// One step an order went through and when it first got there.
+@immutable
+class OrderStep {
+  const OrderStep({required this.status, required this.at});
+
+  final String status;
+  final DateTime at;
+
+  /// The steps from the API's status_history, oldest first; unreadable
+  /// entries are left out rather than guessed.
+  static List<OrderStep> listFrom(Object? raw) {
+    if (raw is! List) return const [];
+    final steps = <OrderStep>[];
+    for (final entry in raw.whereType<Map>()) {
+      final status = entry['status'];
+      final at = DateTime.tryParse(entry['at'] as String? ?? '');
+      if (status is String && status.isNotEmpty && at != null) steps.add(OrderStep(status: status, at: at.toLocal()));
+    }
+    return List.unmodifiable(steps);
+  }
 }
 
 @immutable

@@ -114,6 +114,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/BroadcastController.php' => 'Notifications',
         // An order's in-app calls, for support (docs/ops/in-app-calls.md).
         'Api/V1/Admin/CallLogController.php' => 'Fulfilment',
+        // An order's chat between customer and driver, for support (docs/ops/order-chat.md).
+        'Api/V1/Admin/ChatLogController.php' => 'Fulfilment',
         'Api/V1/Admin/AuditController.php' => 'Platform',
         'Api/V1/Admin/CatalogueController.php' => 'Catalogue',
         'Api/V1/Admin/CityController.php' => 'Platform',
@@ -155,6 +157,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Auth/TwoFactorController.php' => 'Identity',
         // In-app calls between an order's customer and its driver.
         'Api/V1/Calls/CallController.php' => 'Fulfilment',
+        // Chat between an order's customer and its driver.
+        'Api/V1/Chat/ChatController.php' => 'Fulfilment',
         'Api/V1/Concerns/RequiresPermission.php' => 'Identity',
         'Api/V1/Customer/AddressController.php' => 'Customers',
         'Api/V1/Customer/AuthController.php' => 'Customers',
@@ -203,6 +207,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Pos/ResolvesPosConnection.php' => 'Integrations',
         // A proof-of-delivery photo behind a signed link (feature #41).
         'Api/V1/Public/DeliveryProofPhotoController.php' => 'Fulfilment',
+        // A photo sent with a problem on an order (package "After ordering").
+        'Api/V1/Public/DisputePhotoController.php' => 'Support',
         'Api/V1/Public/RestaurantApplicationController.php' => 'Catalogue',
         // Privacy choices for every app (close-out A6).
         'Api/V1/Privacy/ConsentController.php' => 'Platform',
@@ -303,6 +309,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Customer/AuthController.php => App\Application\Devices\DeviceRegistry',
         'Api/V1/Driver/DriverSignupController.php => App\Application\Devices\DeviceRegistry',
         // Customers -> Support, Catalogue: one controller for what follows an order (rate, ask for help, dispute).
+        'Api/V1/Customer/EngagementController.php => App\Application\Disputes\AutoResolution',
+        'Api/V1/Customer/EngagementController.php => App\Application\Disputes\DisputePhotos',
         'Api/V1/Customer/EngagementController.php => App\Application\Disputes\Disputes',
         'Api/V1/Customer/EngagementController.php => App\Application\Ratings\OrderRatings',
         'Api/V1/Customer/EngagementController.php => App\Application\Support\SupportCases',
@@ -313,6 +321,8 @@ final class ModuleBoundariesTest extends TestCase
         // Payments -> Support: an owner opens a dispute from the finance screen.
         'Api/V1/Owner/FinanceController.php => App\Application\Disputes\Disputes',
         // Ordering -> Fulfilment: the customer's order says why its delivery failed.
+        // Ordering -> Fulfilment: the chat button's unread badge on the tracking answer.
+        'Api/V1/Resources/CustomerOrderResource.php => App\Application\Deliveries\DeliveryChat',
         'Api/V1/Resources/CustomerOrderResource.php => App\Application\Deliveries\FailedDeliveries',
     ];
 
@@ -399,6 +409,7 @@ final class ModuleBoundariesTest extends TestCase
         'Http/Api/V1/Owner/FinanceController.php => App\Models\Dispute',
         'Http/Api/V1/Resources/FinancePresenter.php => App\Models\Dispute',
         'Http/Api/V1/Resources/FinancePresenter.php => App\Models\DisputeEvent',
+        'Http/Api/V1/Resources/FinancePresenter.php => App\Models\DisputePhoto',
         // Platform -> Catalogue
         'Application/Cities/CityDirectory.php => App\Models\DeliveryZone',
         'Application/Events/DomainEvents.php => App\Models\Branch',
@@ -442,10 +453,14 @@ final class ModuleBoundariesTest extends TestCase
         'Application/Support/SupportCases.php => App\Models\Branch',
         // Support -> Fulfilment
         'Application/Support/SupportCases.php => App\Models\Delivery',
+        // Support -> Risk: an open flag stops an automatic resolution.
+        'Application/Disputes/AutoResolution.php => App\Models\RiskFlag',
         // Support -> Ordering
+        'Application/Disputes/AutoResolution.php => App\Models\Order',
         'Application/Disputes/Disputes.php => App\Models\Order',
         'Application/Support/SupportCases.php => App\Models\Order',
         // Support -> Payments
+        'Application/Disputes/AutoResolution.php => App\Models\Payment',
         'Application/Disputes/Disputes.php => App\Models\Payment',
         'Application/Disputes/Disputes.php => App\Models\SettlementAdjustment',
     ];

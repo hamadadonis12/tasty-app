@@ -13,6 +13,7 @@ import 'data/pending_action_store.dart';
 import 'data/token_store.dart';
 import 'features/calls/driver_calls.dart';
 import 'features/privacy/driver_privacy.dart';
+import 'features/chat/delivery_chat_screen.dart';
 import 'features/session/driver_session.dart';
 import 'services/location_service.dart';
 import 'services/remote_config.dart';
@@ -101,6 +102,8 @@ void main() {
   DriverCalls.start(client: client, devices: devices, session: session);
   // Privacy choices (close-out A6).
   DriverPrivacy.start(client: client);
+  // Messages with the customer (docs/ops/order-chat.md).
+  DeliveryChatScreen.transport = driverChatTransport(client);
   if (defaultTargetPlatform == TargetPlatform.android) {
     FirebasePushProvider.onBackgroundMessage(driverBackgroundMessage);
   }

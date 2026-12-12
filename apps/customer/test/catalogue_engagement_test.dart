@@ -1,7 +1,10 @@
 import 'package:customer/api/result.dart';
+import 'package:customer/data/api_after_order_repository.dart';
 import 'package:customer/data/api_engagement_repository.dart';
+import 'package:customer/domain/models/after_order_models.dart';
 import 'package:customer/domain/models/catalogue_models.dart';
 import 'package:customer/domain/models/engagement_models.dart';
+import 'package:customer/domain/models/order_models.dart';
 import 'package:customer/features/catalogue/catalogue_assembler.dart';
 import 'package:customer/features/orders/order_rating_card.dart';
 import 'package:customer/features/rewards/referral_card.dart';
@@ -205,29 +208,39 @@ void main() {
 
     tearDown(teardownFakeBackend);
 
-    testWidgets('a delivered order is rated once, with an optional driver score', (tester) async {
-      await tester.pumpWidget(const MaterialApp(
-        home: Scaffold(body: SingleChildScrollView(child: OrderRatingCard(orderId: 'o-1'))),
+    testWidgets('a delivered order offers the rating screen; once rated, the score and a thank you', (tester) async {
+      final ratings = _Ratings();
+      final current = CustomerServices.instance;
+      CustomerServices.install(CustomerServices(config: current.config, session: current.session, engagement: engagement, afterOrder: ratings));
+      final order = CustomerOrder.fromJson(const {'id': 'o-1', 'reference': 'TL-1', 'status': 'delivered'});
+
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: SingleChildScrollView(child: OrderRatingCard(order: order))),
       ));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('order-rate-open')), findsOneWidget);
 
-      expect(find.byKey(const Key('order-rating')), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('rate-restaurant-4')));
-      await tester.tap(find.byKey(const Key('rate-driver-5')));
-      await tester.enterText(find.byKey(const Key('rate-comment')), 'Hot and fast');
+      await tester.tap(find.byKey(const Key('order-rate-open')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('rate-food-4')));
       await tester.pump();
+      await tester.ensureVisible(find.byKey(const Key('rate-send')));
       await tester.tap(find.byKey(const Key('rate-send')));
       await tester.pumpAndSettle();
 
-      expect(engagement.sent, [4, 5]);
-      expect(engagement.comment, 'Hot and fast');
+      expect(ratings.sent, 4);
       expect(find.byKey(const Key('order-rated')), findsOneWidget);
     });
 
     testWidgets('an order that cannot be rated shows nothing', (tester) async {
-      engagement.state = const OrderRatingState(rateable: false);
-      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: OrderRatingCard(orderId: 'o-1'))));
+      final current = CustomerServices.instance;
+      CustomerServices.install(CustomerServices(
+        config: current.config,
+        session: current.session,
+        afterOrder: _Ratings()..screen = const RatingScreen(rateable: false),
+      ));
+      final order = CustomerOrder.fromJson(const {'id': 'o-1', 'reference': 'TL-1', 'status': 'delivered'});
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: OrderRatingCard(order: order))));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('order-rating')), findsNothing);
@@ -354,4 +367,40 @@ class FakeEngagement implements EngagementRepository {
     );
     return Success(diet);
   }
+}
+
+/// The rating screen's API (package "After ordering").
+class _Ratings implements AfterOrderRepository {
+  RatingScreen screen = const RatingScreen(rateable: true);
+  int? sent;
+
+  @override
+  Future<Result<RatingScreen>> ratingScreen(String orderId) async => Success(screen);
+
+  @override
+  Future<Result<void>> rate(
+    String orderId, {
+    required int restaurantScore,
+    int? driverScore,
+    List<String> restaurantTags = const [],
+    List<String> driverTags = const [],
+    String? comment,
+  }) async {
+    sent = restaurantScore;
+    screen = RatingScreen(rateable: false, restaurantScore: restaurantScore);
+    return const Success<void>(null);
+  }
+
+  @override
+  Future<Result<void>> ratingPromptSeen(String orderId) async => const Success<void>(null);
+
+  @override
+  Future<Result<ProblemResult>> reportProblem(
+    String orderId, {
+    required ProblemReason reason,
+    List<ProblemItem> items = const [],
+    String? description,
+    List<String> photoPaths = const [],
+    required String idempotencyKey,
+  }) async => const Success(ProblemResult(disputeId: 'd', outcome: 'case', message: ''));
 }

@@ -79,6 +79,8 @@ enum ErrorCode: string
     case ProofPhotoRequired = 'PROOF_PHOTO_REQUIRED';
     // In-app calls (docs/ops/in-app-calls.md): details.reason says why.
     case CallNotAllowed = 'CALL_NOT_ALLOWED';
+    // Chat between customer and driver (docs/ops/order-chat.md): details.reason says why.
+    case ChatNotAllowed = 'CHAT_NOT_ALLOWED';
 
     // --- Transport-level refusals that used to surface as 500 ---------------
     case CsrfTokenMismatch = 'CSRF_TOKEN_MISMATCH';
@@ -131,6 +133,7 @@ enum ErrorCode: string
             self::TipNotAllowed,
             self::ProofPhotoRequired,
             self::CallNotAllowed,
+            self::ChatNotAllowed,
             self::AccountDeleted => 409,
             self::HandoverLocked => 423,
             self::RateLimited => 429,
@@ -201,6 +204,7 @@ enum ErrorCode: string
             self::TipNotAllowed => __('A tip cannot be added to this order.'),
             self::ProofPhotoRequired => __('Take a photo of the delivery before finishing it.'),
             self::CallNotAllowed => __('This call cannot be made right now.'),
+            self::ChatNotAllowed => __('Messages cannot be sent right now.'),
             self::CsrfTokenMismatch => __('This page has expired. Reload it and try again.'),
             self::PayloadTooLarge => __('That file is too large.'),
             self::Maintenance => __('TastyLife is being updated. Please try again in a few minutes.'),

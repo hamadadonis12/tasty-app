@@ -53,6 +53,11 @@ final class DriverResource
 
             'has_active_delivery' => $driver->hasActiveDelivery(),
 
+            // The driver's score from customers' ratings after delivery
+            // (package "After ordering"): the average of published driver
+            // stars, and how many. Null average until someone has rated.
+            'rating' => self::rating($driver),
+
             // Expiry dates of the documents in force, and any that have run
             // out and keep the driver offline (audit G-121).
             'document_expiry' => app(DocumentExpiry::class)->summary($driver),
@@ -66,5 +71,14 @@ final class DriverResource
             ],
             'payout_account' => app(PayoutAccounts::class)->inUse($driver)?->label,
         ];
+    }
+
+    /** @return array{average: ?float, count: int} */
+    private static function rating(Driver $driver): array
+    {
+        $count = (int) ($driver->getAttribute('rating_count') ?? 0);
+        $total = (int) ($driver->getAttribute('rating_total') ?? 0);
+
+        return ['average' => $count > 0 ? round($total / $count, 1) : null, 'count' => $count];
     }
 }

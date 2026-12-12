@@ -1307,4 +1307,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacySmsBody => 'Bonuses and news by text message to your number.';
+  String get chatMessage => 'Message';
+
+  @override
+  String get chatWithCustomer => 'Write to the customer';
+
+  @override
+  String chatUnreadTooltip(int count) {
+    return 'Messages from the customer: $count unread';
+  }
+
+  @override
+  String get chatTheCustomer => 'The customer';
+
+  @override
+  String get chatTyping => 'typing…';
+
+  @override
+  String get chatUnavailable => 'Messages are not available right now.';
+
+  @override
+  String get chatClosed => 'Messages are possible during the delivery and up to 30 minutes after it.';
+
+  @override
+  String get chatEmpty => 'Write to the customer about the delivery, or tap a ready-made message.';
+
+  @override
+  String get chatWrite => 'Write a message';
+
+  @override
+  String get chatSend => 'Send';
+
+  @override
+  String get chatNotSent => 'Not sent. Tap to try again.';
+
+  @override
+  String get chatSending => 'Sending…';
+
+  @override
+  String get chatRead => 'Read';
+
+  @override
+  String get chatSent => 'Sent';
+
+  @override
+  String get chatMasked => 'A phone number or email was hidden.';
 }

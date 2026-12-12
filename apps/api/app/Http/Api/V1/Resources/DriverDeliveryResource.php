@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Application\Deliveries\DeliveryChat;
 use App\Application\Deliveries\DeliveryProofs;
 use App\Application\Handover\HandoverService;
 use App\Domain\Deliveries\DeliveryStage;
@@ -46,6 +47,10 @@ final class DriverDeliveryResource
             // The failed-delivery report (audit G-131): open once the food is
             // collected; "customer not reachable" only from this time on.
             'failure' => self::failureWindow($delivery),
+
+            // The chat with the customer (package "After ordering"): whether
+            // it can be opened and how many unread messages wait - the badge.
+            'chat' => app(DeliveryChat::class)->badge($delivery, 'driver'),
 
             'payout_centimes' => $delivery->payout_centimes,
             // What the payout is in: the order's currency (audit NF-050).

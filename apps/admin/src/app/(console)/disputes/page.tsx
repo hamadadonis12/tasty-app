@@ -24,7 +24,12 @@ export default async function DisputesPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("ops.disputes")}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold">{t("ops.disputes")}</h1>
+        <Link href="/disputes/auto-resolution" className="text-sm underline">
+          {t("help.rulesLink")}
+        </Link>
+      </div>
       <Card>
         {disputes.length === 0 ? (
           <Empty title={t("ops.noDisputes")} />

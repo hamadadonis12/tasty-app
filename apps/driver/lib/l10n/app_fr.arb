@@ -386,5 +386,20 @@
   "privacyPushTitle": "Offres par notification",
   "privacyPushBody": "Primes, défis et nouveautés de TastyLife, en notifications.",
   "privacySmsTitle": "Offres par SMS",
-  "privacySmsBody": "Primes et nouveautés par SMS à votre numéro."
+  "privacySmsBody": "Primes et nouveautés par SMS à votre numéro.",
+  "chatMessage": "Message",
+  "chatWithCustomer": "Écrire au client",
+  "chatUnreadTooltip": "Messages du client : {count} non lus",
+  "chatTheCustomer": "Le client",
+  "chatTyping": "écrit…",
+  "chatUnavailable": "Les messages ne sont pas disponibles pour le moment.",
+  "chatClosed": "Les messages sont possibles pendant la livraison et jusqu'à 30 minutes après.",
+  "chatEmpty": "Écrivez au client au sujet de la livraison, ou touchez un message tout prêt.",
+  "chatWrite": "Écrire un message",
+  "chatSend": "Envoyer",
+  "chatNotSent": "Non envoyé. Touchez pour réessayer.",
+  "chatSending": "Envoi…",
+  "chatRead": "Lu",
+  "chatSent": "Envoyé",
+  "chatMasked": "Un numéro de téléphone ou un e-mail a été masqué."
 }

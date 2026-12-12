@@ -1317,4 +1317,49 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get privacySmsBody => 'Primes et nouveautés par SMS à votre numéro.';
+  String get chatMessage => 'Message';
+
+  @override
+  String get chatWithCustomer => 'Écrire au client';
+
+  @override
+  String chatUnreadTooltip(int count) {
+    return 'Messages du client : $count non lus';
+  }
+
+  @override
+  String get chatTheCustomer => 'Le client';
+
+  @override
+  String get chatTyping => 'écrit…';
+
+  @override
+  String get chatUnavailable => 'Les messages ne sont pas disponibles pour le moment.';
+
+  @override
+  String get chatClosed => 'Les messages sont possibles pendant la livraison et jusqu\'à 30 minutes après.';
+
+  @override
+  String get chatEmpty => 'Écrivez au client au sujet de la livraison, ou touchez un message tout prêt.';
+
+  @override
+  String get chatWrite => 'Écrire un message';
+
+  @override
+  String get chatSend => 'Envoyer';
+
+  @override
+  String get chatNotSent => 'Non envoyé. Touchez pour réessayer.';
+
+  @override
+  String get chatSending => 'Envoi…';
+
+  @override
+  String get chatRead => 'Lu';
+
+  @override
+  String get chatSent => 'Envoyé';
+
+  @override
+  String get chatMasked => 'Un numéro de téléphone ou un e-mail a été masqué.';
 }

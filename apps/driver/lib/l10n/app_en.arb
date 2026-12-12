@@ -1801,5 +1801,70 @@
   "privacySmsBody": "Bonuses and news by text message to your number.",
   "@privacySmsBody": {
     "description": "Bonuses and news by text message to your number."
+  },
+  "chatMessage": "Message",
+  "@chatMessage": {
+    "description": "Message"
+  },
+  "chatWithCustomer": "Write to the customer",
+  "@chatWithCustomer": {
+    "description": "Write to the customer"
+  },
+  "chatUnreadTooltip": "Messages from the customer: {count} unread",
+  "@chatUnreadTooltip": {
+    "description": "Messages from the customer: {count} unread",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTheCustomer": "The customer",
+  "@chatTheCustomer": {
+    "description": "The customer"
+  },
+  "chatTyping": "typing…",
+  "@chatTyping": {
+    "description": "typing…"
+  },
+  "chatUnavailable": "Messages are not available right now.",
+  "@chatUnavailable": {
+    "description": "Messages are not available right now."
+  },
+  "chatClosed": "Messages are possible during the delivery and up to 30 minutes after it.",
+  "@chatClosed": {
+    "description": "Messages are possible during the delivery and up to 30 minutes after it."
+  },
+  "chatEmpty": "Write to the customer about the delivery, or tap a ready-made message.",
+  "@chatEmpty": {
+    "description": "Write to the customer about the delivery, or tap a ready-made message."
+  },
+  "chatWrite": "Write a message",
+  "@chatWrite": {
+    "description": "Write a message"
+  },
+  "chatSend": "Send",
+  "@chatSend": {
+    "description": "Send"
+  },
+  "chatNotSent": "Not sent. Tap to try again.",
+  "@chatNotSent": {
+    "description": "Not sent. Tap to try again."
+  },
+  "chatSending": "Sending…",
+  "@chatSending": {
+    "description": "Sending…"
+  },
+  "chatRead": "Read",
+  "@chatRead": {
+    "description": "Read"
+  },
+  "chatSent": "Sent",
+  "@chatSent": {
+    "description": "Sent"
+  },
+  "chatMasked": "A phone number or email was hidden.",
+  "@chatMasked": {
+    "description": "A phone number or email was hidden."
   }
 }

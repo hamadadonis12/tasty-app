@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Driver;
 
 use App\Application\Drivers\DocumentExpiry;
 use App\Application\Drivers\DriverAgreements;
+use App\Application\Realtime\EventBus;
 use App\Domain\Providers\H3Index;
 use App\Domain\Shared\ErrorCode;
 use App\Http\Api\V1\Resources\DriverResource;
@@ -210,6 +211,11 @@ final class DriverProfileController extends Controller
 
             return $current;
         });
+
+        // The customer's tracking map moves now, not at its next check.
+        if ($rejected === null && $location !== null) {
+            app(EventBus::class)->driverMoved((int) $driver->id);
+        }
 
         return ApiResponse::data([
             'recorded_at' => $location?->recorded_at->toIso8601String(),

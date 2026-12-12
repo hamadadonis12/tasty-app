@@ -113,6 +113,10 @@ final class ProfileController extends Controller
             'branch' => $r->getRelationValue('branch')?->getAttribute('name'),
             'score' => (int) $r->getAttribute('restaurant_score'),
             'comment' => $r->getAttribute('comment'),
+            // The quick tags the customer tapped ("Tasty", "Arrived cold"),
+            // in the reader's language.
+            'tags' => array_map(fn (string $code): array => ['code' => $code, 'label' => OrderRatings::tagLabel($code)],
+                array_values((array) ($r->getAttribute('restaurant_tags') ?? []))),
             'created_at' => $r->getAttribute('created_at')?->toIso8601String(),
         ]));
 

@@ -6,6 +6,7 @@ import '../../api/api_client.dart';
 import '../../api/app_version.dart';
 import '../../api/app_config.dart';
 import '../../data/api_customer_repositories.dart';
+import '../../data/api_after_order_repository.dart';
 import '../../data/api_engagement_repository.dart';
 import '../../data/token_store.dart';
 import '../../services/customer_live_updates.dart';
@@ -31,6 +32,7 @@ class CustomerServices {
     this.client,
     this.devices,
     this.engagement,
+    this.afterOrder,
     this.live,
     this.liveActivity,
   });
@@ -132,6 +134,7 @@ class CustomerServices {
       client: client,
       devices: devices,
       engagement: ApiEngagementRepository(client: client),
+      afterOrder: ApiAfterOrderRepository(client: client),
       live: live,
       liveActivity: liveActivity,
     );
@@ -156,6 +159,10 @@ class CustomerServices {
   /// G-127). Null in tests that do not install one; screens then fall back
   /// to what they showed before.
   final EngagementRepository? engagement;
+
+  /// Rating with quick tags and reporting a problem (package "After
+  /// ordering"). Null in tests that do not install one.
+  final AfterOrderRepository? afterOrder;
 
   /// What can be ordered from, where the customer is.
   ///

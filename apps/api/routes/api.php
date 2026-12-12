@@ -840,3 +840,6 @@ require __DIR__.'/api_restaurant_kyc.php';
 
 // Privacy choices: consents for marketing, analytics, location (close-out A6).
 require __DIR__.'/api_privacy.php';
+// After ordering: chat between customer and driver (docs/ops/order-chat.md),
+// photos on a problem report and the automatic resolution rules.
+require __DIR__.'/api_after_ordering.php';

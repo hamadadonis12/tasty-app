@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Application\Customers\CompensationPoints;
 use App\Application\Deliveries\DeliveriesFollowOrder;
 use App\Application\Dispatch\DeliveriesFollowDriver;
 use App\Application\Notifications\PushNotifier;
 use App\Application\Orders\OrderFollowsDelivery;
 use App\Application\Payments\PaymentsFollowOrder;
+use App\Application\Risk\RiskRules;
 use App\Events\CallRinging;
 use App\Events\CallStopped;
+use App\Events\CompensationGranted;
 use App\Events\DeliveryAssigned;
 use App\Events\DeliveryCancelledByOperations;
 use App\Events\DeliveryDelivered;
@@ -26,6 +29,7 @@ use App\Events\OrderCancelled;
 use App\Events\OrderCancelling;
 use App\Events\OrderStatusShown;
 use App\Events\PushRequested;
+use App\Events\RepeatedClaimsSeen;
 use App\Events\TipConfirmed;
 use App\Listeners\QueueDispatchForReadyOrder;
 use App\Listeners\RecordTipForDriver;
@@ -78,6 +82,11 @@ final class ModuleListeners
         // Fulfilment -> Notifications: an in-app call rings, or stops ringing.
         CallRinging::class => [[PushNotifier::class, 'onCallRinging']],
         CallStopped::class => [[PushNotifier::class, 'onCallStopped']],
+
+        // Support -> Customers: a problem settled automatically with points.
+        CompensationGranted::class => [[CompensationPoints::class, 'onCompensationGranted']],
+        // Support -> Risk: a customer reporting many problems is flagged.
+        RepeatedClaimsSeen::class => [[RiskRules::class, 'repeatedClaims']],
     ];
 
     public static function register(): void

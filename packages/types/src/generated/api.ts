@@ -1186,6 +1186,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/orders/{order}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customer.orders.chat.show"];
+        put?: never;
+        post: operations["customer.orders.chat.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/orders/{order}/chat/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["customer.orders.chat.read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/orders/{order}/chat/typing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["customer.orders.chat.typing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/driver/delivery/{delivery}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["driver.delivery.chat.show"];
+        put?: never;
+        post: operations["driver.delivery.chat.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/driver/delivery/{delivery}/chat/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["driver.delivery.chat.read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/driver/delivery/{delivery}/chat/typing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["driver.delivery.chat.typing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{order}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.orders.chat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/cities": {
         parameters: {
             query?: never;
@@ -1830,6 +1942,61 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["admin.disputes.comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/disputes/{dispute}/photos/{photo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One photo the customer sent, for support. Each view is on the audit
+         *     trail. Served from here, not by a signed link: the console's server
+         *     calls the API on an internal host (see DeliveryProofPresenter)
+         */
+        get: operations["admin.disputes.photos.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/support/auto-resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The automatic resolution rules (package "After ordering") */
+        get: operations["admin.support.auto-resolution.show"];
+        /** Change the rules; on the audit trail with what they were before */
+        put: operations["admin.support.auto-resolution.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/dispute-photos/{photo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["files.dispute-photo"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2513,6 +2680,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/orders/{order}/rating/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The "Rate your order" screen was shown (or skipped): it is not shown
+         *     on its own again for this order. Safe to repeat
+         */
+        post: operations["customer.orders.rating.seen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/orders/{order}/help": {
         parameters: {
             query?: never;
@@ -2607,6 +2794,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Report a problem on an order (package "After ordering", item 2): the
+         *     reason, the lines it is about and how many of each, a comment and up
+         *     to three photos (multipart). Small, clear problems are settled at once
+         *     by the automatic rules (AutoResolution); the answer says what happened
+         *     in a sentence the app shows as it is
+         */
         post: operations["customer.orders.disputes.store"];
         delete?: never;
         options?: never;
@@ -2622,6 +2816,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["customer.disputes.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/disputes/{dispute}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of the customer's own problem reports */
+        get: operations["customer.disputes.show"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5983,6 +6194,34 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AutoResolution
+         * @description Automatic resolution of a problem reported on an order (package "After
+         *      * ordering", item 2; docs/ops/order-help.md).
+         *
+         *     A small, clear problem from a customer with a clean record is settled at
+         *     once - points added to their account, or a refund of a mobile-money
+         *     payment - instead of waiting for support. The rules are the
+         *     administrators' (console > Support > Automatic resolution, stored under
+         *     "auto_resolution"; defaults in config/support.php). Every check is run
+         *     and its answer kept on the dispute (auto_decision), whatever the outcome,
+         *     and the decision is on the audit trail. Anything a check stops stays a
+         *     case for a person, with the reason, and the customer is told when to
+         *     expect an answer.
+         *
+         *     The checks, in order:
+         *     - the switch is on, and the rule for this kind of problem is on;
+         *     - the order was delivered, in francs, and the problem reported within
+         *       the allowed hours;
+         *     - the lines chosen are worth something and no more than the rule's limit;
+         *     - a photo was sent when the rule asks for one;
+         *     - the customer has enough delivered orders behind them;
+         *     - no open risk flag on the customer (Risk module);
+         *     - not too many problems in 30 days - over that the customer is flagged
+         *       for the risk team (RepeatedClaimsSeen);
+         *     - no more than the daily number and amount settled automatically.
+         */
+        AutoResolution: Record<string, never>;
+        /**
          * DeviceRegistry
          * @description Every phone a person uses, from sign-up on.
          *
@@ -6101,6 +6340,7 @@ export interface components {
             /** Format: date-time */
             tip_added_at: string | null;
             leave_at_door: boolean;
+            rating_prompt_seen_at: string | null;
         };
         /**
          * OrderPaymentMethod
@@ -11947,6 +12187,650 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "customer.orders.chat.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            open: boolean;
+                            /** @constant */
+                            me: "customer";
+                            other: {
+                                /** @enum {string} */
+                                role: "customer" | "driver";
+                                first_name: string;
+                            };
+                            unread: number;
+                            quick_replies: unknown[];
+                            messages: {
+                                id: number;
+                                public_id: string;
+                                from: string;
+                                mine: boolean;
+                                text: string;
+                                quick_reply: string | null;
+                                masked: boolean;
+                                client_id: unknown;
+                                sent_at: string;
+                                read_at: string | null;
+                            }[];
+                            /**
+                             * @description Masked numbers are said, so neither side wonders where theirs went.
+                             * @constant
+                             */
+                            privacy_note: "Les numéros de téléphone et les adresses e-mail sont masqués dans les messages.";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customer.orders.chat.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: number;
+                            public_id: string;
+                            from: string;
+                            mine: boolean;
+                            text: string;
+                            quick_reply: string | null;
+                            masked: boolean;
+                            client_id: unknown;
+                            sent_at: string;
+                            read_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customer.orders.chat.read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            unread: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customer.orders.chat.typing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            ok: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "driver.delivery.chat.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            open: boolean;
+                            /** @constant */
+                            me: "driver";
+                            other: {
+                                /** @enum {string} */
+                                role: "customer" | "driver";
+                                first_name: string;
+                            };
+                            unread: number;
+                            quick_replies: unknown[];
+                            messages: {
+                                id: number;
+                                public_id: string;
+                                from: string;
+                                mine: boolean;
+                                text: string;
+                                quick_reply: string | null;
+                                masked: boolean;
+                                client_id: unknown;
+                                sent_at: string;
+                                read_at: string | null;
+                            }[];
+                            /**
+                             * @description Masked numbers are said, so neither side wonders where theirs went.
+                             * @constant
+                             */
+                            privacy_note: "Les numéros de téléphone et les adresses e-mail sont masqués dans les messages.";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "driver.delivery.chat.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: number;
+                            public_id: string;
+                            from: string;
+                            mine: boolean;
+                            text: string;
+                            quick_reply: string | null;
+                            masked: boolean;
+                            client_id: unknown;
+                            sent_at: string;
+                            read_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "driver.delivery.chat.read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            unread: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "driver.delivery.chat.typing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            ok: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.orders.chat": {
+        parameters: {
+            query?: {
+                reason?: string | null;
+            };
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            messages: unknown[][];
+                            retention_days: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: string | {
+                            messages: string[];
+                            retention_days: number;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "admin.cities.index": {
         parameters: {
             query?: never;
@@ -14311,6 +15195,19 @@ export interface operations {
                             order_total_minor: number | null;
                             created_at: string | null;
                             resolved_at: string | null;
+                            /**
+                             * @description The lines the problem is about and what they cost (package
+                             *     "After ordering"), and whether the automatic rules settled it.
+                             */
+                            items: unknown[];
+                            claimed_minor: unknown;
+                            auto_resolved_at: string | null;
+                            auto_decision: unknown;
+                            photos: {
+                                id: string;
+                                removed: boolean;
+                                created_at: string;
+                            }[];
                             events: {
                                 action: unknown;
                                 from_status: unknown;
@@ -14403,6 +15300,19 @@ export interface operations {
                             order_total_minor: number | null;
                             created_at: string | null;
                             resolved_at: string | null;
+                            /**
+                             * @description The lines the problem is about and what they cost (package
+                             *     "After ordering"), and whether the automatic rules settled it.
+                             */
+                            items: unknown[];
+                            claimed_minor: unknown;
+                            auto_resolved_at: string | null;
+                            auto_decision: unknown;
+                            photos: {
+                                id: string;
+                                removed: boolean;
+                                created_at: string;
+                            }[];
                             events: {
                                 action: unknown;
                                 from_status: unknown;
@@ -14496,6 +15406,19 @@ export interface operations {
                             order_total_minor: number | null;
                             created_at: string | null;
                             resolved_at: string | null;
+                            /**
+                             * @description The lines the problem is about and what they cost (package
+                             *     "After ordering"), and whether the automatic rules settled it.
+                             */
+                            items: unknown[];
+                            claimed_minor: unknown;
+                            auto_resolved_at: string | null;
+                            auto_decision: unknown;
+                            photos: {
+                                id: string;
+                                removed: boolean;
+                                created_at: string;
+                            }[];
                             events: {
                                 action: unknown;
                                 from_status: unknown;
@@ -14586,6 +15509,19 @@ export interface operations {
                             order_total_minor: number | null;
                             created_at: string | null;
                             resolved_at: string | null;
+                            /**
+                             * @description The lines the problem is about and what they cost (package
+                             *     "After ordering"), and whether the automatic rules settled it.
+                             */
+                            items: unknown[];
+                            claimed_minor: unknown;
+                            auto_resolved_at: string | null;
+                            auto_decision: unknown;
+                            photos: {
+                                id: string;
+                                removed: boolean;
+                                created_at: string;
+                            }[];
                             events: {
                                 action: unknown;
                                 from_status: unknown;
@@ -14629,6 +15565,148 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.disputes.photos.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dispute: string;
+                photo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: "inline; filename=\"problem.jpg\"";
+                    "Cache-Control"?: "private, no-store";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.support.auto-resolution.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+        };
+    };
+    "admin.support.auto-resolution.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AutoResolution"] & {
+                    enabled?: boolean;
+                    daily_count_per_customer?: number;
+                    daily_centimes_per_customer?: number;
+                    max_claims_30_days?: number;
+                    min_delivered_orders?: number;
+                    within_hours?: number;
+                    reasons?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "files.dispute-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: "inline; filename=\"problem.jpg\"";
+                    "Cache-Control"?: "private, no-store";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "admin.drivers.index": {
@@ -15603,6 +16681,11 @@ export interface operations {
                                         "other"
                                     ];
                                 };
+                                /**
+                                 * @description The chat with the customer (package "After ordering"): whether
+                                 *     it can be opened and how many unread messages wait - the badge.
+                                 */
+                                chat: string;
                                 payout_centimes: number;
                                 /** @description What the payout is in: the order's currency (audit NF-050). */
                                 payout_currency: string;
@@ -15820,6 +16903,11 @@ export interface operations {
                                     "other"
                                 ];
                             };
+                            /**
+                             * @description The chat with the customer (package "After ordering"): whether
+                             *     it can be opened and how many unread messages wait - the badge.
+                             */
+                            chat: string;
                             payout_centimes: number;
                             /** @description What the payout is in: the order's currency (audit NF-050). */
                             payout_currency: string;
@@ -16007,6 +17095,11 @@ export interface operations {
                                         "other"
                                     ];
                                 };
+                                /**
+                                 * @description The chat with the customer (package "After ordering"): whether
+                                 *     it can be opened and how many unread messages wait - the badge.
+                                 */
+                                chat: string;
                                 payout_centimes: number;
                                 /** @description What the payout is in: the order's currency (audit NF-050). */
                                 payout_currency: string;
@@ -16298,6 +17391,11 @@ export interface operations {
                                     "other"
                                 ];
                             };
+                            /**
+                             * @description The chat with the customer (package "After ordering"): whether
+                             *     it can be opened and how many unread messages wait - the badge.
+                             */
+                            chat: string;
                             payout_centimes: number;
                             /** @description What the payout is in: the order's currency (audit NF-050). */
                             payout_currency: string;
@@ -16484,6 +17582,11 @@ export interface operations {
                                         "other"
                                     ];
                                 };
+                                /**
+                                 * @description The chat with the customer (package "After ordering"): whether
+                                 *     it can be opened and how many unread messages wait - the badge.
+                                 */
+                                chat: string;
                                 payout_centimes: number;
                                 /** @description What the payout is in: the order's currency (audit NF-050). */
                                 payout_currency: string;
@@ -17255,6 +18358,11 @@ export interface operations {
                                     "other"
                                 ];
                             };
+                            /**
+                             * @description The chat with the customer (package "After ordering"): whether
+                             *     it can be opened and how many unread messages wait - the badge.
+                             */
+                            chat: string;
                             payout_centimes: number;
                             /** @description What the payout is in: the order's currency (audit NF-050). */
                             payout_currency: string;
@@ -18049,6 +19157,15 @@ export interface operations {
                             } | null;
                             has_active_delivery: boolean;
                             /**
+                             * @description The driver's score from customers' ratings after delivery
+                             *     (package "After ordering"): the average of published driver
+                             *     stars, and how many. Null average until someone has rated.
+                             */
+                            rating: {
+                                average: number | null;
+                                count: number;
+                            };
+                            /**
                              * @description Expiry dates of the documents in force, and any that have run
                              *     out and keep the driver offline (audit G-121).
                              */
@@ -18140,6 +19257,15 @@ export interface operations {
                                 h3_cell: string;
                             } | null;
                             has_active_delivery: boolean;
+                            /**
+                             * @description The driver's score from customers' ratings after delivery
+                             *     (package "After ordering"): the average of published driver
+                             *     stars, and how many. Null average until someone has rated.
+                             */
+                            rating: {
+                                average: number | null;
+                                count: number;
+                            };
                             /**
                              * @description Expiry dates of the documents in force, and any that have run
                              *     out and keep the driver offline (audit G-121).
@@ -18386,6 +19512,15 @@ export interface operations {
                                 } | null;
                                 has_active_delivery: boolean;
                                 /**
+                                 * @description The driver's score from customers' ratings after delivery
+                                 *     (package "After ordering"): the average of published driver
+                                 *     stars, and how many. Null average until someone has rated.
+                                 */
+                                rating: {
+                                    average: number | null;
+                                    count: number;
+                                };
+                                /**
                                  * @description Expiry dates of the documents in force, and any that have run
                                  *     out and keep the driver offline (audit G-121).
                                  */
@@ -18446,11 +19581,25 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             rateable: boolean;
+                            /**
+                             * @description Show the "Rate your order" screen on its own (after delivery,
+                             *     or the next time the app opens) only once per order. The order
+                             *     page still offers rating after that.
+                             */
+                            prompt: boolean;
+                            /** @description Whether a driver can be rated: only when one delivered it. */
+                            driver_rateable: boolean;
+                            tags: {
+                                restaurant: unknown[];
+                                driver: unknown[];
+                            };
                             rating: {
                                 id: unknown;
                                 restaurant_score: number;
                                 driver_score: unknown;
                                 comment: unknown;
+                                restaurant_tags: unknown[];
+                                driver_tags: unknown[];
                                 created_at: string | null;
                             } | null;
                         };
@@ -18501,6 +19650,8 @@ export interface operations {
                     restaurant_score: number;
                     driver_score?: number | null;
                     comment?: string | null;
+                    restaurant_tags?: ("tasty" | "hot" | "well_packed" | "good_portions" | "good_value" | "cold" | "small_portions" | "badly_packed" | "not_as_described")[] | null;
+                    driver_tags?: ("friendly" | "fast" | "careful" | "followed_instructions" | "late" | "impolite" | "food_damaged" | "did_not_follow_instructions")[] | null;
                 };
             };
         };
@@ -18516,6 +19667,8 @@ export interface operations {
                             restaurant_score: number;
                             driver_score: unknown;
                             comment: unknown;
+                            restaurant_tags: unknown[];
+                            driver_tags: unknown[];
                             created_at: string | null;
                         };
                         meta: unknown[];
@@ -18549,6 +19702,70 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customer.orders.rating.seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            prompt: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Too many requests */
             429: {
                 headers: {
@@ -18942,12 +20159,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": {
+                "multipart/form-data": components["schemas"]["AutoResolution"] & {
                     /** @enum {string} */
                     reason_code: "missing_items" | "wrong_items" | "quality" | "late_delivery" | "not_delivered" | "overcharged" | "other";
                     description?: string | null;
+                    items?: {
+                        /** Format: uuid */
+                        line_id: string;
+                        quantity: number;
+                    }[] | null;
+                    photos?: string[] | null;
                 };
             };
         };
@@ -18958,15 +20181,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | {
-                            id: unknown;
-                            order_reference: unknown;
-                            reason_code: unknown;
-                            reason: string | null;
-                            status: unknown;
-                            resolution_code: unknown;
-                            created_at: string | null;
-                        };
+                        data: string | unknown[];
                         meta: unknown[];
                     } | {
                         data: {
@@ -19036,12 +20251,28 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             id: unknown;
-                            order_reference: unknown;
+                            order_id: string | null;
+                            order_reference: string | null;
                             reason_code: unknown;
                             reason: string | null;
+                            description: unknown;
                             status: unknown;
                             resolution_code: unknown;
+                            resolution_amount_minor: unknown;
+                            currency: unknown;
+                            /** @description The lines chosen and what they cost when ordered. */
+                            items: unknown[];
+                            claimed_minor: unknown;
+                            /** @description Settled by the automatic rules rather than by a person. */
+                            settled_automatically: boolean;
+                            photos: {
+                                id: string;
+                                url: string | null;
+                                expires_at: null;
+                                removed: boolean;
+                            }[];
                             created_at: string | null;
+                            resolved_at: string | null;
                         }[];
                         meta: unknown[];
                     } | {
@@ -19061,6 +20292,80 @@ export interface operations {
             };
             /** @description FORBIDDEN - this account may not do this. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "customer.disputes.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dispute: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            order_id: string | null;
+                            order_reference: string | null;
+                            reason_code: unknown;
+                            reason: string | null;
+                            description: unknown;
+                            status: unknown;
+                            resolution_code: unknown;
+                            resolution_amount_minor: unknown;
+                            currency: unknown;
+                            /** @description The lines chosen and what they cost when ordered. */
+                            items: unknown[];
+                            claimed_minor: unknown;
+                            /** @description Settled by the automatic rules rather than by a person. */
+                            settled_automatically: boolean;
+                            photos: {
+                                id: string;
+                                url: string | null;
+                                expires_at: null;
+                                removed: boolean;
+                            }[];
+                            created_at: string | null;
+                            resolved_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -20035,6 +21340,19 @@ export interface operations {
                             order_total_minor: number | null;
                             created_at: string | null;
                             resolved_at: string | null;
+                            /**
+                             * @description The lines the problem is about and what they cost (package
+                             *     "After ordering"), and whether the automatic rules settled it.
+                             */
+                            items: unknown[];
+                            claimed_minor: unknown;
+                            auto_resolved_at: string | null;
+                            auto_decision: unknown;
+                            photos: {
+                                id: string;
+                                removed: boolean;
+                                created_at: string;
+                            }[];
                             events: {
                                 action: unknown;
                                 from_status: unknown;
@@ -20124,6 +21442,19 @@ export interface operations {
                             order_total_minor: number | null;
                             created_at: string | null;
                             resolved_at: string | null;
+                            /**
+                             * @description The lines the problem is about and what they cost (package
+                             *     "After ordering"), and whether the automatic rules settled it.
+                             */
+                            items: unknown[];
+                            claimed_minor: unknown;
+                            auto_resolved_at: string | null;
+                            auto_decision: unknown;
+                            photos: {
+                                id: string;
+                                removed: boolean;
+                                created_at: string;
+                            }[];
                             events: {
                                 action: unknown;
                                 from_status: unknown;
@@ -20216,6 +21547,19 @@ export interface operations {
                             order_total_minor: number | null;
                             created_at: string | null;
                             resolved_at: string | null;
+                            /**
+                             * @description The lines the problem is about and what they cost (package
+                             *     "After ordering"), and whether the automatic rules settled it.
+                             */
+                            items: unknown[];
+                            claimed_minor: unknown;
+                            auto_resolved_at: string | null;
+                            auto_decision: unknown;
+                            photos: {
+                                id: string;
+                                removed: boolean;
+                                created_at: string;
+                            }[];
                             events: {
                                 action: unknown;
                                 from_status: unknown;
@@ -27721,6 +29065,14 @@ export interface operations {
                                 placed_at: string | null;
                                 delivered_at: string | null;
                                 fulfilment: unknown;
+                                /**
+                                 * @description The time of each step, so the timeline fills in as the
+                                 *     order moves without reading the whole receipt again.
+                                 */
+                                status_history: {
+                                    status: string;
+                                    at: string;
+                                }[];
                             };
                             delivery_failure: {
                                 reason: string;
@@ -27782,6 +29134,7 @@ export interface operations {
                                     recorded_at: string;
                                 } | null;
                             };
+                            chat: string;
                         } | {
                             order: {
                                 id: string;
@@ -27793,6 +29146,14 @@ export interface operations {
                                 placed_at: string | null;
                                 delivered_at: string | null;
                                 fulfilment: unknown;
+                                /**
+                                 * @description The time of each step, so the timeline fills in as the
+                                 *     order moves without reading the whole receipt again.
+                                 */
+                                status_history: {
+                                    status: string;
+                                    at: string;
+                                }[];
                             };
                             delivery_failure: {
                                 reason: string;
@@ -27830,6 +29191,7 @@ export interface operations {
                                 dropoff_eta_at: string | null;
                             };
                             driver: null;
+                            chat: null;
                         } | {
                             order: {
                                 id: string;
@@ -27841,6 +29203,14 @@ export interface operations {
                                 placed_at: string | null;
                                 delivered_at: string | null;
                                 fulfilment: unknown;
+                                /**
+                                 * @description The time of each step, so the timeline fills in as the
+                                 *     order moves without reading the whole receipt again.
+                                 */
+                                status_history: {
+                                    status: string;
+                                    at: string;
+                                }[];
                             };
                             delivery_failure: {
                                 reason: string;
@@ -27871,6 +29241,7 @@ export interface operations {
                             poll_after_seconds: 5;
                             delivery: null;
                             driver: null;
+                            chat: null;
                         };
                         meta: unknown[];
                     } | {
@@ -32402,7 +33773,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: "open" | "cleared" | "confirmed" | null;
-                rule?: "failed_handover" | "cancellations" | "new_account_cash" | "shared_device" | null;
+                rule?: "failed_handover" | "cancellations" | "new_account_cash" | "shared_device" | "repeated_claims" | null;
                 per_page?: number | null;
             };
             header?: never;

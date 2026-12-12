@@ -199,7 +199,11 @@ class DriverQuickAction extends StatelessWidget {
     required this.label,
     required this.tooltip,
     required this.onPressed,
+    this.badge = 0,
   });
+
+  /// A count on the icon (unread messages); none at 0.
+  final int badge;
 
   final IconData icon;
   final String label;
@@ -242,7 +246,11 @@ class DriverQuickAction extends StatelessWidget {
                         color: enabled ? TastyColors.brandOrangeSoft : TastyColors.surfaceContainerHigh,
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(icon, size: 21, color: enabled ? TastyColors.brandInk : TastyColors.brandMute),
+                      child: Badge(
+                        isLabelVisible: badge > 0,
+                        label: Text(badge > 9 ? '9+' : '$badge'),
+                        child: Icon(icon, size: 21, color: enabled ? TastyColors.brandInk : TastyColors.brandMute),
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(

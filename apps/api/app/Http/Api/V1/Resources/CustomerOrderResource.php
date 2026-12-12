@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Resources;
 
 use App\Application\Cities\CityDirectory;
+use App\Application\Deliveries\DeliveryChat;
 use App\Application\Deliveries\FailedDeliveries;
 use App\Application\Orders\OrderTips;
 use App\Domain\Drivers\DriverCards;
@@ -150,6 +151,9 @@ final class CustomerOrderResource
             'address' => $order->address_snapshot,
 
             'items' => $order->items->map(fn ($item): array => [
+                // This line of this order, to say which line a problem is
+                // about (package "After ordering"); not the menu's id.
+                'line_id' => $item->getAttribute('public_id'),
                 'item_id' => $itemIds[$item->getAttribute('menu_item_id')] ?? null,
                 'combo_id' => $comboIds[$item->getAttribute('menu_combo_id')] ?? null,
                 'name' => $item->name,
@@ -220,6 +224,12 @@ final class CustomerOrderResource
              * a delivery has an estimate, for a pickup, and once it is over.
              */
             'arrival' => self::arrival($order),
+            /*
+             * When each step happened, for the timeline on the tracking
+             * screen and the receipt ("Preparing 19:02"). Read from the
+             * order's own history.
+             */
+            'status_history' => self::statusHistory($order),
             // The restaurant's slug, for the logo bundled with the app.
             'restaurant_slug' => $order->branch?->restaurant?->slug,
 
@@ -254,6 +264,9 @@ final class CustomerOrderResource
                 'placed_at' => $order->placed_at?->toIso8601String(),
                 'delivered_at' => $order->delivered_at?->toIso8601String(),
                 'fulfilment' => $order->getAttribute('fulfilment') ?? 'delivery',
+                // The time of each step, so the timeline fills in as the
+                // order moves without reading the whole receipt again.
+                'status_history' => self::statusHistory($order),
             ],
 
             'delivery_failure' => self::deliveryFailure($order),
@@ -281,6 +294,7 @@ final class CustomerOrderResource
         if ($delivery === null) {
             $tracking['delivery'] = null;
             $tracking['driver'] = null;
+            $tracking['chat'] = null;
 
             return $tracking;
         }
@@ -296,9 +310,14 @@ final class CustomerOrderResource
 
         if ($driver === null) {
             $tracking['driver'] = null;
+            $tracking['chat'] = null;
 
             return $tracking;
         }
+
+        // The chat with the driver (package "After ordering"): whether it can
+        // be opened and how many of the driver's messages are unread.
+        $tracking['chat'] = app(DeliveryChat::class)->badge($delivery, 'customer');
 
         $location = $delivery->stage->isActive() ? $driver->currentLocation : null;
         // Asked of the Drivers module, which owns vehicles (DriverCards).
@@ -330,6 +349,56 @@ final class CustomerOrderResource
         ];
 
         return $tracking;
+    }
+
+    /**
+     * The steps the order went through, each with the time it first reached
+     * it, oldest first: [{status: 'placed', at: ...}, {status: 'accepted',
+     * at: ...}]. From the order's append-only history (order_events), so a
+     * step is never shown before it happened. A step reached twice (it
+     * cannot today) keeps its first time. When the history is empty (orders
+     * made before it was kept), the placed and delivered times stand in.
+     *
+     * @return list<array{status: string, at: string}>
+     */
+    public static function statusHistory(Order $order): array
+    {
+        $rows = DB::table('order_events')
+            ->where('order_id', $order->getKey())
+            ->orderBy('occurred_at')
+            ->orderBy('id')
+            ->get(['to_status', 'occurred_at']);
+
+        $steps = [];
+        foreach ($rows as $row) {
+            $status = (string) $row->to_status;
+            if (isset($steps[$status])) {
+                continue;
+            }
+            $steps[$status] = CarbonImmutable::parse((string) $row->occurred_at)->toIso8601String();
+        }
+
+        if ($steps === []) {
+            $placed = $order->placed_at ?? $order->getAttribute('created_at');
+            if ($placed instanceof CarbonInterface) {
+                $steps['placed'] = $placed->toIso8601String();
+            }
+            $delivered = $order->getAttribute('delivered_at');
+            if ($delivered instanceof CarbonInterface) {
+                $steps['delivered'] = $delivered->toIso8601String();
+            }
+            $cancelled = $order->getAttribute('cancelled_at');
+            if ($cancelled instanceof CarbonInterface) {
+                $steps['cancelled'] = $cancelled->toIso8601String();
+            }
+        }
+
+        $history = [];
+        foreach ($steps as $status => $at) {
+            $history[] = ['status' => (string) $status, 'at' => $at];
+        }
+
+        return $history;
     }
 
     /**

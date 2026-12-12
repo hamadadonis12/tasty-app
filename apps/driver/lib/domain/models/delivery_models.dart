@@ -85,7 +85,14 @@ class ActiveDelivery {
     this.tipCentimes = 0,
     this.proof = ProofState.none,
     this.currency = 'CDF',
+    this.chatAvailable = false,
+    this.chatUnread = 0,
   });
+
+  /// The chat with the customer can be opened now, and how many of their
+  /// messages are unread (package "After ordering"). The server decides.
+  final bool chatAvailable;
+  final int chatUnread;
 
   /// The order's currency: the cash to collect and the tip are in it.
   final String currency;
@@ -140,6 +147,7 @@ class ActiveDelivery {
     final dropoff = json['dropoff'] as Map<String, dynamic>? ?? const {};
     final order = json['order'] as Map<String, dynamic>? ?? const {};
     final failure = json['failure'] as Map<String, dynamic>? ?? const {};
+    final chat = json['chat'] is Map ? (json['chat'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
     final stage = DeliveryStage.fromWire(json['stage'] as String?);
 
     // The dropoff block changes shape with the stage: an area before pickup,
@@ -188,6 +196,8 @@ class ActiveDelivery {
       unreachableAfter: DateTime.tryParse(failure['unreachable_after'] as String? ?? ''),
       tipCentimes: (order['tip_centimes'] as num?)?.toInt() ?? 0,
       currency: order['currency'] as String? ?? 'CDF',
+      chatAvailable: chat['available'] as bool? ?? false,
+      chatUnread: (chat['unread'] as num?)?.toInt() ?? 0,
       proof: json['proof'] is Map<String, dynamic>
           ? ProofState.fromJson(json['proof'] as Map<String, dynamic>)
           : ProofState.none,

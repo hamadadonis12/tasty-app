@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +13,7 @@ import '../../ui/driver_map.dart';
 import '../../ui/driver_ui.dart';
 import '../../ui/map_sheet.dart';
 import '../calls/driver_calls.dart';
+import '../chat/delivery_chat_screen.dart';
 import '../handover/handover_sheet.dart';
 import 'delivery_steps.dart';
 import 'help_sheet.dart';
@@ -530,10 +533,26 @@ class _QuickActions extends StatelessWidget {
           tooltip: toCustomer ? l.callCustomer : l.callRestaurant,
           onPressed: () => callNumber(context, number!),
         ),
-      // A message, for "I am outside" without a call. No chat service exists
-      // between drivers and customers yet, so this opens the phone's own
+      // Messages with the customer, beside the call (package "After
+      // ordering"), with the number unread. Only while the server allows it.
+      if (delivery.chatAvailable)
+        DriverQuickAction(
+          key: const Key('delivery-chat'),
+          icon: Icons.chat_bubble_outline,
+          label: l.chatMessage,
+          tooltip: delivery.chatUnread > 0 ? l.chatUnreadTooltip(delivery.chatUnread) : l.chatWithCustomer,
+          badge: delivery.chatUnread,
+          onPressed: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => DeliveryChatScreen(deliveryId: delivery.id)),
+            );
+            unawaited(session.refreshFromPush());
+          },
+        )
+      // A message, for "I am outside" without a call. When in-app chat is not
+      // available (closed, or a restaurant), this opens the phone's own
       // messages app with a ready sentence. Only with a number to write to.
-      if ((number ?? '').isNotEmpty)
+      else if ((number ?? '').isNotEmpty)
         DriverQuickAction(
           key: Key(toCustomer ? 'message-customer' : 'message-restaurant'),
           icon: Icons.chat_bubble_outline,

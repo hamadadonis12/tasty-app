@@ -11,6 +11,7 @@ import '../../features/orders/active_order_card.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/orders/order_history_screen.dart';
+import '../../features/orders/rate_order_screen.dart';
 import '../../services/order_link.dart';
 import '../../widgets/update_banner.dart';
 import 'smart_search_screen.dart';
@@ -51,6 +52,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     // that there is somewhere to open it (RM-42).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) OrderLink.instance.attach(_openOrder);
+      // An order delivered while the app was closed: "How was it?" once
+      // (package "After ordering"), if the server says it was never shown.
+      if (mounted) unawaited(RatingPrompt.maybeShowLatest(context));
     });
   }
 
