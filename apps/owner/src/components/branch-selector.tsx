@@ -50,13 +50,13 @@ export function BranchSelector({
   }
 
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <label className="flex min-w-0 items-center gap-2 text-sm">
       <span className="sr-only">{t("branch.label")}</span>
       <select
         value={value}
         disabled={pending}
         onChange={(event) => change(event.target.value)}
-        className="min-h-11 max-w-[60vw] rounded-lg border bg-surface px-3 py-2 text-sm font-medium disabled:opacity-60 sm:max-w-xs"
+        className="min-h-11 w-full min-w-0 max-w-xs rounded-lg border bg-surface px-3 py-2 text-sm font-medium disabled:opacity-60 sm:max-w-xs"
       >
         {branches.map((branch) => (
           <option key={branch.id} value={branch.id}>

@@ -66,11 +66,11 @@ export async function OrderBoard({ orders, locale }: { orders: OrderSummary[]; l
                     <Link
                       href={`/orders/${order.id}`}
                       aria-label={t("board.openOrder", { reference: order.reference })}
-                      className="text-base font-semibold tabular-nums text-ink hover:underline"
+                      className="whitespace-nowrap text-base font-semibold tabular-nums text-ink hover:underline"
                     >
                       {order.reference}
                     </Link>
-                    <span className="whitespace-nowrap text-xs text-black/60" title={shortTime(order.placed_at, locale)}>
+                    <span className="text-right text-xs text-black/60" title={shortTime(order.placed_at, locale)}>
                       {ago(order.placed_at, locale)}
                     </span>
                   </div>

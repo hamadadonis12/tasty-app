@@ -6,6 +6,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useT } from "@/components/i18n-provider";
 import { Icon, type IconName } from "@/components/icons";
+import { activeHref } from "@/lib/active-nav";
 
 export type ShellItem = { href: string; label: string; icon: IconName };
 export type ShellGroup = { label: string | null; items: ShellItem[] };
@@ -39,16 +40,6 @@ function writeMode(value: "narrow" | "wide") {
     // Private browsing: the choice lasts until the page is reloaded.
   }
   listeners.forEach((listener) => listener());
-}
-
-/** The menu entry for the page on screen: the longest address that matches. */
-export function activeHref(pathname: string, hrefs: string[]): string | null {
-  let best: string | null = null;
-  for (const href of hrefs) {
-    const matches = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
-    if (matches && (best === null || href.length > best.length)) best = href;
-  }
-  return best;
 }
 
 /**
@@ -146,7 +137,7 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur print:hidden">
-          <div className="flex min-h-[var(--tl-topbar-height)] flex-wrap items-center gap-2 px-3 py-2 sm:px-6">
+          <div className="flex min-h-[var(--tl-topbar-height)] items-center gap-2 px-3 py-2 sm:px-6">
             <button
               type="button"
               onClick={() => setDrawer(true)}
@@ -156,8 +147,8 @@ export function AppShell({
             >
               <Icon name="burger" />
             </button>
-            {topLeft}
-            <div className="ml-auto flex items-center gap-2">{topRight}</div>
+            <div className="flex min-w-0 flex-1 items-center">{topLeft}</div>
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">{topRight}</div>
           </div>
           {below}
         </header>
