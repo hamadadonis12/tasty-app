@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "569355641613",
+    "project_id": "tastylife-prod",
+    "storage_bucket": "tastylife-prod.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:569355641613:android:f5b6c9c11fbce94d2d0644",
+        "android_client_info": {
+          "package_name": "com.tastylife.customer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyClkvFHFzstou3MSB_mqygWetaisCJ17pE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:569355641613:android:1119a4f6ebe43d1a2d0644",
+        "android_client_info": {
+          "package_name": "com.tastylife.driver"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyClkvFHFzstou3MSB_mqygWetaisCJ17pE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

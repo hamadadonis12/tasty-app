@@ -52,13 +52,13 @@ was built. Build it like this instead.
    staging key, restricted to `com.tastylife.customer` and the upload key's
    SHA-1: `keytool -list -v -keystore ~/tastylife-upload.jks -alias upload`),
    and either the `FIREBASE_*` values or step 3.
-3. **Firebase files** (instead of the `FIREBASE_*` values, either works):
-   Firebase console > Project settings > the customer Android app >
-   download `google-services.json` into `apps/customer/android/app/`; the
-   iOS app's `GoogleService-Info.plist` into `apps/customer/ios/Runner/` and
-   add it to the Runner target in Xcode (Copy Bundle Resources). Both are
-   git-ignored. The app starts Firebase from the `FIREBASE_*` values when it
-   has them, otherwise from these files.
+3. **Firebase files**: committed in `apps/firebase/` for staging and
+   production (docs/ops/firebase.md). Run
+   `scripts/mobile/firebase-config.sh staging` (or `production`) before
+   building; it copies them into `android/app/` and `ios/Runner/` (those copies
+   are git-ignored). In Xcode add `Runner/GoogleService-Info.plist` to the
+   Runner target once. The app starts Firebase from the `FIREBASE_*` values
+   when it has them, otherwise from these files.
 4. **iPhone Maps key**: also put the key in `apps/customer/ios/Flutter/Maps.xcconfig`
    (`GOOGLE_MAPS_API_KEY = ...`, git-ignored): iOS reads it from there,
    Android from the settings file.
@@ -304,7 +304,8 @@ To see reports: Firebase console > Crashlytics, pick the customer app and
 "Enable Crashlytics" once. Then, for readable stack traces:
 
 - **Android**: the Crashlytics Gradle plugin is not applied (it expects the
-  Firebase files this project does not commit), so
+  Firebase files at build time, which a plain checkout only has after
+  `scripts/mobile/firebase-config.sh`), so
   `res/values/crashlytics.xml` sets `com.crashlytics.RequireBuildId` to
   false; without it the SDK would refuse to start and take the app with it.
   Dart stacks read fine. Kotlin/Java frames in a release build are shrunk by

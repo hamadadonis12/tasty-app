@@ -115,6 +115,10 @@ jobs:
             umask 077
             echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > google-services.json
             echo "google-services.json written."
+          elif [ -f "../../../firebase/production/google-services.json" ]; then
+            # The committed production Firebase settings (apps/firebase/).
+            cp ../../../firebase/production/google-services.json google-services.json
+            echo "google-services.json from apps/firebase/production."
           elif [ "$HAS_FIREBASE_DEFINES" != "true" ]; then
             echo "::warning::No Firebase settings (${APP^^}_GOOGLE_SERVICES_JSON_BASE64, or FIREBASE_PROJECT_ID and the rest): this build has no push and no Crashlytics. See docs/ops/mobile-release.md."
           fi
