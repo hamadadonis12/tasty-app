@@ -55,6 +55,8 @@ final class GrowthController extends Controller
             'max_uses_total' => ['nullable', 'integer', 'min:1'],
             'max_uses_per_customer' => ['required', 'integer', 'min:1', 'max:100'],
             'first_order_only' => ['sometimes', 'boolean'],
+            // Shown to everybody on the app's Offers screen and restaurant rows.
+            'advertised' => ['sometimes', 'boolean'],
             'restaurant_id' => ['nullable', 'uuid'],
             'city_id' => ['nullable', 'uuid'],
         ]);
@@ -77,6 +79,7 @@ final class GrowthController extends Controller
             'max_uses_total' => $validated['max_uses_total'] ?? null,
             'max_uses_per_customer' => (int) $validated['max_uses_per_customer'],
             'first_order_only' => (bool) ($validated['first_order_only'] ?? false),
+            'advertised' => (bool) ($validated['advertised'] ?? false),
             'restaurant_id' => isset($validated['restaurant_id']) ? Restaurant::where('public_id', $validated['restaurant_id'])->value('id') : null,
             'city_id' => isset($validated['city_id']) ? City::where('public_id', $validated['city_id'])->value('id') : null,
             'active' => true,
@@ -92,6 +95,7 @@ final class GrowthController extends Controller
         $this->requirePermission($request, Permission::AdminGrowthManage);
         $validated = $request->validate([
             'active' => ['sometimes', 'boolean'],
+            'advertised' => ['sometimes', 'boolean'],
             'ends_at' => ['sometimes', 'nullable', 'date'],
             'max_uses_total' => ['sometimes', 'nullable', 'integer', 'min:1'],
         ]);
@@ -184,6 +188,7 @@ final class GrowthController extends Controller
             'restaurant' => $c->getRelationValue('restaurant')?->getAttribute('name'),
             'city' => $c->getRelationValue('city')?->getAttribute('name'),
             'active' => (bool) $c->getAttribute('active'),
+            'advertised' => (bool) $c->getAttribute('advertised'),
         ];
     }
 }

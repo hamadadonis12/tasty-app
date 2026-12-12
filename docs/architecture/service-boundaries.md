@@ -82,7 +82,8 @@ only its own interface, so the boundary holds.
 |---|---|---|
 | `Notifications\BroadcastAudience` | `Reporting\BroadcastRecipients` | Who a message to many customers or drivers reaches (G-127, #51): logins that are not suspended, customers who turned offers on, people in a city. When Notifications leaves, this becomes a call to that read model. |
 | `Settlements\PayoutDestinations` | `Reporting\DriverPayoutDestinations` | Where a driver's statement is paid, masked (G-121): Payments writes it on the statement when issued and when paid; the accounts belong to Drivers. |
-| `Restaurants\StorefrontFees` | `Pricing\StorefrontFeeQuote` | The lowest delivery fee and the minimum order on a restaurant's menu page (QA TL-029), from the fee rules checkout uses. |
+| `Restaurants\StorefrontFees` | `Pricing\StorefrontFeeQuote` | The lowest delivery fee and the minimum order on a restaurant's menu page (QA TL-029), and the fee to the customer's own point on each restaurant row (customer app "Browse & menu"), from the fee rules checkout uses. |
+| `Restaurants\StorefrontOffers` | `Pricing\StorefrontOfferList` | The advertised discount codes on restaurant rows and the app's Offers screen (customer app "Deals"), from the codes checkout accepts. |
 | `Realtime\StaffBranches` | `Restaurants\RestaurantAccess` | Which branches' realtime feeds a restaurant member may join (G-181). Stays a synchronous read: a subscription needs the answer now. |
 
 ## Cross-module calls: none left (G-181)

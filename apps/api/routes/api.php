@@ -142,6 +142,8 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
     Route::middleware('throttle:discovery')->group(function (): void {
         Route::get('serviceability', [CustomerDiscoveryController::class, 'check'])->name('serviceability');
         Route::get('restaurants', [CustomerDiscoveryController::class, 'restaurants'])->name('restaurants');
+        // Restaurants with a deal on, best first (customer app "Deals").
+        Route::get('offers', [CustomerDiscoveryController::class, 'offers'])->name('offers');
         Route::get('search', [CustomerDiscoveryController::class, 'search'])->name('search');
         Route::get('branches/{branch}/menu', [CustomerDiscoveryController::class, 'menu'])
             ->whereUuid('branch')->name('menu');
@@ -398,6 +400,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->middleware('idempotency:required')->name('orders.store');
         Route::get('orders', [CustomerOrderController::class, 'index'])->name('orders.index');
         Route::get('orders/active', [CustomerOrderController::class, 'active'])->name('orders.active');
+        // "Your usual" on Home: dishes ordered again and again.
+        Route::get('orders/usual', [CustomerOrderController::class, 'usual'])->name('orders.usual');
         Route::get('orders/{order}', [CustomerOrderController::class, 'show'])
             ->whereUuid('order')->name('orders.show');
         Route::get('orders/{order}/tracking', [CustomerOrderController::class, 'tracking'])

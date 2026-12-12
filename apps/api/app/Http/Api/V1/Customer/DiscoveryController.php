@@ -11,6 +11,7 @@ use App\Application\Menus\MenuImages;
 use App\Application\Menus\MenuSchedule;
 use App\Application\Restaurants\BranchState;
 use App\Application\Restaurants\StorefrontFees;
+use App\Application\Restaurants\StorefrontOffers;
 use App\Domain\Menus\Availability;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -190,6 +191,8 @@ final class DiscoveryController extends Controller
         // app's demo catalogue (audit G-111). One query each for the page.
         (new EloquentCollection($results->pluck('branch')->all()))->load(['restaurant.cuisines', 'restaurant.tags', 'district']);
         $city = app(CityDirectory::class)->forCell($cell);
+        // One query for every branch's advertised codes (Deals).
+        $offers = app(StorefrontOffers::class)->forBranches($results->pluck('branch')->all());
 
         return [
             'h3_cell' => $cell,
@@ -213,7 +216,73 @@ final class DiscoveryController extends Controller
                 'orderable' => $row['orderable'],
                 'promoted' => $row['promoted'],
                 'eta' => $row['eta'],
-            ])->values()->all(),
+            ] + $this->deliveryAndOffers($row['branch'], $cell, $offers))->values()->all(),
+        ];
+    }
+
+    /**
+     * Restaurants with something on: an advertised discount code, free
+     * delivery to this point, or an Explore promotion (customer app "Deals").
+     *
+     * The same storefronts as `restaurants`, from the same cached answer,
+     * best deal first: the biggest saving, then free delivery, then the
+     * promoted ones, then those that can take an order now.
+     */
+    public function offers(Request $request): JsonResponse
+    {
+        $validated = $this->coordinates($request);
+        $cell = $this->serviceability->cellFor($validated['lat'], $validated['lng']);
+
+        $payload = $this->cache->remember(
+            "restaurants:{$cell}",
+            CatalogueCache::LISTING_SECONDS,
+            fn (): array => $this->restaurantsPayload($validated['lat'], $validated['lng'], $cell),
+        );
+
+        $deals = array_values(array_filter(
+            (array) ($payload['restaurants'] ?? []),
+            fn (array $r): bool => ($r['offers'] ?? []) !== [] || ($r['free_delivery'] ?? false) || ($r['promoted'] ?? false),
+        ));
+
+        usort($deals, fn (array $a, array $b): int => [
+            (int) ($b['offers'][0]['saving_bps'] ?? 0),
+            (bool) ($b['free_delivery'] ?? false),
+            (bool) ($b['promoted'] ?? false),
+            (bool) ($b['orderable'] ?? false),
+            (string) $a['name'],
+        ] <=> [
+            (int) ($a['offers'][0]['saving_bps'] ?? 0),
+            (bool) ($a['free_delivery'] ?? false),
+            (bool) ($a['promoted'] ?? false),
+            (bool) ($a['orderable'] ?? false),
+            (string) $b['name'],
+        ]);
+
+        return ApiResponse::data([
+            'h3_cell' => $cell,
+            'restaurants' => $deals,
+        ]);
+    }
+
+    /**
+     * The delivery fee to this cell, the minimum order and the small-order
+     * threshold (plan F3, R2), and the advertised codes (Deals), for one
+     * restaurant row.
+     *
+     * @param  array<int, list<array<string, mixed>>>  $offers
+     * @return array{delivery_fee_centimes: ?int, free_delivery: bool, minimum_order_centimes: ?int, small_order_threshold_centimes: ?int, small_order_fee_centimes: ?int, offers: list<array<string, mixed>>}
+     */
+    private function deliveryAndOffers(Branch $branch, string $cell, array $offers): array
+    {
+        $fees = app(StorefrontFees::class)->forDropoff($branch, $cell);
+
+        return [
+            'delivery_fee_centimes' => $fees['delivery_fee_centimes'],
+            'free_delivery' => $fees['delivery_fee_centimes'] === 0,
+            'minimum_order_centimes' => $fees['minimum_order_centimes'],
+            'small_order_threshold_centimes' => $fees['small_order_threshold_centimes'],
+            'small_order_fee_centimes' => $fees['small_order_fee_centimes'],
+            'offers' => $offers[(int) $branch->getKey()] ?? [],
         ];
     }
 

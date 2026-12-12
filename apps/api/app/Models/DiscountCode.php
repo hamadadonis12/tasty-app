@@ -37,6 +37,7 @@ class DiscountCode extends Model
             'max_uses_per_customer' => 'integer',
             'first_order_only' => 'boolean',
             'active' => 'boolean',
+            'advertised' => 'boolean',
             'uses_count' => 'integer',
         ];
     }

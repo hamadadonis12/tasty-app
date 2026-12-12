@@ -24,4 +24,18 @@ interface StorefrontFees
      * @return array{delivery_fee_from_centimes: ?int, minimum_order_centimes: ?int}
      */
     public function for(Branch $branch): array;
+
+    /**
+     * What delivery from this branch to one H3 cell costs, for the fee on a
+     * restaurant row (customer app "Browse & menu", plan F3, R2): the
+     * delivery fee at that distance, the minimum order, and when the
+     * small-order fee starts. The busy-time fee is not in it: it changes
+     * by the minute and checkout adds it on its own line.
+     *
+     * Null amounts when they cannot be worked out; the row then shows no
+     * fee rather than a wrong one.
+     *
+     * @return array{delivery_fee_centimes: ?int, minimum_order_centimes: ?int, small_order_threshold_centimes: ?int, small_order_fee_centimes: ?int}
+     */
+    public function forDropoff(Branch $branch, string $cell): array;
 }
