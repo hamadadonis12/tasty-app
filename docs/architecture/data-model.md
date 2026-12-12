@@ -875,6 +875,7 @@ It is not a language preference of the person (tracker N-10, rule in
 | `created_by` | bigint | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `advertised` | boolean |  | `false` |
 
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
 - Rule: `CHECK (((((kind)::text = 'percent'::text) AND ((percent_bps >= 1) AND (percent_bps <= 10000))) OR (((kind)::text = 'fixed'::text) AND (amount_minor > 0))))`
