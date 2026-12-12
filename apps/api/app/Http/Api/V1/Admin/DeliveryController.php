@@ -9,6 +9,7 @@ use App\Application\Deliveries\AdminDeliverySearch;
 use App\Application\Deliveries\DeliveryProofs;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
+use App\Application\Dispatch\DriverEligibility;
 use App\Application\Handover\HandoverService;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Delivery;
 use App\Models\DispatchAttempt;
 use App\Models\DispatchOffer;
+use App\Models\Driver;
 use App\Support\SystemText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -193,6 +195,72 @@ final class DeliveryController extends Controller
         return ApiResponse::data(
             $this->summary($replacement->fresh()->load(['order.branch.restaurant', 'driver.user']))
         );
+    }
+
+    /**
+     * Give the order to a driver operations chose (close-out: live
+     * operations map).
+     *
+     * A delivery a driver holds (before the food is collected) is taken off
+     * them first, exactly as "reassign" does; then the chosen driver gets an
+     * offer of their own to accept. If they cannot be offered it after all,
+     * the order goes back to normal dispatch so it is never left waiting for
+     * nobody. Refused straight away, changing nothing, when the chosen driver
+     * is not eligible.
+     */
+    public function offerToDriver(Request $request, string $delivery): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminDeliveryIntervene);
+
+        $validated = $request->validate([
+            'driver_id' => ['required', 'uuid'],
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $model = $this->find($delivery);
+        $driver = Driver::query()->where('public_id', $validated['driver_id'])->with('activeVehicle')
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        if ((int) $model->driver_id === (int) $driver->id && ! $model->stage->isTerminal()) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['driver_id' => [__('This driver already has the order.')]]);
+        }
+
+        $precheck = app(DriverEligibility::class)->rejectFor($driver, $model);
+        if ($precheck !== null) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'driver_id' => [__('That driver cannot take this order now.')],
+                'reason_code' => $precheck,
+            ]);
+        }
+
+        $target = $model;
+        if ($model->driver_id !== null) {
+            $target = $this->stages->reassign($model, $request->user(), trim($validated['reason']))->fresh() ?? $model;
+        }
+
+        $result = $this->dispatch->offerToChosenDriver($target, $driver);
+
+        $this->audit->record('delivery.offered_to_driver', $target, $request->user(), trim($validated['reason']), [
+            'driver_id' => $model->driver?->public_id,
+        ], [
+            'driver_id' => $driver->public_id,
+            'offered' => $result['offer'] !== null,
+            'refused' => $result['refused'],
+        ]);
+
+        if ($result['offer'] === null) {
+            $this->dispatch->redispatch($target);
+
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'driver_id' => [__('That driver could not be offered the order. It went back to normal dispatch.')],
+                'reason_code' => $result['refused'],
+            ]);
+        }
+
+        return ApiResponse::data([
+            'delivery_id' => $target->public_id,
+            'offer_expires_at' => $result['offer']->getAttribute('expires_at')?->toIso8601String(),
+        ]);
     }
 
     public function offers(Request $request): JsonResponse

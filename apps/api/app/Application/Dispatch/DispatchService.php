@@ -338,6 +338,38 @@ final class DispatchService
         return $this->offerToTop($delivery, $this->ranker->rank($candidates, $order, $branch))[0] ?? $grouped;
     }
 
+    /**
+     * Operations chose the driver (close-out: live operations map).
+     *
+     * The driver still gets an offer and must accept it - nobody is given an
+     * order without saying yes - but it goes to this driver alone, ahead of
+     * the ranking. The same rules apply as for any offer: the driver must be
+     * eligible for this order (online, approved, a vehicle the order allows,
+     * not carrying too much), not already asked about another order, and not
+     * one an administrator took off this order before.
+     *
+     * Returns the offer, or the reason it could not be made.
+     *
+     * @return array{offer: ?DispatchOffer, refused: ?string}
+     */
+    public function offerToChosenDriver(Delivery $delivery, Driver $driver): array
+    {
+        $delivery->loadMissing('order.branch');
+
+        if ($delivery->stage !== DeliveryStage::OfferPending) {
+            return ['offer' => null, 'refused' => 'not_waiting_for_a_driver'];
+        }
+
+        $reason = $this->eligibility->rejectFor($driver, $delivery);
+        if ($reason !== null) {
+            return ['offer' => null, 'refused' => $reason];
+        }
+
+        $offer = $this->offerToDriver($delivery, ['driver' => $driver, 'score' => 0.0], 0);
+
+        return $offer === null ? ['offer' => null, 'refused' => 'busy_or_already_asked'] : ['offer' => $offer, 'refused' => null];
+    }
+
     /** @return Collection<int, Driver> */
     public function candidatesFor(Order $order, $branch): Collection
     {

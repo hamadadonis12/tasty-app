@@ -18,6 +18,8 @@ export interface Config {
   partitions: number;
   replicationFactor: number;
   healthPort: number;
+  /** Pushes per second per provider (Firebase, Huawei); 0 for no limit. */
+  maxPerSecond: number;
   fcmCredentialsPath: string;
   hms: { appId: string; clientId: string; clientSecret: string };
   /** iPhone Live Activities, straight to Apple with a token key (.p8). Off when the key path is empty. */
@@ -55,6 +57,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     partitions: Number(env.KAFKA_PARTITIONS || 3),
     replicationFactor: Number(env.KAFKA_REPLICATION_FACTOR || 1),
     healthPort: Number(env.HEALTH_PORT || 8090),
+    maxPerSecond: Math.max(0, Number(env.PUSH_MAX_PER_SECOND ?? 300) || 0),
     fcmCredentialsPath: env.FCM_CREDENTIALS?.trim() || '',
     hms: {
       appId: env.HMS_APP_ID?.trim() || '',

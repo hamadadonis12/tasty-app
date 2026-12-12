@@ -13,6 +13,8 @@ use App\Application\Integrations\PosEndpointRules;
 use App\Application\Integrations\PosEventFanout;
 use App\Application\Integrations\StoreControls;
 use App\Application\Notifications\BroadcastAudience;
+use App\Application\Notifications\CampaignAttribution;
+use App\Application\Notifications\CampaignAudience;
 use App\Application\Partners\DedicatedEndpoints;
 use App\Application\Partners\WebhookFanout;
 use App\Application\Payments\PaymentOptions;
@@ -20,13 +22,17 @@ use App\Application\Pricing\StorefrontFeeQuote;
 use App\Application\Pricing\StorefrontOfferList;
 use App\Application\Realtime\StaffBranches;
 use App\Application\Reporting\BroadcastRecipients;
+use App\Application\Reporting\CampaignOrders;
+use App\Application\Reporting\CampaignRecipients;
 use App\Application\Reporting\DriverPayoutDestinations;
+use App\Application\Reporting\SupportChatCustomers;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Application\Restaurants\StorefrontFees;
 use App\Application\Restaurants\StorefrontOffers;
 use App\Application\Settlements\DriverAdjustmentLedger;
 use App\Application\Settlements\DriverCashLedger;
 use App\Application\Settlements\PayoutDestinations;
+use App\Application\Support\ChatCustomerDirectory;
 use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DriverAdjustments;
@@ -114,6 +120,11 @@ class AppServiceProvider extends ServiceProvider
         // asks through its own port; Reporting, which may read customers and
         // drivers, answers. See BroadcastAudience.
         $this->app->bind(BroadcastAudience::class, BroadcastRecipients::class);
+        // Marketing campaigns: who they reach and what followed (close-out).
+        $this->app->bind(CampaignAudience::class, CampaignRecipients::class);
+        // Support chat's view of a customer and their orders (close-out).
+        $this->app->bind(ChatCustomerDirectory::class, SupportChatCustomers::class);
+        $this->app->bind(CampaignAttribution::class, CampaignOrders::class);
 
         // Which branches' realtime feeds a restaurant member may join
         // (G-181): the feed asks through its own port; Catalogue answers.

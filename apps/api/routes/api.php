@@ -398,6 +398,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('notifications/read-all', [CustomerNotificationController::class, 'readAll'])->name('notifications.read-all');
         Route::post('notifications/{notification}/read', [CustomerNotificationController::class, 'read'])
             ->whereUuid('notification')->name('notifications.read');
+        // A campaign message opened from its push (close-out: marketing and push).
+        Route::post('campaign-messages/{message}/opened', [CustomerNotificationController::class, 'campaignOpened'])
+            ->whereUuid('message')->name('campaign-messages.opened');
         Route::get('notification-settings', [CustomerNotificationController::class, 'settings'])->name('notification-settings.show');
         Route::patch('notification-settings', [CustomerNotificationController::class, 'updateSettings'])
             ->middleware('throttle:cart')->name('notification-settings.update');
@@ -888,3 +891,5 @@ require __DIR__.'/api_after_ordering.php';
 require __DIR__.'/api_restaurant_portal.php';
 // Restaurant cover photos and promoted banners (owner request, like HungerStation).
 require __DIR__.'/api_covers_ads.php';
+// Marketing, live operations map, support chat, vouchers, finance overview (close-out).
+require __DIR__.'/api_admin_advanced.php';

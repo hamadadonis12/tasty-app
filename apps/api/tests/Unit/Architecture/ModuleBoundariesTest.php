@@ -114,6 +114,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/ZonePreviewController.php' => 'Reporting',
         // Messages to many people (G-127, #51).
         'Api/V1/Admin/BroadcastController.php' => 'Notifications',
+        // Customer segments and marketing campaigns (close-out).
+        'Api/V1/Admin/MarketingController.php' => 'Notifications',
         // An order's in-app calls, for support (docs/ops/in-app-calls.md).
         'Api/V1/Admin/CallLogController.php' => 'Fulfilment',
         // An order's chat between customer and driver, for support (docs/ops/order-chat.md).
@@ -136,10 +138,16 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/DriverController.php' => 'Drivers',
         'Api/V1/Admin/DriverLocationController.php' => 'Drivers',
         'Api/V1/Admin/DriverPayoutController.php' => 'Drivers',
+        // The live operations map reads orders and drivers (close-out).
+        'Api/V1/Admin/LiveOperationsController.php' => 'Reporting',
         'Api/V1/Admin/ExportController.php' => 'Reporting',
         'Api/V1/Admin/FeatureController.php' => 'Platform',
         'Api/V1/Admin/FinanceController.php' => 'Payments',
+        // The finance overview (close-out).
+        'Api/V1/Admin/FinanceOverviewController.php' => 'Payments',
         'Api/V1/Admin/GrowthController.php' => 'Customers',
+        // Vouchers: discount codes with a budget, funding and batches (close-out).
+        'Api/V1/Admin/VoucherController.php' => 'Customers',
         // Who may use the admin console, by network address (docs/ops/admin-vpn.md).
         'Api/V1/Admin/NetworkAccessController.php' => 'Identity',
         'Api/V1/Admin/IntegrationController.php' => 'Integrations',
@@ -156,6 +164,10 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/RestaurantImageController.php' => 'Catalogue',
         'Api/V1/Admin/RiskController.php' => 'Risk',
         'Api/V1/Admin/SupportController.php' => 'Support',
+        // Live support chat (close-out); giving a payment back is Payments' own step.
+        'Api/V1/Admin/SupportChatController.php' => 'Support',
+        'Api/V1/Admin/SupportRefundController.php' => 'Payments',
+        'Api/V1/Customer/SupportChatController.php' => 'Support',
         'Api/V1/AdminGate/AdminGateController.php' => 'Identity',
         'Api/V1/Auth/LoginController.php' => 'Identity',
         'Api/V1/Auth/PasswordController.php' => 'Identity',
@@ -362,6 +374,7 @@ final class ModuleBoundariesTest extends TestCase
         // Customers -> Catalogue
         'Application/Growth/DiscountCodes.php => App\Models\Branch',
         'Http/Api/V1/Admin/GrowthController.php => App\Models\Restaurant',
+        'Http/Api/V1/Admin/VoucherController.php => App\Models\Restaurant',
         'Http/Api/V1/Customer/EngagementController.php => App\Models\OrderRating',
         'Http/Api/V1/Customer/FavouriteController.php => App\Models\Restaurant',
         'Http/Api/V1/Customer/FavouriteController.php => table restaurants',
@@ -412,6 +425,9 @@ final class ModuleBoundariesTest extends TestCase
         'Application/Settlements/Reconciliation.php => table branches',
         'Application/Settlements/SettlementGenerator.php => table branches',
         'Application/Settlements/SettlementGenerator.php => table restaurants',
+        // The same city filter as the statement it feeds (close-out: vouchers).
+        'Application/Settlements/VoucherFunding.php => table branches',
+        'Application/Settlements/VoucherFunding.php => table restaurants',
         'Http/Api/V1/Admin/FinanceController.php => App\Models\Restaurant',
         'Http/Api/V1/Owner/FinanceController.php => App\Models\Branch',
         'Http/Api/V1/Owner/FinanceController.php => App\Models\Restaurant',

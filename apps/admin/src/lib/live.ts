@@ -29,11 +29,12 @@ export type EventFeed = {
 };
 
 /**
- * Channels the console joins: the operations channel only, which says that
- * an order or a delivery moved and nothing more (EventBus::publish in the
- * API). Anything else is refused by the authorisation route too.
+ * Channels the console joins: the operations channel, which says that an
+ * order or a delivery moved and nothing more (EventBus::publish in the API),
+ * and the support channel, which says which chat changed (close-out: live
+ * support chat). Anything else is refused by the authorisation route too.
  */
-const CHANNEL = /^private-operations$/;
+const CHANNEL = /^private-(operations|support)$/;
 
 export function channelAllowed(name: string): boolean {
   return CHANNEL.test(name);
@@ -118,6 +119,11 @@ export function concernsOperations(type: string): boolean {
     type === "delivery.stage_changed" ||
     type === "restaurant.availability_changed"
   );
+}
+
+/** A support chat changed: the chat queue and the open chat read again. */
+export function concernsSupport(type: string): boolean {
+  return type === "support_chat.changed";
 }
 
 /**

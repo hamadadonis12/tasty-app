@@ -155,6 +155,17 @@ class Order extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    /**
+     * The discount code used on this order, if any (G-127). Settlements read
+     * the restaurant's part of a restaurant-funded voucher through it.
+     *
+     * @return HasOne<DiscountRedemption, $this>
+     */
+    public function discountRedemption(): HasOne
+    {
+        return $this->hasOne(DiscountRedemption::class);
+    }
+
     /** @return BelongsTo<CustomerAddress, $this> */
     public function address(): BelongsTo
     {

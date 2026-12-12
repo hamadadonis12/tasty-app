@@ -98,6 +98,19 @@ final class DiscountCodes
             }
         }
 
+        // Vouchers (close-out): at most N earlier orders, or none for N days.
+        $maxPrevious = $record->getAttribute('max_previous_orders');
+        $lapsedDays = $record->getAttribute('lapsed_days');
+        if ($maxPrevious !== null || $lapsedDays !== null) {
+            $earlier = Order::where('customer_id', $customer->id)->where('status', '!=', OrderStatus::Cancelled->value);
+            if ($maxPrevious !== null && (clone $earlier)->count() > (int) $maxPrevious) {
+                $this->refuse('too_many_orders');
+            }
+            if ($lapsedDays !== null && (clone $earlier)->where('created_at', '>=', now()->subDays((int) $lapsedDays))->exists()) {
+                $this->refuse('ordered_recently');
+            }
+        }
+
         $codeCurrency = Currency::from((string) $record->getAttribute('currency'));
         $minimum = $this->in(Money::of((int) $record->getAttribute('min_subtotal_minor'), $codeCurrency), $subtotal->currency);
         if ($subtotal->minor < $minimum) {
@@ -116,6 +129,20 @@ final class DiscountCodes
         // Never more than the food: the delivery fee is always paid.
         $amount = max(0, min($amount, $subtotal->minor));
 
+        /*
+         * A budget is the most the code may give away in total (close-out:
+         * vouchers). The last order before it runs out gets what is left;
+         * after that the code is refused, as a used-up code is.
+         */
+        $budget = $record->getAttribute('budget_minor');
+        if ($budget !== null) {
+            $left = max(0, (int) $budget - (int) $record->getAttribute('spent_minor'));
+            if ($left === 0) {
+                $this->refuse('budget_spent');
+            }
+            $amount = min($amount, $this->in(Money::of($left, $codeCurrency), $subtotal->currency));
+        }
+
         return [
             'code_id' => (int) $record->getKey(),
             'code' => (string) $record->getAttribute('code'),
@@ -129,16 +156,39 @@ final class DiscountCodes
      */
     public function redeem(int $codeId, Customer $customer, Order $order, int $amount): DiscountRedemption
     {
-        DiscountCode::whereKey($codeId)->increment('uses_count');
+        $code = DiscountCode::query()->findOrFail($codeId);
+        $orderCurrency = Currency::from((string) ($order->getAttribute('currency') ?? 'CDF'));
+
+        DiscountCode::whereKey($codeId)->incrementEach([
+            'uses_count' => 1,
+            // What it gave, in the code's own currency, against its budget.
+            'spent_minor' => $this->in(Money::of($amount, $orderCurrency), Currency::from((string) $code->getAttribute('currency'))),
+        ]);
 
         return DiscountRedemption::create([
             'discount_code_id' => $codeId,
             'customer_id' => $customer->id,
             'order_id' => $order->id,
             'amount_minor' => $amount,
-            'currency' => (string) $order->getAttribute('currency'),
+            'currency' => $orderCurrency->value,
+            'restaurant_share_minor' => self::restaurantShare($code, $amount),
             'status' => 'applied',
         ]);
+    }
+
+    /**
+     * The restaurant's part of a discount (close-out: vouchers): none when
+     * TastyLife funds the code, all of it when the restaurant does, its share
+     * when the cost is shared. Only a code tied to one restaurant can be
+     * restaurant-funded (checked when the code is made).
+     */
+    public static function restaurantShare(DiscountCode $code, int $amount): int
+    {
+        return match ((string) $code->getAttribute('funded_by')) {
+            'restaurant' => $amount,
+            'shared' => intdiv($amount * (int) $code->getAttribute('restaurant_share_bps'), 10000),
+            default => 0,
+        };
     }
 
     /**
@@ -160,6 +210,16 @@ final class DiscountCodes
             DiscountCode::whereKey($redemption->getAttribute('discount_code_id'))
                 ->where('uses_count', '>', 0)
                 ->decrement('uses_count');
+
+            // The budget gets back what this order took (close-out: vouchers).
+            $code = DiscountCode::query()->find($redemption->getAttribute('discount_code_id'));
+            if ($code !== null) {
+                $back = $this->in(
+                    Money::of((int) $redemption->getAttribute('amount_minor'), Currency::from((string) $redemption->getAttribute('currency'))),
+                    Currency::from((string) $code->getAttribute('currency')),
+                );
+                DiscountCode::whereKey($code->getKey())->update(['spent_minor' => DB::raw('greatest(0, spent_minor - '.(int) $back.')')]);
+            }
         });
     }
 
@@ -184,6 +244,9 @@ final class DiscountCodes
             'already_used' => __('You have already used that discount code.'),
             'first_order_only' => __('That discount code is for a first order only.'),
             'minimum_not_met' => __('Your order is below the minimum for that discount code.'),
+            'too_many_orders' => __('That discount code is for newer customers.'),
+            'ordered_recently' => __('That discount code is for customers who have not ordered for a while.'),
+            'budget_spent' => __('That discount code has been used up.'),
         ];
 
         throw DomainException::of(ErrorCode::DiscountCodeInvalid, ['reason' => $reason] + $extra, $messages[$reason] ?? null);

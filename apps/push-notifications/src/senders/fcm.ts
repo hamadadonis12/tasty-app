@@ -1,5 +1,5 @@
 import { createSign } from 'node:crypto';
-import { isCallEnded, isDeliveryOffer, isIncomingCall, safeFetch, secondsLeft, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
+import { isCallEnded, isDeliveryOffer, isIncomingCall, notificationImage, safeFetch, secondsLeft, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
 
 /**
  * Firebase Cloud Messaging, HTTP v1. Sends to iPhones (through Apple's
@@ -133,12 +133,17 @@ export class FcmSender implements Sender {
     // without a PushKit token a time-sensitive alert; both expire with the
     // ringing.
     if (!isDeliveryOffer(data) && !isIncomingCall(data)) {
+      // A campaign's picture: FCM shows it on Android, and on iPhones through
+      // a notification service extension (mutable-content).
+      const image = notificationImage(data);
       return {
         token: delivery.token,
-        notification: { title: delivery.title, body: delivery.body },
+        notification: { title: delivery.title, body: delivery.body, ...(image ? { image } : {}) },
         data,
         android: { priority: 'high', notification: { sound: 'default' } },
-        apns: { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default' } } },
+        apns: image
+          ? { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default', 'mutable-content': 1 } }, fcm_options: { image } }
+          : { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default' } } },
       };
     }
 

@@ -1,4 +1,4 @@
-import { isCallEnded, isDeliveryOffer, isIncomingCall, OFFER_CHANNEL, safeFetch, secondsLeft, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
+import { isCallEnded, isDeliveryOffer, isIncomingCall, notificationImage, OFFER_CHANNEL, safeFetch, secondsLeft, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
 
 /**
  * Huawei Push Kit, for Huawei phones without Google services.
@@ -84,6 +84,7 @@ export class HmsSender implements Sender {
                 title: delivery.title,
                 body: delivery.body,
                 default_sound: true,
+                ...(notificationImage(data) ? { image: notificationImage(data) } : {}),
                 // Opens the app.
                 click_action: { type: 3 },
                 ...(offer ? { channel_id: OFFER_CHANNEL, use_default_vibrate: true, visibility: 'PUBLIC' } : {}),

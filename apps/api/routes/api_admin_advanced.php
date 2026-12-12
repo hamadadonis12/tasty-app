@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
+use App\Http\Api\V1\Admin\FinanceOverviewController as AdminFinanceOverviewController;
+use App\Http\Api\V1\Admin\LiveOperationsController as AdminLiveOperationsController;
+use App\Http\Api\V1\Admin\MarketingController as AdminMarketingController;
+use App\Http\Api\V1\Admin\SupportChatController as AdminSupportChatController;
+use App\Http\Api\V1\Admin\SupportRefundController as AdminSupportRefundController;
+use App\Http\Api\V1\Admin\VoucherController as AdminVoucherController;
+use App\Http\Api\V1\Customer\SupportChatController as CustomerSupportChatController;
+use Illuminate\Support\Facades\Route;
+
+/*
+ * Advanced admin tools (tracker close-out): marketing campaigns, the live
+ * operations map, live support chat, platform vouchers and the finance
+ * overview. Kept in their own file, loaded from api.php, so the shared route
+ * file changes by one line.
+ */
+Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
+    // Live chat with support, from the customer app.
+    Route::prefix('customer')->name('customer.')->group(function (): void {
+        Route::get('support/chat', [CustomerSupportChatController::class, 'show'])->name('support.chat.show');
+        Route::post('support/chat/messages', [CustomerSupportChatController::class, 'write'])
+            ->middleware('throttle:30,1')->name('support.chat.write');
+    });
+
+    Route::prefix('admin')->name('admin.')->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
+        // The live operations map: active orders, online drivers, late ones.
+        Route::get('live-operations', AdminLiveOperationsController::class)->name('live-operations');
+        // Give an order to a driver operations chose; the driver still accepts.
+        Route::post('deliveries/{delivery}/offer-to-driver', [AdminDeliveryController::class, 'offerToDriver'])
+            ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.offer-to-driver');
+
+        // Finance overview: money in and out, commission, payouts, driver cash.
+        Route::get('finance/overview', [AdminFinanceOverviewController::class, 'show'])->middleware('read-replica')->name('finance.overview');
+        Route::get('finance/overview.csv', [AdminFinanceOverviewController::class, 'download'])->middleware(['read-replica', 'throttle:exports'])->name('finance.overview.download');
+
+        // Live support chat: the queue, answering, ready answers.
+        Route::prefix('support/chats')->name('support.chats.')->group(function (): void {
+            Route::get('/', [AdminSupportChatController::class, 'index'])->name('index');
+            Route::get('{chat}', [AdminSupportChatController::class, 'show'])->whereUuid('chat')->name('show');
+            Route::post('{chat}/assign', [AdminSupportChatController::class, 'assign'])->whereUuid('chat')->name('assign');
+            Route::post('{chat}/messages', [AdminSupportChatController::class, 'reply'])->whereUuid('chat')->name('reply');
+            Route::post('{chat}/close', [AdminSupportChatController::class, 'close'])->whereUuid('chat')->name('close');
+        });
+        Route::get('support/canned-replies', [AdminSupportChatController::class, 'cannedReplies'])->name('support.canned-replies.index');
+        Route::post('support/canned-replies', [AdminSupportChatController::class, 'storeCannedReply'])->name('support.canned-replies.store');
+        Route::patch('support/canned-replies/{reply}', [AdminSupportChatController::class, 'updateCannedReply'])->whereUuid('reply')->name('support.canned-replies.update');
+        // Give an order's payment back from a chat, within the support limit.
+        Route::post('orders/{order}/support-refund', [AdminSupportRefundController::class, 'store'])
+            ->whereUuid('order')->middleware(['throttle:account-actions', 'idempotency:required'])->name('orders.support-refund');
+
+        // Vouchers: codes with a budget, funding and eligibility; batches of single-use codes.
+        Route::prefix('vouchers')->name('vouchers.')->group(function (): void {
+            Route::get('/', [AdminVoucherController::class, 'index'])->name('index');
+            Route::post('/', [AdminVoucherController::class, 'store'])->middleware('idempotency')->name('store');
+            Route::get('batches', [AdminVoucherController::class, 'batches'])->name('batches.index');
+            // A retried form must not make a second batch of codes.
+            Route::post('batches', [AdminVoucherController::class, 'storeBatch'])->middleware(['throttle:account-actions', 'idempotency:required'])->name('batches.store');
+            Route::get('batches/{batch}/codes', [AdminVoucherController::class, 'download'])->whereUuid('batch')->middleware('throttle:exports')->name('batches.download');
+            Route::post('batches/{batch}/close', [AdminVoucherController::class, 'closeBatch'])->whereUuid('batch')->name('batches.close');
+        });
+
+        // Marketing: segments and campaigns.
+        Route::prefix('marketing')->name('marketing.')->group(function (): void {
+            Route::get('segments', [AdminMarketingController::class, 'segments'])->name('segments.index');
+            Route::post('segments', [AdminMarketingController::class, 'storeSegment'])->name('segments.store');
+            Route::patch('segments/{segment}', [AdminMarketingController::class, 'updateSegment'])->whereUuid('segment')->name('segments.update');
+            Route::post('segments/{segment}/archive', [AdminMarketingController::class, 'archiveSegment'])->whereUuid('segment')->name('segments.archive');
+            // The live count while rules are being chosen.
+            Route::post('audience-preview', [AdminMarketingController::class, 'preview'])->middleware('throttle:60,1')->name('audience-preview');
+
+            Route::get('campaigns', [AdminMarketingController::class, 'campaigns'])->name('campaigns.index');
+            Route::post('campaigns', [AdminMarketingController::class, 'store'])->middleware('idempotency')->name('campaigns.store');
+            Route::get('campaigns/{campaign}', [AdminMarketingController::class, 'show'])->whereUuid('campaign')->name('campaigns.show');
+            Route::patch('campaigns/{campaign}', [AdminMarketingController::class, 'update'])->whereUuid('campaign')->name('campaigns.update');
+            // A retried launch must not start a second sending.
+            Route::post('campaigns/{campaign}/{action}', [AdminMarketingController::class, 'act'])
+                ->whereUuid('campaign')->where('action', 'launch|pause|resume|cancel')
+                ->middleware(['throttle:account-actions', 'idempotency'])->name('campaigns.act');
+            Route::post('campaigns/{campaign}/test', [AdminMarketingController::class, 'test'])
+                ->whereUuid('campaign')->middleware('throttle:account-actions')->name('campaigns.test');
+
+            Route::get('test-recipients', [AdminMarketingController::class, 'testRecipients'])->name('test-recipients.index');
+            Route::post('test-recipients', [AdminMarketingController::class, 'addTestRecipient'])->name('test-recipients.store');
+            Route::delete('test-recipients/{recipient}', [AdminMarketingController::class, 'removeTestRecipient'])
+                ->whereNumber('recipient')->name('test-recipients.destroy');
+        });
+    });
+});

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../features/session/customer_session.dart';
+import '../features/support/support_chat.dart';
 import 'live_order_card.dart';
 import 'live_socket.dart';
 
@@ -122,7 +123,8 @@ class CustomerLiveUpdates extends ChangeNotifier with WidgetsBindingObserver {
         apiBaseUrl: _apiBaseUrl,
         // The customer's own orders. Never a restaurant's, even for a
         // customer who also works in one.
-        keep: (channel) => channel.startsWith('private-customer.'),
+        // The customer's own channel, and their login's (support chat answers).
+        keep: (channel) => channel.startsWith('private-customer.') || channel.startsWith('private-user.'),
       ),
     );
   }
@@ -146,6 +148,11 @@ class CustomerLiveUpdates extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     if (type.startsWith('chat.')) onChatEvent?.call(type, data);
+    // Support answered in the live chat (close-out): an open chat reads itself again.
+    if (type == 'support_chat.changed') {
+      SupportChatScreen.onChanged?.call();
+      return;
+    }
     if (_onlyTheScreen.contains(type)) {
       final orderId = data['order_id'];
       if (orderId is String && orderId.isNotEmpty) _changes.add(orderId);

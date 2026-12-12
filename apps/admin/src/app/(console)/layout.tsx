@@ -26,6 +26,9 @@ const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey;
       { href: "/orders", label: "orders.title", icon: "orders", needs: "admin.order.view" },
       { href: "/dispatch", label: "nav.dispatch", icon: "list", needs: "admin.dispatch.view" },
       { href: "/delivery-failures", label: "nav.failures", icon: "alert", needs: "admin.delivery.view" },
+      // Live operations map and live support chat (close-out).
+      { href: "/live-map", label: "nav.liveMap", icon: "map", needs: "admin.delivery.view" },
+      { href: "/support/chats", label: "nav.supportChat", icon: "message", needs: "admin.support.manage" },
       { href: "/support", label: "ops.support", icon: "help", needs: "admin.support.manage" },
     ],
   },
@@ -56,6 +59,8 @@ const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey;
     group: "group.money",
     items: [
       { href: "/finance", label: "ops.finance", icon: "wallet", needs: "admin.finance.manage" },
+      { href: "/finance/overview", label: "nav.financeOverview", icon: "chart", needs: "admin.finance.manage" },
+      { href: "/vouchers", label: "nav.vouchers", icon: "tag", needs: "admin.growth.manage" },
       { href: "/pricing", label: "nav.pricing", icon: "tag", needs: "admin.pricing.manage" },
       { href: "/promotions", label: "src_layout.promotions", icon: "extras", needs: "admin.promotion.manage" },
       // Promoted banners in the customer app (owner request, like HungerStation).
@@ -69,6 +74,7 @@ const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey;
       { href: "/analytics", label: "nav.analytics", icon: "chart", needs: "admin.report.view" },
       { href: "/growth", label: "ops.growth", icon: "trending", needs: "admin.growth.manage" },
       { href: "/messages", label: "nav.messages", icon: "message", needs: "admin.broadcast.send" },
+      { href: "/marketing", label: "nav.marketing", icon: "trending", needs: "admin.marketing.manage" },
     ],
   },
   {

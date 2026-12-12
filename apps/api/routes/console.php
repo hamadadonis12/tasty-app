@@ -150,6 +150,9 @@ Schedule::command('support:flag-breaches')->everyFiveMinutes()->withoutOverlappi
 Schedule::command('admin-network:expire')->everyFiveMinutes()->withoutOverlapping(10);
 // Dead push tokens are forgotten once their window is judged (PR #50 review 2).
 Schedule::command('push:settle-results')->everyFiveMinutes()->withoutOverlapping(10);
+// Marketing campaigns: due sendings, quiet hours ending, automated triggers (close-out).
+Schedule::command('marketing:tick')->everyMinute()->withoutOverlapping(5);
+Schedule::command('marketing:triggers')->everyFiveMinutes()->withoutOverlapping(10);
 
 // Heartbeats for the scheduler and worker health checks (audit NF-069).
 Schedule::call(fn () => Cache::put('ops:heartbeat:scheduler', now()->getTimestamp(), now()->addHour()))

@@ -15,6 +15,7 @@ import 'features/chat/order_chat.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
 import 'services/analytics.dart';
+import 'features/support/support_chat.dart';
 import 'services/crash_reporting.dart';
 import 'services/customer_live_updates.dart';
 import 'services/live_activity.dart';
@@ -118,6 +119,8 @@ void _listenForPush() {
   if (devices == null) return;
 
   devices.notices.listen((notice) {
+    // Support answered while the chat is open: show it at once.
+    if (notice.data['type'] == 'support_chat') SupportChatScreen.onChanged?.call();
     unawaited(CustomerServices.instance.session.refreshActiveOrder());
     // A message from the driver while their chat is already on screen is
     // not announced on top of it.
@@ -132,6 +135,18 @@ void _listenForPush() {
     unawaited(CustomerServices.instance.session.refreshActiveOrder());
     final orderId = notice.data['order_id'];
     if (orderId != null && orderId.isNotEmpty) OrderLink.instance.open(orderId);
+
+    // A campaign message opened from its push counts as opened (close-out).
+    final campaignMessage = notice.data['campaign_message_id'];
+    final client = CustomerServices.instance.client;
+    if (campaignMessage != null && campaignMessage.isNotEmpty && client != null) {
+      unawaited(client.post('/customer/campaign-messages/${Uri.encodeComponent(campaignMessage)}/opened'));
+    }
+
+    // Support answered in the live chat: open it.
+    if (notice.data['type'] == 'support_chat' && SupportChatScreen.onChanged == null) {
+      rootNavigatorKey.currentState?.push(MaterialPageRoute<void>(builder: (_) => const SupportChatScreen()));
+    }
   });
 }
 
