@@ -81,6 +81,9 @@ final class SettlementGenerator
 
     private function restaurants(City $city, CarbonImmutable $start, CarbonImmutable $end): int
     {
+        // Restaurant-funded vouchers become adjustments first (close-out).
+        app(VoucherFunding::class)->chargeDue($city, $end);
+
         $orders = Order::query()
             ->join('branches', 'branches.id', '=', 'orders.branch_id')
             ->join('restaurants', 'restaurants.id', '=', 'branches.restaurant_id')

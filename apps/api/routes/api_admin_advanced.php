@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
 use App\Http\Api\V1\Admin\LiveOperationsController as AdminLiveOperationsController;
 use App\Http\Api\V1\Admin\MarketingController as AdminMarketingController;
+use App\Http\Api\V1\Admin\VoucherController as AdminVoucherController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -20,6 +21,17 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         // Give an order to a driver operations chose; the driver still accepts.
         Route::post('deliveries/{delivery}/offer-to-driver', [AdminDeliveryController::class, 'offerToDriver'])
             ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.offer-to-driver');
+
+        // Vouchers: codes with a budget, funding and eligibility; batches of single-use codes.
+        Route::prefix('vouchers')->name('vouchers.')->group(function (): void {
+            Route::get('/', [AdminVoucherController::class, 'index'])->name('index');
+            Route::post('/', [AdminVoucherController::class, 'store'])->middleware('idempotency')->name('store');
+            Route::get('batches', [AdminVoucherController::class, 'batches'])->name('batches.index');
+            // A retried form must not make a second batch of codes.
+            Route::post('batches', [AdminVoucherController::class, 'storeBatch'])->middleware(['throttle:account-actions', 'idempotency:required'])->name('batches.store');
+            Route::get('batches/{batch}/codes', [AdminVoucherController::class, 'download'])->whereUuid('batch')->middleware('throttle:exports')->name('batches.download');
+            Route::post('batches/{batch}/close', [AdminVoucherController::class, 'closeBatch'])->whereUuid('batch')->name('batches.close');
+        });
 
         // Marketing: segments and campaigns.
         Route::prefix('marketing')->name('marketing.')->group(function (): void {

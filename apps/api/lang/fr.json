@@ -687,5 +687,10 @@
     "\"Never ordered\" cannot be combined with rules about orders.": "« N'a jamais commandé » ne peut pas être combiné avec des règles sur les commandes.",
     "This driver already has the order.": "Ce livreur a déjà la commande.",
     "That driver cannot take this order now.": "Ce livreur ne peut pas prendre cette commande maintenant.",
-    "That driver could not be offered the order. It went back to normal dispatch.": "La commande n’a pas pu être proposée à ce livreur. Elle est repassée par l’attribution normale."
+    "That driver could not be offered the order. It went back to normal dispatch.": "La commande n’a pas pu être proposée à ce livreur. Elle est repassée par l’attribution normale.",
+    "That discount code is for newer customers.": "Ce code de réduction est réservé aux nouveaux clients.",
+    "That discount code is for customers who have not ordered for a while.": "Ce code de réduction est réservé aux clients qui n’ont pas commandé depuis un moment.",
+    "Only a code for one restaurant can be paid for by that restaurant.": "Seul un code lié à un restaurant peut être payé par ce restaurant.",
+    "A batch holds between 1 and :max codes.": "Un lot contient entre 1 et :max codes.",
+    "That restaurant does not exist.": "Ce restaurant n’existe pas."
 }

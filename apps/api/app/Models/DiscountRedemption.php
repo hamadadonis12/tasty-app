@@ -21,6 +21,7 @@ class DiscountRedemption extends Model
     {
         return [
             'amount_minor' => 'integer',
+            'restaurant_share_minor' => 'integer',
         ];
     }
 

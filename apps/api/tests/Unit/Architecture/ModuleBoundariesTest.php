@@ -126,6 +126,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/FeatureController.php' => 'Platform',
         'Api/V1/Admin/FinanceController.php' => 'Payments',
         'Api/V1/Admin/GrowthController.php' => 'Customers',
+        // Vouchers: discount codes with a budget, funding and batches (close-out).
+        'Api/V1/Admin/VoucherController.php' => 'Customers',
         // Who may use the admin console, by network address (docs/ops/admin-vpn.md).
         'Api/V1/Admin/NetworkAccessController.php' => 'Identity',
         'Api/V1/Admin/OrderController.php' => 'Ordering',
@@ -305,6 +307,7 @@ final class ModuleBoundariesTest extends TestCase
         // Customers -> Catalogue
         'Application/Growth/DiscountCodes.php => App\Models\Branch',
         'Http/Api/V1/Admin/GrowthController.php => App\Models\Restaurant',
+        'Http/Api/V1/Admin/VoucherController.php => App\Models\Restaurant',
         'Http/Api/V1/Customer/EngagementController.php => App\Models\OrderRating',
         'Http/Api/V1/Customer/FavouriteController.php => App\Models\Restaurant',
         'Http/Api/V1/Customer/FavouriteController.php => table restaurants',

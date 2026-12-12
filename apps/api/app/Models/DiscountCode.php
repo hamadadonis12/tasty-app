@@ -38,6 +38,11 @@ class DiscountCode extends Model
             'first_order_only' => 'boolean',
             'active' => 'boolean',
             'uses_count' => 'integer',
+            'budget_minor' => 'integer',
+            'spent_minor' => 'integer',
+            'restaurant_share_bps' => 'integer',
+            'max_previous_orders' => 'integer',
+            'lapsed_days' => 'integer',
         ];
     }
 
@@ -57,6 +62,12 @@ class DiscountCode extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** @return BelongsTo<VoucherBatch, $this> */
+    public function batch(): BelongsTo
+    {
+        return $this->belongsTo(VoucherBatch::class, 'voucher_batch_id');
     }
 
     /** @return HasMany<DiscountRedemption, $this> */
