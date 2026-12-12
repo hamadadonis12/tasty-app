@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Auth;
 
+use App\Application\Accounts\SignInSessions;
 use App\Application\Accounts\TwoFactor;
 use App\Application\Accounts\TwoFactorPolicy;
 use App\Application\Audit\AuditLogger;
@@ -169,6 +170,8 @@ final class LoginController extends Controller
         if ($request->has('device') && $request->input('device.platform') !== 'web'
             && Driver::where('user_id', $user->id)->exists()) {
             app(DeviceRegistry::class)->recordFromRequest($request, $user, 'driver');
+            // The signed-in devices list, and a notice for a new phone (B4).
+            app(SignInSessions::class)->signedIn($user, 'driver', $payload['token'], $request);
         }
 
         return ApiResponse::data($payload);

@@ -126,6 +126,8 @@ Schedule::command('disputes:prune-photos')->dailyAt('03:35')->timezone('UTC')->w
 
 // Unused checkout quotes (audit G-119).
 Schedule::command('orders:prune-quotes')->dailyAt('03:15')->timezone('UTC')->withoutOverlapping(60);
+// Trust and safety counts and integrity checks past their keeping time (B4).
+Schedule::command('risk:prune')->dailyAt('03:25')->timezone('UTC')->withoutOverlapping(60);
 
 // Identity document files a set time after the review decision (G-71).
 Schedule::command('drivers:prune-documents')->dailyAt('03:45')->timezone('UTC')->withoutOverlapping(60);

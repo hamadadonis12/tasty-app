@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/foundation.dart';
 import 'package:tastylife_push/tastylife_push.dart';
 
 import '../core/api_error.dart';
@@ -191,6 +191,7 @@ class ApiDriverRepository implements DriverRepository {
     required double lat,
     required double lng,
     int? accuracyMetres,
+    bool madeUpBySoftware = false,
   }) async {
     final result = await _client.post(
       '/driver/location',
@@ -198,6 +199,10 @@ class ApiDriverRepository implements DriverRepository {
         'lat': lat,
         'lng': lng,
         'accuracy_m': ?accuracyMetres,
+        // Made up by software (B4): Android calls it a mock location, iOS
+        // a simulated one. Never used by the server; enough are flagged.
+        if (madeUpBySoftware && defaultTargetPlatform == TargetPlatform.iOS) 'is_simulated': true,
+        if (madeUpBySoftware && defaultTargetPlatform != TargetPlatform.iOS) 'is_mocked': true,
         // The H3 cell is deliberately not sent. The server derives it, and a
         // client that could name its own cell could claim to be anywhere.
       },

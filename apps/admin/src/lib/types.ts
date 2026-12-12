@@ -344,7 +344,16 @@ export type DeliveryFailure = {
 /** A risk rule's flag (audit G-118). */
 export type RiskFlag = {
   id: string;
-  rule: "failed_handover" | "cancellations" | "new_account_cash" | "shared_device";
+  rule:
+    | "failed_handover"
+    | "cancellations"
+    | "new_account_cash"
+    | "shared_device"
+    | "repeated_claims"
+    // Trust and safety v2 (enterprise gaps B4).
+    | "velocity"
+    | "app_integrity"
+    | "mock_location";
   subject_type: string;
   details: Record<string, unknown> | null;
   status: "open" | "cleared" | "confirmed";

@@ -223,6 +223,22 @@ It is not a language preference of the person (tracker N-10, rule in
 - Link: `FOREIGN KEY (revoked_by) REFERENCES users(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (public_id)`
 
+### `app_attest_keys`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `key_id` | character varying(64) |  |  |
+| `install_id` | character varying(64) |  |  |
+| `app` | character varying(10) |  |  |
+| `public_key` | text |  |  |
+| `sign_count` | bigint |  | `'0'::bigint` |
+| `environment` | character varying(12) |  |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Unique: `UNIQUE (key_id)`
+
 ### `audit_logs`
 
 | Column | Type | Null | Default |
@@ -871,6 +887,23 @@ It is not a language preference of the person (tracker N-10, rule in
 - Link: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
 - Unique: `UNIQUE (app, install_id, user_id)`
 
+### `device_integrity_checks`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `install_id` | character varying(64) |  |  |
+| `app` | character varying(10) |  |  |
+| `platform` | character varying(10) |  |  |
+| `method` | character varying(20) |  |  |
+| `verdict` | character varying(10) |  |  |
+| `reasons` | jsonb | yes |  |
+| `user_id` | bigint | yes |  |
+| `checked_at` | timestamp(0) with time zone |  |  |
+
+- Rule: `CHECK (((method)::text = ANY ((ARRAY['play_integrity'::character varying, 'app_attest'::character varying, 'device_check'::character varying])::text[])))`
+- Rule: `CHECK (((verdict)::text = ANY ((ARRAY['passed'::character varying, 'failed'::character varying])::text[])))`
+
 ### `device_tokens`
 
 | Column | Type | Null | Default |
@@ -1492,6 +1525,19 @@ Partitioned by day; one partition per day plus a catch-all.
 
 - Link: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
 - Unique: `UNIQUE (key, user_id)`
+
+### `known_sign_in_devices`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `user_id` | bigint |  |  |
+| `app` | character varying(10) |  |  |
+| `install_id` | character varying(64) |  |  |
+| `first_seen_at` | timestamp(0) with time zone |  |  |
+| `last_seen_at` | timestamp(0) with time zone |  |  |
+
+- Unique: `UNIQUE (user_id, app, install_id)`
 
 ### `live_activity_tokens`
 
@@ -2443,6 +2489,9 @@ Partitioned by day; one partition per day plus a catch-all.
 | `updated_at` | timestamp(0) with time zone | yes |  |
 | `rotated_at` | timestamp(0) with time zone | yes |  |
 | `replaced_by_id` | bigint | yes |  |
+| `install_id` | character varying(64) | yes |  |
+| `platform` | character varying(10) | yes |  |
+| `device_model` | character varying(80) | yes |  |
 
 - Unique: `UNIQUE (token)`
 
@@ -2554,6 +2603,26 @@ Partitioned by day; one partition per day plus a catch-all.
 - Link: `FOREIGN KEY (pos_connection_id) REFERENCES pos_connections(id) ON DELETE CASCADE`
 - Unique: `UNIQUE (sandbox_id)`
 - Unique: `(order_id) WHERE (order_id IS NOT NULL)`
+
+### `promo_uses`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `kind` | character varying(20) |  |  |
+| `promo_key` | character varying(64) |  |  |
+| `customer_id` | bigint |  |  |
+| `order_id` | bigint | yes |  |
+| `install_id` | character varying(64) | yes |  |
+| `phone_hash` | character varying(64) | yes |  |
+| `payment_hash` | character varying(64) | yes |  |
+| `status` | character varying(10) |  | `'applied'::character varying` |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((kind)::text = ANY ((ARRAY['discount_code'::character varying, 'first_order'::character varying, 'referral'::character varying, 'voucher'::character varying])::text[])))`
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['applied'::character varying, 'released'::character varying])::text[])))`
+- Unique: `(kind, promo_key, order_id) WHERE (order_id IS NOT NULL)`
 
 ### `promotion_events`
 
@@ -2904,6 +2973,61 @@ Partitioned by day; one partition per day plus a catch-all.
 - Link: `FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE RESTRICT`
 - Unique: `UNIQUE (public_id)`
 - Unique: `UNIQUE (slug)`
+
+### `risk_blocks`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `subject_type` | character varying(10) |  |  |
+| `subject_hash` | character varying(64) |  |  |
+| `label` | character varying(40) |  |  |
+| `reason` | character varying(500) |  |  |
+| `risk_flag_id` | bigint | yes |  |
+| `created_by` | bigint |  |  |
+| `expires_at` | timestamp(0) with time zone | yes |  |
+| `lifted_at` | timestamp(0) with time zone | yes |  |
+| `lifted_by` | bigint | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((subject_type)::text = ANY ((ARRAY['device'::character varying, 'phone'::character varying])::text[])))`
+- Unique: `UNIQUE (public_id)`
+- Unique: `(subject_type, subject_hash) WHERE (lifted_at IS NULL)`
+
+### `risk_decisions`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `checkpoint` | character varying(20) |  |  |
+| `rule` | character varying(60) |  |  |
+| `action` | character varying(10) |  |  |
+| `outcome` | character varying(20) | yes |  |
+| `details` | jsonb | yes |  |
+| `user_id` | bigint | yes |  |
+| `order_id` | bigint | yes |  |
+| `created_at` | timestamp(0) with time zone |  |  |
+
+- Rule: `CHECK (((action)::text = ANY ((ARRAY['allow'::character varying, 'step_up'::character varying, 'hold'::character varying, 'block'::character varying])::text[])))`
+- Unique: `UNIQUE (public_id)`
+
+### `risk_events`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `kind` | character varying(24) |  |  |
+| `install_id` | character varying(64) | yes |  |
+| `ip_hash` | character varying(64) | yes |  |
+| `phone_hash` | character varying(64) | yes |  |
+| `user_id` | bigint | yes |  |
+| `order_id` | bigint | yes |  |
+| `occurred_at` | timestamp(0) with time zone |  |  |
+
+- Rule: `CHECK (((kind)::text = ANY ((ARRAY['order_placed'::character varying, 'order_cancelled'::character varying, 'payment_failed'::character varying, 'signup'::character varying, 'otp_request'::character varying, 'mock_location'::character varying])::text[])))`
 
 ### `risk_flags`
 

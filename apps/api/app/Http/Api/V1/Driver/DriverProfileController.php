@@ -9,6 +9,7 @@ use App\Application\Drivers\DriverAgreements;
 use App\Application\Realtime\EventBus;
 use App\Domain\Providers\H3Index;
 use App\Domain\Shared\ErrorCode;
+use App\Events\DriverLocationMocked;
 use App\Http\Api\V1\Resources\DriverResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -94,6 +95,9 @@ final class DriverProfileController extends Controller
             // The phone's own flag for a position made up by a mock-location
             // app (Android's isMock). Optional; older apps do not send it.
             'is_mocked' => ['sometimes', 'boolean'],
+            // iOS 15+: the position was simulated by software (Xcode, or a
+            // tool that fakes the GPS) (enterprise gaps B4). Optional.
+            'is_simulated' => ['sometimes', 'boolean'],
         ]);
 
         $driver = $this->driver($request);
@@ -143,8 +147,14 @@ final class DriverProfileController extends Controller
          * one too vague to dispatch on. Kept as history, never the driver's
          * position - including their first one of the day.
          */
+        $mockSource = match (true) {
+            (bool) ($validated['is_mocked'] ?? false) => 'android_mock',
+            (bool) ($validated['is_simulated'] ?? false) => 'ios_simulated',
+            default => null,
+        };
+
         $unusable = match (true) {
-            (bool) ($validated['is_mocked'] ?? false) => 'mocked_location',
+            $mockSource !== null => 'mocked_location',
             abs((float) $validated['lat']) < 0.0001 && abs((float) $validated['lng']) < 0.0001 => 'no_position',
             $attributes['accuracy_m'] !== null && $attributes['accuracy_m'] > (int) config('dispatch.location_max_accuracy_m', 300) => 'too_inaccurate',
             default => null,
@@ -211,6 +221,11 @@ final class DriverProfileController extends Controller
 
             return $current;
         });
+
+        // Counted by the risk rules; enough of them flag the driver (B4).
+        if ($mockSource !== null) {
+            event(new DriverLocationMocked((int) $driver->id, (int) $driver->user_id, $mockSource));
+        }
 
         // The customer's tracking map moves now, not at its next check.
         if ($rejected === null && $location !== null) {

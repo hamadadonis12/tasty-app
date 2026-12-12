@@ -1854,4 +1854,31 @@ const frenchStrings = <String, String>{
       'Les offres des restaurants et de TastyLife. À part des nouvelles des commandes ; modifiable à tout moment.',
   'Last changed':
       'Dernière modification',
+  // Trust and safety (enterprise gaps B4).
+  'Confirm it is you':
+      'Confirmez que c\'est vous',
+  'For your safety, enter the code we sent to {phone} to place this order.':
+      'Pour votre sécurité, saisissez le code envoyé au {phone} pour passer cette commande.',
+  'Confirm and place order':
+      'Confirmer et commander',
+  'Sign out all other devices?':
+      'Déconnecter tous les autres appareils ?',
+  'Every other phone signed in to your account will need the sign-in code again. This phone stays signed in.':
+      'Chaque autre téléphone connecté à votre compte devra saisir à nouveau le code de connexion. Ce téléphone reste connecté.',
+  'Sign out others':
+      'Déconnecter les autres',
+  '{count} other devices signed out.':
+      '{count} autres appareils déconnectés.',
+  'Signed-in devices':
+      'Appareils connectés',
+  'If you see a phone you do not know, sign it out. Its owner will need a code sent to your number to get back in.':
+      'Si vous voyez un téléphone que vous ne connaissez pas, déconnectez-le. Pour revenir, il faudra un code envoyé à votre numéro.',
+  'This phone':
+      'Ce téléphone',
+  'Last used {when}':
+      'Dernière utilisation : {when}',
+  'Sign out all other devices':
+      'Déconnecter tous les autres appareils',
+  'Sign out':
+      'Déconnecter',
 };

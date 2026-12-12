@@ -902,6 +902,26 @@ void main() {
     expect(sent(), before + 1);
   });
 
+  test('a position the phone says was made up is sent marked as such (B4)', () async {
+    final now = DateTime.utc(2026, 12, 2, 12);
+    session = DriverSession(
+      repository: repository,
+      locationService: location,
+      config: config,
+      clock: () => now,
+    );
+    addTearDown(session.dispose);
+    repository.profileResult = Success(profileFixture(online: true));
+    await session.restore();
+    await session.setOnline(true);
+    repository.calls.clear();
+
+    location.positions.add(const DriverPosition(lat: -4.32, lng: 15.31, accuracyMetres: 8, madeUpBySoftware: true));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(repository.calls, contains('location:-4.32,15.31:made-up'));
+  });
+
   group('applying to drive (DA-20)', () {
     test('details, then the code, signs the new driver in', () async {
       repository.profileResult = Success(profileFixture(kyc: 'pending', online: false));

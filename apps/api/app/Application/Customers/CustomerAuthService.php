@@ -474,6 +474,12 @@ final class CustomerAuthService
             }
 
             $new = $user->createToken($name);
+            // Still the same phone, for the signed-in devices list (B4).
+            $new->accessToken->forceFill([
+                'install_id' => $locked->getAttribute('install_id'),
+                'platform' => $locked->getAttribute('platform'),
+                'device_model' => $locked->getAttribute('device_model'),
+            ])->save();
 
             $grace = now()->addMinutes(self::REFRESH_GRACE_MINUTES);
             $expires = $locked->getAttribute('expires_at');

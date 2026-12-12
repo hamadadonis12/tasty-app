@@ -24,6 +24,10 @@ enum ErrorCode: string
     case TwoFactorRequired = 'TWO_FACTOR_REQUIRED';
     // The admin console from an address that is not allowed (docs/ops/admin-vpn.md).
     case AdminNetworkNotAllowed = 'ADMIN_NETWORK_NOT_ALLOWED';
+    // Trust and safety (enterprise gaps B4): a code sent to the customer's
+    // phone is needed first; or this phone or number is blocked.
+    case StepUpRequired = 'STEP_UP_REQUIRED';
+    case RiskBlocked = 'RISK_BLOCKED';
     case NotFound = 'NOT_FOUND';
     case MethodNotAllowed = 'METHOD_NOT_ALLOWED';
     case ValidationFailed = 'VALIDATION_FAILED';
@@ -93,7 +97,8 @@ enum ErrorCode: string
     {
         return match ($this) {
             self::Unauthenticated, self::SessionExpired, self::AccountSuspended => 401,
-            self::Forbidden, self::KycNotApproved, self::TwoFactorRequired, self::BranchNotAccessible, self::AdminNetworkNotAllowed => 403,
+            self::Forbidden, self::KycNotApproved, self::TwoFactorRequired, self::BranchNotAccessible, self::AdminNetworkNotAllowed,
+            self::StepUpRequired, self::RiskBlocked => 403,
             self::NotFound => 404,
             self::MethodNotAllowed => 405,
             self::ValidationFailed,
@@ -160,6 +165,8 @@ enum ErrorCode: string
             self::KycNotApproved => __('Your account is still being verified.'),
             self::TwoFactorRequired => __('Turn on two-factor sign-in to use the admin console.'),
             self::AdminNetworkNotAllowed => __('The admin console cannot be used from this network address.'),
+            self::StepUpRequired => __('For your safety, confirm it is you with the code we send to your phone.'),
+            self::RiskBlocked => __('We cannot accept this from this phone right now. Contact TastyLife support.'),
             self::NotFound => __('We could not find that.'),
             self::MethodNotAllowed => __('That action is not available here.'),
             self::ValidationFailed => __('Please check the highlighted fields.'),

@@ -5,6 +5,7 @@ import '../../domain/models/notification_models.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/support/support_screens.dart';
 import '../../features/tracking/live_tracking_screen.dart';
+import '../../features/trust/signed_in_devices_screen.dart';
 import '../../l10n/tr.dart';
 import '../../services/campaign_link.dart';
 
@@ -28,6 +29,7 @@ class NotificationEvent {
     this.supportCaseId,
     this.imageUrl,
     this.link,
+    this.opensSignedInDevices = false,
   });
 
   final String id;
@@ -49,6 +51,9 @@ class NotificationEvent {
 
   /// Where a marketing message leads when tapped (close-out).
   final CampaignLink? link;
+
+  /// "New sign-in to your account" (B4): opens the signed-in devices.
+  final bool opensSignedInDevices;
 }
 
 class NotificationsScreen extends StatefulWidget {
@@ -112,6 +117,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => LiveTrackingScreen(orderId: orderId)));
     } else if (caseId != null) {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => SupportRequestScreen(id: caseId)));
+    } else if (event.opensSignedInDevices) {
+      final trust = CustomerServices.instance.trust;
+      if (trust != null) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => SignedInDevicesScreen(trust: trust)));
+      }
     }
   }
 
@@ -176,6 +186,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             supportCaseId: n.supportCaseId,
             imageUrl: n.imageUrl,
             link: n.link,
+            opensSignedInDevices: n.type == 'account.new_device',
           ),
       ];
       _readIds.addAll(items.where((n) => n.read).map((n) => n.id));

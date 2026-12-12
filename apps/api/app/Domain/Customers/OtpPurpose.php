@@ -26,12 +26,16 @@ enum OtpPurpose: string
     /** A driver setting a new password (audit NF-106). */
     case DriverPasswordReset = 'driver_password';
 
+    /** Confirms it is the customer before a checkout a risk rule questioned (enterprise gaps B4). */
+    case StepUp = 'step_up';
+
     public function smsTemplate(): string
     {
         return match ($this) {
             self::Login => __('Your TastyLife sign-in code is %s. It expires in %d minutes.'),
             self::Signup, self::DriverSignup => __('Your TastyLife verification code is %s. It expires in %d minutes.'),
             self::DriverPasswordReset => __('Your TastyLife code to set a new password is %s. It expires in %d minutes.'),
+            self::StepUp => __('Your TastyLife code to confirm it is you is %s. It expires in %d minutes. If you did not ask for this, ignore it.'),
             self::AccountDeletion => __('Your code to delete your TastyLife account is %s. It expires in %d minutes. If you did not ask for this, ignore it.'),
         };
     }

@@ -106,8 +106,9 @@ class FakeDriverRepository implements DriverRepository {
     required double lat,
     required double lng,
     int? accuracyMetres,
+    bool madeUpBySoftware = false,
   }) async {
-    calls.add('location:$lat,$lng');
+    calls.add(madeUpBySoftware ? 'location:$lat,$lng:made-up' : 'location:$lat,$lng');
     return locationResult ??
         const Success(DriverLocationStatus(recordedAt: null, isFresh: true, h3Cell: 'x'));
   }
