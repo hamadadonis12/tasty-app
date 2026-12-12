@@ -83,7 +83,8 @@ void main() {
   test("a signed-in customer listens on their own channel only", () async {
     await joined();
 
-    expect(asked, ['private-customer.7']);
+    // Their orders' channel and their login's (support chat answers).
+    expect(asked, ['private-user.1', 'private-customer.7']);
     expect(live.connected, isTrue);
   });
 

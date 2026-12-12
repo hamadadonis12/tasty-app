@@ -81,6 +81,9 @@ final class SettlementGenerator
 
     private function restaurants(City $city, CarbonImmutable $start, CarbonImmutable $end): int
     {
+        // Restaurant-funded vouchers become adjustments first (close-out).
+        app(VoucherFunding::class)->chargeDue($city, $end);
+
         $orders = Order::query()
             ->join('branches', 'branches.id', '=', 'orders.branch_id')
             ->join('restaurants', 'restaurants.id', '=', 'branches.restaurant_id')
@@ -113,10 +116,14 @@ final class SettlementGenerator
         foreach ($groups as $key => $group) {
             [$restaurantId, $currency] = explode('|', (string) $key);
             $made += $this->write('restaurant', (int) $restaurantId, $city, $currency, $start, $end, function (SettlementStatement $statement) use ($group, $restaurantId): array {
-                $totals = ['gross' => 0, 'commission' => 0, 'lines' => 0, 'cash_held' => 0];
+                $totals = ['gross' => 0, 'commission' => 0, 'lines' => 0, 'cash_held' => 0, 'offers' => 0];
 
                 foreach ($group['orders'] ?? [] as $order) {
                     $gross = (int) $order->subtotal_centimes;
+                    // The restaurant's own offer (restaurant portal, "Offers")
+                    // is paid by the restaurant: it comes off what it is owed.
+                    // Commission is on the full food price, as before.
+                    $offer = (int) $order->getAttribute('offer_discount_centimes');
                     $commission = $this->commission->forOrder($order, (int) $restaurantId);
                     // A cash pickup: the customer paid the restaurant at the
                     // counter, so the restaurant already has the money and
@@ -132,13 +139,15 @@ final class SettlementGenerator
                         'gross_minor' => $gross,
                         'commission_minor' => $commission,
                         'cash_held_minor' => $held,
-                        'net_minor' => $gross - $commission - $held,
+                        'offer_minor' => $offer,
+                        'net_minor' => $gross - $commission - $held - $offer,
                         'created_at' => now(),
                     ]);
 
                     $totals['gross'] += $gross;
                     $totals['commission'] += $commission;
                     $totals['cash_held'] += $held;
+                    $totals['offers'] += $offer;
                     $totals['lines']++;
                 }
 
@@ -239,7 +248,7 @@ final class SettlementGenerator
     }
 
     /**
-     * @param  callable(SettlementStatement): array{gross: int, commission: int, lines: int, adjustments: int, cash_held: int}  $fill
+     * @param  callable(SettlementStatement): array{gross: int, commission: int, lines: int, adjustments: int, cash_held: int, offers?: int}  $fill
      */
     private function write(string $party, int $partyId, City $city, string $currency, CarbonImmutable $start, CarbonImmutable $end, callable $fill): int
     {
@@ -268,9 +277,10 @@ final class SettlementGenerator
                     'commission_minor' => $t['commission'],
                     'adjustments_minor' => $t['adjustments'],
                     'cash_held_minor' => $t['cash_held'],
+                    'offers_minor' => $t['offers'] ?? 0,
                     // Negative when the party holds more than it is owed:
                     // it then owes TastyLife the difference (review F1, F4).
-                    'net_minor' => $t['gross'] - $t['commission'] + $t['adjustments'] - $t['cash_held'],
+                    'net_minor' => $t['gross'] - $t['commission'] + $t['adjustments'] - $t['cash_held'] - ($t['offers'] ?? 0),
                 ])->save();
 
                 $this->carryForward($statement);

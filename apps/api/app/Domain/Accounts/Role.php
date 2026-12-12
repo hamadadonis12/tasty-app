@@ -48,7 +48,15 @@ enum Role: string
     public function defaultPermissions(): array
     {
         return match ($this) {
-            self::TastyLifeAdmin => Permission::cases(),
+            /*
+             * None on the account type itself (tracker B1). An administrator's
+             * permissions come from the roles they are given (AdminRole and
+             * the console's own roles); "tastylife_admin" only says the
+             * account is staff. Before this every administrator held
+             * everything; the migration that made roles gave each existing
+             * one Super admin, so nobody lost access.
+             */
+            self::TastyLifeAdmin => [],
 
             self::RestaurantOwner => [
                 Permission::OwnerBranchView,

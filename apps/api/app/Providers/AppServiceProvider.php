@@ -11,25 +11,41 @@ use App\Application\Customers\ReviewerShortNames;
 use App\Application\Deliveries\DeliveryCalls;
 use App\Application\Deliveries\OrderDeliveryEstimates;
 use App\Application\Devices\PushResultHandler;
+use App\Application\Drivers\CustomerFacingDrivers;
 use App\Application\Growth\LiveRestaurantCodes;
+use App\Application\Integrations\CurrentStoreControls;
+use App\Application\Integrations\PosEndpointRules;
+use App\Application\Integrations\PosEventFanout;
+use App\Application\Integrations\StoreControls;
 use App\Application\Notifications\BroadcastAudience;
+use App\Application\Notifications\CampaignAttribution;
+use App\Application\Notifications\CampaignAudience;
 use App\Application\Orders\OrderDropoffs;
 use App\Application\Orders\OrderedDishes;
+use App\Application\Partners\DedicatedEndpoints;
+use App\Application\Partners\WebhookFanout;
 use App\Application\Payments\PaymentOptions;
 use App\Application\Pricing\StorefrontFeeQuote;
 use App\Application\Realtime\StaffBranches;
 use App\Application\Reporting\BroadcastRecipients;
+use App\Application\Reporting\CampaignOrders;
+use App\Application\Reporting\CampaignRecipients;
 use App\Application\Reporting\DriverPayoutDestinations;
+use App\Application\Reporting\SupportChatCustomers;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Application\Restaurants\StorefrontFees;
 use App\Application\Settlements\DriverAdjustmentLedger;
 use App\Application\Settlements\DriverCashLedger;
+use App\Application\Settlements\DriverPayoutCalendar;
 use App\Application\Settlements\PayoutDestinations;
+use App\Application\Support\ChatCustomerDirectory;
 use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DriverAdjustments;
 use App\Domain\Deliveries\DriverCash;
+use App\Domain\Deliveries\DriverPayouts;
 use App\Domain\Deliveries\DropoffPoints;
+use App\Domain\Drivers\DriverCards;
 use App\Domain\Menus\PopularDishes;
 use App\Domain\Notifications\OrderUpdatePreferences;
 use App\Domain\Orders\DeliveryEstimates;
@@ -71,8 +87,10 @@ use App\Models\Branch;
 use App\Models\BranchClosure;
 use App\Models\BranchHour;
 use App\Models\BranchMenuItem;
+use App\Models\DeliveryFeeRule;
 use App\Models\DeliveryZone;
 use App\Models\DeliveryZoneCell;
+use App\Models\DiscountCode;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\MenuItemModifier;
@@ -116,12 +134,30 @@ class AppServiceProvider extends ServiceProvider
         // asks through its own port; Reporting, which may read customers and
         // drivers, answers. See BroadcastAudience.
         $this->app->bind(BroadcastAudience::class, BroadcastRecipients::class);
+        // Marketing campaigns: who they reach and what followed (close-out).
+        $this->app->bind(CampaignAudience::class, CampaignRecipients::class);
+        // Support chat's view of a customer and their orders (close-out).
+        $this->app->bind(ChatCustomerDirectory::class, SupportChatCustomers::class);
+        $this->app->bind(CampaignAttribution::class, CampaignOrders::class);
 
         // Which branches' realtime feeds a restaurant member may join
         // (G-181): the feed asks through its own port; Catalogue answers.
         $this->app->bind(StaffBranches::class, RestaurantAccess::class);
         // The restaurant page's fees come from Ordering's pricing (QA TL-029).
         $this->app->bind(StorefrontFees::class, StorefrontFeeQuote::class);
+        // The advertised discount codes on restaurant rows and the Offers
+        // screen come from Ordering's pricing too (customer app "Deals").
+
+        // POS integrations (docs/integrations/pos-api.md): the partner
+        // webhook sender asks the POS module about its connections' endpoints,
+        // and hands it the outbox events it reads; both through Partners' own
+        // ports. Store changes go through StoreControls, today on the
+        // branch's own fields (to be pointed at Catalogue's busy-mode service
+        // once the restaurant operations work provides one).
+        $this->app->bind(DedicatedEndpoints::class, PosEndpointRules::class);
+        $this->app->bind(StoreControls::class, CurrentStoreControls::class);
+        $this->app->tag([PosEventFanout::class], 'partners.outbox_listeners');
+        $this->app->when(WebhookFanout::class)->needs('$listeners')->giveTagged('partners.outbox_listeners');
 
         // Where a driver's statement is paid (G-121): Payments asks through
         // its own port; Reporting answers from the Drivers module.
@@ -220,6 +256,11 @@ class AppServiceProvider extends ServiceProvider
         // order and tracking: Ordering asks, Fulfilment answers with the rule
         // its call endpoint applies (docs/ops/in-app-calls.md).
         $this->app->bind(DriverCallWindow::class, DeliveryCalls::class);
+        // When the driver is next paid (enterprise gaps B2): the same join.
+        $this->app->bind(DriverPayouts::class, DriverPayoutCalendar::class);
+        // Who is bringing an order, as the customer may see it: Notifications
+        // asks (Live Activity, order push), Drivers answers.
+        $this->app->bind(DriverCards::class, CustomerFacingDrivers::class);
 
         $this->app->singleton(PushSender::class, function (): PushSender {
             $fcm = FcmPushSender::fromConfig();
@@ -432,6 +473,10 @@ class AppServiceProvider extends ServiceProvider
             Promotion::class,
             DeliveryZone::class,
             DeliveryZoneCell::class,
+            // The fee and the advertised codes on each restaurant row
+            // (customer app "Browse & menu", "Deals").
+            DeliveryFeeRule::class,
+            DiscountCode::class,
         ] as $model) {
             $model::saved($bump);
             $model::deleted($bump);
@@ -716,6 +761,31 @@ class AppServiceProvider extends ServiceProvider
             return $limits;
         });
 
+        /*
+         * The POS API (docs/integrations/pos-api.md): the same two limits as
+         * the partner API - refused keys per address, then each verified
+         * key's own budget - with the POS's budget; and menu pushes, which
+         * are heavy, per location per hour.
+         */
+        RateLimiter::for('pos', function (Request $request): array {
+            $limits = [
+                Limit::perMinute(max(1, (int) config('partners.api.failed_per_minute', 30)))
+                    ->by('pos-refused:'.$request->ip())
+                    ->after(fn (SymfonyResponse $response): bool => $response->getStatusCode() === 401),
+            ];
+            $prefix = self::partnerPrefix($request);
+
+            if ($prefix !== null) {
+                $limits[] = Limit::perMinute(max(1, (int) config('pos.api.per_minute', 300)))
+                    ->by('pos:'.$prefix)
+                    ->after(fn (SymfonyResponse $response): bool => $response->getStatusCode() !== 401);
+            }
+
+            return $limits;
+        });
+        RateLimiter::for('pos-menu', fn (Request $request) => Limit::perHour(max(1, (int) config('pos.api.menu_pushes_per_hour', 30)))
+            ->by('pos-menu:'.(string) $request->route('location')));
+
         // Every API request, per account or per IP for guests. Configurable so
         // a staging target can be load-tested from one machine.
         /*
@@ -730,6 +800,26 @@ class AppServiceProvider extends ServiceProvider
         ]);
         RateLimiter::for('calls-signal', fn (Request $request) => Limit::perMinute(150)
             ->by('calls-signal:'.self::who($request)));
+
+        /*
+         * Chat between customer and driver (docs/ops/order-chat.md): enough
+         * to write freely, not enough to flood the other phone; reading,
+         * read ticks and "typing" more often.
+         */
+        RateLimiter::for('chat-send', fn (Request $request) => [
+            Limit::perMinute(20)->by('chat-send:'.self::who($request)),
+            Limit::perHour(200)->by('chat-send-hour:'.self::who($request)),
+        ]);
+        RateLimiter::for('chat-read', fn (Request $request) => Limit::perMinute(120)
+            ->by('chat-read:'.self::who($request)));
+
+        /*
+         * Banners seen and tapped (owner request, ads). The app sends them in
+         * batches every half minute or so; this stops one phone or script
+         * from inflating the counts.
+         */
+        RateLimiter::for('ad-events', fn (Request $request) => Limit::perMinute(12)
+            ->by('ad-events:'.self::who($request)));
 
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute((int) config('services.rate_limits.api_per_minute'))
             ->by(self::who($request)));

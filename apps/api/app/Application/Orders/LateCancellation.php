@@ -6,6 +6,7 @@ namespace App\Application\Orders;
 
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\DeliveryEstimates;
+use App\Domain\Orders\OrderArrival;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;

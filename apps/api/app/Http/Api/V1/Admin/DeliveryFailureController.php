@@ -8,6 +8,7 @@ use App\Application\Deliveries\FailedDeliveries;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -23,7 +24,7 @@ use Illuminate\Validation\Rule;
  */
 final class DeliveryFailureController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __construct(private readonly FailedDeliveries $failures) {}
 
@@ -36,7 +37,8 @@ final class DeliveryFailureController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $failures = DeliveryFailure::query()
+        // Only the administrator's cities (tracker B1).
+        $failures = $this->inAdminCities(DeliveryFailure::query(), 'order.branch.city_id')
             ->when(isset($validated['status']), fn ($q) => $q->where('status', $validated['status']))
             ->with(['order.branch.restaurant', 'order.customer', 'driver.user', 'resolver'])
             ->orderByRaw("status = 'open' desc")
@@ -88,7 +90,7 @@ final class DeliveryFailureController extends Controller
 
     private function find(string $publicId): DeliveryFailure
     {
-        return DeliveryFailure::query()->where('public_id', $publicId)
+        return $this->inAdminCities(DeliveryFailure::query(), 'order.branch.city_id')->where('public_id', $publicId)
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
 

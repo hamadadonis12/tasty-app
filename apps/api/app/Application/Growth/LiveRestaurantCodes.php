@@ -64,6 +64,7 @@ final class LiveRestaurantCodes implements RestaurantDiscountCodes
                     usesPerCustomer: max(1, (int) $code->getAttribute('max_uses_per_customer')),
                     limitedUses: $code->getAttribute('max_uses_total') !== null,
                     cityId: $cityId === null ? null : (int) $cityId,
+                    id: (string) $code->getAttribute('public_id'),
                 );
             });
 

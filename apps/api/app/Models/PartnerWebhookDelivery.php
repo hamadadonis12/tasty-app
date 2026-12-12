@@ -27,6 +27,7 @@ use Illuminate\Support\Str;
  * @property ?string $last_error
  * @property ?int $last_duration_ms
  * @property ?Carbon $delivered_at
+ * @property ?string $ordering_key sent in order with the other deliveries of the same key (an order)
  */
 class PartnerWebhookDelivery extends Model
 {

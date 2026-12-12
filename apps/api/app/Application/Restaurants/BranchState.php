@@ -28,7 +28,9 @@ use Carbon\CarbonImmutable;
  *   within two weeks.
  * - unavailable: the branch or the restaurant is switched off.
  *
- * "Today" is the branch's own day, in its own timezone.
+ * "Today" is the branch's own day, in its own timezone. The hours are the
+ * delivery hours unless another channel is asked for (restaurant ops,
+ * item 1): pickup_state on the menu asks for pickup.
  */
 final class BranchState
 {
@@ -51,7 +53,7 @@ final class BranchState
      * @param  CarbonImmutable|null  $nextOpeningAt  likewise, when the branch is closed
      * @return array{code: string, opens_at: ?string, extra_minutes: ?int}
      */
-    public function describe(Branch $branch, ?bool $isOpen = null, ?CarbonImmutable $nextOpeningAt = null, ?CarbonImmutable $at = null): array
+    public function describe(Branch $branch, ?bool $isOpen = null, ?CarbonImmutable $nextOpeningAt = null, ?CarbonImmutable $at = null, ?string $channel = 'delivery'): array
     {
         $at ??= CarbonImmutable::now('UTC');
         $restaurant = $branch->getRelationValue('restaurant') ?? $branch->restaurant()->first();
@@ -60,7 +62,7 @@ final class BranchState
             return self::answer(self::UNAVAILABLE);
         }
 
-        $isOpen ??= $this->schedule->isOpen($branch, $at);
+        $isOpen ??= $this->schedule->isOpen($branch, $at, $channel);
 
         if ($isOpen) {
             return $branch->isBusy()
@@ -68,7 +70,7 @@ final class BranchState
                 : self::answer(self::OPEN);
         }
 
-        $opensAt = $nextOpeningAt ?? $this->schedule->nextOpeningAt($branch, $at);
+        $opensAt = $nextOpeningAt ?? $this->schedule->nextOpeningAt($branch, $at, $channel);
         $paused = $branch->closures()
             ->where('starts_at', '<=', $at)
             ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $at))
@@ -78,6 +80,13 @@ final class BranchState
         // A pause with no end set: back when the owner says so.
         if ($paused !== null && $paused->ends_at === null) {
             return self::answer(self::PAUSED);
+        }
+
+        // Paused from the busy controls (restaurant ops, item 2): "Paused,
+        // opens at ..." even when that is tomorrow - after "rest of the
+        // day" - rather than looking like an ordinary closed evening.
+        if ($paused !== null && $paused->isPause()) {
+            return self::answer(self::PAUSED, $opensAt);
         }
 
         $reopensToday = $opensAt !== null && $this->sameLocalDay($branch, $opensAt, $at);

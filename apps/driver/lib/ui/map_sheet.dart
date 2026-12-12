@@ -70,9 +70,9 @@ class DriverMapSheet extends StatelessWidget {
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Material(
         color: TastyColors.surfaceContainerLowest,
-        elevation: 12,
-        shadowColor: Colors.black,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        elevation: 16,
+        shadowColor: Colors.black54,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
         clipBehavior: Clip.antiAlias,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -162,12 +162,12 @@ class _Handle extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: 44,
+                    width: 48,
                     height: 5,
-                    decoration: BoxDecoration(color: TastyColors.brandMute, borderRadius: TastyRadii.pillRadius),
+                    decoration: BoxDecoration(color: TastyColors.brandMuteSoft, borderRadius: TastyRadii.pillRadius),
                   ),
                   const SizedBox(width: 8),
-                  Icon(expanded ? Icons.expand_more : Icons.expand_less, size: 22, color: TastyColors.brandInk),
+                  Icon(expanded ? Icons.expand_more : Icons.expand_less, size: 22, color: TastyColors.brandMute),
                 ],
               ),
             ),
@@ -190,8 +190,9 @@ class MapFloatingButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: TastyColors.surfaceContainerLowest,
-      shape: const CircleBorder(side: BorderSide(color: TastyColors.brandInk, width: 1.5)),
-      elevation: 4,
+      shape: const CircleBorder(),
+      elevation: 6,
+      shadowColor: Colors.black54,
       child: IconButton(
         tooltip: tooltip,
         iconSize: 28,
@@ -214,7 +215,11 @@ class DriverQuickAction extends StatelessWidget {
     required this.label,
     required this.tooltip,
     required this.onPressed,
+    this.badge = 0,
   });
+
+  /// A count on the icon (unread messages); none at 0.
+  final int badge;
 
   final IconData icon;
   final String label;
@@ -235,23 +240,35 @@ class DriverQuickAction extends StatelessWidget {
         message: tooltip,
         excludeFromSemantics: true,
         child: Material(
-          color: enabled ? TastyColors.surfaceContainerLowest : TastyColors.surfaceContainer,
+          color: enabled ? TastyColors.surfaceContainerLowest : TastyColors.surfaceContainerLow,
           shape: RoundedRectangleBorder(
-            borderRadius: TastyRadii.buttonRadius,
-            side: BorderSide(color: enabled ? TastyColors.brandInk : TastyColors.brandMuteSoft, width: 1.5),
+            borderRadius: TastyRadii.lgRadius,
+            side: BorderSide(color: enabled ? TastyColors.brandLine : TastyColors.brandLineSoft, width: 1.5),
           ),
           child: InkWell(
-            borderRadius: TastyRadii.buttonRadius,
+            borderRadius: TastyRadii.lgRadius,
             onTap: onPressed,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 64),
+              constraints: const BoxConstraints(minHeight: 72),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, size: 26, color: enabled ? TastyColors.brandInk : TastyColors.brandMute),
-                    const SizedBox(height: 4),
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: enabled ? TastyColors.brandOrangeSoft : TastyColors.surfaceContainerHigh,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Badge(
+                        isLabelVisible: badge > 0,
+                        label: Text(badge > 9 ? '9+' : '$badge'),
+                        child: Icon(icon, size: 21, color: enabled ? TastyColors.brandInk : TastyColors.brandMute),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     Text(
                       label,
                       textAlign: TextAlign.center,
@@ -284,9 +301,18 @@ class SwipeToConfirm extends StatefulWidget {
     required this.label,
     required this.onConfirmed,
     this.busy = false,
+    this.brand = false,
+    this.icon = Icons.arrow_forward,
   });
 
   final String label;
+
+  /// The brand orange track with a white knob (going online, accepting an
+  /// offer), instead of the black track used for delivery steps.
+  final bool brand;
+
+  /// On the knob.
+  final IconData icon;
 
   /// Null disables it.
   final VoidCallback? onConfirmed;
@@ -318,6 +344,10 @@ class _SwipeToConfirmState extends State<SwipeToConfirm> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final track = widget.brand ? TastyColors.brandOrange : TastyColors.brandInk;
+    final trail = widget.brand ? TastyColors.brandOrangeDeep : TastyColors.brandInkSoft;
+    final knob = widget.brand ? TastyColors.surfaceContainerLowest : TastyColors.brandOrange;
+    final ink = widget.brand ? TastyColors.brandInk : Colors.white;
 
     return Semantics(
       container: true,
@@ -343,12 +373,24 @@ class _SwipeToConfirmState extends State<SwipeToConfirm> {
               constraints: const BoxConstraints(minHeight: _knob + _inset * 2),
               child: Container(
                 decoration: BoxDecoration(
-                  color: _enabled ? TastyColors.brandInk : TastyColors.brandMuteSoft,
+                  color: !_enabled ? TastyColors.brandMuteSoft : track,
                   borderRadius: TastyRadii.pillRadius,
+                  boxShadow: widget.brand && _enabled ? DriverShadows.card : null,
                 ),
                 child: Stack(
                   alignment: Alignment.centerLeft,
                   children: [
+                    // The part already slid over, a shade darker.
+                    if (_pulled > 0)
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: _pulled + _knob + _inset * 2,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(color: trail, borderRadius: TastyRadii.pillRadius),
+                        ),
+                      ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(_knob + _inset * 2 + 4, 10, 16, 10),
                       child: Row(
@@ -357,10 +399,10 @@ class _SwipeToConfirmState extends State<SwipeToConfirm> {
                             child: Text(
                               widget.label,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16),
+                              style: TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 17),
                             ),
                           ),
-                          const Icon(Icons.keyboard_double_arrow_right, color: Colors.white),
+                          Icon(Icons.keyboard_double_arrow_right, color: ink.withValues(alpha: 0.6)),
                         ],
                       ),
                     ),
@@ -371,13 +413,17 @@ class _SwipeToConfirmState extends State<SwipeToConfirm> {
                       bottom: _inset,
                       child: Container(
                         width: _knob,
-                        decoration: const BoxDecoration(color: TastyColors.brandOrange, shape: BoxShape.circle),
+                        decoration: BoxDecoration(
+                          color: knob,
+                          shape: BoxShape.circle,
+                          boxShadow: DriverShadows.card,
+                        ),
                         child: widget.busy
                             ? const Padding(
                                 padding: EdgeInsets.all(16),
                                 child: CircularProgressIndicator(strokeWidth: 2.5, color: TastyColors.brandInk),
                               )
-                            : const Icon(Icons.arrow_forward, color: TastyColors.brandInk, size: 28),
+                            : Icon(widget.icon, color: TastyColors.brandInk, size: 28),
                       ),
                     ),
                   ],

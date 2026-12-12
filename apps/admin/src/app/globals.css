@@ -11,26 +11,307 @@
 @import "tailwindcss";
 
 /*
- * The palette. In Tailwind 4 a `--color-*` custom property *is* the theme
- * entry: defining `--color-paper` here is what makes `bg-paper` exist.
+ * The portal look (docs/product/portal-design.md).
+ *
+ * The owner said the portals looked like a desert: a sand page, sand cards,
+ * black buttons. Now: a cool light-grey page, white cards with a thin border,
+ * near-black text, and the TastyLife orange kept for the one thing on a
+ * screen we want pressed (the main button) and for "you are here" in the
+ * menu. Green, amber, red and blue only ever mean good, careful, wrong and
+ * for information.
+ *
+ * The same block is in apps/owner and apps/admin: keep the two in step.
+ * The admin console also has a dark version (below): the same names with
+ * other values, so pages never name a colour of their own.
  */
+:root {
+  --tl-page: #f7f8fa;
+  --tl-surface: #ffffff;
+  --tl-surface-muted: #f2f4f7;
+  --tl-border: #e4e7ec;
+  --tl-border-strong: #d0d5dd;
+
+  --tl-text: #101828;
+  --tl-text-muted: #475467;
+  --tl-text-subtle: #667085;
+
+  /* The logo orange, as in the apps (packages/design-tokens). Paired with
+     near-black text, like the logo: white on this orange is too faint to read. */
+  --tl-brand: #ff9930;
+  --tl-brand-hover: #f2861a;
+  --tl-brand-soft: #fff4e8;
+  --tl-brand-text: #9a4a00;
+  --tl-on-brand: #0a0a0a;
+
+  --tl-success: #067647;
+  --tl-success-soft: #ecfdf3;
+  --tl-warning: #b54708;
+  --tl-warning-soft: #fffaeb;
+  --tl-danger: #d92d20;
+  --tl-danger-soft: #fef3f2;
+  --tl-info: #175cd3;
+  --tl-info-soft: #eff8ff;
+
+  /* Charts (admin design close-out). One blue for the figure being read,
+     a grey for what it is compared with. Orange stays for buttons and
+     "you are here", so a chart never looks like something to press. */
+  --tl-chart-1: #257de0;
+  --tl-chart-compare: #8792a2;
+  --tl-chart-grid: #eaecf0;
+
+  /* Behind a pop-up (the phone menu drawer). */
+  --tl-overlay: rgb(16 24 40 / 0.45);
+
+  --tl-sidebar-width: 15rem;
+  --tl-sidebar-collapsed: 4.5rem;
+  --tl-topbar-height: 3.5rem;
+}
+
+/*
+ * Dark mode (admin design close-out).
+ *
+ * Chosen in the user menu (Light, Dark, or "Same as this computer"), kept on
+ * this computer, and set on <html data-theme> by a small script in the root
+ * layout before the page is drawn, so it never flashes white first.
+ *
+ * Text and its background were checked for contrast (WCAG AA asks 4.5:1
+ * for text): near-white on the dark surfaces is about 16:1, the grey for
+ * less important text about 7:1 (6.4:1 on a grey panel), half-strength text
+ * (text-black/50) about 4.9:1, and the coloured text of badges and notices
+ * 8.8:1 or more on their tinted backgrounds. Near-black stays on the orange
+ * button (9.3:1), as in light mode. Chart bars are 5:1 (blue) and 3.5:1
+ * (the grey of last week) against the card.
+ *
+ * Pages still use a few of Tailwind's own colours directly (red-50 behind
+ * an error, emerald-800 for a "saved" line). Rather than edit every page,
+ * those shades are given dark values here too: pale backgrounds become
+ * dark tinted ones and dark text becomes light tinted text. Strong colours
+ * used as buttons (red-700 with white text) are left as they are.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --tl-page: #0c111d;
+  --tl-surface: #161b26;
+  --tl-surface-muted: #1f242f;
+  --tl-border: #2c313c;
+  --tl-border-strong: #4b5262;
+
+  --tl-text: #f5f5f6;
+  --tl-text-muted: #cecfd2;
+  --tl-text-subtle: #a3a6ad;
+
+  --tl-brand: #ff9930;
+  --tl-brand-hover: #ffad5c;
+  --tl-brand-soft: #3a2411;
+  --tl-brand-text: #ffbf80;
+  --tl-on-brand: #0a0a0a;
+
+  --tl-success: #47cd89;
+  --tl-success-soft: #0b2a1d;
+  --tl-warning: #fdb022;
+  --tl-warning-soft: #2e1f0a;
+  --tl-danger: #f97066;
+  --tl-danger-soft: #2d1512;
+  --tl-info: #53b1fd;
+  --tl-info-soft: #0f2440;
+
+  --tl-chart-1: #338ced;
+  --tl-chart-compare: #667085;
+  --tl-chart-grid: #2c313c;
+
+  --tl-overlay: rgb(0 0 0 / 0.6);
+
+  /* Tailwind's own shades as the pages use them. */
+  --color-white: #ffffff;
+  --color-red-50: #2d1512;
+  --color-red-100: #3d1712;
+  --color-red-200: #6e2a20;
+  --color-red-300: #8f3428;
+  --color-red-800: #fda29b;
+  --color-red-900: #fecdca;
+  --color-emerald-50: #0b2a1d;
+  --color-emerald-200: #1f5c3f;
+  --color-emerald-700: #47cd89;
+  --color-emerald-800: #75e0a7;
+  --color-emerald-900: #a6f4c5;
+  --color-green-800: #75e0a7;
+  --color-amber-50: #2e1f0a;
+  --color-amber-100: #3d290c;
+  --color-amber-200: #6b4710;
+  --color-amber-300: #8a5a12;
+  --color-amber-800: #fec84b;
+  --color-amber-900: #fedf89;
+  --color-sky-50: #0f2440;
+  --color-sky-200: #1e4a7a;
+  --color-sky-800: #84caff;
+  --color-sky-900: #b2ddff;
+  --color-blue-700: #84caff;
+  --color-slate-50: #1f242f;
+}
+
+/* Map pictures have no dark version: darken them so the page does not glare. */
+:root[data-theme="dark"] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
+}
+
+:root[data-theme="dark"] .leaflet-container {
+  background: var(--tl-surface-muted);
+}
+
+/* `dark:` in class names, for the rare place a page needs its own. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * In Tailwind 4 a `--color-*` entry *is* the theme: defining `--color-paper`
+ * is what makes `bg-paper` exist. `inline` makes each class use the variable
+ * itself, so the values above stay the only place a colour is written.
+ *
+ * Black is the near-black text colour rather than pure black, so the many
+ * `text-black/60` and `border-black/10` across the pages turn into cool greys
+ * instead of warm ones without touching each page.
+ */
+@theme inline {
+  --color-paper: var(--tl-page);
+  --color-surface: var(--tl-surface);
+  --color-muted: var(--tl-surface-muted);
+  --color-line: var(--tl-border);
+  --color-line-strong: var(--tl-border-strong);
+  --color-ink: var(--tl-text);
+  --color-black: var(--tl-text);
+  --color-brand: var(--tl-brand);
+  --color-brand-soft: var(--tl-brand-soft);
+  --color-brand-text: var(--tl-brand-text);
+  --color-primary: var(--tl-brand);
+  --color-primary-hover: var(--tl-brand-hover);
+  --color-on-primary: var(--tl-on-brand);
+  --color-success: var(--tl-success);
+  --color-warning: var(--tl-warning);
+  --color-danger: var(--tl-danger);
+  --color-info: var(--tl-info);
+  --color-chart-1: var(--tl-chart-1);
+  --color-chart-compare: var(--tl-chart-compare);
+  --color-chart-grid: var(--tl-chart-grid);
+  --color-overlay: var(--tl-overlay);
+}
+
 @theme {
-  --color-brand: #f39c2b;
-  --color-ink: #0a0a0a;
-  --color-paper: #fbf8ef;
-  --color-success: #4caf50;
-  --color-warning: #ffc107;
-  --color-danger: #f44336;
-  --color-info: #2196f3;
+  /* Corners: 8 px for controls, 10 px for panels inside cards, 12 px for cards. */
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.75rem;
+
+  /* One quiet shadow; borders do most of the work. */
+  --shadow-sm: 0 1px 2px 0 rgb(16 24 40 / 0.05);
+  --shadow-md: 0 4px 8px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.04);
+  --shadow-lg: 0 12px 16px -4px rgb(16 24 40 / 0.08), 0 4px 6px -2px rgb(16 24 40 / 0.03);
 
   /* No webfont: a portal used in a kitchen should not wait on a download, and
      every platform this runs on has a good interface face already. */
   --font-sans:
-    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
-body {
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font-family: var(--font-sans);
+@layer base {
+  body {
+    background: var(--tl-page);
+    color: var(--tl-text);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  h1 {
+    letter-spacing: -0.01em;
+  }
+
+  /* Tailwind 4 dropped the hand cursor on buttons; a portal wants it back. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Form fields: white, a visible grey edge, and an orange ring when in use. */
+  input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"])),
+  select,
+  textarea {
+    background-color: var(--tl-surface);
+    border-color: var(--tl-border-strong);
+    color: var(--tl-text);
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--tl-text-subtle);
+  }
+
+  input:where(:not([type="checkbox"], [type="radio"])):focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+    border-color: var(--tl-brand);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--tl-brand) 25%, transparent);
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--tl-brand);
+  }
+
+  /* Everything else that can be reached by keyboard shows where it is. */
+  :where(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--tl-brand);
+    outline-offset: 2px;
+  }
+
+  /* Tables: small grey headings, rows separated by a hairline. */
+  th {
+    font-weight: 500;
+    color: var(--tl-text-subtle);
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--tl-brand) 30%, transparent);
+  }
+}
+
+/* The main button's hover. Outside any layer so it wins over `bg-primary`. */
+.bg-primary:where(button, a, [role="button"]):not(:disabled):hover {
+  background-color: var(--tl-brand-hover);
+}
+
+@layer components {
+  /* A loading block that shimmers (still, when motion is turned down). */
+  .tl-skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--tl-surface-muted) 25%,
+      color-mix(in oklab, var(--tl-surface-muted) 40%, var(--tl-surface)) 50%,
+      var(--tl-surface-muted) 75%
+    );
+    background-size: 200% 100%;
+    animation: tl-shimmer 1.4s ease-in-out infinite;
+    border-radius: 0.5rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tl-skeleton {
+      animation: none;
+    }
+  }
+}
+
+@keyframes tl-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
 }

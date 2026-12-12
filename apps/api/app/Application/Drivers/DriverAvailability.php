@@ -64,5 +64,6 @@ final class DriverAvailability
     public function takeOffline(Driver $driver): void
     {
         $driver->forceFill(['availability' => 'offline', 'idle_since' => null])->save();
+        app(OnlineSessions::class)->close((int) $driver->getKey(), OnlineSessions::TAKEN_OFFLINE);
     }
 }

@@ -1,5 +1,7 @@
 import type { Assert, Corrected, ResponseData, ResponseItem, SameFields } from "@tastylife/types";
 
+import type { TeamCatalogue, TeamMember } from "./team-types";
+
 /**
  * The shapes the admin API returns.
  *
@@ -202,6 +204,8 @@ export type Restaurant = RestaurantRow & {
     timezone: string | null;
     is_open: boolean;
     next_opening_at: string | null;
+    /** Accepting orders by itself, and who decided (restaurant ops, item 3). */
+    auto_accept?: { enabled: boolean; owner_choice: boolean; override: "on" | "off" | null; note: string | null };
   }[];
   members: { name: string; email: string; role: string; suspended: boolean }[];
   /** The owner's setup checklist (audit G-120). */
@@ -276,6 +280,10 @@ export type AdminUser = {
    * (audit G-69): when it ends. Null otherwise, and from older servers.
    */
   two_factor_grace_ends_at?: string | null;
+  /** An administrator's roles, by name (tracker B1). */
+  admin_roles: string[];
+  /** The cities an administrator is limited to; empty for every city. */
+  admin_cities: { id: string; name: string }[];
 };
 
 /** One row of the order search (audit NF-135). */
@@ -344,7 +352,16 @@ export type DeliveryFailure = {
 /** A risk rule's flag (audit G-118). */
 export type RiskFlag = {
   id: string;
-  rule: "failed_handover" | "cancellations" | "new_account_cash" | "shared_device";
+  rule:
+    | "failed_handover"
+    | "cancellations"
+    | "new_account_cash"
+    | "shared_device"
+    | "repeated_claims"
+    // Trust and safety v2 (enterprise gaps B4).
+    | "velocity"
+    | "app_integrity"
+    | "mock_location";
   subject_type: string;
   details: Record<string, unknown> | null;
   status: "open" | "cleared" | "confirmed";
@@ -557,6 +574,9 @@ export type Account = Corrected<ResponseItem<"admin.accounts.index">, { id: stri
 export type FieldChecks = [
   Assert<SameFields<AdminOrderDetail, ResponseData<"admin.orders.show">>>,
   Assert<SameFields<AdminUser, ResponseData<"auth.me">["user"]>>,
+  // The Team page (tracker B1).
+  Assert<SameFields<TeamMember, ResponseItem<"admin.team.members">>>,
+  Assert<SameFields<TeamCatalogue, ResponseData<"admin.team.roles">>>,
 ];
 
 

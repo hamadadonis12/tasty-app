@@ -29,6 +29,10 @@ class Dispute extends Model
         return [
             'resolution_amount_minor' => 'integer',
             'resolved_at' => 'datetime',
+            'items' => 'array',
+            'claimed_minor' => 'integer',
+            'auto_decision' => 'array',
+            'auto_resolved_at' => 'datetime',
         ];
     }
 

@@ -7,6 +7,7 @@ import { ApiError, api, apiPage, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { saveArticle, saveTargets } from "@/lib/operations-actions";
 import type { HelpArticle, SupportCase, SupportSetup } from "@/lib/operations-types";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("ops.support")}</h1>
+      <PageHeader title={t("ops.support")} description={t("desc.support")} />
 
       <Card
         title={t("ops.cases")}

@@ -5,6 +5,11 @@ useDefault = true
 
 [allowlist]
 description = "Known non-secrets"
+# Firebase app settings: their keys are public by design (shipped inside
+# every app) and limited to TastyLife's app ids in Google Cloud.
+paths = [
+  '''apps/firebase/(production|staging)/.*''',
+]
 regexes = [
   # RFC 6238 appendix B test key (base32 of "12345678901234567890").
   '''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''',

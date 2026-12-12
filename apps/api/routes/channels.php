@@ -27,3 +27,6 @@ foreach (['user', 'driver', 'customer', 'restaurant', 'branch'] as $type) {
  * The channel carries event types only, never an order or a person.
  */
 Broadcast::channel(RealtimeAudiences::OPERATIONS_CHANNEL, fn (User $user): bool => app(RealtimeAudiences::class)->hearsOperations($user));
+
+// The live support chat queue (close-out): chat ids only, never a message.
+Broadcast::channel(RealtimeAudiences::SUPPORT_CHANNEL, fn (User $user): bool => app(RealtimeAudiences::class)->hearsSupport($user));

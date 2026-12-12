@@ -21,12 +21,36 @@ enum LocationAvailability {
   unavailable,
 }
 
+/// Whether the app may read the phone's position, checked without asking.
+///
+/// Kept apart from [LocationAvailability] (the result of an actual reading)
+/// because the first-launch explainer has to know "not asked yet" before
+/// anything triggers the phone's own permission prompt.
+enum LocationAccess {
+  /// Allowed (while using the app, or always).
+  granted,
+
+  /// Not allowed yet, and the app may still ask: never asked, or refused
+  /// once.
+  notAsked,
+
+  /// Refused for good; only the phone's settings can change it.
+  deniedForever,
+
+  /// Location is switched off on the phone itself.
+  serviceOff,
+
+  /// The phone could not say. Treated as "do not nag".
+  unknown,
+}
+
 class DriverPosition {
   const DriverPosition({
     required this.lat,
     required this.lng,
     this.accuracyMetres,
     this.isSimulated = false,
+    this.madeUpBySoftware = false,
   });
 
   final double lat;
@@ -38,6 +62,12 @@ class DriverPosition {
   /// Carried on the value itself so a screen cannot display a simulated
   /// position without knowing it was simulated.
   final bool isSimulated;
+
+  /// The phone says this position was made up by software: a mock-location
+  /// app on Android, or "simulated by software" on iOS 15+ (geolocator's
+  /// isMocked). Sent to the server, which never uses such a position and
+  /// flags a driver who sends many (enterprise gaps B4).
+  final bool madeUpBySoftware;
 }
 
 class LocationReading {
@@ -64,6 +94,19 @@ abstract class LocationService {
   /// page when permission was refused for good, the location switch when it
   /// is turned off. False when the phone could not open them.
   Future<bool> openSettings(LocationAvailability availability) async => false;
+
+  /// Whether the position may be read, without showing any prompt. The
+  /// default (tests, previews) is that it may.
+  Future<LocationAccess> access() async => LocationAccess.granted;
+
+  /// Show the phone's own permission prompt, once the driver has read why
+  /// it is needed, and say what they chose.
+  Future<LocationAccess> requestAccess() async => LocationAccess.granted;
+
+  /// Positions while the app is on screen, for the home map only: no
+  /// background updates and no ongoing notification, and nothing is sent to
+  /// the server. Used while the driver is offline. Empty by default.
+  Stream<DriverPosition> watchOnScreen() => const Stream.empty();
 }
 
 class GeolocatorLocationService extends LocationService {
@@ -149,6 +192,7 @@ class GeolocatorLocationService extends LocationService {
           lat: position.latitude,
           lng: position.longitude,
           accuracyMetres: position.accuracy.round(),
+          madeUpBySoftware: position.isMocked,
         ),
       );
     } catch (_) {
@@ -171,6 +215,38 @@ class GeolocatorLocationService extends LocationService {
     } catch (_) {
       return false;
     }
+  }
+
+  @override
+  Future<LocationAccess> access() async {
+    if (config.allowsSimulatedLocation) return LocationAccess.granted;
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return LocationAccess.serviceOff;
+      return _accessFor(await Geolocator.checkPermission());
+    } catch (_) {
+      return LocationAccess.unknown;
+    }
+  }
+
+  @override
+  Future<LocationAccess> requestAccess() async {
+    if (config.allowsSimulatedLocation) return LocationAccess.granted;
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return LocationAccess.serviceOff;
+      return _accessFor(await Geolocator.requestPermission());
+    } catch (_) {
+      return LocationAccess.unknown;
+    }
+  }
+
+  static LocationAccess _accessFor(LocationPermission permission) {
+    if (permission == LocationPermission.always || permission == LocationPermission.whileInUse) {
+      return LocationAccess.granted;
+    }
+    if (permission == LocationPermission.denied) return LocationAccess.notAsked;
+    if (permission == LocationPermission.deniedForever) return LocationAccess.deniedForever;
+    // unableToDetermine (a web browser, mostly).
+    return LocationAccess.unknown;
   }
 
   @override
@@ -205,7 +281,33 @@ class GeolocatorLocationService extends LocationService {
 
     return Geolocator.getPositionStream(locationSettings: settings)
         .handleError((Object _) {})
-        .map((p) => DriverPosition(lat: p.latitude, lng: p.longitude, accuracyMetres: p.accuracy.round()));
+        .map((p) => DriverPosition(lat: p.latitude, lng: p.longitude, accuracyMetres: p.accuracy.round(), madeUpBySoftware: p.isMocked));
+  }
+
+  @override
+  Stream<DriverPosition> watchOnScreen() {
+    if (config.allowsSimulatedLocation) return const Stream.empty();
+
+    // Unlike [watch]: no foreground service on Android and no background
+    // updates on iOS, so nothing keeps running once the app is put away.
+    final LocationSettings settings = defaultTargetPlatform == TargetPlatform.android
+        ? AndroidSettings(
+            accuracy: LocationAccuracy.high,
+            distanceFilter: 15,
+            intervalDuration: const Duration(seconds: 10),
+          )
+        : defaultTargetPlatform == TargetPlatform.iOS
+        ? AppleSettings(
+            accuracy: LocationAccuracy.high,
+            distanceFilter: 15,
+            allowBackgroundLocationUpdates: false,
+            showBackgroundLocationIndicator: false,
+          )
+        : const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 15);
+
+    return Geolocator.getPositionStream(locationSettings: settings)
+        .handleError((Object _) {})
+        .map((p) => DriverPosition(lat: p.latitude, lng: p.longitude, accuracyMetres: p.accuracy.round(), madeUpBySoftware: p.isMocked));
   }
 
   LocationReading _fallbackOr(LocationAvailability availability) {
@@ -222,12 +324,37 @@ class GeolocatorLocationService extends LocationService {
 
 /// For tests and previews.
 class FakeLocationService extends LocationService {
-  FakeLocationService(this.reading);
+  FakeLocationService(this.reading, {this.accessState = LocationAccess.granted, this.afterRequest});
 
   LocationReading reading;
 
+  /// What [access] answers.
+  LocationAccess accessState;
+
+  /// What the driver "chooses" at the prompt; null keeps [accessState].
+  LocationAccess? afterRequest;
+
+  /// How many times the prompt was shown.
+  int requests = 0;
+
+  @override
+  Future<LocationAccess> access() async => accessState;
+
+  @override
+  Future<LocationAccess> requestAccess() async {
+    requests++;
+    if (afterRequest != null) accessState = afterRequest!;
+    return accessState;
+  }
+
   /// What [watch] emits, for tests.
   final positions = StreamController<DriverPosition>.broadcast();
+
+  /// What [watchOnScreen] emits (the offline home map), for tests.
+  final onScreenPositions = StreamController<DriverPosition>.broadcast();
+
+  @override
+  Stream<DriverPosition> watchOnScreen() => onScreenPositions.stream;
 
   @override
   Future<LocationReading> current() async => reading;

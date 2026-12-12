@@ -20,6 +20,7 @@ import 'find_my_craving_screen.dart';
 import 'restaurant_detail_screen.dart';
 import '../../features/catalogue/search_text.dart';
 import '../../l10n/tr.dart';
+import '../../services/analytics.dart';
 
 /// `smart_search_experience` — global search across dishes + restaurants.
 ///
@@ -28,7 +29,10 @@ import '../../l10n/tr.dart';
 /// restaurant detail (where the dish lives). Both pass the actual model
 /// so no more "everything goes to Shawar’Mama".
 class SmartSearchScreen extends StatefulWidget {
-  const SmartSearchScreen({super.key});
+  const SmartSearchScreen({super.key, this.initialQuery});
+
+  /// Searched for at once: a recent search tapped on Home.
+  final String? initialQuery;
   @override
   State<SmartSearchScreen> createState() => _SmartSearchScreenState();
 }
@@ -57,6 +61,14 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
   void initState() {
     super.initState();
     DietaryPreferencesStore.instance.load();
+    // Set before the listener, so the first frame already shows its results.
+    final initial = widget.initialQuery?.trim() ?? '';
+    if (initial.isNotEmpty) {
+      _ctrl.text = initial;
+      _ctrl.selection = TextSelection.collapsed(offset: initial.length);
+      _query = initial;
+      _searchServerSoon(initial);
+    }
     _ctrl.addListener(() {
       final next = _ctrl.text.trim();
       if (next == _query) return;
@@ -89,6 +101,7 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
       // Only the answer to what is typed now.
       if (!mounted || _askedFor != _query) return;
       setState(() => _serverDishes = result.valueOrNull ?? const []);
+      Analytics.instance.track(AnalyticsEvent.search, {'query_length': query.length, 'results': _allHits.length, 'no_results': _allHits.isEmpty});
     });
   }
 

@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { codeLabel } from "@/lib/labels";
 
 import { Card, Empty, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { PageHeader, ViewTabs, FilterBar, FilterField, filterControl } from "@/components/page";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import type { AuditEntry } from "@/lib/types";
@@ -76,46 +76,32 @@ export default async function AuditPage({
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("src_layout.audit")}</h1>
+      <PageHeader title={t("src_layout.audit")} description={t("desc.audit")} />
 
-      <Card>
-        <div className="flex flex-wrap gap-2 text-sm">
-          <Link
-            href="/audit"
-            className={`rounded-full px-3 py-1 ${!filters.action ? "bg-ink text-white" : "bg-black/5"}`}
-          >
-            {t("src_audit_page.everything")}
-          </Link>
-          {COMMON.map((filter) => (
-            <Link
-              key={filter.prefix}
-              href={`/audit?action=${encodeURIComponent(filter.prefix)}`}
-              className={`rounded-full px-3 py-1 ${filters.action === filter.prefix ? "bg-ink text-white" : "bg-black/5"}`}
-            >
-              {t(filter.label)}
-            </Link>
-          ))}
-        </div>
+      <ViewTabs
+        label={t("page.filters")}
+        items={[
+          { href: "/audit", label: t("src_audit_page.everything"), current: !filters.action },
+          ...COMMON.map((filter) => ({
+            href: `/audit?action=${encodeURIComponent(filter.prefix)}`,
+            label: t(filter.label),
+            current: filters.action === filter.prefix,
+          })),
+        ]}
+      />
 
-        <form method="get" className="mt-3 grid gap-3 text-sm sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
-          {kept.action && <input type="hidden" name="action" value={kept.action} />}
-          <label className="block">
-            <span className="text-black/60">{t("audit.actorSearch")}</span>
-            <input name="actor" defaultValue={kept.actor ?? ""} className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2" />
-          </label>
-          <label className="block">
-            <span className="text-black/60">{t("orders.from")}</span>
-            <input type="date" name="from" defaultValue={kept.from ?? ""} className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2" />
-          </label>
-          <label className="block">
-            <span className="text-black/60">{t("orders.to")}</span>
-            <input type="date" name="to" defaultValue={kept.to ?? ""} className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2" />
-          </label>
-          <button type="submit" className="rounded-lg bg-ink px-4 py-2 font-medium text-white">
-            {t("orders.find")}
-          </button>
-        </form>
-      </Card>
+      <FilterBar action="/audit" active={Boolean(kept.actor || kept.from || kept.to)} clearHref={kept.action ? `/audit?action=${encodeURIComponent(kept.action)}` : "/audit"} submitLabel={t("orders.find")}>
+        {kept.action && <input type="hidden" name="action" value={kept.action} />}
+        <FilterField label={t("audit.actorSearch")} grow>
+          <input name="actor" defaultValue={kept.actor ?? ""} className={filterControl} />
+        </FilterField>
+        <FilterField label={t("orders.from")}>
+          <input type="date" name="from" defaultValue={kept.from ?? ""} className={filterControl} />
+        </FilterField>
+        <FilterField label={t("orders.to")}>
+          <input type="date" name="to" defaultValue={kept.to ?? ""} className={filterControl} />
+        </FilterField>
+      </FilterBar>
 
       <Card>
         {entries.length === 0 ? (

@@ -49,6 +49,10 @@ class Order extends Model
             'total_centimes' => 'integer',
             'placed_at' => 'datetime',
             'accepted_at' => 'datetime',
+            // Accepted by the branch's automatic acceptance, and with what
+            // preparation time (restaurant ops, item 3).
+            'auto_accepted_at' => 'datetime',
+            'preparation_minutes' => 'integer',
             'ready_at' => 'datetime',
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',
@@ -65,6 +69,8 @@ class Order extends Model
             'risk_hold_at' => 'datetime',
             'risk_released_at' => 'datetime',
             'code_discount_centimes' => 'integer',
+            'offer_discount_centimes' => 'integer',
+            'offer_terms' => 'array',
             'payment_method' => OrderPaymentMethod::class,
             'payment_due_at' => 'datetime',
             'paid_at' => 'datetime',
@@ -74,6 +80,9 @@ class Order extends Model
             'tip_centimes' => 'integer',
             'tip_added_at' => 'datetime',
             'leave_at_door' => 'boolean',
+            // What the kitchen said when it accepted (close-out).
+            'estimated_ready_at' => 'datetime',
+            'estimated_arrival_at' => 'datetime',
         ];
     }
 
@@ -147,6 +156,17 @@ class Order extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /**
+     * The discount code used on this order, if any (G-127). Settlements read
+     * the restaurant's part of a restaurant-funded voucher through it.
+     *
+     * @return HasOne<DiscountRedemption, $this>
+     */
+    public function discountRedemption(): HasOne
+    {
+        return $this->hasOne(DiscountRedemption::class);
     }
 
     /** @return BelongsTo<CustomerAddress, $this> */

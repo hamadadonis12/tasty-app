@@ -81,9 +81,6 @@ final class RestaurantOffers
         $currency = Currency::tryFrom((string) $branch->getAttribute('currency')) ?? Currency::CDF;
         $timezone = (string) ($branch->getAttribute('timezone') ?: $this->cities->timezone($cityId));
 
-        // Codes anyone may use before first-order ones; newest first within each.
-        usort($codes, fn (RestaurantDiscountCode $a, RestaurantDiscountCode $b): int => $a->firstOrderOnly <=> $b->firstOrderOnly);
-
         $offers = [];
         foreach ($codes as $code) {
             if ($code->cityId !== null && $code->cityId !== $cityId) {
@@ -94,17 +91,18 @@ final class RestaurantOffers
             if ($offer !== null) {
                 $offers[] = $offer;
             }
-
-            if (count($offers) === self::LIMIT) {
-                break;
-            }
         }
 
-        return $offers;
+        // Codes anyone may use before first-order ones; within each, the
+        // biggest saving on a typical bag first (a ceiling counts), then
+        // the newest (usort keeps the codes' newest-first order on ties).
+        usort($offers, fn (array $a, array $b): int => [$a['first_order_only'], $b['saving_bps']] <=> [$b['first_order_only'], $a['saving_bps']]);
+
+        return array_slice($offers, 0, self::LIMIT);
     }
 
     /**
-     * @return array{label: string, kind: string, conditions: list<string>}|null
+     * @return array<string, mixed>|null
      */
     private function offer(RestaurantDiscountCode $code, Currency $currency, string $timezone): ?array
     {
@@ -155,7 +153,43 @@ final class RestaurantOffers
             'label' => $label,
             'kind' => $percent ? 'percent_off' : 'amount_off',
             'conditions' => $conditions,
+            // The same code as figures, for the app's Offers screen and its
+            // badges (close-out): amounts in the branch's money.
+            'id' => $code->id,
+            'code' => $code->code,
+            'percent_bps' => $percent ? $code->percentBps : 0,
+            'amount_minor' => $percent ? 0 : $amount->minor,
+            'currency' => $currency->value,
+            'min_subtotal_minor' => (int) $minimum?->minor,
+            'max_discount_minor' => $cap?->minor,
+            'first_order_only' => $code->firstOrderOnly,
+            'ends_at' => $code->endsAt === null ? null : Carbon::instance($code->endsAt)->toIso8601String(),
+            'saving_bps' => $this->savingBps($percent, $code->percentBps, $amount, $cap, $currency),
         ];
+    }
+
+    /**
+     * The saving on a typical bag (orders.offers_reference_basket_centimes,
+     * in francs), in hundredths of a percent, so a percentage and an amount
+     * can be ranked together. 0 when the bag cannot be put in this money.
+     */
+    private function savingBps(bool $percent, int $percentBps, ?Money $amount, ?Money $cap, Currency $currency): int
+    {
+        try {
+            $reference = $this->rates->convert(Money::of((int) config('orders.offers_reference_basket_centimes', 2_000_000), Currency::CDF), $currency)->minor;
+        } catch (DomainException) {
+            return $percent ? $percentBps : 0;
+        }
+
+        if ($reference <= 0) {
+            return $percent ? $percentBps : 0;
+        }
+
+        if ($percent) {
+            return $cap === null ? $percentBps : min($percentBps, intdiv($cap->minor * 10_000, $reference));
+        }
+
+        return min(10_000, intdiv((int) $amount?->minor * 10_000, $reference));
     }
 
     /** "20", or "12,5" (a dot in English). */

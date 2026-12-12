@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:customer/api/api_error.dart';
+import 'package:customer/domain/models/browse_models.dart';
 import 'package:customer/domain/models/catalogue_models.dart';
 import 'package:customer/features/session/customer_services.dart';
 import 'package:customer/models/restaurant.dart';
@@ -32,12 +33,18 @@ void main() {
     teardownFakeBackend();
   });
 
-  const twentyOff = RestaurantOffer(
+  const twentyOff = StorefrontOffer(
+    id: 'offer-burger20',
+    code: 'BURGER20',
+    percentBps: 2000,
     label: '20% off',
     kind: 'percent_off',
     conditions: ['Use the code BURGER20 at checkout.', 'On orders of 10 000 FC or more.', 'Until 31/12/2026 23:59.'],
   );
-  const firstMeal = RestaurantOffer(
+  const firstMeal = StorefrontOffer(
+    id: 'offer-firstmeal',
+    code: 'FIRSTMEAL',
+    amountMinor: 300000,
     label: '3 000 FC off',
     kind: 'amount_off',
     conditions: ['Use the code FIRSTMEAL at checkout.', 'For your first TastyLife order only.'],
@@ -149,7 +156,9 @@ void main() {
       });
       expect(withOffers.offers.map((o) => o.label), ['20% off', '1 000 FC off']);
       expect(withOffers.offers.first.conditions, ['Use the code X at checkout.']);
-      expect(withOffers.offers.last.kind, '');
+      // No kind reads as a percent off (the merged contract); the server's
+      // label is still what the row shows.
+      expect(withOffers.offers.last.kind, 'percent');
       expect(withOffers.offers.last.conditions, isEmpty);
 
       expect(BranchMenu.fromJson({'restaurant': {'id': 'r'}}).offers, isNull);
@@ -158,7 +167,10 @@ void main() {
     });
 
     testWidgets('lays out at 320 px wide with text at 200%', (tester) async {
-      const long = RestaurantOffer(
+      const long = StorefrontOffer(
+        id: 'offer-bienvenue',
+        code: 'BIENVENUE',
+        kind: 'amount_off',
         label: 'Réduction de 15 000 FC sur votre première commande',
         conditions: ['Saisissez le code BIENVENUE au moment de payer.', 'Pour une commande de 20 000 FC ou plus.'],
       );

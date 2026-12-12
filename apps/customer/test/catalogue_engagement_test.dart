@@ -3,7 +3,6 @@ import 'package:customer/data/api_engagement_repository.dart';
 import 'package:customer/domain/models/catalogue_models.dart';
 import 'package:customer/domain/models/engagement_models.dart';
 import 'package:customer/features/catalogue/catalogue_assembler.dart';
-import 'package:customer/features/orders/order_rating_card.dart';
 import 'package:customer/features/rewards/referral_card.dart';
 import 'package:customer/features/session/customer_services.dart';
 import 'package:customer/models/menu_item.dart';
@@ -204,34 +203,6 @@ void main() {
     });
 
     tearDown(teardownFakeBackend);
-
-    testWidgets('a delivered order is rated once, with an optional driver score', (tester) async {
-      await tester.pumpWidget(const MaterialApp(
-        home: Scaffold(body: SingleChildScrollView(child: OrderRatingCard(orderId: 'o-1'))),
-      ));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('order-rating')), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('rate-restaurant-4')));
-      await tester.tap(find.byKey(const Key('rate-driver-5')));
-      await tester.enterText(find.byKey(const Key('rate-comment')), 'Hot and fast');
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('rate-send')));
-      await tester.pumpAndSettle();
-
-      expect(engagement.sent, [4, 5]);
-      expect(engagement.comment, 'Hot and fast');
-      expect(find.byKey(const Key('order-rated')), findsOneWidget);
-    });
-
-    testWidgets('an order that cannot be rated shows nothing', (tester) async {
-      engagement.state = const OrderRatingState(rateable: false);
-      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: OrderRatingCard(orderId: 'o-1'))));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('order-rating')), findsNothing);
-    });
 
     testWidgets('the rewards card shows the tier and the code, and takes a friend\'s code', (tester) async {
       await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: ReferralCard()))));

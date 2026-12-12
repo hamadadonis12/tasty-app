@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { ActionForm, Choice, Field } from "@/components/action-form";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Pill, Table } from "@/components/ui";
@@ -7,6 +5,7 @@ import { ApiError, api, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { actOnCase } from "@/lib/operations-actions";
 import type { SupportCase, SupportSetup } from "@/lib/operations-types";
+import { ActionLink, PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -28,18 +27,13 @@ export default async function SupportCasePage({ params }: { params: Promise<{ ca
 
   return (
     <>
-      <h1 className="text-xl font-semibold">
-        {c.reference} <Pill tone={c.status === "resolved" ? "good" : "warn"}>{t(`ops.caseStatus.${c.status}`)}</Pill>
-      </h1>
-      <p className="text-sm text-black/70">
-        {t(`ops.priorityName.${c.priority}`)} · {c.topic_code} · {c.requester ?? "—"}
-        {c.order_id && (
-          <>
-            {" · "}
-            <Link className="underline" href={`/orders/${c.order_id}`}>{c.order_reference}</Link>
-          </>
-        )}
-      </p>
+      <PageHeader
+        title={c.reference}
+        breadcrumbs={[{ label: t("ops.support"), href: "/support" }]}
+        badges={<Pill tone={c.status === "resolved" ? "good" : "warn"}>{t(`ops.caseStatus.${c.status}`)}</Pill>}
+        description={<>{t(`ops.priorityName.${c.priority}`)} · {c.topic_code} · {c.requester ?? "—"}</>}
+        actions={c.order_id ? <ActionLink href={`/orders/${c.order_id}`}>{c.order_reference}</ActionLink> : undefined}
+      />
       {c.message && <blockquote className="border-l-4 border-black/10 pl-3 text-sm">{c.message}</blockquote>}
 
       <Card title={t("ops.targets")}>

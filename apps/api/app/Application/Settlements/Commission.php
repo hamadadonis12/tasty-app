@@ -10,6 +10,7 @@ use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Domain\Shared\Money;
+use App\Events\RestaurantContractAccepted;
 use App\Models\CommissionRule;
 use App\Models\Order;
 use App\Models\Restaurant;
@@ -81,28 +82,7 @@ final class Commission
         }
 
         return DB::transaction(function () use ($restaurant, $percentBps, $fixedMinor, $currency, $from, $actor, $note): CommissionRule {
-            DB::table('restaurants')->where('id', $restaurant->id)->lockForUpdate()->first();
-
-            $later = CommissionRule::where('restaurant_id', $restaurant->id)->where('effective_from', '>=', $from)->exists();
-            if ($later) {
-                throw DomainException::of(ErrorCode::ValidationFailed, [
-                    'effective_from' => [__('A later rule already exists. Choose a date after it.')],
-                ]);
-            }
-
-            CommissionRule::where('restaurant_id', $restaurant->id)
-                ->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>', $from))
-                ->update(['effective_to' => $from, 'updated_at' => now()]);
-
-            $rule = CommissionRule::create([
-                'restaurant_id' => $restaurant->id,
-                'percent_bps' => $percentBps,
-                'fixed_minor' => $fixedMinor,
-                'currency' => $currency,
-                'effective_from' => $from,
-                'note' => $note,
-                'created_by' => $actor->id,
-            ]);
+            $rule = $this->startRule((int) $restaurant->id, $percentBps, $fixedMinor, $currency, $from, $actor, $note);
 
             $this->audit->record('commission.rule_added', $restaurant, $actor, $note, null, [
                 'percent_bps' => $percentBps, 'fixed_minor' => $fixedMinor, 'currency' => $currency,
@@ -111,5 +91,90 @@ final class Commission
 
             return $rule;
         });
+    }
+
+    /**
+     * A restaurant accepted a contract version (close-out): from now, the
+     * rule in force takes the contract's percentage. A fixed amount per order
+     * in the rule before is kept (contracts state only the percentage).
+     *
+     * Nothing changes when the rule in force already has that percentage.
+     * When finance has already scheduled a rule for later, it is left alone
+     * - finance chose it on purpose - and the difference goes to the audit
+     * log ("commission.contract_mismatch") for finance to settle. A contract
+     * at 0% with no fixed amount closes the rule in force: no commission.
+     */
+    public function onContractAccepted(RestaurantContractAccepted $event): void
+    {
+        DB::transaction(function () use ($event): void {
+            DB::table('restaurants')->where('id', $event->restaurantId)->lockForUpdate()->first();
+
+            $now = CarbonImmutable::now();
+            $current = $this->ruleAt($event->restaurantId, $now);
+            $fixed = (int) ($current?->getAttribute('fixed_minor') ?? 0);
+            $currency = (string) ($current?->getAttribute('currency') ?? Currency::CDF->value);
+            $agreed = ['version' => $event->version, 'contract_percent_bps' => $event->commissionBps];
+
+            if ($current !== null && (int) $current->getAttribute('percent_bps') === $event->commissionBps) {
+                return;
+            }
+
+            $later = CommissionRule::where('restaurant_id', $event->restaurantId)->where('effective_from', '>', $now)
+                ->orderBy('effective_from')->first();
+            if ($later !== null) {
+                $this->audit->record('commission.contract_mismatch', $later, null,
+                    __('A commission rule is already scheduled, so the accepted contract\'s rate was not applied. Check it on the finance page.'),
+                    ['rule_percent_bps' => (int) $later->getAttribute('percent_bps')], $agreed);
+
+                return;
+            }
+
+            $note = __('From contract :version, accepted by the restaurant', ['version' => $event->version]);
+
+            if ($event->commissionBps === 0 && $fixed === 0) {
+                if ($current !== null) {
+                    $current->forceFill(['effective_to' => $now])->save();
+                    $this->audit->record('commission.rule_closed_by_contract', $current, null, $note, null, $agreed);
+                }
+
+                return;
+            }
+
+            $rule = $this->startRule($event->restaurantId, $event->commissionBps, $fixed, $currency, $now, null, $note);
+            $this->audit->record('commission.rule_added', $rule, null, $note,
+                $current === null ? null : ['percent_bps' => (int) $current->getAttribute('percent_bps')],
+                ['percent_bps' => $event->commissionBps, 'fixed_minor' => $fixed, 'currency' => $currency,
+                    'effective_from' => $now->toIso8601String()] + $agreed);
+        });
+    }
+
+    /**
+     * Close the rule in force at $from and start a new one. Inside a
+     * transaction, with the restaurant's row locked.
+     */
+    private function startRule(int $restaurantId, int $percentBps, int $fixedMinor, string $currency, CarbonInterface $from, ?User $actor, ?string $note): CommissionRule
+    {
+        DB::table('restaurants')->where('id', $restaurantId)->lockForUpdate()->first();
+
+        $later = CommissionRule::where('restaurant_id', $restaurantId)->where('effective_from', '>=', $from)->exists();
+        if ($later) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'effective_from' => [__('A later rule already exists. Choose a date after it.')],
+            ]);
+        }
+
+        CommissionRule::where('restaurant_id', $restaurantId)
+            ->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>', $from))
+            ->update(['effective_to' => $from, 'updated_at' => now()]);
+
+        return CommissionRule::create([
+            'restaurant_id' => $restaurantId,
+            'percent_bps' => $percentBps,
+            'fixed_minor' => $fixedMinor,
+            'currency' => $currency,
+            'effective_from' => $from,
+            'note' => $note,
+            'created_by' => $actor?->id,
+        ]);
     }
 }

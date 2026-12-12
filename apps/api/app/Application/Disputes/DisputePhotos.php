@@ -54,10 +54,10 @@ final class DisputePhotos
         }
 
         $path = "disputes/{$dispute->getAttribute('public_id')}/photo-".Str::uuid().'.jpg.enc';
-        $size = $this->photos->store($photo, $path);
+        $kept = $this->photos->keep($photo, $path);
 
         try {
-            return DB::transaction(function () use ($dispute, $sender, $path, $size): DisputePhoto {
+            return DB::transaction(function () use ($dispute, $sender, $path, $kept): DisputePhoto {
                 /** @var Dispute $locked */
                 $locked = Dispute::query()->whereKey($dispute->getKey())->lockForUpdate()->firstOrFail();
 
@@ -74,13 +74,40 @@ final class DisputePhotos
                 $added = DisputePhoto::create([
                     'dispute_id' => $locked->getKey(),
                     'path' => $path,
-                    'size_bytes' => $size,
+                    'width' => $kept['width'],
+                    'height' => $kept['height'],
+                    'size_bytes' => $kept['size_bytes'],
                 ]);
 
                 $this->audit->record('dispute.photo_added', $locked, $sender, null, null, ['photo' => $added->getAttribute('public_id')]);
 
                 return $added;
             });
+        } catch (\Throwable $e) {
+            $this->photos->delete($path);
+
+            throw $e;
+        }
+    }
+
+    /**
+     * A photo sent with the problem as the report is opened (the app's "help
+     * from the order"; the report was just made by this customer, so no
+     * owner or count check beyond the request's own). Errors name $field.
+     */
+    public function store(Dispute $dispute, UploadedFile $photo, string $field = 'photos'): DisputePhoto
+    {
+        $path = "disputes/{$dispute->getAttribute('public_id')}/photo-".Str::uuid().'.jpg.enc';
+        $kept = $this->photos->keep($photo, $path, $field);
+
+        try {
+            return DisputePhoto::create([
+                'dispute_id' => $dispute->getKey(),
+                'path' => $path,
+                'width' => $kept['width'],
+                'height' => $kept['height'],
+                'size_bytes' => $kept['size_bytes'],
+            ]);
         } catch (\Throwable $e) {
             $this->photos->delete($path);
 
@@ -105,36 +132,55 @@ final class DisputePhotos
      */
     public function forCustomer(Dispute $dispute): array
     {
+        return $this->of($dispute)->map(fn (DisputePhoto $p): array => self::present($p))->values()->all();
+    }
+
+    /**
+     * One photo as the customer's app shows it: a link signed on the path and
+     * put on the API's public address, working for a few minutes. No link
+     * once the file was removed.
+     *
+     * @return array{id: string, url: ?string, expires_at: ?string, removed: bool}
+     */
+    public static function present(DisputePhoto $photo): array
+    {
         $expires = now()->addMinutes(max(1, (int) config('support.dispute_photos.link_minutes', 5)));
+        $kept = $photo->getAttribute('path') !== null;
 
-        return $this->of($dispute)->map(function (DisputePhoto $p) use ($expires): array {
-            $kept = $p->getAttribute('path') !== null;
-
-            return [
-                'id' => (string) $p->getAttribute('public_id'),
-                'url' => $kept ? rtrim((string) config('app.url'), '/').URL::temporarySignedRoute(
-                    'files.dispute-photo', $expires, ['photo' => $p->getAttribute('public_id')], absolute: false,
-                ) : null,
-                'expires_at' => $kept ? $expires->toIso8601String() : null,
-                'removed' => ! $kept,
-            ];
-        })->values()->all();
+        return [
+            'id' => (string) $photo->getAttribute('public_id'),
+            'url' => $kept ? rtrim((string) config('app.url'), '/').URL::temporarySignedRoute(
+                'files.dispute-photo', $expires, ['photo' => $photo->getAttribute('public_id')], absolute: false,
+            ) : null,
+            'expires_at' => $kept ? $expires->toIso8601String() : null,
+            'removed' => ! $kept,
+        ];
     }
 
     /**
      * For the admin console: no link (its server calls the API on an
      * internal host), it fetches each photo through its own route.
      *
-     * @return list<array{id: string, size_bytes: int, added_at: ?string, removed_at: ?string}>
+     * @return list<array{id: string, size_bytes: int, width: ?int, height: ?int, added_at: ?string, created_at: ?string, removed_at: ?string, removed: bool}>
      */
     public function forStaff(Dispute $dispute): array
     {
-        return $this->of($dispute)->map(fn (DisputePhoto $p): array => [
-            'id' => (string) $p->getAttribute('public_id'),
-            'size_bytes' => (int) $p->getAttribute('size_bytes'),
-            'added_at' => $p->getAttribute('created_at')?->toIso8601String(),
-            'removed_at' => $p->getAttribute('removed_at')?->toIso8601String(),
-        ])->values()->all();
+        return $this->of($dispute)->map(function (DisputePhoto $p): array {
+            $added = $p->getAttribute('created_at')?->toIso8601String();
+            $width = $p->getAttribute('width');
+            $height = $p->getAttribute('height');
+
+            return [
+                'id' => (string) $p->getAttribute('public_id'),
+                'size_bytes' => (int) $p->getAttribute('size_bytes'),
+                'width' => $width === null ? null : (int) $width,
+                'height' => $height === null ? null : (int) $height,
+                'added_at' => $added,
+                'created_at' => $added,
+                'removed_at' => $p->getAttribute('removed_at')?->toIso8601String(),
+                'removed' => $p->getAttribute('path') === null,
+            ];
+        })->values()->all();
     }
 
     /** One photo of one report, for an administrator; the view is audited. */

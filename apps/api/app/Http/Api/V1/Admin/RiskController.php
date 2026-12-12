@@ -9,6 +9,7 @@ use App\Application\Settings\PlatformSettings;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -24,7 +25,7 @@ use Illuminate\Validation\Rule;
  */
 final class RiskController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __construct(
         private readonly RiskRules $risk,
@@ -81,7 +82,7 @@ final class RiskController extends Controller
 
         $validated = $request->validate(['note' => ['nullable', 'string', 'max:500']]);
 
-        $model = Order::query()->where('public_id', $order)
+        $model = $this->inAdminCities(Order::query(), 'branch.city_id')->where('public_id', $order)
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
         $released = $this->risk->release($model, $request->user(), $validated['note'] ?? null);

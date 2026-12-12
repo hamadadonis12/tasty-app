@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Customer;
 
 use App\Application\Accounts\OtpService;
+use App\Application\Accounts\SignInSessions;
 use App\Application\Audit\AuditLogger;
 use App\Application\Customers\AccountDeletion;
 use App\Application\Customers\CustomerAuthService;
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Devices\DeviceRegistry;
+use App\Application\Privacy\Consents;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Shared\ErrorCode;
@@ -47,6 +49,16 @@ final class AuthController extends Controller
         }
     }
 
+    /** The signed-in devices list, and a notice for a new phone (B4). */
+    private function recordSession(Request $request, Customer $customer, string $token): void
+    {
+        $user = $customer->getRelationValue('user') ?? $customer->user()->first();
+
+        if ($user instanceof User) {
+            app(SignInSessions::class)->signedIn($user, 'customer', $token, $request);
+        }
+    }
+
     public function requestLoginCode(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -79,6 +91,7 @@ final class AuthController extends Controller
         );
 
         $this->recordDevice($request, $result['customer']);
+        $this->recordSession($request, $result['customer'], $result['token']);
 
         return ApiResponse::data([
             'customer' => CustomerResource::make($result['customer']),
@@ -143,6 +156,7 @@ final class AuthController extends Controller
         );
 
         $this->recordDevice($request, $result['customer'], atSignup: true);
+        $this->recordSession($request, $result['customer'], $result['token']);
 
         return ApiResponse::data([
             'customer' => CustomerResource::make($result['customer']),
@@ -294,6 +308,12 @@ final class AuthController extends Controller
                 'dietary' => DietaryPreferenceController::codes($customer->getAttribute('dietary_preferences')),
                 'allergens' => DietaryPreferenceController::codes($customer->getAttribute('avoid_allergens')),
             ],
+            /**
+             * Every privacy choice they made, and when (close-out A6).
+             *
+             * @var list<array{purpose: string, given: bool, version: string, source: string, as: string, at: string|null}>
+             */
+            'consents' => app(Consents::class)->history($request->user()),
             'loyalty' => $loyalty->map(fn ($e): array => [
                 'reason' => $e->getAttribute('reason'),
                 'points' => (int) $e->getAttribute('points'),

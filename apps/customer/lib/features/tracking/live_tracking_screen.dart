@@ -12,6 +12,7 @@ import '../../widgets/help_sheet.dart';
 import '../../widgets/order_timeline.dart';
 import '../auth/sign_in_invitation.dart';
 import '../calls/customer_calls.dart';
+import '../chat/order_chat.dart';
 import '../checkout/idempotency_key.dart';
 import '../orders/order_rating_card.dart';
 import '../orders/order_receipt_screen.dart' show showDriverTipSheet;
@@ -348,6 +349,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             child: CustomerMap(
               markers: _markers(),
               frameIds: _frameIds(),
+              collected: _collected,
               fullBleed: true,
               height: constraints.maxHeight,
               bottomInset: constraints.maxHeight * LiveTrackingScreen.sheetStart,
@@ -400,12 +402,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
   /// Before the driver has it: the restaurant and home. After: the driver
   /// and home (plan T1).
-  List<String> _frameIds() {
-    final stage = _tracking.tracking?.stage;
-    final collected = _tracking.order?.status == 'picked_up' ||
-        const ['pickedUp', 'toCustomer', 'arrived', 'handover'].contains(stage);
-    return collected ? const ['driver', 'dropoff'] : const ['pickup', 'dropoff'];
-  }
+  List<String> _frameIds() => _collected ? const ['driver', 'dropoff'] : const ['pickup', 'dropoff'];
+
+  /// The driver has the food: the map's line goes straight to the customer.
+  bool get _collected =>
+      _tracking.order?.status == 'picked_up' ||
+      const ['pickedUp', 'toCustomer', 'arrived', 'handover'].contains(_tracking.tracking?.stage);
 
   List<Widget> _cards(BuildContext context, CustomerOrder order, {required bool inlineMap}) {
     const gap = SizedBox(height: TastySpacing.gutterCard);
@@ -449,6 +451,29 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         gap,
         _callBack(context, order),
       ],
+      // The chat stays open for 30 minutes after delivery ("I left it with
+      // the guard"), after the driver card has gone.
+      if (finished && (_tracking.tracking?.chatAvailable ?? false)) ...[
+        gap,
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: const Key('tracking-chat-after'),
+            icon: Badge(
+              isLabelVisible: (_tracking.tracking?.chatUnread ?? 0) > 0,
+              label: Text('${_tracking.tracking?.chatUnread ?? 0}'),
+              child: const Icon(Icons.chat_bubble_outline),
+            ),
+            label: Text(tr('Messages with your driver')),
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => OrderChatScreen(orderId: order.id)),
+              );
+              unawaited(_tracking.refresh());
+            },
+          ),
+        ),
+      ],
       // Each step, and when it happened (plan T2).
       if (!finished) ...[
         gap,
@@ -477,7 +502,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       // No map in this build: the places as words, where the map would be.
       if (inlineMap && !finished && order.status != 'cancelled') ...[
         gap,
-        CustomerMap(markers: _markers(), frameIds: _frameIds()),
+        CustomerMap(markers: _markers(), frameIds: _frameIds(), collected: _collected),
       ],
       // Until the restaurant accepts, the customer can still change
       // their mind (audit CA-11).
@@ -1122,6 +1147,14 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                   ],
                 ),
               ),
+              // Messages with the driver, beside the call (package "After
+              // ordering"), with the number unread.
+              if (_tracking.tracking?.chatAvailable ?? false)
+                ChatWithDriverButton(
+                  orderId: order.id,
+                  unread: _tracking.tracking?.chatUnread ?? 0,
+                  onClosed: () => unawaited(_tracking.refresh()),
+                ),
               // A call inside the app, over the internet: no number either
               // way (docs/ops/in-app-calls.md).
               CallDriverButton(orderId: order.id),

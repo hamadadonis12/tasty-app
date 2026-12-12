@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../domain/models/branch_status.dart';
+import '../domain/models/browse_models.dart';
 import '../domain/models/catalogue_models.dart';
 import '../widgets/eta_window_text.dart';
 import '../widgets/tasty_brand_logos.dart';
@@ -34,13 +35,19 @@ class Restaurant {
     this.combos = const [],
     this.currency = 'CDF',
     this.branchStatus,
-    this.deliveryFeeCentimes,
-    this.freeDeliveryOverCentimes,
-    this.smallOrderThresholdCentimes,
-    this.logoUrl,
     this.coverUrl,
+    this.coverSizes = const [],
+    this.logoUrl,
+    this.cuisineCodes = const [],
+    this.deliveryFeeCentimes,
+    this.freeDelivery = false,
+    this.freeDeliveryOverCentimes,
+    this.minimumOrderCentimes,
+    this.smallOrderThresholdCentimes,
+    this.smallOrderFeeCentimes,
     this.popularItemIds = const [],
     this.offers = const [],
+    this.deals = const [],
   });
 
   /// The storefront's official logo asset.
@@ -109,13 +116,19 @@ class Restaurant {
         combos: combos,
         currency: currency,
         branchStatus: next,
-        deliveryFeeCentimes: deliveryFeeCentimes,
-        freeDeliveryOverCentimes: freeDeliveryOverCentimes,
-        smallOrderThresholdCentimes: smallOrderThresholdCentimes,
-        logoUrl: logoUrl,
         coverUrl: coverUrl,
+        coverSizes: coverSizes,
+        logoUrl: logoUrl,
+        cuisineCodes: cuisineCodes,
+        deliveryFeeCentimes: deliveryFeeCentimes,
+        freeDelivery: freeDelivery,
+        freeDeliveryOverCentimes: freeDeliveryOverCentimes,
+        minimumOrderCentimes: minimumOrderCentimes,
+        smallOrderThresholdCentimes: smallOrderThresholdCentimes,
+        smallOrderFeeCentimes: smallOrderFeeCentimes,
         popularItemIds: popularItemIds,
         offers: offers,
+        deals: deals,
       );
 
   final String name;
@@ -143,31 +156,100 @@ class Restaurant {
   /// The currency this branch's prices are in (audit G-40).
   final String currency;
 
+  /// The cover photo the restaurant uploaded (the branch's own when it has
+  /// one), and its stored sizes; null and empty when it has none, and the
+  /// screens then show a food photo for its cuisine (see RestaurantCover).
+  final String? coverUrl;
+  final List<ImageSize> coverSizes;
+
+  /// The logo the restaurant uploaded, shown on its cover. A bundled one
+  /// ([logoAsset]) is used when it has not uploaded any.
+  final String? logoUrl;
+
+  /// The cuisine codes from TastyLife's list ("burgers", "lebanese"...), to
+  /// choose the food photo shown when there is no cover.
+  final List<String> cuisineCodes;
+
+  /// The cover at about [width] logical pixels: 600 for a card, 1200 for the
+  /// restaurant page.
+  String? coverFor(double width) => ImageSize.pick(coverSizes, width, fallback: coverUrl);
+
   /// Order subtotal (in USD) above which delivery is free for this restaurant.
   final double freeDeliveryMinimum;
 
-  /// The delivery fee to the chosen address in centimes, 0 for free
-  /// delivery, or null when the API did not say (HungerStation plan F3).
+  /// The delivery fee to the chosen address in centimes, before any
+  /// busy-time fee; 0 for free delivery, or null when the API did not say
+  /// (HungerStation plan F3). Nothing is shown then.
   final int? deliveryFeeCentimes;
+
+  /// Delivery to the chosen point costs nothing.
+  final bool freeDelivery;
 
   /// The subtotal (centimes) from which delivery is free, or null.
   final int? freeDeliveryOverCentimes;
 
+  /// The smallest order the branch takes, when it has one.
+  final int? minimumOrderCentimes;
+
   /// Below this subtotal (centimes) a small-order fee applies, or null
   /// (plan R2).
   final int? smallOrderThresholdCentimes;
-
-  /// The restaurant's own logo and cover photo (https), when it has them.
-  final String? logoUrl;
-  final String? coverUrl;
+  final int? smallOrderFeeCentimes;
 
   /// The branch's most ordered dishes, by id, most ordered first (plan R4).
   /// Empty when the API did not say.
   final List<String> popularItemIds;
 
-  /// What the restaurant takes off, best first (plan F4). Empty when it has
-  /// no offer: the row and the menu then show none.
-  final List<RestaurantOffer> offers;
+  /// Advertised discount codes open to it now, best first (plan F4,
+  /// "Deals"). Empty when it has none: the row and the menu then show none.
+  final List<StorefrontOffer> offers;
+
+  /// Offers the restaurant runs itself, applied at checkout without a code
+  /// (restaurant portal "Offers"; close-out).
+  final List<RestaurantDeal> deals;
+
+  /// Something on: a code, an offer of its own, free delivery, or a
+  /// promotion.
+  bool get hasDeal => offers.isNotEmpty || deals.isNotEmpty || freeDelivery || promoted;
+
+  /// The same storefront with these offers of its own.
+  Restaurant withDeals(List<RestaurantDeal> next) => Restaurant(
+        id: id,
+        name: name,
+        cuisine: cuisine,
+        district: district,
+        heroImage: heroImage,
+        rating: rating,
+        reviewCount: reviewCount,
+        etaMinutes: etaMinutes,
+        deliveryFee: deliveryFee,
+        priceLevel: priceLevel,
+        menu: menu,
+        tags: tags,
+        freeDeliveryMinimum: freeDeliveryMinimum,
+        assetKey: assetKey,
+        branchId: branchId,
+        branchName: branchName,
+        isOpen: isOpen,
+        orderable: orderable,
+        promoted: promoted,
+        combos: combos,
+        currency: currency,
+        branchStatus: branchStatus,
+        coverUrl: coverUrl,
+        coverSizes: coverSizes,
+        logoUrl: logoUrl,
+        cuisineCodes: cuisineCodes,
+        deliveryFeeCentimes: deliveryFeeCentimes,
+        freeDelivery: freeDelivery,
+        freeDeliveryOverCentimes: freeDeliveryOverCentimes,
+        minimumOrderCentimes: minimumOrderCentimes,
+        smallOrderThresholdCentimes: smallOrderThresholdCentimes,
+        smallOrderFeeCentimes: smallOrderFeeCentimes,
+        popularItemIds: popularItemIds,
+        offers: offers,
+        deals: next,
+      );
 
   /// False when nobody has rated it - every restaurant from the API, which
   /// has no ratings. Screens then show no stars rather than a number.

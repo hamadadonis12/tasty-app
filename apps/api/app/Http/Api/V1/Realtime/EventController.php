@@ -191,6 +191,11 @@ final class EventController extends Controller
             $channels[] = 'private-'.RealtimeAudiences::OPERATIONS_CHANNEL;
         }
 
+        // And support's chat queue, for those who answer chats (close-out).
+        if ($this->audiences->hearsSupport($user)) {
+            $channels[] = 'private-'.RealtimeAudiences::SUPPORT_CHANNEL;
+        }
+
         return array_values($channels);
     }
 

@@ -41,6 +41,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('order')->name('orders.rating.show');
         Route::post('orders/{order}/rating', [CustomerEngagementController::class, 'rate'])
             ->whereUuid('order')->middleware('throttle:account-actions')->name('orders.rating.store');
+        // The rating screen was shown once on its own (package "After ordering").
+        Route::post('orders/{order}/rating/seen', [CustomerEngagementController::class, 'ratingPromptSeen'])
+            ->whereUuid('order')->middleware('throttle:account-actions')->name('orders.rating.seen');
         Route::post('orders/{order}/help', [CustomerEngagementController::class, 'help'])
             ->whereUuid('order')->middleware(['throttle:account-actions', 'idempotency'])->name('orders.help');
         // Dietary preferences and allergies, kept with the account (TL-005).
@@ -61,6 +64,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         // A photo on the customer's own open report (plan S2), one per request.
         Route::post('disputes/{dispute}/photos', [CustomerEngagementController::class, 'addDisputePhoto'])
             ->whereUuid('dispute')->middleware(['throttle:account-actions', 'idempotency'])->name('disputes.photos.store');
+        Route::get('disputes/{dispute}', [CustomerEngagementController::class, 'showDispute'])->whereUuid('dispute')->name('disputes.show');
         Route::get('referral', [CustomerEngagementController::class, 'referral'])->name('referral.show');
         // Ten tries a minute: guessing other people's codes is not a strategy.
         Route::post('referral', [CustomerEngagementController::class, 'applyReferral'])

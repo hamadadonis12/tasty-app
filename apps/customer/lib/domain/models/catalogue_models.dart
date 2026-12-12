@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'branch_status.dart';
+import 'browse_models.dart';
 
 /// A restaurant that can reach the chosen point, as the backend ranked it.
 ///
@@ -30,20 +31,23 @@ class ServiceableRestaurant {
     this.ratingCount = 0,
     this.currency = 'CDF',
     this.branchState,
-    this.deliveryFeeCentimes,
-    this.freeDeliveryOverCentimes,
-    this.smallOrderThresholdCentimes,
-    this.logoUrl,
     this.coverUrl,
+    this.coverSizes = const [],
+    this.logoUrl,
+    this.logoSizes = const [],
+    this.deliveryFeeCentimes,
+    this.freeDelivery = false,
+    this.freeDeliveryOverCentimes,
+    this.minimumOrderCentimes,
+    this.smallOrderThresholdCentimes,
+    this.smallOrderFeeCentimes,
     this.offers = const [],
+    this.source,
   });
 
   /// A whole number from the API, or null when it sent none (or something
   /// else): a missing fee is shown as nothing, never guessed.
   static int? _centimes(Object? raw) => raw is num && raw >= 0 ? raw.round() : null;
-
-  /// Only a secure address is loaded; anything else is no picture.
-  static String? _https(Object? raw) => raw is String && raw.startsWith('https://') ? raw : null;
 
   factory ServiceableRestaurant.fromJson(Map<String, dynamic> json) {
     final eta = json['eta'];
@@ -72,16 +76,24 @@ class ServiceableRestaurant {
       // One state for the labels (customer app audit P0 item 1), or worked
       // out from the yes/no fields when the API sends none.
       branchState: json['state'] is Map ? BranchStatus.fromApi(json['state']) : null,
-      // What delivery costs to the chosen address, and when it is free
-      // (HungerStation plan F3, R2). Each is optional: an older API sends
-      // none, and the screens then say nothing about the fee.
+      // The cover photo (the branch's own when it has one) and the logo the
+      // restaurant uploaded; none from an older API.
+      coverUrl: ImageSize.secureUrl(json['cover_url']),
+      coverSizes: ImageSize.listFrom(json['cover_sizes']),
+      logoUrl: ImageSize.secureUrl(json['logo_url']),
+      logoSizes: ImageSize.listFrom(json['logo_sizes']),
+      // What delivery costs to the chosen address, when it is free, the
+      // minimum and the small-order fee (HungerStation plan F3, R2). Each is
+      // optional: an older API sends none, and the screens then say nothing.
       deliveryFeeCentimes: _centimes(json['delivery_fee_centimes']),
+      freeDelivery: json['free_delivery'] == true,
       freeDeliveryOverCentimes: _centimes(json['free_delivery_over_centimes']),
+      minimumOrderCentimes: _centimes(json['minimum_order_centimes']),
       smallOrderThresholdCentimes: _centimes(json['small_order_threshold_centimes']),
-      logoUrl: _https(json['logo_url']),
-      coverUrl: _https(json['cover_url']),
-      // What the restaurant takes off (plan F4); none from an older API.
-      offers: RestaurantOffer.listFrom(json['offers']) ?? const [],
+      smallOrderFeeCentimes: _centimes(json['small_order_fee_centimes']),
+      // The advertised codes (plan F4, "Deals"); none from an older API.
+      offers: StorefrontOffer.listFrom(json['offers']) ?? const [],
+      source: json,
     );
   }
 
@@ -129,23 +141,39 @@ class ServiceableRestaurant {
   /// The API's `state`, when it sent one.
   final BranchStatus? branchState;
 
-  /// The delivery fee to the chosen address, in centimes; 0 is free
-  /// delivery. Null when the API did not say.
+  /// The restaurant's cover photo and logo (owner request, like
+  /// HungerStation), largest size first. Null and empty when it has none.
+  final String? coverUrl;
+  final List<ImageSize> coverSizes;
+  final String? logoUrl;
+  final List<ImageSize> logoSizes;
+
+  /// The delivery fee to the chosen address, in centimes, before any
+  /// busy-time fee; 0 is free delivery. Null when the API did not say.
   final int? deliveryFeeCentimes;
+
+  /// Delivery to the chosen point costs nothing.
+  final bool freeDelivery;
 
   /// The basket subtotal from which delivery is free, or null for none.
   final int? freeDeliveryOverCentimes;
 
-  /// Below this subtotal a small-order fee is added, or null for none.
+  /// The smallest order the branch takes, when it has one.
+  final int? minimumOrderCentimes;
+
+  /// Below this food total a small-order fee of [smallOrderFeeCentimes]
+  /// is added; null when there is none or the API did not say.
   final int? smallOrderThresholdCentimes;
+  final int? smallOrderFeeCentimes;
 
-  /// The restaurant's own logo and cover photo (https), when it has them.
-  final String? logoUrl;
-  final String? coverUrl;
+  /// The advertised discount codes open to this branch now, best first
+  /// (plan F4, "Deals"). Empty when it has none, or the API sent none.
+  final List<StorefrontOffer> offers;
 
-  /// What the restaurant takes off, best first (plan F4). Empty when it has
-  /// no offer, or the API sent none.
-  final List<RestaurantOffer> offers;
+  /// The API's row as it came, so the last list can be kept on the phone
+  /// and shown at once on the next launch (plan F8). Null when the row was
+  /// built in code.
+  final Map<String, dynamic>? source;
 
   /// Open, busy, paused, closed... as the server decided it, or worked out
   /// from is_open, orderable and next_opening_at for an API without it.
@@ -156,6 +184,48 @@ class ServiceableRestaurant {
         orderable: orderable,
         opensAt: DateTime.tryParse(nextOpeningAt ?? ''),
       );
+}
+
+/// One stored size of an uploaded picture (a cover, a logo, a banner), as the
+/// API sends it: the same picture as JPEG and WebP.
+@immutable
+class ImageSize {
+  const ImageSize({required this.width, required this.height, this.jpeg, this.webp});
+
+  factory ImageSize.fromJson(Map<String, dynamic> json) => ImageSize(
+        width: (json['width'] as num?)?.toInt() ?? 0,
+        height: (json['height'] as num?)?.toInt() ?? 0,
+        jpeg: secureUrl(json['jpeg']),
+        webp: secureUrl(json['webp']),
+      );
+
+  final int width;
+  final int height;
+  final String? jpeg;
+  final String? webp;
+
+  /// WebP when there is one (smaller), JPEG otherwise.
+  String? get url => webp ?? jpeg;
+
+  /// An https address, or null. A picture is only ever loaded over https.
+  static String? secureUrl(Object? raw) => raw is String && raw.startsWith('https://') ? raw : null;
+
+  static List<ImageSize> listFrom(Object? raw) => ((raw as List?) ?? const [])
+      .whereType<Map>()
+      .map((e) => ImageSize.fromJson(e.cast<String, dynamic>()))
+      .where((s) => s.width > 0 && s.url != null)
+      .toList(growable: false);
+
+  /// The smallest size at least [width] pixels wide (the largest when none
+  /// is that wide), so a 600-pixel card never downloads the 1200 one.
+  static String? pick(List<ImageSize> sizes, double width, {String? fallback}) {
+    if (sizes.isEmpty) return fallback;
+    final sorted = [...sizes]..sort((a, b) => a.width.compareTo(b.width));
+    for (final size in sorted) {
+      if (size.width >= width) return size.url;
+    }
+    return sorted.last.url;
+  }
 }
 
 /// A cuisine or tag: a stable code to match on and a name to show.
@@ -237,6 +307,7 @@ class BranchMenu {
     this.cuisines = const [],
     this.popularItemIds = const [],
     this.offers,
+    this.deals = const [],
   });
 
   factory BranchMenu.fromJson(Map<String, dynamic> json) {
@@ -285,9 +356,12 @@ class BranchMenu {
           .whereType<String>()
           .where((id) => id.isNotEmpty)
           .toList(growable: false),
-      // Worked out on every request (plan F4); null from an older API, so
-      // the restaurant list's offers stand.
-      offers: RestaurantOffer.listFrom(restaurant['offers']),
+      // The advertised codes, worked out on every request (plan F4); null
+      // from an older API, so the restaurant list's offers stand.
+      offers: StorefrontOffer.listFrom(restaurant['offers']),
+      // The restaurant's own offers usable now (close-out), worked out on
+      // every request like the state.
+      deals: RestaurantDeal.listFrom(json['offers']),
     );
   }
 
@@ -324,9 +398,11 @@ class BranchMenu {
   /// The public ids of the branch's most ordered dishes, most ordered first.
   final List<String> popularItemIds;
 
-  /// What the restaurant takes off (plan F4), or null when the API did not
-  /// say.
-  final List<RestaurantOffer>? offers;
+  /// The advertised codes (plan F4), or null when the API did not say.
+  final List<StorefrontOffer>? offers;
+
+  /// The restaurant's own offers usable now at this branch (close-out).
+  final List<RestaurantDeal> deals;
 
   Iterable<MenuItemDto> get allItems => categories.expand((c) => c.items);
 
@@ -583,44 +659,6 @@ class SearchDish {
   final String branchId;
 }
 
-
-/// Something a restaurant takes off (HungerStation plan F4): a short label
-/// for the row ("20% off"), its kind, and the conditions behind it, all
-/// already worded by the server in the customer's language.
-@immutable
-class RestaurantOffer {
-  const RestaurantOffer({required this.label, this.kind = '', this.conditions = const []});
-
-  /// Null for anything without a label: there would be nothing to show.
-  static RestaurantOffer? fromJson(Object? raw) {
-    if (raw is! Map) return null;
-    final label = raw['label'];
-    if (label is! String || label.trim().isEmpty) return null;
-    return RestaurantOffer(
-      label: label.trim(),
-      kind: raw['kind'] as String? ?? '',
-      conditions: ((raw['conditions'] as List?) ?? const [])
-          .whereType<String>()
-          .where((c) => c.trim().isNotEmpty)
-          .toList(growable: false),
-    );
-  }
-
-  /// The offers in [raw], or null when it is not a list (an API that sends
-  /// none).
-  static List<RestaurantOffer>? listFrom(Object? raw) {
-    if (raw is! List) return null;
-    return raw.map(fromJson).whereType<RestaurantOffer>().toList(growable: false);
-  }
-
-  final String label;
-
-  /// `percent_off` or `amount_off`; empty when the API did not say.
-  final String kind;
-
-  /// Sentences: the code to type at checkout, the minimum order, the end...
-  final List<String> conditions;
-}
 
 /// A restaurant's ratings for its Reviews tab (HungerStation plan R6): the
 /// average, how many, and the newest written comments.

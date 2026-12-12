@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Accounts\AdminRoles;
 use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
+use App\Application\Cities\AdminCityScope;
 use App\Domain\Accounts\Permission;
 use App\Domain\Accounts\Role;
 use App\Domain\Customers\PhoneNumber;
@@ -14,6 +16,7 @@ use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Models\AdministratorRole;
 use App\Models\User;
 use App\Support\Security\ContactMask;
 use Illuminate\Http\JsonResponse;
@@ -100,6 +103,8 @@ final class AccountController extends Controller
     {
         $validated = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']]);
         $target = $this->target($request, $user);
+        // Never the last one who can manage the team (tracker B1).
+        app(AdminRoles::class)->refuseIfLastSuperAdmin($target);
 
         DB::transaction(function () use ($target, $request, $validated): void {
             $target->suspend($validated['reason'], $request->user());
@@ -197,9 +202,20 @@ final class AccountController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:190', 'unique:users,email'],
+            // Their roles and cities (tracker B1). Without roles the account
+            // can sign in but do nothing until someone gives it one; no
+            // cities means every city.
+            'roles' => ['nullable', 'array', 'max:20'],
+            'roles.*' => ['uuid'],
+            'cities' => ['nullable', 'array', 'max:50'],
+            'cities.*' => ['uuid'],
         ]);
 
-        $admin = DB::transaction(function () use ($validated, $request): User {
+        $roles = self::rolesFor($validated['roles'] ?? []);
+        $cities = app(AdminCityScope::class)->idsFor($validated['cities'] ?? [])
+            ?? throw DomainException::of(ErrorCode::ValidationFailed, ['cities' => [__('One of these cities does not exist.')]]);
+
+        $admin = DB::transaction(function () use ($validated, $request, $roles, $cities): User {
             $admin = User::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
@@ -214,6 +230,10 @@ final class AccountController extends Controller
                 actor: $request->user(),
                 after: ['email' => $admin->email],
             );
+
+            // The same rules as changing them later: nobody gives what they
+            // do not hold, or cities beyond their own.
+            app(AdminRoles::class)->setAccess($request->user(), $admin, $roles, $cities, invitation: true);
 
             return $admin;
         });
@@ -236,6 +256,9 @@ final class AccountController extends Controller
         }
 
         DB::transaction(function () use ($target, $request, $validated): void {
+            // Their administrator roles and cities go with it (tracker B1);
+            // never the last Super admin.
+            app(AdminRoles::class)->revokeAll($target);
             $target->removeRole(Role::TastyLifeAdmin->value);
             $target->tokens()->delete();
 
@@ -273,6 +296,24 @@ final class AccountController extends Controller
         }
 
         return $target;
+    }
+
+    /**
+     * Administrator roles by public id, refusing an unknown one.
+     *
+     * @param  list<string>  $publicIds
+     * @return list<AdministratorRole>
+     */
+    public static function rolesFor(array $publicIds): array
+    {
+        $publicIds = array_values(array_unique($publicIds));
+        $roles = AdministratorRole::query()->whereIn('public_id', $publicIds)->get()->all();
+
+        if (count($roles) !== count($publicIds)) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['roles' => [__('One of these roles does not exist.')]]);
+        }
+
+        return array_values($roles);
     }
 
     /** The search as a whole phone number (E.164), or null when it is not one. */

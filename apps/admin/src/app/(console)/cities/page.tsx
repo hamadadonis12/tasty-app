@@ -1,10 +1,12 @@
 import { ActionForm, Choice, Field } from "@/components/action-form";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Pill, Table } from "@/components/ui";
-import { ApiError, api, shortDateTime } from "@/lib/api";
+import { ApiError, api, money, shortDateTime } from "@/lib/api";
+import { majorText } from "@/lib/cash-limit-rule";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { addDistrict, createCity, recordRate, updateCity } from "@/lib/operations-actions";
 import type { City, ExchangeRates } from "@/lib/operations-types";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +30,7 @@ export default async function CitiesPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("ops.cities")}</h1>
+      <PageHeader title={t("ops.cities")} description={t("desc.cities")} />
 
       {cities.map((city) => (
         <Card
@@ -63,7 +65,37 @@ export default async function CitiesPage() {
                 { value: "optional", label: t("cities.proofPhoto.optional") },
               ]}
             />
+            {/* Driver cash limit (enterprise gaps B2): empty follows the platform. */}
+            <Field
+              label={t("cities.cashLimit", { currency: city.currency })}
+              name="cash_limit"
+              defaultValue={majorText(city.cash_limit_minor)}
+              placeholder={t("cities.cashLimit.platform")}
+            />
+            <Field
+              label={t("cities.cashWarning", { currency: city.currency })}
+              name="cash_warning"
+              defaultValue={majorText(city.cash_warning_minor)}
+              placeholder={t("cities.cashWarning.share")}
+            />
+            <Field
+              label={t("cities.cashHandInNote")}
+              name="cash_hand_in_note"
+              defaultValue={city.cash_hand_in_note ?? ""}
+              placeholder={t("cities.cashHandInNote.example")}
+              className="min-w-72"
+            />
           </ActionForm>
+          {city.cash_limit_in_force && (
+            <p className="mt-1 text-xs text-black/65" data-testid="cash-limit-in-force">
+              {city.cash_limit_in_force.limit_minor === null
+                ? t("cities.cashLimit.none")
+                : t(city.cash_limit_in_force.limit_from_city ? "cities.cashLimit.inForceCity" : "cities.cashLimit.inForcePlatform", {
+                    limit: money(city.cash_limit_in_force.limit_minor, city.cash_limit_in_force.currency),
+                    warning: money(city.cash_limit_in_force.warning_minor ?? 0, city.cash_limit_in_force.currency),
+                  })}
+            </p>
+          )}
 
           <h3 className="mt-4 text-sm font-semibold">{t("ops.districts")}</h3>
           <p className="mt-1 text-sm text-black/70">{city.districts.map((d) => d.name).join(", ") || t("ops.none")}</p>

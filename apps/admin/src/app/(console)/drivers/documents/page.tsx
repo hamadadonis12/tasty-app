@@ -6,6 +6,7 @@ import { ApiError, api } from "@/lib/api";
 import type { ExpiringDocument } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
 import { codeLabel } from "@/lib/labels";
+import { PageHeader, ViewTabs } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -31,18 +32,15 @@ export default async function ExpiringDocumentsPage({ searchParams }: { searchPa
 
   return (
     <>
-      <Link href="/drivers" className="text-sm underline">
-        {t("src_layout.drivers")}
-      </Link>
-      <h1 className="text-xl font-semibold">{t("documents.title")}</h1>
+      <PageHeader
+        title={t("documents.title")}
+        breadcrumbs={[{ label: t("src_layout.drivers"), href: "/drivers" }]}
+      />
 
-      <nav className="flex gap-3 text-sm">
-        {[7, 30, 90].map((d) => (
-          <Link key={d} href={`/drivers/documents?days=${d}`} className={d === within ? "font-semibold underline" : "text-black/70"}>
-            {t("documents.within", { days: d })}
-          </Link>
-        ))}
-      </nav>
+      <ViewTabs
+        label={t("page.filters")}
+        items={[7, 30, 90].map((d) => ({ href: `/drivers/documents?days=${d}`, label: t("documents.within", { days: d }), current: d === within }))}
+      />
 
       <Card title={t("documents.title")}>
         {rows.length === 0 ? (

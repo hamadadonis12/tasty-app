@@ -15,6 +15,8 @@ use App\Application\Orders\LateCancellation;
 use App\Application\Orders\OrderScheduling;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Orders\OrderTips;
+use App\Application\Orders\UsualDishes;
+use App\Application\Promotions\OfferPricing;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderPaymentMethod;
 use App\Domain\Orders\OrderStatus;
@@ -127,14 +129,33 @@ final class OrderController extends Controller
         }
 
         $quote = app(QuoteBook::class)->issue($customer, $branch, $validated['lines'], $result);
-        $discount = $this->discountPreview($request, $validated['discount_code'] ?? null, $branch, $result);
-        $loyalty = $this->loyaltyPreview($customer, (int) ($validated['loyalty_points'] ?? 0), $result, $discount);
+
+        /*
+         * The restaurant's own offer (restaurant portal, "Offers"): the best
+         * one for this basket, applied by itself. A code and points then
+         * count from what is left of the food, as placement does.
+         */
+        $offer = app(OfferPricing::class)->best($branch, $result['lines'], (int) $result['subtotal_centimes'],
+            (int) $result['delivery_fee_centimes'], $fulfilment === CartValidator::PICKUP, (string) $result['currency'], $customer?->id);
+        $afterOffer = ['subtotal_centimes' => (int) $result['subtotal_centimes'] - (int) ($offer['food_minor'] ?? 0)] + $result;
+
+        $discount = $this->discountPreview($request, $validated['discount_code'] ?? null, $branch, $afterOffer);
+        $loyalty = $this->loyaltyPreview($customer, (int) ($validated['loyalty_points'] ?? 0), $afterOffer, $discount);
 
         return ApiResponse::data([
             'branch_id' => $branch->public_id,
             'currency' => $result['currency'],
             'discount' => $discount,
             'loyalty' => $loyalty,
+            // The restaurant's offer applied, or null: its words, and what it
+            // takes off the food and the delivery fee. In payable_total_centimes.
+            'offer' => $offer === null ? null : [
+                'id' => $offer['id'],
+                'label' => $offer['label'],
+                'food_centimes' => $offer['food_minor'],
+                'delivery_centimes' => $offer['delivery_minor'],
+                'amount_centimes' => $offer['amount_minor'],
+            ],
             'lines' => array_map(fn (array $line): array => [
                 'item_id' => $line['item_id'],
                 'combo_id' => $line['combo_id'] ?? null,
@@ -173,7 +194,8 @@ final class OrderController extends Controller
             // paid with the order and is all the driver's.
             'payable_total_centimes' => (int) max(0, (int) $result['total_centimes']
                 - (int) (($discount['valid'] ?? false) ? $discount['amount_minor'] : 0)
-                - (int) ($loyalty['discount_centimes'] ?? 0)) + $tip,
+                - (int) ($loyalty['discount_centimes'] ?? 0)
+                - (int) ($offer['amount_minor'] ?? 0)) + $tip,
             'tip_centimes' => $tip,
             // What the tip choice offers in this order's currency.
             'tips' => OrderTips::options((string) $result['currency']) + [
@@ -312,7 +334,7 @@ final class OrderController extends Controller
         $timezone = (string) ($model->getAttribute('timezone') ?: app(CityDirectory::class)->timezone((int) $model->getAttribute('city_id')));
 
         $days = [];
-        foreach ($enabled ? $scheduling->slots($model, $travel) : [] as $slot) {
+        foreach ($enabled ? $scheduling->slots($model, $travel, channel: $pickup ? CartValidator::PICKUP : CartValidator::DELIVERY) : [] as $slot) {
             $date = $slot['starts_at']->setTimezone($timezone)->format('Y-m-d');
             $days[$date][] = [
                 'starts_at' => $slot['starts_at']->toIso8601String(),
@@ -356,6 +378,23 @@ final class OrderController extends Controller
         );
 
         return ApiResponse::data($orders);
+    }
+
+    /**
+     * "Your usual" (customer app Home): the dishes this customer has had
+     * delivered at least twice in the last months, most often first, with
+     * the ids to put one back in the bag.
+     */
+    public function usual(Request $request): JsonResponse
+    {
+        $request->validate([
+            'limit' => ['nullable', 'integer', 'min:1', 'max:20'],
+        ]);
+
+        return ApiResponse::data(app(UsualDishes::class)->for(
+            $this->customer($request),
+            (int) $request->integer('limit', 10),
+        ));
     }
 
     /**

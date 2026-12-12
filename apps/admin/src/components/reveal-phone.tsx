@@ -48,7 +48,7 @@ export function RevealPhone({
             type="submit"
             disabled={pending}
             title={t("contact.revealAudited")}
-            className="rounded border border-black/20 bg-white px-2 py-0.5 text-xs font-medium disabled:opacity-60"
+            className="rounded border border-black/20 bg-surface px-2 py-0.5 text-xs font-medium disabled:opacity-60"
           >
             {t("contact.reveal")}
           </button>

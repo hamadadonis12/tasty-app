@@ -11,6 +11,7 @@ use App\Domain\Promotions\PromotionState;
 use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -33,7 +34,7 @@ use Illuminate\Http\Request;
 
 final class DashboardController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __invoke(Request $request): JsonResponse
     {
@@ -46,8 +47,14 @@ final class DashboardController extends Controller
          */
         $request->validate(['city_id' => ['nullable', 'uuid']]);
         $city = $request->filled('city_id')
-            ? City::where('public_id', (string) $request->query('city_id'))->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound))
+            ? $this->inAdminCities(City::query(), 'id')->where('public_id', (string) $request->query('city_id'))->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound))
             : null;
+        // An administrator limited to cities sees one of theirs, never the
+        // whole platform (tracker B1): their first city unless they chose.
+        $mine = $this->adminCityIds();
+        if ($city === null && $mine !== null) {
+            $city = City::query()->whereKey($mine[0] ?? 0)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        }
         $cityId = $city?->getKey();
         $currency = app(CityDirectory::class)->currency($cityId);
         // The city's clock, the default city's for all of them (audit G-117).
@@ -58,7 +65,7 @@ final class DashboardController extends Controller
         $today = now($tz)->startOfDay()->utc();
         $liveStages = ['offerPending', 'assigned', 'toRestaurant', 'atRestaurant', 'pickedUp', 'toCustomer', 'arrived', 'handover'];
 
-        $offersToday = DispatchOffer::where('offered_at', '>=', $today);
+        $offersToday = self::inCity(DispatchOffer::where('offered_at', '>=', $today), 'delivery.order.branch.city_id', $cityId);
         $offerCount = (clone $offersToday)->count();
         $acceptedCount = (clone $offersToday)->where('status', 'accepted')->count();
 
@@ -70,14 +77,14 @@ final class DashboardController extends Controller
             ],
 
             'deliveries' => [
-                'in_flight' => Delivery::whereIn('stage', $liveStages)->count(),
+                'in_flight' => self::inCity(Delivery::whereIn('stage', $liveStages), 'order.branch.city_id', $cityId)->count(),
                 /*
                  * A live delivery that has not moved for fifteen minutes. This
                  * is the number an operator actually acts on - "deliveries in
                  * flight" is context, "stuck" is a queue of work.
                  */
-                'stuck' => Delivery::query()->stuck()->count(),
-                'unassigned' => Delivery::where('stage', 'offerPending')->whereNull('driver_id')->count(),
+                'stuck' => self::inCity(Delivery::query()->stuck(), 'order.branch.city_id', $cityId)->count(),
+                'unassigned' => self::inCity(Delivery::where('stage', 'offerPending')->whereNull('driver_id'), 'order.branch.city_id', $cityId)->count(),
             ],
 
             'drivers' => [
@@ -97,21 +104,21 @@ final class DashboardController extends Controller
                 'offers_today' => $offerCount,
                 'accepted_today' => $acceptedCount,
                 'acceptance_rate' => $offerCount > 0 ? round(($acceptedCount / $offerCount) * 100, 1) : null,
-                'failed_attempts_today' => DispatchAttempt::where('occurred_at', '>=', $today)
+                'failed_attempts_today' => self::inCity(DispatchAttempt::where('occurred_at', '>=', $today), 'delivery.order.branch.city_id', $cityId)
                     ->where('outcome', 'no_drivers_available')->count(),
             ],
 
             // Work waiting for an operator from the operations features
             // (audits G-118, G-120, G-121, G-131).
             'attention' => [
-                'failed_deliveries' => DeliveryFailure::query()->where('status', 'open')->count(),
+                'failed_deliveries' => self::inCity(DeliveryFailure::query(), 'order.branch.city_id', $cityId)->where('status', 'open')->count(),
                 'risk_flags' => RiskFlag::query()->where('status', 'open')->count(),
-                'orders_on_hold' => Order::query()->whereNotNull('risk_hold_at')->whereNull('risk_released_at')
+                'orders_on_hold' => $orders()->whereNotNull('risk_hold_at')->whereNull('risk_released_at')
                     ->whereNotIn('status', ['delivered', 'cancelled'])->count(),
                 'restaurant_applications' => RestaurantApplication::query()->where('status', 'submitted')->count(),
-                'restaurants_ready_to_open' => Restaurant::query()->where('status', RestaurantStatus::Pending)
+                'restaurants_ready_to_open' => self::inCity(Restaurant::query(), 'city_id', $cityId)->where('status', RestaurantStatus::Pending)
                     ->whereNotNull('setup_submitted_at')->count(),
-                'documents_expiring' => DriverDocument::query()->where('status', 'approved')->whereNotNull('expires_on')
+                'documents_expiring' => self::inCity(DriverDocument::query(), 'driver.city_id', $cityId)->where('status', 'approved')->whereNotNull('expires_on')
                     ->where('expires_on', '<=', now($tz)->addDays(14)->toDateString())->count(),
             ],
 
@@ -205,5 +212,26 @@ final class DashboardController extends Controller
         }
 
         return $days;
+    }
+
+    /**
+     * Keep a count to the chosen city, through the path to its city column.
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    private static function inCity(Builder $query, string $path, ?int $cityId): Builder
+    {
+        if ($cityId === null) {
+            return $query;
+        }
+
+        $dot = strrpos($path, '.');
+
+        return $dot === false
+            ? $query->where($query->qualifyColumn($path), $cityId)
+            : $query->whereHas(substr($path, 0, $dot), fn (Builder $q) => $q->where($q->qualifyColumn(substr($path, $dot + 1)), $cityId));
     }
 }

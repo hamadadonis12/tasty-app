@@ -23,13 +23,14 @@ test('notifications in, one result per phone out, bad messages set aside', { ski
     notificationsTopic: `push.notifications.${run}`,
     resultsTopic: `push.results.${run}`,
     deadLetterTopic: `push.notifications.dead.${run}`,
+    maxPerSecond: 0,
     partitions: 1,
     replicationFactor: 1,
     healthPort: 0,
     fcmCredentialsPath: '',
     hms: { appId: '', clientId: '', clientSecret: '' },
-    apns: { keyPath: '', keyId: '', teamId: '', bundleId: 'com.tastylife.customer', production: true },
-    apnsVoip: { enabled: false, customerBundleId: 'com.tastylife.customer', driverBundleId: 'com.tastylife.driver' },
+    apns: { keyPath: '', keyId: '', teamId: '', bundleId: 'com.hagobsarkissian.tastylife', production: true },
+    apnsVoip: { enabled: false, customerBundleId: 'com.hagobsarkissian.tastylife', driverBundleId: 'com.tastylife.driver' },
     sentry: { dsn: '', release: 'test', environment: 'test', tracesSampleRate: 0 },
   };
 

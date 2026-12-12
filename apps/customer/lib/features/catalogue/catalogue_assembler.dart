@@ -1,3 +1,4 @@
+import '../../domain/models/browse_models.dart';
 import '../../domain/models/catalogue_models.dart';
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
@@ -16,14 +17,18 @@ import 'branch_state_label.dart';
 /// Cuisines, tags, district and ratings come from the backend too (audit
 /// G-111); the demo storefronts' made-up values are no longer used. What is
 /// still local is the bundled logo, looked up by a stable key rather than by
-/// a display name. Photos are the restaurant's own or none: where it has
-/// none, screens show its logo on the brand colour, never a bundled photo of
-/// other food (tracker RM-39).
+/// a display name. A dish photo is the restaurant's own or none (tracker
+/// RM-39). The cover photo is the restaurant's own too; without one, the
+/// owner asked for a food photo matching its cuisine rather than the plain
+/// brand colour (see RestaurantCover).
 class CatalogueAssembler {
   const CatalogueAssembler._();
 
   /// Build a storefront from a serviceable branch, with its menu if loaded.
-  static Restaurant restaurant(ServiceableRestaurant source, {BranchMenu? menu}) {
+  ///
+  /// [deals] are the restaurant's own offers from the list for the place;
+  /// the menu's own, read on every request, win once it is loaded.
+  static Restaurant restaurant(ServiceableRestaurant source, {BranchMenu? menu, List<RestaurantDeal>? deals}) {
     final assetKey = MenuBridge.localIdFor(source.slug);
 
     return Restaurant(
@@ -46,11 +51,14 @@ class CatalogueAssembler {
       cuisine: source.cuisines.map((c) => c.name).join(', '),
       // The branch's district when the restaurant set one; its name otherwise.
       district: source.district ?? source.branchName,
-      // The restaurant's own cover photo (https) when the API sends one;
-      // otherwise the branded placeholder (RM-39), not a bundled one.
+      // The restaurant's own cover photo (owner request, like HungerStation),
+      // or none: screens then show a food photo for its cuisine with its
+      // logo on top (see RestaurantCover).
       heroImage: source.coverUrl ?? '',
       coverUrl: source.coverUrl,
+      coverSizes: source.coverSizes,
       logoUrl: source.logoUrl,
+      cuisineCodes: [for (final c in source.cuisines) c.code.toLowerCase()],
       // Customers' own ratings. Zero (no stars shown) until somebody rates.
       rating: source.ratingAverage ?? 0.0,
       reviewCount: source.ratingCount,
@@ -72,14 +80,19 @@ class CatalogueAssembler {
       // deliberately not guessed here either.
       etaMinutes: source.etaMinutes ?? 0,
       deliveryFee: 0,
-      // The fee to the chosen address, when the API says (HungerStation
-      // plan F3); never guessed.
+      // The fee to the chosen address and the minimum, worked out by the
+      // server from the same rules as checkout (HungerStation plan F3);
+      // never guessed.
       deliveryFeeCentimes: source.deliveryFeeCentimes,
+      freeDelivery: source.freeDelivery,
       freeDeliveryOverCentimes: source.freeDeliveryOverCentimes,
+      minimumOrderCentimes: source.minimumOrderCentimes ?? menu?.minimumOrderCentimes,
       smallOrderThresholdCentimes: source.smallOrderThresholdCentimes,
+      smallOrderFeeCentimes: source.smallOrderFeeCentimes,
       popularItemIds: menu?.popularItemIds ?? const [],
       // The menu's are worked out when it was read, so fresher (plan F4).
       offers: menu?.offers ?? source.offers,
+      deals: menu?.deals ?? deals ?? const [],
 
       menu: menu == null ? const [] : items(menu, assetKey),
     );

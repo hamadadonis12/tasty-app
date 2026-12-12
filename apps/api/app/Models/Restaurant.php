@@ -41,6 +41,9 @@ class Restaurant extends Model
             'setup_submitted_at' => 'datetime',
             'rating_count' => 'integer',
             'rating_total' => 'integer',
+            // The stored sizes of the cover and logo (RestaurantImages).
+            'cover_variants' => 'array',
+            'logo_variants' => 'array',
         ];
     }
 

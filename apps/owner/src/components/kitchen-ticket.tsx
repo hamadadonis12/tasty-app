@@ -12,7 +12,18 @@ import type { OrderDetail } from "@/lib/types";
  * delivers. Printed through the browser with the ticket page size in
  * globals.css; on screen it is hidden until printed.
  */
-export function KitchenTicket({ order, t, locale }: { order: OrderDetail; t: Translator; locale: Locale }) {
+export function KitchenTicket({
+  order,
+  t,
+  locale,
+  qrSvg = null,
+}: {
+  order: OrderDetail;
+  t: Translator;
+  locale: Locale;
+  /** A QR code linking to the order's page (lib/ticket-qr.ts), drawn at the foot. */
+  qrSvg?: string | null;
+}) {
   const pickup = order.fulfilment === "pickup";
   const items = order.items.reduce((sum, line) => sum + line.quantity, 0);
 
@@ -55,6 +66,15 @@ export function KitchenTicket({ order, t, locale }: { order: OrderDetail; t: Tra
 
       <footer className="border-t border-dashed border-black pt-2 text-center">
         <p>{t("ticket.itemCount", { count: items })}</p>
+        {qrSvg && (
+          <figure className="mx-auto my-2 w-[28mm]" aria-label={t("ticket.qr")}>
+            {/* Made by the qrcode library from the order's link: no outside markup. */}
+            <div className="ticket-qr [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+            <figcaption className="mt-1 text-[11px]">
+              {t("ticket.qrHint")} · {order.reference}
+            </figcaption>
+          </figure>
+        )}
         <p className="text-[11px]">{t("ticket.printed", { time: shortDateTime(new Date().toISOString(), locale) })}</p>
       </footer>
     </article>

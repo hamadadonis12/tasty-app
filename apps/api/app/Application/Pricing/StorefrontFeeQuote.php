@@ -66,4 +66,40 @@ final class StorefrontFeeQuote implements StorefrontFees
 
         return $quoted;
     }
+
+    public function forDropoff(Branch $branch, string $cell): array
+    {
+        try {
+            // The same distance checkout prices by (CartValidator::ringsTo),
+            // and a subtotal no small-order fee applies to.
+            $rings = $this->h3->gridDistance((string) $branch->h3_cell, $cell);
+            $fees = $this->pricing->fees($branch, $rings, PHP_INT_MAX, (string) ($branch->getAttribute('currency') ?? 'CDF'));
+            $rule = $this->pricing->ruleFor($branch);
+            $threshold = $rule?->small_order_threshold_centimes;
+            $smallFee = $rule?->small_order_fee_centimes;
+            // Only when both are set and in the branch's money: a threshold
+            // in another currency is left to checkout.
+            $smallOrder = $rule !== null && $threshold !== null && $smallFee !== null
+                && $this->sameMoney($rule->getAttribute('currency'), $branch);
+
+            return [
+                'delivery_fee_centimes' => $fees['delivery_fee_centimes'],
+                'minimum_order_centimes' => $fees['minimum_order_centimes'],
+                'small_order_threshold_centimes' => $smallOrder ? $threshold : null,
+                'small_order_fee_centimes' => $smallOrder ? $smallFee : null,
+            ];
+        } catch (Throwable) {
+            return [
+                'delivery_fee_centimes' => null,
+                'minimum_order_centimes' => null,
+                'small_order_threshold_centimes' => null,
+                'small_order_fee_centimes' => null,
+            ];
+        }
+    }
+
+    private function sameMoney(mixed $ruleCurrency, Branch $branch): bool
+    {
+        return (string) ($ruleCurrency ?? 'CDF') === (string) ($branch->getAttribute('currency') ?? 'CDF');
+    }
 }

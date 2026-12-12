@@ -111,7 +111,7 @@ export function BroadcastComposer({ cities }: { cities: CityOption[] }) {
           formAction={count}
           formNoValidate
           disabled={counting}
-          className="rounded-xl border border-black/20 bg-white px-3 py-1.5 font-medium"
+          className="rounded-xl border border-black/20 bg-surface px-3 py-1.5 font-medium"
         >
           {counting ? t("src_c_delivery_controls.working") : t("messages.count")}
         </button>
@@ -119,7 +119,7 @@ export function BroadcastComposer({ cities }: { cities: CityOption[] }) {
           label={t("messages.send")}
           pendingLabel={t("messages.sending")}
           pending={sending}
-          className="rounded-xl bg-ink px-3 py-1.5 font-semibold text-white"
+          className="rounded-xl bg-primary px-3 py-1.5 font-semibold text-on-primary"
         />
       </div>
 

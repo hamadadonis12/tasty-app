@@ -108,6 +108,8 @@ final class LoyaltyController extends Controller
             'reversed' => __('Returned from cancelled order :reference', ['reference' => (string) $reference]),
             'referral' => __('A friend you invited received their first order'),
             'goodwill' => __('A gift from TastyLife'),
+            // A problem with an order settled automatically (package "After ordering").
+            'compensation' => __('Made good for a problem with order :reference', ['reference' => (string) $reference]),
             default => null,
         };
     }

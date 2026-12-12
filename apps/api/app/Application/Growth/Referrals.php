@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Growth;
 
 use App\Application\Money\ExchangeRates;
+use App\Application\Risk\PromoLimits;
+use App\Application\Risk\RiskContext;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
@@ -96,6 +98,15 @@ final class Referrals
             if ($referee->created_at !== null && $referee->created_at->lt(now()->subDays($days))) {
                 $this->refuse('too_late');
             }
+
+            // One referred account per phone and number, and never from the
+            // phone of the account that shared the code (B4).
+            $limits = app(PromoLimits::class);
+            $context = RiskContext::fromRequest();
+            $referrerUser = Customer::query()->whereKey($owner->getAttribute('customer_id'))->value('user_id');
+            $limits->checkReferral((int) $referee->id, $referee->user_id === null ? null : (int) $referee->user_id,
+                $referrerUser === null ? null : (int) $referrerUser, $context, $referee->getAttribute('phone'));
+            $limits->record('referral', 'any', (int) $referee->id, null, $context, $referee->getAttribute('phone'));
 
             return Referral::create([
                 'referrer_customer_id' => $owner->getAttribute('customer_id'),

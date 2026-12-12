@@ -1,0 +1,291 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useTransition } from "react";
+
+import {
+  assignMenu,
+  copyMenu,
+  createMenu,
+  deleteMenu,
+  renameMenu,
+  saveMenuServingTimes,
+} from "@/lib/ops-actions";
+import type { MenuSummary, MenusPayload, ServingTime } from "@/lib/ops-types";
+import { useIntentKey } from "@/lib/intent-key";
+import { Card, ErrorPanel, Pill } from "@/components/ui";
+import { useT } from "@/components/i18n-provider";
+import type { MessageKey } from "@/lib/i18n/translate";
+
+type Result = { ok: boolean; message: string | null };
+
+/**
+ * Create, rename, copy and remove menus; choose which branches sell each;
+ * set when a whole menu is served (a breakfast menu). Sections and dishes
+ * are edited on the Menu page.
+ */
+export function MenusManager({ branchId, data, canEdit }: { branchId: string; data: MenusPayload; canEdit: boolean }) {
+  const t = useT();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const intent = useIntentKey();
+
+  function run(work: () => Promise<Result>, after?: () => void) {
+    setError(null);
+    startTransition(async () => {
+      const result = await work();
+      if (result.ok) {
+        intent.done();
+        after?.();
+      } else setError(result.message);
+    });
+  }
+
+  return (
+    <div className="space-y-4">
+      {error && <ErrorPanel title={t("menus.failed")} detail={error} />}
+
+      {data.menus.map((menu) => (
+        <MenuCard
+          key={menu.id}
+          branchId={branchId}
+          menu={menu}
+          branches={data.branches}
+          canEdit={canEdit}
+          pending={pending}
+          run={run}
+          intentKey={intent.key}
+        />
+      ))}
+
+      {canEdit && (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (name.trim() === "") return;
+            run(() => createMenu(branchId, name.trim(), intent.key(`create-${name.trim()}`)), () => setName(""));
+          }}
+        >
+          <label className="sr-only" htmlFor="new-menu">
+            {t("menus.newName")}
+          </label>
+          <input
+            id="new-menu"
+            value={name}
+            maxLength={120}
+            placeholder={t("menus.newName")}
+            onChange={(event) => setName(event.target.value)}
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-black/15 bg-white px-3 text-sm"
+          />
+          <button
+            type="submit"
+            disabled={pending || name.trim() === ""}
+            className="min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-white disabled:opacity-40"
+          >
+            {t("menus.create")}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function MenuCard({
+  branchId,
+  menu,
+  branches,
+  canEdit,
+  pending,
+  run,
+  intentKey,
+}: {
+  branchId: string;
+  menu: MenuSummary;
+  branches: { id: string; name: string }[];
+  canEdit: boolean;
+  pending: boolean;
+  run: (work: () => Promise<Result>, after?: () => void) => void;
+  intentKey: (what?: string) => string;
+}) {
+  const t = useT();
+  const [name, setName] = useState(menu.name);
+  const [selected, setSelected] = useState<string[]>(menu.branch_ids);
+  const [times, setTimes] = useState<ServingTime[]>(menu.serving_times);
+
+  const branchesChanged = [...selected].sort().join() !== [...menu.branch_ids].sort().join();
+  const timesChanged = JSON.stringify(times) !== JSON.stringify(menu.serving_times);
+  const timesValid = times.every((w) => w.starts_at !== "" && w.ends_at !== "" && w.ends_at > w.starts_at);
+  const button = "min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm font-medium disabled:opacity-40";
+
+  return (
+    <Card
+      title={menu.name}
+      action={
+        <span className="flex flex-wrap gap-2">
+          {menu.sold_here && <Pill tone="good">{t("menus.soldHere")}</Pill>}
+          {menu.shared && <Pill tone="info">{t("menus.shared")}</Pill>}
+        </span>
+      }
+    >
+      <div className="space-y-4 text-sm">
+        <p className="text-black/65">
+          {t("menus.sections", { count: menu.section_count })} ·{" "}
+          <Link href={`/menu?menu=${menu.id}`} className="font-medium underline">
+            {t("menus.editDishes")}
+          </Link>
+        </p>
+
+        {canEdit && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="sr-only" htmlFor={`name-${menu.id}`}>
+              {t("menus.rename")}
+            </label>
+            <input
+              id={`name-${menu.id}`}
+              value={name}
+              maxLength={120}
+              onChange={(event) => setName(event.target.value)}
+              className="min-h-11 min-w-0 flex-1 rounded-xl border border-black/15 bg-white px-3"
+            />
+            <button
+              type="button"
+              disabled={pending || name.trim() === "" || name.trim() === menu.name}
+              onClick={() => run(() => renameMenu(branchId, menu.id, name.trim()))}
+              className={button}
+            >
+              {t("menus.rename")}
+            </button>
+          </div>
+        )}
+
+        <fieldset className="space-y-2">
+          <legend className="font-medium">{t("menus.soldAt")}</legend>
+          <div className="flex flex-wrap gap-4">
+            {branches.map((b) => (
+              <label key={b.id} className="flex min-h-11 items-center gap-2">
+                <input
+                  type="checkbox"
+                  disabled={!canEdit}
+                  checked={selected.includes(b.id)}
+                  onChange={() =>
+                    setSelected((current) => (current.includes(b.id) ? current.filter((id) => id !== b.id) : [...current, b.id]))
+                  }
+                  className="h-5 w-5"
+                />
+                {b.name}
+              </label>
+            ))}
+          </div>
+          {canEdit && (
+            <button
+              type="button"
+              disabled={pending || !branchesChanged}
+              onClick={() => run(() => assignMenu(branchId, menu.id, selected))}
+              className={button}
+            >
+              {t("menus.saveBranches")}
+            </button>
+          )}
+        </fieldset>
+
+        <fieldset className="space-y-2">
+          <legend className="font-medium">{t("menus.servingTimes")}</legend>
+          {times.length === 0 && <p className="text-black/65">{t("menus.servedWhenOpen")}</p>}
+          {times.map((w, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label={t("menus.day")}
+                disabled={!canEdit}
+                value={w.weekday}
+                onChange={(e) => setTimes(times.map((x, j) => (j === i ? { ...x, weekday: Number(e.target.value) } : x)))}
+                className="min-h-11 rounded-xl border border-black/15 bg-white px-3"
+              >
+                {[0, 1, 2, 3, 4, 5, 6].map((d) => (
+                  <option key={d} value={d}>
+                    {t(`weekday.${d}` as MessageKey)}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="time"
+                aria-label={t("menus.from")}
+                disabled={!canEdit}
+                value={w.starts_at}
+                onChange={(e) => setTimes(times.map((x, j) => (j === i ? { ...x, starts_at: e.target.value } : x)))}
+                className="min-h-11 rounded-xl border border-black/15 bg-white px-3"
+              />
+              <span className="text-black/60">{t("hours.to")}</span>
+              <input
+                type="time"
+                aria-label={t("menus.until")}
+                disabled={!canEdit}
+                value={w.ends_at}
+                onChange={(e) => setTimes(times.map((x, j) => (j === i ? { ...x, ends_at: e.target.value } : x)))}
+                className="min-h-11 rounded-xl border border-black/15 bg-white px-3"
+              />
+              {canEdit && (
+                <button type="button" onClick={() => setTimes(times.filter((_, j) => j !== i))} className={button}>
+                  {t("hours.removeShift")}
+                </button>
+              )}
+            </div>
+          ))}
+          {canEdit && (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setTimes([...times, { weekday: 0, starts_at: "", ends_at: "" }])}
+                className="min-h-11 rounded-xl border border-dashed border-black/25 px-3"
+              >
+                {t("menus.addTime")}
+              </button>
+              <button
+                type="button"
+                disabled={pending || !timesChanged || !timesValid}
+                onClick={() => run(() => saveMenuServingTimes(branchId, menu.id, times))}
+                className={button}
+              >
+                {t("menus.saveTimes")}
+              </button>
+            </div>
+          )}
+        </fieldset>
+
+        {canEdit && (
+          <div className="flex flex-wrap gap-2 border-t border-black/10 pt-3">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => run(() => copyMenu(branchId, menu.id, false, intentKey(`copy-${menu.id}`)))}
+              className={button}
+            >
+              {t("menus.copy")}
+            </button>
+            {menu.sold_here && menu.shared && (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => run(() => copyMenu(branchId, menu.id, true, intentKey(`own-${menu.id}`)))}
+                className={button}
+              >
+                {t("menus.ownCopy")}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                if (window.confirm(t("menus.confirmDelete", { name: menu.name }))) run(() => deleteMenu(branchId, menu.id));
+              }}
+              className="min-h-11 rounded-xl border border-red-300 bg-white px-3 text-sm font-medium text-red-900 disabled:opacity-40"
+            >
+              {t("menus.delete")}
+            </button>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}

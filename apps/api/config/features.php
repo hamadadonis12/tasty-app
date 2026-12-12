@@ -36,6 +36,12 @@ return [
             'description' => 'Customers and drivers can call each other inside the apps, over the internet.',
             'rollout_percent' => (int) env('FEATURE_IN_APP_CALLS_PERCENT', 100),
         ],
+        // Customer and driver write to each other during the delivery
+        // (docs/ops/order-chat.md). Switching it off hides the chat.
+        'order-chat' => [
+            'description' => 'Customers and drivers can send each other messages during a delivery.',
+            'rollout_percent' => (int) env('FEATURE_ORDER_CHAT_PERCENT', 100),
+        ],
         // Off until switched on for a city from the console (tracker G-124).
         'grouped-deliveries' => [
             'description' => 'Dispatch may offer a driver a second order from the same branch, going the same way.',

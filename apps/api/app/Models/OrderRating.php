@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -29,7 +30,27 @@ class OrderRating extends Model
             'restaurant_score' => 'integer',
             'driver_score' => 'integer',
             'moderated_at' => 'datetime',
+            'restaurant_tags' => 'array',
+            'driver_tags' => 'array',
+            'replied_at' => 'datetime',
+            'reported_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Reported by the restaurant and not yet looked at: still published, and
+     * nobody has moderated it since the report. "Keep" (publish again)
+     * records a moderation, so a kept review leaves the queue while its
+     * report stays on record (admin design close-out).
+     *
+     * @param  Builder<OrderRating>  $query
+     * @return Builder<OrderRating>
+     */
+    public function scopeReportedAndUnhandled(Builder $query): Builder
+    {
+        return $query->whereNotNull('reported_at')
+            ->where('status', 'published')
+            ->where(fn (Builder $q) => $q->whereNull('moderated_at')->orWhereColumn('moderated_at', '<', 'reported_at'));
     }
 
     /** @return BelongsTo<Order, $this> */

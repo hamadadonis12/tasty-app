@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { pendingOrders, type PendingOrder } from "@/lib/actions";
+import { integrationAttention } from "@/lib/integration-actions";
+import { ordersToRing, type PosAttention } from "@/lib/integration-types";
 import {
   checkSoundAllowed,
   chime,
@@ -16,6 +18,10 @@ import {
   unlockSound,
 } from "@/lib/chime";
 import { money } from "@/lib/format";
+import { publishPending } from "@/lib/pending-store";
+import { arrivals, printOrderTicket } from "@/lib/kitchen-print";
+import { autoAcceptedOrders } from "@/lib/ops-actions";
+import { autoPrintSince, readAutoPrint } from "@/lib/ticket-printing";
 import { coalesce, concernsOrders, pollDelay } from "@/lib/live";
 import { useT } from "./i18n-provider";
 import { useLiveUpdates } from "./use-live-updates";
@@ -43,6 +49,12 @@ const FAILURES_BEFORE_WARNING = 2;
  * banner stays while anything is waiting, so an order cannot sit unseen just
  * because the chime was missed.
  *
+ * With a POS connected (docs/integrations/pos-api.md), new orders go to the
+ * POS and are shown here without ringing; only an order the POS did not
+ * take - not received in time, or received and not accepted - rings, as if
+ * there were no POS. When the POS cannot be reached, a red line says so and
+ * every new order rings.
+ *
  * The pages that list orders (the dashboard and Orders) are refreshed on the
  * same beat, so stage changes made by the driver or another device appear
  * without anyone pressing reload. Pages with forms (menu, hours) are left
@@ -56,11 +68,15 @@ export function LiveOrderAlerts() {
   const [pending, setPending] = useState<PendingOrder[]>([]);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [failing, setFailing] = useState(false);
+  const [pos, setPos] = useState<PosAttention | null>(null);
   const failures = useRef(0);
   const soundOn = useSyncExternalStore(subscribeSound, readSound, () => true);
   const soundBlocked = useSyncExternalStore(subscribeBlocked, readBlocked, () => false);
 
   const seen = useRef<Set<string> | null>(null);
+  // Orders accepted automatically already seen (restaurant ops, item 3).
+  const seenAuto = useRef<Set<string> | null>(null);
+  const autoBranch = useRef<string | null>(null);
   const lastRing = useRef(0);
   const pathRef = useRef(pathname);
 
@@ -126,7 +142,7 @@ export function LiveOrderAlerts() {
     let cancelled = false;
 
     const tick = async () => {
-      const orders = await pendingOrders();
+      const [orders, attention] = await Promise.all([pendingOrders(), integrationAttention()]);
       if (cancelled) return;
 
       /*
@@ -145,20 +161,28 @@ export function LiveOrderAlerts() {
 
       failures.current = 0;
       setFailing(false);
+      setPos(attention);
+
+      // With a working POS, only the orders it did not take.
+      const ringable = ordersToRing(orders, attention);
+
+      // A new order rang already this round: an automatic one adds no second chime.
+      let rang = false;
 
       if (seen.current === null) {
         // First look: whatever is already waiting is shown, but not rung.
-        seen.current = new Set(orders.map((o) => o.id));
+        seen.current = new Set(ringable.map((o) => o.id));
       } else {
-        const arrived = orders.filter((o) => !seen.current!.has(o.id));
+        const arrived = ringable.filter((o) => !seen.current!.has(o.id));
         if (arrived.length > 0) {
           arrived.forEach((o) => seen.current!.add(o.id));
           setFresh(new Set(arrived.map((o) => o.id)));
           if (readSound()) {
             chime();
+            rang = true;
             lastRing.current = Date.now();
           }
-        } else if (readSound() && shouldRingAgain(orders.length, lastRing.current, Date.now(), RING_AGAIN_MS)) {
+        } else if (readSound() && shouldRingAgain(ringable.length, lastRing.current, Date.now(), RING_AGAIN_MS)) {
           // Still waiting: ring again until someone accepts it.
           chime();
           lastRing.current = Date.now();
@@ -166,6 +190,32 @@ export function LiveOrderAlerts() {
       }
 
       setPending(orders);
+      publishPending(orders);
+
+      /*
+       * Accepted automatically: one chime each, never repeated (nobody has
+       * to press Accept), and the ticket printed when automatic printing is
+       * on for this branch on this screen.
+       */
+      const auto = await autoAcceptedOrders();
+      if (!cancelled && auto !== null) {
+        // Another branch chosen: a first look again, not a burst of chimes.
+        if (autoBranch.current !== auto.branchId) {
+          autoBranch.current = auto.branchId;
+          seenAuto.current = null;
+        }
+        const { seen: next, fresh } = arrivals(seenAuto.current, auto.ids);
+        seenAuto.current = next;
+        if (fresh.length > 0) {
+          if (readSound() && !rang) {
+            chime();
+            lastRing.current = Date.now();
+          }
+          if (autoPrintSince(readAutoPrint(), auto.branchId) !== null) {
+            for (const id of fresh) void printOrderTicket(id);
+          }
+        }
+      }
 
       const path = pathRef.current;
       if (document.visibilityState === "visible" && (path === "/" || path.startsWith("/orders"))) {
@@ -225,7 +275,7 @@ export function LiveOrderAlerts() {
   if (failing) {
     return (
       <div role="alert" className="border-t border-red-300 bg-red-50">
-        <p className="mx-auto max-w-6xl px-4 py-2.5 text-sm font-semibold text-red-900">{t("live.checkFailing")}</p>
+        <p className="px-4 py-2.5 text-sm font-semibold text-red-900 sm:px-6">{t("live.checkFailing")}</p>
       </div>
     );
   }
@@ -241,28 +291,47 @@ export function LiveOrderAlerts() {
       </button>
     ) : null;
 
-  if (pending.length === 0) return soundBar;
+  const posLine =
+    pos?.connected && !pos.healthy ? (
+      <div role="alert" className="border-t border-red-300 bg-red-50">
+        <p className="mx-auto max-w-6xl px-4 py-2.5 text-sm font-semibold text-red-900">
+          {t("live.posDown", { provider: pos.provider ?? "POS" })}
+        </p>
+      </div>
+    ) : null;
+  const needed = new Set((pos?.orders ?? []).map((o) => o.id));
+
+  if (pending.length === 0) {
+    return (
+      <>
+        {soundBar}
+        {posLine}
+      </>
+    );
+  }
 
   return (
     <>
     {soundBar}
-    <div className="border-t border-brand/30 bg-brand/10">
+    {posLine}
+    <div className="border-t border-brand/40 bg-brand-soft">
       <div
         role="status"
         aria-live="polite"
-        className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6"
       >
         <span className="relative flex h-2.5 w-2.5">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand opacity-75 motion-reduce:animate-none" />
           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-brand" />
         </span>
         <span className="text-sm font-semibold">{t("live.waiting", { count: pending.length })}</span>
+        {pos?.connected && pos.healthy && needed.size > 0 && <span className="text-sm text-red-900">{t("live.posNotTaken")}</span>}
         <ul className="flex flex-wrap gap-2">
           {pending.slice(0, 4).map((order) => (
             <li key={order.id}>
               <Link
                 href={`/orders/${order.id}`}
-                className={`inline-flex items-center gap-2 rounded-lg bg-white px-2.5 py-1 text-sm shadow-sm ring-1 ring-black/10 hover:ring-black/30 ${
+                className={`inline-flex min-h-9 items-center gap-2 rounded-lg bg-surface px-2.5 py-1 text-sm shadow-sm ring-1 ring-line hover:ring-black/30 ${
                   fresh.has(order.id) ? "ring-2 ring-brand" : ""
                 }`}
               >
@@ -271,6 +340,9 @@ export function LiveOrderAlerts() {
                   {t("common.items", { count: order.item_count })} ·{" "}
                   {money(order.total_centimes, order.currency)}
                 </span>
+                {pos?.connected && pos.healthy && !needed.has(order.id) && (
+                  <span className="text-xs text-black/60">{t("live.sentToPos")}</span>
+                )}
                 <span className="font-medium underline">{t("live.open")}</span>
               </Link>
             </li>

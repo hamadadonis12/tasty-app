@@ -1084,6 +1084,10 @@ const frenchStrings = <String, String>{
       'Ne prend pas de commandes pour le moment.',
   'Not taking orders right now. Back at {time}.':
       'Ne prend pas de commandes pour le moment. De retour à {time}.',
+  'Not taking orders right now. Back tomorrow at {time}.':
+      'Ne prend pas de commandes pour le moment. De retour demain à {time}.',
+  'Not taking orders right now. Back {day} at {time}.':
+      'Ne prend pas de commandes pour le moment. De retour le {day} à {time}.',
   'Nothing was charged.':
       'Rien n’a été débité.',
   'Nothing was charged: a cash order is paid only when it arrives.':
@@ -1094,6 +1098,10 @@ const frenchStrings = <String, String>{
       'En pause',
   'Paused · back at {time}':
       'En pause · de retour à {time}',
+  'Paused · back tomorrow at {time}':
+      'En pause · de retour demain à {time}',
+  'Paused · back {day} at {time}':
+      'En pause · de retour le {day} à {time}',
   'Pay another way':
       'Payer autrement',
   'Pay now':
@@ -1228,6 +1236,9 @@ const frenchStrings = <String, String>{
       'Prête dans environ {minutes} min',
   'Running late':
       'En retard',
+  // The Dynamic Island's short status, before an arrival time (Live Activity v2).
+  'Preparing':
+      'En préparation',
   'Saturday':
       'Samedi',
   'See my orders':
@@ -1991,4 +2002,213 @@ const frenchStrings = <String, String>{
       'Fonctionne avec votre panier',
   'Chosen for your next checkout':
       'Choisi pour votre prochaine commande',
+  // Remote settings: maintenance mode (enterprise gaps A8).
+  'TastyLife is under maintenance': 'TastyLife est en maintenance',
+  'Expected back at {time}': 'Retour prévu à {time}',
+  'Support: {phone}': 'Support : {phone}',
+  // Privacy choices and consent questions (close-out A6).
+  'Sign in to choose what you agree to.':
+      'Connectez-vous pour choisir ce que vous acceptez.',
+  'Privacy choices':
+      'Choix de confidentialité',
+  'Nothing is switched on unless you say so. You can change your mind at any time.':
+      'Rien n\'est activé sans votre accord. Vous pouvez changer d\'avis à tout moment.',
+  'The wording changed. Check this choice again.':
+      'Le texte a changé. Vérifiez à nouveau ce choix.',
+  'Order updates are not marketing: they are set under Notifications in Settings.':
+      'Le suivi des commandes n\'est pas de la publicité : il se règle dans Paramètres, Notifications.',
+  'Help improve TastyLife?':
+      'Aider à améliorer TastyLife ?',
+  'Yes, share':
+      'Oui, partager',
+  'No thanks':
+      'Non merci',
+  'Get offers from TastyLife?':
+      'Recevoir les offres de TastyLife ?',
+  'Yes, send me offers':
+      'Oui, envoyez-moi des offres',
+  'You can change this at any time in Settings, Privacy choices.':
+      'Vous pouvez changer cela à tout moment dans Paramètres, Choix de confidentialité.',
+  'Help improve the app':
+      'Aider à améliorer l\'application',
+  'Share how you use the app (screens opened, errors), without your name, so we can fix problems.':
+      'Partager la façon dont vous utilisez l\'application (écrans ouverts, erreurs), sans votre nom, pour que nous puissions corriger les problèmes.',
+  'Offers by notification':
+      'Offres par notification',
+  'Discounts and news from TastyLife and its restaurants, as notifications on this phone.':
+      'Réductions et nouveautés de TastyLife et de ses restaurants, en notifications sur ce téléphone.',
+  'Offers by SMS':
+      'Offres par SMS',
+  'Discounts and news by text message to your number.':
+      'Réductions et nouveautés par SMS à votre numéro.',
+  'Offers by email':
+      'Offres par e-mail',
+  'Discounts and news to your email address.':
+      'Réductions et nouveautés à votre adresse e-mail.',
+  'Offers chosen for you':
+      'Offres choisies pour vous',
+  'Use what you order to choose which offers and restaurants we show you first.':
+      'Utiliser ce que vous commandez pour choisir les offres et restaurants montrés en premier.',
+  // After ordering: tracking timeline, help from the order, rating, chat.
+  'How was it?':
+      'C\'était comment ?',
+  'The food':
+      'Le repas',
+  'The driver':
+      'Le livreur',
+  'Send and tip {amount}':
+      'Envoyer et donner {amount} de pourboire',
+  'Missing item':
+      'Article manquant',
+  'Wrong item':
+      'Mauvais article',
+  'Late':
+      'En retard',
+  'Sorted':
+      'C\'est réglé',
+  'We have your report':
+      'Nous avons reçu votre signalement',
+  'What went wrong?':
+      'Quel est le problème ?',
+  'Which items?':
+      'Quels articles ?',
+  'Tell us more (optional)':
+      'Dites-nous en plus (facultatif)',
+  'Photos (up to 3)':
+      'Photos (jusqu\'à 3)',
+  'Take a photo':
+      'Prendre une photo',
+  'Choose a photo':
+      'Choisir une photo',
+  'Photos are seen only by our support team and deleted some time after your case is closed.':
+      'Les photos ne sont vues que par notre équipe d\'assistance et sont supprimées quelque temps après la clôture de votre dossier.',
+  'Rate your order':
+      'Notez votre commande',
+  'Messages from your driver: {count} unread':
+      'Messages de votre livreur : {count} non lus',
+  'Message your driver':
+      'Écrire à votre livreur',
+  'typing…':
+      'écrit…',
+  'Messages are not available right now.':
+      'Les messages ne sont pas disponibles pour le moment.',
+  'Messages are possible during the delivery and up to 30 minutes after it.':
+      'Les messages sont possibles pendant la livraison et jusqu\'à 30 minutes après.',
+  'Write to your driver about the delivery: where to find you, the gate, the floor.':
+      'Écrivez à votre livreur au sujet de la livraison : où vous trouver, le portail, l\'étage.',
+  'Write a message':
+      'Écrire un message',
+  'Not sent. Tap to try again.':
+      'Non envoyé. Touchez pour réessayer.',
+  'Read':
+      'Lu',
+  'A phone number or email was hidden.':
+      'Un numéro de téléphone ou un e-mail a été masqué.',
+  'Messages with your driver':
+      'Messages avec votre livreur',
+  'Accepted by the restaurant':
+      'Acceptée par le restaurant',
+  '{step} at {time}':
+      '{step} à {time}',
+  // Promoted banners and cover photos (owner request, like HungerStation).
+  'Ad': 'Pub',
+  'Ad: {title}': 'Pub : {title}',
+  'Picked for you': 'Choisis pour vous',
+  'This offer is not available where you are.':
+      "Cette offre n'est pas disponible là où vous êtes.",
+  'Promo code': 'Code promo',
+  'Type this code at checkout to use it.':
+      'Saisissez ce code au paiement pour en profiter.',
+  'Copy code': 'Copier le code',
+  'Code copied.': 'Code copié.',
+  '{name} cover photo': 'Photo de couverture de {name}',
+
+  // --- Package 1, Browse & menu (customer app close-out) ---
+  'Add {amount} more to avoid the {fee} small-order fee':
+      'Ajoutez {amount} pour éviter les frais de petite commande de {fee}',
+  'Add {amount} more to order': 'Ajoutez {amount} pour commander',
+  'Add {dish} to your bag': 'Ajouter {dish} à votre panier',
+  'At {restaurant}': 'Chez {restaurant}',
+  'Buy {buy}, get {get} free': '{buy} achetés, {get} offert(s)',
+  'No code needed: it is taken off at checkout.':
+      'Pas besoin de code : la réduction est appliquée au paiement.',
+  'Code {code} copied. Paste it at checkout.':
+      'Code {code} copié. Collez-le au moment de payer.',
+  'Deals from restaurants that deliver to you will show up here.':
+      'Les offres des restaurants qui vous livrent apparaîtront ici.',
+  'Keep {place}': 'Garder {place}',
+  'No offers near you right now': 'Aucune offre près de vous pour le moment',
+  'Not delivering to you right now': 'Ne vous livre pas en ce moment',
+  'On orders of {amount} or more': 'Pour les commandes de {amount} ou plus',
+  'One less': 'Un de moins',
+  'One tap puts it back in your bag': 'Un geste et il revient dans votre panier',
+  'One use per customer. Type the code at checkout.':
+      'Une utilisation par client. Saisissez le code au moment de payer.',
+  'Ordered {count} times': 'Commandé {count} fois',
+  'Up to {amount} off': "Jusqu'à {amount} de réduction",
+  'View bag · 1 item': 'Voir le panier · 1 article',
+  'View bag · {count} items': 'Voir le panier · {count} articles',
+  'Your bag is from {restaurant}, which does not deliver to {place}.':
+      'Votre panier vient de {restaurant}, qui ne livre pas à {place}.',
+  'Your first order only': 'Votre première commande uniquement',
+  'Your usual': 'Vos habitudes',
+  '{amount} off': '{amount} de réduction',
+  '{dish} and {count} more': '{dish} et {count} de plus',
+  '{dish} is in your bag': '{dish} est dans votre panier',
+  '{dish} is not available right now.': "{dish} n'est pas disponible pour le moment.",
+  '{percent}% off': '-{percent} %',
+  // Live chat with support and marketing agreement (close-out).
+  'Chat with support':
+      'Discuter avec le support',
+  'Someone from support is with you':
+      'Une personne du support est avec vous',
+  'Chat closed: points were added to your account':
+      'Discussion terminée : des points ont été ajoutés à votre compte',
+  'Chat closed: your payment is being given back':
+      'Discussion terminée : votre paiement est en cours de remboursement',
+  'Chat closed: we did not hear back from you':
+      'Discussion terminée : nous n’avons pas eu de réponse de votre part',
+  'Chat closed':
+      'Discussion terminée',
+  'Not sent. Try again.':
+      'Non envoyé. Réessayez.',
+  'Write to us here. Someone from support usually answers within a few minutes.':
+      'Écrivez-nous ici. Une personne du support répond en général en quelques minutes.',
+  'This chat is closed. Write again to start a new one.':
+      'Cette discussion est terminée. Écrivez à nouveau pour en commencer une nouvelle.',
+  'Your message':
+      'Votre message',
+  'Support':
+      'Support',
+  'Deals from restaurants and TastyLife. Separate from order updates; change it at any time.':
+      'Les offres des restaurants et de TastyLife. À part des nouvelles des commandes ; modifiable à tout moment.',
+  'Last changed':
+      'Dernière modification',
+  // Trust and safety (enterprise gaps B4).
+  'Confirm it is you':
+      'Confirmez que c\'est vous',
+  'For your safety, enter the code we sent to {phone} to place this order.':
+      'Pour votre sécurité, saisissez le code envoyé au {phone} pour passer cette commande.',
+  'Confirm and place order':
+      'Confirmer et commander',
+  'Sign out all other devices?':
+      'Déconnecter tous les autres appareils ?',
+  'Every other phone signed in to your account will need the sign-in code again. This phone stays signed in.':
+      'Chaque autre téléphone connecté à votre compte devra saisir à nouveau le code de connexion. Ce téléphone reste connecté.',
+  'Sign out others':
+      'Déconnecter les autres',
+  '{count} other devices signed out.':
+      '{count} autres appareils déconnectés.',
+  'Signed-in devices':
+      'Appareils connectés',
+  'If you see a phone you do not know, sign it out. Its owner will need a code sent to your number to get back in.':
+      'Si vous voyez un téléphone que vous ne connaissez pas, déconnectez-le. Pour revenir, il faudra un code envoyé à votre numéro.',
+  'This phone':
+      'Ce téléphone',
+  'Last used {when}':
+      'Dernière utilisation : {when}',
+  'Sign out all other devices':
+      'Déconnecter tous les autres appareils',
+  'Sign out':
+      'Déconnecter',
 };

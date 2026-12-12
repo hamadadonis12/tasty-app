@@ -30,7 +30,25 @@ class DriverColors {
   DriverColors._();
 
   /// "Online": a dark green that stays readable in full sun, with white text.
+  /// Kept for the dot beside "Online"; the controls themselves are orange.
   static const Color online = Color(0xFF17703A);
+
+  /// The page behind cards: warm white, so white cards stand out in sun.
+  static const Color page = Color(0xFFF7F5F2);
+}
+
+/// Shadows strong enough to lift a card off a bright map in daylight. The
+/// shared tokens' shadows are made for an indoor screen and vanish outside.
+class DriverShadows {
+  DriverShadows._();
+
+  static const List<BoxShadow> float = [
+    BoxShadow(color: Color(0x2E000000), blurRadius: 18, offset: Offset(0, 6)),
+  ];
+
+  static const List<BoxShadow> card = [
+    BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 3)),
+  ];
 }
 
 /// Amounts arrive as integer centimes and are formatted once, here.
@@ -344,8 +362,9 @@ class _OfferCountdownState extends State<OfferCountdown> {
               CircularProgressIndicator(
                 value: left,
                 strokeWidth: 7,
-                backgroundColor: TastyColors.surfaceContainerHigh,
-                color: urgent ? TastyColors.error : TastyColors.brandInk,
+                strokeCap: StrokeCap.round,
+                backgroundColor: TastyColors.brandOrangeSoft,
+                color: urgent ? TastyColors.error : TastyColors.brandOrange,
               ),
               Padding(
                 padding: const EdgeInsets.all(14),
@@ -491,8 +510,8 @@ class DriverPlaceholder extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 44, color: TastyColors.brandMuteSoft),
-            const SizedBox(height: 16),
+            DriverIllustration(icon: icon),
+            const SizedBox(height: 18),
             Text(
               title,
               textAlign: TextAlign.center,
@@ -534,6 +553,26 @@ Future<void> callNumber(BuildContext context, String number) async {
   }
 }
 
+/// Opens the phone's messages app on [number], with [text] ready to send.
+/// Says so when it could not.
+Future<void> messageNumber(BuildContext context, String number, String text) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final message = AppLocalizations.of(context).couldNotMessage(number);
+  var opened = false;
+  try {
+    // The body is encoded by hand: Uri's own query encoding writes spaces as
+    // "+", which some messages apps show as they are.
+    opened = await launchUrl(
+      Uri(scheme: 'sms', path: number.replaceAll(' ', ''), query: 'body=${Uri.encodeComponent(text)}'),
+    );
+  } catch (_) {
+    opened = false;
+  }
+  if (!opened) {
+    messenger?.showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
 /// A small "Call" button beside a detail row.
 class DriverCallButton extends StatelessWidget {
   const DriverCallButton({super.key, required this.label, required this.number});
@@ -552,4 +591,400 @@ class DriverCallButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A friendly picture for empty states and explainers, drawn from simple
+/// shapes in the brand colours: an icon on an orange disc, inside two soft
+/// rings, with a couple of small dots. No image files, so it is sharp at
+/// every size and costs nothing to ship.
+class DriverIllustration extends StatelessWidget {
+  const DriverIllustration({super.key, required this.icon, this.size = 132});
+
+  final IconData icon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              width: size,
+              height: size,
+              decoration: const BoxDecoration(color: TastyColors.brandOrangeTint, shape: BoxShape.circle),
+            ),
+            Container(
+              width: size * 0.74,
+              height: size * 0.74,
+              decoration: const BoxDecoration(color: TastyColors.brandOrangeSoft, shape: BoxShape.circle),
+            ),
+            Container(
+              width: size * 0.48,
+              height: size * 0.48,
+              decoration: const BoxDecoration(
+                color: TastyColors.brandOrange,
+                shape: BoxShape.circle,
+                boxShadow: DriverShadows.card,
+              ),
+              child: Icon(icon, size: size * 0.24, color: TastyColors.brandInk),
+            ),
+            Positioned(top: size * 0.10, right: size * 0.14, child: _Dot(size: size * 0.07)),
+            Positioned(bottom: size * 0.16, left: size * 0.08, child: _Dot(size: size * 0.05, ink: true)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot({required this.size, this.ink = false});
+
+  final double size;
+  final bool ink;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: ink ? TastyColors.brandInk : TastyColors.brandOrangeDeep, shape: BoxShape.circle),
+    );
+  }
+}
+
+/// The driver's photo when the server sends one, otherwise their initials
+/// on an orange disc, the way rider apps do before a photo exists. A photo
+/// that fails to load falls back to the initials too.
+class DriverAvatar extends StatelessWidget {
+  const DriverAvatar({super.key, required this.name, this.size = 48, this.photoUrl});
+
+  final String name;
+  final double size;
+  final String? photoUrl;
+
+  static String initialsOf(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '';
+    final first = parts.first.characters.first;
+    final last = parts.length > 1 ? parts.last.characters.first : '';
+    return (first + last).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final initials = initialsOf(name);
+    final fallback = initials.isEmpty
+        ? Icon(Icons.person, color: TastyColors.brandInk, size: size * 0.55)
+        : Text(
+            initials,
+            // Fixed: the initials must fit the disc at any text size.
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: size * 0.38, color: TastyColors.brandInk),
+          );
+    final url = photoUrl;
+
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: TastyColors.brandOrange,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: size >= 56 ? 3 : 2),
+      ),
+      child: url == null
+          ? fallback
+          : Image.network(
+              url,
+              key: const Key('driver-photo'),
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => Center(child: fallback),
+            ),
+    );
+  }
+}
+
+/// Where the driver stands, as rider apps show it at the top of the map.
+enum DriverStatus { offline, online, onDelivery }
+
+/// "Offline", "Online" or "On delivery", in a pill: grey, orange, black.
+class DriverStatusPill extends StatelessWidget {
+  const DriverStatusPill({super.key, required this.status});
+
+  final DriverStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final (label, background, foreground, dot) = switch (status) {
+      DriverStatus.offline => (l.statusOffline, TastyColors.surfaceContainerLowest, TastyColors.brandInk, TastyColors.brandMute),
+      DriverStatus.online => (l.statusOnline, TastyColors.brandOrange, TastyColors.brandInk, TastyColors.brandInk),
+      DriverStatus.onDelivery => (l.statusOnDelivery, TastyColors.brandInk, Colors.white, TastyColors.brandOrange),
+    };
+
+    return Semantics(
+      label: label,
+      excludeSemantics: true,
+      child: Container(
+        key: Key('status-pill-${status.name}'),
+        constraints: const BoxConstraints(minHeight: DriverMetrics.minTouchTarget),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: TastyRadii.pillRadius,
+          boxShadow: DriverShadows.float,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(width: 10, height: 10, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: foreground),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// White card with a soft edge: the one surface every screen builds on.
+class DriverCard extends StatelessWidget {
+  const DriverCard({super.key, required this.child, this.padding = const EdgeInsets.all(18), this.color});
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color ?? TastyColors.surfaceContainerLowest,
+        borderRadius: TastyRadii.cardRadius,
+        border: Border.all(color: TastyColors.brandLine),
+        boxShadow: DriverShadows.card,
+      ),
+      child: child,
+    );
+  }
+}
+
+/// A small heading over a group of cards.
+class DriverSectionTitle extends StatelessWidget {
+  const DriverSectionTitle(this.text, {super.key, this.trailing});
+
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(text, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: TastyColors.brandInk)),
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// One figure with its name under it ("5 300 CDF / Earned").
+class DriverStatTile extends StatelessWidget {
+  const DriverStatTile({super.key, required this.icon, required this.value, required this.label});
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '$label: $value',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: TastyColors.surfaceContainerLow, borderRadius: TastyRadii.lgRadius),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 20, color: TastyColors.brandOrangeDeep),
+            const SizedBox(height: 8),
+            Text(
+              value,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: TastyColors.brandInk, height: 1.15),
+            ),
+            const SizedBox(height: 2),
+            Text(label, style: const TextStyle(fontSize: 13, color: TastyColors.onSurfaceVariant)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// How serious a [DriverTaskRow] is.
+enum TaskTone { info, warning, error }
+
+/// Something the driver has to do, as one tappable row: an icon, what is
+/// wrong in a few words, and what tapping does ("Upload", "Allow"). Used for
+/// whatever stands between the driver and going online, so each one is a
+/// way to fix it rather than a sentence to read.
+class DriverTaskRow extends StatelessWidget {
+  const DriverTaskRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.body,
+    this.actionLabel,
+    this.actionKey,
+    this.onTap,
+    this.tone = TaskTone.warning,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? body;
+
+  /// The word on the button at the right; the whole row is tappable.
+  final String? actionLabel;
+
+  /// Key on the tappable part, for tests.
+  final Key? actionKey;
+  final VoidCallback? onTap;
+  final TaskTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final (tint, ink) = switch (tone) {
+      TaskTone.info => (TastyColors.brandOrangeSoft, TastyColors.onPrimaryFixedVariant),
+      TaskTone.warning => (TastyColors.warningContainer, TastyColors.onWarningContainer),
+      TaskTone.error => (TastyColors.errorContainer, TastyColors.onErrorContainer),
+    };
+
+    return Semantics(
+      container: true,
+      liveRegion: tone == TaskTone.error,
+      child: Material(
+        color: TastyColors.surfaceContainerLowest,
+        shape: RoundedRectangleBorder(
+          borderRadius: TastyRadii.lgRadius,
+          side: BorderSide(color: tone == TaskTone.error ? TastyColors.error : TastyColors.brandLine, width: 1.2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: actionKey,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: DriverMetrics.largeTouchTarget),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
+                    child: Icon(icon, size: 22, color: ink),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: TastyColors.brandInk, height: 1.3),
+                        ),
+                        if (body != null && body!.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(body!, style: const TextStyle(fontSize: 13, color: TastyColors.onSurfaceVariant, height: 1.35)),
+                        ],
+                        if (actionLabel != null && onTap != null) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            actionLabel!,
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: TastyColors.brandOrangeDeep),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (onTap != null) ...[
+                    const SizedBox(width: 6),
+                    const Icon(Icons.chevron_right, color: TastyColors.brandMute),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small status chip ("Approved", "Missing"), coloured by meaning.
+class DriverChip extends StatelessWidget {
+  const DriverChip({super.key, required this.label, required this.background, required this.foreground, this.icon});
+
+  final String label;
+  final Color background;
+  final Color foreground;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      // A width limit, so the label can shorten itself even inside a Row
+      // that gives the chip all the room it asks for.
+      constraints: const BoxConstraints(maxWidth: 260),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(color: background, borderRadius: TastyRadii.pillRadius),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[Icon(icon, size: 14, color: foreground), const SizedBox(width: 4)],
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: foreground),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "45 min" or "3 h 20 min", from seconds.
+String formatDuration(AppLocalizations l, int seconds) {
+  final minutes = (seconds / 60).floor();
+  if (minutes < 60) return l.durationMinutes(minutes);
+  return l.durationHoursMinutes(minutes ~/ 60, minutes % 60);
 }

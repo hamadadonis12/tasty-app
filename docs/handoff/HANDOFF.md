@@ -1,11 +1,11 @@
-# Handoff: where the work stopped (11 Dec 2026)
+# Handoff: where the work stopped (12 Dec 2026)
 
 Read this first if you are continuing in Cursor or on the MacBook.
 
 ## Where the code is
-- Repository: `hagsak/Tastylife-Mobile-app-and-portals-`
-- Branch: `release/tracker-close-out`. Pull request **#62** against `hagob-code` (an exact copy of Adonis's `hagob-code` at `97d90931`). Not merged.
-- To bring it into Adonis's repo: push this branch there and open a PR against `hagob-code`.
+- Repository: `hagsak/Tastylife-Mobile-app-and-portals-`, branch `main`.
+- The cloud session's `release/tracker-close-out` (up to `42e3fb58`) is merged into `main`: see "Close-out merged into main" below for what was combined and what was decided.
+- To bring it into Adonis's repo: push `main` there and open a PR against `hagob-code`.
 
 ## Done and in the branch
 - Tracker close-out:
@@ -67,6 +67,83 @@ The plan is in `docs/handoff/hungerstation-experience-plan.md`. Built in the cus
 - **Late cancel-and-refund (S4):** 20 minutes past the end of the arrival window (or 60 minutes after the restaurant got it, with no window), and before pickup, the customer can cancel an accepted order with a full refund (`late_order`); tracking shows a "Your order is late" card. Settings: `ORDER_LATE_CANCEL_*`.
 
 Everything in the plan is built. Left out on purpose: photos and the case reference in My cases rows, and the late cancel in the Help sheet.
+
+
+## Added on 12 Dec 2026 (second round)
+All in this branch, merged and checked together: 1,982 API tests passed (after the third round), 5 skipped for Kafka; phpstan 0 errors; owner and admin portals tested and built; push service and deploy tests passed.
+
+- **Firebase:**
+  - staging and production projects, settings for both apps in `apps/firebase/`;
+  - `scripts/mobile/firebase-config.sh`;
+  - `docs/ops/firebase.md`.
+- **iPhone Live Activity v2:**
+  - HungerStation layout: logo plus arrival time in the Dynamic Island; driver, car and plate on the card;
+  - one setting for the bundle and App Group in `apps/customer/ios/Flutter/AppGroup.xcconfig` (bundle `com.hagobsarkissian.tastylife`);
+  - `APNS_CUSTOMER_BUNDLE_ID`.
+- **Driver app redesign v2:**
+  - real map, or a "Map unavailable" card;
+  - location explainer, slide to go online, swipe to accept;
+  - earnings chart and documents.
+- **Customer app:**
+  - quick add, address sheet, Offers, "Your usual", placeholders and cached lists;
+  - cover photos and banners;
+  - live tracking map and timeline;
+  - Help with photos and automatic credit;
+  - rating with tip;
+  - driver–customer chat;
+  - consent prompts;
+  - remote config screens.
+- **Restaurant portal:**
+  - new look and live kitchen board;
+  - offers, reports, reviews, bulk menu table, kitchen tickets;
+  - Deliverect-style hours (per channel, special days), busy/pause, auto-accept;
+  - several menus with per-branch prices;
+  - compliance (papers, contract, payout account);
+  - POS Integrations page.
+- **Admin console:**
+  - new look;
+  - banners (ads), zones on a map, app settings, status page;
+  - restaurant papers queue;
+  - POS integrations;
+  - order chat view;
+  - help rules.
+- **POS integration:**
+  - `docs/integrations/pos-api.md`, the Postman kit in `docs/integrations/postman/`;
+  - `pos:sandbox-issue`;
+  - needs `PARTNER_WEBHOOKS_ENABLED=true`.
+- **Crash reports and analytics** (consent-based): `docs/events/client-events.md`.
+
+## Close-out merged into main (12 Dec 2026)
+`main` (HungerStation rounds 1-3, already on staging and TestFlight) and `release/tracker-close-out` built some of the same things twice. Where they overlapped, main's contract won, because the released apps depend on it; close-out's own features were kept.
+
+- **Offers:** one source, `Promotions\RestaurantOffers`, worked out live on every request, for the restaurant rows, the menu header and the Deals list (`GET /customer/restaurants/offers`). Only advertised codes tied to the restaurant are shown; a code for every restaurant is not one restaurant's offer. `kind` is `percent_off` or `amount_off`. Each offer carries main's `label` and `conditions` plus close-out's figures (`id`, `code`, `percent_bps`, `amount_minor`, `currency`, `min_subtotal_minor`, `max_discount_minor`, `first_order_only`, `ends_at`, `saving_bps`). Order: codes anyone may use first, then the biggest saving on a typical bag (`ORDER_OFFERS_REFERENCE_BASKET_CENTIMES`). Close-out's cached `StorefrontOffers` / `StorefrontOfferList` were removed.
+- **Restaurant rows:** close-out's cover and logo sizes (`RestaurantImages`), still https links or null (`RestaurantImages::httpsLink`); `free_delivery`, `minimum_order_centimes` and `small_order_fee_centimes` next to main's fee fields.
+- **Problem-report photos:** main's tables, routes and storage (`support.dispute_photos`, signed customer links, the audited admin route), with close-out's photos-at-report-time, item lines and automatic resolution added. Close-out's migration only adds `width` and `height`. The customer hears about a case once: main's `support.case_changed` push (close-out's second `dispute.updated` push was dropped).
+- **Calls:** main's TURN over TLS on 5349 with Caddy's certificate (`docs/ops/in-app-calls.md`).
+- **Migrations:** checked on a database at main's schema: the 25 new ones apply, roll back and re-apply, and the result matches a fresh install.
+- **Cover uploads:** `imagescale` with bicubic returns false on some GD builds (system libgd 2.3); it now falls back to the default filter instead of saving a cover with no sizes.
+- **Staging:** close-out changed `deploy/Caddyfile` (admin map tiles in the portal CSP, the status page). The staging shared-host Caddyfile on the server is not in git and is updated by hand to match.
+
+## Mac developer, in this order
+1. `scripts/mobile/firebase-config.sh staging`.
+2. In `apps/customer` and `apps/driver`:
+   - `flutter pub get`, `pod install`;
+   - `flutter analyze`, `flutter test`;
+   - commit the lock files.
+   New packages: `flutter_webrtc`, `flutter_callkit_incoming`, `firebase_analytics`, `firebase_crashlytics`, `google_maps_flutter` (driver).
+3. Driver goldens: `flutter test test/driver_screens_test.dart --update-goldens`.
+4. Xcode:
+   - widget extension and App Group `group.com.hagobsarkissian.tastylife` (`docs/ops/ios-live-activity.md`);
+   - VoIP and push capabilities (`docs/ops/in-app-calls.md`);
+   - add `GoogleService-Info.plist` to Runner.
+5. Apple `.p8` key into both Firebase projects and onto the server (`APNS_*`).
+
+## Still to build
+- **Wave B left:** B5 wallet and payout automation (needs the payment provider), B6 admin SSO.
+- **City filter missing:** finance overview, analytics and downloads have no city filter yet (city-limited admins are refused them).
+- **Owner portal:** doesn't send `preparation_minutes` on accept yet (the API supports it).
+- **Not yet available:** per-branch prices for extras and combos; POS pause per extra.
+- **Road routes on maps:** need a routing provider.
 
 ## Checks to run before pushing
 - **API** (`apps/api`):

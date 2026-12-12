@@ -167,6 +167,70 @@ final class CatalogueAndRatingsTest extends TestCase
     }
 
     #[Test]
+    public function the_rating_screen_offers_quick_tags_shows_once_and_feeds_the_restaurant_and_driver(): void
+    {
+        $driver = Driver::factory()->approved()->create();
+        $order = $this->deliveredOrder(driver: $driver);
+        $user = $this->customerUser();
+        $path = "/api/v1/customer/orders/{$order->public_id}/rating";
+
+        $screen = $this->actingAs($user)->getJson($path)->assertOk()
+            ->assertJsonPath('data.prompt', true)
+            ->assertJsonPath('data.driver_rateable', true)
+            ->assertJsonPath('data.tags.restaurant.0.code', 'tasty')
+            ->assertJsonPath('data.tags.restaurant.0.positive', true)
+            ->assertJsonPath('data.tags.driver.0.code', 'friendly');
+        $this->assertContains('cold', array_column($screen->json('data.tags.restaurant'), 'code'));
+
+        // Shown once on its own: after "seen" it is no longer offered as a
+        // prompt, but the order can still be rated.
+        $this->actingAs($user)->postJson("{$path}/seen")->assertOk();
+        $this->actingAs($user)->getJson($path)->assertOk()
+            ->assertJsonPath('data.prompt', false)
+            ->assertJsonPath('data.rateable', true);
+
+        $this->actingAs($user)->postJson($path, [
+            'restaurant_score' => 2, 'driver_score' => 5,
+            'restaurant_tags' => ['cold', 'tasty', 'cold'], 'driver_tags' => ['friendly', 'fast'],
+        ])->assertCreated()
+            ->assertJsonPath('data.restaurant_tags', ['tasty', 'cold'])
+            ->assertJsonPath('data.driver_tags', ['friendly', 'fast']);
+
+        $this->actingAs($user)->getJson($path)->assertOk()->assertJsonPath('data.prompt', false)
+            ->assertJsonPath('data.rating.restaurant_tags.1', 'cold');
+
+        // The driver's score shows in their own profile.
+        $this->actingAs($driver->user)->getJson('/api/v1/driver/profile')->assertOk()
+            ->assertJsonPath('data.rating.average', 5)
+            ->assertJsonPath('data.rating.count', 1);
+
+        // The restaurant sees the tags in its reviews.
+        $this->actingAs($this->owner)->getJson("/api/v1/owner/restaurants/{$this->restaurant->public_id}/ratings")->assertOk()
+            ->assertJsonPath('data.0.tags.1.code', 'cold')
+            ->assertJsonPath('data.0.tags.1.label', 'Arrived cold');
+    }
+
+    #[Test]
+    public function an_unknown_tag_or_a_driver_tag_without_a_driver_is_refused(): void
+    {
+        $user = $this->customerUser();
+        $order = $this->deliveredOrder(driver: Driver::factory()->approved()->create());
+        $this->actingAs($user)->postJson("/api/v1/customer/orders/{$order->public_id}/rating", [
+            'restaurant_score' => 4, 'restaurant_tags' => ['made_up'],
+        ])->assertStatus(422);
+
+        $pickup = Order::factory()->create([
+            'branch_id' => $this->branch->id, 'customer_id' => $this->customer->id, 'status' => OrderStatus::Delivered,
+            'fulfilment' => 'pickup', 'placed_at' => now()->subHour(), 'delivered_at' => now()->subMinutes(5),
+        ]);
+        $this->actingAs($user)->getJson("/api/v1/customer/orders/{$pickup->public_id}/rating")->assertOk()
+            ->assertJsonPath('data.driver_rateable', false);
+        $this->actingAs($user)->postJson("/api/v1/customer/orders/{$pickup->public_id}/rating", [
+            'restaurant_score' => 4, 'driver_tags' => ['friendly'],
+        ])->assertStatus(422);
+    }
+
+    #[Test]
     public function only_a_delivered_order_of_your_own_within_two_weeks_can_be_rated(): void
     {
         $user = $this->customerUser();

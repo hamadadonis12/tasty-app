@@ -5,6 +5,7 @@ import { LoadFailure } from "@/components/load-failure";
 import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import type { PayoutAccount } from "@/lib/driver-terms-types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { PageHeader, ViewTabs } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -35,18 +36,15 @@ export default async function PayoutAccountsPage({ searchParams }: { searchParam
 
   return (
     <>
-      <Link href="/drivers" className="text-sm underline">
-        {t("src_layout.drivers")}
-      </Link>
-      <h1 className="text-xl font-semibold">{t("payout.title")}</h1>
+      <PageHeader
+        title={t("payout.title")}
+        breadcrumbs={[{ label: t("src_layout.drivers"), href: "/drivers" }]}
+      />
 
-      <nav className="flex gap-3 text-sm">
-        {FILTERS.map((s) => (
-          <Link key={s} href={`/drivers/payout-accounts?status=${s}`} className={s === shown ? "font-semibold underline" : "text-black/70"}>
-            {t(`payout.filter.${s}`)}
-          </Link>
-        ))}
-      </nav>
+      <ViewTabs
+        label={t("page.filters")}
+        items={FILTERS.map((s) => ({ href: `/drivers/payout-accounts?status=${s}`, label: t(`payout.filter.${s}`), current: s === shown }))}
+      />
 
       <Card title={t(`payout.filter.${shown}`)}>
         {rows.length === 0 ? (

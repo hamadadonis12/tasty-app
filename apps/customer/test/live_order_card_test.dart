@@ -49,9 +49,16 @@ void main() {
 
       expect(content.restaurantName, 'Burger Palace');
       expect(content.headline, 'On the way');
-      expect(content.etaWindow, contains('12:45'));
+      // The order card's sentence and window (12:40 - 12:55 for 12:45).
+      expect(content.sentence, 'Your order is on its way');
+      expect(content.etaWindow, contains('12:40'));
+      expect(content.etaWindow, contains('12:55'));
+      expect(content.etaFrom!.toLocal(), DateTime(2026, 12, 10, 12, 40));
+      expect(content.etaTo!.toLocal(), DateTime(2026, 12, 10, 12, 55));
       expect(content.driverName, 'Papy');
       expect(content.onTime, isTrue);
+      // The third part of the bar, half filled.
+      expect((content.step, content.stepFraction), (2, 0.5));
       expect(content.progress, greaterThan(0.5));
     });
 
@@ -60,12 +67,19 @@ void main() {
 
       expect(content.headline, TrackingController.orderStatusLabel(order('accepted'), null));
       expect(content.etaWindow, isEmpty);
+      expect(content.etaFrom, isNull);
       expect(content.driverName, isEmpty);
       expect(content.onTime, isNull);
+      expect(content.sentence, 'Burger Palace is preparing your order');
     });
 
-    test('late only once the estimate has clearly passed', () {
-      final eta = DateTime(2026, 12, 10, 12, 20);
+    test('late only once the arrival window has passed, as the server says', () {
+      // Window 12:20 - 12:35 for 12:28: still on time at 12:30.
+      final onTime = LiveOrderCard.contentFor(order('picked_up'), tracking('picked_up', eta: DateTime(2026, 12, 10, 12, 28)), now: now)!;
+      expect(onTime.onTime, isTrue);
+
+      // Window 12:05 - 12:20 for 12:12: late at 12:30.
+      final eta = DateTime(2026, 12, 10, 12, 12);
       final content = LiveOrderCard.contentFor(order('picked_up'), tracking('picked_up', eta: eta), now: now)!;
       expect(content.onTime, isFalse);
     });

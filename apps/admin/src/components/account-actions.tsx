@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 
-import { accountAction, createAdministrator } from "@/lib/actions";
+import { accountAction } from "@/lib/actions";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { ErrorPanel } from "./ui";
 import { useT } from "@/components/i18n-provider";
@@ -23,7 +23,7 @@ export function AccountActions({ userId, suspended }: { userId: string; suspende
         name="action"
         value={action}
         onChange={(event) => setAction(event.target.value as (typeof ACTIONS)[number])}
-        className="rounded-xl border border-black/15 bg-white px-2 py-1.5"
+        className="rounded-xl border border-black/15 bg-surface px-2 py-1.5"
       >
         {ACTIONS.filter((a) => (suspended ? a !== "suspend" : a !== "reinstate")).map((a) => (
           <option key={a} value={a}>
@@ -36,13 +36,13 @@ export function AccountActions({ userId, suspended }: { userId: string; suspende
         required
         minLength={3}
         placeholder={t("src_c_delivery_controls.recorded_in_the_audit_trail")}
-        className="min-w-48 flex-1 rounded-xl border border-black/15 bg-white px-3 py-1.5"
+        className="min-w-48 flex-1 rounded-xl border border-black/15 bg-surface px-3 py-1.5"
       />
       <ConfirmSubmit
         label={t(`accounts.action.${action}` as MessageKey)}
         pendingLabel={t("src_c_delivery_controls.working")}
         pending={pending}
-        className={`rounded-xl px-3 py-1.5 font-semibold ${action === "suspend" ? "bg-red-700 text-white" : "bg-ink text-white"}`}
+        className={`rounded-xl px-3 py-1.5 font-semibold ${action === "suspend" ? "bg-red-700 text-white" : "bg-primary text-on-primary"}`}
       />
       {state && !state.ok && <ErrorPanel title={t("accounts.failed")} detail={state.message} />}
       {state?.ok && (
@@ -50,25 +50,6 @@ export function AccountActions({ userId, suspended }: { userId: string; suspende
           {state.message}
         </p>
       )}
-    </form>
-  );
-}
-
-export function AdministratorInvite() {
-  const t = useT();
-  const [state, submit, pending] = useActionState(createAdministrator, null);
-
-  return (
-    <form action={submit} className="flex flex-wrap items-end gap-2 text-sm">
-      <input name="name" required placeholder={t("accounts.name")} className="rounded-xl border border-black/15 bg-white px-3 py-1.5" />
-      <input name="email" type="email" required placeholder={t("src_c_owner_invite.email")} className="rounded-xl border border-black/15 bg-white px-3 py-1.5" />
-      <ConfirmSubmit
-        label={t("accounts.addAdmin")}
-        pendingLabel={t("src_c_delivery_controls.working")}
-        pending={pending}
-        className="rounded-xl bg-ink px-3 py-1.5 font-semibold text-white"
-      />
-      {state && <p className={`w-full ${state.ok ? "text-emerald-800" : "text-red-800"}`}>{state.message}</p>}
     </form>
   );
 }

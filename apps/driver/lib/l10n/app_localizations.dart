@@ -124,10 +124,10 @@ abstract class AppLocalizations {
   /// **'No connection. We will keep trying.'**
   String get networkOffline;
 
-  /// Sign-in did not return a session. Please try again.
+  /// Sign-in did not work. Please try again.
   ///
   /// In en, this message translates to:
-  /// **'Sign-in did not return a session. Please try again.'**
+  /// **'Sign-in did not work. Please try again.'**
   String get signInNoSession;
 
   /// Customer
@@ -334,10 +334,10 @@ abstract class AppLocalizations {
   /// **'Location is up to date'**
   String get locationFresh;
 
-  /// Development build: using a fixed Kinshasa location, not this device.
+  /// Test location
   ///
   /// In en, this message translates to:
-  /// **'Development build: using a fixed Kinshasa location, not this device.'**
+  /// **'Test location'**
   String get simulatedLocation;
 
   /// Refresh location
@@ -358,10 +358,10 @@ abstract class AppLocalizations {
   /// **'Sign out'**
   String get signOut;
 
-  /// You are offline. We will keep trying, and refresh everything from the server as soon as you are back.
+  /// No connection. We will keep trying and update everything as soon as you are back.
   ///
   /// In en, this message translates to:
-  /// **'You are offline. We will keep trying, and refresh everything from the server as soon as you are back.'**
+  /// **'No connection. We will keep trying and update everything as soon as you are back.'**
   String get offlineBanner;
 
   /// Estimated arrival
@@ -472,10 +472,10 @@ abstract class AppLocalizations {
   /// **'Delivery'**
   String get delivery;
 
-  /// You are offline. Your delivery is safe — we will refresh it from the server when you reconnect.
+  /// No connection. Your delivery is safe — it will update as soon as you are back.
   ///
   /// In en, this message translates to:
-  /// **'You are offline. Your delivery is safe — we will refresh it from the server when you reconnect.'**
+  /// **'No connection. Your delivery is safe — it will update as soon as you are back.'**
   String get offlineDeliverySafe;
 
   /// Pick up
@@ -568,10 +568,10 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 zone} other{{count} zones}}'**
   String zones(int count);
 
-  /// Distance and times are estimated from zones, not road routing. The full address appears once you collect the order.
+  /// Distances and times are estimates. The full address appears once you collect the order.
   ///
   /// In en, this message translates to:
-  /// **'Distance and times are estimated from zones, not road routing. The full address appears once you collect the order.'**
+  /// **'Distances and times are estimates. The full address appears once you collect the order.'**
   String get offerEstimateNote;
 
   /// Items
@@ -658,16 +658,16 @@ abstract class AppLocalizations {
   /// **'Estimate only. {detail}'**
   String estimateOnly(String detail);
 
-  /// Travel times are approximate, not road routing.
+  /// Travel times are estimates.
   ///
   /// In en, this message translates to:
-  /// **'Travel times are approximate, not road routing.'**
+  /// **'Travel times are estimates.'**
   String get travelApproximate;
 
-  /// Estimated, not road routing.
+  /// Times are estimates.
   ///
   /// In en, this message translates to:
-  /// **'Estimated, not road routing.'**
+  /// **'Times are estimates.'**
   String get estimatedNotRouting;
 
   /// Language
@@ -1887,6 +1887,822 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Allow the microphone in your phone settings to make calls.'**
   String get callEndedMicrophone;
+
+  /// Allow location
+  ///
+  /// In en, this message translates to:
+  /// **'Allow location'**
+  String get allowLocation;
+
+  /// TastyLife Driver · version {version}
+  ///
+  /// In en, this message translates to:
+  /// **'TastyLife Driver · version {version}'**
+  String appVersionLabel(String version);
+
+  /// Delivery fees
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery fees'**
+  String get breakdownDeliveryFees;
+
+  /// Bonuses
+  ///
+  /// In en, this message translates to:
+  /// **'Bonuses'**
+  String get breakdownBonuses;
+
+  /// Deductions
+  ///
+  /// In en, this message translates to:
+  /// **'Deductions'**
+  String get breakdownDeductions;
+
+  /// Cash to hand in
+  ///
+  /// In en, this message translates to:
+  /// **'Cash to hand in'**
+  String get cashToHandIn;
+
+  /// Cash you took from customers for TastyLife. It is not part of your earnings.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash you took from customers for TastyLife. It is not part of your earnings.'**
+  String get cashToHandInNotEarnings;
+
+  /// Show my position
+  ///
+  /// In en, this message translates to:
+  /// **'Show my position'**
+  String get centreOnMe;
+
+  /// Customer's note
+  ///
+  /// In en, this message translates to:
+  /// **'Customer\'s note'**
+  String get customerNote;
+
+  /// Deliveries
+  ///
+  /// In en, this message translates to:
+  /// **'Deliveries'**
+  String get deliveriesLabel;
+
+  /// Delivery
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery'**
+  String get deliveryOne;
+
+  /// Refused: {reason}. Send a new photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: {reason}. Send a new photo.'**
+  String documentRejectedBecause(String reason);
+
+  /// This document was refused. Send a new, clear photo.
+  ///
+  /// In en, this message translates to:
+  /// **'This document was refused. Send a new, clear photo.'**
+  String get documentRejectedNoReason;
+
+  /// Sending…
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get documentSending;
+
+  /// Missing
+  ///
+  /// In en, this message translates to:
+  /// **'Missing'**
+  String get documentStateMissing;
+
+  /// Under review
+  ///
+  /// In en, this message translates to:
+  /// **'Under review'**
+  String get documentStateReview;
+
+  /// Refused
+  ///
+  /// In en, this message translates to:
+  /// **'Refused'**
+  String get documentStateRejected;
+
+  /// Expired
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get documentStateExpired;
+
+  /// Expires soon
+  ///
+  /// In en, this message translates to:
+  /// **'Expires soon'**
+  String get documentStateExpiresSoon;
+
+  /// For a photo that is accepted
+  ///
+  /// In en, this message translates to:
+  /// **'For a photo that is accepted'**
+  String get documentTipsTitle;
+
+  /// The whole document in the frame, all four corners
+  ///
+  /// In en, this message translates to:
+  /// **'The whole document in the frame, all four corners'**
+  String get documentTipWhole;
+
+  /// Good light, no glare and no blur
+  ///
+  /// In en, this message translates to:
+  /// **'Good light, no glare and no blur'**
+  String get documentTipLight;
+
+  /// Every word and number can be read
+  ///
+  /// In en, this message translates to:
+  /// **'Every word and number can be read'**
+  String get documentTipReadable;
+
+  /// Your face straight on, nothing covering it
+  ///
+  /// In en, this message translates to:
+  /// **'Your face straight on, nothing covering it'**
+  String get documentTipFace;
+
+  /// No filter, no sunglasses, no hat
+  ///
+  /// In en, this message translates to:
+  /// **'No filter, no sunglasses, no hat'**
+  String get documentTipNoFilter;
+
+  /// See what is approved and what is still missing.
+  ///
+  /// In en, this message translates to:
+  /// **'See what is approved and what is still missing.'**
+  String get documentsCheckProgress;
+
+  /// Open my documents
+  ///
+  /// In en, this message translates to:
+  /// **'Open my documents'**
+  String get documentsOpen;
+
+  /// {approved} of {total} required documents approved
+  ///
+  /// In en, this message translates to:
+  /// **'{approved} of {total} required documents approved'**
+  String documentsProgress(int approved, int total);
+
+  /// Earned
+  ///
+  /// In en, this message translates to:
+  /// **'Earned'**
+  String get earned;
+
+  /// Earnings by day
+  ///
+  /// In en, this message translates to:
+  /// **'Earnings by day'**
+  String get earningsByDay;
+
+  /// Help and support
+  ///
+  /// In en, this message translates to:
+  /// **'Help and support'**
+  String get helpAndSupport;
+
+  /// Call TastyLife operations
+  ///
+  /// In en, this message translates to:
+  /// **'Call TastyLife operations'**
+  String get helpAndSupportSubtitle;
+
+  /// Operations can help with your account, your pay or your documents. For a problem with a delivery, use Help on the delivery screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Operations can help with your account, your pay or your documents. For a problem with a delivery, use Help on the delivery screen.'**
+  String get supportSheetBody;
+
+  /// How you are paid
+  ///
+  /// In en, this message translates to:
+  /// **'How you are paid'**
+  String get howYouArePaid;
+
+  /// TastyLife pays what you earn, bonuses and deductions included, with each statement, to this account.
+  ///
+  /// In en, this message translates to:
+  /// **'TastyLife pays what you earn, bonuses and deductions included, with each statement, to this account.'**
+  String get payoutScheduleNote;
+
+  /// Choose your language
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your language'**
+  String get languageChoose;
+
+  /// Allow your location
+  ///
+  /// In en, this message translates to:
+  /// **'Allow your location'**
+  String get locationExplainerTitle;
+
+  /// TastyLife needs to know where you are to send you orders and guide you to them.
+  ///
+  /// In en, this message translates to:
+  /// **'TastyLife needs to know where you are to send you orders and guide you to them.'**
+  String get locationExplainerBody;
+
+  /// Get orders from restaurants near you
+  ///
+  /// In en, this message translates to:
+  /// **'Get orders from restaurants near you'**
+  String get locationReasonOrders;
+
+  /// Customers see you arrive with their order
+  ///
+  /// In en, this message translates to:
+  /// **'Customers see you arrive with their order'**
+  String get locationReasonCustomers;
+
+  /// Your position is shared only while you are online
+  ///
+  /// In en, this message translates to:
+  /// **'Your position is shared only while you are online'**
+  String get locationReasonPrivacy;
+
+  /// Looking for orders…
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for orders…'**
+  String get lookingForOrders;
+
+  /// You are offline
+  ///
+  /// In en, this message translates to:
+  /// **'You are offline'**
+  String get youAreOffline;
+
+  /// Finding your position…
+  ///
+  /// In en, this message translates to:
+  /// **'Finding your position…'**
+  String get mapLocating;
+
+  /// Map unavailable
+  ///
+  /// In en, this message translates to:
+  /// **'Map unavailable'**
+  String get mapUnavailable;
+
+  /// Orders still arrive, and Navigate opens your maps app.
+  ///
+  /// In en, this message translates to:
+  /// **'Orders still arrive, and Navigate opens your maps app.'**
+  String get mapUnavailableBody;
+
+  /// See all
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get seeEarnings;
+
+  /// Online
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get statusOnline;
+
+  /// On delivery
+  ///
+  /// In en, this message translates to:
+  /// **'On delivery'**
+  String get statusOnDelivery;
+
+  /// Online time
+  ///
+  /// In en, this message translates to:
+  /// **'Online time'**
+  String get statOnlineTime;
+
+  /// Accepted
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted'**
+  String get statAcceptance;
+
+  /// Rating
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get statRating;
+
+  /// {hours} h {minutes} min
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h {minutes} min'**
+  String durationHoursMinutes(int hours, int minutes);
+
+  /// {minutes} min
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String durationMinutes(int minutes);
+
+  /// No ratings yet
+  ///
+  /// In en, this message translates to:
+  /// **'No ratings yet'**
+  String get ratingNone;
+
+  /// {count} ratings
+  ///
+  /// In en, this message translates to:
+  /// **'{count} ratings'**
+  String ratingFrom(int count);
+
+  /// {distance} away · about {minutes} min
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} away · about {minutes} min'**
+  String offerPickupEta(String distance, int minutes);
+
+  /// About {distance} from the restaurant
+  ///
+  /// In en, this message translates to:
+  /// **'About {distance} from the restaurant'**
+  String offerDropDistance(String distance);
+
+  /// Arrive by {time}
+  ///
+  /// In en, this message translates to:
+  /// **'Arrive by {time}'**
+  String offerArriveBy(String time);
+
+  /// Message
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get message;
+
+  /// Send the customer a message
+  ///
+  /// In en, this message translates to:
+  /// **'Send the customer a message'**
+  String get messageCustomer;
+
+  /// Send the restaurant a message
+  ///
+  /// In en, this message translates to:
+  /// **'Send the restaurant a message'**
+  String get messageRestaurant;
+
+  /// Send a message
+  ///
+  /// In en, this message translates to:
+  /// **'Send a message'**
+  String get quickMessagesTitle;
+
+  /// Choose a message. It opens in your messages app, ready to send.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a message. It opens in your messages app, ready to send.'**
+  String get quickMessagesBody;
+
+  /// Hello, I am on my way to collect the order.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello, I am on my way to collect the order.'**
+  String get quickMsgOnWayToRestaurant;
+
+  /// Hello, I am at the restaurant for the order.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello, I am at the restaurant for the order.'**
+  String get quickMsgAtRestaurant;
+
+  /// Hello, I am on my way with your order.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello, I am on my way with your order.'**
+  String get quickMsgOnWayToCustomer;
+
+  /// Hello, I am outside with your order.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello, I am outside with your order.'**
+  String get quickMsgOutside;
+
+  /// Hello, I cannot find the address. Can you help me?
+  ///
+  /// In en, this message translates to:
+  /// **'Hello, I cannot find the address. Can you help me?'**
+  String get quickMsgCannotFind;
+
+  /// Write my own message
+  ///
+  /// In en, this message translates to:
+  /// **'Write my own message'**
+  String get writeOwnMessage;
+
+  /// Could not open messages for {number}.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open messages for {number}.'**
+  String couldNotMessage(String number);
+
+  /// The app is under maintenance
+  ///
+  /// In en, this message translates to:
+  /// **'The app is under maintenance'**
+  String get remoteMaintenanceTitle;
+
+  /// Expected back at {time}
+  ///
+  /// In en, this message translates to:
+  /// **'Expected back at {time}'**
+  String remoteMaintenanceBack(String time);
+
+  /// Support: {phone}
+  ///
+  /// In en, this message translates to:
+  /// **'Support: {phone}'**
+  String remoteSupport(String phone);
+
+  /// This version of the driver app is no longer supported. Install the latest version from the store to keep receiving deliveries.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of the driver app is no longer supported. Install the latest version from the store to keep receiving deliveries.'**
+  String get remoteUpdateBody;
+
+  /// A new version of the driver app is available.
+  ///
+  /// In en, this message translates to:
+  /// **'A new version of the driver app is available.'**
+  String get remoteUpdateAvailable;
+
+  /// Update
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get remoteUpdateNow;
+
+  /// Later
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get remoteUpdateLater;
+
+  /// Privacy choices
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy choices'**
+  String get privacyTitle;
+
+  /// Nothing is switched on unless you say so. You can change your mind at any time.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is switched on unless you say so. You can change your mind at any time.'**
+  String get privacyIntro;
+
+  /// The wording changed. Check this choice again.
+  ///
+  /// In en, this message translates to:
+  /// **'The wording changed. Check this choice again.'**
+  String get privacyReview;
+
+  /// Help improve the app
+  ///
+  /// In en, this message translates to:
+  /// **'Help improve the app'**
+  String get privacyAnalyticsTitle;
+
+  /// Share how you use the app (screens opened, errors), without your name, so we can fix problems.
+  ///
+  /// In en, this message translates to:
+  /// **'Share how you use the app (screens opened, errors), without your name, so we can fix problems.'**
+  String get privacyAnalyticsBody;
+
+  /// Location when you are not working
+  ///
+  /// In en, this message translates to:
+  /// **'Location when you are not working'**
+  String get privacyLocationTitle;
+
+  /// Let the app read your position in the background while you are offline, to suggest busy areas. During a delivery your position is always used: it is part of the work.
+  ///
+  /// In en, this message translates to:
+  /// **'Let the app read your position in the background while you are offline, to suggest busy areas. During a delivery your position is always used: it is part of the work.'**
+  String get privacyLocationBody;
+
+  /// Offers by notification
+  ///
+  /// In en, this message translates to:
+  /// **'Offers by notification'**
+  String get privacyPushTitle;
+
+  /// Bonuses, challenges and news from TastyLife, as notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Bonuses, challenges and news from TastyLife, as notifications.'**
+  String get privacyPushBody;
+
+  /// Offers by SMS
+  ///
+  /// In en, this message translates to:
+  /// **'Offers by SMS'**
+  String get privacySmsTitle;
+
+  /// Bonuses and news by text message to your number.
+  ///
+  /// In en, this message translates to:
+  /// **'Bonuses and news by text message to your number.'**
+  String get privacySmsBody;
+
+  /// Message
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get chatMessage;
+
+  /// Write to the customer
+  ///
+  /// In en, this message translates to:
+  /// **'Write to the customer'**
+  String get chatWithCustomer;
+
+  /// Messages from the customer: {count} unread
+  ///
+  /// In en, this message translates to:
+  /// **'Messages from the customer: {count} unread'**
+  String chatUnreadTooltip(int count);
+
+  /// The customer
+  ///
+  /// In en, this message translates to:
+  /// **'The customer'**
+  String get chatTheCustomer;
+
+  /// typing…
+  ///
+  /// In en, this message translates to:
+  /// **'typing…'**
+  String get chatTyping;
+
+  /// Messages are not available right now.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages are not available right now.'**
+  String get chatUnavailable;
+
+  /// Messages are possible during the delivery and up to 30 minutes after it.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages are possible during the delivery and up to 30 minutes after it.'**
+  String get chatClosed;
+
+  /// Write to the customer about the delivery, or tap a ready-made message.
+  ///
+  /// In en, this message translates to:
+  /// **'Write to the customer about the delivery, or tap a ready-made message.'**
+  String get chatEmpty;
+
+  /// Write a message
+  ///
+  /// In en, this message translates to:
+  /// **'Write a message'**
+  String get chatWrite;
+
+  /// Send
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get chatSend;
+
+  /// Not sent. Tap to try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent. Tap to try again.'**
+  String get chatNotSent;
+
+  /// Sending…
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get chatSending;
+
+  /// Read
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get chatRead;
+
+  /// Sent
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get chatSent;
+
+  /// A phone number or email was hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'A phone number or email was hidden.'**
+  String get chatMasked;
+
+  /// Help improve the app?
+  ///
+  /// In en, this message translates to:
+  /// **'Help improve the app?'**
+  String get analyticsAskTitle;
+
+  /// Yes, share
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, share'**
+  String get analyticsAskYes;
+
+  /// No thanks
+  ///
+  /// In en, this message translates to:
+  /// **'No thanks'**
+  String get analyticsAskNo;
+
+  /// You can change this at any time in Privacy choices.
+  ///
+  /// In en, this message translates to:
+  /// **'You can change this at any time in Privacy choices.'**
+  String get analyticsAskNote;
+
+  /// Show busy areas
+  ///
+  /// In en, this message translates to:
+  /// **'Show busy areas'**
+  String get demandShow;
+
+  /// Hide busy areas
+  ///
+  /// In en, this message translates to:
+  /// **'Hide busy areas'**
+  String get demandHide;
+
+  /// Busy areas near you
+  ///
+  /// In en, this message translates to:
+  /// **'Busy areas near you'**
+  String get busyAreasTitle;
+
+  /// Busy areas in your city
+  ///
+  /// In en, this message translates to:
+  /// **'Busy areas in your city'**
+  String get busyAreasTitleCity;
+
+  /// Looking for busy areas…
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for busy areas…'**
+  String get busyAreasLoading;
+
+  /// No busy areas right now. Look again in a few minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'No busy areas right now. Look again in a few minutes.'**
+  String get busyAreasNone;
+
+  /// Busy areas could not be loaded. Pull down to try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Busy areas could not be loaded. Pull down to try again.'**
+  String get busyAreasFailed;
+
+  /// Very busy
+  ///
+  /// In en, this message translates to:
+  /// **'Very busy'**
+  String get busyAreaVeryBusy;
+
+  /// Busy
+  ///
+  /// In en, this message translates to:
+  /// **'Busy'**
+  String get busyAreaBusy;
+
+  /// Some orders
+  ///
+  /// In en, this message translates to:
+  /// **'Some orders'**
+  String get busyAreaSome;
+
+  /// Busy now
+  ///
+  /// In en, this message translates to:
+  /// **'Busy now'**
+  String get busyAreaNow;
+
+  /// Usually busy at this hour
+  ///
+  /// In en, this message translates to:
+  /// **'Usually busy at this hour'**
+  String get busyAreaUsually;
+
+  /// {distance} away
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} away'**
+  String busyAreaAway(String distance);
+
+  /// Orders waiting for a driver in the city: {count}
+  ///
+  /// In en, this message translates to:
+  /// **'Orders waiting for a driver in the city: {count}'**
+  String busyAreasWaiting(int count);
+
+  /// Allow the app to use your location to see the nearest first. Your position stays on your phone for this.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow the app to use your location to see the nearest first. Your position stays on your phone for this.'**
+  String get busyAreasLocationNote;
+
+  /// From where orders are collected. Nothing about customers is shown.
+  ///
+  /// In en, this message translates to:
+  /// **'From where orders are collected. Nothing about customers is shown.'**
+  String get busyAreasPrivacy;
+
+  /// Hand in cash
+  ///
+  /// In en, this message translates to:
+  /// **'Hand in cash'**
+  String get cashHandInTitle;
+
+  /// {held} held of {limit}
+  ///
+  /// In en, this message translates to:
+  /// **'{held} held of {limit}'**
+  String cashHeldOfLimit(String held, String limit);
+
+  /// {percent} percent of your cash limit used
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} percent of your cash limit used'**
+  String cashUsedPercent(int percent);
+
+  /// Cash orders are paused until you hand cash in. Orders paid by mobile money still come.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash orders are paused until you hand cash in. Orders paid by mobile money still come.'**
+  String get cashOrdersPaused;
+
+  /// You are close to your cash limit. Hand cash in soon to keep getting cash orders.
+  ///
+  /// In en, this message translates to:
+  /// **'You are close to your cash limit. Hand cash in soon to keep getting cash orders.'**
+  String get cashCloseToLimit;
+
+  /// Hand in {amount} to be back under the warning amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand in {amount} to be back under the warning amount.'**
+  String cashToHandInAmount(String amount);
+
+  /// Questions? Call {phone}
+  ///
+  /// In en, this message translates to:
+  /// **'Questions? Call {phone}'**
+  String cashQuestions(String phone);
+
+  /// Next statement: {date}
+  ///
+  /// In en, this message translates to:
+  /// **'Next statement: {date}'**
+  String payoutNextStatement(String date);
+
+  /// For the week of {from} to {to}
+  ///
+  /// In en, this message translates to:
+  /// **'For the week of {from} to {to}'**
+  String payoutCoversWeek(String from, String to);
+
+  /// The money is usually sent within {days} days of the statement.
+  ///
+  /// In en, this message translates to:
+  /// **'The money is usually sent within {days} days of the statement.'**
+  String payoutWithinDays(int days);
+
+  /// TastyLife sends the money after the statement is made.
+  ///
+  /// In en, this message translates to:
+  /// **'TastyLife sends the money after the statement is made.'**
+  String get payoutFollowsStatement;
+
+  /// {amount} on statement {number} is waiting to be paid.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} on statement {number} is waiting to be paid.'**
+  String payoutWaiting(String amount, String number);
 }
 
 class _AppLocalizationsDelegate

@@ -26,6 +26,26 @@ export type City = {
   /** Proof-of-delivery photo before the code (#41): null follows the platform. */
   proof_photo_required?: boolean | null;
   proof_photo_required_by_platform?: boolean;
+  /** Driver cash limit (B2), minor units in the city's currency: null follows the platform. */
+  cash_limit_minor?: number | null;
+  cash_warning_minor?: number | null;
+  cash_hand_in_note?: string | null;
+  /** What applies: the city's own limit or the platform's; nulls when there is none. */
+  cash_limit_in_force?: { currency: string; limit_minor: number | null; warning_minor: number | null; limit_from_city: boolean };
+};
+
+/** A driver over their city's cash limit, or above the warning (B2). */
+export type DriverOverCashLimit = {
+  driver_id: string | null;
+  name: string | null;
+  level: "over" | "warning";
+  currency: string;
+  held_minor: number;
+  limit_minor: number | null;
+  warning_minor: number | null;
+  over_by_minor: number;
+  to_hand_in_minor: number;
+  last_hand_in_at: string | null;
 };
 
 export type ExchangeRates = {
@@ -194,6 +214,19 @@ export type Dispute = {
   order_total_minor: MoneyMinor | null;
   created_at: string;
   resolved_at: string | null;
+  /** The order's lines the problem is about, and what they cost (package "After ordering"). */
+  items?: { line_id: string; name: string; quantity: number; value_minor: MoneyMinor }[];
+  claimed_minor?: MoneyMinor | null;
+  /** Set when the automatic rules settled it, without a person. */
+  auto_resolved_at?: string | null;
+  /** What the automatic rules decided and why: each check and its answer. */
+  auto_decision?: {
+    outcome?: string;
+    stopped_by?: string;
+    amount_minor?: MoneyMinor;
+    points?: number | null;
+    checks?: { check: string; passed: boolean }[];
+  } | null;
   events?: {
     action: string;
     from_status: string | null;
@@ -225,6 +258,10 @@ export type DisputePhoto = {
   added_at: string | null;
   /** Set once the file was deleted under the retention rules. */
   removed_at: string | null;
+  removed?: boolean;
+  width?: number | null;
+  height?: number | null;
+  created_at?: string | null;
 };
 
 export type DiscountCode = {
@@ -315,4 +352,37 @@ export type HelpArticle = {
   published: boolean;
   position: number;
   updated_at: string | null;
+};
+
+/** One rule per kind of problem, for the automatic resolution (package "After ordering"). */
+export type AutoResolutionReason = {
+  enabled: boolean;
+  max_centimes: number;
+  outcome: "points" | "refund";
+  charge_restaurant: boolean;
+  photo_required: boolean;
+};
+
+/** The automatic resolution rules, as the API stores them. */
+export type AutoResolutionRules = {
+  enabled: boolean;
+  reasons: Record<string, AutoResolutionReason>;
+  daily_count_per_customer: number;
+  daily_centimes_per_customer: number;
+  max_claims_30_days: number;
+  min_delivered_orders: number;
+  within_hours: number;
+  reason_choices: string[];
+};
+
+/** One message of an order's chat, as support reads it. */
+export type AdminChatMessage = {
+  id: number;
+  from: "customer" | "driver";
+  sender_name: string;
+  text: string;
+  quick_reply: string | null;
+  masked: boolean;
+  sent_at: string;
+  read_at: string | null;
 };

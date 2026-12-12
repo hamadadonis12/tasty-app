@@ -1,0 +1,24 @@
+// The iPhone Customer app's identifiers, in one place
+// (docs/ops/ios-live-activity.md).
+//
+// Used by both targets: Debug.xcconfig and Release.xcconfig include it for
+// the app (Runner), and it is the widget extension's (OrderWidgets) own base
+// configuration.
+//
+// APP_GROUP_ID is the App Group the app and the widget extension share. It
+// goes into both entitlements files ($(APP_GROUP_ID)), into both Info.plist
+// files (key TastyLifeAppGroupId, which the Swift code reads) and reaches the
+// Dart side through the "tastylife/live_activity" channel ("appGroup").
+//
+// Apple names an App Group "group." + the app's bundle id, and wants the
+// extension's bundle id to start with the app's, so all three follow the one
+// line below. A build setting cannot cut "group." off a value, which is why
+// the line is the bundle id and APP_GROUP_ID is made from it; APP_GROUP_ID
+// can still be set on its own if the group must have another name.
+//
+// The iPhone bundle id is com.hagobsarkissian.tastylife (Android stays
+// com.tastylife.customer). The server's APNS_CUSTOMER_BUNDLE_ID must be the
+// same value, or Apple refuses the card's updates.
+CUSTOMER_BUNDLE_ID = com.hagobsarkissian.tastylife
+APP_GROUP_ID = group.$(CUSTOMER_BUNDLE_ID)
+WIDGET_BUNDLE_ID = $(CUSTOMER_BUNDLE_ID).OrderWidgets

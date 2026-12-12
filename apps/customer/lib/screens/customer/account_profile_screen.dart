@@ -9,6 +9,7 @@ import '../../features/support/support_screens.dart';
 import '../../features/auth/auth_gate.dart';
 import '../../features/auth/sign_in_invitation.dart';
 import '../../features/session/customer_services.dart';
+import '../../features/trust/signed_in_devices_screen.dart';
 import '../../state/app_state.dart';
 import 'appearance_settings_screen.dart';
 import 'edit_profile_screen.dart';
@@ -278,6 +279,14 @@ class AccountProfileScreen extends StatelessWidget {
                       title: tr('Notifications'),
                       onTap: () => _push(context, const NotificationsScreen()),
                     ),
+                    // The phones signed in to this account (B4).
+                    if (signedIn && CustomerServices.instance.trust != null)
+                      _Tile(
+                        key: const Key('account-signed-in-devices'),
+                        icon: Icons.devices_outlined,
+                        title: tr('Signed-in devices'),
+                        onTap: () => _push(context, SignedInDevicesScreen(trust: CustomerServices.instance.trust!)),
+                      ),
                   ]),
                   _Group(tr('OTHER'), [
                     _Tile(

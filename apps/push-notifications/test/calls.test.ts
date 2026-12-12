@@ -58,7 +58,7 @@ const no = (status: number, reason: string) => (): Http2Response => ({ status, h
 
 const voip = (post: (r: Http2Request) => Promise<Http2Response>, pem = key().pem) =>
   new ApnsVoipSender(
-    { privateKey: pem, keyId: 'KEY123', teamId: 'TEAM45', bundleIds: { customer: 'com.tastylife.customer', driver: 'com.tastylife.driver' }, production: true },
+    { privateKey: pem, keyId: 'KEY123', teamId: 'TEAM45', bundleIds: { customer: 'com.hagobsarkissian.tastylife', driver: 'com.tastylife.driver' }, production: true },
     post,
     () => NOW,
   );
@@ -78,7 +78,7 @@ test('an iPhone rings through PushKit, on the right app, expiring with the ringi
   assert.equal(call.authority, 'https://api.push.apple.com');
   assert.equal(call.path, '/3/device/a1b2c3');
   assert.equal(call.headers['apns-push-type'], 'voip');
-  assert.equal(call.headers['apns-topic'], 'com.tastylife.customer.voip');
+  assert.equal(call.headers['apns-topic'], 'com.hagobsarkissian.tastylife.voip');
   assert.equal(call.headers['apns-priority'], '10');
   assert.equal(call.headers['apns-expiration'], String(NOW / 1000 + 45));
 
@@ -180,6 +180,6 @@ test('PushKit is off until enabled with a key; then the real sender is used', ()
 
   const config = loadConfig({ ...withKey, APNS_VOIP_ENABLED: 'true', APNS_VOIP_DRIVER_BUNDLE_ID: 'cd.tastylife.driver' });
   assert.equal(config.apnsVoip.driverBundleId, 'cd.tastylife.driver');
-  assert.equal(config.apnsVoip.customerBundleId, 'com.tastylife.customer');
+  assert.equal(config.apnsVoip.customerBundleId, 'com.hagobsarkissian.tastylife');
   assert.ok(buildSenders(config, silentLogger).apns_voip instanceof ApnsVoipSender);
 });

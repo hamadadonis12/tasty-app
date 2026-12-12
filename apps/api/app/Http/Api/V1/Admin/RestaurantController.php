@@ -8,15 +8,18 @@ use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
 use App\Application\Restaurants\AdminRestaurantSearch;
 use App\Application\Restaurants\BranchSchedule;
+use App\Application\Restaurants\RestaurantImages;
 use App\Application\Restaurants\RestaurantOnboarding;
 use App\Domain\Accounts\Permission;
 use App\Domain\Accounts\Role;
 use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Models\Branch;
 use App\Models\Restaurant;
 use App\Models\RestaurantUser;
 use App\Models\User;
@@ -28,7 +31,7 @@ use Illuminate\Validation\Rule;
 
 final class RestaurantController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __construct(
         private readonly AuditLogger $audit,
@@ -44,7 +47,9 @@ final class RestaurantController extends Controller
         ]);
 
         // Shared with the restaurants download (G-129).
-        $restaurants = app(AdminRestaurantSearch::class)->query($validated)
+        // Only the administrator's cities (tracker B1): a restaurant belongs
+        // to the city it is registered in.
+        $restaurants = $this->inAdminCities(app(AdminRestaurantSearch::class)->query($validated), 'city_id')
             ->with(['branches', 'members.user'])
             ->orderBy('name')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
@@ -197,9 +202,42 @@ final class RestaurantController extends Controller
         ], status: 201);
     }
 
+    /**
+     * TastyLife decides automatic acceptance for a branch (restaurant ops,
+     * item 3): forced on, forced off, or (null) left to the owner again.
+     * The owner's own choice is kept underneath and is not changed.
+     */
+    public function autoAccept(Request $request, string $branch): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminRestaurantManage);
+
+        $validated = $request->validate([
+            'override' => ['present', 'nullable', Rule::in(['on', 'off'])],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $model = $this->inAdminCities(Branch::where('public_id', $branch), 'city_id')->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        $before = ['override' => $model->getAttribute('auto_accept_override'), 'note' => $model->getAttribute('auto_accept_override_note')];
+
+        $model->forceFill([
+            'auto_accept_override' => $validated['override'],
+            'auto_accept_override_note' => $validated['override'] === null ? null : ($validated['note'] ?? null),
+        ])->save();
+
+        $after = ['override' => $model->getAttribute('auto_accept_override'), 'note' => $model->getAttribute('auto_accept_override_note')];
+        $this->audit->record('branch.auto_accept_overridden', $model, $request->user(), $validated['note'] ?? null, before: $before, after: $after);
+
+        return ApiResponse::data([
+            'branch_id' => (string) $model->public_id,
+            'enabled' => $model->autoAcceptsOrders(),
+            'owner_choice' => (bool) $model->getAttribute('auto_accept'),
+            ...$after,
+        ]);
+    }
+
     private function find(string $publicId): Restaurant
     {
-        return Restaurant::where('public_id', $publicId)
+        return $this->inAdminCities(Restaurant::where('public_id', $publicId), 'city_id')
             ->with(['branches', 'members.user'])
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
@@ -221,7 +259,9 @@ final class RestaurantController extends Controller
                 : [],
             // The owner asked to go live (G-120).
             'setup_submitted_at' => $restaurant->getAttribute('setup_submitted_at')?->toIso8601String(),
-        ];
+        ]
+            // Cover photo and logo (RestaurantImageController changes them).
+            + array_intersect_key(RestaurantImages::present($restaurant), ['cover_url' => true, 'logo_url' => true]);
 
         if (! $detailed) {
             return $payload;
@@ -238,6 +278,13 @@ final class RestaurantController extends Controller
                 'timezone' => $b->timezone,
                 'is_open' => $this->schedule->isOpen($b),
                 'next_opening_at' => $this->schedule->nextOpeningAt($b)?->toIso8601String(),
+                // Automatic acceptance and who decided it (restaurant ops, item 3).
+                'auto_accept' => [
+                    'enabled' => $b->autoAcceptsOrders(),
+                    'owner_choice' => (bool) $b->getAttribute('auto_accept'),
+                    'override' => $b->getAttribute('auto_accept_override'),
+                    'note' => $b->getAttribute('auto_accept_override_note'),
+                ],
             ])->values()->all(),
 
             'members' => $restaurant->members->map(fn (RestaurantUser $m): array => [

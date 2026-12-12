@@ -12,6 +12,7 @@ use App\Events\CallStopped;
 use App\Events\DeliveryShown;
 use App\Events\DriverNearby;
 use App\Events\OfferMade;
+use App\Events\OrderEstimateChanged;
 use App\Events\OrderStatusShown;
 use App\Events\PushRequested;
 use App\Events\SupportCaseChanged;
@@ -180,6 +181,16 @@ final class PushNotifier
         $this->queue($event->userId, 'customer', $message, $replace, $data);
     }
 
+    /** The kitchen's prep time moved the arrival window (close-out). */
+    public function onOrderEstimateChanged(OrderEstimateChanged $event): void
+    {
+        $order = Order::query()->find($event->orderId);
+
+        if ($order !== null) {
+            $this->liveActivity($order);
+        }
+    }
+
     public function onOrderStatusShown(OrderStatusShown $event): void
     {
         $order = Order::query()->find($event->orderId);
@@ -264,18 +275,23 @@ final class PushNotifier
 
         $replace = ['restaurant' => $order->branch->restaurant->name, 'reference' => $order->reference];
         $data = ['type' => $type, 'order_id' => $order->public_id, 'status' => $to];
+        $driver = $order->status->isTerminal() ? null : $this->liveActivities->driver($order);
 
         /*
          * What the Android app needs to bring its lock-screen card and home
          * screen widget up to date while it is closed: the restaurant, the
-         * reference, and the delivery's estimate and driver when there are
-         * any. The customer's own order only.
+         * reference, and the delivery's estimate and driver (first name,
+         * vehicle model and plate) when there are any. The customer's own
+         * order only.
          */
         $data += array_filter([
             'restaurant' => (string) $replace['restaurant'],
             'reference' => (string) $order->reference,
             'eta_at' => (string) LiveActivities::eta($order)?->toIso8601String(),
-            'driver' => LiveActivities::driverFirstName($order),
+            'driver' => (string) $driver?->firstName,
+            // The bottom row of the Android order card and widget.
+            'vehicle_model' => (string) $driver?->vehicleModel,
+            'plate' => (string) $driver?->plate,
         ], fn (string $value): bool => $value !== '');
 
         // Kept in the inbox whatever the push settings (audit G-112).

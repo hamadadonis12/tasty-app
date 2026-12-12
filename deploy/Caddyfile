@@ -69,6 +69,11 @@
 # Pages load scripts and styles only from the portal itself (Next.js inlines
 # its bootstrap, hence 'unsafe-inline'), images also from the API's storage,
 # and open one connection to the live-update server on the API's address (G-20).
+#
+# The one argument is one more place images may come from: the admin
+# console's zone map loads map pictures from a tile server (enterprise gaps
+# A4, ADMIN_MAP_TILE_ORIGINS, one address); the restaurant portal passes
+# 'self', which adds nothing.
 (portal) {
 	import common
 	header X-Frame-Options DENY
@@ -77,7 +82,7 @@
 	# upstream answered). Driver documents opened in the admin console are
 	# files, not pages, and keep the browser's own viewer working.
 	@page not path /documents/*
-	header @page >Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://{$API_HOST}; font-src 'self' data:; connect-src 'self' wss://{$API_HOST}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+	header @page >Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://{$API_HOST} {args[0]}; font-src 'self' data:; connect-src 'self' wss://{$API_HOST}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
 
 	# Sign-in, password and invitation forms post here: few per address.
 	rate_limit {
@@ -152,7 +157,7 @@
 # client's X-Forwarded-For is never believed, and Caddy sends the API and the
 # console the real one.
 {$ADMIN_HOST} {
-	import portal
+	import portal {$ADMIN_MAP_TILE_ORIGINS:https://tile.openstreetmap.org}
 
 	rate_limit {
 		zone admin_access {
@@ -194,7 +199,7 @@
 # --- Restaurant portal -------------------------------------------------------
 
 {$RESTAURANT_HOST} {
-	import portal
+	import portal 'self'
 
 	reverse_proxy owner:3000 {
 		import proxy_retry
@@ -301,6 +306,45 @@
 				response_header_timeout 35s
 			}
 		}
+	}
+}
+
+# --- Public status page ------------------------------------------------------
+
+# status.<domain> (docs/ops/status-page.md): a small static page that reads
+# /live.json - the API's GET /system/status, through this proxy - every
+# minute. When the API cannot answer, the page reads /snapshot.json instead:
+# the copy the API last wrote on its storage volume, which Caddy serves by
+# itself. Caddy and this server must be up for either; for a page that
+# survives the whole server going down, use a hosted status page as well.
+{$STATUS_HOST} {
+	import common
+	header X-Frame-Options DENY
+	header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+
+	handle /live.json {
+		rewrite * /api/v1/system/status
+		reverse_proxy web:8080 {
+			# Asked as the public API is: this page shows only public data.
+			header_up Host {$API_HOST}
+			import proxy_retry
+			transport http {
+				dial_timeout 2s
+				response_header_timeout 10s
+			}
+		}
+	}
+
+	handle /snapshot.json {
+		rewrite * /status/status.json
+		root * /srv/storage/public
+		header Cache-Control "no-cache"
+		file_server
+	}
+
+	handle {
+		root * /srv/status
+		file_server
 	}
 }
 

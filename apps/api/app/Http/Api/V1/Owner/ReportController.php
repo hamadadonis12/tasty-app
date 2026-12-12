@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Owner;
 
 use App\Application\Cities\CityDirectory;
+use App\Application\Reporting\ReportCsv;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Domain\Accounts\Permission;
 use App\Domain\Orders\CancellationReason;
@@ -19,6 +20,7 @@ use App\Models\OrderItem;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -38,6 +40,29 @@ final class ReportController extends Controller
      * scope - every writable endpoint refuses it.
      */
     public function __invoke(Request $request, string $branch): JsonResponse
+    {
+        return ApiResponse::data($this->build($request, $branch));
+    }
+
+    /**
+     * The same figures as a spreadsheet (restaurant portal, "Sales reports"):
+     * one file with a section per table, headings in the reader's language,
+     * amounts in the currency's main unit (francs, dollars) rather than
+     * centimes.
+     */
+    public function export(Request $request, string $branch): Response
+    {
+        $report = $this->build($request, $branch);
+        $name = 'tastylife-sales-'.substr((string) $report['from'], 0, 10).'-'.substr((string) $report['to'], 0, 10).'.csv';
+
+        return response(ReportCsv::render($report), 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$name}\"",
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function build(Request $request, string $branch): array
     {
         $validated = $request->validate([
             'from' => ['nullable', 'date'],
@@ -95,7 +120,10 @@ final class ReportController extends Controller
         $revenue = (int) ($byCurrency->get($currency)->revenue ?? 0);
         $headlineOrders = (int) ($byCurrency->get($currency)->orders ?? 0);
 
-        return ApiResponse::data([
+        $previousTo = $from->copy()->subSecond();
+        $previousFrom = $previousTo->copy()->subDays(max(0, (int) $from->diffInDays($to)))->startOfDay();
+
+        return [
             'scope' => $branch,
             'read_only' => $branch === 'all',
             'from' => $from->toIso8601String(),
@@ -179,7 +207,145 @@ final class ReportController extends Controller
                     'reason' => CancellationReason::tryFrom((string) $row->cancellation_code)?->message() ?? __('Not recorded'),
                     'count' => (int) $row->getAttribute('total'),
                 ])->all(),
-        ]);
+
+            // Ten best sellers (top_items keeps its five for older portals).
+            'best_dishes' => $this->bestDishes(clone $delivered, $currency, 10),
+
+            /*
+             * When orders come in: a count per day of the week (1 = Monday)
+             * and hour, on the branch's clock, every cell present.
+             */
+            'busy_hours' => $this->busyHours(clone $base, $tz),
+
+            // Customers' stars per week (Monday to Sunday), published ratings only.
+            'ratings_trend' => $this->ratingsTrend($branchIds->all(), $from, $to, $tz),
+
+            /*
+             * The same length of time just before, to compare with: the
+             * figures that matter for "better or worse than last time".
+             */
+            'previous' => ['from' => $previousFrom->toIso8601String(), 'to' => $previousTo->toIso8601String()]
+                + $this->headline($branchIds->all(), $previousFrom, $previousTo, $currency),
+            'current' => $this->headline($branchIds->all(), $from, $to, $currency),
+        ];
+    }
+
+    /**
+     * Orders, revenue, average basket, cancellations and stars for a period:
+     * the figures compared with the period before.
+     *
+     * @param  list<int>  $branchIds
+     * @return array{orders_placed: int, orders_delivered: int, orders_cancelled: int, revenue_centimes: int, average_order_centimes: int, average_rating: float|null, ratings: int}
+     */
+    private function headline(array $branchIds, Carbon $from, Carbon $to, string $currency): array
+    {
+        $row = Order::whereIn('branch_id', $branchIds)->visibleToRestaurant()
+            ->whereBetween('placed_at', [$from->copy()->utc(), $to->copy()->utc()])
+            ->selectRaw('count(*) as placed')
+            ->selectRaw("count(*) filter (where status = 'delivered') as delivered")
+            ->selectRaw("count(*) filter (where status = 'cancelled') as cancelled")
+            ->selectRaw("count(*) filter (where status = 'delivered' and coalesce(currency, 'CDF') = ?) as delivered_in_currency", [$currency])
+            ->selectRaw("coalesce(sum(total_centimes) filter (where status = 'delivered' and coalesce(currency, 'CDF') = ?), 0) as revenue", [$currency])
+            ->toBase()->first();
+
+        $ratings = DB::table('order_ratings')->whereIn('branch_id', $branchIds)->where('status', 'published')
+            ->whereBetween('created_at', [$from->copy()->utc(), $to->copy()->utc()])
+            ->selectRaw('count(*) as n, avg(restaurant_score) as score')->first();
+
+        $inCurrency = (int) ($row->delivered_in_currency ?? 0);
+        $revenue = (int) ($row->revenue ?? 0);
+
+        return [
+            'orders_placed' => (int) ($row->placed ?? 0),
+            'orders_delivered' => (int) ($row->delivered ?? 0),
+            'orders_cancelled' => (int) ($row->cancelled ?? 0),
+            'revenue_centimes' => $revenue,
+            'average_order_centimes' => $inCurrency > 0 ? (int) round($revenue / $inCurrency) : 0,
+            'average_rating' => (int) ($ratings->n ?? 0) > 0 ? round((float) $ratings->score, 2) : null,
+            'ratings' => (int) ($ratings->n ?? 0),
+        ];
+    }
+
+    /**
+     * @param  Builder<Order>  $delivered
+     * @return list<array{name: string, quantity: int, revenue_centimes: int, currency: string}>
+     */
+    private function bestDishes(Builder $delivered, string $currency, int $limit): array
+    {
+        return OrderItem::query()
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->whereIn('order_items.order_id', $delivered->select('id'))
+            ->selectRaw("order_items.name, sum(order_items.quantity) as quantity, coalesce(sum(order_items.line_total_centimes) filter (where coalesce(orders.currency, 'CDF') = ?), 0) as revenue", [$currency])
+            ->groupBy('order_items.name')
+            ->orderByDesc('quantity')
+            ->orderBy('order_items.name')
+            ->limit($limit)
+            ->toBase()
+            ->get()
+            ->map(fn ($row): array => [
+                'name' => (string) $row->name,
+                'quantity' => (int) $row->quantity,
+                'revenue_centimes' => (int) $row->revenue,
+                'currency' => $currency,
+            ])->values()->all();
+    }
+
+    /**
+     * @param  Builder<Order>  $query
+     * @return list<array{day: int, hour: int, orders: int}>
+     */
+    private function busyHours(Builder $query, string $tz): array
+    {
+        $rows = $query
+            ->selectRaw('extract(isodow from placed_at at time zone ?)::int as dow', [$tz])
+            ->selectRaw('extract(hour from placed_at at time zone ?)::int as hr', [$tz])
+            ->selectRaw('count(*) as n')
+            ->groupBy('dow', 'hr')
+            ->toBase()
+            ->get();
+
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[(int) $row->dow][(int) $row->hr] = (int) $row->n;
+        }
+
+        $cells = [];
+        for ($day = 1; $day <= 7; $day++) {
+            for ($hour = 0; $hour < 24; $hour++) {
+                $cells[] = ['day' => $day, 'hour' => $hour, 'orders' => $counts[$day][$hour] ?? 0];
+            }
+        }
+
+        return $cells;
+    }
+
+    /**
+     * @param  list<int>  $branchIds
+     * @return list<array{week_of: string, ratings: int, average: float|null}>
+     */
+    private function ratingsTrend(array $branchIds, Carbon $from, Carbon $to, string $tz): array
+    {
+        $rows = DB::table('order_ratings')->whereIn('branch_id', $branchIds)->where('status', 'published')
+            ->whereBetween('created_at', [$from->copy()->utc(), $to->copy()->utc()])
+            ->selectRaw("to_char(date_trunc('week', created_at at time zone ?), 'YYYY-MM-DD') as week", [$tz])
+            ->selectRaw('count(*) as n, avg(restaurant_score) as score')
+            ->groupBy('week')
+            ->get()
+            ->keyBy('week');
+
+        $weeks = [];
+        $last = Carbon::parse($to->toDateString(), $tz);
+        for ($week = Carbon::parse($from->toDateString(), $tz)->startOfWeek(Carbon::MONDAY); $week->lte($last); $week->addWeek()) {
+            $key = $week->format('Y-m-d');
+            $row = $rows->get($key);
+            $weeks[] = [
+                'week_of' => $key,
+                'ratings' => (int) ($row->n ?? 0),
+                'average' => $row === null ? null : round((float) $row->score, 2),
+            ];
+        }
+
+        return $weeks;
     }
 
     /** The currency the branch sells in, or its city's. */

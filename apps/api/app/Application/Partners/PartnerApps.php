@@ -82,7 +82,7 @@ final class PartnerApps
      *
      * @return array{model: PartnerApiKey, key: string}
      */
-    public function issueKey(PartnerApp $app, string $name, User $by, ?\DateTimeInterface $expiresAt = null): array
+    public function issueKey(PartnerApp $app, string $name, User $by, ?\DateTimeInterface $expiresAt = null, ?int $posConnectionId = null): array
     {
         $prefix = Str::lower(Str::random(12));
         $secret = Str::random(40);
@@ -95,6 +95,8 @@ final class PartnerApps
             'key_hash' => hash('sha256', $plain),
             'last_four' => substr($secret, -4),
             'expires_at' => $expiresAt,
+            // A key for one POS location only (docs/integrations/pos-api.md).
+            'pos_connection_id' => $posConnectionId,
             'created_by' => $by->id,
         ]);
 
@@ -120,7 +122,7 @@ final class PartnerApps
         return DB::transaction(function () use ($old, $by, $graceHours): array {
             $app = PartnerApp::query()->findOrFail($old->partner_app_id);
             // The new key keeps a planned expiry, not one already past.
-            $new = $this->issueKey($app, $old->name, $by, $old->expires_at?->isFuture() ? $old->expires_at : null);
+            $new = $this->issueKey($app, $old->name, $by, $old->expires_at?->isFuture() ? $old->expires_at : null, $old->getAttribute('pos_connection_id') === null ? null : (int) $old->getAttribute('pos_connection_id'));
 
             // The grace period can shorten the old key's life, never lengthen it.
             $graceEnds = now()->addHours($graceHours);
@@ -168,6 +170,70 @@ final class PartnerApps
         $this->audit->record('partner.endpoint.created', $app, $by, after: ['endpoint' => $endpoint->public_id, 'url' => $url, 'event_types' => $endpoint->event_types]);
 
         return ['model' => $endpoint, 'secret' => $secret];
+    }
+
+    /**
+     * The endpoint of a POS connection (docs/integrations/pos-api.md). Its
+     * event types are the POS events, which the app's partner scopes do not
+     * govern; the address is checked like any other. The secret is shown in
+     * this answer only.
+     *
+     * @param  list<string>  $eventTypes
+     * @return array{model: PartnerWebhookEndpoint, secret: string}
+     */
+    public function addDedicatedEndpoint(PartnerApp $app, int $posConnectionId, string $url, array $eventTypes, User $by): array
+    {
+        $this->urls->assertAcceptable($url);
+        $secret = 'whsec_'.Str::random(40);
+
+        $endpoint = PartnerWebhookEndpoint::create([
+            'partner_app_id' => $app->id,
+            'pos_connection_id' => $posConnectionId,
+            'url' => $url,
+            'event_types' => array_values(array_unique($eventTypes)),
+            'secret' => $secret,
+            'active' => true,
+        ]);
+
+        $this->audit->record('partner.endpoint.created', $app, $by, after: ['endpoint' => $endpoint->public_id, 'url' => $url, 'event_types' => $endpoint->event_types, 'pos_connection' => $posConnectionId]);
+
+        return ['model' => $endpoint, 'secret' => $secret];
+    }
+
+    /**
+     * Change a POS connection's endpoint: its address, its events, on or
+     * off. Switching it back on clears the failures that switched it off.
+     *
+     * @param  array{url?: string, event_types?: list<string>, active?: bool}  $data
+     */
+    public function updateDedicatedEndpoint(PartnerWebhookEndpoint $endpoint, array $data, User $by): PartnerWebhookEndpoint
+    {
+        $before = ['url' => $endpoint->url, 'event_types' => $endpoint->event_types, 'active' => $endpoint->active];
+
+        if (isset($data['url']) && $data['url'] !== $endpoint->url) {
+            $this->urls->assertAcceptable($data['url']);
+            $endpoint->url = $data['url'];
+        }
+
+        if (isset($data['event_types'])) {
+            $endpoint->event_types = array_values(array_unique($data['event_types']));
+        }
+
+        if (array_key_exists('active', $data)) {
+            $endpoint->active = (bool) $data['active'];
+        }
+
+        // Saving it again is how a restaurant switches a failing address back on.
+        if ($endpoint->active) {
+            $endpoint->forceFill(['disabled_at' => null, 'disabled_reason' => null, 'consecutive_failures' => 0]);
+        }
+
+        $endpoint->save();
+
+        $this->audit->record('partner.endpoint.updated', PartnerApp::query()->find($endpoint->partner_app_id), $by, before: $before,
+            after: ['url' => $endpoint->url, 'event_types' => $endpoint->event_types, 'active' => $endpoint->active]);
+
+        return $endpoint;
     }
 
     /**
@@ -229,8 +295,7 @@ final class PartnerApps
     public function redeliver(PartnerWebhookDelivery $delivery, User $by): PartnerWebhookDelivery
     {
         $endpoint = PartnerWebhookEndpoint::query()->with('app')->find($delivery->partner_webhook_endpoint_id);
-        $app = $endpoint?->getRelationValue('app');
-        $refusal = $app instanceof PartnerApp ? self::refusal($app, $delivery->event_type, $delivery->restaurant_id) : null;
+        $refusal = $endpoint === null ? null : self::refusalFor($endpoint, $delivery, app()->bound(DedicatedEndpoints::class) ? app(DedicatedEndpoints::class) : null);
 
         if ($refusal !== null) {
             throw DomainException::of(ErrorCode::ValidationFailed, ['delivery' => [$refusal]]);
@@ -265,6 +330,23 @@ final class PartnerApps
     }
 
     /**
+     * Why a delivery may no longer be sent to its endpoint: for a POS
+     * connection's endpoint the connection decides (DedicatedEndpoints);
+     * otherwise the app's scopes and restaurants (refusal below).
+     */
+    public static function refusalFor(PartnerWebhookEndpoint $endpoint, PartnerWebhookDelivery $delivery, ?DedicatedEndpoints $dedicated): ?string
+    {
+        if ($endpoint->getAttribute('pos_connection_id') !== null) {
+            return $dedicated?->refusal($endpoint, $delivery)
+                ?? ($dedicated === null ? __('Not sent: this endpoint belongs to a POS connection that cannot be checked.') : null);
+        }
+
+        $app = $endpoint->relationLoaded('app') ? $endpoint->getRelationValue('app') : PartnerApp::query()->find($endpoint->partner_app_id);
+
+        return $app instanceof PartnerApp ? self::refusal($app, $delivery->event_type, $delivery->restaurant_id) : null;
+    }
+
+    /**
      * Why an app may no longer receive an event - the scope it needs, or the
      * restaurant it is about, was taken away - or null when it may. Checked
      * when events are fanned out, again before every try (WebhookSender),
@@ -294,7 +376,8 @@ final class PartnerApps
     {
         $queued = fn () => PartnerWebhookDelivery::query()
             ->whereIn('status', [PartnerWebhookDelivery::PENDING, PartnerWebhookDelivery::FAILED])
-            ->whereIn('partner_webhook_endpoint_id', PartnerWebhookEndpoint::query()->where('partner_app_id', $app->id)->select('id'));
+            // A POS connection's endpoint follows its connection, not these rules.
+            ->whereIn('partner_webhook_endpoint_id', PartnerWebhookEndpoint::query()->where('partner_app_id', $app->id)->whereNull('pos_connection_id')->select('id'));
         $dead = fn (string $why): array => [
             'status' => PartnerWebhookDelivery::DEAD,
             'next_attempt_at' => null,
@@ -350,7 +433,8 @@ final class PartnerApps
             throw DomainException::of(ErrorCode::ValidationFailed, ['restaurant_ids' => [__('One of these restaurants does not exist.')]]);
         }
 
-        if ($ids === [] && ! $app->platform_wide) {
+        // A POS provider reaches restaurants through their POS connections only.
+        if ($ids === [] && ! $app->platform_wide && ! in_array(PartnerScopes::POS, (array) $app->scopes, true)) {
             throw DomainException::of(ErrorCode::ValidationFailed, ['restaurant_ids' => [__('Choose the restaurants this partner may see, or make it platform-wide.')]]);
         }
 

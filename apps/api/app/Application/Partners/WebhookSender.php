@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Application\Partners;
 
 use App\Domain\Shared\Exceptions\DomainException;
-use App\Models\PartnerApp;
 use App\Models\PartnerWebhookDelivery;
 use App\Models\PartnerWebhookEndpoint;
 use Illuminate\Http\Client\PendingRequest;
@@ -40,7 +39,10 @@ final class WebhookSender
     /** pg advisory lock namespace for "an endpoint is being sent to": "WHEP". */
     public const ENDPOINT_LOCK_NAMESPACE = 0x57484550;
 
-    public function __construct(private readonly WebhookUrlGuard $urls) {}
+    public function __construct(
+        private readonly WebhookUrlGuard $urls,
+        private readonly ?DedicatedEndpoints $dedicated = null,
+    ) {}
 
     /**
      * Sends what is due: to several endpoints at once, never two requests to
@@ -241,6 +243,16 @@ final class WebhookSender
                     // A switched-off partner app gets nothing more, queued or retried (review of PR #48).
                     ->whereHas('app', fn ($a) => $a->where('active', true)))
                 ->when($skip !== [], fn ($q) => $q->whereNotIn('partner_webhook_endpoint_id', $skip))
+                // In order per order (POS events): not while an earlier
+                // event of the same order to the same endpoint is still
+                // waiting or being retried. One given up does not hold the
+                // rest back for ever.
+                ->whereNotExists(fn ($q) => $q->selectRaw('1')
+                    ->from('partner_webhook_deliveries as earlier')
+                    ->whereColumn('earlier.partner_webhook_endpoint_id', 'partner_webhook_deliveries.partner_webhook_endpoint_id')
+                    ->whereColumn('earlier.ordering_key', 'partner_webhook_deliveries.ordering_key')
+                    ->whereColumn('earlier.id', '<', 'partner_webhook_deliveries.id')
+                    ->whereIn('earlier.status', [PartnerWebhookDelivery::PENDING, PartnerWebhookDelivery::FAILED]))
                 ->orderBy('next_attempt_at')
                 ->orderBy('id')
                 ->limit(1)
@@ -252,8 +264,7 @@ final class WebhookSender
             }
 
             $endpoint = PartnerWebhookEndpoint::query()->with('app')->findOrFail($delivery->partner_webhook_endpoint_id);
-            $app = $endpoint->getRelationValue('app');
-            $refusal = $app instanceof PartnerApp ? PartnerApps::refusal($app, $delivery->event_type, $delivery->restaurant_id) : null;
+            $refusal = PartnerApps::refusalFor($endpoint, $delivery, $this->dedicated);
 
             if ($refusal !== null) {
                 $delivery->forceFill([

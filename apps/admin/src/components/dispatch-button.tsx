@@ -29,7 +29,7 @@ export function DispatchButton({ orderId, reference }: { orderId: string; refere
         // what let an automated check dispatch the wrong order entirely.
         data-order={reference}
         aria-label={t("manual.dispatchReference", { reference })}
-        className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+        className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary disabled:opacity-60"
       >
         {pending ? t("src_c_dispatch_button.dispatching") : t("src_c_dispatch_button.dispatch")}
       </button>

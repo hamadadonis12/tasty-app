@@ -35,7 +35,7 @@ export function SetPasswordForm({ token, email }: { token: string; email: string
         </p>
         <Link
           href="/login"
-          className="block w-full rounded-xl bg-ink px-4 py-3 text-center text-base font-semibold text-white"
+          className="block w-full rounded-xl bg-primary px-4 py-3 text-center text-base font-semibold text-on-primary"
         >
           {t("src_c_set_password_form.sign_in")}
         </Link>
@@ -63,7 +63,7 @@ export function SetPasswordForm({ token, email }: { token: string; email: string
           autoComplete="new-password"
           minLength={12}
           required
-          className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
+          className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-3 text-base"
         />
         <p className="mt-1 text-xs text-black/65">{t("src_c_set_password_form.at_least_10_characters_with_letters_and_")}</p>
       </div>
@@ -79,7 +79,7 @@ export function SetPasswordForm({ token, email }: { token: string; email: string
           autoComplete="new-password"
           minLength={12}
           required
-          className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
+          className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-3 text-base"
         />
       </div>
 
@@ -88,7 +88,7 @@ export function SetPasswordForm({ token, email }: { token: string; email: string
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded-xl bg-ink px-4 py-3 text-base font-semibold text-white disabled:opacity-60"
+        className="w-full rounded-xl bg-primary px-4 py-3 text-base font-semibold text-on-primary disabled:opacity-60"
       >
         {pending ? t("src_c_restaurant_status.saving") : t("src_c_set_password_form.set_password")}
       </button>

@@ -8,6 +8,7 @@ import '../../screens/customer/cart_screen.dart';
 import '../../screens/customer/restaurant_detail_screen.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
+import '../../services/analytics.dart';
 import '../../widgets/basket_guard.dart';
 import '../../widgets/change_notes.dart';
 import '../session/customer_services.dart';
@@ -113,6 +114,10 @@ ReorderOutcome reorderInto(CartController cart, CustomerOrder order, Restaurant 
     added += line.quantity;
   }
 
+  // Counted once, for the real bag: reorderOrder also tries a spare one.
+  if (identical(cart, CartController.instance)) {
+    Analytics.instance.track(AnalyticsEvent.reorder, {'order_id': order.id, 'items': added, 'missing': missing.length});
+  }
   return ReorderOutcome(added: added, missing: missing, notes: notes);
 }
 

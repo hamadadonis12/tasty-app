@@ -1,4 +1,5 @@
 import 'driver_models.dart';
+import 'driver_ops_models.dart';
 import '../../app/locale_controller.dart';
 
 class DeliveryParty {
@@ -85,7 +86,14 @@ class ActiveDelivery {
     this.tipCentimes = 0,
     this.proof = ProofState.none,
     this.currency = 'CDF',
+    this.chatAvailable = false,
+    this.chatUnread = 0,
   });
+
+  /// The chat with the customer can be opened now, and how many of their
+  /// messages are unread (package "After ordering"). The server decides.
+  final bool chatAvailable;
+  final int chatUnread;
 
   /// The order's currency: the cash to collect and the tip are in it.
   final String currency;
@@ -140,6 +148,7 @@ class ActiveDelivery {
     final dropoff = json['dropoff'] as Map<String, dynamic>? ?? const {};
     final order = json['order'] as Map<String, dynamic>? ?? const {};
     final failure = json['failure'] as Map<String, dynamic>? ?? const {};
+    final chat = json['chat'] is Map ? (json['chat'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
     final stage = DeliveryStage.fromWire(json['stage'] as String?);
 
     // The dropoff block changes shape with the stage: an area before pickup,
@@ -188,6 +197,8 @@ class ActiveDelivery {
       unreachableAfter: DateTime.tryParse(failure['unreachable_after'] as String? ?? ''),
       tipCentimes: (order['tip_centimes'] as num?)?.toInt() ?? 0,
       currency: order['currency'] as String? ?? 'CDF',
+      chatAvailable: chat['available'] as bool? ?? false,
+      chatUnread: (chat['unread'] as num?)?.toInt() ?? 0,
       proof: json['proof'] is Map<String, dynamic>
           ? ProofState.fromJson(json['proof'] as Map<String, dynamic>)
           : ProofState.none,
@@ -461,9 +472,31 @@ class EarningsSummary {
     List<EarningsTotal>? totals,
     this.adjustments = const [],
     this.cashHeld = const {},
+    this.since,
+    this.onlineSeconds,
+    this.acceptanceRate,
+    this.nextPayout,
   }) : _totals = totals;
 
+  /// When pay is next worked out, and any statement still to be paid
+  /// (`next_payout`, enterprise gaps B2). Null from an older server: the
+  /// earnings screen then only says how pay is sent.
+  final NextPayout? nextPayout;
+
+  /// Time spent online in the period, when the server sends it
+  /// (`online_seconds`). Null otherwise, and then not shown.
+  final int? onlineSeconds;
+
+  /// Share of offers accepted over the last seven days, 0 to 100, when the
+  /// server sends it (`acceptance_rate`, whatever the period). Null with no
+  /// offers in that time, and then not shown.
+  final double? acceptanceRate;
+
   final String period;
+
+  /// When the period began: midnight in the driver's city, today, on Monday
+  /// or on the 1st. Used to lay out the earnings chart by day.
+  final DateTime? since;
 
   /// The headline figure, in [currency].
   final int totalCentimes;
@@ -510,6 +543,10 @@ class EarningsSummary {
           .map((e) => EarningAdjustment.fromJson(e as Map<String, dynamic>))
           .toList(),
       cashHeld: _cashHeld(json),
+      since: DateTime.tryParse(json['since'] as String? ?? ''),
+      onlineSeconds: (json['online_seconds'] as num?)?.toInt(),
+      acceptanceRate: (json['acceptance_rate'] as num?)?.toDouble(),
+      nextPayout: NextPayout.fromJson(json['next_payout']),
     );
   }
 

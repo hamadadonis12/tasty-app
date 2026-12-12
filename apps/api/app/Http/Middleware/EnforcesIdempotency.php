@@ -171,6 +171,24 @@ final class EnforcesIdempotency
      */
     private function canonicalBody(Request $request): string
     {
+        // A form with a picture (a new promoted banner): the browser picks a new
+        // separator line on every send, so the raw bytes of a retry never match.
+        // Its fields and the files' contents are compared instead.
+        if (str_starts_with(strtolower((string) $request->headers->get('Content-Type')), 'multipart/form-data')) {
+            $files = [];
+            foreach ($request->allFiles() as $name => $file) {
+                foreach (is_array($file) ? $file : [$file] as $i => $one) {
+                    $path = $one->getRealPath();
+                    $files["{$name}.{$i}"] = $path === false ? '' : (string) hash_file('sha256', $path);
+                }
+            }
+            $fields = $request->request->all();
+            ksort($fields);
+            ksort($files);
+
+            return json_encode(['fields' => $fields, 'files' => $files], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '';
+        }
+
         $raw = $request->getContent();
 
         if ($raw === '') {

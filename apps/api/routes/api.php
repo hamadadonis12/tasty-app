@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Api\V1\Admin\AccountController as AdminAccountController;
 use App\Http\Api\V1\Admin\AuditController as AdminAuditController;
 use App\Http\Api\V1\Admin\DashboardController as AdminDashboardController;
+use App\Http\Api\V1\Admin\DashboardSummaryController as AdminDashboardSummaryController;
 use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
 use App\Http\Api\V1\Admin\DeliveryFailureController as AdminDeliveryFailureController;
 use App\Http\Api\V1\Admin\DemoController as AdminDemoController;
@@ -13,6 +14,7 @@ use App\Http\Api\V1\Admin\DriverController as AdminDriverController;
 use App\Http\Api\V1\Admin\DriverLocationController as AdminDriverLocationController;
 use App\Http\Api\V1\Admin\DriverPayoutController as AdminDriverPayoutController;
 use App\Http\Api\V1\Admin\FeatureController as AdminFeatureController;
+use App\Http\Api\V1\Admin\IntegrationController as AdminIntegrationController;
 use App\Http\Api\V1\Admin\OrderController as AdminOrderController;
 use App\Http\Api\V1\Admin\PartnerController as AdminPartnerController;
 use App\Http\Api\V1\Admin\PricingController as AdminPricingController;
@@ -44,8 +46,11 @@ use App\Http\Api\V1\Driver\DriverPayoutController;
 use App\Http\Api\V1\Driver\DriverProfileController;
 use App\Http\Api\V1\Driver\DriverSignupController;
 use App\Http\Api\V1\Owner\BranchController as OwnerBranchController;
+use App\Http\Api\V1\Owner\IntegrationController as OwnerIntegrationController;
 use App\Http\Api\V1\Owner\MenuController as OwnerMenuController;
+use App\Http\Api\V1\Owner\MenusController as OwnerMenusController;
 use App\Http\Api\V1\Owner\OnboardingController as OwnerOnboardingController;
+use App\Http\Api\V1\Owner\OperationsController as OwnerOperationsController;
 use App\Http\Api\V1\Owner\OrderController as OwnerOrderController;
 use App\Http\Api\V1\Owner\ReportController as OwnerReportController;
 use App\Http\Api\V1\Owner\RestaurantController as OwnerRestaurantController;
@@ -53,6 +58,9 @@ use App\Http\Api\V1\Owner\StaffController as OwnerStaffController;
 use App\Http\Api\V1\Partner\PartnerMenuController;
 use App\Http\Api\V1\Partner\PartnerOrderController;
 use App\Http\Api\V1\Payments\PaymentWebhookController;
+use App\Http\Api\V1\Pos\PosLocationController;
+use App\Http\Api\V1\Pos\PosMenuController;
+use App\Http\Api\V1\Pos\PosOrderController;
 use App\Http\Api\V1\Public\DeliveryProofPhotoController;
 use App\Http\Api\V1\Public\DisputePhotoController;
 use App\Http\Api\V1\Public\RestaurantApplicationController;
@@ -60,6 +68,7 @@ use App\Http\Api\V1\Realtime\EventController;
 use App\Http\Api\V1\System\AppVersionController;
 use App\Http\Api\V1\System\HealthController;
 use App\Http\Api\V1\System\MetricsController;
+use App\Http\Middleware\RiskCheckpoint;
 use Illuminate\Broadcasting\BroadcastController;
 use Illuminate\Support\Facades\Route;
 
@@ -138,18 +147,20 @@ Route::post('restaurant-applications', [RestaurantApplicationController::class, 
  */
 Route::prefix('customer')->name('customer.')->group(function (): void {
     Route::post('auth/login/request', [CustomerAuthController::class, 'requestLoginCode'])
-        ->middleware('throttle:otp-request')->name('auth.login.request');
+        ->middleware(['throttle:otp-request', RiskCheckpoint::class.':otp_request'])->name('auth.login.request');
     Route::post('auth/login/verify', [CustomerAuthController::class, 'verifyLoginCode'])
-        ->middleware('throttle:otp-verify')->name('auth.login.verify');
+        ->middleware(['throttle:otp-verify', RiskCheckpoint::class.':sign_in'])->name('auth.login.verify');
 
     Route::post('auth/signup', [CustomerAuthController::class, 'beginSignup'])
-        ->middleware('throttle:otp-request')->name('auth.signup');
+        ->middleware(['throttle:otp-request', RiskCheckpoint::class.':signup'])->name('auth.signup');
     Route::post('auth/signup/verify', [CustomerAuthController::class, 'verifySignup'])
-        ->middleware('throttle:otp-verify')->name('auth.signup.verify');
+        ->middleware(['throttle:otp-verify', RiskCheckpoint::class.':signup_verify'])->name('auth.signup.verify');
 
     Route::middleware('throttle:discovery')->group(function (): void {
         Route::get('serviceability', [CustomerDiscoveryController::class, 'check'])->name('serviceability');
         Route::get('restaurants', [CustomerDiscoveryController::class, 'restaurants'])->name('restaurants');
+        // Restaurants with a deal on, best first (customer app "Deals").
+        Route::get('offers', [CustomerDiscoveryController::class, 'offers'])->name('offers');
         Route::get('search', [CustomerDiscoveryController::class, 'search'])->name('search');
         Route::get('branches/{branch}/menu', [CustomerDiscoveryController::class, 'menu'])
             ->whereUuid('branch')->name('menu');
@@ -187,7 +198,7 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
  * the same limits as a sign-in code.
  */
 Route::post('driver/password/forgot', [DriverPasswordController::class, 'forgot'])
-    ->middleware('throttle:otp-request')->name('driver.password.forgot');
+    ->middleware(['throttle:otp-request', RiskCheckpoint::class.':otp_request,driver'])->name('driver.password.forgot');
 Route::post('driver/password/reset', [DriverPasswordController::class, 'reset'])
     ->middleware('throttle:otp-verify')->name('driver.password.reset');
 
@@ -207,6 +218,33 @@ Route::prefix('partner')->name('partner.')->middleware('throttle:partner')->grou
     Route::get('restaurants/{restaurant}/menu', [PartnerMenuController::class, 'menu'])
         ->whereUuid('restaurant')->middleware('partner:menu:read')->name('restaurants.menu');
 });
+
+/*
+ * POS integration API, v1 (docs/integrations/pos-api.md).
+ *
+ * A restaurant's POS - or an aggregator such as Deliverect - acts on one
+ * location: a branch connected to it. Authenticated by a partner API key of
+ * a POS provider (pos:integrate), limited per verified key (refused keys
+ * per address), every write safe to retry with an Idempotency-Key.
+ */
+Route::prefix('pos/locations/{location}')->name('pos.')->whereUuid('location')
+    ->middleware(['throttle:pos', 'pos', 'pos-idempotency'])->group(function (): void {
+        Route::get('/', [PosLocationController::class, 'show'])->name('location.show');
+        Route::patch('/', [PosLocationController::class, 'update'])->name('location.update');
+        Route::get('store', [PosLocationController::class, 'store'])->name('store.show');
+        Route::put('store/status', [PosLocationController::class, 'setStatus'])->name('store.status');
+        Route::put('store/busy', [PosLocationController::class, 'setBusy'])->name('store.busy');
+        Route::delete('store/busy', [PosLocationController::class, 'endBusy'])->name('store.busy.end');
+        Route::post('items/snooze', [PosLocationController::class, 'snooze'])->name('items.snooze');
+        Route::post('items/unsnooze', [PosLocationController::class, 'unsnooze'])->name('items.unsnooze');
+        Route::get('orders', [PosOrderController::class, 'index'])->name('orders.index');
+        Route::get('orders/{order}', [PosOrderController::class, 'show'])->whereUuid('order')->name('orders.show');
+        Route::post('orders/{order}/accept', [PosOrderController::class, 'accept'])->whereUuid('order')->name('orders.accept');
+        Route::post('orders/{order}/reject', [PosOrderController::class, 'reject'])->whereUuid('order')->name('orders.reject');
+        Route::post('orders/{order}/status', [PosOrderController::class, 'status'])->whereUuid('order')->name('orders.status');
+        Route::post('menu', [PosMenuController::class, 'push'])->middleware('throttle:pos-menu')->name('menu.push');
+        Route::get('menu/imports/{import}', [PosMenuController::class, 'import'])->whereUuid('import')->name('menu.imports.show');
+    });
 
 /*
  * Applying to deliver.
@@ -373,6 +411,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('notifications/read-all', [CustomerNotificationController::class, 'readAll'])->name('notifications.read-all');
         Route::post('notifications/{notification}/read', [CustomerNotificationController::class, 'read'])
             ->whereUuid('notification')->name('notifications.read');
+        // A campaign message opened from its push (close-out: marketing and push).
+        Route::post('campaign-messages/{message}/opened', [CustomerNotificationController::class, 'campaignOpened'])
+            ->whereUuid('message')->name('campaign-messages.opened');
         Route::get('notification-settings', [CustomerNotificationController::class, 'settings'])->name('notification-settings.show');
         Route::patch('notification-settings', [CustomerNotificationController::class, 'updateSettings'])
             ->middleware('throttle:cart')->name('notification-settings.update');
@@ -406,9 +447,12 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
          * is a second order and the person it costs is the customer.
          */
         Route::post('orders', [CustomerOrderController::class, 'store'])
-            ->middleware('idempotency:required')->name('orders.store');
+            // Trust and safety checks after the replay check (B4).
+            ->middleware(['idempotency:required', RiskCheckpoint::class.':checkout'])->name('orders.store');
         Route::get('orders', [CustomerOrderController::class, 'index'])->name('orders.index');
         Route::get('orders/active', [CustomerOrderController::class, 'active'])->name('orders.active');
+        // "Your usual" on Home: dishes ordered again and again.
+        Route::get('orders/usual', [CustomerOrderController::class, 'usual'])->name('orders.usual');
         Route::get('orders/{order}', [CustomerOrderController::class, 'show'])
             ->whereUuid('order')->name('orders.show');
         Route::get('orders/{order}/tracking', [CustomerOrderController::class, 'tracking'])
@@ -485,10 +529,57 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('branches/{branch}/closures/{closure}/end', [OwnerBranchController::class, 'endClosure'])
             ->where($branchScope, $scopePattern)->whereUuid('closure')->middleware('idempotency')->name('branches.closures.end');
         // Busy mode: extra preparation minutes for a while (audit G-131).
+        // The branch's POS connection (docs/integrations/pos-api.md).
+        Route::get('branches/{branch}/integration', [OwnerIntegrationController::class, 'show'])->whereUuid('branch')->name('branches.integration');
+        Route::patch('branches/{branch}/integration', [OwnerIntegrationController::class, 'update'])->whereUuid('branch')->name('branches.integration.update');
+        Route::post('branches/{branch}/integration/enable', [OwnerIntegrationController::class, 'enable'])->whereUuid('branch')->name('branches.integration.enable');
+        Route::post('branches/{branch}/integration/disable', [OwnerIntegrationController::class, 'disable'])->whereUuid('branch')->name('branches.integration.disable');
+        Route::post('branches/{branch}/integration/keys', [OwnerIntegrationController::class, 'issueKey'])->whereUuid('branch')->middleware('idempotency')->name('branches.integration.keys.store');
+        Route::post('branches/{branch}/integration/keys/{key}/rotate', [OwnerIntegrationController::class, 'rotateKey'])->whereUuid('branch')->whereUuid('key')->middleware('idempotency')->name('branches.integration.keys.rotate');
+        Route::post('branches/{branch}/integration/keys/{key}/revoke', [OwnerIntegrationController::class, 'revokeKey'])->whereUuid('branch')->whereUuid('key')->name('branches.integration.keys.revoke');
+        Route::put('branches/{branch}/integration/webhook', [OwnerIntegrationController::class, 'webhook'])->whereUuid('branch')->middleware('idempotency')->name('branches.integration.webhook');
+        Route::post('branches/{branch}/integration/webhook/rotate-secret', [OwnerIntegrationController::class, 'rotateSecret'])->whereUuid('branch')->middleware('idempotency')->name('branches.integration.webhook.rotate');
+        Route::post('branches/{branch}/integration/test', [OwnerIntegrationController::class, 'test'])->whereUuid('branch')->middleware('idempotency')->name('branches.integration.test');
+        Route::get('branches/{branch}/integration/deliveries', [OwnerIntegrationController::class, 'deliveries'])->whereUuid('branch')->name('branches.integration.deliveries');
+        Route::post('branches/{branch}/integration/deliveries/{delivery}/resend', [OwnerIntegrationController::class, 'resend'])->whereUuid('branch')->whereUuid('delivery')->middleware('idempotency')->name('branches.integration.resend');
+        Route::get('branches/{branch}/integration/attention', [OwnerIntegrationController::class, 'attention'])->whereUuid('branch')->name('branches.integration.attention');
+
         Route::put('branches/{branch}/busy', [OwnerBranchController::class, 'busy'])
             ->where($branchScope, $scopePattern)->name('branches.busy');
         Route::delete('branches/{branch}/busy', [OwnerBranchController::class, 'endBusy'])
             ->where($branchScope, $scopePattern)->name('branches.busy.end');
+        // Pausing, special days and automatic acceptance (restaurant ops,
+        // docs/product/restaurant-ops-research.md).
+        Route::get('branches/{branch}/operations', [OwnerOperationsController::class, 'show'])
+            ->whereUuid('branch')->name('branches.operations');
+        Route::post('branches/{branch}/pause', [OwnerOperationsController::class, 'pause'])
+            ->where($branchScope, $scopePattern)->middleware('idempotency')->name('branches.pause');
+        Route::delete('branches/{branch}/pause', [OwnerOperationsController::class, 'resume'])
+            ->where($branchScope, $scopePattern)->name('branches.pause.end');
+        Route::post('branches/{branch}/special-days', [OwnerOperationsController::class, 'storeSpecialDay'])
+            ->where($branchScope, $scopePattern)->middleware('idempotency')->name('branches.special-days.store');
+        Route::delete('branches/{branch}/special-days/{date}', [OwnerOperationsController::class, 'destroySpecialDay'])
+            ->where($branchScope, $scopePattern)->where('date', '\d{4}-\d{2}-\d{2}')->name('branches.special-days.destroy');
+        Route::put('branches/{branch}/auto-accept', [OwnerOperationsController::class, 'autoAccept'])
+            ->where($branchScope, $scopePattern)->name('branches.auto-accept');
+
+        // A restaurant's menus and which branch sells which (restaurant ops, item 4).
+        Route::get('branches/{branch}/menus', [OwnerMenusController::class, 'index'])
+            ->whereUuid('branch')->name('menus.index');
+        Route::post('branches/{branch}/menus', [OwnerMenusController::class, 'store'])
+            ->where($branchScope, $scopePattern)->middleware('idempotency')->name('menus.store');
+        Route::patch('branches/{branch}/menus/{menu}', [OwnerMenusController::class, 'update'])
+            ->where($branchScope, $scopePattern)->whereUuid('menu')->name('menus.update');
+        Route::delete('branches/{branch}/menus/{menu}', [OwnerMenusController::class, 'destroy'])
+            ->where($branchScope, $scopePattern)->whereUuid('menu')->name('menus.destroy');
+        Route::post('branches/{branch}/menus/{menu}/copy', [OwnerMenusController::class, 'copy'])
+            ->where($branchScope, $scopePattern)->whereUuid('menu')->middleware('idempotency')->name('menus.copy');
+        Route::put('branches/{branch}/menus/{menu}/branches', [OwnerMenusController::class, 'assign'])
+            ->where($branchScope, $scopePattern)->whereUuid('menu')->name('menus.branches');
+        Route::put('branches/{branch}/menus/{menu}/serving-times', [OwnerMenusController::class, 'servingTimes'])
+            ->where($branchScope, $scopePattern)->whereUuid('menu')->name('menus.serving-times');
+        Route::patch('branches/{branch}/menu/items/{item}/branch-price', [OwnerMenusController::class, 'branchPrice'])
+            ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.branch-price');
 
         Route::get('orders/{order}', [OwnerOrderController::class, 'show'])
             ->whereUuid('order')->name('orders.show');
@@ -569,6 +660,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
      */
     Route::prefix('admin')->name('admin.')->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
         Route::get('dashboard', AdminDashboardController::class)->middleware('read-replica')->name('dashboard');
+        // The overview page's operations home (admin design close-out).
+        Route::get('dashboard/summary', AdminDashboardSummaryController::class)->middleware('read-replica')->name('dashboard.summary');
 
         Route::get('restaurants', [AdminRestaurantController::class, 'index'])->middleware('read-replica')->name('restaurants.index');
         Route::get('restaurants/{restaurant}', [AdminRestaurantController::class, 'show'])
@@ -576,6 +669,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('restaurants/{restaurant}/status', [AdminRestaurantController::class, 'changeStatus'])
             ->whereUuid('restaurant')->middleware('idempotency')->name('restaurants.status');
         Route::post('owners', [AdminRestaurantController::class, 'storeOwner'])->middleware('idempotency')->name('owners.store');
+        // TastyLife decides automatic acceptance for a branch (restaurant ops, item 3).
+        Route::put('branches/{branch}/auto-accept', [AdminRestaurantController::class, 'autoAccept'])
+            ->whereUuid('branch')->name('branches.auto-accept');
 
         // Restaurant applications (audit G-120).
         Route::get('restaurant-applications', [AdminRestaurantApplicationController::class, 'index'])->name('restaurant-applications.index');
@@ -731,6 +827,19 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('partner-webhook-deliveries/{delivery}/redeliver', [AdminPartnerController::class, 'redeliver'])
             ->whereUuid('delivery')->middleware('idempotency')->name('partners.deliveries.redeliver');
 
+        // POS integrations (docs/integrations/pos-api.md).
+        Route::get('integrations', [AdminIntegrationController::class, 'index'])->name('integrations.index');
+        Route::post('integrations/connections', [AdminIntegrationController::class, 'store'])->middleware('idempotency')->name('integrations.connections.store');
+        Route::post('integrations/sandbox-credentials', [AdminIntegrationController::class, 'sandboxCredentials'])->middleware('idempotency')->name('integrations.sandbox-credentials');
+        Route::get('integrations/connections/{connection}', [AdminIntegrationController::class, 'show'])->whereUuid('connection')->name('integrations.connections.show');
+        Route::post('integrations/connections/{connection}/enable', [AdminIntegrationController::class, 'enable'])->whereUuid('connection')->name('integrations.connections.enable');
+        Route::post('integrations/connections/{connection}/disable', [AdminIntegrationController::class, 'disable'])->whereUuid('connection')->name('integrations.connections.disable');
+        Route::delete('integrations/connections/{connection}', [AdminIntegrationController::class, 'destroy'])->whereUuid('connection')->name('integrations.connections.destroy');
+        Route::put('integrations/connections/{connection}/webhook', [AdminIntegrationController::class, 'webhook'])->whereUuid('connection')->middleware('idempotency')->name('integrations.connections.webhook');
+        Route::post('integrations/connections/{connection}/test', [AdminIntegrationController::class, 'test'])->whereUuid('connection')->middleware('idempotency')->name('integrations.connections.test');
+        Route::post('integrations/connections/{connection}/simulate-order', [AdminIntegrationController::class, 'simulateOrder'])->whereUuid('connection')->middleware('idempotency')->name('integrations.connections.simulate');
+        Route::post('integrations/connections/{connection}/deliveries/{delivery}/resend', [AdminIntegrationController::class, 'resend'])->whereUuid('connection')->whereUuid('delivery')->middleware('idempotency')->name('integrations.connections.resend');
+
         Route::get('features', [AdminFeatureController::class, 'index'])->name('features.index');
         Route::put('features/{feature}', [AdminFeatureController::class, 'update'])
             ->where('feature', '[a-z0-9-]+')->name('features.update');
@@ -780,3 +889,30 @@ require __DIR__.'/api_admin_contacts.php';
 
 // In-app calls between customer and driver (docs/ops/in-app-calls.md).
 require __DIR__.'/api_calls.php';
+
+// The zone drawing tool (enterprise gaps A4).
+require __DIR__.'/api_zones.php';
+
+// Remote settings for the apps and the public status page (enterprise gaps A8).
+require __DIR__.'/api_client_config.php';
+// Restaurant KYC, contract and payout account (close-out A5).
+require __DIR__.'/api_restaurant_kyc.php';
+
+// Privacy choices: consents for marketing, analytics, location (close-out A6).
+require __DIR__.'/api_privacy.php';
+// After ordering: chat between customer and driver (docs/ops/order-chat.md),
+// photos on a problem report and the automatic resolution rules.
+require __DIR__.'/api_after_ordering.php';
+// The restaurant portal's offers, reviews, bulk menu and report downloads.
+require __DIR__.'/api_restaurant_portal.php';
+// Restaurant cover photos and promoted banners (owner request, like HungerStation).
+require __DIR__.'/api_covers_ads.php';
+// Marketing, live operations map, support chat, vouchers, finance overview (close-out).
+require __DIR__.'/api_admin_advanced.php';
+
+// Trust and safety v2 (enterprise gaps B4).
+require __DIR__.'/api_trust_safety.php';
+// Driver cash limit, demand map and the driver's own figures (enterprise gaps B2).
+require __DIR__.'/api_driver_ops.php';
+// Administrator roles and cities: the console's Team page (tracker B1).
+require __DIR__.'/api_admin_team.php';

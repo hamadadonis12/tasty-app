@@ -7,7 +7,7 @@ import { ErrorPanel } from "@/components/ui";
 import { confirmTwoFactor, disableTwoFactor, startTwoFactor, type TwoFactorState } from "@/lib/two-factor-actions";
 
 const input = "mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base";
-const primary = "rounded-xl bg-ink px-4 py-3 text-base font-semibold text-white disabled:opacity-60";
+const primary = "rounded-xl bg-primary px-4 py-3 text-base font-semibold text-on-primary disabled:opacity-60";
 
 /**
  * Two-step sign-in on the account page (tracker G-69): on with the password,

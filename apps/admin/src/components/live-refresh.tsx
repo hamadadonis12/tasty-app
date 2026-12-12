@@ -3,12 +3,15 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { coalesce, concernsOperations, refreshDelay } from "@/lib/live";
+import { coalesce, concernsOperations, concernsSupport, refreshDelay } from "@/lib/live";
 import { useT } from "./i18n-provider";
 import { useLiveUpdates } from "./use-live-updates";
 
 /** Pages that watch things move. Pages with forms are left alone. */
-const LIVE_PAGES = new Set(["/", "/deliveries", "/drivers"]);
+const LIVE_PAGES = new Set(["/", "/deliveries", "/drivers", "/live-map"]);
+
+/** The support chat queue and each chat, which follow the support channel. */
+const isChatPage = (path: string): boolean => path === "/support/chats" || path.startsWith("/support/chats/");
 
 /**
  * How soon after a live update the page reloads: a busy minute of changes
@@ -29,13 +32,18 @@ export function LiveRefresh() {
   const t = useT();
   const router = useRouter();
   const pathname = usePathname();
-  const live = LIVE_PAGES.has(pathname);
+  const chat = isChatPage(pathname);
+  const live = LIVE_PAGES.has(pathname) || chat;
+  const chatRef = useRef(chat);
+  useEffect(() => {
+    chatRef.current = chat;
+  }, [chat]);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
   const reloadRef = useRef<(() => void) | null>(null);
   const soon = useRef<ReturnType<typeof coalesce> | null>(null);
   const onLive = useCallback((type: string) => {
-    if (concernsOperations(type)) soon.current?.trigger();
+    if (concernsOperations(type) || (chatRef.current && concernsSupport(type))) soon.current?.trigger();
   }, []);
   const connected = useLiveUpdates(onLive);
   const connectedRef = useRef(connected);

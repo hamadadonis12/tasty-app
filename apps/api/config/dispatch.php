@@ -207,4 +207,44 @@ return [
         // Time at the second restaurant and the first door, on top of travel.
         'handling_minutes' => (int) env('DISPATCH_GROUP_HANDLING_MINUTES', 2),
     ],
+
+    /*
+     * Cash limit (enterprise gaps B2). A driver holding more cash for
+     * TastyLife than the limit is offered no orders paid in cash until they
+     * hand some in; orders paid by mobile money still come. Amounts are in
+     * the city's currency, minor units (centimes). Each city can set its own
+     * in the admin console (Cities); these apply where a city sets none.
+     * No limit at all when neither is set: the owner decides the amounts.
+     * The warning comes first, at `warning_minor`, or at `warning_percent`
+     * of the limit when no warning amount is set.
+     */
+    'cash_limit' => [
+        'limit_minor' => env('DISPATCH_CASH_LIMIT_MINOR') === null ? null : (int) env('DISPATCH_CASH_LIMIT_MINOR'),
+        'warning_minor' => env('DISPATCH_CASH_WARNING_MINOR') === null ? null : (int) env('DISPATCH_CASH_WARNING_MINOR'),
+        'warning_percent' => (int) env('DISPATCH_CASH_WARNING_PERCENT', 80),
+    ],
+
+    /*
+     * The demand map in the driver app (enterprise gaps B2): where orders are
+     * being collected now and usually at this hour. Counted per hexagon at
+     * `resolution` (7: about 5 km² each, a neighbourhood), from deliveries
+     * started in the last `recent_minutes`, and the same hour of the last
+     * `history_weeks` weeks. A hexagon is shown only with at least
+     * `min_orders` orders, so no single order can be picked out. Worked out
+     * once per city every `refresh_seconds` and kept in the cache.
+     */
+    'heatmap' => [
+        'resolution' => (int) env('DISPATCH_HEATMAP_RESOLUTION', 7),
+        'recent_minutes' => (int) env('DISPATCH_HEATMAP_RECENT_MINUTES', 60),
+        'history_weeks' => (int) env('DISPATCH_HEATMAP_HISTORY_WEEKS', 4),
+        'min_orders' => (int) env('DISPATCH_HEATMAP_MIN_ORDERS', 3),
+        'refresh_seconds' => (int) env('DISPATCH_HEATMAP_REFRESH_SECONDS', 180),
+    ],
+
+    /*
+     * Acceptance rate shown to the driver (enterprise gaps B2): offers they
+     * accepted out of the offers they answered or let run out, over this
+     * many days. Offers another driver took first are not counted.
+     */
+    'acceptance_rate_days' => (int) env('DISPATCH_ACCEPTANCE_RATE_DAYS', 7),
 ];

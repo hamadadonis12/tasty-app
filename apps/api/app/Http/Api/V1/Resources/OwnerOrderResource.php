@@ -43,6 +43,10 @@ final class OwnerOrderResource
             'accepted_at' => $order->getAttribute('accepted_at') instanceof \DateTimeInterface
                 ? $order->getAttribute('accepted_at')->format(\DateTimeInterface::ATOM)
                 : null,
+            // Accepted by the branch's automatic acceptance, and the
+            // preparation time it was accepted with (restaurant ops, item 3).
+            'auto_accepted_at' => $order->getAttribute('auto_accepted_at')?->toIso8601String(),
+            'preparation_minutes' => $order->getAttribute('preparation_minutes'),
             'ready_at' => $order->ready_at?->toIso8601String(),
             'delivered_at' => $order->delivered_at?->toIso8601String(),
             'total_centimes' => $order->total_centimes,

@@ -23,7 +23,7 @@ import { useT } from "@/components/i18n-provider";
 type Result = { ok: boolean; message: string | null };
 
 const INPUT = "min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm";
-const BUTTON = "min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-white disabled:opacity-40";
+const BUTTON = "min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-40";
 const LINK = "min-h-11 px-2 text-sm underline disabled:opacity-40";
 
 function useRun() {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Disputes\AutoResolution;
 use App\Application\Disputes\DisputePhotos;
 use App\Application\Disputes\Disputes;
 use App\Domain\Accounts\Permission;
@@ -119,6 +120,66 @@ final class DisputeController extends Controller
         $disputes->comment($model, 'admin', $request->user(), $validated['note'], (bool) ($validated['internal'] ?? true));
 
         return ApiResponse::data(FinancePresenter::dispute($model, withEvents: true), status: 201);
+    }
+
+    /** The automatic resolution rules (package "After ordering"). */
+    public function autoResolution(Request $request, AutoResolution $auto): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminDisputeManage);
+
+        return ApiResponse::data($auto->rules() + ['reason_choices' => array_keys((array) config('support.auto_resolution.reasons'))]);
+    }
+
+    /** Change the rules; on the audit trail with what they were before. */
+    public function updateAutoResolution(Request $request, AutoResolution $auto): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminDisputeManage);
+
+        $reasons = array_keys((array) config('support.auto_resolution.reasons'));
+        $rules = [
+            'enabled' => ['sometimes', 'boolean'],
+            'daily_count_per_customer' => ['sometimes', 'integer', 'between:0,20'],
+            'daily_centimes_per_customer' => ['sometimes', 'integer', 'between:0,100000000'],
+            'max_claims_30_days' => ['sometimes', 'integer', 'between:1,50'],
+            'min_delivered_orders' => ['sometimes', 'integer', 'between:0,100'],
+            'within_hours' => ['sometimes', 'integer', 'between:1,720'],
+            'reasons' => ['sometimes', 'array:'.implode(',', $reasons)],
+        ];
+        foreach ($reasons as $reason) {
+            $rules["reasons.{$reason}.enabled"] = ['sometimes', 'boolean'];
+            $rules["reasons.{$reason}.max_centimes"] = ['sometimes', 'integer', 'between:0,100000000'];
+            $rules["reasons.{$reason}.outcome"] = ['sometimes', Rule::in(['points', 'refund'])];
+            $rules["reasons.{$reason}.charge_restaurant"] = ['sometimes', 'boolean'];
+            $rules["reasons.{$reason}.photo_required"] = ['sometimes', 'boolean'];
+        }
+
+        $validated = $request->validate($rules);
+
+        return ApiResponse::data($auto->change(self::typed($validated, (array) config('support.auto_resolution')), $request->user())
+            + ['reason_choices' => $reasons]);
+    }
+
+    /**
+     * Typed as the defaults are, so "5" from a form is stored as 5.
+     *
+     * @param  array<string, mixed>  $values
+     * @param  array<string, mixed>  $defaults
+     * @return array<string, mixed>
+     */
+    private static function typed(array $values, array $defaults): array
+    {
+        $out = [];
+        foreach ($values as $key => $value) {
+            $default = $defaults[$key] ?? null;
+            $out[$key] = match (true) {
+                is_array($value) => self::typed($value, is_array($default) ? $default : []),
+                is_bool($default) => (bool) $value,
+                is_int($default) => (int) $value,
+                default => $value,
+            };
+        }
+
+        return $out;
     }
 
     private function find(string $publicId): Dispute

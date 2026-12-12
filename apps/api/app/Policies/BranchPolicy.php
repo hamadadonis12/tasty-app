@@ -58,6 +58,17 @@ final class BranchPolicy
             && $this->access->canAccessBranch($user, $branch);
     }
 
+    /**
+     * The branch's POS connection (docs/integrations/pos-api.md): its API
+     * keys act on the branch's orders, so only those who manage the
+     * restaurant's staff - owners and managers - may handle them.
+     */
+    public function manageIntegration(User $user, Branch $branch): bool
+    {
+        return $user->hasPermissionTo(Permission::OwnerStaffManage->value)
+            && $this->access->canAccessBranch($user, $branch);
+    }
+
     /** Cancelling is separate from moving stages (audit NF-026). */
     public function cancelOrders(User $user, Branch $branch): bool
     {

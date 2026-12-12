@@ -8,6 +8,7 @@ use App\Application\Customers\LoyaltyLedger;
 use App\Application\Events\DomainEvents;
 use App\Application\Growth\DiscountCodes;
 use App\Application\Menus\BranchStock;
+use App\Application\Promotions\OfferPricing;
 use App\Application\Realtime\EventBus;
 use App\Application\Risk\RiskRules;
 use App\Domain\Orders\CancellationReason;
@@ -162,6 +163,8 @@ final class OrderStateMachine
                 app(LoyaltyLedger::class)->reverse($order);
                 // A discount code's use is given back (audit G-127).
                 app(DiscountCodes::class)->release($order);
+                // So is a restaurant offer's (restaurant portal, "Offers").
+                app(OfferPricing::class)->release((int) $order->id);
 
                 /*
                  * The other modules follow, in this transaction (tracker

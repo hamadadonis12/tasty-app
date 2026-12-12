@@ -20,6 +20,7 @@ use App\Models\SupportTeam;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -124,7 +125,15 @@ final class SupportCases
         return $this->open('dispute', 'dispute', 'normal', $opener, null, $team, ['order' => $order, 'dispute' => $dispute]);
     }
 
-    public function resolveForDispute(Dispute $dispute, User $actor): void
+    /** When support has promised to answer about a dispute, or null. */
+    public function respondByForDispute(Dispute $dispute): ?Carbon
+    {
+        $at = SupportCase::where('dispute_id', $dispute->getKey())->orderByDesc('id')->value('respond_by');
+
+        return $at === null ? null : Carbon::parse($at);
+    }
+
+    public function resolveForDispute(Dispute $dispute, ?User $actor): void
     {
         SupportCase::where('dispute_id', $dispute->getKey())->where('status', '!=', 'resolved')->get()
             ->each(fn (SupportCase $case) => $this->resolve($case, $actor, 'dispute_closed'));
@@ -167,7 +176,7 @@ final class SupportCases
         });
     }
 
-    public function resolve(SupportCase $case, User $actor, string $code, ?string $note = null): SupportCase
+    public function resolve(SupportCase $case, ?User $actor, string $code, ?string $note = null): SupportCase
     {
         if ($case->getAttribute('status') === 'resolved') {
             throw DomainException::of(ErrorCode::InvalidStageTransition, ['from' => 'resolved', 'to' => 'resolved']);

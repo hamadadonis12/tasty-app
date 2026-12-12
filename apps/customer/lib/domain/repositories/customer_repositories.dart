@@ -1,5 +1,6 @@
 import '../../api/result.dart';
 import '../models/notification_models.dart';
+import '../models/browse_models.dart';
 import '../models/catalogue_models.dart';
 import '../models/checkout_models.dart';
 import '../models/customer_models.dart';
@@ -275,6 +276,20 @@ abstract class DiscoveryRepository {
   /// A restaurant's average, rating count and newest written comments, for
   /// its Reviews tab (plan R6). Open to guests.
   Future<Result<RestaurantRatings>> ratings(String restaurantId);
+  /// The offers restaurants run themselves at branches that deliver to this
+  /// point (`GET /customer/deals`, close-out).
+  Future<Result<List<RestaurantDeal>>> deals({
+    required double lat,
+    required double lng,
+  });
+
+  /// The branch within reach of this point that sells the dish, or null
+  /// when none does (a marketing message that links to a dish).
+  Future<Result<String?>> branchSellingDish({
+    required String itemId,
+    required double lat,
+    required double lng,
+  });
 }
 
 /// Pricing a cart, placing an order, and reading orders back.

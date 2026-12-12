@@ -16,9 +16,14 @@ import '../state/cart_controller.dart';
 ///
 /// A bag from a restaurant that does not reach the new place is never
 /// emptied without asking first.
-Future<void> showAddressSheet(BuildContext context) {
+///
+/// True when the delivery place changed (checkout prices it again then).
+/// [savedKeyPrefix] names each saved address's row, followed by its id.
+Future<bool> showAddressSheet(BuildContext context, {String savedKeyPrefix = 'address-option-'}) async {
   HapticFeedback.selectionClick();
-  return showModalBottomSheet<void>(
+  final session = CustomerServices.instance.session;
+  final before = session.deliveryPoint;
+  await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -27,12 +32,21 @@ Future<void> showAddressSheet(BuildContext context) {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xxl)),
     ),
-    builder: (_) => const AddressSheet(),
+    builder: (_) => AddressSheet(savedKeyPrefix: savedKeyPrefix),
   );
+  final after = session.deliveryPoint;
+  if (after == null) return false;
+  return before == null ||
+      before.addressId != after.addressId ||
+      before.lat != after.lat ||
+      before.lng != after.lng;
 }
 
 class AddressSheet extends StatefulWidget {
-  const AddressSheet({super.key});
+  const AddressSheet({super.key, this.savedKeyPrefix = 'address-option-'});
+
+  /// Each saved address's row key starts with this, then its id.
+  final String savedKeyPrefix;
 
   @override
   State<AddressSheet> createState() => _AddressSheetState();
@@ -203,7 +217,7 @@ class _AddressSheetState extends State<AddressSheet> {
               const SizedBox(height: TastySpacing.stackSm),
               for (final a in _session.addresses)
                 ListTile(
-                  key: Key('address-option-${a.id}'),
+                  key: Key('${widget.savedKeyPrefix}${a.id}'),
                   contentPadding: EdgeInsets.zero,
                   minTileHeight: 56,
                   leading: Icon(_iconFor(a.label), color: a.id == chosen ? scheme.primary : scheme.onSurfaceVariant),

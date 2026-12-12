@@ -22,19 +22,20 @@ data lines and the controllers to these rules: see
 
 | Module | Code (`app/Application/...`) | Owns these tables |
 |---|---|---|
-| **Identity** | `Accounts` | `users`, `otp_codes`, `pending_registrations`, `personal_access_tokens`, `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, `account_invitation_tokens`, `password_reset_tokens`, `sessions`, `admin_network_allowances`, `admin_access_requests` |
-| **Customers** | `Customers` (except the files below), `Growth` | `customers`, `customer_addresses`, `customer_favourites`, `loyalty_entries`, `loyalty_tiers`, `referral_codes`, `referrals`, `discount_codes`, `discount_redemptions` |
-| **Catalogue** | `Restaurants`, `Menus`, `Promotions`, `Ratings`, `Customers/CatalogueCache`, `Customers/ServiceabilityService` | `restaurant_cuisines`, `restaurant_tags`, `menu_availability_windows`, `menu_combos`, `menu_combo_items`, `menu_item_photos`, `order_ratings`, `restaurants`, `restaurant_users`, `restaurant_user_branches`, `branches`, `branch_hours`, `branch_closures`, `branch_menu_items`, `menu_categories`, `menu_items`, `menu_item_modifier_groups`, `menu_item_modifiers`, `delivery_zones`, `delivery_zone_cells`, `promotions`, `promotion_events`, `restaurant_applications`, `cuisines`, `tags` |
+| **Identity** | `Accounts` | `users`, `otp_codes`, `pending_registrations`, `personal_access_tokens`, `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, `account_invitation_tokens`, `password_reset_tokens`, `sessions`, `admin_network_allowances`, `admin_access_requests`, `known_sign_in_devices`, `admin_roles` |
+| **Customers** | `Customers` (except the files below), `Growth` | `customers`, `customer_addresses`, `customer_favourites`, `loyalty_entries`, `loyalty_tiers`, `referral_codes`, `referrals`, `discount_codes`, `discount_redemptions`, `voucher_batches` |
+| **Catalogue** | `Restaurants`, `Menus`, `Promotions`, `Ratings`, `Zones` (except `Zones/ZoneImpact`), `Customers/CatalogueCache`, `Customers/ServiceabilityService` | `restaurant_cuisines`, `restaurant_tags`, `menu_availability_windows`, `menu_combos`, `menu_combo_items`, `menu_item_photos`, `order_ratings`, `restaurants`, `restaurant_users`, `restaurant_user_branches`, `branches`, `branch_hours`, `branch_closures`, `branch_menu_items`, `menu_categories`, `menu_items`, `menu_item_modifier_groups`, `menu_item_modifiers`, `delivery_zones`, `delivery_zone_cells`, `delivery_zone_versions`, `promotions`, `promotion_events`, `restaurant_applications`, `cuisines`, `tags`, `restaurant_documents`, `restaurant_document_notices`, `restaurant_contracts`, `restaurant_contract_acceptances`, `restaurant_payout_accounts`, `offers`, `offer_redemptions`, `ad_banners`, `ad_banner_cities`, `ad_banner_zones`, `ad_banner_daily_stats`, `branch_special_days`, `menus`, `branch_menus` |
 | **Ordering** | `Orders`, `Pricing`, `Customers/OrderPlacement`, `Customers/CartValidator`, `Customers/QuoteBook` | `orders`, `order_items`, `order_item_modifiers`, `order_events`, `order_quotes`, `order_adjustments`, `delivery_fee_rules`, `tax_rates`, `busy_fee_rules` |
 | **Payments** | `Payments`, `Settlements` | `payments`, `payment_events`, `commission_rules`, `settlement_statements`, `settlement_lines`, `settlement_adjustments`, `reconciliation_reports`, `reconciliation_mismatches`, `driver_cash_entries` |
-| **Fulfilment** | `Deliveries`, `Dispatch`, `Handover`, `Earnings` | `deliveries`, `delivery_events`, `dispatch_offers`, `dispatch_attempts`, `dispatch_attempt_rejections`, `handover_codes`, `handover_attempts`, `driver_earnings`, `delivery_failures`, `call_sessions`, `call_signals` |
-| **Drivers** | `Drivers` | `drivers`, `driver_vehicles`, `driver_documents`, `driver_kyc_events`, `driver_locations`, `driver_location_history`, `driver_document_notices`, `driver_agreements`, `driver_agreement_acceptances`, `driver_payout_accounts` |
-| **Notifications** | `Notifications`, `Devices` | `device_tokens`, `device_accounts`, `user_notifications`, `broadcasts`, `live_activity_tokens` |
-| **Support** | `Support`, `Disputes` | `support_teams`, `support_team_members`, `support_sla_targets`, `support_cases`, `support_case_events`, `help_articles`, `disputes`, `dispute_events`, `dispute_photos` |
-| **Risk** | `Risk` | `risk_flags` |
-| **Reporting** | `Reporting` | none: reads, from the replica where there is one |
+| **Fulfilment** | `Deliveries`, `Dispatch`, `Handover`, `Earnings` | `deliveries`, `delivery_events`, `dispatch_offers`, `dispatch_attempts`, `dispatch_attempt_rejections`, `handover_codes`, `handover_attempts`, `driver_earnings`, `delivery_failures`, `call_sessions`, `call_signals`, `delivery_chat_messages` |
+| **Drivers** | `Drivers` | `drivers`, `driver_vehicles`, `driver_documents`, `driver_kyc_events`, `driver_locations`, `driver_location_history`, `driver_document_notices`, `driver_agreements`, `driver_agreement_acceptances`, `driver_payout_accounts`, `driver_online_sessions` |
+| **Notifications** | `Notifications`, `Devices` | `device_tokens`, `device_accounts`, `user_notifications`, `broadcasts`, `live_activity_tokens`, `marketing_segments`, `marketing_campaigns`, `marketing_variants`, `marketing_runs`, `marketing_messages`, `marketing_test_recipients` |
+| **Support** | `Support`, `Disputes` | `support_teams`, `support_team_members`, `support_sla_targets`, `support_cases`, `support_case_events`, `help_articles`, `disputes`, `dispute_events`, `dispute_photos`, `support_chats`, `support_chat_messages`, `support_canned_replies` |
+| **Risk** | `Risk` | `risk_flags`, `risk_events`, `promo_uses`, `risk_blocks`, `risk_decisions`, `device_integrity_checks`, `app_attest_keys` |
+| **Reporting** | `Reporting`, `Zones/ZoneImpact` | none: reads, from the replica where there is one |
 | **Partners** | `Partners` | `partner_apps`, `partner_app_restaurants`, `partner_api_keys`, `partner_webhook_endpoints`, `partner_webhook_deliveries` |
-| **Platform** | `Audit`, `Events`, `Realtime`, `Features`, `Monitoring`, `Cities`, `Money`, `Settings` | `audit_logs`, `outbox_messages`, `realtime_events`, `feature_overrides`, `feature_city_overrides`, `idempotency_keys`, `cities`, `districts`, `exchange_rates`, `platform_settings`, and the framework's own: `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations` |
+| **Integrations** | `Integrations` | `pos_connections`, `pos_orders`, `pos_menu_imports`, `pos_idempotency_keys` |
+| **Platform** | `Audit`, `Events`, `Realtime`, `Features`, `Monitoring`, `Cities`, `Money`, `Settings`, `Privacy` | `audit_logs`, `outbox_messages`, `realtime_events`, `feature_overrides`, `feature_city_overrides`, `idempotency_keys`, `cities`, `districts`, `exchange_rates`, `platform_settings`, `status_alerts`, `status_incidents`, `status_incident_updates`, `consents`, `admin_cities`, and the framework's own: `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations` |
 
 Three files sit in the `Customers` namespace but belong to Ordering or
 Catalogue (the test maps them by file). Moving them is a rename with no
@@ -52,9 +53,9 @@ A module may call its own code, the Platform, and:
 |---|---|
 | Identity | - |
 | Catalogue | Identity (approving a restaurant application invites its owner, G-120) |
-| Customers | Identity |
+| Customers | Identity, Risk (promotion limits per phone and number on discount codes and referrals, enterprise gaps B4) |
 | Ordering | Customers (cart pricing, loyalty at checkout), Catalogue (menu, stock, opening hours), Risk (flags on placement and cancellation, G-118) |
-| Payments | Ordering (a confirmed payment releases a held order, `OrderPayments::paid`, tracker RM-21) |
+| Payments | Ordering (a confirmed payment releases a held order, `OrderPayments::paid`, tracker RM-21), Risk (promotion limits per mobile-money number, B4) |
 | Fulfilment | Drivers, Catalogue, Risk (failed handover codes, G-118) |
 | Drivers | Identity |
 | Notifications | - |
@@ -62,6 +63,7 @@ A module may call its own code, the Platform, and:
 | Risk | - |
 | Reporting | everything, read-only |
 | Partners | Identity, Catalogue, Ordering - read-only: the partner API's orders and menus (G-126). Its webhooks read the outbox (Platform), never another module's code |
+| Integrations | Identity, Catalogue (store status, busy mode, pauses, dish availability, menu push), Ordering (accept, refuse, kitchen stages - through `OrderStateMachine`), Partners (keys, webhook endpoints and sending), Fulfilment and Drivers read-only (the courier's first name and vehicle in courier events). See [POS API](../integrations/pos-api.md) |
 
 Any module may use any module's **Domain value types** (`OrderStatus`,
 `DeliveryStage`, `PhoneNumber`...): they are the shared language, and the
@@ -81,16 +83,22 @@ only its own interface, so the boundary holds.
 | Port (owner) | Answered by | What it answers |
 |---|---|---|
 | `Notifications\BroadcastAudience` | `Reporting\BroadcastRecipients` | Who a message to many customers or drivers reaches (G-127, #51): logins that are not suspended, customers who turned offers on, people in a city. When Notifications leaves, this becomes a call to that read model. |
+| `Notifications\CampaignAudience` | `Reporting\CampaignRecipients` | Who a marketing campaign reaches (close-out): customers who agreed to offers and match a segment's rules (city, zone, orders, spend, cuisine, language, platform, points tier), their time zone and first name, and who an automated campaign should write to now (a bag left, a first order, gone quiet, a birthday). |
+| `Notifications\CampaignAttribution` | `Reporting\CampaignOrders` | Which customers ordered within 24 hours of a campaign message, per A/B variant (close-out). |
 | `Settlements\PayoutDestinations` | `Reporting\DriverPayoutDestinations` | Where a driver's statement is paid, masked (G-121): Payments writes it on the statement when issued and when paid; the accounts belong to Drivers. |
-| `Restaurants\StorefrontFees` | `Pricing\StorefrontFeeQuote` | The lowest delivery fee and the minimum order on a restaurant's menu page (QA TL-029), and each row's delivery fee and small-order threshold on the restaurant list (`toCell`), from the fee rules checkout uses. |
+| `Restaurants\StorefrontFees` | `Pricing\StorefrontFeeQuote` | The lowest delivery fee and the minimum order on a restaurant's menu page (QA TL-029); on each restaurant row the delivery fee to the customer's point and the small-order threshold (`toCell`), and the minimum order and small-order fee (`forDropoff`), from the fee rules checkout uses. |
 | `Menus\PopularDishes` | `Orders\OrderedDishes` | A menu's most-ordered dishes in the last 30 days (`popular_item_ids`), counted from Ordering's orders for Catalogue's menu. |
-| `Promotions\RestaurantDiscountCodes` | `Growth\LiveRestaurantCodes` | The discount codes tied to a restaurant that can be used now, with their limits, for the offer labels on the restaurant list and the menu (plan F4, `Promotions\RestaurantOffers`). Read on every request, never cached with the list. |
+| `Promotions\RestaurantDiscountCodes` | `Growth\LiveRestaurantCodes` | The discount codes tied to a restaurant that can be used now, with their limits, for the offers on the restaurant list, the menu and the Deals list (plan F4, `Promotions\RestaurantOffers`). Read on every request, never cached with the list. |
 | `Ratings\ReviewerNames` | `Customers\ReviewerShortNames` | How a comment on the Reviews tab names its writer (plan R6): a first name and an initial, "Amani K.", or nothing. Never a full name, a phone number or an id. |
 | `Deliveries\DropoffPoints` | `Orders\OrderDropoffs` | The map point of an order's drop-off, for "Your driver is close" (plan D1). Only the point, never the address text. |
 | `Orders\DriverCallWindow` | `Deliveries\DeliveryCalls` | Until when the customer may call the order's driver in the app (`calls_allowed_until` on the customer's order and tracking, docs/ops/in-app-calls.md), by the rule the call endpoint checks, so the call-back row and the endpoint agree. |
 | `Realtime\StaffBranches` | `Restaurants\RestaurantAccess` | Which branches' realtime feeds a restaurant member may join (G-181). Stays a synchronous read: a subscription needs the answer now. |
 | `Notifications\OrderUpdatePreferences` | `Customers\OrderUpdateSettings` | Whether a customer left "Order updates" on (`customers.notify_order_updates`), so a support case update (plan S3) reaches their phone the way order pushes do. The inbox entry is kept either way. |
 | `Orders\DeliveryEstimates` | `Deliveries\OrderDeliveryEstimates` | The drop-off estimate of an order's live delivery, from which the arrival window and the late cancel-and-refund rule (plan S4, `Orders\LateCancellation`) are worked out. |
+| `Partners\DedicatedEndpoints` | `Integrations\PosEndpointRules` | Whether a POS connection's webhook endpoint may still be sent a delivery (the connection is on, the event still chosen, a new order not too old). The partner sender asks it instead of the app's scopes. |
+| `Partners\OutboxListener` | `Integrations\PosEventFanout` | The outbox events the partner fan-out read, handed on in the same transaction, so the POS module turns them into POS events without a second outbox reader. |
+| `Integrations\StoreControls` | `Integrations\CurrentStoreControls` | Busy mode, pauses and dish snoozes for the POS API, on today's branch fields. To be answered by Catalogue's busy-mode service once the restaurant operations work provides one. |
+| `Domain\Drivers\DriverCards` | `Drivers\CustomerFacingDrivers` | What a customer may see of the driver bringing their order - first name, vehicle model and plate - for the iPhone Live Activity and the order push (Notifications). The interface is in Domain because Drivers may not import Notifications code; Notifications no longer reads the `drivers` table itself. |
 
 ## Cross-module calls: none left (G-181)
 
@@ -137,15 +145,19 @@ done in-process today:
 | Event | From → to | Listener (runs in this order) |
 |---|---|---|
 | `OrderCancelling` | Ordering → Fulfilment | `DeliveriesFollowOrder::lockLiveDeliveries` (locks only) |
-| `OrderCancelled` | Ordering → Fulfilment, Payments | `DeliveriesFollowOrder::close` (delivery, offers, drivers freed), then `PaymentsFollowOrder::orderCancelled` |
+| `OrderCancelled` | Ordering → Fulfilment, Payments | `DeliveriesFollowOrder::close` (delivery, offers, drivers freed), then `PaymentsFollowOrder::orderCancelled`, then `PromoLimits::orderCancelled` (Risk: its promotions are given back to the per-phone limits, B4) |
 | `DeliveryAssigned`, `DeliveryPickedUp`, `DeliveryDelivered` | Fulfilment → Ordering | `OrderFollowsDelivery` moves the order forward; on delivered, loyalty points and the referral reward |
 | `DeliveryCancelledByOperations`, `DeliveryFoundNoDriver`, `FailedDeliveryResolved` | Fulfilment → Ordering | `OrderFollowsDelivery` cancels the order |
 | `DriverRemovedFromDispatch`, `DriverLostApproval` | Drivers → Fulfilment | `DeliveriesFollowDriver` closes offers, reassigns deliveries |
 | `DriverMoved` | Drivers → Fulfilment | `DriverApproach` marks a delivery the first time its driver is within 500 m of the drop-off (plan D1) |
 | `DriverNearby` | Fulfilment → Notifications | `PushNotifier::onDriverNearby` tells the customer "Your driver is close" |
 | `PushRequested`, `OfferMade`, `OrderStatusShown` | Platform → Notifications | `PushNotifier` |
+| `PaymentFailed` | Payments → Risk | `TrustSignals::paymentFailed` counts it for the "failed payments" velocity rules (B4) |
+| `DriverLocationMocked` | Drivers → Risk | `TrustSignals::driverLocationMocked` counts made-up positions and flags the driver (B4) |
 | `CallRinging`, `CallStopped` | Fulfilment → Notifications | `PushNotifier` rings the other person's phones for an in-app call, or stops them ringing ([in-app-calls.md](../ops/in-app-calls.md)) |
 | `SupportCaseChanged` | Support → Notifications | `PushNotifier::onSupportCaseChanged` tells the customer their problem report or message moved on or was answered (plan S3): inbox always, push unless order updates are off; type `support.case_changed`, a tap opens My cases |
+| `OrderEstimateChanged` | Ordering → Notifications | `PushNotifier` updates the iPhone Live Activity with the arrival window from the kitchen's prep time (`KitchenEstimate`) |
+| `RestaurantContractAccepted` | Catalogue → Payments | `Commission::onContractAccepted` makes the commission rule settlements use take the accepted contract's rate (or notes a difference in the audit log) |
 
 Crossings done with an event held until the commit and then queued:
 

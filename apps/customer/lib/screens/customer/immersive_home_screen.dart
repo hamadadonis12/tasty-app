@@ -13,17 +13,18 @@ import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/restaurant.dart';
+import '../../features/ads/home_ads.dart';
 import '../../features/catalogue/catalogue_state_view.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/session/customer_session.dart';
 import '../../state/app_state.dart';
+import '../../state/cart_controller.dart';
 import '../../domain/models/order_models.dart';
 import '../../widgets/tasty_location_header.dart';
 import 'category_restaurants_screen.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/rewards/rewards_screen.dart';
-import '../../features/orders/order_history_screen.dart';
-import '../../features/orders/reorder.dart';
+import 'home_personal_sections.dart';
 import 'smart_search_screen.dart';
 import '../../widgets/listenable_selector.dart';
 import '../../l10n/tr.dart';
@@ -50,7 +51,13 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
   Future<void> _refresh() async {
     setState(() => _refreshing = true);
     try {
-      await CustomerServices.instance.catalogue.refreshAll();
+      // The restaurants and their menus, the Offers list, "Your usual" and
+      // the promoted banners, all at once.
+      final ads = CustomerServices.instance.ads;
+      await Future.wait<void>([
+        refreshHome(),
+        if (ads != null) ads.load(),
+      ]);
     } finally {
       if (mounted) setState(() => _refreshing = false);
     }
@@ -75,10 +82,17 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           const SliverToBoxAdapter(child: TastyLocationHeader()),
+          // Also while the list kept from before is on screen and the new one
+          // is read (close-out). Always the same height: nothing moves.
           SliverToBoxAdapter(
-            child: SizedBox(
-              height: 2,
-              child: _refreshing ? const LinearProgressIndicator(key: Key('home-refreshing'), minHeight: 2) : null,
+            child: ListenableBuilder(
+              listenable: CustomerServices.instance.session,
+              builder: (context, _) => SizedBox(
+                height: 2,
+                child: _refreshing || CustomerServices.instance.session.isRefreshingKeptList
+                    ? const LinearProgressIndicator(key: Key('home-refreshing'), minHeight: 2)
+                    : null,
+              ),
             ),
           ),
           const SliverToBoxAdapter(
@@ -94,9 +108,21 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
               ),
             ),
           ),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.stackMd),
+          ),
+          // Promoted banners (owner request, like HungerStation), each marked
+          // "Ad"; nothing when there are none for this address.
+          const SliverToBoxAdapter(child: HomeAdCarousel()),
+          // The personal part of Home (customer app "Browse & menu"), each
+          // hidden when it has nothing true to show: recent searches, "Your
+          // usual" and the Offers row. Built in home_personal_sections.dart.
+          const SliverToBoxAdapter(child: HomeRecentSearches()),
+          const SliverToBoxAdapter(child: HomeYourUsual()),
+          const SliverToBoxAdapter(child: HomeOffersRow()),
           // The offers carousel (plan F9): the points balance and the
-          // promoted restaurants, until the API lists offers. The filter
-          // chips are above the list now, and only real ones (plan F5).
+          // restaurants the catalogue marks promoted. The filter chips are
+          // above the list now, and only real ones (plan F5).
           SliverToBoxAdapter(
             child: _PromoCarousel(
               onPointsTap: () => Navigator.of(context).push(
@@ -124,52 +150,22 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.stackLg),
           ),
-          /*
-           * "Order Again" is a claim about what this person has ordered.
-           *
-           * It used to render a seeded dish for everybody, including a guest
-           * who has never placed an order - a stranger's past order presented
-           * as theirs, with a Reorder button beside it. It now appears only
-           * when the backend says this customer has a past order.
-           */
+          // Promoted restaurants from the ads, each marked "Ad"; nothing when
+          // none.
           SliverToBoxAdapter(
-            child: ListenableBuilder(
-              listenable: Listenable.merge([
-                CustomerServices.instance.session,
-                CustomerServices.instance.orders,
-              ]),
-              builder: (context, _) {
-                // Only orders that arrived: a cancelled one is not something
-                // to have again (TL-060).
-                final previous = CustomerServices.instance.orders.past
-                    .where((o) => o.status == 'delivered')
-                    .toList();
-
-                if (!CustomerServices.instance.session.isAuthenticated ||
-                    previous.isEmpty) {
-                  return const SizedBox.shrink();
-                }
-
-                return Column(
-                  children: [
-                    // "See All" opens the customer's orders, not the cuisine
-                    // list (TL-053).
-                    _SectionHeader(
-                      title: tr('Order Again'),
-                      onSeeAll: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const CustomerOrderHistoryScreen(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: TastySpacing.stackMd),
-                    _OrderAgainRow(order: previous.first),
-                    const SizedBox(height: TastySpacing.stackLg),
-                  ],
-                );
-              },
+            child: PickedForYouRow(
+              header: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+                child: Text(tr('Picked for you'), style: Theme.of(context).textTheme.titleMedium),
+              ),
             ),
           ),
+          /*
+           * "Order again" is a claim about what this person has ordered: only
+           * delivered orders (TL-060), up to ten, one per restaurant (plan
+           * F7), for a signed-in customer; nothing at all otherwise.
+           */
+          const SliverToBoxAdapter(child: HomeOrderAgain()),
           SliverToBoxAdapter(
             child: _SectionHeader(
               title: tr('All Restaurants'),
@@ -848,6 +844,24 @@ class _PromoCarouselState extends State<_PromoCarousel> {
   }
 }
 
+/// Changes only when the favourites do, not with every dish in the bag.
+final Listenable _favourites = _FavouriteIds();
+
+class _FavouriteIds extends ChangeNotifier {
+  _FavouriteIds() {
+    CartController.instance.addListener(_onCart);
+  }
+
+  String _last = CartController.instance.favoriteIds.join(',');
+
+  void _onCart() {
+    final next = CartController.instance.favoriteIds.join(',');
+    if (next == _last) return;
+    _last = next;
+    notifyListeners();
+  }
+}
+
 /// Every restaurant that delivers here, with the sort and filter chips
 /// above (plan F5) and the closed ones at the bottom under "Closed now"
 /// (plan F6). Each row opens the real [RestaurantDetailScreen].
@@ -866,9 +880,10 @@ class _AllRestaurantsListState extends State<_AllRestaurantsList> {
     final catalogue = CustomerServices.instance.catalogue;
 
     return ListenableBuilder(
-      // Both: the layout preference is local, the restaurants are the
-      // backend's answer for wherever the customer currently is.
-      listenable: Listenable.merge([AppState.instance, catalogue]),
+      // The layout preference is local, the restaurants are the backend's
+      // answer for wherever the customer currently is, and the favourites
+      // go first.
+      listenable: Listenable.merge([AppState.instance, catalogue, _favourites]),
       builder: (context, _) {
         final asCards = AppState.instance.restaurantLayout == RestaurantListLayout.card;
 
@@ -884,7 +899,11 @@ class _AllRestaurantsListState extends State<_AllRestaurantsList> {
 
         final all = catalogue.restaurants;
         final shown = RestaurantFilters.apply(all, _active);
-        final open = shown.where((r) => r.canOrder).toList();
+        // The customer's favourites first (personal Home).
+        final open = favouritesFirst(
+          shown.where((r) => r.canOrder).toList(),
+          CartController.instance.favoriteIds,
+        );
         final closed = shown.where((r) => !r.canOrder).toList();
 
         Widget entry(Restaurant r) => Padding(
@@ -927,112 +946,6 @@ class _AllRestaurantsListState extends State<_AllRestaurantsList> {
           ],
         );
       },
-    );
-  }
-}
-
-/// The customer's own last order (audit CA-23). It used to be a hard-coded
-/// shawarma, and Reorder opened whichever restaurant happened to be first.
-class _OrderAgainRow extends StatelessWidget {
-  const _OrderAgainRow({required this.order});
-
-  final CustomerOrder order;
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
-      child: Container(
-        padding: const EdgeInsets.all(TastySpacing.stackMd),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLowest,
-          borderRadius: TastyRadii.xlRadius,
-          boxShadow: TastyShadows.ambient,
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Stacks when the type is large: side by side, the dish and
-            // restaurant names were left a few characters wide and broke one
-            // letter per line.
-            final compact = isCompactLayout(
-              context,
-              constraints.maxWidth + TastySpacing.marginPage * 2,
-            );
-            final thumb = ClipRRect(
-              borderRadius: TastyRadii.mdRadius,
-              child: SizedBox(
-                width: 56,
-                height: 56,
-                // An icon, not a stock photo that would claim to be their dish.
-                child: ColoredBox(
-                  color: scheme.primaryContainer,
-                  child: Icon(Icons.receipt_long, color: scheme.onPrimaryContainer),
-                ),
-              ),
-            );
-            final dish = Text(
-              order.firstItem ?? tr('{count} items', {'count': order.itemCount}),
-              style: text.titleSmall,
-            );
-            final from = Text(
-              tr('From {restaurant}', {'restaurant': order.restaurant ?? order.reference}),
-              style: text.bodySmall,
-            );
-            final details = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [dish, from],
-            );
-            final reorder = FilledButton.tonal(
-              key: Key('reorder-${order.id}'),
-              onPressed: () {
-                HapticFeedback.mediumImpact();
-                reorderOrder(context, order);
-              },
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 36),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                backgroundColor: scheme.primaryContainer,
-                foregroundColor: scheme.onPrimaryContainer,
-              ),
-              child: Text(tr('Reorder')),
-            );
-
-            if (compact) {
-              // The restaurant line gets the card's full width: beside the
-              // thumbnail it was narrower than the name itself, so the name
-              // broke mid-word.
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      thumb,
-                      const SizedBox(width: TastySpacing.stackMd),
-                      Expanded(child: dish),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  from,
-                  const SizedBox(height: 10),
-                  reorder,
-                ],
-              );
-            }
-            return Row(
-              children: [
-                thumb,
-                const SizedBox(width: TastySpacing.stackMd),
-                Expanded(child: details),
-                reorder,
-              ],
-            );
-          },
-        ),
-      ),
     );
   }
 }

@@ -33,8 +33,14 @@ class BranchStateText {
       BranchState.busy => status.extraMinutes != null && status.extraMinutes! > 0
           ? tr('Busy · +{minutes} min', {'minutes': status.extraMinutes})
           : tr('Busy'),
-      BranchState.paused =>
-        at == null ? tr('Paused') : tr('Paused · back at {time}', {'time': hhmm(at)}),
+      // Paused for the rest of the day comes back tomorrow (restaurant ops).
+      BranchState.paused => at == null
+          ? tr('Paused')
+          : BranchStatus.isSameDay(at, today)
+              ? tr('Paused · back at {time}', {'time': hhmm(at)})
+              : _isTomorrow(at, today)
+                  ? tr('Paused · back tomorrow at {time}', {'time': hhmm(at)})
+                  : tr('Paused · back {day} at {time}', {'day': _day(at), 'time': hhmm(at)}),
       BranchState.closed =>
         at == null ? tr('Closed now') : tr('Closed now · opens at {time}', {'time': hhmm(at)}),
       BranchState.closedToday => at == null
@@ -60,7 +66,11 @@ class BranchStateText {
           : tr('Busy right now: orders take longer than usual. You can still order.'),
       BranchState.paused => at == null
           ? tr('Not taking orders right now.')
-          : tr('Not taking orders right now. Back at {time}.', {'time': hhmm(at)}),
+          : BranchStatus.isSameDay(at, today)
+              ? tr('Not taking orders right now. Back at {time}.', {'time': hhmm(at)})
+              : _isTomorrow(at, today)
+                  ? tr('Not taking orders right now. Back tomorrow at {time}.', {'time': hhmm(at)})
+                  : tr('Not taking orders right now. Back {day} at {time}.', {'day': _day(at), 'time': hhmm(at)}),
       BranchState.closed =>
         at == null ? tr('Closed now.') : tr('Closed now. Opens at {time}.', {'time': hhmm(at)}),
       BranchState.closedToday => at == null

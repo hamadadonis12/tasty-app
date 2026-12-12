@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { ApiError, api } from "./api";
 import { getT } from "./i18n/server";
 import type { MessageKey } from "./i18n/messages";
+import { cashLimitRule } from "./cash-limit-rule";
 import { proofPhotoRule } from "./proof-photo-rule";
 
 /**
@@ -87,6 +88,10 @@ export async function createCity(_s: OperationResult | null, form: FormData): Pr
 export async function updateCity(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
   const id = text(form, "city");
   if (!uuid(id)) return refuse("ops.failed");
+  // Driver cash limit (enterprise gaps B2): an amount that cannot be read
+  // is refused here rather than sent as "no limit".
+  const cash = cashLimitRule(form);
+  if (cash.invalid) return refuse("cities.cashLimit.invalid");
 
   return send(`/admin/cities/${id}`, "PATCH", {
     support_phone: optional(form, "support_phone"),
@@ -94,7 +99,8 @@ export async function updateCity(_s: OperationResult | null, form: FormData): Pr
     support_whatsapp: optional(form, "support_whatsapp"),
     active: form.get("active") === "on",
     ...proofPhotoRule(form),
-  }, "ops.saved", ["/cities"]);
+    ...cash.fields,
+  }, "ops.saved", ["/cities", "/finance"]);
 }
 
 export async function addDistrict(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
@@ -353,4 +359,53 @@ export async function saveArticle(_s: OperationResult | null, form: FormData): P
   return uuid(id)
     ? send(`/admin/help-articles/${id}`, "PATCH", body, "ops.saved", ["/support"])
     : send("/admin/help-articles", "POST", body, "ops.saved", ["/support"]);
+}
+
+// --- Help from the order: automatic resolution (package "After ordering") ------
+
+const PROBLEM_REASONS = ["missing_items", "wrong_items", "quality", "late_delivery", "overcharged", "not_delivered"] as const;
+
+/** Francs typed by a person, as centimes; null when it is not a whole amount. */
+const francs = (form: FormData, name: string): number | null => {
+  const raw = text(form, name).replace(/\s/g, "");
+  if (raw === "" || !/^\d+$/.test(raw)) return null;
+  return Number(raw) * 100;
+};
+
+/**
+ * The automatic resolution rules: the switch, the limits per customer, the
+ * fraud checks and one rule per kind of problem. The API keeps the change on
+ * the audit trail with what the rules were before.
+ */
+export async function saveAutoResolution(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const reasons: Record<string, unknown> = {};
+  for (const code of PROBLEM_REASONS) {
+    if (form.get(`${code}.present`) !== "1") continue;
+    const max = francs(form, `${code}.max_francs`);
+    if (max === null) return refuse("help.badAmount");
+    reasons[code] = {
+      enabled: form.get(`${code}.enabled`) === "on",
+      max_centimes: max,
+      outcome: text(form, `${code}.outcome`) === "refund" ? "refund" : "points",
+      charge_restaurant: form.get(`${code}.charge_restaurant`) === "on",
+      photo_required: form.get(`${code}.photo_required`) === "on",
+    };
+  }
+
+  const daily = francs(form, "daily_francs_per_customer");
+  const numbers = {
+    daily_count_per_customer: whole(form, "daily_count_per_customer"),
+    max_claims_30_days: whole(form, "max_claims_30_days"),
+    min_delivered_orders: whole(form, "min_delivered_orders"),
+    within_hours: whole(form, "within_hours"),
+  };
+  if (daily === null || Object.values(numbers).some((n) => n === null)) return refuse("help.badAmount");
+
+  return send(
+    "/admin/support/auto-resolution",
+    "PUT",
+    { enabled: form.get("enabled") === "on", daily_centimes_per_customer: daily, ...numbers, reasons },
+    "ops.saved",
+    ["/disputes/auto-resolution"],
+  );
 }

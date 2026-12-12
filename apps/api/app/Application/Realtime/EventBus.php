@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Realtime;
 
+use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Providers\RealtimeTransport;
 use App\Events\DeliveryShown;
 use App\Events\OfferMade;
@@ -153,6 +154,19 @@ final class EventBus
         foreach ($audiences as [$audienceType, $audienceId]) {
             $this->pushAfterCommit("{$audienceType}.{$audienceId}", $type, $payload);
         }
+    }
+
+    /**
+     * Support's chat queue: a chat changed (close-out: live support chat).
+     * Its id only; the console reads the chat again. Socket only, like the
+     * operations hint: the queue page also reloads on a timer.
+     */
+    public function supportChatChanged(string $chatPublicId): void
+    {
+        $this->pushAfterCommit(RealtimeAudiences::SUPPORT_CHANNEL, 'support_chat.changed', [
+            'event_id' => (string) Str::uuid(),
+            'chat_id' => $chatPublicId,
+        ]);
     }
 
     /** What the operations console is told about. */
@@ -322,6 +336,41 @@ final class EventBus
             'promotion_id' => $promotionPublicId,
             'state' => $to,
         ], [['restaurant', $restaurantId]]);
+    }
+
+    /**
+     * The driver's position moved: the customer whose order they carry is
+     * nudged, so the tracking map moves at once instead of at the next
+     * check. Socket only and identifiers only, like everything on the
+     * socket (RealtimeAudiences): the app reads the position from the
+     * tracking API, which applies the usual rules (the current position
+     * only, only while the delivery is under way).
+     */
+    public function driverMoved(int $driverId): void
+    {
+        $working = array_values(array_map(
+            fn (DeliveryStage $s): string => $s->value,
+            array_filter(DeliveryStage::cases(), fn (DeliveryStage $s): bool => $s->isActive() && $s !== DeliveryStage::OfferPending),
+        ));
+
+        $deliveries = Delivery::query()
+            ->where('driver_id', $driverId)
+            ->whereIn('stage', $working)
+            ->with('order:id,public_id,customer_id')
+            ->limit(5)
+            ->get(['id', 'public_id', 'order_id']);
+
+        foreach ($deliveries as $delivery) {
+            $order = $delivery->getRelationValue('order');
+            if (! $order instanceof Order) {
+                continue;
+            }
+
+            $this->nudge('driver.location', [
+                'order_id' => $order->public_id,
+                'delivery_id' => $delivery->public_id,
+            ], [['customer', (int) $order->customer_id]]);
+        }
     }
 
     /**

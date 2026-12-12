@@ -24,7 +24,9 @@ class DisputePhotoFactory extends Factory
         return [
             'dispute_id' => Dispute::factory(),
             'path' => null,
-            'size_bytes' => 0,
+            'width' => 800,
+            'height' => 600,
+            'size_bytes' => 1000,
         ];
     }
 }

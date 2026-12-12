@@ -11,7 +11,9 @@ import '../../features/orders/active_order_card.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/orders/order_history_screen.dart';
+import '../../domain/models/notification_models.dart';
 import '../../features/support/my_cases_screen.dart';
+import '../../services/campaign_link.dart';
 import '../../services/cases_link.dart';
 import '../../services/order_link.dart';
 import '../../widgets/update_banner.dart';
@@ -86,6 +88,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) OrderLink.instance.attach(_openOrder);
       if (mounted) CasesLink.instance.attach(_openCases);
+      // Likewise a marketing message's push (close-out, marketing inbox).
+      if (mounted) CampaignLinks.instance.attach(_openCampaign);
     });
   }
 
@@ -93,6 +97,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void dispose() {
     OrderLink.instance.detach(_openOrder);
     CasesLink.instance.detach(_openCases);
+    CampaignLinks.instance.detach(_openCampaign);
     _activeOrderTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -113,6 +118,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const MyCasesScreen()),
     );
+  }
+
+  /// Where a tapped marketing push leads.
+  Future<void> _openCampaign(CampaignLink link) async {
+    if (!mounted) return;
+    await openCampaignLink(Navigator.of(context), link, messenger: ScaffoldMessenger.maybeOf(context));
   }
 
   @override

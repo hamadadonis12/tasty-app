@@ -3,8 +3,9 @@ import { codeLabel } from "@/lib/labels";
 
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
-import { ExportForm } from "@/components/export-form";
+import { ExportForm, mayExport } from "@/components/export-form";
 import { currentUser } from "@/lib/session";
+import { PageHeader, ViewTabs, FilterBar, FilterField, filterControl, ActionPanel } from "@/components/page";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage } from "@/lib/api";
 import type { RestaurantRow, RestaurantStatus } from "@/lib/types";
@@ -50,42 +51,33 @@ export default async function RestaurantsPage({
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("src_layout.restaurants")}</h1>
+      <PageHeader
+        title={t("src_layout.restaurants")}
+        description={t("desc.restaurants")}
+        actions={mayExport((await currentUser())?.permissions ?? null) ? (<ActionPanel label={t("page.download")}>
+            <ExportForm
+              kind="restaurants"
+              filters={{ status: filters.status && filters.status !== "all" ? filters.status : undefined, search }}
+              permissions={(await currentUser())?.permissions ?? null}
+            />
+          </ActionPanel>) : undefined}
+      />
 
-      <form method="get" className="flex flex-wrap items-end gap-2 text-sm">
+      <ViewTabs
+        label={t("page.filters")}
+        items={["all", "active", "pending", "suspended", "closed"].map((status) => ({
+          href: status === "all" ? "/restaurants" : `/restaurants?status=${status}`,
+          label: status === "all" ? t("src_deliveries_page.all") : codeLabel(t, "restaurantStatusName", status),
+          current: (filters.status ?? "all") === status,
+        }))}
+      />
+
+      <FilterBar action="/restaurants" active={Boolean(search)} clearHref={filters.status ? `/restaurants?status=${filters.status}` : "/restaurants"} submitLabel={t("orders.find")}>
         {filters.status && <input type="hidden" name="status" value={filters.status} />}
-        <label className="block">
-          <span className="text-black/60">{t("restaurants.search")}</span>
-          <input name="search" defaultValue={search ?? ""} className="mt-1 block rounded-lg border border-black/15 px-3 py-2" />
-        </label>
-        <button type="submit" className="rounded-lg bg-ink px-4 py-2 font-medium text-white">
-          {t("orders.find")}
-        </button>
-      </form>
-
-      <Card>
-        <div className="flex flex-wrap gap-2 text-sm">
-          {["all", "active", "pending", "suspended", "closed"].map((status) => {
-            const active = (filters.status ?? "all") === status;
-            return (
-              <Link
-                key={status}
-                href={status === "all" ? "/restaurants" : `/restaurants?status=${status}`}
-                className={`rounded-full px-3 py-1 ${active ? "bg-ink text-white" : "bg-black/5"}`}
-              >
-                {status}
-              </Link>
-            );
-          })}
-        </div>
-        <div className="mt-3">
-          <ExportForm
-            kind="restaurants"
-            filters={{ status: filters.status && filters.status !== "all" ? filters.status : undefined, search }}
-            permissions={(await currentUser())?.permissions ?? null}
-          />
-        </div>
-      </Card>
+        <FilterField label={t("restaurants.search")} grow>
+          <input name="search" defaultValue={search ?? ""} className={filterControl} />
+        </FilterField>
+      </FilterBar>
 
       <Card>
         {restaurants.length === 0 ? (

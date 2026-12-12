@@ -24,7 +24,8 @@ import '../../l10n/tr.dart';
 ///
 /// [editLine] opens a line already in the bag with its choices filled in
 /// (plan O6: the bag's Edit opens this sheet). [allowScheduling] lets a closed restaurant's dishes go in the
-/// bag for an order later (plan R7).
+/// bag for an order later (plan R7). [preselected] starts a new line on
+/// choices made before ("Your usual" whose options changed since).
 Future<void> showOptionsSheet(
   BuildContext context, {
   required MenuItem item,
@@ -32,6 +33,7 @@ Future<void> showOptionsSheet(
   String? restaurantName,
   CartItem? editLine,
   bool allowScheduling = false,
+  List<String> preselected = const [],
 }) {
   HapticFeedback.lightImpact();
   return showModalBottomSheet<void>(
@@ -53,6 +55,7 @@ Future<void> showOptionsSheet(
           restaurantName: restaurantName ?? restaurant?.name,
           editLine: editLine,
           allowScheduling: allowScheduling,
+          preselected: preselected,
           sheetScrollController: scroll,
         ),
       ),
@@ -112,6 +115,7 @@ class CustomizeOrderScreen extends StatefulWidget {
     this.restaurant,
     this.editLine,
     this.allowScheduling = false,
+    this.preselected = const [],
     this.sheetScrollController,
   });
   final MenuItem item;
@@ -128,6 +132,10 @@ class CustomizeOrderScreen extends StatefulWidget {
   /// ...unless the customer is ordering for later (plan R7): checkout then
   /// asks for the time.
   final bool allowScheduling;
+
+  /// Options chosen before, for a new line ("Your usual" whose options
+  /// changed since): the ones still on the dish start ticked.
+  final List<String> preselected;
 
   /// Set when shown as a sheet: the sheet's drag follows this list.
   final ScrollController? sheetScrollController;
@@ -204,7 +212,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
     // easy to add without noticing. The one exception is a required group
     // with no real choice in it - as many options as it needs - which is
     // chosen and shown ticked (plan O3).
-    final chosen = widget.editLine?.modifierIds.toSet() ?? const <String>{};
+    final chosen = widget.editLine?.modifierIds.toSet() ?? widget.preselected.toSet();
     _selections = [
       for (final g in _item.modifiers)
         {

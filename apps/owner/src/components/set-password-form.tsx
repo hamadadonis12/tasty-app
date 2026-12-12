@@ -35,7 +35,7 @@ export function SetPasswordForm({ token, email }: { token: string; email: string
         </p>
         <Link
           href="/login"
-          className="block w-full rounded-xl bg-ink px-4 py-3 text-center text-base font-semibold text-white"
+          className="block w-full rounded-xl bg-primary px-4 py-3 text-center text-base font-semibold text-on-primary"
         >
           {t("setPassword.signIn")}
         </Link>
@@ -88,7 +88,7 @@ export function SetPasswordForm({ token, email }: { token: string; email: string
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded-xl bg-ink px-4 py-3 text-base font-semibold text-white disabled:opacity-60"
+        className="w-full rounded-xl bg-primary px-4 py-3 text-base font-semibold text-on-primary disabled:opacity-60"
       >
         {pending ? t("common.saving") : t("setPassword.submit")}
       </button>

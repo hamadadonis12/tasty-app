@@ -340,6 +340,7 @@ class CustomerOrder {
     this.cancelledAt,
     this.lateCancel,
     this.callsAllowedUntil,
+    this.restaurantLogoUrl,
   });
 
   factory CustomerOrder.fromJson(Map<String, dynamic> json) {
@@ -374,6 +375,7 @@ class CustomerOrder {
           : null,
       // Until when the driver can be called in the app (docs/ops/in-app-calls.md).
       callsAllowedUntil: _parseDate(json['calls_allowed_until']),
+      restaurantLogoUrl: _httpsOnly(json['restaurant_logo_url']),
       // Ordered for later (G-124).
       scheduledFor: _parseDate(json['scheduled_for']),
       // The same time on the restaurant's clock (QA TL-052).
@@ -583,6 +585,13 @@ class CustomerOrder {
       _ => null,
     };
   }
+
+  /// The restaurant's own logo on the server, small (close-out): downloaded
+  /// for the iPhone's Live Activity when its card starts. Only https.
+  final String? restaurantLogoUrl;
+
+  static String? _httpsOnly(Object? value) =>
+      value is String && value.startsWith('https://') ? value : null;
 
   /// Waiting for a payment that can still be made now.
   bool get canPayNow => awaitingPayment && status != 'cancelled' && amountDue > 0;
@@ -853,9 +862,12 @@ class OrderTracking {
     this.stage,
     this.stageLabel,
     this.dropoffEtaAt,
+    this.kitchenEtaAt,
     this.pickupEtaAt,
     this.driverFirstName,
     this.driverVehicleType,
+    this.driverVehicleModel,
+    this.driverPlate,
     this.driverContact,
     this.driverLat,
     this.driverLng,
@@ -870,6 +882,8 @@ class OrderTracking {
     this.deliveryFailureMessage,
     this.deliveredAt,
     this.callsAllowedUntil,
+    this.chatAvailable = false,
+    this.chatUnread = 0,
   });
 
   factory OrderTracking.fromJson(Map<String, dynamic> json) {
@@ -880,6 +894,7 @@ class OrderTracking {
     final pickup = (json['pickup'] as Map?)?.cast<String, dynamic>() ?? const {};
     final dropoff = (json['dropoff'] as Map?)?.cast<String, dynamic>() ?? const {};
     final failure = (json['delivery_failure'] as Map?)?.cast<String, dynamic>();
+    final chat = (json['chat'] as Map?)?.cast<String, dynamic>();
 
     return OrderTracking(
       // The driver could not hand it over (plan D2), as the tracking answer
@@ -897,8 +912,11 @@ class OrderTracking {
       stageLabel: delivery?['stage_label'] as String?,
       pickupEtaAt: _parseDate(delivery?['pickup_eta_at']),
       dropoffEtaAt: _parseDate(delivery?['dropoff_eta_at']),
+      kitchenEtaAt: _parseDate(order['estimated_arrival_at']),
       driverFirstName: driver?['first_name'] as String?,
       driverVehicleType: driver?['vehicle_type'] as String?,
+      driverVehicleModel: driver?['vehicle_model'] as String?,
+      driverPlate: driver?['plate'] as String?,
       driverContact: driver?['contact'] as String?,
       driverLat: _toDoubleOrNull(location?['lat']),
       driverLng: _toDoubleOrNull(location?['lng']),
@@ -910,6 +928,8 @@ class OrderTracking {
       dropoffLat: _toDoubleOrNull(dropoff['lat']),
       dropoffLng: _toDoubleOrNull(dropoff['lng']),
       dropoffAddress: dropoff['address'] as String?,
+      chatAvailable: chat?['available'] as bool? ?? false,
+      chatUnread: (chat?['unread'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -922,8 +942,22 @@ class OrderTracking {
   final String? stageLabel;
   final DateTime? pickupEtaAt;
   final DateTime? dropoffEtaAt;
+
+  /// Before a driver is found: when it should arrive by the kitchen's own
+  /// prep time ("accept, ready in 25 minutes"; close-out). The delivery's
+  /// estimate wins once there is one.
+  final DateTime? kitchenEtaAt;
+
+  /// The best arrival estimate the server gave: the delivery's, else the
+  /// kitchen's.
+  DateTime? get arrivalEtaAt => dropoffEtaAt ?? kitchenEtaAt;
   final String? driverFirstName;
   final String? driverVehicleType;
+
+  /// The vehicle's model and plate, to recognise it in the street (the
+  /// lock-screen card's bottom row). Null when not on file.
+  final String? driverVehicleModel;
+  final String? driverPlate;
 
   /// A proxy number when one is configured, and null when it is not. Never the
   /// driver's own number.
@@ -952,6 +986,11 @@ class OrderTracking {
   /// Until when the driver can be called in the app; as
   /// [CustomerOrder.callsAllowedUntil].
   final DateTime? callsAllowedUntil;
+
+  /// Whether the chat with the driver can be opened now, and how many of
+  /// the driver's messages are unread (the badge). The server decides both.
+  final bool chatAvailable;
+  final int chatUnread;
 
   bool get hasDriver => driverFirstName != null;
 

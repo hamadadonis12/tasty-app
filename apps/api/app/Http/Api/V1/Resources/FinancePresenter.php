@@ -8,6 +8,7 @@ use App\Domain\Disputes\DisputeReason;
 use App\Models\CommissionRule;
 use App\Models\Dispute;
 use App\Models\DisputeEvent;
+use App\Models\DisputePhoto;
 use App\Models\SettlementLine;
 use App\Models\SettlementStatement;
 
@@ -42,6 +43,7 @@ final class FinancePresenter
             // Cash the party already holds (a restaurant's counter takings,
             // a driver's cash from customers), taken off the net (review F1, F4).
             'cash_held_minor' => (int) $s->getAttribute('cash_held_minor'),
+            'offers_minor' => (int) $s->getAttribute('offers_minor'),
             'net_minor' => (int) $s->getAttribute('net_minor'),
             // Which way the money goes: to the party, or owed by it to
             // TastyLife when the net is negative.
@@ -69,6 +71,7 @@ final class FinancePresenter
                     'commission_minor' => (int) $l->getAttribute('commission_minor'),
                     'adjustment_minor' => (int) $l->getAttribute('adjustment_minor'),
                     'cash_held_minor' => (int) $l->getAttribute('cash_held_minor'),
+                    'offer_minor' => (int) $l->getAttribute('offer_minor'),
                     'net_minor' => (int) $l->getAttribute('net_minor'),
                 ])->values()->all();
         }
@@ -122,7 +125,24 @@ final class FinancePresenter
             'order_total_minor' => $order === null ? null : (int) $order->getAttribute('total_centimes'),
             'created_at' => $d->getAttribute('created_at')?->toIso8601String(),
             'resolved_at' => $d->getAttribute('resolved_at')?->toIso8601String(),
+            // The lines the problem is about and what they cost (package
+            // "After ordering"), and whether the automatic rules settled it.
+            'items' => array_values((array) ($d->getAttribute('items') ?? [])),
+            'claimed_minor' => $d->getAttribute('claimed_minor'),
+            'auto_resolved_at' => $d->getAttribute('auto_resolved_at')?->toIso8601String(),
         ];
+
+        if (! $forRestaurant) {
+            // Why the automatic rules decided as they did, for support.
+            $out['auto_decision'] = $d->getAttribute('auto_decision');
+            // The customer's photos: fetched through the console's own,
+            // audited route (GET admin/disputes/{d}/photos/{p}), no link.
+            $out['photos'] = $d->photos()->get()->map(fn (DisputePhoto $p): array => [
+                'id' => $p->public_id,
+                'removed' => $p->path === null,
+                'created_at' => $p->created_at->toIso8601String(),
+            ])->values()->all();
+        }
 
         if ($withEvents) {
             $out['events'] = DisputeEvent::where('dispute_id', $d->getKey())

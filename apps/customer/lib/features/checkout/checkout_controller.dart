@@ -13,6 +13,7 @@ import 'checkout_memory.dart';
 import 'idempotency_key.dart';
 import '../../l10n/tr.dart';
 import '../../widgets/eta_window_text.dart';
+import '../../services/analytics.dart';
 
 /// Where checkout has got to.
 enum CheckoutStage {
@@ -763,12 +764,26 @@ class CheckoutController extends ChangeNotifier {
         unawaited(_rememberChoices());
 
         notifyListeners();
+        Analytics.instance.track(AnalyticsEvent.placeOrder, {'order_id': order.id, 'branch_id': order.branchId, 'value': order.totalCentimes / 100, 'currency': order.currency, 'method': _paymentMethod, 'fulfilment': _fulfilment});
         return true;
       },
       (failure) {
         if (failure.code.needsCartReview) {
           _failure = failure;
           _stage = CheckoutStage.needsReview;
+          notifyListeners();
+          Analytics.instance.track(AnalyticsEvent.checkoutProblem, {'reason': failure.code.name});
+          return false;
+        }
+
+        /*
+         * A risk rule wants a code sent to the customer's phone first
+         * (enterprise gaps B4). Checkout stays ready with the same key: once
+         * the code is given, Confirm is tried again and carries the pass.
+         */
+        if (failure.code == ApiErrorCode.stepUpRequired) {
+          _failure = failure;
+          _stage = CheckoutStage.ready;
           notifyListeners();
           return false;
         }
@@ -786,6 +801,7 @@ class CheckoutController extends ChangeNotifier {
           _failure = failure;
           _stage = CheckoutStage.ready;
           notifyListeners();
+          Analytics.instance.track(AnalyticsEvent.checkoutProblem, {'reason': failure.code.name});
           return false;
         }
 
@@ -1040,6 +1056,7 @@ class CheckoutController extends ChangeNotifier {
     _failure = failure;
     _stage = CheckoutStage.failed;
     notifyListeners();
+    Analytics.instance.track(AnalyticsEvent.checkoutProblem, {'reason': failure.code.name});
   }
 
   bool _failAndReturn(ApiFailure failure) {

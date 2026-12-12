@@ -4,6 +4,7 @@ import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api } from "@/lib/api";
 import type { FeatureFlag } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ export default async function FeaturesPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("features.title")}</h1>
+      <PageHeader title={t("features.title")} description={t("desc.features")} />
       <Card title={t("features.title")}>
         {flags.length === 0 ? (
           <Empty title={t("features.none")} />

@@ -5,6 +5,7 @@ import { Card, Empty, Pill, Table } from "@/components/ui";
 import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { Dispute } from "@/lib/operations-types";
+import { ActionLink, PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,11 @@ export default async function DisputesPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("ops.disputes")}</h1>
+      <PageHeader
+        title={t("ops.disputes")}
+        description={t("desc.disputes")}
+        actions={<ActionLink href="/disputes/auto-resolution">{t("help.rulesLink")}</ActionLink>}
+      />
       <Card>
         {disputes.length === 0 ? (
           <Empty title={t("ops.noDisputes")} />

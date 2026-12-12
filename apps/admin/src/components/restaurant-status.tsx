@@ -45,7 +45,7 @@ export function RestaurantStatusForm({
             name="status"
             value={status}
             onChange={(event) => setStatus(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
           >
             {offered("active") && <option value="active">{t("src_c_restaurant_status.active_takes_orders")}</option>}
             {offered("pending") && <option value="pending">{t("src_c_restaurant_status.pending_not_yet_live")}</option>}
@@ -66,7 +66,7 @@ export function RestaurantStatusForm({
             name="reason"
             required={statusNeedsReason(status)}
             placeholder={t("src_c_restaurant_status.shown_to_the_owner")}
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
           />
         </div>
 
@@ -78,7 +78,7 @@ export function RestaurantStatusForm({
         )}
 
         {status === current ? (
-          <button type="button" disabled className="rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white opacity-60">
+          <button type="button" disabled className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary opacity-60">
             {t("src_c_restaurant_status.no_change")}
           </button>
         ) : (
@@ -87,7 +87,7 @@ export function RestaurantStatusForm({
             pendingLabel={t("src_c_restaurant_status.saving")}
             pending={pending}
             className={`rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60 ${
-              status === "suspended" ? "bg-red-700 text-white" : "bg-ink text-white"
+              status === "suspended" ? "bg-red-700 text-white" : "bg-primary text-on-primary"
             }`}
           />
         )}

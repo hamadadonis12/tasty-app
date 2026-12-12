@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { ActionForm, Choice, Field } from "@/components/action-form";
 import { DeliveryProof } from "@/components/delivery-proof";
 import { DisputePhotos } from "@/components/dispute-photos";
@@ -7,9 +5,11 @@ import { LoadFailure } from "@/components/load-failure";
 import { Card, Pill, Table } from "@/components/ui";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n/translate";
 import { commentOnDispute, moveDispute } from "@/lib/operations-actions";
 import type { Dispute } from "@/lib/operations-types";
 import type { AdminOrderDetail, DeliveryProof as DeliveryProofData } from "@/lib/types";
+import { ActionLink, PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -51,18 +51,13 @@ export default async function DisputePage({ params }: { params: Promise<{ disput
 
   return (
     <>
-      <h1 className="text-xl font-semibold">
-        {t("ops.disputeOn", { reference: d.order_reference ?? "" })} <Pill tone={TONE[d.status]}>{t(`ops.disputeStatus.${d.status}`)}</Pill>
-      </h1>
-      <p className="text-sm text-black/70">
-        {d.restaurant} · {t(d.opened_by_party === "customer" ? "ops.customer" : "ops.restaurant")} · {d.reason}
-        {d.order_id && (
-          <>
-            {" · "}
-            <Link className="underline" href={`/orders/${d.order_id}`}>{t("ops.openOrder")}</Link>
-          </>
-        )}
-      </p>
+      <PageHeader
+        title={t("ops.disputeOn", { reference: d.order_reference ?? "" })}
+        breadcrumbs={[{ label: t("ops.disputes"), href: "/disputes" }]}
+        badges={<Pill tone={TONE[d.status]}>{t(`ops.disputeStatus.${d.status}`)}</Pill>}
+        description={<>{d.restaurant} · {t(d.opened_by_party === "customer" ? "ops.customer" : "ops.restaurant")} · {d.reason}</>}
+        actions={d.order_id ? <ActionLink href={`/orders/${d.order_id}`}>{t("ops.openOrder")}</ActionLink> : undefined}
+      />
       {d.description && <blockquote className="border-l-4 border-black/10 pl-3 text-sm">{d.description}</blockquote>}
 
       {/* The support case opened with a customer's report, and when it is due an answer (plan S2). */}
@@ -78,9 +73,43 @@ export default async function DisputePage({ params }: { params: Promise<{ disput
         </p>
       )}
 
+      {((d.items ?? []).length > 0 || d.claimed_minor != null) && (
+        <Card title={t("help.whatWasReported")}>
+          {(d.items ?? []).length > 0 && (
+            <ul className="mb-2 text-sm">
+              {(d.items ?? []).map((item) => (
+                <li key={item.line_id}>
+                  {item.quantity}× {item.name} · {money(item.value_minor, d.currency)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {d.claimed_minor != null && (
+            <p className="text-sm font-medium">{t("help.claimed", { amount: money(d.claimed_minor, d.currency) })}</p>
+          )}
+        </Card>
+      )}
+
       {(d.photos ?? []).length > 0 && (
         <Card title={t("ops.disputePhotos")}>
           <DisputePhotos disputeId={d.id} photos={d.photos ?? []} t={t} locale={locale} />
+        </Card>
+      )}
+
+      {d.auto_decision && (
+        <Card title={t("help.automatic")}>
+          <p className="text-sm">
+            {d.auto_resolved_at
+              ? t("help.settledAutomatically", { when: shortDateTime(d.auto_resolved_at, locale) })
+              : t("help.notSettled", { why: d.auto_decision.stopped_by ? t(`help.check.${d.auto_decision.stopped_by}` as MessageKey) : "—" })}
+          </p>
+          <ul className="mt-2 text-xs">
+            {(d.auto_decision.checks ?? []).map((c, i) => (
+              <li key={i}>
+                {c.passed ? "✓" : "✗"} {t(`help.check.${c.check}` as MessageKey)}
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
 

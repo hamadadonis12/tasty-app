@@ -1,5 +1,7 @@
 import type { Corrected, ResponseData, ResponseItem } from "@tastylife/types";
 
+import type { AutoAccept, BusyState, PauseState, SpecialDay } from "./ops-types";
+
 /**
  * What the Owner API returns.
  *
@@ -194,10 +196,21 @@ export type OpeningHour = ApiHours["hours"][number];
 /** A closure's reason may be empty, and `active` is true or false (the document says text). */
 export type Closure = Corrected<ApiHours["closures"][number], { reason: string | null; active: boolean }>;
 
-export type Hours = Omit<Corrected<ApiHours, { closures: Closure[] }>, "busy" | "preparation_minutes"> & {
-  /** Busy mode, when switched on (audit G-131). */
-  busy?: Busy | null;
+export type Hours = Omit<
+  Corrected<ApiHours, { closures: Closure[] }>,
+  "busy" | "preparation_minutes" | "pause" | "busy_choices" | "pause_choices" | "special_days" | "auto_accept"
+> & {
+  /** Busy mode, when switched on (audit G-131), with its countdown (restaurant ops). */
+  busy?: (Busy & Partial<BusyState>) | null;
   preparation_minutes?: number;
+  /** A pause from the busy controls (restaurant ops, item 2). */
+  pause?: PauseState | null;
+  busy_choices?: number[];
+  pause_choices?: number[];
+  /** Dates with other hours (restaurant ops, item 1). */
+  special_days?: SpecialDay[];
+  /** Automatic acceptance (restaurant ops, item 3). */
+  auto_accept?: AutoAccept;
 };
 
 /**

@@ -14,6 +14,7 @@ import 'package:driver/features/session/driver_session.dart';
 import 'package:driver/features/shell/driver_shell.dart';
 import 'package:driver/services/location_service.dart';
 import 'package:driver/ui/driver_ui.dart';
+import 'package:driver/ui/map_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -168,9 +169,10 @@ void main() {
       // The card slides up over the map first.
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('offer-accept')));
+      // Accepting is a swipe; two in a row is the double tap of a swipe.
+      await tester.drag(find.byKey(const Key('offer-accept')), const Offset(500, 0));
       await tester.pump();
-      await tester.tap(find.byKey(const Key('offer-accept')), warnIfMissed: false);
+      await tester.drag(find.byKey(const Key('offer-accept')), const Offset(500, 0), warnIfMissed: false);
       await tester.pump();
 
       gate.complete();
@@ -195,17 +197,13 @@ void main() {
       // The card slides up over the map first.
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('offer-accept')));
+      await tester.drag(find.byKey(const Key('offer-accept')), const Offset(500, 0));
       await tester.pump();
 
-      final button = tester.widget<FilledButton>(
-        find.descendant(
-          of: find.byKey(const Key('offer-accept')),
-          matching: find.byType(FilledButton),
-        ),
-      );
+      final swipe = tester.widget<SwipeToConfirm>(find.byKey(const Key('offer-accept')));
 
-      expect(button.onPressed, isNull);
+      expect(swipe.onConfirmed, isNull);
+      expect(swipe.busy, isTrue);
 
       gate.complete();
       await tester.pumpAndSettle();
@@ -401,7 +399,10 @@ void main() {
       );
 
       expect(find.text('Location permission needed'), findsOneWidget);
-      expect(find.text('Refresh location'), findsOneWidget);
+      // One row that asks again, not a greyed "Refresh location".
+      expect(find.byKey(const Key('allow-location')), findsOneWidget);
+      expect(find.text('Allow location'), findsOneWidget);
+      expect(find.text('Refresh location'), findsNothing);
     });
 
     testWidgets('permission denied forever points at Settings', (tester) async {
@@ -479,8 +480,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // A driver must never be shown a location that was invented for them
-      // without being told.
-      expect(find.textContaining('Development build'), findsOneWidget);
+      // without being told: a small chip on the map, in plain words.
+      expect(find.byKey(const Key('test-location')), findsOneWidget);
+      expect(find.text('Test location'), findsOneWidget);
     });
   });
 

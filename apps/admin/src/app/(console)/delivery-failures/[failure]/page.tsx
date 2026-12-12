@@ -11,6 +11,7 @@ import { getLocale, getT } from "@/lib/i18n/server";
 import { currentUser } from "@/lib/session";
 import { codeLabel } from "@/lib/labels";
 import type { DeliveryFailure } from "@/lib/types";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -41,10 +42,10 @@ export default async function DeliveryFailurePage({ params }: { params: Promise<
 
   return (
     <>
-      <Link href="/delivery-failures" className="text-sm underline">
-        {t("failures.all")}
-      </Link>
-      <h1 className="text-xl font-semibold">{codeLabel(t, "failures.reason", failure.reason)}</h1>
+      <PageHeader
+        title={codeLabel(t, "failures.reason", failure.reason)}
+        breadcrumbs={[{ label: t("failures.all"), href: "/delivery-failures" }]}
+      />
 
       <Card>
         <div className="space-y-2 text-sm">
@@ -90,7 +91,7 @@ export default async function DeliveryFailurePage({ params }: { params: Promise<
                 <DecisionForm key={outcome} action={resolveFailure} label={t(`failures.resolve.${outcome}`)} confirm className="flex flex-wrap items-end gap-2">
                   <input type="hidden" name="failure" value={failure.id} />
                   <input type="hidden" name="outcome" value={outcome} />
-                  <input name="note" placeholder={t("failures.note")} className="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
+                  <input name="note" placeholder={t("failures.note")} className="rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm" />
                 </DecisionForm>
               ))}
             </div>

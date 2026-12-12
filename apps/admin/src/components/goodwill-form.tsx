@@ -74,7 +74,7 @@ export function GoodwillForm({ customerId, maxPerGrant, left }: { customerId: st
         label={t("customers.give")}
         pendingLabel={t("src_c_delivery_controls.working")}
         pending={pending}
-        className="rounded-xl bg-ink px-3 py-1.5 font-semibold text-white"
+        className="rounded-xl bg-primary px-3 py-1.5 font-semibold text-on-primary"
       />
       <p className="basis-full text-xs text-black/65">{t("customers.goodwillLimits", { max: maxPerGrant, left })}</p>
       {state && (

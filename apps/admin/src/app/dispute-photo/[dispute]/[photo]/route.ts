@@ -40,6 +40,7 @@ export async function GET(
       "Content-Type": upstream.headers.get("Content-Type") ?? "image/jpeg",
       "Content-Disposition": "inline",
       "Cache-Control": "no-store, private",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }

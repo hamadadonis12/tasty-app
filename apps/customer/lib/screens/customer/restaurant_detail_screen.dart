@@ -9,9 +9,10 @@ import '../../widgets/bag_bar.dart';
 import '../../widgets/dish_photo.dart';
 import '../../widgets/offer_label.dart';
 import '../../widgets/placeholder_list.dart';
+import '../../widgets/restaurant_cover.dart';
+import '../../widgets/restaurant_facts.dart';
 import '../../widgets/restaurant_row.dart';
 import '../../widgets/tasty_brand_logos.dart';
-import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
@@ -29,7 +30,9 @@ import '../../models/restaurant.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import 'customize_order_screen.dart';
+import 'offers_screen.dart' show showDealSheet;
 import '../../l10n/tr.dart';
+import '../../services/analytics.dart';
 
 /// `restaurant_detail` — parallax hero → sticky tab bar (Menu / Reviews /
 /// Info) → menu list / reviews list / info panel → sticky bottom bag pill.
@@ -39,8 +42,12 @@ import '../../l10n/tr.dart';
 /// Driven by a passed-in [Restaurant] so every search / category / home
 /// tap shows the actual restaurant the customer picked.
 class RestaurantDetailScreen extends StatefulWidget {
-  const RestaurantDetailScreen({super.key, required this.restaurant});
+  const RestaurantDetailScreen({super.key, required this.restaurant, this.openItemId});
   final Restaurant restaurant;
+
+  /// A dish to open as soon as the menu is in (a promoted banner for that
+  /// dish); null to just show the menu.
+  final String? openItemId;
 
   /// Fewer ratings than this and there is no Reviews tab (plan R6): an
   /// average of two opinions says little.
@@ -173,6 +180,23 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
       _outOfZone = catalogue.isOutOfZone(branchId);
     });
     _loadSlots();
+    _openRequestedItem();
+  }
+
+  bool _openedRequestedItem = false;
+
+  /// Open the dish a banner pointed at, once, when it is on the menu: its
+  /// options sheet, as a tap on it would (plan O1).
+  void _openRequestedItem() {
+    final wanted = widget.openItemId;
+    if (wanted == null || _openedRequestedItem || !mounted) return;
+    MenuItem? item;
+    for (final candidate in _r.menu) {
+      if (candidate.id == wanted) item = candidate;
+    }
+    if (item == null) return;
+    _openedRequestedItem = true;
+    showOptionsSheet(context, item: item, restaurant: _shown, allowScheduling: _scheduling);
   }
 
   /// A branch that cannot take an order now may take one for later (plan
@@ -248,8 +272,16 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   @override
   void initState() {
     super.initState();
+    Analytics.instance.track(AnalyticsEvent.viewRestaurant, {
+      'restaurant_id': widget.restaurant.id,
+      'branch_id': widget.restaurant.branchId,
+    });
     _loadMenu();
     _loadSlots();
+    // A menu already in hand: open the banner's dish after the first frame.
+    if (widget.openItemId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openRequestedItem());
+    }
     _scroll.addListener(_onScroll);
     CustomerServices.instance.catalogue.addListener(_onCatalogue);
     _refreshTimer = Timer.periodic(const Duration(minutes: 2), (_) {
@@ -694,13 +726,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                   background: Stack(
                     fit: StackFit.expand,
                     children: [
-                      TastyFoodImage(
-                        path: _r.heroImage,
-                        logoAsset: _r.logoAsset,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) =>
-                            Container(color: scheme.surfaceContainer),
-                      ),
+                      // The restaurant's cover (owner request, like
+                      // HungerStation), or a food photo for its cuisine.
+                      RestaurantCover(restaurant: _r, width: 1200, showLogo: false),
                       // Fades into the page in either theme (TL-028): a fixed
                       // cream veil lit up the photo's foot in dark mode.
                       DecoratedBox(
@@ -738,8 +766,10 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           RestaurantLogoBadge(
+                            key: const Key('restaurant-header-logo'),
                             restaurantId: _r.assetKey ?? _r.id,
                             restaurantName: _r.name,
+                            logoUrl: _r.logoUrl,
                             size: 48,
                           ),
                           const SizedBox(width: TastySpacing.stackSm),
@@ -789,6 +819,39 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                       if (_r.offers.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         OfferLabel(key: const Key('restaurant-offer-label'), offers: _r.offers),
+                      ],
+                      // The restaurant's own offers ("20% off", "Free
+                      // delivery"; close-out), applied at checkout without a
+                      // code; a tap shows the conditions. Free delivery
+                      // already shows as the fee.
+                      if (_r.deals.any((d) => !(d.isFreeDelivery && RestaurantFacts.isFree(_r)))) ...[
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: TastySpacing.stackSm,
+                          runSpacing: 4,
+                          children: [
+                            for (final deal in _r.deals)
+                              if (!(deal.isFreeDelivery && RestaurantFacts.isFree(_r)))
+                                Semantics(
+                                  button: true,
+                                  child: InkWell(
+                                    key: Key('restaurant-deal-${deal.id}'),
+                                    borderRadius: TastyRadii.fullRadius,
+                                    onTap: () => showDealSheet(context, deal, restaurant: _r),
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(minHeight: 44),
+                                      child: Align(
+                                        widthFactor: 1,
+                                        child: DealPill(
+                                          label: dealLabel(deal),
+                                          icon: deal.isFreeDelivery ? Icons.pedal_bike : Icons.local_offer_outlined,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                          ],
+                        ),
                       ],
                       // Busy, paused, closed, not delivering here (customer
                       // app audit P0 item 1): said up front, not first on

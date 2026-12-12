@@ -34,5 +34,7 @@ final readonly class RestaurantDiscountCode
         public int $usesPerCustomer,
         public bool $limitedUses,
         public ?int $cityId,
+        // The code's public id, for the app's Offers screen (close-out).
+        public ?string $id = null,
     ) {}
 }

@@ -4,6 +4,7 @@ import { afterEach, before, beforeEach, describe, it } from "node:test";
 
 import { apiAnswers, apiCalls, apiError, cookieJar, resetNext, revalidated } from "./support/next.ts";
 import { render, type Rendered } from "./support/dom.tsx";
+import { trustAnswer } from "./support/trust.ts";
 
 /**
  * The operations screens (audits G-115, G-118, G-120, G-121, G-131),
@@ -124,7 +125,9 @@ describe("delivery fees and tax (G-115)", () => {
 describe("risk (G-118)", () => {
   it("lists open flags with what each rule saw, and the thresholds", async () => {
     apiAnswers((call) =>
-      call.path.startsWith("/admin/risk/flags")
+      call.path.startsWith("/admin/risk/rules") || call.path.startsWith("/admin/risk/decisions") || call.path.startsWith("/admin/risk/blocks")
+        ? trustAnswer(call.path)
+        : call.path.startsWith("/admin/risk/flags")
         ? {
             body: {
               data: [

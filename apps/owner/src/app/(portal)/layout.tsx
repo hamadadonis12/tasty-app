@@ -1,37 +1,75 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { ApiError } from "@/lib/api";
 import { ErrorPanel } from "@/components/ui";
+import { AppShell, type ShellGroup } from "@/components/app-shell";
 import { BranchSelector } from "@/components/branch-selector";
+import type { IconName } from "@/components/icons";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { LiveOrderAlerts } from "@/components/live-order-alerts";
-import { NavLink } from "@/components/nav-link";
+import { UserMenu } from "@/components/menus";
+import { OwnerNotifications } from "@/components/owner-notifications";
 import { SoundToggle } from "@/components/sound-toggle";
 import { SignOutButton } from "@/components/sign-out-button";
-import { myPermissions, ownedRestaurants, requireSession, selectedBranch } from "@/lib/session";
+import { myPermissions, myProfile, ownedRestaurants, requireSession, selectedBranch } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n/translate";
 
-/** Each page, and the permissions that make it useful (audit OP-06). */
-const NAV = [
-  { href: "/", label: "nav.dashboard", needs: [] },
-  { href: "/orders", label: "nav.orders", needs: ["owner.order.view"] },
-  { href: "/menu", label: "nav.menu", needs: ["owner.menu.manage", "owner.inventory.manage"] },
-  { href: "/hours", label: "nav.hours", needs: ["owner.hours.manage"] },
-  { href: "/menu-extras", label: "nav.menuExtras", needs: ["owner.menu.manage"] },
-  { href: "/listing", label: "nav.listing", needs: ["owner.menu.manage"] },
-  { href: "/reports", label: "nav.reports", needs: ["owner.report.view"] },
-  { href: "/money", label: "nav.money", needs: ["owner.finance.view"] },
-  { href: "/staff", label: "nav.staff", needs: ["owner.staff.manage"] },
-  // Profile, branches and going live (audit G-120). Owners only.
-  { href: "/setup", label: "nav.setup", needs: ["owner.staff.manage"] },
-  // Two-step sign-in (tracker G-69). Everyone.
-  { href: "/account", label: "nav.account", needs: [] },
-] as const;
+type NavItem = { href: string; label: MessageKey; icon: IconName; needs: readonly string[] };
 
 /**
- * The portal shell: who is signed in, which branch they are working on, and
- * the five places they can go.
+ * Each page, the permissions that make it useful (audit OP-06), and the area
+ * of the menu it sits in.
+ */
+const NAV: { group: MessageKey | null; items: NavItem[] }[] = [
+  {
+    group: "group.service",
+    items: [
+      { href: "/", label: "nav.dashboard", icon: "home", needs: [] },
+      { href: "/orders", label: "nav.orders", icon: "orders", needs: ["owner.order.view"] },
+    ],
+  },
+  {
+    group: "group.menu",
+    items: [
+      { href: "/menu", label: "nav.menu", icon: "menu", needs: ["owner.menu.manage", "owner.inventory.manage"] },
+      // Several menus and which branch sells which (restaurant ops, item 4).
+      { href: "/menus", label: "nav.menus", icon: "list", needs: ["owner.menu.manage"] },
+      // Many dishes at once, offers, reviews (restaurant portal, advanced pages).
+      { href: "/menu-table", label: "nav.menuTable", icon: "list", needs: ["owner.menu.manage", "owner.inventory.manage"] },
+      { href: "/offers", label: "nav.offers", icon: "tag", needs: ["owner.menu.manage"] },
+      { href: "/reviews", label: "nav.reviews", icon: "message", needs: ["owner.report.view", "owner.menu.manage"] },
+      { href: "/menu-extras", label: "nav.menuExtras", icon: "extras", needs: ["owner.menu.manage"] },
+      { href: "/hours", label: "nav.hours", icon: "clock", needs: ["owner.hours.manage"] },
+      { href: "/listing", label: "nav.listing", icon: "store", needs: ["owner.menu.manage"] },
+    ],
+  },
+  {
+    group: "group.business",
+    items: [
+      { href: "/reports", label: "nav.reports", icon: "chart", needs: ["owner.report.view"] },
+      { href: "/money", label: "nav.money", icon: "wallet", needs: ["owner.finance.view"] },
+    ],
+  },
+  {
+    group: "group.settings",
+    items: [
+      { href: "/staff", label: "nav.staff", icon: "users", needs: ["owner.staff.manage"] },
+      // POS connection (docs/integrations/pos-api.md).
+      { href: "/integrations", label: "nav.integrations", icon: "plug", needs: ["owner.staff.manage"] },
+      // Profile, branches and going live (audit G-120). Owners only.
+      { href: "/setup", label: "nav.setup", icon: "settings", needs: ["owner.staff.manage"] },
+      // Papers, contract and payout account (close-out A5). Owners only.
+      { href: "/compliance", label: "nav.compliance", icon: "shield", needs: ["owner.staff.manage"] },
+      // Two-step sign-in (tracker G-69). Everyone.
+      { href: "/account", label: "nav.account", icon: "user", needs: [] },
+    ],
+  },
+];
+
+/**
+ * The portal shell: which branch is on screen, the menu, and the live order
+ * alerts.
  *
  * The branch selector is global on purpose. Every page below is scoped to one
  * branch, and a kitchen with two sites needs to know which one it is looking at
@@ -60,47 +98,46 @@ export default async function PortalLayout({ children }: { children: React.React
 
   const branch = await selectedBranch(restaurants);
   const permissions = await myPermissions();
-  const nav = NAV.filter(
-    (item) => permissions === null || item.needs.length === 0 || item.needs.some((p) => permissions.includes(p)),
-  );
+  const profile = await myProfile();
+  const allowed = (item: NavItem) =>
+    permissions === null || item.needs.length === 0 || item.needs.some((p) => permissions.includes(p));
+  const groups: ShellGroup[] = NAV.map((section) => ({
+    label: section.group ? t(section.group) : null,
+    items: section.items.filter(allowed).map((item) => ({ href: item.href, label: t(item.label), icon: item.icon })),
+  })).filter((group) => group.items.length > 0);
   const branches = restaurants.flatMap((r) =>
     r.branches.map((b) => ({ ...b, restaurant: r.name })),
   );
+  const restaurantNames = restaurants.map((r) => r.name).join(", ");
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b border-black/10 bg-paper/95 backdrop-blur print:hidden">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
-          <Link href="/" className="text-lg font-semibold">
-            TastyLife <span className="font-normal text-black/65">{t("login.portal")}</span>
-          </Link>
-
-          <span className="hidden text-sm text-black/65 sm:inline">
-            {restaurants.map((r) => r.name).join(", ")}
-          </span>
-
-          <div className="ml-auto flex items-center gap-2">
-            <LanguageSwitcher />
-            <BranchSelector branches={branches} selected={branch.id} />
-            <SoundToggle />
-            <SignOutButton />
-          </div>
+    <AppShell
+      brandName="TastyLife"
+      brandDetail={t("login.portal")}
+      groups={groups}
+      topLeft={
+        <div className="flex min-w-0 items-center gap-3">
+          <BranchSelector branches={branches} selected={branch.id} />
+          <span className="hidden truncate text-sm text-black/60 lg:inline">{restaurantNames}</span>
         </div>
-
-        <nav className="mx-auto max-w-6xl overflow-x-auto px-4 pb-2">
-          <ul className="flex gap-1">
-            {nav.map((item) => (
-              <li key={item.href}>
-                <NavLink href={item.href}>{t(item.label)}</NavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
-
-        <LiveOrderAlerts />
-      </header>
-
-      <main className="mx-auto max-w-6xl space-y-4 px-4 py-5 print:max-w-none print:p-0">{children}</main>
-    </div>
+      }
+      topRight={
+        <>
+          <SoundToggle />
+          <OwnerNotifications />
+          <UserMenu
+            name={profile?.name || restaurantNames}
+            detail={profile?.role || undefined}
+            links={[{ href: "/account", label: t("nav.account"), icon: "user" }]}
+          >
+            <LanguageSwitcher />
+            <SignOutButton />
+          </UserMenu>
+        </>
+      }
+      below={<LiveOrderAlerts />}
+    >
+      {children}
+    </AppShell>
   );
 }

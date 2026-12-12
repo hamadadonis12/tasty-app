@@ -5,10 +5,11 @@ import { ApiError, api, money } from "@/lib/api";
 import { previewBusyRule, saveBusyRule, saveFeeRule, saveTaxRate } from "@/lib/decision-actions";
 import type { BusyFeeRule, FeeRule, Pricing, TaxRate } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
-const box = "mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm";
+const box = "mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm";
 const francs = (centimes: number | null | undefined) => (centimes === null || centimes === undefined ? "" : String(centimes / 100));
 
 /**
@@ -32,14 +33,14 @@ export default async function PricingPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("pricing.title")}</h1>
-      <p className="text-sm text-black/65">
-        {t("pricing.fallback", {
+      <PageHeader
+        title={t("pricing.title")}
+        description={t("pricing.fallback", {
           base: money(pricing.fallback.base_fee_centimes),
           perRing: money(pricing.fallback.per_ring_centimes),
           max: money(pricing.fallback.max_fee_centimes),
         })}
-      </p>
+      />
 
       <Card title={t("pricing.feeRules")}>
         {pricing.fee_rules.length === 0 ? (

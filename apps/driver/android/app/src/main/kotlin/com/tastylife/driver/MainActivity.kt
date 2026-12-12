@@ -63,6 +63,17 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        // Whether this build has a Google Maps key (lib/services/maps_key.dart).
+        // The key reaches the manifest from android/local.properties; an
+        // empty one would draw a grey map, so the app shows its "Map
+        // unavailable" card instead.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tastylife/maps").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "hasKey" -> result.success(hasMapsKey())
+                else -> result.notImplemented()
+            }
+        }
+
         // Huawei Push Kit (see HuaweiPush.kt and packages/tastylife_push).
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tastylife/huawei_push")
         huaweiChannel = channel
@@ -84,6 +95,16 @@ class MainActivity : FlutterActivity() {
         huaweiChannel = null
         super.onDestroy()
     }
+
+    /** The manifest's com.google.android.geo.API_KEY, set and not empty. */
+    private fun hasMapsKey(): Boolean =
+        try {
+            val info = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
+            val key = info.metaData?.getString("com.google.android.geo.API_KEY")
+            !key.isNullOrBlank()
+        } catch (e: Exception) {
+            false
+        }
 
     /** The HMS SDK blocks while it asks Huawei's servers, so off the main thread. */
     private fun huaweiToken(appId: String, result: MethodChannel.Result) {

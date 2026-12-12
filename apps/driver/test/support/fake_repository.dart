@@ -4,6 +4,7 @@ import 'package:driver/core/api_error.dart';
 import 'package:driver/core/result.dart';
 import 'package:driver/domain/models/delivery_models.dart';
 import 'package:driver/domain/models/driver_models.dart';
+import 'package:driver/domain/models/driver_ops_models.dart';
 import 'package:driver/domain/repositories/driver_repository.dart';
 
 /// A scripted backend.
@@ -23,6 +24,8 @@ class FakeDriverRepository implements DriverRepository {
   Result<ActiveDelivery>? advanceResult;
   Result<ActiveDelivery>? handoverResult;
   Result<EarningsSummary>? earningsResult;
+  Result<CashStatus>? cashResult;
+  Result<DemandMap>? demandResult;
   Result<List<DeliveryHistoryEntry>>? historyResult;
   Result<RealtimeBatch>? eventsResult;
   Result<DriverProfile>? loginResult;
@@ -106,8 +109,9 @@ class FakeDriverRepository implements DriverRepository {
     required double lat,
     required double lng,
     int? accuracyMetres,
+    bool madeUpBySoftware = false,
   }) async {
-    calls.add('location:$lat,$lng');
+    calls.add(madeUpBySoftware ? 'location:$lat,$lng:made-up' : 'location:$lat,$lng');
     return locationResult ??
         const Success(DriverLocationStatus(recordedAt: null, isFresh: true, h3Cell: 'x'));
   }
@@ -315,6 +319,18 @@ class FakeDriverRepository implements DriverRepository {
         const Success(
           EarningsSummary(period: 'today', totalCentimes: 0, deliveryCount: 0, entries: []),
         );
+  }
+
+  @override
+  Future<Result<CashStatus>> cashStatus() async {
+    calls.add('cash');
+    return cashResult ?? const Success(CashStatus.empty);
+  }
+
+  @override
+  Future<Result<DemandMap>> demandMap() async {
+    calls.add('demand');
+    return demandResult ?? const Success(DemandMap(areas: []));
   }
 
   /// Pages of history, for the "load more" tests (NF-114).

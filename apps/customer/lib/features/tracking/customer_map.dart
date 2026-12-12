@@ -64,14 +64,19 @@ enum MapMarkerKind {
 /// builds have none, because the key is not committed - so there has to be a
 /// fallback that says so rather than a grey rectangle that looks like a bug.
 ///
-/// And a map is the surface where inventing data is most tempting: a drawn
-/// route, a traffic-based arrival time, a marker pushed past where the
-/// driver was last seen. None of that is here. The markers are backend
-/// coordinates, the camera frames the ones that exist, and there is no
-/// polyline at all. When the driver's position moves, the pin glides from
-/// the old fix to the new one over a second (plan T1) and stops there - it
-/// never runs ahead of the latest fix - and with "reduce motion" on it
-/// simply moves.
+/// And a map is the surface where inventing data is most tempting: a route
+/// along the streets, a traffic-based arrival time, a marker pushed past
+/// where the driver was last seen. None of that is here. The markers are
+/// backend coordinates and the camera frames the ones that exist. When the
+/// driver's position moves, the pin glides from the old fix to the new one
+/// over a second (plan T1) and stops there - it never runs ahead of the
+/// latest fix - and with "reduce motion" on it simply moves.
+///
+/// The line is the way still to go, as straight legs (package "After
+/// ordering"): driver to the restaurant and on to the customer before the
+/// food is collected, driver to the customer after. Dashed, because it shows
+/// direction and distance, not the streets: the app has no routing provider
+/// to ask.
 class CustomerMap extends StatefulWidget {
   const CustomerMap({
     super.key,
@@ -81,6 +86,7 @@ class CustomerMap extends StatefulWidget {
     this.frameIds,
     this.fullBleed = false,
     this.bottomInset = 0,
+    this.collected = false,
   });
 
   final List<MapMarker> markers;
@@ -100,6 +106,29 @@ class CustomerMap extends StatefulWidget {
   /// How much of the map's foot a sheet covers: the camera frames the
   /// places above it, and the map's own logo stays in sight.
   final double bottomInset;
+
+  /// The driver has the food: the line goes straight to the customer.
+  final bool collected;
+
+  /// The dashed line's corners: the driver, the restaurant until the food
+  /// is collected, then the customer. None without a driver, or with fewer
+  /// than two places.
+  static List<({double lat, double lng})> routeFor(List<MapMarker> markers, {required bool collected}) {
+    MapMarker? find(MapMarkerKind kind) => markers.where((m) => m.kind == kind).firstOrNull;
+    final driver = find(MapMarkerKind.driver);
+    final pickup = find(MapMarkerKind.pickup);
+    final dropoff = find(MapMarkerKind.dropoff);
+
+    if (driver == null) return const [];
+
+    final points = [
+      (lat: driver.lat, lng: driver.lng),
+      if (!collected && pickup != null) (lat: pickup.lat, lng: pickup.lng),
+      if (dropoff != null) (lat: dropoff.lat, lng: dropoff.lng),
+    ];
+
+    return points.length < 2 ? const [] : points;
+  }
 
   /// The markers [frameIds] picks out of [markers], or all of them.
   static List<MapMarker> framedBy(List<MapMarker> markers, List<String>? frameIds) {
@@ -288,6 +317,23 @@ class _CustomerMapState extends State<CustomerMap> with SingleTickerProviderStat
     );
   }
 
+  /// The way still to go from where the driver pin is drawn, dashed.
+  Set<Polyline> _route(BuildContext context, List<MapMarker> drawn) {
+    final points = CustomerMap.routeFor(drawn, collected: widget.collected);
+    if (points.length < 2) return const {};
+
+    return {
+      Polyline(
+        polylineId: const PolylineId('route'),
+        points: [for (final p in points) LatLng(p.lat, p.lng)],
+        color: Theme.of(context).colorScheme.primary,
+        width: 4,
+        patterns: [PatternItem.dash(18), PatternItem.gap(10)],
+        geodesic: true,
+      ),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_configured) {
@@ -314,6 +360,8 @@ class _CustomerMapState extends State<CustomerMap> with SingleTickerProviderStat
       );
     }
 
+    final drawn = _drawn();
+
     return ClipRRect(
       borderRadius: widget.fullBleed ? BorderRadius.zero : TastyRadii.xxlRadius,
       child: SizedBox(
@@ -339,11 +387,9 @@ class _CustomerMapState extends State<CustomerMap> with SingleTickerProviderStat
               ),
               zoom: 13,
             ),
-            markers: CustomerMap.markersFor(_drawn()),
-            // Deliberately empty. A route between two points is a guess about
-            // which streets a driver will take, and this app has no routing
-            // provider to ask.
-            polylines: const {},
+            markers: CustomerMap.markersFor(drawn),
+            // The way still to go, dashed: direction, not the streets.
+            polylines: _route(context, drawn),
             myLocationEnabled: false,
             myLocationButtonEnabled: false,
             zoomControlsEnabled: false,

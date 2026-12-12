@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Driver;
 
 use App\Application\Cities\CityDirectory;
+use App\Application\Dispatch\AcceptanceRate;
+use App\Application\Drivers\OnlineSessions;
 use App\Domain\Deliveries\DriverAdjustments;
 use App\Domain\Deliveries\DriverCash;
+use App\Domain\Deliveries\DriverPayouts;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
@@ -23,6 +26,9 @@ final class DriverEarningsController extends Controller
         private readonly CityDirectory $cities,
         private readonly DriverAdjustments $driverAdjustments,
         private readonly DriverCash $driverCash,
+        private readonly OnlineSessions $sessions,
+        private readonly AcceptanceRate $acceptance,
+        private readonly DriverPayouts $payouts,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -74,6 +80,9 @@ final class DriverEarningsController extends Controller
         // Not limited to the period: it is what they hold now.
         $held = $this->driverCash->heldBy($driver->id);
 
+        // The driver's own figures for the home screen (enterprise gaps B2).
+        $acceptance = $this->acceptance->forDriver((int) $driver->id);
+
         return ApiResponse::data([
             'period' => $validated['period'] ?? 'today',
             'since' => $since->toIso8601String(),
@@ -92,6 +101,19 @@ final class DriverEarningsController extends Controller
                 array_keys($held),
                 array_values($held),
             ),
+            // Time online in the period, from when the driver went online
+            // and offline (driver_online_sessions), the current stretch
+            // counted up to now.
+            'online_seconds' => $this->sessions->secondsBetween((int) $driver->id, $since),
+            // Offers accepted out of those answered or missed, 0 to 100,
+            // over the last acceptance_rate_days days whatever the period.
+            // Null with no offers in that time.
+            'acceptance_rate' => $acceptance['rate'],
+            'acceptance_rate_days' => $acceptance['days'],
+            'acceptance_offers' => $acceptance['counted'],
+            // When pay is next worked out, and any statement still to be
+            // paid (settlement calendar, config/settlements.php).
+            'next_payout' => $this->payouts->nextFor((int) $driver->id, (int) $driver->getAttribute('city_id')),
             'entries' => $entries->map(fn (DriverEarning $e): array => [
                 // The customer's tip for this trip, all the driver's (#54),
                 // in its own currency; and whether it was taken in cash.

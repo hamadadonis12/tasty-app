@@ -7,6 +7,7 @@ namespace App\Http\Api\V1\Resources;
 use App\Application\Menus\MenuImages;
 use App\Application\Menus\MenuSchedule;
 use App\Application\Ratings\OrderRatings;
+use App\Application\Restaurants\RestaurantImages;
 use App\Domain\Menus\Allergen;
 use App\Domain\Menus\DietaryMark;
 use App\Models\Branch;
@@ -36,7 +37,9 @@ final class CataloguePresenter
     }
 
     /**
-     * Cuisines, tags, district and rating for a storefront.
+     * Cuisines, tags, district, rating and pictures for a storefront. The
+     * cover is the branch's own when it has one, the restaurant's otherwise;
+     * null for none (the app then shows a food photo for the cuisine).
      *
      * @return array<string, mixed>
      */
@@ -50,28 +53,7 @@ final class CataloguePresenter
             'district' => $district instanceof District ? ['id' => $district->getAttribute('public_id'), 'name' => $district->getAttribute('name')] : null,
             'rating' => OrderRatings::summary((int) $restaurant->getAttribute('rating_count'), (int) $restaurant->getAttribute('rating_total')),
             'currency' => (string) ($branch->getAttribute('currency') ?? 'CDF'),
-        ];
-    }
-
-    /**
-     * A restaurant's logo or cover picture as a link the apps may load
-     * (plan §6): only over https, null otherwise.
-     *
-     * The column holds either a full link or a path on the picture disk
-     * the dish photos use. A plain-http link is never sent: the apps would
-     * refuse it, or load it in the clear.
-     */
-    public static function pictureUrl(mixed $path): ?string
-    {
-        $path = trim((string) $path);
-
-        if ($path === '') {
-            return null;
-        }
-
-        $url = preg_match('#^[a-z][a-z0-9+.-]*://#i', $path) === 1 ? $path : MenuImages::url($path);
-
-        return $url !== null && str_starts_with(strtolower($url), 'https://') ? $url : null;
+        ] + RestaurantImages::present($restaurant, $branch);
     }
 
     /**

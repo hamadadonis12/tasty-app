@@ -58,8 +58,9 @@ final class GrowthController extends Controller
             'first_order_only' => ['sometimes', 'boolean'],
             'restaurant_id' => ['nullable', 'uuid'],
             'city_id' => ['nullable', 'uuid'],
-            // Shown to every customer in the app: in "My codes" (plan A2)
-            // and in the restaurant's offers (plan F4). Off unless set.
+            // Shown to every customer in the app: in "My codes" (plan A2),
+            // the restaurant's offers (plan F4) and the Offers screen. Off
+            // unless set.
             'advertised' => ['sometimes', 'boolean'],
             // Given to this one customer: only they may use it, and it is in
             // their "My codes" (plan A2). Never advertised.

@@ -3,8 +3,9 @@ import { codeLabel } from "@/lib/labels";
 
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
-import { ExportForm } from "@/components/export-form";
+import { ExportForm, mayExport } from "@/components/export-form";
 import { currentUser } from "@/lib/session";
+import { PageHeader, ViewTabs, ActionPanel } from "@/components/page";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, ago, api, apiPage } from "@/lib/api";
 import type { DriverLocation, DriverRow, KycStatus } from "@/lib/types";
@@ -63,34 +64,29 @@ export default async function DriversPage({
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("src_layout.drivers")}</h1>
+      <PageHeader
+        title={t("src_layout.drivers")}
+        description={t("desc.drivers")}
+        actions={mayExport((await currentUser())?.permissions ?? null) ? (<ActionPanel label={t("page.download")}>
+            <ExportForm
+        kind="drivers"
+        filters={{
+          kyc_status: filters.kyc_status && filters.kyc_status !== "all" ? filters.kyc_status : undefined,
+          availability: filters.availability === "online" || filters.availability === "offline" ? filters.availability : undefined,
+        }}
+        permissions={(await currentUser())?.permissions ?? null}
+      />
+          </ActionPanel>) : undefined}
+      />
 
-      <Card>
-        <div className="flex flex-wrap gap-2 text-sm">
-          {KYC_FILTERS.map((status) => {
-            const active = (filters.kyc_status ?? "all") === status;
-            return (
-              <Link
-                key={status}
-                href={status === "all" ? "/drivers" : `/drivers?kyc_status=${status}`}
-                className={`rounded-full px-3 py-1 ${active ? "bg-ink text-white" : "bg-black/5"}`}
-              >
-                {status}
-              </Link>
-            );
-          })}
-        </div>
-        <div className="mt-3">
-          <ExportForm
-            kind="drivers"
-            filters={{
-              kyc_status: filters.kyc_status && filters.kyc_status !== "all" ? filters.kyc_status : undefined,
-              availability: filters.availability === "online" || filters.availability === "offline" ? filters.availability : undefined,
-            }}
-            permissions={(await currentUser())?.permissions ?? null}
-          />
-        </div>
-      </Card>
+      <ViewTabs
+        label={t("page.filters")}
+        items={KYC_FILTERS.map((status) => ({
+          href: status === "all" ? "/drivers" : `/drivers?kyc_status=${status}`,
+          label: status === "all" ? t("src_deliveries_page.all") : codeLabel(t, "kyc", status),
+          current: (filters.kyc_status ?? "all") === status,
+        }))}
+      />
 
       <Card title={t("src_drivers_page.roster")}>
         {drivers.length === 0 ? (

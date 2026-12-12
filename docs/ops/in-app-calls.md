@@ -183,8 +183,9 @@ passes both directions through the server: about 0.7 MB per minute.
 over IP capability (next section): in the push service's settings
 `APNS_VOIP_ENABLED=true`, with the same `APNS_KEY_PATH`, `APNS_KEY_ID`,
 `APNS_TEAM_ID` as Live Activities, and `APNS_VOIP_CUSTOMER_BUNDLE_ID`,
-`APNS_VOIP_DRIVER_BUNDLE_ID` if the bundle ids differ from
-`com.tastylife.customer` / `com.tastylife.driver`. The topic is
+`APNS_VOIP_DRIVER_BUNDLE_ID` if the bundle ids differ from the iPhone apps'
+`com.hagobsarkissian.tastylife` (the customer one follows
+`APNS_CUSTOMER_BUNDLE_ID`) / `com.tastylife.driver`. The topic is
 `<bundle id>.voip`; `APNS_ENVIRONMENT=sandbox` for builds run from Xcode.
 Without it, iPhones get the ordinary alert (above).
 
@@ -283,6 +284,32 @@ Code: `app/Application/Deliveries/DeliveryCalls.php` (the rules),
 `app/Jobs/SendCallPush.php`, `apps/push-notifications/src/senders/apns_voip.ts`,
 `packages/tastylife_calls` (the call state machine `CallController`, WebRTC,
 CallKit), `apps/*/lib/features/calls`.
+
+## TURN over TLS
+
+Some networks (hotel and office Wi-Fi, some company phones) let nothing out
+but web traffic: plain TURN on 3478 is blocked there and a call cannot
+connect. With TURN over TLS the relay also listens for encrypted TCP on
+`TURN_TLS_PORT`, which looks like web traffic, and the API adds
+`turns:TURN_HOST:TURN_TLS_PORT?transport=tcp` to each call's relay addresses
+(`CallIceServers`; the phones try it after UDP and TCP). Off by default.
+
+1. **Settings**: `TURN_TLS_PORT=5349` in `deploy/.env`, with `TURN_HOST` a
+   name Caddy already serves with HTTPS (for example the API's). The relay
+   reads Caddy's certificate for that name from Caddy's data, read-only, and
+   restarts by itself within ten minutes when Caddy renews it; calls relayed
+   at that moment reconnect ("Server setup", step 2). Without a certificate
+   for `TURN_HOST` the relay stops at start-up and says so in its log.
+2. **Firewall**: `tastylife_turn_tls_port: 5349` in the Ansible inventory
+   opens it for TCP.
+3. **Check**: `openssl s_client -connect <TURN_HOST>:5349
+   -servername <TURN_HOST> </dev/null` shows the certificate; a test call
+   from a network that blocks UDP shows "Answered" in the console's call
+   log, and `deploy/tl logs coturn` shows a TLS allocation.
+
+Leave `TURN_TLS_PORT=0` where Caddy has no certificates (staging on the
+shared host). The relay's other limits (private addresses refused, quotas)
+apply the same.
 
 ## Not done yet
 

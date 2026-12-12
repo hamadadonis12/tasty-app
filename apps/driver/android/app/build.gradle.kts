@@ -25,6 +25,49 @@ val localProperties = Properties().apply {
 val googleMapsApiKey: String =
     (localProperties.getProperty("GOOGLE_MAPS_API_KEY") ?: System.getenv("GOOGLE_MAPS_API_KEY") ?: "")
 
+/*
+ * Firebase from android/app/google-services.json, as in the customer app
+ * (QA TL-023), so push, Crashlytics and Analytics start (close-out B3) when
+ * the build was given one: from CI (the DRIVER_GOOGLE_SERVICES_JSON_BASE64
+ * secret) or put there by hand on a developer's machine. Never committed
+ * (android/.gitignore).
+ *
+ * Read here rather than with the com.google.gms.google-services plugin, so
+ * the build needs no extra plugin: the same string resources the plugin
+ * writes (google_app_id, google_api_key, gcm_defaultSenderId, project_id,
+ * google_storage_bucket) for this app's package, which Firebase starts from
+ * when the app has no --dart-define Firebase settings
+ * (packages/tastylife_push FirebaseSettings.start).
+ */
+val firebaseResources: Map<String, String> = run {
+    val file = project.file("google-services.json")
+    if (!file.exists()) return@run emptyMap()
+
+    @Suppress("UNCHECKED_CAST")
+    val json = groovy.json.JsonSlurper().parse(file) as Map<String, Any?>
+    val projectInfo = json["project_info"] as? Map<String, Any?> ?: emptyMap()
+    val clients = json["client"] as? List<Map<String, Any?>> ?: emptyList()
+    val client = clients.firstOrNull { c ->
+        val info = c["client_info"] as? Map<String, Any?>
+        val android = info?.get("android_client_info") as? Map<String, Any?>
+        android?.get("package_name") == "com.tastylife.driver"
+    } ?: throw GradleException(
+        "android/app/google-services.json has no Android app com.tastylife.driver. " +
+            "Download the file of the driver app from the Firebase console.",
+    )
+    val info = client["client_info"] as Map<String, Any?>
+    val apiKey = (client["api_key"] as? List<Map<String, Any?>>)?.firstOrNull()?.get("current_key") as? String
+
+    listOfNotNull(
+        (info["mobilesdk_app_id"] as? String)?.let { "google_app_id" to it },
+        apiKey?.let { "google_api_key" to it },
+        apiKey?.let { "google_crash_reporting_api_key" to it },
+        (projectInfo["project_number"] as? String)?.let { "gcm_defaultSenderId" to it },
+        (projectInfo["project_id"] as? String)?.let { "project_id" to it },
+        (projectInfo["storage_bucket"] as? String)?.let { "google_storage_bucket" to it },
+    ).toMap()
+}
+
 android {
     namespace = "com.tastylife.driver"
     compileSdk = flutter.compileSdkVersion
@@ -49,6 +92,14 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         manifestPlaceholders["googleMapsApiKey"] = googleMapsApiKey
+
+        // Firebase from google-services.json, when there is one.
+        firebaseResources.forEach { (name, value) -> resValue("string", name, value) }
+    }
+
+    // Needed for the Firebase resources above.
+    buildFeatures {
+        resValues = true
     }
 
     /*

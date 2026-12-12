@@ -38,7 +38,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
             id="restaurant_id"
             name="restaurant_id"
             required
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
           >
             {restaurants.map((restaurant) => (
               <option key={restaurant.id} value={restaurant.id}>
@@ -55,7 +55,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
           <select
             id="placement"
             name="placement"
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
           >
             {PLACEMENTS.map((placement) => (
               <option key={placement.value} value={placement.value}>
@@ -76,7 +76,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
             min={0}
             max={1000}
             defaultValue={50}
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
           />
         </div>
 
@@ -89,7 +89,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
             name="starts_at"
             type="datetime-local"
             required
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
           />
         </div>
 
@@ -101,7 +101,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
             id="ends_at"
             name="ends_at"
             type="datetime-local"
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
           />
         </div>
 
@@ -120,7 +120,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
           <button
             type="submit"
             disabled={pending}
-            className="rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary disabled:opacity-60"
           >
             {pending ? t("src_c_owner_invite.creating") : t("src_c_promotion_create.create_promotion")}
           </button>

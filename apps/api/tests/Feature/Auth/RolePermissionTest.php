@@ -30,16 +30,35 @@ final class RolePermissionTest extends TestCase
     }
 
     #[Test]
-    public function an_administrator_holds_every_permission(): void
+    public function a_super_admin_holds_every_administrative_permission(): void
     {
         $admin = User::factory()->admin()->create();
 
-        foreach (Permission::cases() as $permission) {
+        foreach (Permission::administrative() as $permission) {
             $this->assertTrue(
                 $admin->hasPermissionTo($permission->value),
-                "Administrator is missing {$permission->value}"
+                "Super admin is missing {$permission->value}"
             );
         }
+    }
+
+    /**
+     * Since tracker B1 the account type grants nothing: an administrator's
+     * permissions come from their roles. And none of them is a restaurant's,
+     * a driver's or a customer's own permission.
+     */
+    #[Test]
+    public function an_administrator_without_a_role_holds_nothing(): void
+    {
+        $admin = User::factory()->adminWith()->create();
+
+        foreach (Permission::cases() as $permission) {
+            $this->assertFalse($admin->hasPermissionTo($permission->value), "An administrator with no role holds {$permission->value}");
+        }
+
+        $super = User::factory()->admin()->create();
+        $this->assertFalse($super->hasPermissionTo(Permission::OwnerMenuManage->value));
+        $this->assertFalse($super->hasPermissionTo(Permission::CustomerSelfManage->value));
     }
 
     #[Test]

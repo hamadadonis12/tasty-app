@@ -355,6 +355,17 @@ final class InAppCallsTest extends TestCase
     }
 
     #[Test]
+    public function without_a_tls_port_no_turns_address_is_offered(): void
+    {
+        // TURN over TLS is off unless TURN_TLS_PORT is set (close-out).
+        config(['calls.turn' => ['host' => 'turn.tastylife.test', 'port' => 3478, 'tls_port' => 0, 'secret' => 'shared-secret', 'ttl_seconds' => 600]]);
+
+        $urls = $this->customerCalls()->assertCreated()->json('data.connection.ice_servers.1.urls');
+
+        $this->assertSame(['turn:turn.tastylife.test:3478?transport=udp', 'turn:turn.tastylife.test:3478?transport=tcp'], $urls);
+    }
+
+    #[Test]
     public function without_a_relay_configured_the_app_is_told_so(): void
     {
         config(['calls.turn.host' => '', 'calls.turn.secret' => '']);

@@ -5,6 +5,8 @@ import 'package:tastylife_push/tastylife_push.dart';
 import '../../api/api_client.dart';
 import '../../api/app_version.dart';
 import '../../api/app_config.dart';
+import '../../data/api_ads_repository.dart';
+import '../../data/api_browse_repository.dart';
 import '../../data/api_customer_repositories.dart';
 import '../../data/api_engagement_repository.dart';
 import '../../data/token_store.dart';
@@ -12,7 +14,10 @@ import '../../services/customer_live_updates.dart';
 import '../../services/live_activity.dart';
 import '../../services/live_order_card.dart';
 import '../../services/location_provider.dart';
+import '../../services/trust_safety.dart';
 import '../../state/local_store.dart';
+import '../ads/ads_controller.dart';
+import '../browse/browse_controller.dart';
 import '../catalogue/catalogue_controller.dart';
 import '../orders/orders_controller.dart';
 import '../rewards/rewards_controller.dart';
@@ -33,6 +38,9 @@ class CustomerServices {
     this.engagement,
     this.live,
     this.liveActivity,
+    this.adsRepository,
+    this.browseRepository,
+    this.trust,
   });
 
   /// The real thing: secure storage, HTTP, the device's GPS.
@@ -43,17 +51,28 @@ class CustomerServices {
     // The session has to exist before the client can report to it, and the
     // client has to exist before the session's repositories. Bound after both.
     late final CustomerSession session;
+    late final DeviceRegistrar devices;
+
+    // This phone, for the server's trust and safety rules (B4).
+    Future<({String installId, String platform})?> phone() async {
+      final me = await devices.identity();
+      return (installId: me.installId, platform: me.platform);
+    }
 
     final client = ApiClient(
       baseUrl: config.apiBaseUrl,
       tokenStore: tokens,
       onSessionEnded: () => session.onSessionEnded(),
       onAccountSuspended: () => session.markSuspended(),
+      device: phone,
     );
+
+    // App integrity, "confirm it is you" and signed-in devices (B4).
+    final trust = TrustSafety(client: client, device: phone);
 
     // The phone's record with the API: sent with every sign-up and
     // sign-in, push token registered once signed in (tastylife_push).
-    final devices = DeviceRegistrar(
+    devices = DeviceRegistrar(
       app: 'customer',
       installId: tokens.installId,
       appVersion: appVersion,
@@ -62,7 +81,7 @@ class CustomerServices {
     );
 
     session = CustomerSession(
-      auth: ApiAuthRepository(client: client, tokens: tokens, devices: devices),
+      auth: ApiAuthRepository(client: client, tokens: tokens, devices: devices, beforeSignIn: trust.checkIntegrity),
       discovery: ApiDiscoveryRepository(client: client),
       ordering: ApiOrderingRepository(client: client),
       loyalty: ApiLoyaltyRepository(client: client),
@@ -134,6 +153,9 @@ class CustomerServices {
       engagement: ApiEngagementRepository(client: client),
       live: live,
       liveActivity: liveActivity,
+      adsRepository: ApiAdsRepository(client: client),
+      browseRepository: ApiBrowseRepository(client: client),
+      trust: trust,
     );
   }
 
@@ -157,6 +179,34 @@ class CustomerServices {
   /// to what they showed before.
   final EngagementRepository? engagement;
 
+  /// Promoted banners on Home (owner request, like HungerStation). Null in
+  /// tests that do not install one; Home then shows no banners.
+  final AdsRepository? adsRepository;
+
+  /// App integrity checks, "confirm it is you" at checkout, and signed-in
+  /// devices (enterprise gaps B4). Null in tests that do not install one;
+  /// checkout then shows a STEP_UP_REQUIRED refusal as it is, and the
+  /// signed-in devices row is not shown.
+  final TrustSafety? trust;
+
+  /// The banners for where the customer is, and their views and taps; null
+  /// without [adsRepository].
+  AdsController? get ads {
+    final repository = adsRepository;
+    if (repository == null) return null;
+    final existing = _ads;
+    if (existing != null) return existing;
+    final created = _ads = AdsController(session: session, repository: repository);
+    unawaited(created.load());
+    return created;
+  }
+
+  AdsController? _ads;
+  /// The Offers list and "Your usual" (customer app "Deals", personal Home).
+  /// Null in tests that do not install one: Offers then ranks the
+  /// restaurant list on screen, and "Your usual" stays hidden.
+  final BrowseRepository? browseRepository;
+
   /// What can be ordered from, where the customer is.
   ///
   /// Built on first use rather than in the constructor, because a test that
@@ -171,6 +221,12 @@ class CustomerServices {
   OrdersController get orders => _orders ??= OrdersController(session: session);
 
   OrdersController? _orders;
+
+  /// Offers and "Your usual", kept between screens.
+  BrowseController get browse =>
+      _browse ??= BrowseController(session: session, catalogue: catalogue, repository: browseRepository);
+
+  BrowseController? _browse;
 
   /// Points, and the ledger that explains them.
   RewardsController get rewards => _rewards ??= RewardsController(session: session);
@@ -188,6 +244,8 @@ class CustomerServices {
     _instance?._catalogue?.dispose();
     _instance?._orders?.dispose();
     _instance?._rewards?.dispose();
+    _instance?._ads?.dispose();
+    _instance?._browse?.dispose();
     _instance?.live?.dispose();
     _instance?.client?.close();
     _instance = null;

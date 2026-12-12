@@ -10,7 +10,7 @@ import 'driver_map.dart';
 /// layout). [DriverMap] chooses it; screens never use it directly, so they
 /// do not know which map they are on.
 ///
-/// Shows the same things as the drawn map: the driver, the restaurant, the
+/// Shows the driver, the restaurant, the
 /// customer once their address is released, and a dashed straight line for
 /// the leg being driven. The line is straight on purpose: a road route needs
 /// a routing service this app does not call, and Navigate already hands the
@@ -23,9 +23,13 @@ class StreetMap extends StatefulWidget {
     required this.leg,
     required this.padding,
     this.emptyMessage,
+    this.areas = const [],
   });
 
   final List<DriverMapMarker> markers;
+
+  /// Busy areas, as circles (enterprise gaps B2).
+  final List<DriverMapArea> areas;
   final (DriverMapPoint from, DriverMapPoint to)? leg;
   final EdgeInsets padding;
   final String? emptyMessage;
@@ -126,6 +130,19 @@ class _StreetMapState extends State<StreetMap> {
                     DriverMapMarkerKind.customer => BitmapDescriptor.hueOrange,
                   }),
                   infoWindow: InfoWindow(title: marker.label),
+                ),
+            },
+            // Busy areas: orange, stronger the busier, under the markers.
+            circles: {
+              for (final area in widget.areas)
+                Circle(
+                  circleId: CircleId('demand-${area.id}'),
+                  center: LatLng(area.centre.lat, area.centre.lng),
+                  radius: area.radiusMetres,
+                  fillColor: TastyColors.brandOrange.withValues(alpha: 0.12 + 0.12 * area.level.clamp(1, 3).toDouble()),
+                  strokeColor: TastyColors.brandOrangeDeep.withValues(alpha: 0.5),
+                  strokeWidth: 1,
+                  zIndex: 0,
                 ),
             },
             polylines: {

@@ -8,6 +8,7 @@ use App\Application\Deliveries\DeliveriesFollowOrder;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Payments\PaymentsFollowOrder;
+use App\Application\Risk\PromoLimits;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
 use App\Events\ModuleEvent;
@@ -75,6 +76,7 @@ final class ModuleEventsTest extends TestCase
         $this->assertSame([
             [DeliveriesFollowOrder::class, 'close'],
             [PaymentsFollowOrder::class, 'orderCancelled'],
+            [PromoLimits::class, 'orderCancelled'],
         ], ModuleListeners::LISTENERS[OrderCancelled::class], 'The delivery is closed before the payment is settled, as when these were calls.');
     }
 

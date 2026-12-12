@@ -1,8 +1,16 @@
 import { ActionForm } from "@/components/action-form";
+import type { FormResult } from "@/lib/catalogue-actions";
 import { Card, Empty, ErrorPanel, Stat } from "@/components/ui";
 import { ApiError, api, apiPage } from "@/lib/api";
-import { saveDistrict, saveListing } from "@/lib/catalogue-actions";
-import type { Profile, Review } from "@/lib/catalogue-types";
+import {
+  removeBranchCover,
+  removeRestaurantPicture,
+  saveDistrict,
+  saveListing,
+  uploadBranchCover,
+  uploadRestaurantPicture,
+} from "@/lib/catalogue-actions";
+import type { Profile, RestaurantPictures, Review } from "@/lib/catalogue-types";
 import { shortDate } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
@@ -10,8 +18,9 @@ import { ownedRestaurants, selectedBranch } from "@/lib/session";
 export const dynamic = "force-dynamic";
 
 /**
- * How customers find the restaurant: the cuisines and tags it is listed
- * under, each branch's district, and what customers said (audit G-111).
+ * How customers find the restaurant: its cover photo and logo (owner
+ * request, like HungerStation), the cuisines and tags it is listed under,
+ * each branch's district, and what customers said (audit G-111).
  * The lists come from TastyLife; the restaurant chooses from them.
  */
 export default async function ListingPage() {
@@ -23,11 +32,13 @@ export default async function ListingPage() {
 
   let profile: Profile;
   let reviews: Review[];
+  let pictures: RestaurantPictures;
 
   try {
-    [profile, { items: reviews }] = await Promise.all([
+    [profile, { items: reviews }, pictures] = await Promise.all([
       api<Profile>(`/owner/restaurants/${restaurant.id}/profile`),
       apiPage<Review>(`/owner/restaurants/${restaurant.id}/ratings`),
+      api<RestaurantPictures>(`/owner/restaurants/${restaurant.id}/images`),
     ]);
   } catch (error) {
     return <ErrorPanel title={t("listing.loadFailed")} detail={error instanceof ApiError ? error.message : t("common.unknownError")} />;
@@ -36,6 +47,60 @@ export default async function ListingPage() {
   return (
     <>
       <h1 className="text-xl font-semibold">{t("listing.title", { restaurant: restaurant.name })}</h1>
+
+      <Card title={t("pictures.title")}>
+        <p className="mb-3 text-sm text-black/70">
+          {t("pictures.note", {
+            width: pictures.limits.cover.min_width,
+            height: pictures.limits.cover.min_height,
+            logo: pictures.limits.logo.min_width,
+            size: Math.round(pictures.limits.max_kilobytes / 1024),
+          })}
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <PictureSlot
+            label={t("pictures.cover")}
+            url={pictures.cover_url}
+            wide
+            emptyText={t("pictures.noCover")}
+            uploadLabel={pictures.cover_url ? t("pictures.replace") : t("pictures.upload")}
+            removeLabel={t("pictures.remove")}
+            upload={uploadRestaurantPicture}
+            remove={removeRestaurantPicture}
+            hidden={{ restaurant: restaurant.id, kind: "cover" }}
+          />
+          <PictureSlot
+            label={t("pictures.logo")}
+            url={pictures.logo_url}
+            emptyText={t("pictures.noLogo")}
+            uploadLabel={pictures.logo_url ? t("pictures.replace") : t("pictures.upload")}
+            removeLabel={t("pictures.remove")}
+            upload={uploadRestaurantPicture}
+            remove={removeRestaurantPicture}
+            hidden={{ restaurant: restaurant.id, kind: "logo" }}
+          />
+        </div>
+        {pictures.branches.length > 1 && (
+          <div className="mt-4 space-y-3">
+            <h3 className="text-sm font-semibold">{t("pictures.branchCovers")}</h3>
+            <p className="text-sm text-black/70">{t("pictures.branchNote")}</p>
+            {pictures.branches.map((b) => (
+              <PictureSlot
+                key={b.id}
+                label={b.name}
+                url={b.cover_url}
+                wide
+                emptyText={t("pictures.usesRestaurantCover")}
+                uploadLabel={b.cover_url ? t("pictures.replace") : t("pictures.upload")}
+                removeLabel={t("pictures.remove")}
+                upload={uploadBranchCover}
+                remove={removeBranchCover}
+                hidden={{ branch: b.id }}
+              />
+            ))}
+          </div>
+        )}
+      </Card>
 
       <Card title={t("listing.howListed")}>
         <ActionForm action={saveListing} submitLabel={t("common.save")} className="space-y-4 text-sm">
@@ -108,5 +173,53 @@ export default async function ListingPage() {
         )}
       </Card>
     </>
+  );
+}
+
+type PictureAction = (state: FormResult | null, form: FormData) => Promise<FormResult>;
+
+/** One picture: what customers see now, a file to replace it, and a way to remove it. */
+function PictureSlot({
+  label,
+  url,
+  wide = false,
+  emptyText,
+  uploadLabel,
+  removeLabel,
+  upload,
+  remove,
+  hidden,
+}: {
+  label: string;
+  url: string | null;
+  wide?: boolean;
+  emptyText: string;
+  uploadLabel: string;
+  removeLabel: string;
+  upload: PictureAction;
+  remove: PictureAction;
+  hidden: Record<string, string>;
+}) {
+  const fields = Object.entries(hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />);
+
+  return (
+    <div className="space-y-2 text-sm">
+      <p className="font-semibold">{label}</p>
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt={label} className={wide ? "aspect-video w-full max-w-md rounded-xl object-cover" : "h-24 w-24 rounded-xl border border-black/10 object-contain"} />
+      ) : (
+        <p className="rounded-xl border border-dashed border-black/20 p-3 text-black/60">{emptyText}</p>
+      )}
+      <ActionForm action={upload} submitLabel={uploadLabel} quiet>
+        {fields}
+        <input type="file" name="image" accept="image/jpeg,image/png,image/webp" aria-label={label} className="text-sm" />
+      </ActionForm>
+      {url && (
+        <ActionForm action={remove} submitLabel={removeLabel} quiet>
+          {fields}
+        </ActionForm>
+      )}
+    </div>
   );
 }

@@ -11,10 +11,17 @@ import 'package:tastylife_push/tastylife_push.dart' show CrashReporter, Firebase
 import 'api/app_config.dart';
 import 'api/app_version.dart';
 import 'features/calls/customer_calls.dart';
+import 'features/privacy/consent_gate.dart';
+import 'features/chat/order_chat.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
+import 'domain/models/notification_models.dart';
+import 'features/support/support_chat.dart';
+import 'services/analytics.dart';
+import 'services/campaign_link.dart';
 import 'services/cases_link.dart';
 import 'services/crash_reporting.dart';
+import 'services/customer_live_updates.dart';
 import 'services/live_order_card.dart';
 import 'services/live_order_notification.dart';
 import 'services/order_deep_link.dart';
@@ -27,6 +34,7 @@ import 'state/app_state.dart';
 import 'state/basket_store.dart';
 import 'state/cart_controller.dart';
 import 'widgets/listenable_selector.dart';
+import 'widgets/remote_config_gate.dart';
 import 'screens/customer/home_shell.dart';
 import 'screens/customer/splash_screen_1.dart';
 
@@ -51,6 +59,10 @@ void main() async {
   // And to Firebase Crashlytics, from release builds with Firebase settings
   // only (RM-42).
   await CrashReporting.start();
+  // Product analytics, only once the customer said yes to "Help improve
+  // TastyLife?" (close-out B3, docs/events/client-events.md).
+  await Analytics.start(consent: ConsentPrompts.analyticsAllowed);
+  Analytics.instance.track(AnalyticsEvent.appOpen);
   final problem = AppConfig.releaseProblem(AppConfig.fromEnvironment().apiBaseUrl);
   if (problem != null) {
     runApp(MaterialApp(home: Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(problem))))));
@@ -93,6 +105,8 @@ void main() async {
   _listenForPush();
   // In-app calls with the driver (docs/ops/in-app-calls.md).
   CustomerCalls.start();
+  // Chat with the driver: live events go to the conversation on screen.
+  CustomerLiveUpdates.onChatEvent = OrderChatEvents.deliver;
   // wrap() installs accessibility bridging (Reduce Motion / Transparency) and
   // global glass theming around the whole app.
   runApp(LiquidGlassWidgets.wrap(child: const CustomerApp()));
@@ -109,7 +123,12 @@ void _listenForPush() {
   if (devices == null) return;
 
   devices.notices.listen((notice) {
+    // Support answered while the chat is open: show it at once.
+    if (notice.data['type'] == 'support_chat') SupportChatScreen.onChanged?.call();
     unawaited(CustomerServices.instance.session.refreshActiveOrder());
+    // A message from the driver while their chat is already on screen is
+    // not announced on top of it.
+    if (notice.data['type'] == 'chat.message' && notice.data['order_id'] == OrderChatEvents.openOrderId) return;
     final text = notice.body ?? notice.title;
     if (text != null && text.isNotEmpty) {
       rootMessengerKey.currentState?.showSnackBar(SnackBar(content: Text(text)));
@@ -122,6 +141,21 @@ void _listenForPush() {
     if (CasesLink.instance.openFromPush(notice.data)) return;
     final orderId = notice.data['order_id'];
     if (orderId != null && orderId.isNotEmpty) OrderLink.instance.open(orderId);
+
+    // A campaign message opened from its push counts as opened (close-out).
+    final campaignMessage = notice.data['campaign_message_id'];
+    final client = CustomerServices.instance.client;
+    if (campaignMessage != null && campaignMessage.isNotEmpty && client != null) {
+      unawaited(client.post('/customer/campaign-messages/${Uri.encodeComponent(campaignMessage)}/opened'));
+    }
+    // And opens where it leads: a restaurant, a dish, an offer or a screen.
+    final campaignLink = CampaignLink.fromData(notice.data);
+    if (campaignLink != null) CampaignLinks.instance.open(campaignLink);
+
+    // Support answered in the live chat: open it.
+    if (notice.data['type'] == 'support_chat' && SupportChatScreen.onChanged == null) {
+      rootNavigatorKey.currentState?.push(MaterialPageRoute<void>(builder: (_) => const SupportChatScreen()));
+    }
   });
 }
 
@@ -219,7 +253,12 @@ class _CustomerAppState extends State<CustomerApp> {
         initialRoute: '/',
         // The call screen over every page, when a call is on.
         builder: (context, child) => CustomerCallOverlay(child: child ?? const SizedBox.shrink()),
-        home: const CustomerBootstrap(),
+        // Maintenance mode and forced or gentle updates set by the team
+        // (enterprise gaps A8; lib/widgets/remote_config_gate.dart).
+        home: RemoteConfigGate(
+          otherUpdatePromptShown: () => CustomerServices.instance.session.updateSuggested,
+          child: const CustomerBootstrap(),
+        ),
       ),
     );
   }
@@ -277,7 +316,8 @@ class _CustomerBootstrapState extends State<CustomerBootstrap> {
                   if (mounted) setState(() => _splashFinished = true);
                 },
               )
-            : const HomeShell(key: ValueKey('home'));
+            // Asks for consent at the right moment (close-out A6).
+            : const ConsentGate(key: ValueKey('home'), child: HomeShell());
 
         return AnimatedSwitcher(
           duration: TastyMotion.durationMd,

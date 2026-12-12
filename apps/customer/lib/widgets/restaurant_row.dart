@@ -11,9 +11,9 @@ import '../state/app_state.dart';
 import '../state/cart_controller.dart';
 import 'listenable_selector.dart';
 import 'offer_label.dart';
+import 'restaurant_cover.dart';
 import 'tasty_brand_logos.dart';
 import 'tasty_density.dart';
-import 'tasty_food_image.dart';
 
 /// What a restaurant row says before the customer taps (HungerStation plan
 /// idea 2): the rating, the time window and the fee. Only what the API sent:
@@ -22,8 +22,10 @@ class RestaurantFacts {
   const RestaurantFacts._();
 
   /// "Free delivery" or "Delivery 2 000 FC", or null when the API did not
-  /// say (plan F3).
+  /// say (plan F3). The busy-time fee is not in it; checkout adds that on a
+  /// line of its own.
   static String? fee(Restaurant r) {
+    if (isFree(r)) return tr('Free delivery');
     final fee = r.deliveryFeeCentimes;
     if (fee == null) return null;
     if (fee == 0) return tr('Free delivery');
@@ -34,10 +36,13 @@ class RestaurantFacts {
   /// some subtotal; null otherwise.
   static String? freeOver(Restaurant r) {
     final over = r.freeDeliveryOverCentimes;
-    final fee = r.deliveryFeeCentimes;
-    if (over == null || over <= 0 || fee == 0) return null;
+    if (over == null || over <= 0 || isFree(r)) return null;
     return tr('Free delivery over {amount}', {'amount': formatMoney(over, r.currency)});
   }
+
+  /// Delivery costs nothing to the customer's point: the API's
+  /// `free_delivery`, or a fee of 0.
+  static bool isFree(Restaurant r) => r.freeDelivery || r.deliveryFeeCentimes == 0;
 
   /// "4.6 (120)", or null when nobody has rated it.
   static String? rating(Restaurant r) {
@@ -122,8 +127,8 @@ class RestaurantFactsLine extends StatelessWidget {
               fee,
               key: const Key('restaurant-fee'),
               style: text?.copyWith(
-                color: restaurant.deliveryFeeCentimes == 0 ? TastyColors.success : null,
-                fontWeight: restaurant.deliveryFeeCentimes == 0 ? FontWeight.w700 : null,
+                color: RestaurantFacts.isFree(restaurant) ? TastyColors.success : null,
+                fontWeight: RestaurantFacts.isFree(restaurant) ? FontWeight.w700 : null,
               ),
             ),
           ],
@@ -385,7 +390,9 @@ class RestaurantCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    TastyFoodImage(path: restaurant.heroImage, logoAsset: restaurant.logoAsset, fit: BoxFit.cover),
+                    // The restaurant's cover at card size, or a photo for its
+                    // cuisine; its logo is beside the name below.
+                    RestaurantCover(restaurant: restaurant, width: 600, showLogo: false),
                     Positioned(top: 4, right: 4, child: FavouriteHeart(restaurant: restaurant, onPhoto: true)),
                   ],
                 ),

@@ -6,8 +6,11 @@ namespace App\Http\Api\V1\Driver;
 
 use App\Application\Drivers\DocumentExpiry;
 use App\Application\Drivers\DriverAgreements;
+use App\Application\Drivers\OnlineSessions;
+use App\Application\Realtime\EventBus;
 use App\Domain\Providers\H3Index;
 use App\Domain\Shared\ErrorCode;
+use App\Events\DriverLocationMocked;
 use App\Events\DriverMoved;
 use App\Http\Api\V1\Resources\DriverResource;
 use App\Http\Api\V1\Support\ApiResponse;
@@ -78,6 +81,13 @@ final class DriverProfileController extends Controller
             'idle_since' => $validated['online'] ? ($driver->idle_since ?? now()) : null,
         ])->save();
 
+        // Online time (enterprise gaps B2): a stretch starts or ends here.
+        if ($validated['online']) {
+            app(OnlineSessions::class)->open((int) $driver->getKey());
+        } else {
+            app(OnlineSessions::class)->close((int) $driver->getKey(), OnlineSessions::WENT_OFFLINE);
+        }
+
         return ApiResponse::data(DriverResource::make($driver->fresh()->load('currentLocation')));
     }
 
@@ -94,6 +104,9 @@ final class DriverProfileController extends Controller
             // The phone's own flag for a position made up by a mock-location
             // app (Android's isMock). Optional; older apps do not send it.
             'is_mocked' => ['sometimes', 'boolean'],
+            // iOS 15+: the position was simulated by software (Xcode, or a
+            // tool that fakes the GPS) (enterprise gaps B4). Optional.
+            'is_simulated' => ['sometimes', 'boolean'],
         ]);
 
         $driver = $this->driver($request);
@@ -143,8 +156,14 @@ final class DriverProfileController extends Controller
          * one too vague to dispatch on. Kept as history, never the driver's
          * position - including their first one of the day.
          */
+        $mockSource = match (true) {
+            (bool) ($validated['is_mocked'] ?? false) => 'android_mock',
+            (bool) ($validated['is_simulated'] ?? false) => 'ios_simulated',
+            default => null,
+        };
+
         $unusable = match (true) {
-            (bool) ($validated['is_mocked'] ?? false) => 'mocked_location',
+            $mockSource !== null => 'mocked_location',
             abs((float) $validated['lat']) < 0.0001 && abs((float) $validated['lng']) < 0.0001 => 'no_position',
             $attributes['accuracy_m'] !== null && $attributes['accuracy_m'] > (int) config('dispatch.location_max_accuracy_m', 300) => 'too_inaccurate',
             default => null,
@@ -212,10 +231,17 @@ final class DriverProfileController extends Controller
             return $current;
         });
 
+        // Counted by the risk rules; enough of them flag the driver (B4).
+        if ($mockSource !== null) {
+            event(new DriverLocationMocked((int) $driver->id, (int) $driver->user_id, $mockSource));
+        }
+
         // The driver is somewhere new: Fulfilment checks whether that is
-        // close to a customer's door (plan D1). Saved fixes only.
+        // close to a customer's door (plan D1), and the customer's tracking
+        // map moves now, not at its next check. Saved fixes only.
         if ($rejected === null && $location !== null) {
             event(new DriverMoved((int) $driver->id, (float) $location->lat, (float) $location->lng));
+            app(EventBus::class)->driverMoved((int) $driver->id);
         }
 
         return ApiResponse::data([

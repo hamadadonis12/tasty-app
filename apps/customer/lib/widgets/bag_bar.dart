@@ -14,8 +14,8 @@ import '../state/cart_controller.dart';
 
 /// "View bag · 3 items · 24 500 FC" at the foot of a menu (HungerStation
 /// plan R2). Shown only once something is in the bag; it pops when a dish
-/// goes in. Under it, when the restaurant says so, how much more avoids the
-/// small-order fee or brings free delivery.
+/// goes in. Under it, when the restaurant says so, how much more reaches the
+/// minimum order, avoids the small-order fee or brings free delivery.
 ///
 /// The total is worked out here from the menu prices, at once, then checked
 /// with the server once the customer stops adding for 600 ms.
@@ -139,6 +139,12 @@ class _BagBarState extends State<BagBar> with SingleTickerProviderStateMixin {
     final here = r.branchId != null ? _cart.branchId == r.branchId : _cart.restaurantId == r.id;
     if (!here) return null;
     final subtotal = _subtotalCentimes;
+    // Under the restaurant's minimum the order cannot be placed at all
+    // (close-out), which matters more than any fee.
+    final minimum = r.minimumOrderCentimes;
+    if (minimum != null && minimum > subtotal) {
+      return tr('Add {amount} more to order', {'amount': _money(minimum - subtotal)});
+    }
     final small = r.smallOrderThresholdCentimes;
     if (small != null && small > subtotal) {
       return tr('Add {amount} more to avoid the small-order fee', {'amount': _money(small - subtotal)});

@@ -1,8 +1,10 @@
 import { ApiError, api, money } from "@/lib/api";
-import { shortDate } from "@/lib/format";
+import { dayLabel, shortDate } from "@/lib/format";
+import { RankedBars } from "@/components/charts";
+import { BusyHeatmap, CompareStats, RatingsTrend } from "@/components/report-extras";
+import type { FullReport } from "@/lib/portal-types";
 import { Card, Empty, ErrorPanel, Stat } from "@/components/ui";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
-import type { Report } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -23,13 +25,13 @@ export default async function ReportsPage({
   const restaurants = await ownedRestaurants();
   const branch = await selectedBranch(restaurants);
 
-  let report: Report;
+  let report: FullReport;
 
   try {
     const query = new URLSearchParams();
     if (from) query.set("from", from);
     if (to) query.set("to", to);
-    report = await api<Report>(`/owner/branches/${branch.id}/reports${query.size > 0 ? `?${query}` : ""}`);
+    report = await api<FullReport>(`/owner/branches/${branch.id}/reports${query.size > 0 ? `?${query}` : ""}`);
   } catch (error) {
     return (
       <ErrorPanel
@@ -38,6 +40,8 @@ export default async function ReportsPage({
       />
     );
   }
+
+  const cur = report.currency ?? "CDF";
 
   return (
     <>
@@ -51,12 +55,18 @@ export default async function ReportsPage({
           <span className="text-black/65">{t("reports.to")}</span>
           <input type="date" name="to" defaultValue={report.to.slice(0, 10)} className="min-h-11 rounded-xl border border-black/15 bg-white px-3" />
         </label>
-        <button type="submit" className="min-h-11 rounded-xl bg-ink px-4 font-semibold text-white">
+        <button type="submit" className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-on-primary">
           {t("reports.show")}
         </button>
         <span className="pb-3 text-black/60">
           {shortDate(report.from, locale)} — {shortDate(report.to, locale)}
         </span>
+        <a
+          href={`/downloads/report?${new URLSearchParams({ branch: branch.id, from: report.from.slice(0, 10), to: report.to.slice(0, 10) })}`}
+          className="ml-auto min-h-11 rounded-xl border border-black/15 bg-white px-4 py-2.5 font-semibold"
+        >
+          {t("reports.download")}
+        </a>
       </form>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -65,6 +75,36 @@ export default async function ReportsPage({
         <Stat label={t("reports.cancelled")} value={String(report.orders_cancelled)} />
         <Stat label={t("reports.revenue")} value={money(report.revenue_centimes)} />
       </div>
+
+      {report.current && report.previous && (
+        <Card title={t("reports.compare")}>
+          <p className="mb-3 text-xs text-black/65">
+            {t("reports.compareHint", { from: shortDate(report.previous.from, locale), to: shortDate(report.previous.to, locale) })}
+          </p>
+          <CompareStats current={report.current} previous={report.previous} money={(c) => money(c, cur)} t={t} />
+        </Card>
+      )}
+
+      {report.best_dishes && (
+        <Card title={t("reports.bestDishes")}>
+          <RankedBars
+            rows={report.best_dishes.map((d) => ({ label: d.name, value: d.quantity, detail: t("reports.dishDetail", { count: d.quantity, amount: money(d.revenue_centimes, d.currency) }) }))}
+            emptyLabel={t("reports.nothing")}
+          />
+        </Card>
+      )}
+
+      {report.busy_hours && (
+        <Card title={t("reports.busyHours")}>
+          <BusyHeatmap cells={report.busy_hours} t={t} />
+        </Card>
+      )}
+
+      {report.ratings_trend && (
+        <Card title={t("reports.ratingsTrend")}>
+          <RatingsTrend weeks={report.ratings_trend} t={t} formatDate={(d) => dayLabel(d, locale)} />
+        </Card>
+      )}
 
       <Card title={t("reports.byBranch")}>
         {report.by_branch.length === 0 ? (

@@ -31,6 +31,13 @@ return [
     'delivery_fee_max_centimes' => (int) env('ORDER_DELIVERY_FEE_MAX_CENTIMES', 900000),
 
     /*
+     * A typical bag, in Congolese franc centimes (20 000 FC), used only to
+     * rank offers on the customer app's Offers screen: "5 000 FC off" counts
+     * as 25% of this, so it can be put beside "20% off". Never charged.
+     */
+    'offers_reference_basket_centimes' => (int) env('ORDER_OFFERS_REFERENCE_BASKET_CENTIMES', 2000000),
+
+    /*
      * How long a placed order stays idempotent.
      *
      * Long enough to cover a retry on a bad connection and a customer tapping

@@ -34,6 +34,10 @@ Schedule::command('partners:webhooks --once')->everyMinute()->withoutOverlapping
 // In-app calls that rang out or ran too long are closed (docs/ops/in-app-calls.md).
 Schedule::command('calls:expire')->everyMinute()->withoutOverlapping(5);
 
+// Busy modes and closures that ended by themselves go on the record, and
+// orders the automatic acceptance missed are accepted (restaurant ops).
+Schedule::command('restaurants:operations')->everyMinute()->withoutOverlapping(5);
+
 // Drivers whose app went quiet stop showing as online (audit NF-044).
 Schedule::command('drivers:offline-when-silent')->everyFiveMinutes()->withoutOverlapping(10);
 
@@ -114,14 +118,23 @@ Schedule::command('drivers:document-expiry')->hourly()->withoutOverlapping(30);
 // Proof-of-delivery photos past their retention period (feature #41).
 Schedule::command('deliveries:prune-proof-photos')->dailyAt('03:30')->timezone('UTC')->withoutOverlapping(60);
 
-// Photos on problem reports closed longer than the retention period (plan S2).
+// Customer-driver chat messages after 30 days (docs/ops/order-chat.md).
+Schedule::command('chat:prune')->dailyAt('03:20')->timezone('UTC')->withoutOverlapping(60);
+
+// Photos sent with a problem report, a while after the case closed.
 Schedule::command('disputes:prune-photos')->dailyAt('03:35')->timezone('UTC')->withoutOverlapping(60);
 
 // Unused checkout quotes (audit G-119).
 Schedule::command('orders:prune-quotes')->dailyAt('03:15')->timezone('UTC')->withoutOverlapping(60);
+// Trust and safety counts and integrity checks past their keeping time (B4).
+Schedule::command('risk:prune')->dailyAt('03:25')->timezone('UTC')->withoutOverlapping(60);
 
 // Identity document files a set time after the review decision (G-71).
 Schedule::command('drivers:prune-documents')->dailyAt('03:45')->timezone('UTC')->withoutOverlapping(60);
+// Restaurant papers: expiry reminders, then files past retention (close-out A5).
+Schedule::command('restaurants:documents')->dailyAt('08:10')->timezone('Africa/Kinshasa')->withoutOverlapping(60);
+// Consent records of deleted accounts (close-out A6), whatever deleted them.
+Schedule::command('privacy:sweep-consents')->dailyAt('03:50')->timezone('UTC')->withoutOverlapping(60);
 
 // Phone numbers and addresses still in plain text, from a container of the
 // previous release during a deploy (G-71). Finds nothing on most runs.
@@ -131,7 +144,10 @@ Schedule::command('privacy:encrypt-contacts')->hourly()->withoutOverlapping(60);
  * statements on Monday morning, yesterday's reconciliation each night, and
  * support cases that missed their targets flagged every few minutes.
  */
-Schedule::command('settlements:generate')->weeklyOn(1, '03:00')->timezone('Africa/Kinshasa')->withoutOverlapping(60);
+// The day and time are in config/settlements.php, which the driver app's
+// "next payout" line reads too (enterprise gaps B2).
+Schedule::command('settlements:generate')->weeklyOn((int) config('settlements.weekday', 1) % 7, (string) config('settlements.time', '03:00'))
+    ->timezone((string) config('settlements.timezone', 'Africa/Kinshasa'))->withoutOverlapping(60);
 Schedule::command('reconciliation:daily')->dailyAt('04:00')->timezone('Africa/Kinshasa')->withoutOverlapping(60);
 Schedule::command('support:flag-breaches')->everyFiveMinutes()->withoutOverlapping(10);
 // Admin console addresses past their end date, and stale access requests
@@ -139,6 +155,9 @@ Schedule::command('support:flag-breaches')->everyFiveMinutes()->withoutOverlappi
 Schedule::command('admin-network:expire')->everyFiveMinutes()->withoutOverlapping(10);
 // Dead push tokens are forgotten once their window is judged (PR #50 review 2).
 Schedule::command('push:settle-results')->everyFiveMinutes()->withoutOverlapping(10);
+// Marketing campaigns: due sendings, quiet hours ending, automated triggers (close-out).
+Schedule::command('marketing:tick')->everyMinute()->withoutOverlapping(5);
+Schedule::command('marketing:triggers')->everyFiveMinutes()->withoutOverlapping(10);
 
 // Heartbeats for the scheduler and worker health checks (audit NF-069).
 Schedule::call(fn () => Cache::put('ops:heartbeat:scheduler', now()->getTimestamp(), now()->addHour()))

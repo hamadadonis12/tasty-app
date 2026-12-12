@@ -2,8 +2,9 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../domain/models/catalogue_models.dart';
+import '../domain/models/browse_models.dart';
 import '../l10n/tr.dart';
+import 'restaurant_facts.dart';
 
 /// The offer label on a restaurant row and in the menu header
 /// (HungerStation plan F4): the best offer's label ("20% off"), with "+1"
@@ -12,7 +13,7 @@ import '../l10n/tr.dart';
 class OfferLabel extends StatelessWidget {
   const OfferLabel({super.key, required this.offers});
 
-  final List<RestaurantOffer> offers;
+  final List<StorefrontOffer> offers;
 
   @override
   Widget build(BuildContext context) {
@@ -27,8 +28,8 @@ class OfferLabel extends StatelessWidget {
     return Semantics(
       button: true,
       label: more == 0
-          ? tr('Offer: {label}. Show the conditions', {'label': first.label})
-          : tr('{count} offers: {label} and more. Show the conditions', {'count': offers.length, 'label': first.label}),
+          ? tr('Offer: {label}. Show the conditions', {'label': offerLabel(first)})
+          : tr('{count} offers: {label} and more. Show the conditions', {'count': offers.length, 'label': offerLabel(first)}),
       // The InkWell's own tap is hidden with its text, so the screen
       // reader gets the tap here.
       onTap: open,
@@ -56,7 +57,7 @@ class OfferLabel extends StatelessWidget {
                   // Wraps rather than overflows at large text on a narrow phone.
                   Flexible(
                     child: Text(
-                      more == 0 ? first.label : '${first.label}  +$more',
+                      more == 0 ? offerLabel(first) : '${offerLabel(first)}  +$more',
                       key: const Key('offer-label-text'),
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             color: scheme.onSurface,
@@ -74,8 +75,11 @@ class OfferLabel extends StatelessWidget {
   }
 }
 
-/// Each offer with its conditions, in a small sheet over the page.
-Future<void> showOffersSheet(BuildContext context, List<RestaurantOffer> offers) {
+/// Each offer with its conditions, in a small sheet over the page, and the
+/// code to type at checkout with a button to copy it (plan F4). The menu
+/// header shows a restaurant's offers; the Offers screen one, with
+/// [restaurantName] saying where it is on.
+Future<void> showOffersSheet(BuildContext context, List<StorefrontOffer> offers, {String? restaurantName}) {
   HapticFeedback.lightImpact();
   final scheme = Theme.of(context).colorScheme;
   final text = Theme.of(context).textTheme;
@@ -104,6 +108,8 @@ Future<void> showOffersSheet(BuildContext context, List<RestaurantOffer> offers)
             ),
             const SizedBox(height: TastySpacing.stackMd),
             Text(tr('Offers'), style: text.titleLarge),
+            if (restaurantName != null)
+              Text(tr('At {restaurant}', {'restaurant': restaurantName}), style: text.bodyMedium),
             const SizedBox(height: TastySpacing.stackSm),
             Flexible(
               child: SingleChildScrollView(
@@ -122,14 +128,19 @@ Future<void> showOffersSheet(BuildContext context, List<RestaurantOffer> offers)
                           const SizedBox(width: TastySpacing.stackSm),
                           Expanded(
                             child: Text(
-                              offers[i].label,
+                              offerLabel(offers[i]),
                               key: Key('offer-$i-label'),
                               style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                             ),
                           ),
                         ],
                       ),
-                      for (final condition in offers[i].conditions)
+                      if (offers[i].code.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: TastySpacing.stackSm, left: 28),
+                          child: _CodeToCopy(code: offers[i].code, index: i, pageContext: context),
+                        ),
+                      for (final condition in offerConditions(offers[i]))
                         Padding(
                           padding: const EdgeInsets.only(top: 6, left: 28),
                           child: Row(
@@ -150,4 +161,59 @@ Future<void> showOffersSheet(BuildContext context, List<RestaurantOffer> offers)
       ),
     ),
   );
+}
+
+/// The code to type at checkout, and a button that copies it, closes the
+/// sheet and says where to paste it.
+class _CodeToCopy extends StatelessWidget {
+  const _CodeToCopy({required this.code, required this.index, required this.pageContext});
+
+  final String code;
+  final int index;
+
+  /// The page under the sheet: its messenger outlives the sheet.
+  final BuildContext pageContext;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer.withValues(alpha: 0.4),
+        borderRadius: TastyRadii.lgRadius,
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: SelectableText(
+              code,
+              key: Key('offer-$index-code'),
+              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, letterSpacing: 2),
+            ),
+          ),
+          FilledButton.tonalIcon(
+            key: Key('offer-$index-copy'),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: code));
+              HapticFeedback.lightImpact();
+              if (!context.mounted) return;
+              Navigator.of(context).pop();
+              if (!pageContext.mounted) return;
+              ScaffoldMessenger.maybeOf(pageContext)?.showSnackBar(
+                SnackBar(
+                  content: Text(tr('Code {code} copied. Paste it at checkout.', {'code': code})),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            },
+            icon: const Icon(Icons.copy, size: 18),
+            label: Text(tr('Copy code')),
+          ),
+        ],
+      ),
+    );
+  }
 }

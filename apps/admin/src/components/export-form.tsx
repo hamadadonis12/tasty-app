@@ -11,6 +11,11 @@ import { CONTACT_EXPORT_PERMISSION, EXPORT_MAX_DAYS, hasCustomerContacts, lastTh
  * download lists; the API checks again. Customers' phone numbers and emails
  * are in the file only when ticked, offered to those allowed (NF-169).
  */
+/** Whether this person may download lists (the button is left out otherwise). */
+export function mayExport(permissions: string[] | null): boolean {
+  return permissions === null || permissions.includes("admin.data.export");
+}
+
 export async function ExportForm({
   kind,
   filters,
@@ -20,7 +25,7 @@ export async function ExportForm({
   filters: Record<string, string | undefined>;
   permissions: string[] | null;
 }) {
-  if (permissions !== null && !permissions.includes("admin.data.export")) return null;
+  if (!mayExport(permissions)) return null;
 
   const t = await getT();
   const locale = await getLocale();
@@ -52,7 +57,7 @@ export async function ExportForm({
           <span>{t("exports.withContacts")}</span>
         </label>
       )}
-      <button type="submit" className="rounded-lg border border-black/20 bg-white px-3 py-1.5 font-medium">
+      <button type="submit" className="rounded-lg border border-black/20 bg-surface px-3 py-1.5 font-medium">
         {t("exports.download")}
       </button>
       <p className="basis-full text-xs text-black/65">

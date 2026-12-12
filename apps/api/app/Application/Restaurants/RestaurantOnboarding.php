@@ -188,6 +188,8 @@ final class RestaurantOnboarding
             ['key' => 'menu', 'done' => MenuItem::query()
                 ->whereHas('category', fn ($q) => $q->where('restaurant_id', $restaurant->id))
                 ->exists()],
+            // Papers approved, contract accepted, payout account verified (close-out A5).
+            ['key' => 'compliance', 'done' => app(RestaurantKyc::class)->readyToGoLive($restaurant)],
         ];
 
         return [

@@ -82,7 +82,7 @@ final class RestaurantOffersTest extends TestCase
     #[Test]
     public function a_code_tied_to_the_restaurant_is_its_offer_with_every_limit(): void
     {
-        $this->code([
+        $code = $this->code([
             'min_subtotal_minor' => 1000000, 'max_discount_minor' => 500000, 'max_uses_total' => 100,
             'ends_at' => Carbon::parse('2026-12-31 22:59:00', 'UTC'),
         ]);
@@ -100,6 +100,18 @@ final class RestaurantOffersTest extends TestCase
                 // The branch's own clock: Kinshasa is an hour ahead of UTC.
                 'Until 31/12/2026 23:59.',
             ],
+            // The same code as figures, for the Offers screen and its badges.
+            'id' => $code->public_id,
+            'code' => 'BURGER20',
+            'percent_bps' => 2000,
+            'amount_minor' => 0,
+            'currency' => 'CDF',
+            'min_subtotal_minor' => 1000000,
+            'max_discount_minor' => 500000,
+            'first_order_only' => false,
+            'ends_at' => '2026-12-31T22:59:00+00:00',
+            // 20% of a typical 20 000 FC bag is 4 000 FC, under the cap.
+            'saving_bps' => 2000,
         ];
 
         $this->listing()->assertJsonPath('data.restaurants.0.offers', [$expected]);

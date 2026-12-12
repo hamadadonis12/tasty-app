@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Resources;
 
 use App\Application\Drivers\DocumentExpiry;
 use App\Application\Drivers\DriverAgreements;
+use App\Application\Drivers\DriverPhoto;
 use App\Application\Drivers\PayoutAccounts;
 use App\Models\Driver;
 
@@ -53,6 +54,16 @@ final class DriverResource
 
             'has_active_delivery' => $driver->hasActiveDelivery(),
 
+            // The driver's score from customers' ratings after delivery
+            // (package "After ordering"): the average of published driver
+            // stars, and how many. Null average until someone has rated.
+            'rating' => self::rating($driver),
+
+            // The approved "photo of you" from the driver's documents, as a
+            // signed link that works for an hour (enterprise gaps B2). Null
+            // until one is approved: the app shows initials.
+            'photo_url' => app(DriverPhoto::class)->url($driver),
+
             // Expiry dates of the documents in force, and any that have run
             // out and keep the driver offline (audit G-121).
             'document_expiry' => app(DocumentExpiry::class)->summary($driver),
@@ -66,5 +77,14 @@ final class DriverResource
             ],
             'payout_account' => app(PayoutAccounts::class)->inUse($driver)?->label,
         ];
+    }
+
+    /** @return array{average: ?float, count: int} */
+    private static function rating(Driver $driver): array
+    {
+        $count = (int) ($driver->getAttribute('rating_count') ?? 0);
+        $total = (int) ($driver->getAttribute('rating_total') ?? 0);
+
+        return ['average' => $count > 0 ? round($total / $count, 1) : null, 'count' => $count];
     }
 }

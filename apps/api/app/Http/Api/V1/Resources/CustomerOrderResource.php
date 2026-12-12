@@ -5,18 +5,23 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Resources;
 
 use App\Application\Cities\CityDirectory;
+use App\Application\Deliveries\DeliveryChat;
 use App\Application\Deliveries\FailedDeliveries;
 use App\Application\Orders\LateCancellation;
-use App\Application\Orders\OrderArrival;
 use App\Application\Orders\OrderTips;
+use App\Application\Promotions\OfferPricing;
+use App\Application\Restaurants\RestaurantImages;
+use App\Domain\Drivers\DriverCards;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\DriverCallWindow;
+use App\Domain\Orders\OrderArrival;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 use App\Models\DeliveryFailure;
 use App\Models\Order;
 use App\Models\OrderEvent;
+use App\Models\Restaurant;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -186,6 +191,8 @@ final class CustomerOrderResource
 
         $delivery = $order->getRelationValue('delivery');
         $eta = $delivery instanceof Delivery ? $delivery->getAttribute('dropoff_eta_at') : null;
+        // Before a driver is found: the kitchen's own prep time (close-out).
+        $eta ??= self::kitchenArrival($order);
 
         return OrderArrival::window($eta instanceof CarbonInterface ? $eta : null, $now);
     }
@@ -232,6 +239,9 @@ final class CustomerOrderResource
             'address' => $order->address_snapshot,
 
             'items' => $order->items->map(fn ($item): array => [
+                // This line of this order, to say which line a problem is
+                // about (package "After ordering"); not the menu's id.
+                'line_id' => $item->getAttribute('public_id'),
                 'item_id' => $itemIds[$item->getAttribute('menu_item_id')] ?? null,
                 'combo_id' => $comboIds[$item->getAttribute('menu_combo_id')] ?? null,
                 'name' => $item->name,
@@ -258,6 +268,9 @@ final class CustomerOrderResource
                 'discount_centimes' => $order->discount_centimes ?? 0,
                 // The discount-code part of the discount (audit G-127).
                 'code_discount_centimes' => (int) ($order->code_discount_centimes ?? 0),
+                // The restaurant's own offer (restaurant portal, "Offers"), part of discount_centimes.
+                'offer_discount_centimes' => (int) ($order->getAttribute('offer_discount_centimes') ?? 0),
+                'offer_label' => OfferPricing::headlineFor($order->getAttribute('offer_terms')),
                 'loyalty_points_redeemed' => $order->loyalty_points_redeemed ?? 0,
                 // Fee rules and tax (audit G-115): shown on the receipt.
                 'small_order_fee_centimes' => (int) ($order->getAttribute('small_order_fee_centimes') ?? 0),
@@ -303,8 +316,17 @@ final class CustomerOrderResource
              */
             'arrival' => self::arrival($order),
             'calls_allowed_until' => self::callsAllowedUntil($order),
+            /*
+             * When each step happened, for the timeline on the tracking
+             * screen and the receipt ("Preparing 19:02"). Read from the
+             * order's own history.
+             */
+            'status_history' => self::statusHistory($order),
             // The restaurant's slug, for the logo bundled with the app.
             'restaurant_slug' => $order->branch?->restaurant?->slug,
+            // The restaurant's own logo, small, for the iPhone's Live
+            // Activity: the app downloads it when the card starts (close-out).
+            'restaurant_logo_url' => self::logoUrl($order),
 
             'cancelled_at' => $order->cancelled_at?->toIso8601String(),
             // Translated from a fixed list; a restaurant's own words are
@@ -337,8 +359,15 @@ final class CustomerOrderResource
                 'placed_at' => $order->placed_at?->toIso8601String(),
                 'delivered_at' => $order->delivered_at?->toIso8601String(),
                 'fulfilment' => $order->getAttribute('fulfilment') ?? 'delivery',
-                // The timeline's times (plan T2), as on the order.
+                // The time of each step, so the timeline fills in as the
+                // order moves without reading the whole receipt again.
                 'status_history' => self::statusHistory($order),
+                // When it should arrive by the kitchen's own prep time,
+                // until a driver is found and the delivery's estimate
+                // (delivery.dropoff_eta_at) takes over (close-out).
+                'estimated_arrival_at' => ($order->getAttribute('fulfilment') ?? 'delivery') === 'pickup'
+                    ? null
+                    : self::kitchenArrival($order)?->toIso8601String(),
             ],
 
             'delivery_failure' => self::deliveryFailure($order),
@@ -369,6 +398,7 @@ final class CustomerOrderResource
         if ($delivery === null) {
             $tracking['delivery'] = null;
             $tracking['driver'] = null;
+            $tracking['chat'] = null;
 
             return $tracking;
         }
@@ -384,11 +414,18 @@ final class CustomerOrderResource
 
         if ($driver === null) {
             $tracking['driver'] = null;
+            $tracking['chat'] = null;
 
             return $tracking;
         }
 
+        // The chat with the driver (package "After ordering"): whether it can
+        // be opened and how many of the driver's messages are unread.
+        $tracking['chat'] = app(DeliveryChat::class)->badge($delivery, 'customer');
+
         $location = $delivery->stage->isActive() ? $driver->currentLocation : null;
+        // Asked of the Drivers module, which owns vehicles (DriverCards).
+        $card = app(DriverCards::class)->forCustomer((int) $driver->getKey());
 
         $tracking['driver'] = [
             // A first name, because that is what you need to greet someone at
@@ -396,6 +433,10 @@ final class CustomerOrderResource
             // number.
             'first_name' => self::firstName($driver->user?->name),
             'vehicle_type' => $driver->activeVehicle?->type,
+            // The vehicle's model and plate, to recognise it in the street
+            // (the lock-screen card's bottom row). Null when not on file.
+            'vehicle_model' => $card?->vehicleModel,
+            'plate' => $card?->plate,
 
             // A proxy number when one is configured, and null when it is not.
             // Never the driver's own number as a fallback.
@@ -419,6 +460,46 @@ final class CustomerOrderResource
      *
      * @return array{date: string, time: string, timezone: string}|null
      */
+    /**
+     * When the order should arrive by the kitchen's own prep time, while it
+     * is being prepared and before there is a delivery with its own estimate
+     * (close-out; KitchenEstimate). Null otherwise.
+     */
+    public static function kitchenArrival(Order $order): ?CarbonInterface
+    {
+        if (! in_array($order->status, [OrderStatus::Accepted, OrderStatus::Preparing, OrderStatus::Ready], true)) {
+            return null;
+        }
+        $at = $order->getAttribute('estimated_arrival_at');
+
+        return $at instanceof CarbonInterface ? $at : null;
+    }
+
+    /**
+     * The restaurant's logo for the order card on the lock screen: the
+     * smallest stored size still at least 120 pixels wide, as a JPEG any
+     * phone reads; the main logo when there are no sizes; null when the
+     * restaurant has no logo.
+     */
+    public static function logoUrl(Order $order): ?string
+    {
+        $restaurant = $order->branch?->restaurant;
+        if (! $restaurant instanceof Restaurant) {
+            return null;
+        }
+
+        $logo = RestaurantImages::present($restaurant);
+        $best = $logo['logo_url'];
+        // Largest first: the last one still wide enough is the smallest.
+        foreach ($logo['logo_sizes'] as $size) {
+            if ($size['width'] >= 120 && $size['jpeg'] !== null) {
+                $best = $size['jpeg'];
+            }
+        }
+
+        return $best;
+    }
+
     private static function scheduledLocal(Order $order): ?array
     {
         $for = $order->getAttribute('scheduled_for');

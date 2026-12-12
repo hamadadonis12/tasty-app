@@ -9,18 +9,27 @@
 
 export function Card({
   title,
+  description,
   children,
   action,
+  flush = false,
 }: {
   title?: string;
+  /** One line under the title saying what the card is for. */
+  description?: string;
   children: React.ReactNode;
   action?: React.ReactNode;
+  /** No inner padding, for a table or a map that runs to the edges. */
+  flush?: boolean;
 }) {
   return (
-    <section className="rounded-2xl border border-black/10 bg-white p-4 shadow-sm sm:p-5">
+    <section className={`rounded-2xl border border-line bg-surface shadow-sm ${flush ? "overflow-hidden" : "p-4 sm:p-6"}`}>
       {(title || action) && (
-        <header className="mb-3 flex items-center justify-between gap-3">
-          {title && <h2 className="text-base font-semibold">{title}</h2>}
+        <header className={`flex flex-wrap items-start justify-between gap-3 ${flush ? "border-b border-line px-4 py-3 sm:px-6" : "mb-4"}`}>
+          <div className="min-w-0">
+            {title && <h2 className="text-base font-semibold text-ink">{title}</h2>}
+            {description && <p className="mt-0.5 text-sm text-black/60">{description}</p>}
+          </div>
           {action}
         </header>
       )}
@@ -29,22 +38,64 @@ export function Card({
   );
 }
 
-export function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="rounded-2xl border border-black/10 bg-white p-4">
-      <p className="text-xs uppercase tracking-wide text-black/65">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-      {hint && <p className="mt-1 text-xs text-black/65">{hint}</p>}
-    </div>
+/**
+ * A figure tile. With `delta`, a small line under the figure compares it
+ * with an earlier one ("+12% vs last Wednesday"); its colour says whether
+ * the change is good or bad, and an arrow says which way it went, so the
+ * colour is never the only signal. With `href`, the whole tile opens the
+ * page behind the figure.
+ */
+export function Stat({
+  label,
+  value,
+  hint,
+  delta,
+  href,
+  tone,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  delta?: { text: string; direction: "up" | "down" | "flat"; good: boolean | null };
+  href?: string;
+  /** A figure that needs a person (late orders) gets a coloured edge. */
+  tone?: "warn" | "bad";
+}) {
+  const edge = tone === "bad" ? "border-l-4 border-l-red-600" : tone === "warn" ? "border-l-4 border-l-amber-500" : "";
+  const body = (
+    <>
+      <p className="text-sm font-medium text-black/60">{label}</p>
+      <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-ink">{value}</p>
+      {delta && (
+        <p
+          className={`mt-1 inline-flex items-center gap-1 text-xs font-medium ${
+            delta.good === null || delta.direction === "flat" ? "text-black/60" : delta.good ? "text-emerald-800" : "text-red-800"
+          }`}
+        >
+          <span aria-hidden="true">{delta.direction === "up" ? "▲" : delta.direction === "down" ? "▼" : "●"}</span>
+          {delta.text}
+        </p>
+      )}
+      {hint && <p className="mt-1 text-xs text-black/60">{hint}</p>}
+    </>
+  );
+  const box = `block rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5 ${edge}`;
+
+  return href ? (
+    <a href={href} className={`${box} transition-colors hover:border-line-strong hover:bg-muted/40`}>
+      {body}
+    </a>
+  ) : (
+    <div className={box}>{body}</div>
   );
 }
 
 const TONES = {
-  neutral: "bg-black/5 text-black/70",
-  good: "bg-emerald-100 text-emerald-900",
-  warn: "bg-amber-100 text-amber-900",
-  bad: "bg-red-100 text-red-900",
-  info: "bg-sky-100 text-sky-900",
+  neutral: "bg-muted text-black/70 ring-black/10",
+  good: "bg-emerald-50 text-emerald-800 ring-emerald-600/20",
+  warn: "bg-amber-50 text-amber-800 ring-amber-600/25",
+  bad: "bg-red-50 text-red-800 ring-red-600/20",
+  info: "bg-sky-50 text-sky-800 ring-sky-600/20",
 } as const;
 
 export function Pill({
@@ -55,7 +106,7 @@ export function Pill({
   tone?: keyof typeof TONES;
 }) {
   return (
-    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${TONES[tone]}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${TONES[tone]}`}>
       {children}
     </span>
   );
@@ -70,18 +121,25 @@ export function Pill({
  */
 export function ErrorPanel({ title, detail }: { title: string; detail?: string }) {
   return (
-    <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm">
+    <div role="alert" className="rounded-xl border border-red-200 border-l-4 border-l-red-600 bg-red-50 p-3 text-sm">
       <p className="font-semibold text-red-900">{title}</p>
       {detail && <p className="mt-1 text-red-800">{detail}</p>}
     </div>
   );
 }
 
-export function Empty({ title, detail }: { title: string; detail?: string }) {
+export function Empty({ title, detail, action }: { title: string; detail?: string; action?: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed border-black/15 p-6 text-center">
-      <p className="font-medium">{title}</p>
-      {detail && <p className="mt-1 text-sm text-black/60">{detail}</p>}
+    <div className="flex flex-col items-center rounded-xl border border-dashed border-line-strong bg-muted/40 px-6 py-10 text-center">
+      <span aria-hidden="true" className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-full bg-surface text-black/50 ring-1 ring-line">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M22 12h-6l-2 3h-4l-2-3H2" />
+          <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+        </svg>
+      </span>
+      <p className="font-medium text-ink">{title}</p>
+      {detail && <p className="mt-1 max-w-sm text-sm text-black/60">{detail}</p>}
+      {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
@@ -97,19 +155,48 @@ export function StatRow({ children }: { children: React.ReactNode }) {
   return <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{children}</div>;
 }
 
+/**
+ * A table in a bordered box. The heading row stays in view while the rows
+ * scroll: long lists scroll inside the box (at most about two thirds of the
+ * screen tall), so the column names are always above the row being read.
+ */
 export function Table({
   head,
   children,
+  caption,
 }: {
   head: React.ReactNode;
   children: React.ReactNode;
+  /** Read out by screen readers; not shown. */
+  caption?: string;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="max-h-[70vh] overflow-auto rounded-xl border border-line" data-table="">
       <table className="w-full min-w-[640px] border-collapse text-sm">
-        <thead className="text-left text-xs uppercase tracking-wide text-black/65">{head}</thead>
-        <tbody className="divide-y divide-black/5">{children}</tbody>
+        {caption && <caption className="sr-only">{caption}</caption>}
+        <thead className="sticky top-0 z-10 bg-muted text-left text-xs font-medium text-black/60 shadow-[inset_0_-1px_0_var(--tl-border)] [&_th]:py-2.5 [&_th]:font-medium [&_th:first-child]:pl-3 [&_th:last-child]:pr-3">{head}</thead>
+        <tbody className="divide-y divide-line [&_td:first-child]:pl-3 [&_td:last-child]:pr-3 [&_tr:hover]:bg-muted/40">{children}</tbody>
       </table>
     </div>
   );
+}
+
+/** A list or panel still loading: grey rows in the shape of a table. */
+export function LoadingRows({ rows = 6, label }: { rows?: number; label: string }) {
+  return (
+    <div role="status" aria-live="polite" className="space-y-2">
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: rows }, (_, i) => (
+        <Skeleton key={i} className="h-10 w-full" />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A grey block standing in for content that is still loading, so the page
+ * keeps its shape instead of jumping when the numbers arrive.
+ */
+export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
+  return <div aria-hidden="true" className={`tl-skeleton ${className}`} />;
 }

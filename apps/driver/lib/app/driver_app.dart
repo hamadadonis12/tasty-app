@@ -4,29 +4,56 @@ import 'package:provider/provider.dart';
 
 import '../features/calls/driver_calls.dart';
 import '../features/earnings/earnings_screen.dart';
+import '../features/remote_config/remote_config_gate.dart';
 import '../features/session/driver_session.dart';
 import '../features/shell/driver_shell.dart';
 import '../l10n/app_localizations.dart';
+import '../services/maps_key.dart';
+import '../services/remote_config.dart';
 import '../ui/driver_map.dart';
 import 'app_config.dart';
 import 'locale_controller.dart';
 
 class DriverApp extends StatefulWidget {
-  const DriverApp({super.key, required this.session, required this.config, required this.locale});
+  const DriverApp({
+    super.key,
+    required this.session,
+    required this.config,
+    required this.locale,
+    this.mapsKey = const MapsKey(),
+    this.remoteConfig,
+  });
 
   final DriverSession session;
   final AppConfig config;
   final LocaleController locale;
+
+  /// Asks the native side whether the build has a Google Maps key.
+  final MapsKey mapsKey;
+
+  /// Maintenance mode and updates set by the team (enterprise gaps A8);
+  /// null in tests that do not install it.
+  final RemoteConfigController? remoteConfig;
 
   @override
   State<DriverApp> createState() => _DriverAppState();
 }
 
 class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
+  /// The native side found a Maps key in this build.
+  bool _mapsKeyPresent = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // The key is in native configuration; ask there rather than trusting a
+    // build switch someone may forget (docs/map-first.md, "How the app knows there is a key").
+    if (!widget.config.googleMapsConfigured) {
+      widget.mapsKey.present().then((present) {
+        if (present && mounted) setState(() => _mapsKeyPresent = true);
+      });
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await widget.session.restore();
 
@@ -66,6 +93,11 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
       widget.session.reconnect();
     }
 
+    // Put away: the offline map stops following the phone until it is back.
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      widget.session.appPaused();
+    }
+
     // Opened without signal and still waiting: the signal may be back.
     if (state == AppLifecycleState.resumed && widget.session.waitingForSignal) {
       widget.session.retryStoredSignIn();
@@ -74,10 +106,10 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    // A Google street map only when this build has a Maps key; the drawn map
-    // otherwise (map-first layout, lib/ui/driver_map.dart).
+    // A Google street map whenever this build has a Maps key; a "Map
+    // unavailable" card otherwise (lib/ui/driver_map.dart).
     return StreetMapAvailability(
-      enabled: widget.config.googleMapsConfigured,
+      enabled: widget.config.googleMapsConfigured || _mapsKeyPresent,
       child: MultiProvider(
       providers: [
         ChangeNotifierProvider<DriverSession>.value(value: widget.session),
@@ -94,7 +126,7 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
           localizationsDelegates: LocaleController.delegates,
           // The call screen over every page, when a call is on.
           builder: (context, child) => DriverCallOverlay(child: child ?? const SizedBox.shrink()),
-          home: const DriverShell(),
+          home: RemoteConfigGate(controller: widget.remoteConfig, child: const DriverShell()),
           routes: {'/earnings': (_) => const EarningsScreen()},
         ),
       ),

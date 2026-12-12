@@ -8,6 +8,18 @@
 	     own drawn map. See docs/map-first.md. -->
 	<key>GoogleMapsApiKey</key>
 	<string>$(GOOGLE_MAPS_API_KEY)</string>
+	<!-- Crashlytics sends nothing until a release build with Firebase
+	     settings turns it on (lib/services/crash_reporting.dart). -->
+	<key>FirebaseCrashlyticsCollectionEnabled</key>
+	<false/>
+	<!-- Analytics sends nothing until the user says yes (close-out B3);
+	     nothing is used for ads. -->
+	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED</key>
+	<false/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

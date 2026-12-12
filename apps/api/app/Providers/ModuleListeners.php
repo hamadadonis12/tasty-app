@@ -4,20 +4,28 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Application\Customers\CompensationPoints;
 use App\Application\Deliveries\DeliveriesFollowOrder;
 use App\Application\Deliveries\DriverApproach;
 use App\Application\Dispatch\DeliveriesFollowDriver;
 use App\Application\Notifications\PushNotifier;
+use App\Application\Orders\AutoAcceptOrders;
 use App\Application\Orders\OrderFollowsDelivery;
 use App\Application\Payments\PaymentsFollowOrder;
+use App\Application\Risk\PromoLimits;
+use App\Application\Risk\RiskRules;
+use App\Application\Risk\TrustSignals;
+use App\Application\Settlements\Commission;
 use App\Events\CallRinging;
 use App\Events\CallStopped;
+use App\Events\CompensationGranted;
 use App\Events\DeliveryAssigned;
 use App\Events\DeliveryCancelledByOperations;
 use App\Events\DeliveryDelivered;
 use App\Events\DeliveryFoundNoDriver;
 use App\Events\DeliveryPickedUp;
 use App\Events\DeliveryShown;
+use App\Events\DriverLocationMocked;
 use App\Events\DriverLostApproval;
 use App\Events\DriverMoved;
 use App\Events\DriverNearby;
@@ -27,8 +35,12 @@ use App\Events\OfferMade;
 use App\Events\OrderBecameReady;
 use App\Events\OrderCancelled;
 use App\Events\OrderCancelling;
+use App\Events\OrderEstimateChanged;
 use App\Events\OrderStatusShown;
+use App\Events\PaymentFailed;
 use App\Events\PushRequested;
+use App\Events\RepeatedClaimsSeen;
+use App\Events\RestaurantContractAccepted;
 use App\Events\SupportCaseChanged;
 use App\Events\TipConfirmed;
 use App\Listeners\QueueDispatchForReadyOrder;
@@ -59,6 +71,8 @@ final class ModuleListeners
         OrderCancelled::class => [
             [DeliveriesFollowOrder::class, 'close'],
             [PaymentsFollowOrder::class, 'orderCancelled'],
+            // Its promotions are given back to the phone limits (B4).
+            [PromoLimits::class, 'orderCancelled'],
         ],
 
         // Fulfilment -> Ordering (and, through it, Customers' loyalty).
@@ -78,8 +92,13 @@ final class ModuleListeners
         // Platform (realtime feed) -> Notifications.
         PushRequested::class => [[PushNotifier::class, 'onPushRequested']],
         OfferMade::class => [[PushNotifier::class, 'onOfferMade']],
-        OrderStatusShown::class => [[PushNotifier::class, 'onOrderStatusShown']],
+        // ...and to Ordering: a new order at a branch that accepts
+        // automatically is accepted (restaurant ops, item 3).
+        OrderStatusShown::class => [[PushNotifier::class, 'onOrderStatusShown'], [AutoAcceptOrders::class, 'onOrderStatusShown']],
         DeliveryShown::class => [[PushNotifier::class, 'onDeliveryShown']],
+        // Ordering -> Notifications: the kitchen's prep time moved the
+        // arrival window on the lock-screen card (close-out).
+        OrderEstimateChanged::class => [[PushNotifier::class, 'onOrderEstimateChanged']],
 
         // Fulfilment -> Notifications: the driver is close to the drop-off (plan D1).
         DriverNearby::class => [[PushNotifier::class, 'onDriverNearby']],
@@ -90,6 +109,17 @@ final class ModuleListeners
 
         // Support -> Notifications: a customer's case moved on or was answered (plan S3).
         SupportCaseChanged::class => [[PushNotifier::class, 'onSupportCaseChanged']],
+        // Catalogue -> Payments: an accepted contract sets the commission rule
+        // settlements use (close-out).
+        RestaurantContractAccepted::class => [[Commission::class, 'onContractAccepted']],
+
+        // Support -> Customers: a problem settled automatically with points.
+        CompensationGranted::class => [[CompensationPoints::class, 'onCompensationGranted']],
+        // Support -> Risk: a customer reporting many problems is flagged.
+        RepeatedClaimsSeen::class => [[RiskRules::class, 'repeatedClaims']],
+        // Payments, Drivers -> Risk: counted by the trust and safety rules (B4).
+        PaymentFailed::class => [[TrustSignals::class, 'paymentFailed']],
+        DriverLocationMocked::class => [[TrustSignals::class, 'driverLocationMocked']],
     ];
 
     public static function register(): void

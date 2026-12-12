@@ -25,7 +25,14 @@ use Illuminate\Support\Str;
  */
 final class WebhookFanout
 {
-    public function __construct(private readonly OutboxTap $tap) {}
+    /** @var list<OutboxListener> */
+    private array $listeners;
+
+    /** @param  iterable<OutboxListener>  $listeners  other modules' fan-outs (the POS integration) */
+    public function __construct(private readonly OutboxTap $tap, iterable $listeners = [])
+    {
+        $this->listeners = is_array($listeners) ? array_values($listeners) : iterator_to_array($listeners, false);
+    }
 
     /**
      * Events older than `max_event_age_minutes` are read and marked, not
@@ -39,6 +46,10 @@ final class WebhookFanout
     {
         $limit ??= max(1, (int) config('partners.webhooks.batch_size', 100));
         $oldest = now()->subMinutes(max(1, (int) config('partners.webhooks.max_event_age_minutes', 60)));
+
+        foreach ($this->listeners as $listener) {
+            $listener->tick();
+        }
 
         return $this->tap->take($limit, function (Collection $rows) use ($oldest): void {
             $stale = $rows->filter(fn (OutboxMessage $row): bool => $row->getAttribute('created_at')?->lt($oldest) ?? false);
@@ -55,7 +66,14 @@ final class WebhookFanout
                 return;
             }
 
+            // Other modules' webhooks from the same events (the POS integration).
+            foreach ($this->listeners as $listener) {
+                $listener->handle($rows->values());
+            }
+
             $endpoints = PartnerWebhookEndpoint::query()
+                // A POS connection's endpoint gets the POS events, not these.
+                ->whereNull('pos_connection_id')
                 ->where('active', true)
                 ->whereNull('disabled_at')
                 ->whereHas('app', fn ($q) => $q->where('active', true))

@@ -52,7 +52,7 @@ function LoginForm() {
               autoComplete="one-time-code"
               autoFocus
               required
-              className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base tracking-widest"
+              className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-3 text-base tracking-widest"
             />
           </div>
 
@@ -61,7 +61,7 @@ function LoginForm() {
           <button
             type="submit"
             disabled={answering}
-            className="w-full rounded-xl bg-ink px-4 py-3 text-base font-semibold text-white disabled:opacity-60"
+            className="w-full rounded-xl bg-primary px-4 py-3 text-base font-semibold text-on-primary disabled:opacity-60"
           >
             {answering ? t("src_login_page.signing_in") : t("login.verify")}
           </button>
@@ -91,7 +91,7 @@ function LoginForm() {
             type="email"
             autoComplete="username"
             required
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-3 text-base"
           />
         </div>
 
@@ -105,7 +105,7 @@ function LoginForm() {
             type="password"
             autoComplete="current-password"
             required
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
+            className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-3 text-base"
           />
         </div>
 
@@ -114,7 +114,7 @@ function LoginForm() {
         <button
           type="submit"
           disabled={pending}
-          className="w-full rounded-xl bg-ink px-4 py-3 text-base font-semibold text-white disabled:opacity-60"
+          className="w-full rounded-xl bg-primary px-4 py-3 text-base font-semibold text-on-primary disabled:opacity-60"
         >
           {pending ? t("src_login_page.signing_in") : t("src_c_set_password_form.sign_in")}
         </button>

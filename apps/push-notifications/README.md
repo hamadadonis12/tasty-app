@@ -46,6 +46,18 @@ API worker ──► push.notifications ──► this service ──► Firebas
 - **No keys, no sending.** Without Firebase or Huawei keys, that provider's
   notifications are written to the log and reported delivered, so the rest of
   the chain can be tried first.
+- **Marketing campaigns.** A campaign's push carries `data.type` `campaign`,
+  `campaign_message_id` (also the notification id, so its `delivered`
+  result counts in the campaign's results) and, optionally, `image`: an
+  HTTPS picture that Firebase (`notification.image`, and `fcm_options.image`
+  with `mutable-content` on iPhones) and Huawei show in the notification.
+  The API writes campaign pushes to its outbox; the outbox relay puts them
+  on `push.notifications` like any other push.
+- **A limit per second.** Firebase and Huawei sends each keep to
+  `PUSH_MAX_PER_SECOND` (a token bucket: a one-second burst, then a steady
+  pace), so a campaign to every customer is not throttled by the provider.
+  Sends wait their turn rather than fail. Delivery offers and call pushes
+  never wait; Apple Live Activity and call senders are not limited.
 - **Health.** `GET /health` on `HEALTH_PORT` (8090) answers 200 while reading.
 - **Tracing.** The API puts its request id and W3C traceparent on each
   message as Kafka headers (`x-request-id`, `traceparent`). Every log line
@@ -66,14 +78,15 @@ The message formats are JSON Schemas in [docs/events](../../docs/events);
 | `FCM_CREDENTIALS` | | Path to the Firebase service-account JSON |
 | `HMS_APP_ID`, `HMS_CLIENT_ID`, `HMS_CLIENT_SECRET` | | Huawei AppGallery Connect app credentials |
 | `APNS_KEY_PATH`, `APNS_KEY_ID`, `APNS_TEAM_ID` | | Apple token key (.p8) for Live Activities; off when empty |
-| `APNS_BUNDLE_ID` | `com.tastylife.customer` | The Customer app's bundle id |
+| `APNS_CUSTOMER_BUNDLE_ID` | `com.hagobsarkissian.tastylife` | The Customer app's iPhone bundle id; the Live Activity topic is `<bundle id>.push-type.liveactivity` (`APNS_BUNDLE_ID` is the old name, still read) |
 | `APNS_ENVIRONMENT` | `production` | `sandbox` for builds run from Xcode |
 | `APNS_VOIP_ENABLED` | `false` | In-app calls ring on iPhones through Apple PushKit (same key as above); `true` once both apps have the Voice over IP capability ([in-app-calls.md](../../docs/ops/in-app-calls.md)) |
-| `APNS_VOIP_CUSTOMER_BUNDLE_ID`, `APNS_VOIP_DRIVER_BUNDLE_ID` | `APNS_BUNDLE_ID`, `com.tastylife.driver` | Each app's bundle id; the topic is `<bundle id>.voip` |
+| `APNS_VOIP_CUSTOMER_BUNDLE_ID`, `APNS_VOIP_DRIVER_BUNDLE_ID` | `APNS_CUSTOMER_BUNDLE_ID`, `com.tastylife.driver` | Each app's bundle id; the topic is `<bundle id>.voip` |
 | `PUSH_TOPIC` / `PUSH_RESULTS_TOPIC` / `PUSH_DEAD_LETTER_TOPIC` | `push.notifications` / `push.results` / `push.notifications.dead` | |
 | `KAFKA_GROUP_ID` | `push-notifications` | Run more copies with the same group to share the work |
 | `KAFKA_PARTITIONS`, `KAFKA_REPLICATION_FACTOR` | 3, 1 | Used when creating missing topics |
 | `HEALTH_PORT` | 8090 | |
+| `PUSH_MAX_PER_SECOND` | 300 | Pushes per second to Firebase and to Huawei, each; `0` for no limit. One copy of the service; with several copies, divide |
 | `SENTRY_DSN` | | Error reports; off when empty |
 | `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` | `production`, `APP_VERSION` | |
 

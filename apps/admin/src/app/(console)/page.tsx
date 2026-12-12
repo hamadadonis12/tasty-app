@@ -1,84 +1,208 @@
 import Link from "next/link";
 
-import { DailyBars, RankedBars } from "@/components/charts";
-import { Card, Pill, Stat, StatRow } from "@/components/ui";
+import { DailyBars, HourlyBars, RankedBars } from "@/components/charts";
+import { ActionLink, PageHeader } from "@/components/page";
+import { Card, Pill, Stat } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
-import { ApiError, api, money } from "@/lib/api";
+import { ApiError, api, money, shortTime } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
+import type { Integrations } from "@/lib/integration-types";
+import { compare, problems, type DashboardSummary, type Delta } from "@/lib/overview";
+import { currentUser } from "@/lib/session";
 import type { Dashboard } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
 /**
- * What is happening on the platform right now.
+ * The operations home (admin design close-out): today's figures beside the
+ * same weekday last week, orders by hour, and every problem waiting for a
+ * person, each linking to the page where it is dealt with.
  *
- * Every figure is one the backend computed. Nothing on this page is derived in
- * the browser, and nothing is a placeholder - if the call fails the page says
- * the call failed, because a dashboard showing zeros is indistinguishable from
- * a quiet afternoon.
+ * Every figure is one the backend computed. If a call fails the page says
+ * so, because a dashboard showing zeros looks exactly like a quiet afternoon.
  */
 export default async function OverviewPage() {
   const t = await getT();
   const locale = await getLocale();
+  const user = await currentUser();
+  const permissions = user?.permissions ?? null;
+  const can = (p: string) => permissions === null || permissions.includes(p);
+
   let dashboard: Dashboard;
+  let summary: DashboardSummary;
 
   try {
-    dashboard = await api<Dashboard>("/admin/dashboard");
+    [dashboard, summary] = await Promise.all([api<Dashboard>("/admin/dashboard"), api<DashboardSummary>("/admin/dashboard/summary")]);
   } catch (error) {
     return (
-      <LoadFailure
-        what={t("src_page.the_overview")}
-        detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")}
-      />
+      <>
+        <PageHeader title={t("src_layout.overview")} />
+        <LoadFailure what={t("src_page.the_overview")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />
+      </>
     );
   }
 
-  const { orders, deliveries, drivers, dispatch, restaurants, promotions, earnings } = dashboard;
+  // POS failures come from the integrations page's own call, for those who may open it.
+  const pos = can("admin.partner.manage")
+    ? await api<Integrations>("/admin/integrations").then((i) => i.connections, () => null)
+    : null;
+
+  const currency = summary.currency;
+  const today = summary.today;
+  const before = summary.same_day_last_week;
+  const weekday = new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { weekday: "long", timeZone: summary.timezone }).format(
+    new Date(summary.generated_at),
+  );
+  const vs = (delta: Delta | null) =>
+    delta === null
+      ? undefined
+      : {
+          text:
+            delta.direction === "flat"
+              ? t("home.same", { day: weekday })
+              : delta.percent === null
+                ? t("home.vsNone", { day: weekday })
+                : t("home.vs", { percent: `${delta.percent > 0 ? "+" : ""}${delta.percent}%`, day: weekday }),
+          direction: delta.direction,
+          good: delta.good,
+        };
+
+  const list = problems(summary, dashboard.attention ?? null, dashboard.deliveries.stuck, pos, permissions);
+  const open = list.filter((p) => p.count > 0);
+  const clear = list.filter((p) => p.count === 0);
   const trend = dashboard.trend ?? [];
-  // Every money figure is in one currency; the others are listed apart and
-  // never added in (audit G-122).
-  const currency = dashboard.currency ?? "CDF";
-  const trendRevenue = trend.reduce((sum, d) => sum + d.revenue_centimes, 0);
-  const otherPayouts = Object.entries(earnings.paid_today_by_currency ?? {}).filter(([c]) => c !== currency);
-  const trendOrders = trend.reduce((sum, d) => sum + d.orders, 0);
+  const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t("src_layout.overview")}</h1>
-        <p className="text-xs text-black/65">{t("src_page.every_figure_comes_from_the_api")}</p>
+      <PageHeader
+        title={t("src_layout.overview")}
+        description={t("home.description", { time: shortTime(summary.generated_at, locale) })}
+        actions={
+          <>
+            {can("admin.delivery.view") && <ActionLink href="/live-map">{t("home.openLiveMap")}</ActionLink>}
+            {can("admin.order.view") && (
+              <ActionLink href="/orders" primary>
+                {t("home.openOrders")}
+              </ActionLink>
+            )}
+          </>
+        }
+      />
+
+      <section aria-label={t("home.kpis")} className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label={t("home.ordersToday")} value={String(today.orders)} delta={vs(compare(today.orders, before.orders, true))} href="/orders" />
+        <Stat
+          label={t("home.gmv")}
+          value={money(today.gmv_minor, currency)}
+          delta={vs(compare(today.gmv_minor, before.gmv_minor, true))}
+          hint={t("home.gmvHint")}
+        />
+        <Stat label={t("home.activeOrders")} value={String(summary.live.active_orders)} href="/live-map" />
+        <Stat
+          label={t("home.lateOrders")}
+          value={String(summary.live.late_orders)}
+          tone={summary.live.late_orders > 0 ? "bad" : undefined}
+          hint={t("home.lateHint")}
+          href="/live-map?late=1"
+        />
+        <Stat
+          label={t("home.onlineDrivers")}
+          value={String(summary.live.online_drivers)}
+          hint={t("lmap.freeDrivers", { count: summary.live.free_drivers })}
+          href="/drivers"
+        />
+        <Stat
+          label={t("home.averageDelivery")}
+          value={today.average_delivery_minutes === null ? "—" : t("home.minutes", { minutes: today.average_delivery_minutes })}
+          delta={vs(compare(today.average_delivery_minutes, before.average_delivery_minutes, false))}
+          hint={today.average_delivery_minutes === null ? t("home.noDeliveriesYet") : undefined}
+        />
+        <Stat
+          label={t("home.cancellations")}
+          value={String(today.cancelled)}
+          delta={vs(compare(today.cancelled, before.cancelled, false))}
+          tone={today.cancelled > before.cancelled && today.cancelled > 0 ? "warn" : undefined}
+        />
+        <Stat
+          label={t("home.supportQueue")}
+          value={String(summary.support.open_cases + summary.support.waiting_chats)}
+          hint={t("home.supportHint", { cases: summary.support.open_cases, chats: summary.support.waiting_chats })}
+          href={can("admin.support.manage") ? "/support" : undefined}
+          tone={summary.support.waiting_chats > 0 ? "warn" : undefined}
+        />
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <Card title={t("home.byHour")} description={t("home.byHourHint", { day: weekday })}>
+            <HourlyBars
+              today={summary.by_hour.today}
+              compare={summary.by_hour.same_day_last_week}
+              labels={{
+                today: t("live.today"),
+                compare: t("home.lastWeekDay", { day: weekday }),
+                empty: t("home.noOrdersYet"),
+                table: t("chart.showTable"),
+                hour: t("home.hour"),
+                hourLabel,
+              }}
+            />
+          </Card>
+        </div>
+
+        <Card title={t("home.needsAction")} description={open.length === 0 ? t("home.allClear") : t("home.needsActionHint", { count: open.length })} flush>
+          <ul className="divide-y divide-line" data-testid="problems">
+            {open.map((p) => (
+              <li key={p.id}>
+                <Link href={p.href} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 hover:bg-muted/50 sm:px-6">
+                  <span className="flex items-center gap-2 text-sm">
+                    <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${p.tone === "bad" ? "bg-red-600" : p.tone === "warn" ? "bg-amber-500" : "bg-sky-500"}`} />
+                    {t(`problem.${p.id}` as MessageKey, { count: p.count })}
+                  </span>
+                  <Pill tone={p.tone}>{p.count}</Pill>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {clear.length > 0 && (
+            <details className="border-t border-line px-4 py-3 text-sm sm:px-6">
+              <summary className="text-black/60">{t("home.checkedClear", { count: clear.length })}</summary>
+              <ul className="mt-2 space-y-1 text-black/60">
+                {clear.map((p) => (
+                  <li key={p.id}>
+                    <Link href={p.href} className="hover:text-ink hover:underline">
+                      {t(`problem.${p.id}` as MessageKey, { count: 0 })}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </Card>
       </div>
 
-      <StatRow>
-        <Stat label={t("src_page.live_orders")} value={String(orders.live)} />
-        <Stat label={t("src_page.delivered_today")} value={String(orders.delivered_today)} />
-        <Stat label={t("src_page.cancelled_today")} value={String(orders.cancelled_today)} />
-        <Stat
-          label={t("src_page.driver_payouts_today")}
-          value={money(earnings.paid_today_centimes, currency)}
-          hint={[t("manual.entries", { count: earnings.entries_today }), ...otherPayouts.map(([c, v]) => money(Number(v), c))].join(" · ")}
-        />
-      </StatRow>
-
-      {/* Work waiting for a person (audits G-118, G-120, G-121, G-131). */}
-      {dashboard.attention && (
-        <Card title={t("ops.attention")}>
-          <ul className="grid gap-2 text-sm sm:grid-cols-3">
-            {(
-              [
-                ["/delivery-failures", "ops.attention.failed", dashboard.attention.failed_deliveries],
-                ["/risk", "ops.attention.flags", dashboard.attention.risk_flags],
-                ["/risk", "ops.attention.held", dashboard.attention.orders_on_hold],
-                ["/applications", "ops.attention.applications", dashboard.attention.restaurant_applications],
-                ["/restaurants?status=pending", "ops.attention.readyToOpen", dashboard.attention.restaurants_ready_to_open],
-                ["/drivers/documents?days=14", "ops.attention.documents", dashboard.attention.documents_expiring],
-              ] as const
-            ).map(([href, label, count]) => (
-              <li key={label}>
-                <Link href={href} className={Number(count) > 0 ? "font-semibold underline" : "text-black/60 underline"}>
-                  {t(label, { count: Number(count) })}
-                </Link>
+      {summary.late_orders.length > 0 && (
+        <Card
+          title={t("home.lateList")}
+          action={
+            <Link href="/live-map?late=1" className="text-sm font-medium text-brand-text hover:underline">
+              {t("home.seeAllLate", { count: summary.live.late_orders })}
+            </Link>
+          }
+        >
+          <ul className="divide-y divide-line">
+            {summary.late_orders.map((o) => (
+              <li key={o.delivery_id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <span>
+                  <Link href={`/deliveries/${o.delivery_id}`} className="font-medium hover:underline">
+                    {o.order_reference ?? o.delivery_id}
+                  </Link>
+                  <span className="ml-2 text-black/60">{o.restaurant}</span>
+                </span>
+                <Pill tone="bad">{t(`lmap.late_${o.late_reason ?? "stuck"}` as MessageKey, { minutes: o.minutes_late })}</Pill>
               </li>
             ))}
           </ul>
@@ -91,18 +215,20 @@ export default async function OverviewPage() {
             title={t("live.revenueTrend")}
             action={
               <span className="text-sm tabular-nums text-black/60">
-                <span className="font-semibold text-black">{money(trendRevenue, currency)}</span>
+                <span className="font-semibold text-ink">{money(trend.reduce((s, d) => s + d.revenue_centimes, 0), dashboard.currency ?? currency)}</span>
                 {" · "}
-                {t("live.ordersCount", { count: trendOrders })}
+                {t("live.ordersCount", { count: trend.reduce((s, d) => s + d.orders, 0) })}
               </span>
             }
           >
             <DailyBars
               points={trend.map((d) => ({ date: d.date, value: d.revenue_centimes }))}
-              format={(v) => money(v, currency)}
+              format={(v) => money(v, dashboard.currency ?? currency)}
               formatDate={(d) => dayLabel(d, locale)}
               todayLabel={t("live.today")}
               emptyLabel={t("live.noSales")}
+              tableLabel={t("chart.showTable")}
+              columns={[t("chart.day"), t("chart.revenue")]}
             />
           </Card>
         </div>
@@ -112,105 +238,32 @@ export default async function OverviewPage() {
             rows={(dashboard.top_restaurants ?? []).map((r) => ({
               label: r.name,
               value: r.revenue_centimes,
-              detail: money(r.revenue_centimes, currency),
+              detail: money(r.revenue_centimes, dashboard.currency ?? currency),
             }))}
             emptyLabel={t("live.noSales")}
           />
         </Card>
       </div>
 
-      <Card
-        title={t("src_c_dispatch_button.dispatch")}
-        action={
-          <Link href="/deliveries" className="text-sm font-medium underline">
-            {t("src_page.all_deliveries")}
-          </Link>
-        }
-      >
-        <StatRow>
-          <Stat label={t("src_page.in_flight")} value={String(deliveries.in_flight)} />
-          <Stat
-            label={t("src_page.stuck")}
-            value={String(deliveries.stuck)}
-            hint={t("src_page.no_stage_change_for_too_long")}
-          />
-          <Stat
-            label={t("src_page.unassigned")}
-            value={String(deliveries.unassigned)}
-            hint={t("src_page.waiting_for_a_driver")}
-          />
-          <Stat
-            label={t("src_page.acceptance_rate")}
-            value={dispatch.acceptance_rate === null ? "—" : `${dispatch.acceptance_rate}%`}
-            hint={t("manual.offersToday", { accepted: dispatch.accepted_today, offers: dispatch.offers_today })}
-          />
-        </StatRow>
-
-        {(deliveries.stuck > 0 || deliveries.unassigned > 0) && (
-          <p className="mt-3 text-sm">
-            <Pill tone="warn">{t("src_page.needs_attention")}</Pill>{" "}
-            <Link href="/deliveries?stuck=1" className="underline">
-              {t("src_page.open_the_ones_that_are_not_moving")}
-            </Link>
-          </p>
-        )}
-
-        {dispatch.failed_attempts_today > 0 && (
-          <p className="mt-2 text-sm text-black/70">
-            {t("manual.failedAttempts", { count: dispatch.failed_attempts_today })}
-          </p>
-        )}
+      <Card title={t("home.platform")} description={t("home.platformHint")}>
+        <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
+          {(
+            [
+              ["home.inFlight", dashboard.deliveries.in_flight],
+              ["home.acceptance", dashboard.dispatch.acceptance_rate === null ? "—" : `${dashboard.dispatch.acceptance_rate}%`],
+              ["home.staleDrivers", dashboard.drivers.stale_location],
+              ["home.activeRestaurants", dashboard.restaurants.active],
+              ["home.runningPromotions", dashboard.promotions.active],
+              ["src_page.driver_payouts_today", money(dashboard.earnings.paid_today_centimes, dashboard.currency ?? currency)],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-xs font-medium text-black/60">{t(label)}</dt>
+              <dd className="mt-1 text-lg font-semibold tabular-nums text-ink">{String(value)}</dd>
+            </div>
+          ))}
+        </dl>
       </Card>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card
-          title={t("src_layout.drivers")}
-          action={
-            <Link href="/drivers" className="text-sm font-medium underline">
-              {t("src_page.manage")}
-            </Link>
-          }
-        >
-          <StatRow>
-            <Stat label={t("src_page.online")} value={String(drivers.online)} />
-            <Stat label={t("src_page.offline")} value={String(drivers.offline)} />
-            <Stat label={t("src_page.awaiting_kyc")} value={String(drivers.awaiting_kyc)} />
-            <Stat
-              label={t("src_page.stale_location")}
-              value={String(drivers.stale_location)}
-              hint={t("src_page.invisible_to_dispatch")}
-            />
-          </StatRow>
-
-          {drivers.awaiting_kyc > 0 && (
-            <p className="mt-3 text-sm">
-              <Link href="/drivers?kyc_status=pending" className="underline">
-                {t("manual.waitingVerification", { count: drivers.awaiting_kyc })}
-              </Link>
-            </p>
-          )}
-        </Card>
-
-        <Card
-          title={t("src_page.restaurants_and_promotions")}
-          action={
-            <Link href="/restaurants" className="text-sm font-medium underline">
-              {t("src_page.manage")}
-            </Link>
-          }
-        >
-          <StatRow>
-            <Stat label={t("src_page.active")} value={String(restaurants.active)} />
-            <Stat label={t("src_page.pending")} value={String(restaurants.pending)} />
-            <Stat label={t("src_page.suspended")} value={String(restaurants.suspended)} />
-            <Stat
-              label={t("src_layout.promotions")}
-              value={String(promotions.active)}
-              hint={t("manual.scheduled", { count: promotions.scheduled })}
-            />
-          </StatRow>
-        </Card>
-      </div>
     </>
   );
 }

@@ -55,6 +55,10 @@ class ApiClient {
     String? idempotencyKey,
   }) => _send('POST', path, body: body, idempotencyKey: idempotencyKey);
 
+  // Privacy choices are saved with PUT (close-out A6).
+  Future<Result<Map<String, dynamic>>> put(String path, {Map<String, dynamic>? body}) =>
+      _send('PUT', path, body: body);
+
   Future<Result<Map<String, dynamic>>> delete(String path, {Map<String, dynamic>? body}) =>
       _send('DELETE', path, body: body);
 

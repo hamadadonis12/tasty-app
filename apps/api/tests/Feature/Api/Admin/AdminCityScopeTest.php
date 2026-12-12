@@ -1,0 +1,179 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Api\Admin;
+
+use App\Application\Cities\AdminCityScope;
+use App\Domain\Accounts\AdminRole;
+use App\Models\Branch;
+use App\Models\City;
+use App\Models\Delivery;
+use App\Models\Driver;
+use App\Models\Order;
+use App\Models\Restaurant;
+use App\Models\SupportCase;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+/**
+ * An administrator limited to a city sees that city only (tracker B1):
+ * lists leave the others out, and a page about something elsewhere is
+ * "not found". An administrator with no city listed sees everything.
+ */
+final class AdminCityScopeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private City $kinshasa;
+
+    private City $lubumbashi;
+
+    private User $everywhere;
+
+    private User $lubumbashiManager;
+
+    /** @var array<string, array{restaurant: Restaurant, branch: Branch, order: Order, delivery: Delivery, driver: Driver}> */
+    private array $in = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedRoles();
+
+        $this->kinshasa = City::query()->where('is_default', true)->firstOrFail();
+        $this->lubumbashi = City::factory()->create(['name' => 'Lubumbashi', 'timezone' => 'Africa/Lubumbashi']);
+
+        foreach (['kinshasa' => $this->kinshasa, 'lubumbashi' => $this->lubumbashi] as $name => $city) {
+            $restaurant = Restaurant::factory()->create(['name' => "Grill {$name}", 'city_id' => $city->id]);
+            $branch = Branch::factory()->create(['restaurant_id' => $restaurant->id, 'city_id' => $city->id, 'name' => "Branch {$name}"]);
+            $order = Order::factory()->ready()->create(['branch_id' => $branch->id]);
+            $driver = Driver::factory()->readyInGombe()->create(['city_id' => $city->id]);
+            $delivery = Delivery::factory()->forOrder($order)->create();
+            $this->in[$name] = compact('restaurant', 'branch', 'order', 'delivery', 'driver');
+        }
+
+        $this->everywhere = User::factory()->admin()->create();
+        $this->lubumbashiManager = User::factory()->adminWith(AdminRole::CityManager)->create();
+        app(AdminCityScope::class)->limit($this->lubumbashiManager, [(int) $this->lubumbashi->id], null);
+    }
+
+    private function as(User $user): self
+    {
+        $this->forgetAuthenticatedUser();
+
+        return $this->actingAs($user);
+    }
+
+    #[Test]
+    public function orders_list_and_page_stay_in_the_city(): void
+    {
+        $ids = collect($this->as($this->lubumbashiManager)->getJson('/api/v1/admin/orders')->assertOk()->json('data'))->pluck('id');
+        $this->assertSame([$this->in['lubumbashi']['order']->public_id], $ids->all());
+
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/orders/'.$this->in['lubumbashi']['order']->public_id)->assertOk();
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/orders/'.$this->in['kinshasa']['order']->public_id)->assertNotFound();
+
+        // The queue of orders waiting for a driver too.
+        $waiting = collect($this->as($this->lubumbashiManager)->getJson('/api/v1/admin/orders/awaiting-dispatch')->assertOk()->json('data'))->pluck('id');
+        $this->assertNotContains($this->in['kinshasa']['order']->public_id, $waiting->all());
+
+        // Someone who works everywhere sees both.
+        $this->assertCount(2, $this->as($this->everywhere)->getJson('/api/v1/admin/orders')->assertOk()->json('data'));
+    }
+
+    #[Test]
+    public function deliveries_list_page_and_actions_stay_in_the_city(): void
+    {
+        $ids = collect($this->as($this->lubumbashiManager)->getJson('/api/v1/admin/deliveries')->assertOk()->json('data'))->pluck('id');
+        $this->assertSame([$this->in['lubumbashi']['delivery']->public_id], $ids->all());
+
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/deliveries/'.$this->in['lubumbashi']['delivery']->public_id)->assertOk();
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/deliveries/'.$this->in['kinshasa']['delivery']->public_id)->assertNotFound();
+
+        // Not cancelled from another city either.
+        $this->as($this->lubumbashiManager)->postJson('/api/v1/admin/deliveries/'.$this->in['kinshasa']['delivery']->public_id.'/cancel', ['reason' => 'Not mine'])
+            ->assertNotFound();
+        $this->assertFalse($this->in['kinshasa']['delivery']->fresh()->stage->isTerminal());
+
+        $this->assertCount(2, $this->as($this->everywhere)->getJson('/api/v1/admin/deliveries')->assertOk()->json('data'));
+    }
+
+    #[Test]
+    public function drivers_list_page_and_positions_stay_in_the_city(): void
+    {
+        $ids = collect($this->as($this->lubumbashiManager)->getJson('/api/v1/admin/drivers')->assertOk()->json('data'))->pluck('id');
+        $this->assertSame([$this->in['lubumbashi']['driver']->public_id], $ids->all());
+
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/drivers/'.$this->in['kinshasa']['driver']->public_id)->assertNotFound();
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/drivers/'.$this->in['kinshasa']['driver']->public_id.'/location')->assertNotFound();
+        $this->as($this->lubumbashiManager)->postJson('/api/v1/admin/drivers/'.$this->in['kinshasa']['driver']->public_id.'/kyc', ['decision' => 'suspended', 'reason' => 'Not mine'])
+            ->assertNotFound();
+
+        $positions = collect($this->as($this->lubumbashiManager)->getJson('/api/v1/admin/drivers/live-locations')->assertOk()->json('data'))->pluck('driver_id');
+        $this->assertSame([$this->in['lubumbashi']['driver']->public_id], $positions->all());
+
+        $this->assertCount(2, $this->as($this->everywhere)->getJson('/api/v1/admin/drivers')->assertOk()->json('data'));
+    }
+
+    #[Test]
+    public function restaurants_list_page_and_status_stay_in_the_city(): void
+    {
+        $ids = collect($this->as($this->lubumbashiManager)->getJson('/api/v1/admin/restaurants')->assertOk()->json('data'))->pluck('id');
+        $this->assertSame([$this->in['lubumbashi']['restaurant']->public_id], $ids->all());
+
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/restaurants/'.$this->in['kinshasa']['restaurant']->public_id)->assertNotFound();
+        $this->as($this->lubumbashiManager)->postJson('/api/v1/admin/restaurants/'.$this->in['kinshasa']['restaurant']->public_id.'/status', ['status' => 'suspended', 'reason' => 'Not mine'])
+            ->assertNotFound();
+
+        $this->assertCount(2, $this->as($this->everywhere)->getJson('/api/v1/admin/restaurants')->assertOk()->json('data'));
+    }
+
+    #[Test]
+    public function the_live_map_shows_only_the_city(): void
+    {
+        $map = $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/live-operations')->assertOk();
+
+        $this->assertSame([$this->in['lubumbashi']['delivery']->public_id], collect($map->json('data.orders'))->pluck('delivery_id')->all());
+        $this->assertSame([$this->in['lubumbashi']['driver']->public_id], collect($map->json('data.drivers'))->pluck('driver_id')->all());
+        $map->assertJsonPath('data.counts.active', 1)->assertJsonPath('data.counts.online_drivers', 1);
+
+        $this->as($this->everywhere)->getJson('/api/v1/admin/live-operations')->assertOk()
+            ->assertJsonPath('data.counts.active', 2)->assertJsonPath('data.counts.online_drivers', 2);
+    }
+
+    #[Test]
+    public function support_cases_stay_in_the_city(): void
+    {
+        $here = SupportCase::factory()->create(['city_id' => $this->lubumbashi->id]);
+        $there = SupportCase::factory()->create(['city_id' => $this->kinshasa->id]);
+
+        $ids = collect($this->as($this->lubumbashiManager)->getJson('/api/v1/admin/support/cases')->assertOk()->json('data'))->pluck('id');
+        $this->assertContains($here->public_id, $ids->all());
+        $this->assertNotContains($there->public_id, $ids->all());
+
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/support/cases/'.$there->public_id)->assertNotFound();
+    }
+
+    #[Test]
+    public function figures_that_cover_every_city_are_refused_rather_than_shown(): void
+    {
+        $finance = User::factory()->adminWith(AdminRole::Finance)->create();
+        app(AdminCityScope::class)->limit($finance, [(int) $this->lubumbashi->id], null);
+
+        $this->as($finance)->getJson('/api/v1/admin/finance/overview')->assertForbidden();
+        $this->as($this->everywhere)->getJson('/api/v1/admin/finance/overview')->assertOk();
+    }
+
+    #[Test]
+    public function the_dashboard_shows_the_managers_city_and_no_other(): void
+    {
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/dashboard')->assertOk()
+            ->assertJsonPath('data.city', $this->lubumbashi->public_id)
+            ->assertJsonPath('data.deliveries.unassigned', 1);
+
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/dashboard?city_id='.$this->kinshasa->public_id)->assertNotFound();
+    }
+}

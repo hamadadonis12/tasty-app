@@ -10,10 +10,12 @@ import '../../data/pending_action_store.dart';
 import '../../domain/models/pending_action.dart';
 import '../../domain/models/delivery_models.dart';
 import '../../domain/models/driver_models.dart';
+import '../../domain/models/driver_ops_models.dart';
 import '../../domain/repositories/driver_repository.dart';
 import '../../services/location_service.dart';
 import '../../services/realtime_synchroniser.dart';
 import '../../app/locale_controller.dart';
+import '../../services/analytics.dart';
 
 enum AuthState { unknown, signedOut, signedIn, sessionExpired }
 
@@ -44,6 +46,7 @@ class DriverSession extends ChangeNotifier {
         RealtimeSynchroniser(
           repository: repository,
           onEvents: _onRealtimeEvents,
+          onLiveEvent: _onLiveEvent,
           onStatusChanged: _onSyncStatus,
           isIdle: () => !isOnline && delivery == null,
           // The live-update socket (G-20), found through the feed. Not in
@@ -183,6 +186,156 @@ class DriverSession extends ChangeNotifier {
   bool get hasFreshLocation => _profile?.location?.isFresh ?? false;
 
   bool get isUsingSimulatedLocation => _location?.position?.isSimulated ?? false;
+
+  // ------------------------------------------------- location permission --
+
+  LocationAccess? _locationAccess;
+  bool _locationExplainerDismissed = false;
+  bool _disposed = false;
+
+  /// Positions for the home map while offline, kept on the phone.
+  StreamSubscription<DriverPosition>? _mapStream;
+
+  /// The app is on screen (not put away in the background).
+  bool _onScreen = true;
+
+  /// Whether the phone lets the app read the position, as last checked
+  /// (without a prompt). Null before the first check.
+  LocationAccess? get locationAccess => _locationAccess;
+
+  /// Show the screen that explains why the location is needed, before the
+  /// phone's own prompt: a driver who can work, who has not allowed it yet,
+  /// and who has not already said "not now" this time.
+  bool get needsLocationExplainer =>
+      canWork && _locationAccess == LocationAccess.notAsked && !_locationExplainerDismissed;
+
+  /// "Not now" on the explainer. The home screen still says location is
+  /// needed, with a button that asks again.
+  void dismissLocationExplainer() {
+    _locationExplainerDismissed = true;
+    notifyListeners();
+  }
+
+  /// The phone's own prompt, after the explainer. Allowed: the map finds the
+  /// driver straight away.
+  Future<void> requestLocationAccess() async {
+    _locationExplainerDismissed = true;
+    try {
+      _locationAccess = await _locationService.requestAccess();
+    } catch (_) {
+      _locationAccess = LocationAccess.unknown;
+    }
+    if (_locationAccess == LocationAccess.granted) await _readPositionForMap();
+    _syncMapStream();
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Whatever stops the position being read, fixed the one way it can be:
+  /// the prompt when the app may still ask, the phone's settings when it may
+  /// not or location is switched off, otherwise a fresh reading.
+  Future<void> fixLocation() async {
+    final availability = _location?.availability;
+    if (_locationAccess == LocationAccess.serviceOff || availability == LocationAvailability.serviceDisabled) {
+      await _locationService.openSettings(LocationAvailability.serviceDisabled);
+      return;
+    }
+    if (_locationAccess == LocationAccess.deniedForever ||
+        availability == LocationAvailability.permissionDeniedForever) {
+      await _locationService.openSettings(LocationAvailability.permissionDeniedForever);
+      return;
+    }
+    if (_locationAccess == LocationAccess.notAsked || availability == LocationAvailability.permissionDenied) {
+      await requestLocationAccess();
+      if (_locationAccess == LocationAccess.granted && isOnline) await updateLocation();
+      return;
+    }
+    await updateLocation();
+  }
+
+  /// Centre the map on the driver: a new reading, sent to the server only
+  /// when online (it is reported only while working).
+  Future<void> locateOnMap() async {
+    await _checkLocationAccess();
+    if (isOnline) {
+      await _captureLocation();
+    } else {
+      await _readPositionForMap();
+    }
+    _syncMapStream();
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _checkLocationAccess() async {
+    try {
+      _locationAccess = await _locationService.access();
+    } catch (_) {
+      _locationAccess = LocationAccess.unknown;
+    }
+  }
+
+  /*
+   * Where the driver is, for the map on the home screen while offline.
+   *
+   * Read on the phone and kept on the phone: nothing is sent to the server
+   * until the driver goes online, so being off shift is still not being
+   * tracked. Only when location is already allowed, so this never shows
+   * the phone's prompt by surprise. It used to be read only on going
+   * online, which left the home map saying "Your position is not known
+   * yet" for every driver who had just opened the app.
+   */
+  Future<void> _readPositionForMap() async {
+    if (_locationAccess != LocationAccess.granted || isOnline) return;
+    final reading = await _locationService.current();
+    // Gone online meanwhile: that reading is newer, and was reported.
+    if (isOnline || _authState != AuthState.signedIn) return;
+    _location = reading;
+  }
+
+  /// The checks above, after signing in or coming back to the app, without
+  /// holding up the screen: a first fix can take several seconds.
+  void _refreshLocationForMap() {
+    unawaited(() async {
+      await _checkLocationAccess();
+      await _readPositionForMap();
+      _syncMapStream();
+      if (!_disposed) notifyListeners();
+    }());
+  }
+
+  /*
+   * Keep the driver's dot moving on the home map while offline.
+   *
+   * Only while signed in, offline, on screen and with location allowed.
+   * Online, the reporting stream in [_updateLocationReporting] takes over;
+   * put away, it stops, so nothing runs in the background off shift.
+   */
+  void _syncMapStream() {
+    final wanted =
+        !_disposed &&
+        _onScreen &&
+        _authState == AuthState.signedIn &&
+        !isOnline &&
+        _locationAccess == LocationAccess.granted;
+    if (!wanted) {
+      unawaited(_mapStream?.cancel());
+      _mapStream = null;
+      return;
+    }
+    _mapStream ??= _locationService.watchOnScreen().listen(_onMovedOffline);
+  }
+
+  void _onMovedOffline(DriverPosition position) {
+    if (isOnline || _authState != AuthState.signedIn || _disposed) return;
+    _location = LocationReading(availability: LocationAvailability.ready, position: position);
+    notifyListeners();
+  }
+
+  /// The app was put away: stop the offline map positions until it is back
+  /// (see [reconnect]).
+  void appPaused() {
+    _onScreen = false;
+    _syncMapStream();
+  }
 
   // ------------------------------------------------- waiting for a signal --
 
@@ -376,6 +529,7 @@ class DriverSession extends ChangeNotifier {
         _applicationId = applicationId;
         _applicationPhone = application.phone;
         _banner = null;
+        Analytics.instance.track(AnalyticsEvent.signUpCodeSent, {'vehicle': application.vehicleType});
         return true;
       }, (failure) async {
         _fail(failure);
@@ -398,6 +552,7 @@ class DriverSession extends ChangeNotifier {
         _authState = AuthState.signedIn;
         _banner = null;
         _applicationId = null;
+        Analytics.instance.track(AnalyticsEvent.signUpComplete);
         await _refreshAuthoritativeState();
         _startPolling();
         return true;
@@ -418,6 +573,7 @@ class DriverSession extends ChangeNotifier {
   Future<Result<void>> acceptAgreement(String version) async {
     final result = await _repository.acceptAgreement(version);
     if (result.isSuccess) {
+      Analytics.instance.track(AnalyticsEvent.agreementAccepted);
       await _refreshProfile();
       notifyListeners();
     }
@@ -426,11 +582,17 @@ class DriverSession extends ChangeNotifier {
 
   Future<Result<PayoutAccountSummary>> payoutAccount() => _repository.payoutAccount();
 
-  Future<Result<PayoutAccountSummary>> submitPayoutAccount(PayoutAccountInput input) =>
-      _repository.submitPayoutAccount(input, idempotencyKey: _newIdempotencyKey());
+  Future<Result<PayoutAccountSummary>> submitPayoutAccount(PayoutAccountInput input) async {
+    final result = await _repository.submitPayoutAccount(input, idempotencyKey: _newIdempotencyKey());
+    if (result.isSuccess) Analytics.instance.track(AnalyticsEvent.payoutAdded);
+    return result;
+  }
 
-  Future<Result<DriverDocumentStatus>> uploadDocument(String type, List<int> bytes, String filename) =>
-      _repository.uploadDocument(type, bytes, filename);
+  Future<Result<DriverDocumentStatus>> uploadDocument(String type, List<int> bytes, String filename) async {
+    final result = await _repository.uploadDocument(type, bytes, filename);
+    if (result.isSuccess) Analytics.instance.track(AnalyticsEvent.documentsUploaded, {'document': type});
+    return result;
+  }
 
   Future<bool> signIn({required String identifier, required String password}) async {
     return _guard(whenBusy: false, () async {
@@ -535,11 +697,17 @@ class DriverSession extends ChangeNotifier {
 
     await _refreshAuthoritativeState();
     _startPolling();
+    // The cash held, for the "Hand in cash" banner (B2).
+    unawaited(refreshCash());
 
     if (profile.isOnline) {
       await _captureLocation();
       _updateLocationReporting(true);
     }
+
+    // The map finds the driver while offline too, and the explainer knows
+    // whether location was ever allowed.
+    _refreshLocationForMap();
 
     await _sendPending();
   }
@@ -580,6 +748,7 @@ class DriverSession extends ChangeNotifier {
         // Back to the normal pace at once: the feed was read slowly while
         // off shift (DA-12), and the first offer should not wait for it.
         if (profile.isOnline) _sync.wake();
+        Analytics.instance.track(profile.isOnline ? AnalyticsEvent.goOnline : AnalyticsEvent.goOffline);
         await _refreshAuthoritativeState();
       }, (failure) async {
         _fail(failure);
@@ -618,6 +787,9 @@ class DriverSession extends ChangeNotifier {
     _locationTimer = null;
     unawaited(_positionStream?.cancel());
     _positionStream = null;
+    // Offline, the home map keeps its own on-phone positions; online, the
+    // reporting stream below replaces them.
+    _syncMapStream();
 
     if (!online || !pollingEnabled) return;
 
@@ -653,6 +825,7 @@ class DriverSession extends ChangeNotifier {
       lat: position.lat,
       lng: position.lng,
       accuracyMetres: position.accuracyMetres,
+      madeUpBySoftware: position.madeUpBySoftware,
     );
     result.fold((status) {
       final profile = _profile;
@@ -672,6 +845,7 @@ class DriverSession extends ChangeNotifier {
       lat: position.lat,
       lng: position.lng,
       accuracyMetres: position.accuracyMetres,
+      madeUpBySoftware: position.madeUpBySoftware,
     );
 
     // The server's view of freshness is what dispatch uses. Its answer to
@@ -713,6 +887,7 @@ class DriverSession extends ChangeNotifier {
         (delivery) async {
           _offers = const [];
           _banner = null;
+          Analytics.instance.track(AnalyticsEvent.offerAccepted, {'offer_id': offer.id, 'grouped': offer.isGrouped});
           await _refreshAuthoritativeState();
           return true;
         },
@@ -737,6 +912,7 @@ class DriverSession extends ChangeNotifier {
       final result = await _repository.declineOffer(offer.id, idempotencyKey: _newIdempotencyKey());
 
       result.fold((_) => _banner = null, (failure) => _fail(failure));
+      if (result.isSuccess) Analytics.instance.track(AnalyticsEvent.offerDeclined, {'offer_id': offer.id, 'grouped': offer.isGrouped});
 
       _offers = _offers.where((o) => o.id != offer.id).toList();
       await _refreshAuthoritativeState();
@@ -1019,6 +1195,9 @@ class DriverSession extends ChangeNotifier {
   void _applyDelivery(String deliveryId, ActiveDelivery updated) {
     final current = delivery;
     if (current != null && current.id != deliveryId) return;
+    if (updated.stage == DeliveryStage.delivered && current?.stage != DeliveryStage.delivered) {
+      Analytics.instance.track(AnalyticsEvent.deliveryCompleted, {'delivery_id': deliveryId});
+    }
 
     _activityWrites++;
     // The other orders on the trip stay listed until the server is asked
@@ -1212,6 +1391,9 @@ class DriverSession extends ChangeNotifier {
       notifyListeners();
     }
 
+    // The cash held changes with the same deliveries (enterprise gaps B2).
+    unawaited(refreshCash());
+
     final request = ++_earningsRequests;
     final result = await _repository.earnings(period: _earningsPeriod);
     if (request != _earningsRequests) return;
@@ -1224,6 +1406,88 @@ class DriverSession extends ChangeNotifier {
       _earningsFailed = true;
       _fail(f, silent: true);
     });
+    notifyListeners();
+  }
+
+  // ------------------------------------------------- cash and demand (B2) --
+
+  CashStatus? _cash;
+  int _cashRequests = 0;
+
+  /// The cash held against the city's limit (`GET /driver/cash`). Null until
+  /// loaded, and after a failed load: the banner is then left out rather
+  /// than guessed.
+  CashStatus? get cashStatus => _cash;
+
+  /// Reload the cash status. Done with every earnings load (cash changes
+  /// with each delivery paid in cash) and when the home screen is pulled.
+  Future<void> refreshCash() async {
+    if (_authState != AuthState.signedIn) return;
+    final request = ++_cashRequests;
+    final result = await _repository.cashStatus();
+    if (request != _cashRequests || _disposed) return;
+
+    result.fold<void>((status) {
+      _cash = status;
+    }, (_) {
+      _cash = null;
+    });
+    notifyListeners();
+  }
+
+  DemandMap? _demand;
+  bool _showDemand = false;
+  bool _demandFailed = false;
+  Timer? _demandTimer;
+  int _demandRequests = 0;
+
+  /// Busy areas of the city, while the driver has the layer switched on.
+  DemandMap? get demandMap => _showDemand ? _demand : null;
+
+  /// The busy-areas layer is on (the button on the home map).
+  bool get showDemand => _showDemand;
+
+  /// The last load of busy areas failed.
+  bool get demandFailed => _demandFailed;
+
+  /// Switch the busy-areas layer on or off. On, the map is loaded now and
+  /// again as often as the server works it out (every few minutes); off,
+  /// nothing more is asked.
+  Future<void> setShowDemand(bool show) async {
+    if (show == _showDemand) return;
+    _showDemand = show;
+    _demandTimer?.cancel();
+    _demandTimer = null;
+    // Off, the old map is forgotten: switched on again later, it is read
+    // afresh rather than shown as if it were current.
+    if (!show) {
+      _demand = null;
+      _demandFailed = false;
+    }
+    notifyListeners();
+    if (show) await refreshDemand();
+  }
+
+  Future<void> refreshDemand() async {
+    if (!_showDemand || _authState != AuthState.signedIn) return;
+    final request = ++_demandRequests;
+    final result = await _repository.demandMap();
+    if (request != _demandRequests || _disposed || !_showDemand) return;
+
+    result.fold<void>((map) {
+      _demand = map;
+      _demandFailed = false;
+    }, (_) {
+      _demandFailed = true;
+    });
+
+    _demandTimer?.cancel();
+    _demandTimer = null;
+    // Not in widget tests, which run no timers (see [pollingEnabled]).
+    if (pollingEnabled) {
+      final seconds = (_demand?.refreshSeconds ?? 180).clamp(60, 900).toInt();
+      _demandTimer = Timer(Duration(seconds: seconds), () => unawaited(refreshDemand()));
+    }
     notifyListeners();
   }
 
@@ -1341,15 +1605,23 @@ class DriverSession extends ChangeNotifier {
   /// broken rather than the phone having been asleep. Waiting out the next
   /// interval would leave that gap open for as long as the interval is.
   Future<void> reconnect() async {
+    _onScreen = true;
     // What was tapped while away goes first, in order, then the state after it.
     await _sendPending();
     await _refreshAuthoritativeState();
     _startPolling();
+    // Pulled down, or back from another app: the cash held and the busy
+    // areas too (B2).
+    unawaited(refreshCash());
+    if (_showDemand) unawaited(refreshDemand());
 
     if (_authState == AuthState.signedIn && isOnline) {
       _updateLocationReporting(true);
       await _captureLocation();
       notifyListeners();
+    } else if (_authState == AuthState.signedIn) {
+      // Back from the phone's settings, perhaps with location now allowed.
+      _refreshLocationForMap();
     }
   }
 
@@ -1361,6 +1633,19 @@ class DriverSession extends ChangeNotifier {
   /// In-app calls (docs/ops/in-app-calls.md, features/calls): told when a
   /// call event arrives on the feed. Null in tests and without calls.
   static void Function()? onCallEvents;
+
+  /// The chat with the customer (docs/ops/order-chat.md, features/chat):
+  /// told about chat events from the socket. Set by the chat screen while
+  /// it is open.
+  static void Function(String type, Map<String, dynamic> data)? onChatEvent;
+
+  void _onLiveEvent(String type, Map<String, dynamic> data) {
+    if (!type.startsWith('chat.')) return;
+    onChatEvent?.call(type, data);
+    // A new message changes the unread count on the delivery's Message
+    // button: the delivery is read again.
+    if (type == 'chat.message') unawaited(_refreshAuthoritativeState());
+  }
 
   void _onRealtimeEvents(Set<String> types) {
     // A call ringing, answered or ended says nothing about deliveries.
@@ -1454,6 +1739,8 @@ class DriverSession extends ChangeNotifier {
     _locationTimer = null;
     unawaited(_positionStream?.cancel());
     _positionStream = null;
+    unawaited(_mapStream?.cancel());
+    _mapStream = null;
     _authState = state;
     _profile = null;
     // The queue stays saved for this driver's next sign-in; only the copy
@@ -1470,20 +1757,33 @@ class DriverSession extends ChangeNotifier {
     _earningsFailed = false;
     _earningsPeriod = 'today';
     _earningsRequests++;
+    _cash = null;
+    _cashRequests++;
+    _demand = null;
+    _showDemand = false;
+    _demandFailed = false;
+    _demandTimer?.cancel();
+    _demandTimer = null;
+    _demandRequests++;
     _history = const [];
     _historyPage = 1;
     _historyHasMore = false;
     _historyFailed = false;
     _location = null;
+    _locationAccess = null;
+    _locationExplainerDismissed = false;
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _sync.stop();
     _signalRetry?.cancel();
     _pendingRetry?.cancel();
     _locationTimer?.cancel();
+    _demandTimer?.cancel();
     unawaited(_positionStream?.cancel());
+    unawaited(_mapStream?.cancel());
     super.dispose();
   }
 

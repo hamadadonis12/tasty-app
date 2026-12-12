@@ -77,8 +77,14 @@ final class ModuleBoundariesTest extends TestCase
         'Money' => 'Platform',
         // Settings an administrator changes at runtime (G-118 thresholds).
         'Settings' => 'Platform',
+        // Consent records every module asks before using personal data (close-out A6).
+        'Privacy' => 'Platform',
         // Partner apps, keys, the read-only partner API and webhooks (G-126).
         'Partners' => 'Partners',
+        // POS connections, the POS API and its events (docs/integrations/pos-api.md).
+        'Integrations' => 'Integrations',
+        // Drawing delivery zones (enterprise gaps A4).
+        'Zones' => 'Catalogue',
     ];
 
     /** Files whose namespace is not (yet) their module's. */
@@ -89,17 +95,33 @@ final class ModuleBoundariesTest extends TestCase
         'Customers/ServiceabilityService.php' => 'Catalogue',
         // The locked checkout quote (G-119) is part of placing an order.
         'Customers/QuoteBook.php' => 'Ordering',
+        // Who a zone reaches: saved addresses, branches, its fee (A4).
+        'Zones/ZoneImpact.php' => 'Reporting',
     ];
 
     /** app/Http files => the module whose work they start or show. */
     private const HTTP_MODULE = [
         'Api/V1/Admin/AccountController.php' => 'Identity',
+        // Administrator roles and cities (tracker B1).
+        'Api/V1/Admin/TeamController.php' => 'Identity',
+        // Promoted banners in the customer app (owner request, ads).
+        'Api/V1/Admin/AdBannerController.php' => 'Catalogue',
         // Business figures, customer lookup and list downloads read every module (G-82, G-129).
         'Api/V1/Admin/AnalyticsController.php' => 'Reporting',
+        // Remote settings for the apps and the status page (A8).
+        'Api/V1/Admin/AppSettingsController.php' => 'Platform',
+        'Api/V1/Admin/StatusPageController.php' => 'Platform',
+        // The zone drawing tool, and its preview of who a shape reaches (A4).
+        'Api/V1/Admin/ZoneController.php' => 'Catalogue',
+        'Api/V1/Admin/ZonePreviewController.php' => 'Reporting',
         // Messages to many people (G-127, #51).
         'Api/V1/Admin/BroadcastController.php' => 'Notifications',
+        // Customer segments and marketing campaigns (close-out).
+        'Api/V1/Admin/MarketingController.php' => 'Notifications',
         // An order's in-app calls, for support (docs/ops/in-app-calls.md).
         'Api/V1/Admin/CallLogController.php' => 'Fulfilment',
+        // An order's chat between customer and driver, for support (docs/ops/order-chat.md).
+        'Api/V1/Admin/ChatLogController.php' => 'Fulfilment',
         'Api/V1/Admin/AuditController.php' => 'Platform',
         'Api/V1/Admin/CatalogueController.php' => 'Catalogue',
         'Api/V1/Admin/CityController.php' => 'Platform',
@@ -109,6 +131,7 @@ final class ModuleBoundariesTest extends TestCase
         // Goodwill points are a loyalty ledger entry (G-129).
         'Api/V1/Admin/CustomerGoodwillController.php' => 'Customers',
         'Api/V1/Admin/DashboardController.php' => 'Reporting',
+        'Api/V1/Admin/DashboardSummaryController.php' => 'Reporting',
         'Api/V1/Admin/DeliveryController.php' => 'Fulfilment',
         'Api/V1/Admin/DeliveryFailureController.php' => 'Fulfilment',
         'Api/V1/Admin/DemoController.php' => 'Fulfilment',
@@ -118,30 +141,56 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/DriverController.php' => 'Drivers',
         'Api/V1/Admin/DriverLocationController.php' => 'Drivers',
         'Api/V1/Admin/DriverPayoutController.php' => 'Drivers',
+        // The live operations map reads orders and drivers (close-out).
+        'Api/V1/Admin/LiveOperationsController.php' => 'Reporting',
         'Api/V1/Admin/ExportController.php' => 'Reporting',
         'Api/V1/Admin/FeatureController.php' => 'Platform',
         'Api/V1/Admin/FinanceController.php' => 'Payments',
+        // The finance overview (close-out).
+        'Api/V1/Admin/FinanceOverviewController.php' => 'Payments',
         'Api/V1/Admin/GrowthController.php' => 'Customers',
+        // Vouchers: discount codes with a budget, funding and batches (close-out).
+        'Api/V1/Admin/VoucherController.php' => 'Customers',
         // Who may use the admin console, by network address (docs/ops/admin-vpn.md).
         'Api/V1/Admin/NetworkAccessController.php' => 'Identity',
+        'Api/V1/Admin/IntegrationController.php' => 'Integrations',
         'Api/V1/Admin/OrderController.php' => 'Ordering',
         'Api/V1/Admin/PartnerController.php' => 'Partners',
         'Api/V1/Admin/PricingController.php' => 'Ordering',
+        'Api/V1/Admin/OfferReviewController.php' => 'Catalogue',
         'Api/V1/Admin/PromotionController.php' => 'Catalogue',
         'Api/V1/Admin/RestaurantApplicationController.php' => 'Catalogue',
         'Api/V1/Admin/RestaurantController.php' => 'Catalogue',
+        // Restaurant papers, contracts and payout accounts (close-out A5).
+        'Api/V1/Admin/RestaurantKycController.php' => 'Catalogue',
+        // Cover photos and logos (owner request, covers).
+        'Api/V1/Admin/RestaurantImageController.php' => 'Catalogue',
         'Api/V1/Admin/RiskController.php' => 'Risk',
+        // Trust and safety rules, decisions and blocks on the risk page (B4).
+        'Api/V1/Admin/TrustSafetyController.php' => 'Risk',
         'Api/V1/Admin/SupportController.php' => 'Support',
+        // Live support chat (close-out); giving a payment back is Payments' own step.
+        'Api/V1/Admin/SupportChatController.php' => 'Support',
+        'Api/V1/Admin/SupportRefundController.php' => 'Payments',
+        'Api/V1/Customer/SupportChatController.php' => 'Support',
         'Api/V1/AdminGate/AdminGateController.php' => 'Identity',
         'Api/V1/Auth/LoginController.php' => 'Identity',
         'Api/V1/Auth/PasswordController.php' => 'Identity',
+        // Signed-in devices and "sign out other devices" (B4).
+        'Api/V1/Auth/SessionController.php' => 'Identity',
         'Api/V1/Auth/TwoFactorController.php' => 'Identity',
         // In-app calls between an order's customer and its driver.
         'Api/V1/Calls/CallController.php' => 'Fulfilment',
+        // Chat between an order's customer and its driver.
+        'Api/V1/Chat/ChatController.php' => 'Fulfilment',
         'Api/V1/Concerns/RequiresPermission.php' => 'Identity',
+        // Keeping an administrator to their cities, for every module's endpoints (B1).
+        'Api/V1/Concerns/LimitsToAdminCities.php' => 'Platform',
+        'Api/V1/Customer/AdController.php' => 'Catalogue',
         'Api/V1/Customer/AddressController.php' => 'Customers',
         'Api/V1/Customer/AuthController.php' => 'Customers',
         'Api/V1/Customer/CatalogueController.php' => 'Catalogue',
+        'Api/V1/Customer/DealsController.php' => 'Catalogue',
         'Api/V1/Customer/DietaryPreferenceController.php' => 'Customers',
         // "My codes": discount codes are Growth's (plan A2).
         'Api/V1/Customer/DiscountCodeController.php' => 'Customers',
@@ -155,9 +204,14 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Customer/NotificationController.php' => 'Notifications',
         'Api/V1/Customer/OrderController.php' => 'Ordering',
         'Api/V1/Customer/PaymentController.php' => 'Payments',
+        'Api/V1/Customer/ReviewController.php' => 'Catalogue',
         'Api/V1/Customer/ResolvesCustomer.php' => 'Customers',
+        // "Confirm it is you" with a code to the customer's phone (B4).
+        'Api/V1/Customer/StepUpController.php' => 'Customers',
         'Api/V1/Devices/DeviceController.php' => 'Notifications',
         'Api/V1/Driver/DriverAgreementController.php' => 'Drivers',
+        'Api/V1/Driver/DriverCashController.php' => 'Fulfilment',
+        'Api/V1/Driver/DriverDemandController.php' => 'Fulfilment',
         'Api/V1/Driver/DriverDeliveryController.php' => 'Fulfilment',
         'Api/V1/Driver/DriverDocumentController.php' => 'Drivers',
         'Api/V1/Driver/DriverEarningsController.php' => 'Fulfilment',
@@ -167,25 +221,44 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Driver/DriverProfileController.php' => 'Drivers',
         'Api/V1/Driver/DriverSignupController.php' => 'Drivers',
         'Api/V1/Owner/BranchController.php' => 'Catalogue',
+        'Api/V1/Owner/ComplianceController.php' => 'Catalogue',
         'Api/V1/Owner/FinanceController.php' => 'Payments',
+        'Api/V1/Owner/IntegrationController.php' => 'Integrations',
+        'Api/V1/Owner/MenuBulkController.php' => 'Catalogue',
         'Api/V1/Owner/MenuController.php' => 'Catalogue',
         'Api/V1/Owner/MenuDetailsController.php' => 'Catalogue',
+        'Api/V1/Owner/OfferController.php' => 'Catalogue',
+        // A restaurant's menus and which branch sells which (restaurant ops).
+        'Api/V1/Owner/MenusController.php' => 'Catalogue',
         'Api/V1/Owner/OnboardingController.php' => 'Catalogue',
+        // Pausing, special days and automatic acceptance (restaurant ops).
+        'Api/V1/Owner/OperationsController.php' => 'Catalogue',
         'Api/V1/Owner/OrderController.php' => 'Ordering',
         'Api/V1/Owner/ProfileController.php' => 'Catalogue',
         'Api/V1/Owner/ReportController.php' => 'Reporting',
         'Api/V1/Owner/ResolvesOwnerBranch.php' => 'Catalogue',
         'Api/V1/Owner/RestaurantController.php' => 'Catalogue',
+        'Api/V1/Owner/ReviewController.php' => 'Catalogue',
+        'Api/V1/Owner/RestaurantImageController.php' => 'Catalogue',
         'Api/V1/Owner/StaffController.php' => 'Catalogue',
         'Api/V1/Partner/PartnerMenuController.php' => 'Partners',
         'Api/V1/Partner/PartnerOrderController.php' => 'Partners',
         'Api/V1/Payments/PaymentWebhookController.php' => 'Payments',
+        'Api/V1/Pos/PosLocationController.php' => 'Integrations',
+        'Api/V1/Pos/PosMenuController.php' => 'Integrations',
+        'Api/V1/Pos/PosOrderController.php' => 'Integrations',
+        'Api/V1/Pos/ResolvesPosConnection.php' => 'Integrations',
         // A proof-of-delivery photo behind a signed link (feature #41).
         'Api/V1/Public/DeliveryProofPhotoController.php' => 'Fulfilment',
-        // A photo on a customer's problem report behind a signed link (plan S2).
+        // A photo sent with a problem on an order (package "After ordering").
         'Api/V1/Public/DisputePhotoController.php' => 'Support',
+        'Api/V1/Public/DriverPhotoController.php' => 'Drivers',
         'Api/V1/Public/RestaurantApplicationController.php' => 'Catalogue',
+        // Privacy choices for every app (close-out A6).
+        'Api/V1/Privacy/ConsentController.php' => 'Platform',
         'Api/V1/Realtime/EventController.php' => 'Platform',
+        // Play Integrity / App Attest / DeviceCheck from the apps (B4).
+        'Api/V1/Integrity/IntegrityController.php' => 'Risk',
         'Api/V1/Resources/AdminDriverResource.php' => 'Drivers',
         'Api/V1/Resources/BranchResource.php' => 'Catalogue',
         'Api/V1/Resources/CataloguePresenter.php' => 'Catalogue',
@@ -198,15 +271,20 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Resources/OfferResource.php' => 'Fulfilment',
         'Api/V1/Resources/OrderMoney.php' => 'Ordering',
         'Api/V1/Resources/OwnerOrderResource.php' => 'Ordering',
+        'Api/V1/Resources/RestaurantOfferPresenter.php' => 'Catalogue',
         'Api/V1/Resources/RestaurantResource.php' => 'Catalogue',
         'Api/V1/Support/ApiResponse.php' => 'Platform',
         'Api/V1/Support/CurrentCredential.php' => 'Identity',
         'Api/V1/System/AppVersionController.php' => 'Platform',
+        'Api/V1/System/ClientConfigController.php' => 'Platform',
+        'Api/V1/System/StatusController.php' => 'Platform',
         'Api/V1/System/HealthController.php' => 'Platform',
         'Api/V1/System/MetricsController.php' => 'Platform',
         'Controllers/Controller.php' => 'Platform',
         'Middleware/AssignRequestId.php' => 'Platform',
         'Middleware/AuthenticatePartner.php' => 'Partners',
+        'Middleware/AuthenticatePos.php' => 'Integrations',
+        'Middleware/EnforcesPosIdempotency.php' => 'Integrations',
         'Middleware/EnforcesIdempotency.php' => 'Platform',
         'Middleware/EnsureAccountIsActive.php' => 'Identity',
         'Middleware/HideInternalRoutesOnPublicHost.php' => 'Platform',
@@ -218,6 +296,8 @@ final class ModuleBoundariesTest extends TestCase
         'Middleware/RequireTwoFactorForAdmins.php' => 'Identity',
         'Middleware/ResolvesDriver.php' => 'Drivers',
         'Middleware/ResolvesOptionalCustomer.php' => 'Customers',
+        // The trust and safety checks on sign-in, sign-up, codes and checkout (B4).
+        'Middleware/RiskCheckpoint.php' => 'Risk',
         'Middleware/SetLocale.php' => 'Platform',
         'Middleware/UseReadReplica.php' => 'Platform',
     ];
@@ -234,18 +314,26 @@ final class ModuleBoundariesTest extends TestCase
         'Identity' => [],
         // Approving a restaurant application invites its owner (G-120).
         'Catalogue' => ['Identity'],
-        'Customers' => ['Identity'],
+        // Risk: promotion limits per phone on codes and referrals (B4).
+        'Customers' => ['Identity', 'Risk'],
         'Ordering' => ['Customers', 'Catalogue', 'Risk'],
-        'Payments' => ['Ordering'],
+        // Risk: promotion limits per mobile-money number (B4).
+        'Payments' => ['Ordering', 'Risk'],
         'Fulfilment' => ['Drivers', 'Catalogue', 'Risk'],
         'Drivers' => ['Identity'],
         'Notifications' => [],
         'Support' => [],
-        // Asked by placement, handover and cancellation; calls no module.
+        // Asked by placement, handover, cancellation, promotions and
+        // payments; calls no module.
         'Risk' => [],
         'Reporting' => ['Identity', 'Customers', 'Catalogue', 'Ordering', 'Payments', 'Fulfilment', 'Drivers', 'Notifications', 'Support', 'Risk'],
         // Reads orders and menus for its partners, read-only (G-126).
         'Partners' => ['Identity', 'Catalogue', 'Ordering'],
+        // A POS acts on its branch's orders, store and menu through those
+        // modules' own code, and reaches it through partner keys and
+        // webhooks; the courier facts it is sent come from Fulfilment and
+        // Drivers, read-only (docs/integrations/pos-api.md).
+        'Integrations' => ['Identity', 'Catalogue', 'Ordering', 'Partners', 'Fulfilment', 'Drivers'],
         'Platform' => [],
     ];
 
@@ -273,6 +361,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Customer/AuthController.php => App\Application\Devices\DeviceRegistry',
         'Api/V1/Driver/DriverSignupController.php => App\Application\Devices\DeviceRegistry',
         // Customers -> Support, Catalogue: one controller for what follows an order (rate, ask for help, dispute).
+        'Api/V1/Customer/EngagementController.php => App\Application\Disputes\AutoResolution',
+        'Api/V1/Customer/EngagementController.php => App\Application\Disputes\DisputePhotos',
         'Api/V1/Customer/EngagementController.php => App\Application\Disputes\Disputes',
         'Api/V1/Customer/EngagementController.php => App\Application\Ratings\OrderRatings',
         'Api/V1/Customer/EngagementController.php => App\Application\Support\SupportCases',
@@ -283,6 +373,8 @@ final class ModuleBoundariesTest extends TestCase
         // Payments -> Support: an owner opens a dispute from the finance screen.
         'Api/V1/Owner/FinanceController.php => App\Application\Disputes\Disputes',
         // Ordering -> Fulfilment: the customer's order says why its delivery failed.
+        // Ordering -> Fulfilment: the chat button's unread badge on the tracking answer.
+        'Api/V1/Resources/CustomerOrderResource.php => App\Application\Deliveries\DeliveryChat',
         'Api/V1/Resources/CustomerOrderResource.php => App\Application\Deliveries\FailedDeliveries',
     ];
 
@@ -305,6 +397,7 @@ final class ModuleBoundariesTest extends TestCase
         // Customers -> Catalogue
         'Application/Growth/DiscountCodes.php => App\Models\Branch',
         'Http/Api/V1/Admin/GrowthController.php => App\Models\Restaurant',
+        'Http/Api/V1/Admin/VoucherController.php => App\Models\Restaurant',
         'Http/Api/V1/Customer/EngagementController.php => App\Models\OrderRating',
         'Http/Api/V1/Customer/FavouriteController.php => App\Models\Restaurant',
         'Http/Api/V1/Customer/FavouriteController.php => table restaurants',
@@ -334,7 +427,6 @@ final class ModuleBoundariesTest extends TestCase
         'Http/Api/V1/Admin/AccountController.php => table drivers',
         'Http/Api/V1/Auth/LoginController.php => App\Models\Driver',
         // Notifications -> Drivers
-        'Application/Notifications/LiveActivities.php => App\Models\Driver',
         'Application/Notifications/PushNotifier.php => App\Models\Driver',
         'Http/Api/V1/Devices/DeviceController.php => App\Models\Driver',
         // Notifications -> Fulfilment
@@ -356,6 +448,9 @@ final class ModuleBoundariesTest extends TestCase
         'Application/Settlements/Reconciliation.php => table branches',
         'Application/Settlements/SettlementGenerator.php => table branches',
         'Application/Settlements/SettlementGenerator.php => table restaurants',
+        // The same city filter as the statement it feeds (close-out: vouchers).
+        'Application/Settlements/VoucherFunding.php => table branches',
+        'Application/Settlements/VoucherFunding.php => table restaurants',
         'Http/Api/V1/Admin/FinanceController.php => App\Models\Restaurant',
         'Http/Api/V1/Owner/FinanceController.php => App\Models\Branch',
         'Http/Api/V1/Owner/FinanceController.php => App\Models\Restaurant',
@@ -370,6 +465,7 @@ final class ModuleBoundariesTest extends TestCase
         'Http/Api/V1/Owner/FinanceController.php => App\Models\Dispute',
         'Http/Api/V1/Resources/FinancePresenter.php => App\Models\Dispute',
         'Http/Api/V1/Resources/FinancePresenter.php => App\Models\DisputeEvent',
+        'Http/Api/V1/Resources/FinancePresenter.php => App\Models\DisputePhoto',
         // Platform -> Catalogue
         'Application/Cities/CityDirectory.php => App\Models\DeliveryZone',
         'Application/Events/DomainEvents.php => App\Models\Branch',
@@ -413,10 +509,14 @@ final class ModuleBoundariesTest extends TestCase
         'Application/Support/SupportCases.php => App\Models\Branch',
         // Support -> Fulfilment
         'Application/Support/SupportCases.php => App\Models\Delivery',
+        // Support -> Risk: an open flag stops an automatic resolution.
+        'Application/Disputes/AutoResolution.php => App\Models\RiskFlag',
         // Support -> Ordering
+        'Application/Disputes/AutoResolution.php => App\Models\Order',
         'Application/Disputes/Disputes.php => App\Models\Order',
         'Application/Support/SupportCases.php => App\Models\Order',
         // Support -> Payments
+        'Application/Disputes/AutoResolution.php => App\Models\Payment',
         'Application/Disputes/Disputes.php => App\Models\Payment',
         'Application/Disputes/Disputes.php => App\Models\SettlementAdjustment',
     ];

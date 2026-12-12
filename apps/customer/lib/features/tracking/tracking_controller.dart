@@ -8,6 +8,7 @@ import '../session/customer_session.dart';
 import '../../l10n/tr.dart';
 import '../../services/customer_live_updates.dart';
 import '../../services/live_order_card.dart';
+import '../../services/analytics.dart';
 
 /// Following a real order.
 ///
@@ -143,8 +144,10 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
   /// A proxy number when a provider supplies one. Never the driver's own.
   String? get driverContact => _tracking?.driverContact;
 
-  /// The backend's estimate, when it gave one. No local arithmetic.
-  DateTime? get arrivingAt => _tracking?.dropoffEtaAt;
+  /// The backend's estimate, when it gave one: the delivery's, or before a
+  /// driver is found the kitchen's prep time (close-out). No local
+  /// arithmetic.
+  DateTime? get arrivingAt => _tracking?.arrivalEtaAt;
 
   /// The last driver's first name seen for this order, kept after the
   /// delivery ends: the customer may still call back for a while
@@ -387,6 +390,7 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
     // Delivered earns points; cancelled does not. The server decides which,
     // and these only re-read what it decided.
     if (status == 'delivered') {
+      Analytics.instance.trackOnce(AnalyticsEvent.orderDelivered, _order!.id, {'order_id': _order!.id});
       await onDelivered?.call();
     } else if (status == 'cancelled') {
       await onCancelled?.call();

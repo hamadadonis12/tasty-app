@@ -48,6 +48,12 @@ return [
     'driver_documents_expired_days' => (int) env('RETENTION_DRIVER_DOCUMENTS_EXPIRED_DAYS', 90),
     'driver_documents_ended_days' => (int) env('RETENTION_DRIVER_DOCUMENTS_ENDED_DAYS', 90),
 
+    // Restaurant papers (close-out A5), the same rules: refused or replaced,
+    // expired, and the restaurant closed.
+    'restaurant_documents_rejected_days' => (int) env('RETENTION_RESTAURANT_DOCUMENTS_REJECTED_DAYS', 30),
+    'restaurant_documents_expired_days' => (int) env('RETENTION_RESTAURANT_DOCUMENTS_EXPIRED_DAYS', 90),
+    'restaurant_documents_ended_days' => (int) env('RETENTION_RESTAURANT_DOCUMENTS_ENDED_DAYS', 90),
+
     // Failed queue jobs, kept for investigation (queue:prune-failed).
     'failed_jobs_hours' => (int) env('RETENTION_FAILED_JOBS_HOURS', 168),
 

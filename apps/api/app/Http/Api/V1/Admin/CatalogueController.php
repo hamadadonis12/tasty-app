@@ -91,11 +91,14 @@ final class CatalogueController extends Controller
         $validated = $request->validate([
             'status' => ['nullable', Rule::in(['published', 'hidden'])],
             'with_comment' => ['nullable', 'boolean'],
+            // Reported by the restaurant as abusive (restaurant portal, "Reviews"), oldest report first.
+            'reported' => ['nullable', 'boolean'],
         ]);
 
         $ratings = OrderRating::query()
             ->when(isset($validated['status']), fn ($q) => $q->where('status', $validated['status']))
             ->when($request->boolean('with_comment'), fn ($q) => $q->whereNotNull('comment'))
+            ->when($request->boolean('reported'), fn ($q) => $q->reportedAndUnhandled()->reorder()->orderBy('reported_at'))
             ->with(['order:id,public_id,reference', 'restaurant:id,name', 'driver.user:id,name', 'moderator:id,name'])
             ->orderByDesc('id')
             ->paginate(25);
@@ -111,6 +114,10 @@ final class CatalogueController extends Controller
             'status' => $r->getAttribute('status'),
             'moderation_code' => $r->getAttribute('moderation_code'),
             'moderated_by' => $r->getRelationValue('moderator')?->getAttribute('name'),
+            'reply' => $r->getAttribute('reply'),
+            'reported_at' => $r->getAttribute('reported_at')?->toIso8601String(),
+            'report_reason' => $r->getAttribute('report_reason'),
+            'report_note' => $r->getAttribute('report_note'),
             'created_at' => $r->getAttribute('created_at')?->toIso8601String(),
         ]));
 

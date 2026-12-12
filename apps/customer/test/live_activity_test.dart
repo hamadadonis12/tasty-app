@@ -17,12 +17,19 @@ LiveOrderCardContent content({String orderId = 'order-1', String status = 'picke
       status: status,
       etaAt: DateTime.utc(2026, 12, 10, 12, 45),
       restaurantName: 'Burger Palace',
-      headline: 'Your order is on its way',
-      etaWindow: 'Arriving around 12:45',
+      headline: 'On the way to you',
+      sentence: 'Your order is on its way',
+      etaWindow: '12:40 – 12:55',
+      etaFrom: DateTime.utc(2026, 12, 10, 12, 40),
+      etaTo: DateTime.utc(2026, 12, 10, 12, 55),
       driverName: 'Papy',
-      progress: 0.8,
+      vehicleModel: 'TVS Apache',
+      plate: 'KN 1234 AB',
+      step: 2,
+      stepFraction: 0.5,
       onTime: true,
       stage: stage,
+      logoAsset: 'assets/logos/burger-lab.png',
     );
 
 /// The iPhone Live Activity, the home screen widgets and the closed app's
@@ -33,14 +40,29 @@ void main() {
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
   group('the Live Activity state', () {
-    test('has the Swift ContentState fields, by name', () {
-      expect(content().toActivityState(), {
+    test('has the Swift ContentState fields, by name and in order', () {
+      final state = content().toActivityState();
+      expect(state, {
+        'restaurant': 'Burger Palace',
         'headline': 'Your order is on its way',
         'status': 'picked_up',
-        'progress': 0.8,
-        'etaEpoch': DateTime.utc(2026, 12, 10, 12, 45).millisecondsSinceEpoch / 1000,
+        'step': 2,
+        'stepFraction': 0.5,
+        'etaFrom': DateTime.utc(2026, 12, 10, 12, 40).millisecondsSinceEpoch / 1000,
+        'etaTo': DateTime.utc(2026, 12, 10, 12, 55).millisecondsSinceEpoch / 1000,
+        'onTime': true,
         'driverName': 'Papy',
+        'vehicleModel': 'TVS Apache',
+        'plate': 'KN 1234 AB',
+        'driverAvatar': null,
+        'reference': 'TL-1000',
+        'deepLink': 'tastylife://open/order/order-1',
       });
+      // The same order as the API sends (LiveActivityTest::STATE_FIELDS).
+      expect(state.keys.toList(), [
+        'restaurant', 'headline', 'status', 'step', 'stepFraction', 'etaFrom', 'etaTo', 'onTime',
+        'driverName', 'vehicleModel', 'plate', 'driverAvatar', 'reference', 'deepLink',
+      ]);
     });
 
     test('says nothing it was not told', () {
@@ -50,18 +72,22 @@ void main() {
         headline: 'Sent to the restaurant',
         etaWindow: '',
         driverName: '',
-        progress: 0.1,
         onTime: null,
         stage: 'placed/',
       );
-      expect(bare.toActivityState()['etaEpoch'], isNull);
-      expect(bare.toActivityState()['driverName'], isNull);
+      final state = bare.toActivityState();
+      for (final field in ['etaFrom', 'etaTo', 'onTime', 'driverName', 'vehicleModel', 'plate', 'driverAvatar']) {
+        expect(state[field], isNull, reason: field);
+      }
+      // Without a sentence, the stage's words.
+      expect(state['headline'], 'Sent to the restaurant');
     });
   });
 
   group('the iPhone Live Activity', () {
     late List<MethodCall> calls;
     late bool supported;
+    late Object? appGroup;
     late List<String> sent;
     late List<String> forgotten;
     late LiveActivityMirror mirror;
@@ -69,12 +95,14 @@ void main() {
     setUp(() {
       calls = [];
       supported = true;
+      appGroup = {'id': 'group.com.hagobsarkissian.tastylife', 'reachable': true};
       sent = [];
       forgotten = [];
       messenger.setMockMethodCallHandler(const MethodChannel(LiveActivityMirror.channelName), (call) async {
         calls.add(call);
         return switch (call.method) {
           'isSupported' => supported,
+          'appGroup' => appGroup,
           'start' => true,
           _ => null,
         };
@@ -92,12 +120,16 @@ void main() {
       expect(await mirror.show(content()), isTrue);
       expect(await mirror.show(content(stage: 'picked_up/arrived')), isTrue);
 
-      expect(calls.map((c) => c.method), ['isSupported', 'start', 'update']);
-      final start = calls[1].arguments as Map;
+      // The App Group is asked about once, before the first card.
+      expect(calls.map((c) => c.method), ['isSupported', 'appGroup', 'start', 'update']);
+      final start = calls[2].arguments as Map;
       expect(start['orderId'], 'order-1');
       expect(start['reference'], 'TL-1000');
       expect(start['restaurant'], 'Burger Palace');
-      expect(start['etaLabel'], isNotEmpty);
+      // The logos to copy into the App Group, and the card's own words.
+      expect(start['logoAsset'], 'assets/logos/burger-lab.png');
+      expect(start['appLogoAsset'], 'assets/logos/tasty-life.png');
+      expect((start['labels'] as Map).keys, containsAll(['onTime', 'late', 'track', 'sent', 'preparing', 'onTheWay']));
       expect((start['state'] as Map)['headline'], 'Your order is on its way');
       expect(mirror.activeOrderId, 'order-1');
     });
@@ -107,9 +139,9 @@ void main() {
       await mirror.show(content(orderId: 'order-2'));
       await mirror.show(content(stage: 'picked_up/arrived'));
 
-      expect(calls.map((c) => c.method), ['isSupported', 'start', 'start', 'update']);
-      expect((calls[2].arguments as Map)['orderId'], 'order-2');
-      expect((calls[3].arguments as Map)['orderId'], 'order-1');
+      expect(calls.map((c) => c.method), ['isSupported', 'appGroup', 'start', 'start', 'update']);
+      expect((calls[3].arguments as Map)['orderId'], 'order-2');
+      expect((calls[4].arguments as Map)['orderId'], 'order-1');
       expect(forgotten, isEmpty);
       expect(mirror.activeOrderIds, {'order-1', 'order-2'});
 
@@ -149,6 +181,40 @@ void main() {
       supported = false;
       expect(await mirror.show(content()), isFalse);
       expect(calls.map((c) => c.method), ['isSupported']);
+    });
+
+    test('the App Group comes from the native side (APP_GROUP_ID), asked once', () async {
+      expect(mirror.appGroupId, isNull);
+      await mirror.show(content());
+      await mirror.show(content(orderId: 'order-2'));
+
+      expect(calls.where((c) => c.method == 'appGroup'), hasLength(1));
+      expect(mirror.appGroupId, 'group.com.hagobsarkissian.tastylife');
+      expect(mirror.appGroupReachable, isTrue);
+    });
+
+    test('an App Group not shared with the app is noted, and the card still starts', () async {
+      appGroup = {'id': 'group.com.hagobsarkissian.tastylife', 'reachable': false};
+      expect(await mirror.show(content()), isTrue);
+      expect(mirror.appGroupReachable, isFalse);
+      expect(calls.map((c) => c.method), ['isSupported', 'appGroup', 'start']);
+    });
+
+    test('an older native side that does not know "appGroup" changes nothing', () async {
+      messenger.setMockMethodCallHandler(const MethodChannel(LiveActivityMirror.channelName), (call) async {
+        calls.add(call);
+        return switch (call.method) {
+          'isSupported' => true,
+          'appGroup' => throw MissingPluginException(),
+          'start' => true,
+          _ => null,
+        };
+      });
+      expect(await mirror.show(content()), isTrue);
+      expect(await mirror.show(content(orderId: 'order-2')), isTrue);
+      expect(mirror.appGroupId, isNull);
+      expect(mirror.appGroupReachable, isNull);
+      expect(calls.map((c) => c.method), ['isSupported', 'appGroup', 'start', 'start']);
     });
 
     test('never on Android', () async {
@@ -208,8 +274,17 @@ void main() {
       expect(update['orderId'], 'order-1');
       expect(update['restaurant'], 'Burger Palace');
       expect(update['headline'], 'Your order is on its way');
-      expect(update['progress'], 0.8);
-      expect((update['labels'] as Map).keys, containsAll(['noOrder', 'order', 'arriving']));
+      // The Live Activity's fields, so both systems draw the same card.
+      expect(update['step'], 2);
+      expect(update['stepFraction'], 0.5);
+      expect(update['vehicleModel'], 'TVS Apache');
+      expect(update['plate'], 'KN 1234 AB');
+      expect(update['deepLink'], 'tastylife://open/order/order-1');
+      expect(update['logoAsset'], 'assets/logos/burger-lab.png');
+      final labels = update['labels'] as Map;
+      expect(labels.keys, containsAll(['noOrder', 'order', 'onTime', 'late', 'track', 'sentencePreparing']));
+      // A template the Android side fills in while the app is closed.
+      expect(labels['sentencePreparing'], contains('{restaurant}'));
     });
   });
 
@@ -225,6 +300,8 @@ void main() {
         'reference': 'TL-1000',
         'eta_at': '2026-12-10T12:45:00Z',
         'driver': 'Papy',
+        'vehicle_model': 'TVS Apache',
+        'plate': 'KN 1234 AB',
       }, now: now)!;
 
       expect(card.orderId, 'order-1');
@@ -233,6 +310,12 @@ void main() {
       expect(card.driverName, 'Papy');
       expect(card.etaAt, DateTime.utc(2026, 12, 10, 12, 45));
       expect(card.onTime, isTrue);
+      expect(card.vehicleModel, 'TVS Apache');
+      expect(card.plate, 'KN 1234 AB');
+      expect(card.sentence, 'Your order is on its way');
+      // The server's window: 12:40 - 12:55.
+      expect(card.etaFrom, DateTime.utc(2026, 12, 10, 12, 40));
+      expect(card.etaTo, DateTime.utc(2026, 12, 10, 12, 55));
     });
 
     test('the end of the order removes the card; other pushes are left alone', () {

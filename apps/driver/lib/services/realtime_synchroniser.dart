@@ -25,6 +25,7 @@ class RealtimeSynchroniser {
   RealtimeSynchroniser({
     required DriverRepository repository,
     this.onEvents,
+    this.onLiveEvent,
     this.onStatusChanged,
     this.isIdle,
     Duration Function(int attempt)? backoff,
@@ -39,7 +40,12 @@ class RealtimeSynchroniser {
       _live = LiveSocket(
         authorise: (socketId, channel) async =>
             (await _repository.authoriseLiveChannel(socketId: socketId, channel: channel)).valueOrNull,
-        onEvent: (_, _) => wake(),
+        onEvent: (type, data) {
+          // Socket-only signals (a chat message, "typing") are never in the
+          // feed: passed on as they came (package "After ordering").
+          onLiveEvent?.call(type, data);
+          wake();
+        },
         connect: liveConnector,
       );
     }
@@ -49,6 +55,10 @@ class RealtimeSynchroniser {
 
   /// Called with the types that arrived, deduplicated.
   final void Function(Set<String> eventTypes)? onEvents;
+
+  /// Each event as the live-update socket delivered it, ids only (the chat
+  /// with the customer: docs/ops/order-chat.md).
+  final void Function(String type, Map<String, dynamic> data)? onLiveEvent;
 
   final void Function(SyncStatus status)? onStatusChanged;
 

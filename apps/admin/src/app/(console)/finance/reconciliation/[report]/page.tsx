@@ -5,6 +5,7 @@ import { Card, Empty, Table } from "@/components/ui";
 import { ApiError, api, money } from "@/lib/api";
 import { getT } from "@/lib/i18n/server";
 import type { ReconciliationReport } from "@/lib/operations-types";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,7 @@ export default async function ReconciliationPage({ params }: { params: Promise<{
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("ops.reconciliationFor", { date: r.business_date, city: r.city ?? "" })}</h1>
+      <PageHeader title={t("ops.reconciliationFor", { date: r.business_date, city: r.city ?? "" })} description={t("desc.finance.reconciliation.report")} />
 
       <Card title={t("ops.totals")}>
         <Table

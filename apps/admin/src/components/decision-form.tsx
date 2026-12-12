@@ -52,7 +52,7 @@ export function DecisionForm({
     submit(form);
   };
   const buttonClass = `rounded-xl px-3 py-2 text-sm font-semibold disabled:opacity-60 ${
-    danger ? "bg-red-700 text-white" : "bg-ink text-white"
+    danger ? "bg-red-700 text-white" : "bg-primary text-on-primary"
   }`;
 
   return (

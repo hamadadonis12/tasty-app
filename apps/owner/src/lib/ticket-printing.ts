@@ -14,6 +14,7 @@ const AUTO_KEY = "tastylife.autoPrintTickets";
 const PRINTED_KEY = "tastylife.printedTickets";
 const KEEP = 300;
 const EVENT = "tastylife:auto-print";
+const PRINTED_EVENT = "tastylife:ticket-printed";
 
 /** Statuses a kitchen still has work on; a cancelled order is not printed. */
 const PRINTABLE = new Set(["accepted", "preparing", "ready"]);
@@ -85,6 +86,20 @@ export function markPrinted(orderId: string): void {
   const list = printed().filter((id) => id !== orderId);
   list.push(orderId);
   storage()?.setItem(PRINTED_KEY, JSON.stringify(list.slice(-KEEP)));
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(PRINTED_EVENT));
+}
+
+/** For "Print ticket" to become "Reprint ticket" as soon as it has printed. */
+export function subscribePrinted(callback: () => void): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === PRINTED_KEY) callback();
+  };
+  window.addEventListener(PRINTED_EVENT, callback);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(PRINTED_EVENT, callback);
+    window.removeEventListener("storage", onStorage);
+  };
 }
 
 /** Accepted (and still being worked on) after printing was switched on. */

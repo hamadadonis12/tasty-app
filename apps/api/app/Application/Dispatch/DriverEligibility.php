@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Application\Dispatch;
 
+use App\Application\Cities\CashLimits;
 use App\Application\Drivers\DocumentExpiry;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Deliveries\DriverCash;
 use App\Domain\Drivers\VehicleType;
+use App\Domain\Orders\OrderPaymentMethod;
 use App\Models\Branch;
 use App\Models\Delivery;
 use App\Models\Driver;
@@ -43,6 +46,13 @@ final class DriverEligibility
     public const NO_VEHICLE = 'no_active_vehicle';
 
     public const CITY = 'other_city';
+
+    /**
+     * Holds more cash for TastyLife than their city allows, and the order is
+     * paid in cash (enterprise gaps B2). Orders paid by mobile money still
+     * come; cash orders come again once they hand cash in.
+     */
+    public const CASH_LIMIT = 'cash_limit_reached';
 
     /** Offered as a second order, but the first is collected, grouped already, or gone (G-124). */
     public const GROUP = 'group_not_possible';
@@ -115,6 +125,11 @@ final class DriverEligibility
             return self::ZONE;
         }
 
+        // Last, as it reads the cash ledger: only for an order paid in cash.
+        if ($this->overCashLimit($driver, $order)) {
+            return self::CASH_LIMIT;
+        }
+
         return null;
     }
 
@@ -160,6 +175,29 @@ final class DriverEligibility
         }
 
         return null;
+    }
+
+    /**
+     * The driver would collect cash at the door for this order, and already
+     * holds more than their city's limit.
+     */
+    private function overCashLimit(Driver $driver, Order $order): bool
+    {
+        if ($order->paymentMethod() !== OrderPaymentMethod::Cash) {
+            return false;
+        }
+
+        $cityId = (int) $driver->getAttribute('city_id');
+        $limits = app(CashLimits::class);
+
+        // No limit for the city: no need to add up the ledger.
+        if ($limits->forCity($cityId)['limit_minor'] === null) {
+            return false;
+        }
+
+        $assessed = $limits->assess($cityId, app(DriverCash::class)->heldBy((int) $driver->getKey()));
+
+        return $assessed['level'] === CashLimits::OVER;
     }
 
     private function vehicleIsEligible(VehicleType $type, Order $order): bool

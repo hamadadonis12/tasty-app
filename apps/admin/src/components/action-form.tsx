@@ -30,9 +30,9 @@ export function ActionForm({
   const t = useT();
   const [state, submit, pending] = useActionState(action, null);
   const button = {
-    primary: "bg-ink text-white",
+    primary: "bg-primary text-on-primary",
     danger: "bg-red-700 text-white",
-    quiet: "border border-black/20 bg-white text-black",
+    quiet: "border border-black/20 bg-surface text-black",
   }[tone];
 
   return (

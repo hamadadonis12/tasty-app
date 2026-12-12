@@ -5,10 +5,10 @@ import 'order_link.dart';
 /// Links into the app from its own cards: the iPhone's Live Activity and
 /// home screen widget, and the Android home screen widget.
 ///
-///   tastylife://open/order/<id>   that order's tracker
-///   tastylife://open/home         the app as it opens normally
+/// - `tastylife://open/order/<id>`: that order's tracker
+/// - `tastylife://open/home`: the app as it opens normally
 ///
-/// Flutter hands such a link to the app as a route ("/order/<id>"), at launch
+/// Flutter hands such a link to the app as a route (`/order/<id>`), at launch
 /// and while running (FlutterDeepLinkingEnabled on the iPhone,
 /// flutter_deeplinking_enabled on Android). The order is opened through
 /// [OrderLink], which waits for Home when the link is what launched the app.

@@ -68,7 +68,7 @@ export function PromotionEdit({
         <button
           type="submit"
           disabled={pending}
-          className="rounded-lg bg-ink px-3 py-1.5 font-semibold text-white disabled:opacity-60"
+          className="rounded-lg bg-primary px-3 py-1.5 font-semibold text-on-primary disabled:opacity-60"
         >
           {pending ? t("common.saving") : t("common.save")}
         </button>

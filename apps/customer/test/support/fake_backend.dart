@@ -3,6 +3,8 @@ import 'package:customer/api/api_error.dart';
 import 'package:customer/api/app_config.dart';
 import 'package:customer/api/result.dart';
 import 'package:customer/domain/models/branch_status.dart';
+import 'package:customer/data/api_browse_repository.dart';
+import 'package:customer/domain/models/browse_models.dart';
 import 'package:customer/domain/models/catalogue_models.dart';
 import 'package:customer/domain/models/checkout_models.dart';
 import 'package:customer/domain/models/customer_models.dart';
@@ -168,6 +170,22 @@ class FakeBackend {
   String orderStatus = 'dispatched';
   Completer<void>? holdNextRestaurants;
   List<SearchDish> searchResults = const [];
+
+  /// Offers restaurants run themselves (close-out), each at a branch.
+  List<RestaurantDeal> deals = [];
+
+  /// Dish id => the branch within reach that sells it (marketing links).
+  Map<String, String> dishBranches = {};
+
+  /// The restaurant list a test wants instead of the four demo storefronts
+  /// (fees, offers, ratings); null for the usual four.
+  List<ServiceableRestaurant>? restaurantsOverride;
+
+  /// What GET /customer/offers answers; null for the deals among the list.
+  List<ServiceableRestaurant>? offerRows;
+
+  /// What GET /customer/orders/usual answers.
+  List<UsualDish> usualDishes = [];
   bool trackingActive = true;
   String? trackingDriverFirstName = 'Papy';
   double? trackingDriverLat = -4.317;
@@ -296,6 +314,8 @@ class FakeBackend {
     // A point far from Gombe is out of every zone, which is how the tests
     // exercise "this address is not covered".
     if (lat < -4.35) return const [];
+    final override = restaurantsOverride;
+    if (override != null) return override;
 
     return const [
       ServiceableRestaurant(
@@ -368,11 +388,11 @@ class FakeBackend {
   // --- Offers and reviews (HungerStation plan F4, R6) ----------------------
 
   /// Per branch, the offers the restaurant list carries; none by default.
-  final Map<String, List<RestaurantOffer>> offersByBranch = {};
+  final Map<String, List<StorefrontOffer>> offersByBranch = {};
 
   /// The offers the menu carries, or null like an API that sends none
   /// there (the list's then stand).
-  List<RestaurantOffer>? menuOffers;
+  List<StorefrontOffer>? menuOffers;
 
   /// Per restaurant id, what GET /customer/restaurants/{id}/ratings
   /// answers; a restaurant not here has no ratings.
@@ -408,11 +428,17 @@ class FakeBackend {
             currency: r.currency,
             branchState: stateByBranch[r.branchId] ?? r.branchState,
             deliveryFeeCentimes: deliveryFeeByBranch[r.branchId] ?? r.deliveryFeeCentimes,
+            freeDelivery: r.freeDelivery,
             freeDeliveryOverCentimes: freeDeliveryOverByBranch[r.branchId] ?? r.freeDeliveryOverCentimes,
+            minimumOrderCentimes: r.minimumOrderCentimes,
             smallOrderThresholdCentimes: smallOrderThresholdByBranch[r.branchId] ?? r.smallOrderThresholdCentimes,
+            smallOrderFeeCentimes: r.smallOrderFeeCentimes,
             logoUrl: logoUrlByBranch[r.branchId] ?? r.logoUrl,
+            logoSizes: r.logoSizes,
             coverUrl: coverUrlByBranch[r.branchId] ?? r.coverUrl,
+            coverSizes: r.coverSizes,
             offers: offersByBranch[r.branchId] ?? r.offers,
+            source: r.source,
           ),
       ];
 
@@ -694,7 +720,18 @@ class FakeAuthRepository implements AuthRepository {
     backend.inbox = [
       for (final n in backend.inbox)
         (id == null || n.id == id)
-            ? InboxNotification(id: n.id, type: n.type, title: n.title, body: n.body, read: true, createdAt: n.createdAt)
+            ? InboxNotification(
+                id: n.id,
+                type: n.type,
+                title: n.title,
+                body: n.body,
+                read: true,
+                createdAt: n.createdAt,
+                orderId: n.orderId,
+                supportCaseId: n.supportCaseId,
+                imageUrl: n.imageUrl,
+                link: n.link,
+              )
             : n,
     ];
     return const Success<void>(null);
@@ -904,6 +941,29 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   }
 
   @override
+  Future<Result<List<RestaurantDeal>>> deals({
+    required double lat,
+    required double lng,
+  }) async {
+    // Not recorded in calls: it is asked alongside the restaurant list, and
+    // tests count those calls.
+    return Success([
+      for (final deal in backend.deals)
+        if (backend.restaurantsFor(lat, lng).any((r) => r.branchId == deal.branchId)) deal,
+    ]);
+  }
+
+  @override
+  Future<Result<String?>> branchSellingDish({
+    required String itemId,
+    required double lat,
+    required double lng,
+  }) async {
+    backend.calls.add('dish:$itemId');
+    return Success(backend.dishBranches[itemId]);
+  }
+
+  @override
   Future<Result<BranchMenu>> menu({
     required String branchId,
     required double lat,
@@ -935,6 +995,7 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
         deliveryFeeFromCentimes: backend.deliveryFeeFromCentimes,
         popularItemIds: List.of(backend.popularItemIds),
         offers: backend.menuOffers,
+        deals: [for (final deal in backend.deals) if (deal.branchId == branchId) deal],
       ),
     );
   }
@@ -956,6 +1017,33 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
     }
 
     return Success(backend.ratingsByRestaurant[restaurantId] ?? const RestaurantRatings(average: null, count: 0));
+  }
+}
+
+/// The Offers list and "Your usual", from the fake's own answers.
+class FakeBrowseRepository implements BrowseRepository {
+  FakeBrowseRepository(this.backend);
+
+  final FakeBackend backend;
+
+  @override
+  Future<Result<List<ServiceableRestaurant>>> offers({required double lat, required double lng}) async {
+    backend.calls.add('offers');
+    final rows = backend.offerRows ??
+        backend
+            .restaurantsFor(lat, lng)
+            .where((r) => r.offers.isNotEmpty || r.freeDelivery || r.promoted)
+            .toList();
+    return Success(rows);
+  }
+
+  @override
+  Future<Result<List<UsualDish>>> usualDishes() async {
+    backend.calls.add('usual');
+    if (backend.token == null) {
+      return const Failure(ApiFailure(code: ApiErrorCode.unauthenticated, message: 'Not signed in.'));
+    }
+    return Success(List.of(backend.usualDishes));
   }
 }
 
@@ -1604,6 +1692,7 @@ CustomerSession installFakeBackend(
         developmentTools: true,
       ),
       session: session,
+      browseRepository: FakeBrowseRepository(backend),
     ),
   );
 

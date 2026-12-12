@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { advanceOrder } from "@/lib/actions";
 import { useIntentKey } from "@/lib/intent-key";
 import { ErrorPanel } from "@/components/ui";
+import { printIfAutoPrinting } from "@/components/print-ticket";
 import { useT } from "@/components/i18n-provider";
 import type { MessageKey } from "@/lib/i18n/translate";
 
@@ -28,7 +29,16 @@ const LABELS: Record<string, MessageKey> = {
  * itself could let a branch mark food delivered that never left the counter.
  * An order with no allowed stages renders nothing at all.
  */
-export function StageActions({ orderId, stages }: { orderId: string; stages: string[] }) {
+export function StageActions({
+  orderId,
+  stages,
+  branchId = null,
+}: {
+  orderId: string;
+  stages: string[];
+  /** The order's branch: accepting prints its ticket when automatic printing is on for it here. */
+  branchId?: string | null;
+}) {
   const t = useT();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +69,8 @@ export function StageActions({ orderId, stages }: { orderId: string; stages: str
       if (result.ok) {
         intent.done();
         setDone(label(stage));
+        // Kitchen ticket at the moment of accepting (restaurant portal, "Kitchen tickets").
+        if (stage === "accepted") printIfAutoPrinting(orderId, branchId);
       } else {
         // Kept on screen beside the button. A toast that vanishes is how
         // somebody believes an order was accepted when it was not.
@@ -79,7 +91,7 @@ export function StageActions({ orderId, stages }: { orderId: string; stages: str
             className={`min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 ${
               stage === "cancelled"
                 ? "border border-red-300 bg-white text-red-700"
-                : "bg-ink text-white"
+                : "bg-primary text-on-primary"
             }`}
           >
             {pending ? t("common.working") : label(stage)}
