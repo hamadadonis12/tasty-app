@@ -1147,6 +1147,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/deals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customer.deals.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/deliveries": {
         parameters: {
             query?: never;
@@ -3329,6 +3345,56 @@ export interface paths {
         patch: operations["owner.menu.options.update"];
         trace?: never;
     };
+    "/owner/branches/{branch}/menu/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rows from the table: {items: [{id, price_centimes?, availability?, category_id?}], dry_run?} */
+        patch: operations["owner.menu.bulk"];
+        trace?: never;
+    };
+    "/owner/branches/{branch}/menu/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A spreadsheet (CSV), as exported below */
+        post: operations["owner.menu.import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/menu/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["owner.menu.export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/owner/branches/{branch}/menu/categories/{category}/serving-times": {
         parameters: {
             query?: never;
@@ -3637,6 +3703,121 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["customer.notification-settings.update"];
+        trace?: never;
+    };
+    "/owner/branches/{branch}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Offers that apply to this branch: its own and the restaurant-wide ones */
+        get: operations["owner.offers.index"];
+        put?: never;
+        post: operations["owner.offers.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/offers/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What customers would read, for the form as it stands. Saves nothing */
+        post: operations["owner.offers.preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/offers/{offer}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["owner.offers.update"];
+        trace?: never;
+    };
+    "/owner/branches/{branch}/offers/{offer}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause, resume or end */
+        post: operations["owner.offers.state"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.offers.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/offers/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.offers.settings"];
+        put: operations["admin.offers.settings.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/offers/{offer}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.offers.review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/owner/restaurants/{restaurant}/setup": {
@@ -4632,6 +4813,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/owner/branches/{branch}/reports/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The same figures as a spreadsheet (restaurant portal, "Sales reports"):
+         *     one file with a section per table, headings in the reader's language,
+         *     amounts in the currency's main unit (francs, dollars) rather than
+         *     centimes
+         */
+        get: operations["owner.branches.reports.export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/owner/restaurants": {
         parameters: {
             query?: never;
@@ -4793,6 +4996,70 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["admin.restaurant-applications.reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/restaurants/{restaurant}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customer.restaurants.reviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["owner.reviews.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/reviews/{rating}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["owner.reviews.reply"];
+        post?: never;
+        delete: operations["owner.reviews.reply.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/reviews/{rating}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["owner.reviews.report"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5185,6 +5452,9 @@ export interface components {
             /** Format: date-time */
             tip_added_at: string | null;
             leave_at_door: boolean;
+            offer_id: number | null;
+            offer_discount_centimes: number;
+            offer_terms: unknown[] | null;
         };
         /**
          * OrderPaymentMethod
@@ -9354,6 +9624,8 @@ export interface operations {
             query?: {
                 status?: "published" | "hidden" | null;
                 with_comment?: boolean | null;
+                /** @description Reported by the restaurant as abusive (restaurant portal, "Reviews"), oldest report first. */
+                reported?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -10465,6 +10737,48 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "customer.deals.index": {
+        parameters: {
+            query?: {
+                city_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[][];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "admin.deliveries.index": {
@@ -11633,7 +11947,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown;
+                        data: string;
                         meta: unknown[];
                     } | {
                         data: {
@@ -17207,6 +17521,7 @@ export interface operations {
                              *     a driver's cash from customers), taken off the net (review F1, F4).
                              */
                             cash_held_minor: number;
+                            offers_minor: number;
                             net_minor: number;
                             /**
                              * @description Which way the money goes: to the party, or owed by it to
@@ -17231,6 +17546,7 @@ export interface operations {
                                 commission_minor: number;
                                 adjustment_minor: number;
                                 cash_held_minor: number;
+                                offer_minor: number;
                                 net_minor: number;
                             }[];
                         };
@@ -17990,6 +18306,7 @@ export interface operations {
                              *     a driver's cash from customers), taken off the net (review F1, F4).
                              */
                             cash_held_minor: number;
+                            offers_minor: number;
                             net_minor: number;
                             /**
                              * @description Which way the money goes: to the party, or owed by it to
@@ -18014,6 +18331,7 @@ export interface operations {
                                 commission_minor: number;
                                 adjustment_minor: number;
                                 cash_held_minor: number;
+                                offer_minor: number;
                                 net_minor: number;
                             }[];
                         };
@@ -18141,6 +18459,7 @@ export interface operations {
                              *     a driver's cash from customers), taken off the net (review F1, F4).
                              */
                             cash_held_minor: number;
+                            offers_minor: number;
                             net_minor: number;
                             /**
                              * @description Which way the money goes: to the party, or owed by it to
@@ -18165,6 +18484,7 @@ export interface operations {
                                 commission_minor: number;
                                 adjustment_minor: number;
                                 cash_held_minor: number;
+                                offer_minor: number;
                                 net_minor: number;
                             }[];
                         };
@@ -19830,6 +20150,12 @@ export interface operations {
                                     description: string | null;
                                     price_centimes: number;
                                     image_url: null;
+                                    /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                                    image_variants: {
+                                        thumb: null;
+                                        medium: null;
+                                    };
+                                    category_id: string;
                                     position: number;
                                     /** @enum {string} */
                                     availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -20070,6 +20396,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -20225,6 +20557,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -20336,6 +20674,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -20508,6 +20852,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -20609,6 +20959,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -20709,6 +21065,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -20809,6 +21171,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -20916,6 +21284,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -21017,6 +21391,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -21124,6 +21504,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -21199,6 +21585,244 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.menu.bulk": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        /** Format: uuid */
+                        id: string;
+                        price_centimes?: number | null;
+                        availability?: string | null;
+                        /** Format: uuid */
+                        category_id?: string | null;
+                    }[];
+                    dry_run?: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            dry_run: boolean;
+                            valid: boolean;
+                            saved: number;
+                            summary: {
+                                /** @constant */
+                                update: 0;
+                                /** @constant */
+                                create: 0;
+                                /** @constant */
+                                unchanged: 0;
+                                /** @constant */
+                                problems: 0;
+                            } | {
+                                /** @constant */
+                                update: 0;
+                                /** @constant */
+                                create: 0;
+                                /** @constant */
+                                unchanged: 0;
+                                /** @constant */
+                                problems: 1;
+                            };
+                            rows: unknown[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.menu.import": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 1024 kilobytes.
+                     */
+                    file: string;
+                    dry_run?: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            dry_run: boolean;
+                            valid: boolean;
+                            saved: number;
+                            summary: {
+                                /** @constant */
+                                update: 0;
+                                /** @constant */
+                                create: 0;
+                                /** @constant */
+                                unchanged: 0;
+                                /** @constant */
+                                problems: 0;
+                            } | {
+                                /** @constant */
+                                update: 0;
+                                /** @constant */
+                                create: 0;
+                                /** @constant */
+                                unchanged: 0;
+                                /** @constant */
+                                problems: 1;
+                            };
+                            rows: unknown[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.menu.export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=UTF-8": string;
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     "owner.menu.categories.serving-times": {
@@ -22386,6 +23010,655 @@ export interface operations {
             };
         };
     };
+    "owner.offers.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            name: unknown;
+                            kind: string | null;
+                            percent_bps: number;
+                            amount_minor: number;
+                            max_discount_minor: unknown;
+                            buy_quantity: number;
+                            get_quantity: number;
+                            currency: unknown;
+                            scope: string | null;
+                            targets: {
+                                id: unknown;
+                                name: unknown;
+                            }[] | {
+                                id: string;
+                                name: string;
+                            }[];
+                            branch: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            min_subtotal_minor: number;
+                            schedule: unknown;
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            max_uses_total: unknown;
+                            max_uses_per_customer: unknown;
+                            uses_count: number;
+                            state: string | null;
+                            state_label: string | null;
+                            review_status: string | null;
+                            review_note: unknown;
+                            /** @description Whether a customer ordering now would get it (dates, times, limits). */
+                            live_now: boolean;
+                            customer_text: {
+                                headline: string;
+                                conditions: string[];
+                            };
+                            created_at: string | null;
+                        }[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.offers.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            name: unknown;
+                            kind: string | null;
+                            percent_bps: number;
+                            amount_minor: number;
+                            max_discount_minor: unknown;
+                            buy_quantity: number;
+                            get_quantity: number;
+                            currency: unknown;
+                            scope: string | null;
+                            targets: {
+                                id: unknown;
+                                name: unknown;
+                            }[] | {
+                                id: string;
+                                name: string;
+                            }[];
+                            branch: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            min_subtotal_minor: number;
+                            schedule: unknown;
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            max_uses_total: unknown;
+                            max_uses_per_customer: unknown;
+                            uses_count: number;
+                            state: string | null;
+                            state_label: string | null;
+                            review_status: string | null;
+                            review_note: unknown;
+                            /** @description Whether a customer ordering now would get it (dates, times, limits). */
+                            live_now: boolean;
+                            customer_text: {
+                                headline: string;
+                                conditions: string[];
+                            };
+                            created_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.offers.preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            headline: string;
+                            conditions: string[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.offers.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+                offer: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            name: unknown;
+                            kind: string | null;
+                            percent_bps: number;
+                            amount_minor: number;
+                            max_discount_minor: unknown;
+                            buy_quantity: number;
+                            get_quantity: number;
+                            currency: unknown;
+                            scope: string | null;
+                            targets: {
+                                id: unknown;
+                                name: unknown;
+                            }[] | {
+                                id: string;
+                                name: string;
+                            }[];
+                            branch: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            min_subtotal_minor: number;
+                            schedule: unknown;
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            max_uses_total: unknown;
+                            max_uses_per_customer: unknown;
+                            uses_count: number;
+                            state: string | null;
+                            state_label: string | null;
+                            review_status: string | null;
+                            review_note: unknown;
+                            /** @description Whether a customer ordering now would get it (dates, times, limits). */
+                            live_now: boolean;
+                            customer_text: {
+                                headline: string;
+                                conditions: string[];
+                            };
+                            created_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.offers.state": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+                offer: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    state: "paused" | "active" | "stopped";
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            name: unknown;
+                            kind: string | null;
+                            percent_bps: number;
+                            amount_minor: number;
+                            max_discount_minor: unknown;
+                            buy_quantity: number;
+                            get_quantity: number;
+                            currency: unknown;
+                            scope: string | null;
+                            targets: {
+                                id: unknown;
+                                name: unknown;
+                            }[] | {
+                                id: string;
+                                name: string;
+                            }[];
+                            branch: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            min_subtotal_minor: number;
+                            schedule: unknown;
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            max_uses_total: unknown;
+                            max_uses_per_customer: unknown;
+                            uses_count: number;
+                            state: string | null;
+                            state_label: string | null;
+                            review_status: string | null;
+                            review_note: unknown;
+                            /** @description Whether a customer ordering now would get it (dates, times, limits). */
+                            live_now: boolean;
+                            customer_text: {
+                                headline: string;
+                                conditions: string[];
+                            };
+                            created_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.offers.index": {
+        parameters: {
+            query?: {
+                review?: "approved" | "pending" | "rejected" | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.offers.settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            require_approval: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.offers.settings.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    require_approval: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            require_approval: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.offers.review": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                offer: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    decision: "approve" | "reject";
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            review_status: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "owner.restaurants.setup": {
         parameters: {
             query?: never;
@@ -22998,6 +24271,17 @@ export interface operations {
                                 valid: boolean;
                                 reason: string | null;
                                 message: string | null;
+                            } | null;
+                            /**
+                             * @description The restaurant's offer applied, or null: its words, and what it
+                             *     takes off the food and the delivery fee. In payable_total_centimes.
+                             */
+                            offer: {
+                                id: string;
+                                label: string;
+                                food_centimes: string;
+                                delivery_centimes: string;
+                                amount_centimes: string;
                             } | null;
                             lines: unknown[];
                             /** @constant */
@@ -27390,10 +28674,7 @@ export interface operations {
     };
     "owner.branches.reports": {
         parameters: {
-            query?: {
-                from?: string | null;
-                to?: string | null;
-            };
+            query?: never;
             header?: never;
             path: {
                 branch: string;
@@ -27459,6 +28740,42 @@ export interface operations {
                                 reason: string | "Non enregistré";
                                 count: number;
                             }[];
+                            /** @description Ten best sellers (top_items keeps its five for older portals). */
+                            best_dishes: {
+                                name: string;
+                                quantity: number;
+                                revenue_centimes: number;
+                                currency: string;
+                            }[];
+                            /**
+                             * @description When orders come in: a count per day of the week (1 = Monday)
+                             *     and hour, on the branch's clock, every cell present.
+                             */
+                            busy_hours: {
+                                day: number;
+                                hour: number;
+                                orders: string | 0;
+                            }[];
+                            /** @description Customers' stars per week (Monday to Sunday), published ratings only. */
+                            ratings_trend: {
+                                week_of: string;
+                                ratings: number;
+                                average: number | null;
+                            }[];
+                            /**
+                             * @description The same length of time just before, to compare with: the
+                             *     figures that matter for "better or worse than last time".
+                             */
+                            previous: unknown[];
+                            current: {
+                                orders_placed: number;
+                                orders_delivered: number;
+                                orders_cancelled: number;
+                                revenue_centimes: number;
+                                average_order_centimes: number;
+                                average_rating: number | null;
+                                ratings: number;
+                            };
                         };
                         meta: unknown[];
                     } | {
@@ -27490,7 +28807,61 @@ export interface operations {
                 };
                 content?: never;
             };
-            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.branches.reports.export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=UTF-8": string;
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "owner.restaurants.index": {
@@ -28170,6 +29541,328 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "customer.restaurants.reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "owner.reviews.index": {
+        parameters: {
+            query?: {
+                score?: number | null;
+                filter?: "all" | "with_comment" | "unanswered" | "reported" | null;
+            };
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.reviews.reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+                rating: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reply: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            order_reference: string | null;
+                            branch: string | null;
+                            score: number;
+                            comment: unknown;
+                            created_at: string | null;
+                            reply: unknown;
+                            replied_at: string | null;
+                            reported: boolean;
+                            report_reason: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "owner.reviews.reply.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+                rating: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            order_reference: string | null;
+                            branch: string | null;
+                            score: number;
+                            comment: unknown;
+                            created_at: string | null;
+                            reply: unknown;
+                            replied_at: string | null;
+                            reported: boolean;
+                            report_reason: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.reviews.report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+                rating: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    reason: "abusive" | "personal_information" | "not_about_order" | "spam" | "other";
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            order_reference: string | null;
+                            branch: string | null;
+                            score: number;
+                            comment: unknown;
+                            created_at: string | null;
+                            reply: unknown;
+                            replied_at: string | null;
+                            reported: boolean;
+                            report_reason: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "admin.risk.flags.index": {
