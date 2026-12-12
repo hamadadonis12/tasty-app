@@ -147,7 +147,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 export async function apiPage<T>(
   path: string,
   options: RequestOptions = {},
-): Promise<{ items: T[]; page: number; perPage: number; total: number | null }> {
+): Promise<{ items: T[]; page: number; perPage: number; total: number | null; meta: Record<string, unknown> }> {
   const token = options.token ?? (await sessionToken());
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -186,6 +186,8 @@ export async function apiPage<T>(
     page: (meta.page as number) ?? 1,
     perPage: (meta.per_page as number) ?? 20,
     total: (meta.total as number | null) ?? null,
+    // Everything else the list came with (a summary, settings).
+    meta,
   };
 }
 

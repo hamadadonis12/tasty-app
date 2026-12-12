@@ -17,6 +17,10 @@ const NAV = [
   { href: "/", label: "nav.dashboard", needs: [] },
   { href: "/orders", label: "nav.orders", needs: ["owner.order.view"] },
   { href: "/menu", label: "nav.menu", needs: ["owner.menu.manage", "owner.inventory.manage"] },
+  // Restaurant portal, advanced pages: many dishes at once, offers, reviews.
+  { href: "/menu-table", label: "nav.menuTable", needs: ["owner.menu.manage", "owner.inventory.manage"] },
+  { href: "/offers", label: "nav.offers", needs: ["owner.menu.manage"] },
+  { href: "/reviews", label: "nav.reviews", needs: ["owner.report.view", "owner.menu.manage"] },
   { href: "/hours", label: "nav.hours", needs: ["owner.hours.manage"] },
   { href: "/menu-extras", label: "nav.menuExtras", needs: ["owner.menu.manage"] },
   { href: "/listing", label: "nav.listing", needs: ["owner.menu.manage"] },
