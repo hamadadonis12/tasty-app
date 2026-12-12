@@ -9,6 +9,7 @@ use App\Application\Events\DomainEvents;
 use App\Application\Orders\OrderPayments;
 use App\Application\Orders\OrderTips;
 use App\Application\Realtime\EventBus;
+use App\Application\Risk\PromoLimits;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Payments\PaymentGateway;
@@ -16,6 +17,7 @@ use App\Domain\Payments\PaymentMethod;
 use App\Domain\Payments\PaymentStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Events\PaymentFailed;
 use App\Jobs\RefundPayment;
 use App\Models\Customer;
 use App\Models\Order;
@@ -85,6 +87,9 @@ final class PaymentService
         }
 
         $method ??= $chosen;
+
+        // A promotion on this order limited per mobile-money number (B4).
+        app(PromoLimits::class)->paymentStarting((int) $order->id, (int) $customer->id, $payer->e164);
 
         [$payment, $created] = DB::transaction(function () use ($order, $customer, $method, $payer): array {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
@@ -706,6 +711,11 @@ final class PaymentService
 
             $payment->forceFill(['status' => $to] + array_filter($attributes, fn ($v) => $v !== null))->save();
             $this->record($payment, $from, $to, $source, $details, $eventId);
+
+            // Counted by the "failed payments" risk rules (B4).
+            if ($to === PaymentStatus::Failed && $from !== $to) {
+                event(new PaymentFailed((int) $payment->id, (int) $payment->order_id));
+            }
 
             $this->events->publish('payment.changed', [
                 'payment_id' => $payment->public_id,

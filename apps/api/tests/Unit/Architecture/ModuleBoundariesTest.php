@@ -155,10 +155,14 @@ final class ModuleBoundariesTest extends TestCase
         // Cover photos and logos (owner request, covers).
         'Api/V1/Admin/RestaurantImageController.php' => 'Catalogue',
         'Api/V1/Admin/RiskController.php' => 'Risk',
+        // Trust and safety rules, decisions and blocks on the risk page (B4).
+        'Api/V1/Admin/TrustSafetyController.php' => 'Risk',
         'Api/V1/Admin/SupportController.php' => 'Support',
         'Api/V1/AdminGate/AdminGateController.php' => 'Identity',
         'Api/V1/Auth/LoginController.php' => 'Identity',
         'Api/V1/Auth/PasswordController.php' => 'Identity',
+        // Signed-in devices and "sign out other devices" (B4).
+        'Api/V1/Auth/SessionController.php' => 'Identity',
         'Api/V1/Auth/TwoFactorController.php' => 'Identity',
         // In-app calls between an order's customer and its driver.
         'Api/V1/Calls/CallController.php' => 'Fulfilment',
@@ -183,6 +187,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Customer/PaymentController.php' => 'Payments',
         'Api/V1/Customer/ReviewController.php' => 'Catalogue',
         'Api/V1/Customer/ResolvesCustomer.php' => 'Customers',
+        // "Confirm it is you" with a code to the customer's phone (B4).
+        'Api/V1/Customer/StepUpController.php' => 'Customers',
         'Api/V1/Devices/DeviceController.php' => 'Notifications',
         'Api/V1/Driver/DriverAgreementController.php' => 'Drivers',
         'Api/V1/Driver/DriverDeliveryController.php' => 'Fulfilment',
@@ -225,6 +231,8 @@ final class ModuleBoundariesTest extends TestCase
         // Privacy choices for every app (close-out A6).
         'Api/V1/Privacy/ConsentController.php' => 'Platform',
         'Api/V1/Realtime/EventController.php' => 'Platform',
+        // Play Integrity / App Attest / DeviceCheck from the apps (B4).
+        'Api/V1/Integrity/IntegrityController.php' => 'Risk',
         'Api/V1/Resources/AdminDriverResource.php' => 'Drivers',
         'Api/V1/Resources/BranchResource.php' => 'Catalogue',
         'Api/V1/Resources/CataloguePresenter.php' => 'Catalogue',
@@ -262,6 +270,8 @@ final class ModuleBoundariesTest extends TestCase
         'Middleware/RequireTwoFactorForAdmins.php' => 'Identity',
         'Middleware/ResolvesDriver.php' => 'Drivers',
         'Middleware/ResolvesOptionalCustomer.php' => 'Customers',
+        // The trust and safety checks on sign-in, sign-up, codes and checkout (B4).
+        'Middleware/RiskCheckpoint.php' => 'Risk',
         'Middleware/SetLocale.php' => 'Platform',
         'Middleware/UseReadReplica.php' => 'Platform',
     ];
@@ -278,14 +288,17 @@ final class ModuleBoundariesTest extends TestCase
         'Identity' => [],
         // Approving a restaurant application invites its owner (G-120).
         'Catalogue' => ['Identity'],
-        'Customers' => ['Identity'],
+        // Risk: promotion limits per phone on codes and referrals (B4).
+        'Customers' => ['Identity', 'Risk'],
         'Ordering' => ['Customers', 'Catalogue', 'Risk'],
-        'Payments' => ['Ordering'],
+        // Risk: promotion limits per mobile-money number (B4).
+        'Payments' => ['Ordering', 'Risk'],
         'Fulfilment' => ['Drivers', 'Catalogue', 'Risk'],
         'Drivers' => ['Identity'],
         'Notifications' => [],
         'Support' => [],
-        // Asked by placement, handover and cancellation; calls no module.
+        // Asked by placement, handover, cancellation, promotions and
+        // payments; calls no module.
         'Risk' => [],
         'Reporting' => ['Identity', 'Customers', 'Catalogue', 'Ordering', 'Payments', 'Fulfilment', 'Drivers', 'Notifications', 'Support', 'Risk'],
         // Reads orders and menus for its partners, read-only (G-126).

@@ -21,6 +21,7 @@ use App\Models\HandoverAttempt;
 use App\Models\Order;
 use App\Models\RiskFlag;
 use App\Models\User;
+use App\Support\Security\BlindIndex;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -43,7 +44,11 @@ use Illuminate\Support\Facades\DB;
  */
 final class RiskRules
 {
-    public const RULES = ['failed_handover', 'cancellations', 'new_account_cash', 'shared_device', 'repeated_claims'];
+    public const RULES = ['failed_handover', 'cancellations', 'new_account_cash', 'shared_device', 'repeated_claims',
+        // Trust and safety v2 (enterprise gaps B4): a velocity rule or an
+        // app integrity check held or refused something; a driver sent
+        // positions made up by a mock-location app.
+        'velocity', 'app_integrity', 'mock_location'];
 
     public function __construct(
         private readonly PlatformSettings $settings,
@@ -86,6 +91,19 @@ final class RiskRules
         $raised = $this->checkCancellations($customer, $order) || $raised;
         $raised = $this->checkSharedDevices($customer, $order) || $raised;
 
+        // Trust and safety v2 (B4): counted by the velocity rules, and held
+        // when the checks before checkout said "hold" (RiskCheckpoints).
+        $context = RiskContext::fromRequest();
+        app(RiskEvents::class)->record('order_placed', $context, BlindIndex::phone($customer->getAttribute('phone')), $customer->user_id, $order->id);
+        $verdict = request()->attributes->get('risk.checkout');
+        if (is_array($verdict) && ($verdict['action'] ?? null) === 'hold') {
+            $this->raise(RiskCheckpoints::flagRule($verdict['hits']), 'customer', (string) $customer->id, [
+                'customer_id' => $customer->id,
+                'order_id' => $order->id,
+            ], RiskCheckpoints::flagDetails($verdict['hits'], 'hold', $context));
+            $order->forceFill(['risk_hold_at' => now()])->save();
+        }
+
         // An open flag from earlier (a confirmed serial canceller placing
         // again) also holds this order.
         $raised = $raised || RiskFlag::query()->where('status', 'open')->where('customer_id', $customer->id)->exists();
@@ -103,6 +121,56 @@ final class RiskRules
         if ($customer instanceof Customer) {
             $this->checkCancellations($customer, null);
         }
+
+        // For the velocity rules (B4), from the phone the order came from.
+        app(RiskEvents::class)->recordForOrder('order_cancelled', (int) $order->id);
+    }
+
+    /**
+     * A flag on a customer from the trust and safety checks (B4).
+     *
+     * @param  array<string, mixed>  $details
+     */
+    public function flagCustomer(string $rule, int $customerId, ?int $orderId, array $details): RiskFlag
+    {
+        return $this->raise($rule, 'customer', (string) $customerId, ['customer_id' => $customerId, 'order_id' => $orderId], $details);
+    }
+
+    /**
+     * A flag on a driver from the trust and safety checks (B4).
+     *
+     * @param  array<string, mixed>  $details
+     */
+    public function flagDriver(string $rule, int $driverId, array $details): RiskFlag
+    {
+        return $this->raise($rule, 'driver', (string) $driverId, ['driver_id' => $driverId], $details);
+    }
+
+    /**
+     * The customer behind a login, as the checks before checkout need it:
+     * its id and phone number (E.164).
+     *
+     * @return array{customer_id: int, phone: string|null}|null
+     */
+    public function customerOf(int $userId): ?array
+    {
+        $customer = Customer::query()->where('user_id', $userId)->first();
+
+        return $customer === null ? null : [
+            'customer_id' => (int) $customer->id,
+            'phone' => $customer->getAttribute('phone'),
+        ];
+    }
+
+    /**
+     * Whether two logins were ever signed in on the same phone (one person
+     * referring themselves, B4).
+     */
+    public function sharedInstall(int $userA, int $userB): bool
+    {
+        return DB::table('device_accounts')->where('app', 'customer')->where('user_id', $userA)
+            ->whereIn('install_id', DB::table('device_accounts')->where('app', 'customer')->where('user_id', $userB)->select('install_id'))
+            ->exists();
     }
 
     /**

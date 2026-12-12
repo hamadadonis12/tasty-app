@@ -64,6 +64,7 @@ use App\Http\Api\V1\Realtime\EventController;
 use App\Http\Api\V1\System\AppVersionController;
 use App\Http\Api\V1\System\HealthController;
 use App\Http\Api\V1\System\MetricsController;
+use App\Http\Middleware\RiskCheckpoint;
 use Illuminate\Broadcasting\BroadcastController;
 use Illuminate\Support\Facades\Route;
 
@@ -135,14 +136,14 @@ Route::post('restaurant-applications', [RestaurantApplicationController::class, 
  */
 Route::prefix('customer')->name('customer.')->group(function (): void {
     Route::post('auth/login/request', [CustomerAuthController::class, 'requestLoginCode'])
-        ->middleware('throttle:otp-request')->name('auth.login.request');
+        ->middleware(['throttle:otp-request', RiskCheckpoint::class.':otp_request'])->name('auth.login.request');
     Route::post('auth/login/verify', [CustomerAuthController::class, 'verifyLoginCode'])
-        ->middleware('throttle:otp-verify')->name('auth.login.verify');
+        ->middleware(['throttle:otp-verify', RiskCheckpoint::class.':sign_in'])->name('auth.login.verify');
 
     Route::post('auth/signup', [CustomerAuthController::class, 'beginSignup'])
-        ->middleware('throttle:otp-request')->name('auth.signup');
+        ->middleware(['throttle:otp-request', RiskCheckpoint::class.':signup'])->name('auth.signup');
     Route::post('auth/signup/verify', [CustomerAuthController::class, 'verifySignup'])
-        ->middleware('throttle:otp-verify')->name('auth.signup.verify');
+        ->middleware(['throttle:otp-verify', RiskCheckpoint::class.':signup_verify'])->name('auth.signup.verify');
 
     Route::middleware('throttle:discovery')->group(function (): void {
         Route::get('serviceability', [CustomerDiscoveryController::class, 'check'])->name('serviceability');
@@ -181,7 +182,7 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
  * the same limits as a sign-in code.
  */
 Route::post('driver/password/forgot', [DriverPasswordController::class, 'forgot'])
-    ->middleware('throttle:otp-request')->name('driver.password.forgot');
+    ->middleware(['throttle:otp-request', RiskCheckpoint::class.':otp_request,driver'])->name('driver.password.forgot');
 Route::post('driver/password/reset', [DriverPasswordController::class, 'reset'])
     ->middleware('throttle:otp-verify')->name('driver.password.reset');
 
@@ -427,7 +428,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
          * is a second order and the person it costs is the customer.
          */
         Route::post('orders', [CustomerOrderController::class, 'store'])
-            ->middleware('idempotency:required')->name('orders.store');
+            // Trust and safety checks after the replay check (B4).
+            ->middleware(['idempotency:required', RiskCheckpoint::class.':checkout'])->name('orders.store');
         Route::get('orders', [CustomerOrderController::class, 'index'])->name('orders.index');
         Route::get('orders/active', [CustomerOrderController::class, 'active'])->name('orders.active');
         Route::get('orders/{order}', [CustomerOrderController::class, 'show'])
@@ -847,3 +849,6 @@ require __DIR__.'/api_after_ordering.php';
 require __DIR__.'/api_restaurant_portal.php';
 // Restaurant cover photos and promoted banners (owner request, like HungerStation).
 require __DIR__.'/api_covers_ads.php';
+
+// Trust and safety v2 (enterprise gaps B4).
+require __DIR__.'/api_trust_safety.php';

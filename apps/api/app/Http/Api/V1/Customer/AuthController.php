@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Customer;
 
 use App\Application\Accounts\OtpService;
+use App\Application\Accounts\SignInSessions;
 use App\Application\Audit\AuditLogger;
 use App\Application\Customers\AccountDeletion;
 use App\Application\Customers\CustomerAuthService;
@@ -48,6 +49,16 @@ final class AuthController extends Controller
         }
     }
 
+    /** The signed-in devices list, and a notice for a new phone (B4). */
+    private function recordSession(Request $request, Customer $customer, string $token): void
+    {
+        $user = $customer->getRelationValue('user') ?? $customer->user()->first();
+
+        if ($user instanceof User) {
+            app(SignInSessions::class)->signedIn($user, 'customer', $token, $request);
+        }
+    }
+
     public function requestLoginCode(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -80,6 +91,7 @@ final class AuthController extends Controller
         );
 
         $this->recordDevice($request, $result['customer']);
+        $this->recordSession($request, $result['customer'], $result['token']);
 
         return ApiResponse::data([
             'customer' => CustomerResource::make($result['customer']),
@@ -144,6 +156,7 @@ final class AuthController extends Controller
         );
 
         $this->recordDevice($request, $result['customer'], atSignup: true);
+        $this->recordSession($request, $result['customer'], $result['token']);
 
         return ApiResponse::data([
             'customer' => CustomerResource::make($result['customer']),

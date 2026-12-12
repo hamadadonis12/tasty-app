@@ -22,7 +22,7 @@ data lines and the controllers to these rules: see
 
 | Module | Code (`app/Application/...`) | Owns these tables |
 |---|---|---|
-| **Identity** | `Accounts` | `users`, `otp_codes`, `pending_registrations`, `personal_access_tokens`, `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, `account_invitation_tokens`, `password_reset_tokens`, `sessions`, `admin_network_allowances`, `admin_access_requests` |
+| **Identity** | `Accounts` | `users`, `otp_codes`, `pending_registrations`, `personal_access_tokens`, `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, `account_invitation_tokens`, `password_reset_tokens`, `sessions`, `admin_network_allowances`, `admin_access_requests`, `known_sign_in_devices` |
 | **Customers** | `Customers` (except the files below), `Growth` | `customers`, `customer_addresses`, `customer_favourites`, `loyalty_entries`, `loyalty_tiers`, `referral_codes`, `referrals`, `discount_codes`, `discount_redemptions` |
 | **Catalogue** | `Restaurants`, `Menus`, `Promotions`, `Ratings`, `Zones` (except `Zones/ZoneImpact`), `Customers/CatalogueCache`, `Customers/ServiceabilityService` | `restaurant_cuisines`, `restaurant_tags`, `menu_availability_windows`, `menu_combos`, `menu_combo_items`, `menu_item_photos`, `order_ratings`, `restaurants`, `restaurant_users`, `restaurant_user_branches`, `branches`, `branch_hours`, `branch_closures`, `branch_menu_items`, `menu_categories`, `menu_items`, `menu_item_modifier_groups`, `menu_item_modifiers`, `delivery_zones`, `delivery_zone_cells`, `delivery_zone_versions`, `promotions`, `promotion_events`, `restaurant_applications`, `cuisines`, `tags`, `restaurant_documents`, `restaurant_document_notices`, `restaurant_contracts`, `restaurant_contract_acceptances`, `restaurant_payout_accounts`, `offers`, `offer_redemptions`, `ad_banners`, `ad_banner_cities`, `ad_banner_zones`, `ad_banner_daily_stats` |
 | **Ordering** | `Orders`, `Pricing`, `Customers/OrderPlacement`, `Customers/CartValidator`, `Customers/QuoteBook` | `orders`, `order_items`, `order_item_modifiers`, `order_events`, `order_quotes`, `order_adjustments`, `delivery_fee_rules`, `tax_rates`, `busy_fee_rules` |
@@ -31,7 +31,7 @@ data lines and the controllers to these rules: see
 | **Drivers** | `Drivers` | `drivers`, `driver_vehicles`, `driver_documents`, `driver_kyc_events`, `driver_locations`, `driver_location_history`, `driver_document_notices`, `driver_agreements`, `driver_agreement_acceptances`, `driver_payout_accounts` |
 | **Notifications** | `Notifications`, `Devices` | `device_tokens`, `device_accounts`, `user_notifications`, `broadcasts`, `live_activity_tokens` |
 | **Support** | `Support`, `Disputes` | `support_teams`, `support_team_members`, `support_sla_targets`, `support_cases`, `support_case_events`, `help_articles`, `disputes`, `dispute_events`, `dispute_photos` |
-| **Risk** | `Risk` | `risk_flags` |
+| **Risk** | `Risk` | `risk_flags`, `risk_events`, `promo_uses`, `risk_blocks`, `risk_decisions`, `device_integrity_checks`, `app_attest_keys` |
 | **Reporting** | `Reporting`, `Zones/ZoneImpact` | none: reads, from the replica where there is one |
 | **Partners** | `Partners` | `partner_apps`, `partner_app_restaurants`, `partner_api_keys`, `partner_webhook_endpoints`, `partner_webhook_deliveries` |
 | **Integrations** | `Integrations` | `pos_connections`, `pos_orders`, `pos_menu_imports`, `pos_idempotency_keys` |
@@ -53,9 +53,9 @@ A module may call its own code, the Platform, and:
 |---|---|
 | Identity | - |
 | Catalogue | Identity (approving a restaurant application invites its owner, G-120) |
-| Customers | Identity |
+| Customers | Identity, Risk (promotion limits per phone and number on discount codes and referrals, enterprise gaps B4) |
 | Ordering | Customers (cart pricing, loyalty at checkout), Catalogue (menu, stock, opening hours), Risk (flags on placement and cancellation, G-118) |
-| Payments | Ordering (a confirmed payment releases a held order, `OrderPayments::paid`, tracker RM-21) |
+| Payments | Ordering (a confirmed payment releases a held order, `OrderPayments::paid`, tracker RM-21), Risk (promotion limits per mobile-money number, B4) |
 | Fulfilment | Drivers, Catalogue, Risk (failed handover codes, G-118) |
 | Drivers | Identity |
 | Notifications | - |
@@ -136,11 +136,13 @@ done in-process today:
 | Event | From → to | Listener (runs in this order) |
 |---|---|---|
 | `OrderCancelling` | Ordering → Fulfilment | `DeliveriesFollowOrder::lockLiveDeliveries` (locks only) |
-| `OrderCancelled` | Ordering → Fulfilment, Payments | `DeliveriesFollowOrder::close` (delivery, offers, drivers freed), then `PaymentsFollowOrder::orderCancelled` |
+| `OrderCancelled` | Ordering → Fulfilment, Payments | `DeliveriesFollowOrder::close` (delivery, offers, drivers freed), then `PaymentsFollowOrder::orderCancelled`, then `PromoLimits::orderCancelled` (Risk: its promotions are given back to the per-phone limits, B4) |
 | `DeliveryAssigned`, `DeliveryPickedUp`, `DeliveryDelivered` | Fulfilment → Ordering | `OrderFollowsDelivery` moves the order forward; on delivered, loyalty points and the referral reward |
 | `DeliveryCancelledByOperations`, `DeliveryFoundNoDriver`, `FailedDeliveryResolved` | Fulfilment → Ordering | `OrderFollowsDelivery` cancels the order |
 | `DriverRemovedFromDispatch`, `DriverLostApproval` | Drivers → Fulfilment | `DeliveriesFollowDriver` closes offers, reassigns deliveries |
 | `PushRequested`, `OfferMade`, `OrderStatusShown` | Platform → Notifications | `PushNotifier` |
+| `PaymentFailed` | Payments → Risk | `TrustSignals::paymentFailed` counts it for the "failed payments" velocity rules (B4) |
+| `DriverLocationMocked` | Drivers → Risk | `TrustSignals::driverLocationMocked` counts made-up positions and flags the driver (B4) |
 | `CallRinging`, `CallStopped` | Fulfilment → Notifications | `PushNotifier` rings the other person's phones for an in-app call, or stops them ringing ([in-app-calls.md](../ops/in-app-calls.md)) |
 
 Crossings done with an event held until the commit and then queued:

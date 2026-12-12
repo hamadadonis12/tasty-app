@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Growth;
 
 use App\Application\Money\ExchangeRates;
+use App\Application\Risk\PromoLimits;
+use App\Application\Risk\RiskContext;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
@@ -98,6 +100,15 @@ final class DiscountCodes
             }
         }
 
+        // The same code, or a second "first order", from another account on
+        // this phone or with this number (enterprise gaps B4).
+        $limits = app(PromoLimits::class);
+        $context = RiskContext::fromRequest();
+        $limits->check('discount_code', (string) $record->getKey(), (int) $customer->id, $context, $customer->getAttribute('phone'));
+        if ($record->getAttribute('first_order_only')) {
+            $limits->check('first_order', 'any', (int) $customer->id, $context, $customer->getAttribute('phone'));
+        }
+
         $codeCurrency = Currency::from((string) $record->getAttribute('currency'));
         $minimum = $this->in(Money::of((int) $record->getAttribute('min_subtotal_minor'), $codeCurrency), $subtotal->currency);
         if ($subtotal->minor < $minimum) {
@@ -130,6 +141,14 @@ final class DiscountCodes
     public function redeem(int $codeId, Customer $customer, Order $order, int $amount): DiscountRedemption
     {
         DiscountCode::whereKey($codeId)->increment('uses_count');
+
+        // For the limits per phone and number (B4).
+        $limits = app(PromoLimits::class);
+        $context = RiskContext::fromRequest();
+        $limits->record('discount_code', (string) $codeId, (int) $customer->id, (int) $order->id, $context, $customer->getAttribute('phone'));
+        if (DiscountCode::whereKey($codeId)->value('first_order_only')) {
+            $limits->record('first_order', 'any', (int) $customer->id, (int) $order->id, $context, $customer->getAttribute('phone'));
+        }
 
         return DiscountRedemption::create([
             'discount_code_id' => $codeId,
