@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../domain/models/branch_status.dart';
+import '../domain/models/browse_models.dart';
 import '../domain/models/catalogue_models.dart';
 import '../widgets/tasty_brand_logos.dart';
 import 'menu_item.dart';
@@ -33,6 +34,12 @@ class Restaurant {
     this.combos = const [],
     this.currency = 'CDF',
     this.branchStatus,
+    this.deliveryFeeCentimes,
+    this.freeDelivery = false,
+    this.minimumOrderCentimes,
+    this.smallOrderThresholdCentimes,
+    this.smallOrderFeeCentimes,
+    this.offers = const [],
   });
 
   /// The storefront's official logo asset.
@@ -101,6 +108,12 @@ class Restaurant {
         combos: combos,
         currency: currency,
         branchStatus: next,
+        deliveryFeeCentimes: deliveryFeeCentimes,
+        freeDelivery: freeDelivery,
+        minimumOrderCentimes: minimumOrderCentimes,
+        smallOrderThresholdCentimes: smallOrderThresholdCentimes,
+        smallOrderFeeCentimes: smallOrderFeeCentimes,
+        offers: offers,
       );
 
   final String name;
@@ -129,6 +142,27 @@ class Restaurant {
 
   /// Order subtotal (in USD) above which delivery is free for this restaurant.
   final double freeDeliveryMinimum;
+
+  /// The delivery fee to the customer's chosen point, as the server worked
+  /// it out for the restaurant list (customer app "Browse & menu"), before
+  /// any busy-time fee. Null when it did not say: nothing is shown then.
+  final int? deliveryFeeCentimes;
+
+  /// Delivery to the chosen point costs nothing.
+  final bool freeDelivery;
+
+  /// The smallest order the branch takes, when it has one.
+  final int? minimumOrderCentimes;
+
+  /// Below this food total the small-order fee is added (bag bar hint).
+  final int? smallOrderThresholdCentimes;
+  final int? smallOrderFeeCentimes;
+
+  /// Advertised discount codes open to it now, best first ("Deals").
+  final List<StorefrontOffer> offers;
+
+  /// Something on: a code, free delivery, or a promotion.
+  bool get hasDeal => offers.isNotEmpty || freeDelivery || promoted;
 
   /// False when nobody has rated it - every restaurant from the API, which
   /// has no ratings. Screens then show no stars rather than a number.

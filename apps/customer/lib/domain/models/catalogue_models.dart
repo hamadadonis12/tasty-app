@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'branch_status.dart';
+import 'browse_models.dart';
 
 /// A restaurant that can reach the chosen point, as the backend ranked it.
 ///
@@ -30,6 +31,12 @@ class ServiceableRestaurant {
     this.ratingCount = 0,
     this.currency = 'CDF',
     this.branchState,
+    this.deliveryFeeCentimes,
+    this.freeDelivery = false,
+    this.minimumOrderCentimes,
+    this.smallOrderThresholdCentimes,
+    this.smallOrderFeeCentimes,
+    this.offers = const [],
   });
 
   factory ServiceableRestaurant.fromJson(Map<String, dynamic> json) {
@@ -59,6 +66,19 @@ class ServiceableRestaurant {
       // One state for the labels (customer app audit P0 item 1), or worked
       // out from the yes/no fields when the API sends none.
       branchState: json['state'] is Map ? BranchStatus.fromApi(json['state']) : null,
+      // The fee to this point and the minimum (customer app "Browse &
+      // menu"), and the advertised codes ("Deals"). Absent from an older
+      // API: the row then says nothing about them.
+      deliveryFeeCentimes: (json['delivery_fee_centimes'] as num?)?.toInt(),
+      freeDelivery: json['free_delivery'] == true,
+      minimumOrderCentimes: (json['minimum_order_centimes'] as num?)?.toInt(),
+      smallOrderThresholdCentimes: (json['small_order_threshold_centimes'] as num?)?.toInt(),
+      smallOrderFeeCentimes: (json['small_order_fee_centimes'] as num?)?.toInt(),
+      offers: ((json['offers'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => StorefrontOffer.fromJson(e.cast<String, dynamic>()))
+          .whereType<StorefrontOffer>()
+          .toList(growable: false),
     );
   }
 
@@ -105,6 +125,24 @@ class ServiceableRestaurant {
 
   /// The API's `state`, when it sent one.
   final BranchStatus? branchState;
+
+  /// The delivery fee to the chosen point, before any busy-time fee, or
+  /// null when the API did not say.
+  final int? deliveryFeeCentimes;
+
+  /// Delivery to the chosen point costs nothing.
+  final bool freeDelivery;
+
+  /// The smallest order the branch takes, when it has one.
+  final int? minimumOrderCentimes;
+
+  /// Below this food total a small-order fee of [smallOrderFeeCentimes]
+  /// is added; both null when there is none.
+  final int? smallOrderThresholdCentimes;
+  final int? smallOrderFeeCentimes;
+
+  /// Advertised discount codes open to this branch now, best first.
+  final List<StorefrontOffer> offers;
 
   /// Open, busy, paused, closed... as the server decided it, or worked out
   /// from is_open, orderable and next_opening_at for an API without it.

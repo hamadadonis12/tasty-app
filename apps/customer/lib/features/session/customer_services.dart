@@ -5,6 +5,7 @@ import 'package:tastylife_push/tastylife_push.dart';
 import '../../api/api_client.dart';
 import '../../api/app_version.dart';
 import '../../api/app_config.dart';
+import '../../data/api_browse_repository.dart';
 import '../../data/api_customer_repositories.dart';
 import '../../data/api_engagement_repository.dart';
 import '../../data/token_store.dart';
@@ -13,6 +14,7 @@ import '../../services/live_activity.dart';
 import '../../services/live_order_card.dart';
 import '../../services/location_provider.dart';
 import '../../state/local_store.dart';
+import '../browse/browse_controller.dart';
 import '../catalogue/catalogue_controller.dart';
 import '../orders/orders_controller.dart';
 import '../rewards/rewards_controller.dart';
@@ -33,6 +35,7 @@ class CustomerServices {
     this.engagement,
     this.live,
     this.liveActivity,
+    this.browseRepository,
   });
 
   /// The real thing: secure storage, HTTP, the device's GPS.
@@ -134,6 +137,7 @@ class CustomerServices {
       engagement: ApiEngagementRepository(client: client),
       live: live,
       liveActivity: liveActivity,
+      browseRepository: ApiBrowseRepository(client: client),
     );
   }
 
@@ -157,6 +161,11 @@ class CustomerServices {
   /// to what they showed before.
   final EngagementRepository? engagement;
 
+  /// The Offers list and "Your usual" (customer app "Deals", personal Home).
+  /// Null in tests that do not install one: Offers then ranks the
+  /// restaurant list on screen, and "Your usual" stays hidden.
+  final BrowseRepository? browseRepository;
+
   /// What can be ordered from, where the customer is.
   ///
   /// Built on first use rather than in the constructor, because a test that
@@ -171,6 +180,12 @@ class CustomerServices {
   OrdersController get orders => _orders ??= OrdersController(session: session);
 
   OrdersController? _orders;
+
+  /// Offers and "Your usual", kept between screens.
+  BrowseController get browse =>
+      _browse ??= BrowseController(session: session, catalogue: catalogue, repository: browseRepository);
+
+  BrowseController? _browse;
 
   /// Points, and the ledger that explains them.
   RewardsController get rewards => _rewards ??= RewardsController(session: session);
@@ -188,6 +203,7 @@ class CustomerServices {
     _instance?._catalogue?.dispose();
     _instance?._orders?.dispose();
     _instance?._rewards?.dispose();
+    _instance?._browse?.dispose();
     _instance?.live?.dispose();
     _instance?.client?.close();
     _instance = null;
