@@ -5,6 +5,7 @@ import 'package:tastylife_push/tastylife_push.dart';
 import '../../api/api_client.dart';
 import '../../api/app_version.dart';
 import '../../api/app_config.dart';
+import '../../data/api_ads_repository.dart';
 import '../../data/api_customer_repositories.dart';
 import '../../data/api_after_order_repository.dart';
 import '../../data/api_engagement_repository.dart';
@@ -14,6 +15,7 @@ import '../../services/live_activity.dart';
 import '../../services/live_order_card.dart';
 import '../../services/location_provider.dart';
 import '../../state/local_store.dart';
+import '../ads/ads_controller.dart';
 import '../catalogue/catalogue_controller.dart';
 import '../orders/orders_controller.dart';
 import '../rewards/rewards_controller.dart';
@@ -35,6 +37,7 @@ class CustomerServices {
     this.afterOrder,
     this.live,
     this.liveActivity,
+    this.adsRepository,
   });
 
   /// The real thing: secure storage, HTTP, the device's GPS.
@@ -137,6 +140,7 @@ class CustomerServices {
       afterOrder: ApiAfterOrderRepository(client: client),
       live: live,
       liveActivity: liveActivity,
+      adsRepository: ApiAdsRepository(client: client),
     );
   }
 
@@ -163,6 +167,24 @@ class CustomerServices {
   /// Rating with quick tags and reporting a problem (package "After
   /// ordering"). Null in tests that do not install one.
   final AfterOrderRepository? afterOrder;
+
+  /// Promoted banners on Home (owner request, like HungerStation). Null in
+  /// tests that do not install one; Home then shows no banners.
+  final AdsRepository? adsRepository;
+
+  /// The banners for where the customer is, and their views and taps; null
+  /// without [adsRepository].
+  AdsController? get ads {
+    final repository = adsRepository;
+    if (repository == null) return null;
+    final existing = _ads;
+    if (existing != null) return existing;
+    final created = _ads = AdsController(session: session, repository: repository);
+    unawaited(created.load());
+    return created;
+  }
+
+  AdsController? _ads;
 
   /// What can be ordered from, where the customer is.
   ///
@@ -195,6 +217,7 @@ class CustomerServices {
     _instance?._catalogue?.dispose();
     _instance?._orders?.dispose();
     _instance?._rewards?.dispose();
+    _instance?._ads?.dispose();
     _instance?.live?.dispose();
     _instance?.client?.close();
     _instance = null;

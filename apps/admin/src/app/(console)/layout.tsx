@@ -58,6 +58,8 @@ const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey;
       { href: "/finance", label: "ops.finance", icon: "wallet", needs: "admin.finance.manage" },
       { href: "/pricing", label: "nav.pricing", icon: "tag", needs: "admin.pricing.manage" },
       { href: "/promotions", label: "src_layout.promotions", icon: "extras", needs: "admin.promotion.manage" },
+      // Promoted banners in the customer app (owner request, like HungerStation).
+      { href: "/ads", label: "nav.ads", icon: "trending", needs: "admin.ads.manage" },
       { href: "/disputes", label: "ops.disputes", icon: "scale", needs: "admin.dispute.manage" },
     ],
   },

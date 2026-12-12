@@ -2,7 +2,7 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../features/session/customer_services.dart';
-import '../../widgets/tasty_food_image.dart';
+import '../../widgets/restaurant_cover.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/restaurant.dart';
@@ -244,13 +244,7 @@ class _RecCard extends StatelessWidget {
                 child: SizedBox(
                   width: 72,
                   height: 72,
-                  child: TastyFoodImage(path: 
-                    rec.restaurant.heroImage,
-                    logoAsset: rec.restaurant.logoAsset,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) =>
-                        Container(color: scheme.surfaceContainer),
-                  ),
+                  child: RestaurantCover(restaurant: rec.restaurant, width: 144, logoSize: 26, logoInset: 4),
                 ),
               ),
               const SizedBox(width: 12),

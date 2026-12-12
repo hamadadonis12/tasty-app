@@ -72,10 +72,15 @@ class BrandLogo extends StatelessWidget {
     this.background,
     this.borderRadius,
     this.fallback,
+    this.url,
   });
 
-  /// Bundled asset path from [TastyLogoAssets].
+  /// Bundled asset path from [TastyLogoAssets]; empty for none.
   final String asset;
+
+  /// The logo the restaurant uploaded (https), shown instead of [asset]
+  /// when there is one. If it cannot be loaded, [asset] is shown.
+  final String? url;
 
   /// Side length of the square badge in logical pixels.
   final double size;
@@ -111,21 +116,34 @@ class BrandLogo extends StatelessWidget {
           border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Image.asset(
-          asset,
-          fit: BoxFit.contain,
-          // Labelled by the Semantics wrapper above; a second label here would
-          // make screen readers announce the logo twice.
-          excludeFromSemantics: true,
-          errorBuilder: (context, _, _) =>
-              fallback ??
-              Icon(
-                Icons.storefront,
-                size: size * 0.5,
-                color: scheme.onSurfaceVariant,
-              ),
-        ),
+        child: url != null
+            ? Image.network(
+                url!,
+                fit: BoxFit.contain,
+                excludeFromSemantics: true,
+                errorBuilder: (context, _, _) => _bundled(scheme),
+              )
+            : _bundled(scheme),
       ),
+    );
+  }
+
+  /// The bundled logo, or a neutral mark when there is none.
+  Widget _bundled(ColorScheme scheme) {
+    final missing = fallback ??
+        Icon(
+          Icons.storefront,
+          size: size * 0.5,
+          color: scheme.onSurfaceVariant,
+        );
+    if (asset.isEmpty) return missing;
+    return Image.asset(
+      asset,
+      fit: BoxFit.contain,
+      // Labelled by the Semantics wrapper above; a second label here would
+      // make screen readers announce the logo twice.
+      excludeFromSemantics: true,
+      errorBuilder: (context, _, _) => missing,
     );
   }
 }
@@ -141,7 +159,12 @@ class RestaurantLogoBadge extends StatelessWidget {
     required this.restaurantId,
     required this.restaurantName,
     this.size = 38,
+    this.logoUrl,
   });
+
+  /// The logo the restaurant uploaded (owner request, like HungerStation).
+  /// Wins over the bundled one; null for none.
+  final String? logoUrl;
 
   /// The stable key the logo is registered under.
   ///
@@ -160,9 +183,10 @@ class RestaurantLogoBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final asset = TastyLogoAssets.logoForRestaurant(restaurantId);
-    if (asset == null) return const SizedBox.shrink();
+    if (asset == null && logoUrl == null) return const SizedBox.shrink();
     return BrandLogo(
-      asset: asset,
+      asset: asset ?? '',
+      url: logoUrl,
       size: size,
       semanticLabel: tr('{restaurantName} logo', {'restaurantName': restaurantName}),
     );

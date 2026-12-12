@@ -845,3 +845,5 @@ require __DIR__.'/api_privacy.php';
 require __DIR__.'/api_after_ordering.php';
 // The restaurant portal's offers, reviews, bulk menu and report downloads.
 require __DIR__.'/api_restaurant_portal.php';
+// Restaurant cover photos and promoted banners (owner request, like HungerStation).
+require __DIR__.'/api_covers_ads.php';

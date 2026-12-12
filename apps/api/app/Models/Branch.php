@@ -65,6 +65,8 @@ class Branch extends Model
             'preparation_minutes' => 'integer',
             'busy_extra_minutes' => 'integer',
             'busy_until' => 'datetime',
+            // The branch's own cover, when it has one (RestaurantImages).
+            'cover_variants' => 'array',
         ];
     }
 

@@ -33,6 +33,10 @@ class Restaurant {
     this.combos = const [],
     this.currency = 'CDF',
     this.branchStatus,
+    this.coverUrl,
+    this.coverSizes = const [],
+    this.logoUrl,
+    this.cuisineCodes = const [],
   });
 
   /// The storefront's official logo asset.
@@ -101,6 +105,10 @@ class Restaurant {
         combos: combos,
         currency: currency,
         branchStatus: next,
+        coverUrl: coverUrl,
+        coverSizes: coverSizes,
+        logoUrl: logoUrl,
+        cuisineCodes: cuisineCodes,
       );
 
   final String name;
@@ -126,6 +134,24 @@ class Restaurant {
 
   /// The currency this branch's prices are in (audit G-40).
   final String currency;
+
+  /// The cover photo the restaurant uploaded (the branch's own when it has
+  /// one), and its stored sizes; null and empty when it has none, and the
+  /// screens then show a food photo for its cuisine (see RestaurantCover).
+  final String? coverUrl;
+  final List<ImageSize> coverSizes;
+
+  /// The logo the restaurant uploaded, shown on its cover. A bundled one
+  /// ([logoAsset]) is used when it has not uploaded any.
+  final String? logoUrl;
+
+  /// The cuisine codes from TastyLife's list ("burgers", "lebanese"...), to
+  /// choose the food photo shown when there is no cover.
+  final List<String> cuisineCodes;
+
+  /// The cover at about [width] logical pixels: 600 for a card, 1200 for the
+  /// restaurant page.
+  String? coverFor(double width) => ImageSize.pick(coverSizes, width, fallback: coverUrl);
 
   /// Order subtotal (in USD) above which delivery is free for this restaurant.
   final double freeDeliveryMinimum;

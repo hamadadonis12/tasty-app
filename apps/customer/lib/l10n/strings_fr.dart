@@ -1760,4 +1760,16 @@ const frenchStrings = <String, String>{
       'Récupérée',
   '{step} at {time}':
       '{step} à {time}',
+  // Promoted banners and cover photos (owner request, like HungerStation).
+  'Ad': 'Pub',
+  'Ad: {title}': 'Pub : {title}',
+  'Picked for you': 'Choisis pour vous',
+  'This offer is not available where you are.':
+      "Cette offre n'est pas disponible là où vous êtes.",
+  'Promo code': 'Code promo',
+  'Type this code at checkout to use it.':
+      'Saisissez ce code au paiement pour en profiter.',
+  'Copy code': 'Copier le code',
+  'Code copied.': 'Code copié.',
+  '{name} cover photo': 'Photo de couverture de {name}',
 };

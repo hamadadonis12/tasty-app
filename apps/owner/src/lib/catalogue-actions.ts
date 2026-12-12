@@ -68,6 +68,66 @@ export async function saveDistrict(_s: FormResult | null, form: FormData): Promi
   return send(`/owner/branches/${branch}/district`, "PUT", { district_id: text(form, "district") || null }, ["/listing"]);
 }
 
+// --- Cover photo and logo (owner request, like HungerStation) ----------------
+
+const PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const PICTURE_MAX_BYTES = 5 * 1024 * 1024;
+
+/**
+ * The picture from the form, or the reason it cannot be sent. Type and size
+ * are checked here so a wrong file is refused at once; the API checks them
+ * again, and the shape and minimum size too.
+ */
+function picture(form: FormData): Blob | MessageKey {
+  const file = form.get("image");
+  if (!(file instanceof Blob) || file.size === 0) return "pictures.choose";
+  if (!PICTURE_TYPES.includes(file.type)) return "pictures.wrongType";
+  if (file.size > PICTURE_MAX_BYTES) return "pictures.tooBig";
+  return file;
+}
+
+export async function uploadRestaurantPicture(_s: FormResult | null, form: FormData): Promise<FormResult> {
+  const restaurant = text(form, "restaurant");
+  const kind = text(form, "kind");
+  if (!uuid(restaurant) || (kind !== "cover" && kind !== "logo")) return refuse("common.genericFailure");
+
+  const file = picture(form);
+  if (typeof file === "string") return refuse(file);
+
+  const upload = new FormData();
+  upload.set("image", file);
+
+  return send(`/owner/restaurants/${restaurant}/images/${kind}`, "POST", upload, ["/listing"]);
+}
+
+export async function removeRestaurantPicture(_s: FormResult | null, form: FormData): Promise<FormResult> {
+  const restaurant = text(form, "restaurant");
+  const kind = text(form, "kind");
+  if (!uuid(restaurant) || (kind !== "cover" && kind !== "logo")) return refuse("common.genericFailure");
+
+  return send(`/owner/restaurants/${restaurant}/images/${kind}`, "DELETE", undefined, ["/listing"]);
+}
+
+export async function uploadBranchCover(_s: FormResult | null, form: FormData): Promise<FormResult> {
+  const branch = text(form, "branch");
+  if (!uuid(branch)) return refuse("common.genericFailure");
+
+  const file = picture(form);
+  if (typeof file === "string") return refuse(file);
+
+  const upload = new FormData();
+  upload.set("image", file);
+
+  return send(`/owner/branches/${branch}/cover`, "POST", upload, ["/listing"]);
+}
+
+export async function removeBranchCover(_s: FormResult | null, form: FormData): Promise<FormResult> {
+  const branch = text(form, "branch");
+  if (!uuid(branch)) return refuse("common.genericFailure");
+
+  return send(`/owner/branches/${branch}/cover`, "DELETE", undefined, ["/listing"]);
+}
+
 // --- Menu extras (G-125) ------------------------------------------------------
 
 /**

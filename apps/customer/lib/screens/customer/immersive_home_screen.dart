@@ -6,11 +6,13 @@ import 'package:flutter/material.dart';
 import '../../widgets/browse_layout_toggle.dart';
 import '../../widgets/tasty_brand_logos.dart';
 import '../../widgets/tasty_density.dart';
+import '../../widgets/restaurant_cover.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/restaurant.dart';
 import '../../domain/models/branch_status.dart';
+import '../../features/ads/home_ads.dart';
 import '../../features/catalogue/branch_state_label.dart';
 import '../../features/catalogue/catalogue_state_view.dart';
 import '../../features/session/customer_services.dart';
@@ -49,7 +51,13 @@ class ImmersiveHomeScreen extends StatelessWidget {
       // app audit P0 item 2).
       body: RefreshIndicator(
         key: const Key('home-refresh'),
-        onRefresh: CustomerServices.instance.catalogue.refreshAll,
+        onRefresh: () async {
+          final ads = CustomerServices.instance.ads;
+          await Future.wait<void>([
+            CustomerServices.instance.catalogue.refreshAll(),
+            if (ads != null) ads.load(),
+          ]);
+        },
         child: CustomScrollView(
         // Scrollable even when the content is short, so a pull always works.
         physics: const AlwaysScrollableScrollPhysics(),
@@ -71,6 +79,9 @@ class ImmersiveHomeScreen extends StatelessWidget {
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.stackMd),
           ),
+          // Promoted banners (owner request, like HungerStation); nothing
+          // when there are none for this address.
+          const SliverToBoxAdapter(child: HomeAdCarousel()),
           // No quick-filter chips: "Offers", "Free Delivery", "Top Rated" and
           // "New" each opened the same cuisine list, filtering nothing - the
           // API has no offers, free delivery or ratings.
@@ -107,6 +118,15 @@ class ImmersiveHomeScreen extends StatelessWidget {
           ),
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.sectionGap),
+          ),
+          // Promoted restaurants, each marked "Ad"; nothing when none.
+          SliverToBoxAdapter(
+            child: PickedForYouRow(
+              header: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+                child: Text(tr('Picked for you'), style: Theme.of(context).textTheme.titleMedium),
+              ),
+            ),
           ),
           SliverToBoxAdapter(
             child: _SectionHeader(
@@ -759,9 +779,8 @@ class _AllRestaurantsList extends StatelessWidget {
 
 /// Full-width photo card — the roomier of the two restaurant layouts.
 ///
-/// The photo carries the favourite control; the details beneath lead with the
-/// official logo, exactly as the compact row does, so a storefront reads the
-/// same in either view.
+/// The cover carries the logo and the favourite control; the details sit
+/// beneath.
 class _RestaurantWideCard extends StatelessWidget {
   const _RestaurantWideCard({required this.restaurant});
   final Restaurant restaurant;
@@ -799,12 +818,7 @@ class _RestaurantWideCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    TastyFoodImage(
-                      path: restaurant.heroImage,
-                      logoAsset: restaurant.logoAsset,
-                      fit: BoxFit.cover,
-                      errorBuilder: _imageFallback,
-                    ),
+                    RestaurantCover(restaurant: restaurant, logoSize: 48, logoInset: 12),
                     Positioned(
                       top: 8,
                       right: 8,
@@ -847,12 +861,6 @@ class _RestaurantWideCard extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    RestaurantLogoBadge(
-                      restaurantId: restaurant.assetKey ?? restaurant.id,
-                      restaurantName: restaurant.name,
-                      size: 48,
-                    ),
-                    const SizedBox(width: TastySpacing.stackSm),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1000,6 +1008,7 @@ class _RestaurantRow extends StatelessWidget {
         RestaurantLogoBadge(
           restaurantId: restaurant.assetKey ?? restaurant.id,
           restaurantName: restaurant.name,
+          logoUrl: restaurant.logoUrl,
           size: 64,
         ),
         const SizedBox(width: 12),
@@ -1049,6 +1058,7 @@ class _RestaurantRow extends StatelessWidget {
             RestaurantLogoBadge(
               restaurantId: restaurant.assetKey ?? restaurant.id,
               restaurantName: restaurant.name,
+              logoUrl: restaurant.logoUrl,
               size: 64,
             ),
             const SizedBox(width: 12),
@@ -1233,7 +1243,6 @@ class _RestaurantCard extends StatelessWidget {
   String get eta => restaurant.etaRange;
   String get price => restaurant.priceLevel;
   double get rating => restaurant.rating;
-  String get image => restaurant.heroImage;
 
   @override
   Widget build(BuildContext context) {
@@ -1260,12 +1269,9 @@ class _RestaurantCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  TastyFoodImage(
-                    path: image,
-                    logoAsset: restaurant.logoAsset,
-                    fit: BoxFit.cover,
-                    errorBuilder: _imageFallback,
-                  ),
+                  // The cover with the logo on it (owner request, like
+                  // HungerStation), or a food photo for its cuisine.
+                  RestaurantCover(restaurant: restaurant, logoSize: 38),
                   Positioned(
                     top: 8,
                     right: 8,
@@ -1324,17 +1330,11 @@ class _RestaurantCard extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.all(TastySpacing.stackMd),
-            // The official logo leads the details, with the price tier closing
-            // the line. The favourite button stays on the photo above, so the
-            // three never meet.
+            // The logo sits on the cover above (bottom left), the favourite
+            // button on its top right, so the two never meet.
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                RestaurantLogoBadge(
-                  restaurantId: restaurant.assetKey ?? restaurant.id,
-                  restaurantName: name,
-                ),
-                const SizedBox(width: TastySpacing.stackSm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

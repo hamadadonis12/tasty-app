@@ -2,11 +2,13 @@ import Link from "next/link";
 import { codeLabel } from "@/lib/labels";
 
 import { OwnerInvite } from "@/components/owner-invite";
+import { RestaurantPictures } from "@/components/restaurant-pictures";
 import { RestaurantStatusForm } from "@/components/restaurant-status";
 import { Card, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api } from "@/lib/api";
 import type { Restaurant } from "@/lib/types";
+import type { RestaurantPictures as Pictures } from "@/lib/ad-types";
 import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -20,9 +22,12 @@ export default async function RestaurantPage({
   const { restaurant: id } = await params;
 
   let restaurant: Restaurant;
+  let pictures: Pictures | null = null;
 
   try {
     restaurant = await api<Restaurant>(`/admin/restaurants/${id}`);
+    // The pictures are a side panel: if they cannot load, the rest of the page still works.
+    pictures = await api<Pictures>(`/admin/restaurants/${id}/images`).catch(() => null);
   } catch (error) {
     return (
       <LoadFailure
@@ -43,6 +48,8 @@ export default async function RestaurantPage({
         </div>
         <Pill tone={restaurant.status === "active" ? "good" : "bad"}>{codeLabel(t, "restaurantStatusName", restaurant.status)}</Pill>
       </div>
+
+      {pictures && <RestaurantPictures pictures={pictures} t={t} />}
 
       <Card title={t("src_restaurants_page.branches")}>
         <Table

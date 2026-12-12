@@ -19,6 +19,23 @@ export type Profile = {
   rating: { average: number | null; count: number };
 };
 
+/** One stored size of a picture, as JPEG and WebP. */
+export type PictureSize = { width: number; height: number; jpeg: string | null; webp: string | null };
+
+/** The shape rules the API applies, to say them before an upload. */
+export type PictureLimits = { ratio: number; min_width: number; min_height: number; widths: number[] };
+
+/** The restaurant's cover and logo, and each branch's own cover (owner request). */
+export type RestaurantPictures = {
+  id: string;
+  cover_url: string | null;
+  cover_sizes: PictureSize[];
+  logo_url: string | null;
+  logo_sizes: PictureSize[];
+  branches: { id: string; name: string; cover_url: string | null; cover_sizes: PictureSize[] }[];
+  limits: { cover: PictureLimits; logo: PictureLimits; max_kilobytes: number };
+};
+
 export type Review = {
   id: string;
   order_reference: string | null;

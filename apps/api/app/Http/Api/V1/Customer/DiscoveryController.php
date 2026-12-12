@@ -11,6 +11,7 @@ use App\Application\Menus\MenuImages;
 use App\Application\Menus\MenuSchedule;
 use App\Application\Promotions\OfferPricing;
 use App\Application\Restaurants\BranchState;
+use App\Application\Restaurants\RestaurantImages;
 use App\Application\Restaurants\StorefrontFees;
 use App\Domain\Menus\Availability;
 use App\Domain\Shared\ErrorCode;
@@ -330,7 +331,9 @@ final class DiscoveryController extends Controller
                 'id' => $model->restaurant->public_id,
                 'name' => $model->restaurant->name,
                 'description' => $model->restaurant->description,
-            ],
+                // Cover photo (the branch's own when it has one) and logo,
+                // for the restaurant page header.
+            ] + RestaurantImages::present($model->restaurant, $model),
             'branch' => [
                 'id' => $model->public_id,
                 'name' => $model->name,

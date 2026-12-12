@@ -5,6 +5,7 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../widgets/tasty_brand_logos.dart';
+import '../../widgets/restaurant_cover.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -30,8 +31,12 @@ import '../../l10n/tr.dart';
 /// Driven by a passed-in [Restaurant] so every search / category / home
 /// tap shows the actual restaurant the customer picked.
 class RestaurantDetailScreen extends StatefulWidget {
-  const RestaurantDetailScreen({super.key, required this.restaurant});
+  const RestaurantDetailScreen({super.key, required this.restaurant, this.openItemId});
   final Restaurant restaurant;
+
+  /// A dish to open as soon as the menu is in (a promoted banner for that
+  /// dish); null to just show the menu.
+  final String? openItemId;
   @override
   State<RestaurantDetailScreen> createState() => _RestaurantDetailScreenState();
 }
@@ -124,6 +129,27 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
       _menuFailureMessage = failure?.message;
       _outOfZone = catalogue.isOutOfZone(branchId);
     });
+    _openRequestedItem();
+  }
+
+  bool _openedRequestedItem = false;
+
+  /// Open the dish a banner pointed at, once, when it is on the menu.
+  void _openRequestedItem() {
+    final wanted = widget.openItemId;
+    if (wanted == null || _openedRequestedItem) return;
+    MenuItem? item;
+    for (final candidate in _r.menu) {
+      if (candidate.id == wanted) item = candidate;
+    }
+    if (item == null) return;
+    _openedRequestedItem = true;
+    final dish = item;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CustomizeOrderScreen(item: dish, restaurantName: _r.name, restaurant: _shown),
+      ),
+    );
   }
 
   /// Pull to refresh: the branch's state and its menu, read again.
@@ -160,6 +186,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   void initState() {
     super.initState();
     _loadMenu();
+    // A menu already in hand: open the banner's dish after the first frame.
+    if (widget.openItemId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openRequestedItem();
+      });
+    }
     _scroll.addListener(_onScroll);
     CustomerServices.instance.catalogue.addListener(_onCatalogue);
     _refreshTimer = Timer.periodic(const Duration(minutes: 2), (_) {
@@ -462,13 +494,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                   background: Stack(
                     fit: StackFit.expand,
                     children: [
-                      TastyFoodImage(
-                        path: _r.heroImage,
-                        logoAsset: _r.logoAsset,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) =>
-                            Container(color: scheme.surfaceContainer),
-                      ),
+                      // The restaurant's cover (owner request, like
+                      // HungerStation), or a food photo for its cuisine.
+                      RestaurantCover(restaurant: _r, width: 1200, showLogo: false),
                       const DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -476,6 +504,18 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                             end: Alignment.bottomCenter,
                             colors: [Colors.transparent, Color(0xCCFCF9F8)],
                           ),
+                        ),
+                      ),
+                      // Its logo on the cover, above the fade so it stays sharp.
+                      PositionedDirectional(
+                        start: TastySpacing.marginPage,
+                        bottom: TastySpacing.stackMd,
+                        child: RestaurantLogoBadge(
+                          key: const Key('restaurant-header-logo'),
+                          restaurantId: _r.assetKey ?? _r.id,
+                          restaurantName: _r.name,
+                          logoUrl: _r.logoUrl,
+                          size: 64,
                         ),
                       ),
                     ],
@@ -497,17 +537,11 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Storefront identity leads the header, matching the
-                      // cards the customer tapped to get here.
+                      // Storefront identity leads the header; its logo is on
+                      // the cover above, as on the cards.
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          RestaurantLogoBadge(
-                            restaurantId: _r.assetKey ?? _r.id,
-                            restaurantName: _r.name,
-                            size: 48,
-                          ),
-                          const SizedBox(width: TastySpacing.stackSm),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,

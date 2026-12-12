@@ -873,5 +873,20 @@
   "reports.busyHint": "Darker squares are busier hours, on your branch's clock. The busiest hour had {max} orders.",
   "reports.ratingsTrend": "Stars week by week",
   "reports.noRatings": "No ratings in this period.",
-  "reports.weekOf": "Week of {date}"
+  "reports.weekOf": "Week of {date}",
+  "pictures.title": "Cover photo and logo",
+  "pictures.note": "Customers see the cover at the top of your restaurant's card and page, with the logo on it. Cover: at least {width} × {height} pixels, wide (16:9). Logo: at least {logo} × {logo} pixels, square. JPEG, PNG or WebP, up to {size} MB. We cut the middle to shape.",
+  "pictures.cover": "Cover photo",
+  "pictures.logo": "Logo",
+  "pictures.noCover": "No cover yet: customers see a food photo for your cuisine.",
+  "pictures.noLogo": "No logo yet: customers see your first letter.",
+  "pictures.upload": "Upload",
+  "pictures.replace": "Replace",
+  "pictures.remove": "Remove",
+  "pictures.branchCovers": "A different cover for a branch",
+  "pictures.branchNote": "Optional. A branch without its own cover shows the restaurant's.",
+  "pictures.usesRestaurantCover": "Uses the restaurant's cover.",
+  "pictures.choose": "Choose a picture first.",
+  "pictures.wrongType": "Use a JPEG, PNG or WebP picture.",
+  "pictures.tooBig": "This picture is over 5 MB. Use a smaller one."
 }

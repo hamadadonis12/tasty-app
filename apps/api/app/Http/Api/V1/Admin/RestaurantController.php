@@ -8,6 +8,7 @@ use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
 use App\Application\Restaurants\AdminRestaurantSearch;
 use App\Application\Restaurants\BranchSchedule;
+use App\Application\Restaurants\RestaurantImages;
 use App\Application\Restaurants\RestaurantOnboarding;
 use App\Domain\Accounts\Permission;
 use App\Domain\Accounts\Role;
@@ -221,7 +222,9 @@ final class RestaurantController extends Controller
                 : [],
             // The owner asked to go live (G-120).
             'setup_submitted_at' => $restaurant->getAttribute('setup_submitted_at')?->toIso8601String(),
-        ];
+        ]
+            // Cover photo and logo (RestaurantImageController changes them).
+            + array_intersect_key(RestaurantImages::present($restaurant), ['cover_url' => true, 'logo_url' => true]);
 
         if (! $detailed) {
             return $payload;
