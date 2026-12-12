@@ -40,6 +40,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('order')->name('orders.rating.show');
         Route::post('orders/{order}/rating', [CustomerEngagementController::class, 'rate'])
             ->whereUuid('order')->middleware('throttle:account-actions')->name('orders.rating.store');
+        // The rating screen was shown once on its own (package "After ordering").
+        Route::post('orders/{order}/rating/seen', [CustomerEngagementController::class, 'ratingPromptSeen'])
+            ->whereUuid('order')->middleware('throttle:account-actions')->name('orders.rating.seen');
         Route::post('orders/{order}/help', [CustomerEngagementController::class, 'help'])
             ->whereUuid('order')->middleware(['throttle:account-actions', 'idempotency'])->name('orders.help');
         // Dietary preferences and allergies, kept with the account (TL-005).

@@ -32,16 +32,39 @@ final class EngagementController extends Controller
 
     // --- Ratings --------------------------------------------------------------
 
-    public function showRating(Request $request, string $order): JsonResponse
+    public function showRating(Request $request, string $order, OrderRatings $ratings): JsonResponse
     {
         $model = $this->ownOrder($request, $order);
         $rating = OrderRating::where('order_id', $model->id)->first();
+        $rateable = $rating === null && $model->status->value === 'delivered'
+            && $this->withinWindow($model->getAttribute('delivered_at'));
 
         return ApiResponse::data([
-            'rateable' => $rating === null && $model->status->value === 'delivered'
-                && $this->withinWindow($model->getAttribute('delivered_at')),
+            'rateable' => $rateable,
+            // Show the "Rate your order" screen on its own (after delivery,
+            // or the next time the app opens) only once per order. The order
+            // page still offers rating after that.
+            'prompt' => $rateable && $model->getAttribute('rating_prompt_seen_at') === null,
+            // Whether a driver can be rated: only when one delivered it.
+            'driver_rateable' => $rateable && $ratings->deliveredBy($model) !== null,
+            'tags' => OrderRatings::tagChoices(),
             'rating' => $rating === null ? null : $this->rating($rating),
         ]);
+    }
+
+    /**
+     * The "Rate your order" screen was shown (or skipped): it is not shown
+     * on its own again for this order. Safe to repeat.
+     */
+    public function ratingPromptSeen(Request $request, string $order): JsonResponse
+    {
+        $model = $this->ownOrder($request, $order);
+
+        if ($model->getAttribute('rating_prompt_seen_at') === null) {
+            Order::whereKey($model->id)->whereNull('rating_prompt_seen_at')->update(['rating_prompt_seen_at' => now()]);
+        }
+
+        return ApiResponse::data(['prompt' => false]);
     }
 
     public function rate(Request $request, string $order, OrderRatings $ratings): JsonResponse
@@ -50,15 +73,25 @@ final class EngagementController extends Controller
             'restaurant_score' => ['required', 'integer', 'between:1,5'],
             'driver_score' => ['nullable', 'integer', 'between:1,5'],
             'comment' => ['nullable', 'string', 'max:1000'],
+            'restaurant_tags' => ['nullable', 'array', 'max:9'],
+            'restaurant_tags.*' => ['string', Rule::in(array_keys(OrderRatings::RESTAURANT_TAGS))],
+            'driver_tags' => ['nullable', 'array', 'max:8'],
+            'driver_tags.*' => ['string', Rule::in(array_keys(OrderRatings::DRIVER_TAGS))],
         ]);
 
+        $model = $this->ownOrder($request, $order);
         $rating = $ratings->rate(
             $this->customer($request),
-            $this->ownOrder($request, $order),
+            $model,
             (int) $validated['restaurant_score'],
             isset($validated['driver_score']) ? (int) $validated['driver_score'] : null,
             $validated['comment'] ?? null,
+            array_values($validated['restaurant_tags'] ?? []),
+            array_values($validated['driver_tags'] ?? []),
         );
+
+        // Rated: the screen has done its job and is not offered again.
+        Order::whereKey($model->id)->whereNull('rating_prompt_seen_at')->update(['rating_prompt_seen_at' => now()]);
 
         return ApiResponse::data($this->rating($rating), status: 201);
     }
@@ -207,6 +240,8 @@ final class EngagementController extends Controller
             'restaurant_score' => (int) $rating->getAttribute('restaurant_score'),
             'driver_score' => $rating->getAttribute('driver_score'),
             'comment' => $rating->getAttribute('comment'),
+            'restaurant_tags' => array_values((array) ($rating->getAttribute('restaurant_tags') ?? [])),
+            'driver_tags' => array_values((array) ($rating->getAttribute('driver_tags') ?? [])),
             'created_at' => $rating->getAttribute('created_at')?->toIso8601String(),
         ];
     }
