@@ -1634,4 +1634,47 @@ const frenchStrings = <String, String>{
   'TastyLife is under maintenance': 'TastyLife est en maintenance',
   'Expected back at {time}': 'Retour prévu à {time}',
   'Support: {phone}': 'Support : {phone}',
+  // Privacy choices and consent questions (close-out A6).
+  'Sign in to choose what you agree to.':
+      'Connectez-vous pour choisir ce que vous acceptez.',
+  'Privacy choices':
+      'Choix de confidentialité',
+  'Nothing is switched on unless you say so. You can change your mind at any time.':
+      'Rien n\'est activé sans votre accord. Vous pouvez changer d\'avis à tout moment.',
+  'The wording changed. Check this choice again.':
+      'Le texte a changé. Vérifiez à nouveau ce choix.',
+  'Order updates are not marketing: they are set under Notifications in Settings.':
+      'Le suivi des commandes n\'est pas de la publicité : il se règle dans Paramètres, Notifications.',
+  'Help improve TastyLife?':
+      'Aider à améliorer TastyLife ?',
+  'Yes, share':
+      'Oui, partager',
+  'No thanks':
+      'Non merci',
+  'Get offers from TastyLife?':
+      'Recevoir les offres de TastyLife ?',
+  'Yes, send me offers':
+      'Oui, envoyez-moi des offres',
+  'You can change this at any time in Settings, Privacy choices.':
+      'Vous pouvez changer cela à tout moment dans Paramètres, Choix de confidentialité.',
+  'Help improve the app':
+      'Aider à améliorer l\'application',
+  'Share how you use the app (screens opened, errors), without your name, so we can fix problems.':
+      'Partager la façon dont vous utilisez l\'application (écrans ouverts, erreurs), sans votre nom, pour que nous puissions corriger les problèmes.',
+  'Offers by notification':
+      'Offres par notification',
+  'Discounts and news from TastyLife and its restaurants, as notifications on this phone.':
+      'Réductions et nouveautés de TastyLife et de ses restaurants, en notifications sur ce téléphone.',
+  'Offers by SMS':
+      'Offres par SMS',
+  'Discounts and news by text message to your number.':
+      'Réductions et nouveautés par SMS à votre numéro.',
+  'Offers by email':
+      'Offres par e-mail',
+  'Discounts and news to your email address.':
+      'Réductions et nouveautés à votre adresse e-mail.',
+  'Offers chosen for you':
+      'Offres choisies pour vous',
+  'Use what you order to choose which offers and restaurants we show you first.':
+      'Utiliser ce que vous commandez pour choisir les offres et restaurants montrés en premier.',
 };

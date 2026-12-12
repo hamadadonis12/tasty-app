@@ -7,6 +7,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
 import '../../api/app_version.dart';
 import '../../domain/models/notification_models.dart';
 import '../../features/account/delete_account_flow.dart';
+import '../../features/privacy/privacy_settings_screen.dart';
 import '../../features/session/customer_services.dart';
 import '../../state/app_state.dart';
 import 'appearance_settings_screen.dart';
@@ -96,6 +97,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     value: s.name,
                     onTap: () => _push(const EditProfileScreen()),
                   ),
+                // What the customer agrees to (close-out A6).
+                _NavTile(
+                  key: const Key('settings-privacy-choices'),
+                  icon: Icons.verified_user_outlined,
+                  title: tr('Privacy choices'),
+                  onTap: () => _push(const PrivacySettingsScreen()),
+                ),
                 // Also in Account; the stores expect it where settings are
                 // (RM-42). Only a signed-in customer has an account to delete.
                 if (CustomerServices.instance.session.isAuthenticated)

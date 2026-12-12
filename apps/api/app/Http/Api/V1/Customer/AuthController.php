@@ -10,6 +10,7 @@ use App\Application\Customers\AccountDeletion;
 use App\Application\Customers\CustomerAuthService;
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Devices\DeviceRegistry;
+use App\Application\Privacy\Consents;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Shared\ErrorCode;
@@ -294,6 +295,12 @@ final class AuthController extends Controller
                 'dietary' => DietaryPreferenceController::codes($customer->getAttribute('dietary_preferences')),
                 'allergens' => DietaryPreferenceController::codes($customer->getAttribute('avoid_allergens')),
             ],
+            /**
+             * Every privacy choice they made, and when (close-out A6).
+             *
+             * @var list<array{purpose: string, given: bool, version: string, source: string, as: string, at: string|null}>
+             */
+            'consents' => app(Consents::class)->history($request->user()),
             'loyalty' => $loyalty->map(fn ($e): array => [
                 'reason' => $e->getAttribute('reason'),
                 'points' => (int) $e->getAttribute('points'),

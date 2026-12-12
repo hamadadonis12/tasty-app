@@ -29,6 +29,8 @@ const NAV = [
   // The driver agreement and payout accounts (tracker G-121).
   { href: "/drivers/agreements", label: "nav.driverTerms", needs: "admin.driver.view" },
   { href: "/drivers/payout-accounts", label: "nav.payoutAccounts", needs: "admin.driver.view" },
+  // Restaurant papers, contracts and payout accounts (close-out A5).
+  { href: "/restaurant-kyc", label: "nav.restaurantKyc", needs: "admin.restaurant.status" },
   { href: "/pricing", label: "nav.pricing", needs: "admin.pricing.manage" },
   { href: "/risk", label: "nav.risk", needs: "admin.risk.manage" },
   { href: "/promotions", label: "src_layout.promotions", needs: "admin.promotion.manage" },

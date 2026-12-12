@@ -1757,5 +1757,49 @@
   "remoteUpdateLater": "Later",
   "@remoteUpdateLater": {
     "description": "Later"
+  },
+  "privacyTitle": "Privacy choices",
+  "@privacyTitle": {
+    "description": "Privacy choices"
+  },
+  "privacyIntro": "Nothing is switched on unless you say so. You can change your mind at any time.",
+  "@privacyIntro": {
+    "description": "Nothing is switched on unless you say so. You can change your mind at any time."
+  },
+  "privacyReview": "The wording changed. Check this choice again.",
+  "@privacyReview": {
+    "description": "The wording changed. Check this choice again."
+  },
+  "privacyAnalyticsTitle": "Help improve the app",
+  "@privacyAnalyticsTitle": {
+    "description": "Help improve the app"
+  },
+  "privacyAnalyticsBody": "Share how you use the app (screens opened, errors), without your name, so we can fix problems.",
+  "@privacyAnalyticsBody": {
+    "description": "Share how you use the app (screens opened, errors), without your name, so we can fix problems."
+  },
+  "privacyLocationTitle": "Location when you are not working",
+  "@privacyLocationTitle": {
+    "description": "Location when you are not working"
+  },
+  "privacyLocationBody": "Let the app read your position in the background while you are offline, to suggest busy areas. During a delivery your position is always used: it is part of the work.",
+  "@privacyLocationBody": {
+    "description": "Let the app read your position in the background while you are offline, to suggest busy areas. During a delivery your position is always used: it is part of the work."
+  },
+  "privacyPushTitle": "Offers by notification",
+  "@privacyPushTitle": {
+    "description": "Offers by notification"
+  },
+  "privacyPushBody": "Bonuses, challenges and news from TastyLife, as notifications.",
+  "@privacyPushBody": {
+    "description": "Bonuses, challenges and news from TastyLife, as notifications."
+  },
+  "privacySmsTitle": "Offers by SMS",
+  "@privacySmsTitle": {
+    "description": "Offers by SMS"
+  },
+  "privacySmsBody": "Bonuses and news by text message to your number.",
+  "@privacySmsBody": {
+    "description": "Bonuses and news by text message to your number."
   }
 }

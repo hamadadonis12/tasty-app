@@ -835,3 +835,8 @@ require __DIR__.'/api_zones.php';
 
 // Remote settings for the apps and the public status page (enterprise gaps A8).
 require __DIR__.'/api_client_config.php';
+// Restaurant KYC, contract and payout account (close-out A5).
+require __DIR__.'/api_restaurant_kyc.php';
+
+// Privacy choices: consents for marketing, analytics, location (close-out A6).
+require __DIR__.'/api_privacy.php';

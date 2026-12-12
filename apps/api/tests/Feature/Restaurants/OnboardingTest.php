@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Restaurants;
 
+use App\Application\Restaurants\RestaurantContracts;
+use App\Application\Restaurants\RestaurantKyc;
 use App\Mail\AccountInvitation;
 use App\Models\AuditLog;
 use App\Models\Branch;
@@ -13,6 +15,9 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Restaurant;
 use App\Models\RestaurantApplication;
+use App\Models\RestaurantContract;
+use App\Models\RestaurantDocument;
+use App\Models\RestaurantPayoutAccount;
 use App\Models\RestaurantUser;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -99,7 +104,7 @@ final class OnboardingTest extends TestCase
         $this->forgetAuthenticatedUser();
         $this->actingAs($this->admin)->withHeader('Idempotency-Key', (string) Str::uuid())
             ->postJson("/api/v1/admin/restaurants/{$restaurant->public_id}/status", ['status' => 'active'])
-            ->assertStatus(422)->assertJsonPath('error.details.missing', ['profile', 'branch', 'hours', 'menu']);
+            ->assertStatus(422)->assertJsonPath('error.details.missing', ['profile', 'branch', 'hours', 'menu', 'compliance']);
 
         $this->forgetAuthenticatedUser();
         $this->actingAs($owner)->getJson("/api/v1/owner/restaurants/{$restaurant->public_id}/setup")
@@ -123,6 +128,9 @@ final class OnboardingTest extends TestCase
         $category = MenuCategory::factory()->create(['restaurant_id' => $restaurant->id]);
         MenuItem::factory()->create(['menu_category_id' => $category->id]);
 
+        // Papers, contract and payout account (close-out A5): tests/Feature/Restaurants/ComplianceTest.php.
+        $this->completeCompliance($restaurant, $owner);
+
         $this->actingAs($owner)->postJson("/api/v1/owner/restaurants/{$restaurant->public_id}/setup/submit")
             ->assertOk()->assertJsonPath('data.ready', true);
         $this->assertNotNull($restaurant->fresh()?->getAttribute('setup_submitted_at'));
@@ -131,6 +139,27 @@ final class OnboardingTest extends TestCase
         $this->actingAs($this->admin)->withHeader('Idempotency-Key', (string) Str::uuid())
             ->postJson("/api/v1/admin/restaurants/{$restaurant->public_id}/status", ['status' => 'active'])
             ->assertOk()->assertJsonPath('data.status', 'active');
+    }
+
+    /** Approved papers, the contract accepted and a verified payout account (close-out A5). */
+    private function completeCompliance(Restaurant $restaurant, User $owner): void
+    {
+        foreach (RestaurantKyc::REQUIRED as $type) {
+            RestaurantDocument::create([
+                'restaurant_id' => $restaurant->id, 'type' => $type, 'status' => 'approved', 'reviewed_at' => now(),
+                'expires_on' => $type === 'owner_id' ? now()->addYears(2)->toDateString() : null,
+            ]);
+        }
+        $contract = RestaurantContract::create([
+            'version' => 'onboarding-test', 'title' => 'Contrat', 'body' => 'Conditions', 'commission_bps' => 1500,
+            'payout_terms' => 'Chaque lundi', 'published_at' => now(),
+        ]);
+        app(RestaurantContracts::class)->accept($restaurant, $owner, $contract->version, '127.0.0.1', null);
+        RestaurantPayoutAccount::create([
+            'restaurant_id' => $restaurant->id, 'method' => 'bank', 'details' => ['account_number' => '0123456789'],
+            'label' => 'Rawbank ••• 6789', 'status' => 'verified', 'submitted_at' => now(), 'verified_at' => now(),
+            'usable_from' => now()->addDay(),
+        ]);
     }
 
     /** Approves the one waiting application and returns its restaurant. */

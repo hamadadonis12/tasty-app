@@ -1274,4 +1274,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteUpdateLater => 'Later';
+
+  @override
+  String get privacyTitle => 'Privacy choices';
+
+  @override
+  String get privacyIntro => 'Nothing is switched on unless you say so. You can change your mind at any time.';
+
+  @override
+  String get privacyReview => 'The wording changed. Check this choice again.';
+
+  @override
+  String get privacyAnalyticsTitle => 'Help improve the app';
+
+  @override
+  String get privacyAnalyticsBody => 'Share how you use the app (screens opened, errors), without your name, so we can fix problems.';
+
+  @override
+  String get privacyLocationTitle => 'Location when you are not working';
+
+  @override
+  String get privacyLocationBody => 'Let the app read your position in the background while you are offline, to suggest busy areas. During a delivery your position is always used: it is part of the work.';
+
+  @override
+  String get privacyPushTitle => 'Offers by notification';
+
+  @override
+  String get privacyPushBody => 'Bonuses, challenges and news from TastyLife, as notifications.';
+
+  @override
+  String get privacySmsTitle => 'Offers by SMS';
+
+  @override
+  String get privacySmsBody => 'Bonuses and news by text message to your number.';
 }

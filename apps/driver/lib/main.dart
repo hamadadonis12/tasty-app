@@ -12,6 +12,7 @@ import 'data/api_driver_repository.dart';
 import 'data/pending_action_store.dart';
 import 'data/token_store.dart';
 import 'features/calls/driver_calls.dart';
+import 'features/privacy/driver_privacy.dart';
 import 'features/session/driver_session.dart';
 import 'services/location_service.dart';
 import 'services/remote_config.dart';
@@ -98,6 +99,8 @@ void main() {
   // In-app calls with the customer (docs/ops/in-app-calls.md). With the app
   // closed, an Android phone shows the incoming call from the push.
   DriverCalls.start(client: client, devices: devices, session: session);
+  // Privacy choices (close-out A6).
+  DriverPrivacy.start(client: client);
   if (defaultTargetPlatform == TargetPlatform.android) {
     FirebasePushProvider.onBackgroundMessage(driverBackgroundMessage);
   }

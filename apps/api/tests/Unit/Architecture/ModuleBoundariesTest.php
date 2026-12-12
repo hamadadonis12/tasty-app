@@ -77,6 +77,8 @@ final class ModuleBoundariesTest extends TestCase
         'Money' => 'Platform',
         // Settings an administrator changes at runtime (G-118 thresholds).
         'Settings' => 'Platform',
+        // Consent records every module asks before using personal data (close-out A6).
+        'Privacy' => 'Platform',
         // Partner apps, keys, the read-only partner API and webhooks (G-126).
         'Partners' => 'Partners',
         // POS connections, the POS API and its events (docs/integrations/pos-api.md).
@@ -143,6 +145,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/PromotionController.php' => 'Catalogue',
         'Api/V1/Admin/RestaurantApplicationController.php' => 'Catalogue',
         'Api/V1/Admin/RestaurantController.php' => 'Catalogue',
+        // Restaurant papers, contracts and payout accounts (close-out A5).
+        'Api/V1/Admin/RestaurantKycController.php' => 'Catalogue',
         'Api/V1/Admin/RiskController.php' => 'Risk',
         'Api/V1/Admin/SupportController.php' => 'Support',
         'Api/V1/AdminGate/AdminGateController.php' => 'Identity',
@@ -178,6 +182,7 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Driver/DriverProfileController.php' => 'Drivers',
         'Api/V1/Driver/DriverSignupController.php' => 'Drivers',
         'Api/V1/Owner/BranchController.php' => 'Catalogue',
+        'Api/V1/Owner/ComplianceController.php' => 'Catalogue',
         'Api/V1/Owner/FinanceController.php' => 'Payments',
         'Api/V1/Owner/IntegrationController.php' => 'Integrations',
         'Api/V1/Owner/MenuController.php' => 'Catalogue',
@@ -199,6 +204,8 @@ final class ModuleBoundariesTest extends TestCase
         // A proof-of-delivery photo behind a signed link (feature #41).
         'Api/V1/Public/DeliveryProofPhotoController.php' => 'Fulfilment',
         'Api/V1/Public/RestaurantApplicationController.php' => 'Catalogue',
+        // Privacy choices for every app (close-out A6).
+        'Api/V1/Privacy/ConsentController.php' => 'Platform',
         'Api/V1/Realtime/EventController.php' => 'Platform',
         'Api/V1/Resources/AdminDriverResource.php' => 'Drivers',
         'Api/V1/Resources/BranchResource.php' => 'Catalogue',
