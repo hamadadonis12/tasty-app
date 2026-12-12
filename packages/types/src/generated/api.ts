@@ -2094,6 +2094,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Restaurants with something on: an advertised discount code, free
+         *     delivery to this point, or an Explore promotion (customer app "Deals")
+         * @description The same storefronts as `restaurants`, from the same cached answer,
+         *     best deal first: the biggest saving, then free delivery, then the
+         *     promoted ones, then those that can take an order now.
+         */
+        get: operations["customer.offers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/search": {
         parameters: {
             query?: never;
@@ -5094,6 +5117,27 @@ export interface paths {
          *     `meta.also_active` names the others for older apps.
          */
         get: operations["customer.orders.active"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/orders/usual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * "Your usual" (customer app Home): the dishes this customer has had
+         *     delivered at least twice in the last months, most often first, with
+         *     the ids to put one back in the bag
+         */
+        get: operations["customer.orders.usual"];
         put?: never;
         post?: never;
         delete?: never;
@@ -17356,6 +17400,48 @@ export interface operations {
             };
         };
     };
+    "customer.offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            h3_cell: string;
+                            restaurants: unknown[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "customer.search": {
         parameters: {
             query: {
@@ -25061,6 +25147,8 @@ export interface operations {
                     max_uses_total?: number | null;
                     max_uses_per_customer: number;
                     first_order_only?: boolean;
+                    /** @description Shown to everybody on the app's Offers screen and restaurant rows. */
+                    advertised?: boolean;
                     /** Format: uuid */
                     restaurant_id?: string | null;
                     /** Format: uuid */
@@ -25093,6 +25181,7 @@ export interface operations {
                             restaurant: string | null;
                             city: string | null;
                             active: boolean;
+                            advertised: boolean;
                         };
                         meta: unknown[];
                     } | {
@@ -25140,6 +25229,7 @@ export interface operations {
             content: {
                 "application/json": {
                     active?: boolean;
+                    advertised?: boolean;
                     /** Format: date-time */
                     ends_at?: string | null;
                     max_uses_total?: number | null;
@@ -25171,6 +25261,7 @@ export interface operations {
                             restaurant: string | null;
                             city: string | null;
                             active: boolean;
+                            advertised: boolean;
                         };
                         meta: unknown[];
                     } | {
@@ -32315,6 +32406,50 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    "customer.orders.usual": {
+        parameters: {
+            query?: {
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string;
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
         };
     };
     "customer.orders.show": {

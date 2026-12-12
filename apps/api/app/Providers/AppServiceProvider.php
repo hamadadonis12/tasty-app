@@ -17,11 +17,13 @@ use App\Application\Partners\DedicatedEndpoints;
 use App\Application\Partners\WebhookFanout;
 use App\Application\Payments\PaymentOptions;
 use App\Application\Pricing\StorefrontFeeQuote;
+use App\Application\Pricing\StorefrontOfferList;
 use App\Application\Realtime\StaffBranches;
 use App\Application\Reporting\BroadcastRecipients;
 use App\Application\Reporting\DriverPayoutDestinations;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Application\Restaurants\StorefrontFees;
+use App\Application\Restaurants\StorefrontOffers;
 use App\Application\Settlements\DriverAdjustmentLedger;
 use App\Application\Settlements\DriverCashLedger;
 use App\Application\Settlements\PayoutDestinations;
@@ -65,8 +67,10 @@ use App\Models\Branch;
 use App\Models\BranchClosure;
 use App\Models\BranchHour;
 use App\Models\BranchMenuItem;
+use App\Models\DeliveryFeeRule;
 use App\Models\DeliveryZone;
 use App\Models\DeliveryZoneCell;
+use App\Models\DiscountCode;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\MenuItemModifier;
@@ -116,6 +120,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(StaffBranches::class, RestaurantAccess::class);
         // The restaurant page's fees come from Ordering's pricing (QA TL-029).
         $this->app->bind(StorefrontFees::class, StorefrontFeeQuote::class);
+        // The advertised discount codes on restaurant rows and the Offers
+        // screen come from Ordering's pricing too (customer app "Deals").
+        $this->app->bind(StorefrontOffers::class, StorefrontOfferList::class);
 
         // POS integrations (docs/integrations/pos-api.md): the partner
         // webhook sender asks the POS module about its connections' endpoints,
@@ -420,6 +427,10 @@ class AppServiceProvider extends ServiceProvider
             Promotion::class,
             DeliveryZone::class,
             DeliveryZoneCell::class,
+            // The fee and the advertised codes on each restaurant row
+            // (customer app "Browse & menu", "Deals").
+            DeliveryFeeRule::class,
+            DiscountCode::class,
         ] as $model) {
             $model::saved($bump);
             $model::deleted($bump);

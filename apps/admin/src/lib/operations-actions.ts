@@ -270,6 +270,7 @@ export async function createDiscountCode(_s: OperationResult | null, form: FormD
     max_uses_total: whole(form, "max_uses_total"),
     max_uses_per_customer: whole(form, "max_uses_per_customer") ?? 1,
     first_order_only: form.get("first_order_only") === "on",
+    advertised: form.get("advertised") === "on",
   }, "ops.saved", ["/growth"], true);
 }
 
@@ -278,6 +279,14 @@ export async function toggleDiscountCode(_s: OperationResult | null, form: FormD
   if (!uuid(id)) return refuse("ops.failed");
 
   return send(`/admin/discount-codes/${id}`, "PATCH", { active: text(form, "active") === "1" }, "ops.saved", ["/growth"]);
+}
+
+/** Show a code on the customer app's Offers screen, or stop showing it. */
+export async function advertiseDiscountCode(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "code");
+  if (!uuid(id)) return refuse("ops.failed");
+
+  return send(`/admin/discount-codes/${id}`, "PATCH", { advertised: text(form, "advertised") === "1" }, "ops.saved", ["/growth"]);
 }
 
 export async function updateTier(_s: OperationResult | null, form: FormData): Promise<OperationResult> {

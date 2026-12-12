@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:customer/api/api_error.dart';
 import 'package:customer/api/app_config.dart';
 import 'package:customer/api/result.dart';
+import 'package:customer/data/api_browse_repository.dart';
+import 'package:customer/domain/models/browse_models.dart';
 import 'package:customer/domain/models/catalogue_models.dart';
 import 'package:customer/domain/models/checkout_models.dart';
 import 'package:customer/domain/models/customer_models.dart';
@@ -161,6 +163,16 @@ class FakeBackend {
   String orderStatus = 'dispatched';
   Completer<void>? holdNextRestaurants;
   List<SearchDish> searchResults = const [];
+
+  /// The restaurant list a test wants instead of the four demo storefronts
+  /// (fees, offers, ratings); null for the usual four.
+  List<ServiceableRestaurant>? restaurantsOverride;
+
+  /// What GET /customer/offers answers; null for the deals among the list.
+  List<ServiceableRestaurant>? offerRows;
+
+  /// What GET /customer/orders/usual answers.
+  List<UsualDish> usualDishes = [];
   bool trackingActive = true;
   String? trackingDriverFirstName = 'Papy';
   double? trackingDriverLat = -4.317;
@@ -258,6 +270,8 @@ class FakeBackend {
     // A point far from Gombe is out of every zone, which is how the tests
     // exercise "this address is not covered".
     if (lat < -4.35) return const [];
+    final override = restaurantsOverride;
+    if (override != null) return override;
 
     return const [
       ServiceableRestaurant(
@@ -809,6 +823,33 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
         deliveryFeeFromCentimes: backend.deliveryFeeFromCentimes,
       ),
     );
+  }
+}
+
+/// The Offers list and "Your usual", from the fake's own answers.
+class FakeBrowseRepository implements BrowseRepository {
+  FakeBrowseRepository(this.backend);
+
+  final FakeBackend backend;
+
+  @override
+  Future<Result<List<ServiceableRestaurant>>> offers({required double lat, required double lng}) async {
+    backend.calls.add('offers');
+    final rows = backend.offerRows ??
+        backend
+            .restaurantsFor(lat, lng)
+            .where((r) => r.offers.isNotEmpty || r.freeDelivery || r.promoted)
+            .toList();
+    return Success(rows);
+  }
+
+  @override
+  Future<Result<List<UsualDish>>> usualDishes() async {
+    backend.calls.add('usual');
+    if (backend.token == null) {
+      return const Failure(ApiFailure(code: ApiErrorCode.unauthenticated, message: 'Not signed in.'));
+    }
+    return Success(List.of(backend.usualDishes));
   }
 }
 
@@ -1399,6 +1440,7 @@ CustomerSession installFakeBackend(
         developmentTools: true,
       ),
       session: session,
+      browseRepository: FakeBrowseRepository(backend),
     ),
   );
 

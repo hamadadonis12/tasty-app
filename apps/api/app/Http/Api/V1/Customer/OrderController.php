@@ -14,6 +14,7 @@ use App\Application\Orders\ActiveOrderLimit;
 use App\Application\Orders\OrderScheduling;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Orders\OrderTips;
+use App\Application\Orders\UsualDishes;
 use App\Application\Promotions\OfferPricing;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderPaymentMethod;
@@ -376,6 +377,23 @@ final class OrderController extends Controller
         );
 
         return ApiResponse::data($orders);
+    }
+
+    /**
+     * "Your usual" (customer app Home): the dishes this customer has had
+     * delivered at least twice in the last months, most often first, with
+     * the ids to put one back in the bag.
+     */
+    public function usual(Request $request): JsonResponse
+    {
+        $request->validate([
+            'limit' => ['nullable', 'integer', 'min:1', 'max:20'],
+        ]);
+
+        return ApiResponse::data(app(UsualDishes::class)->for(
+            $this->customer($request),
+            (int) $request->integer('limit', 10),
+        ));
     }
 
     /**

@@ -237,6 +237,8 @@ export type DiscountCode = {
   max_uses_per_customer: number;
   uses_count: number;
   first_order_only: boolean;
+  /** Shown to everybody on the customer app's Offers screen. */
+  advertised: boolean;
   restaurant: string | null;
   city: string | null;
   active: boolean;

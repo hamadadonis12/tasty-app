@@ -16,6 +16,7 @@ import '../../features/ads/home_ads.dart';
 import '../../features/catalogue/branch_state_label.dart';
 import '../../features/catalogue/catalogue_state_view.dart';
 import '../../features/session/customer_services.dart';
+import '../../features/session/customer_session.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import '../../domain/models/order_models.dart';
@@ -24,14 +25,16 @@ import 'category_restaurants_screen.dart';
 import 'find_my_craving_screen.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/rewards/rewards_screen.dart';
-import '../../features/orders/order_history_screen.dart';
 import '../../features/orders/reorder.dart';
 import '../../widgets/basket_guard.dart';
 import 'cart_screen.dart';
 import 'restaurant_detail_screen.dart';
 import 'smart_search_screen.dart';
 import '../../widgets/listenable_selector.dart';
+import '../../widgets/restaurant_facts.dart';
+import '../../widgets/skeleton.dart';
 import '../../l10n/tr.dart';
+import 'home_personal_sections.dart';
 
 /// `immersive_home_experience` from the Stitch reference.
 ///
@@ -54,7 +57,7 @@ class ImmersiveHomeScreen extends StatelessWidget {
         onRefresh: () async {
           final ads = CustomerServices.instance.ads;
           await Future.wait<void>([
-            CustomerServices.instance.catalogue.refreshAll(),
+            refreshHome(),
             if (ads != null) ads.load(),
           ]);
         },
@@ -63,6 +66,7 @@ class ImmersiveHomeScreen extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           const SliverToBoxAdapter(child: TastyLocationHeader()),
+          const SliverToBoxAdapter(child: HomeRefreshLine()),
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.stackMd),
           ),
@@ -82,6 +86,12 @@ class ImmersiveHomeScreen extends StatelessWidget {
           // Promoted banners (owner request, like HungerStation); nothing
           // when there are none for this address.
           const SliverToBoxAdapter(child: HomeAdCarousel()),
+          // The personal part of Home (customer app "Browse & menu"), each
+          // hidden when it has nothing true to show: recent searches, "Your
+          // usual" and the Offers row. Built in home_personal_sections.dart.
+          const SliverToBoxAdapter(child: HomeRecentSearches()),
+          const SliverToBoxAdapter(child: HomeYourUsual()),
+          const SliverToBoxAdapter(child: HomeOffersRow()),
           // No quick-filter chips: "Offers", "Free Delivery", "Top Rated" and
           // "New" each opened the same cuisine list, filtering nothing - the
           // API has no offers, free delivery or ratings.
@@ -148,51 +158,11 @@ class ImmersiveHomeScreen extends StatelessWidget {
             child: SizedBox(height: TastySpacing.sectionGap),
           ),
           /*
-           * "Order Again" is a claim about what this person has ordered.
-           *
-           * It used to render a seeded dish for everybody, including a guest
-           * who has never placed an order - a stranger's past order presented
-           * as theirs, with a Reorder button beside it. It now appears only
-           * when the backend says this customer has a past order.
+           * "Order again" is a claim about what this person has ordered: only
+           * for a signed-in customer, only delivered orders (TL-060), up to
+           * ten, one per restaurant (plan F7).
            */
-          SliverToBoxAdapter(
-            child: ListenableBuilder(
-              listenable: Listenable.merge([
-                CustomerServices.instance.session,
-                CustomerServices.instance.orders,
-              ]),
-              builder: (context, _) {
-                // Only orders that arrived: a cancelled one is not something
-                // to have again (TL-060).
-                final previous = CustomerServices.instance.orders.past
-                    .where((o) => o.status == 'delivered')
-                    .toList();
-
-                if (!CustomerServices.instance.session.isAuthenticated ||
-                    previous.isEmpty) {
-                  return const SizedBox.shrink();
-                }
-
-                return Column(
-                  children: [
-                    // "See All" opens the customer's orders, not the cuisine
-                    // list (TL-053).
-                    _SectionHeader(
-                      title: tr('Order Again'),
-                      onSeeAll: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const CustomerOrderHistoryScreen(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: TastySpacing.stackMd),
-                    _OrderAgainRow(order: previous.first),
-                    const SizedBox(height: TastySpacing.sectionGap),
-                  ],
-                );
-              },
-            ),
-          ),
+          const SliverToBoxAdapter(child: HomeOrderAgain()),
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.sectionGap),
           ),
@@ -730,6 +700,24 @@ class _LoyaltyProgressCard extends StatelessWidget {
 
 /// Full vertical list of every restaurant in the catalogue (Toters' "All
 /// Stores"). Each row opens the real [RestaurantDetailScreen] for that store.
+/// Changes only when the favourites do, not with every dish in the bag.
+final Listenable _favourites = _FavouriteIds();
+
+class _FavouriteIds extends ChangeNotifier {
+  _FavouriteIds() {
+    CartController.instance.addListener(_onCart);
+  }
+
+  String _last = CartController.instance.favoriteIds.join(',');
+
+  void _onCart() {
+    final next = CartController.instance.favoriteIds.join(',');
+    if (next == _last) return;
+    _last = next;
+    notifyListeners();
+  }
+}
+
 class _AllRestaurantsList extends StatelessWidget {
   const _AllRestaurantsList();
 
@@ -740,12 +728,17 @@ class _AllRestaurantsList extends StatelessWidget {
     return ListenableBuilder(
       // Both: the layout preference is local, the restaurants are the
       // backend's answer for wherever the customer currently is.
-      listenable: Listenable.merge([AppState.instance, catalogue]),
+      listenable: Listenable.merge([AppState.instance, catalogue, _favourites]),
       builder: (context, _) {
         final asCards =
             AppState.instance.restaurantLayout == RestaurantListLayout.card;
 
         final state = CatalogueStateView(catalogue: catalogue);
+
+        // Grey rows where the restaurants will be, not a spinner (plan F8).
+        if (catalogue.hasLocation && catalogue.status == DiscoveryStatus.loading) {
+          return const SkeletonRestaurantList(key: Key('home-restaurants-skeleton'));
+        }
 
         if (state.isNotShowingList) {
           return Padding(
@@ -762,7 +755,8 @@ class _AllRestaurantsList extends StatelessWidget {
           ),
           child: Column(
             children: [
-              for (final r in catalogue.restaurants) ...[
+              // The customer's favourites first (personal Home).
+              for (final r in favouritesFirst(catalogue.restaurants, CartController.instance.favoriteIds)) ...[
                 if (asCards)
                   _RestaurantWideCard(restaurant: r)
                 else
@@ -886,30 +880,17 @@ class _RestaurantWideCard extends StatelessWidget {
                             const SizedBox(height: 4),
                             BranchStateChip(status: restaurant.status),
                           ],
+                          if (restaurant.offers.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            RestaurantDealTag(restaurant: restaurant),
+                          ],
                           const SizedBox(height: 4),
+                          // Rating with its count, time window and fee
+                          // (plan F2, F3).
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (restaurant.hasRating) ...[
-                                Icon(
-                                  Icons.star_rounded,
-                                  size: 16,
-                                  color: scheme.primary,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  '${restaurant.rating}',
-                                  style: text.labelMedium,
-                                ),
-                                const SizedBox(width: TastySpacing.stackSm),
-                              ],
-                              Flexible(
-                                child: Text(
-                                  restaurant.etaRange,
-                                  style: text.labelMedium,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
+                              Expanded(child: RestaurantFactsLine(restaurant: restaurant)),
                               const SizedBox(width: TastySpacing.stackSm),
                               Text(
                                 restaurant.priceLevel,
@@ -976,27 +957,9 @@ class _RestaurantRow extends StatelessWidget {
     );
   }
 
-  /// Rating + ETA, as one line.
-  Widget _stats(ColorScheme scheme, TextTheme text) => Row(
-    children: [
-      if (restaurant.hasRating) ...[
-        Icon(Icons.star_rounded, size: 14, color: scheme.primary),
-        const SizedBox(width: 2),
-        Text('${restaurant.rating}', style: text.labelMedium),
-        const SizedBox(width: 10),
-      ],
-      Icon(Icons.pedal_bike, size: 14, color: scheme.onSurfaceVariant),
-      const SizedBox(width: 2),
-      Flexible(
-        child: Text(
-          restaurant.etaRange,
-          style: text.labelMedium,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    ],
-  );
+  /// Rating with its count, time window and delivery fee (plan F2, F3),
+  /// wrapping to a second line rather than being cut.
+  Widget _stats(ColorScheme scheme, TextTheme text) => RestaurantFactsLine(restaurant: restaurant);
 
   /// Photo | details | logo + price. The usual phone layout.
   Widget _sideBySide(BuildContext context, ColorScheme scheme, TextTheme text) {
@@ -1025,6 +988,11 @@ class _RestaurantRow extends StatelessWidget {
               if (restaurant.status.state != BranchState.open) ...[
                 const SizedBox(height: 4),
                 BranchStateChip(status: restaurant.status),
+              ],
+              // Its best advertised code ("15% off"), when it has one.
+              if (restaurant.offers.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                RestaurantDealTag(restaurant: restaurant),
               ],
               const SizedBox(height: 6),
               _stats(scheme, text),
@@ -1076,6 +1044,10 @@ class _RestaurantRow extends StatelessWidget {
           const SizedBox(height: 4),
           BranchStateChip(status: restaurant.status),
         ],
+        if (restaurant.offers.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          RestaurantDealTag(restaurant: restaurant),
+        ],
         const SizedBox(height: 8),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -1100,8 +1072,10 @@ class _TrendingRail extends StatelessWidget {
   ///
   /// Built from the backend's answer rather than a bundled list: a rail of
   /// restaurants that do not deliver to somebody is worse than an empty one.
-  List<Restaurant> get _restaurants =>
-      CustomerServices.instance.catalogue.restaurants;
+  List<Restaurant> get _restaurants => favouritesFirst(
+        CustomerServices.instance.catalogue.restaurants,
+        CartController.instance.favoriteIds,
+      );
 
   /// Rebuilt whenever the catalogue changes.
   ///
@@ -1113,7 +1087,7 @@ class _TrendingRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: CustomerServices.instance.catalogue,
+      listenable: Listenable.merge([CustomerServices.instance.catalogue, _favourites]),
       builder: (context, _) => _buildRail(context),
     );
   }
@@ -1122,16 +1096,22 @@ class _TrendingRail extends StatelessWidget {
     // Grows with the customer's text scaling: the details below the photo
     // need more room at a larger size, and the rail is a fixed height.
     final scale = textScaleOf(context).clamp(1.0, 2.0);
+    final height = 276 + (scale - 1.0) * 120;
+    final restaurants = _restaurants;
+    // Grey cards of the same size while the first list loads (plan F8).
+    if (restaurants.isEmpty && CustomerServices.instance.catalogue.status == DiscoveryStatus.loading) {
+      return SkeletonRail(key: const Key('home-delivering-skeleton'), height: height);
+    }
     return SizedBox(
       key: const Key('home-delivering-rail'),
-      height: 276 + (scale - 1.0) * 120,
+      height: height,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(
           horizontal: TastySpacing.marginPage,
         ),
         itemBuilder: (_, i) {
-          final restaurant = _restaurants[i];
+          final restaurant = restaurants[i];
           return SizedBox(
             width: 260,
             child: GestureDetector(
@@ -1150,7 +1130,7 @@ class _TrendingRail extends StatelessWidget {
         },
         separatorBuilder: (_, _) =>
             const SizedBox(width: TastySpacing.gutterCard),
-        itemCount: _restaurants.length,
+        itemCount: restaurants.length,
       ),
     );
   }
@@ -1240,9 +1220,9 @@ class _RestaurantCard extends StatelessWidget {
 
   String get name => restaurant.name;
   String get cuisine => '${restaurant.cuisine} · ${restaurant.district}';
-  String get eta => restaurant.etaRange;
   String get price => restaurant.priceLevel;
   double get rating => restaurant.rating;
+  String get image => restaurant.heroImage;
 
   @override
   Widget build(BuildContext context) {
@@ -1353,26 +1333,12 @@ class _RestaurantCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 4),
+                      // Rating with its count, time window and fee (plan
+                      // F2, F3).
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (restaurant.hasRating) ...[
-                            Icon(
-                              Icons.star_rounded,
-                              size: 16,
-                              color: scheme.primary,
-                            ),
-                            const SizedBox(width: 4),
-                            Text('$rating', style: text.labelMedium),
-                            const SizedBox(width: TastySpacing.stackSm),
-                          ],
-                          Flexible(
-                            child: Text(
-                              eta,
-                              style: text.labelMedium,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
+                          Expanded(child: RestaurantFactsLine(restaurant: restaurant, dense: true)),
                           const SizedBox(width: TastySpacing.stackSm),
                           Text(
                             price,
@@ -1390,112 +1356,6 @@ class _RestaurantCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// The customer's own last order (audit CA-23). It used to be a hard-coded
-/// shawarma, and Reorder opened whichever restaurant happened to be first.
-class _OrderAgainRow extends StatelessWidget {
-  const _OrderAgainRow({required this.order});
-
-  final CustomerOrder order;
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
-      child: Container(
-        padding: const EdgeInsets.all(TastySpacing.stackMd),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLowest,
-          borderRadius: TastyRadii.xlRadius,
-          boxShadow: TastyShadows.ambient,
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Stacks when the type is large: side by side, the dish and
-            // restaurant names were left a few characters wide and broke one
-            // letter per line.
-            final compact = isCompactLayout(
-              context,
-              constraints.maxWidth + TastySpacing.marginPage * 2,
-            );
-            final thumb = ClipRRect(
-              borderRadius: TastyRadii.mdRadius,
-              child: SizedBox(
-                width: 56,
-                height: 56,
-                // An icon, not a stock photo that would claim to be their dish.
-                child: ColoredBox(
-                  color: scheme.primaryContainer,
-                  child: Icon(Icons.receipt_long, color: scheme.onPrimaryContainer),
-                ),
-              ),
-            );
-            final dish = Text(
-              order.firstItem ?? tr('{count} items', {'count': order.itemCount}),
-              style: text.titleSmall,
-            );
-            final from = Text(
-              tr('From {restaurant}', {'restaurant': order.restaurant ?? order.reference}),
-              style: text.bodySmall,
-            );
-            final details = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [dish, from],
-            );
-            final reorder = FilledButton.tonal(
-              key: Key('reorder-${order.id}'),
-              onPressed: () {
-                HapticFeedback.mediumImpact();
-                reorderFromHome(context, order);
-              },
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 36),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                backgroundColor: scheme.primaryContainer,
-                foregroundColor: scheme.onPrimaryContainer,
-              ),
-              child: Text(tr('Reorder')),
-            );
-
-            if (compact) {
-              // The restaurant line gets the card's full width: beside the
-              // thumbnail it was narrower than the name itself, so the name
-              // broke mid-word.
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      thumb,
-                      const SizedBox(width: TastySpacing.stackMd),
-                      Expanded(child: dish),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  from,
-                  const SizedBox(height: 10),
-                  reorder,
-                ],
-              );
-            }
-            return Row(
-              children: [
-                thumb,
-                const SizedBox(width: TastySpacing.stackMd),
-                Expanded(child: details),
-                reorder,
-              ],
-            );
-          },
-        ),
       ),
     );
   }

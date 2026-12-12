@@ -76,6 +76,14 @@ class CatalogueAssembler {
       // deliberately not guessed here either.
       etaMinutes: source.etaMinutes ?? 0,
       deliveryFee: 0,
+      // The fee to the customer's point, worked out by the server from the
+      // same rules as checkout (customer app "Browse & menu").
+      deliveryFeeCentimes: source.deliveryFeeCentimes,
+      freeDelivery: source.freeDelivery,
+      minimumOrderCentimes: source.minimumOrderCentimes ?? menu?.minimumOrderCentimes,
+      smallOrderThresholdCentimes: source.smallOrderThresholdCentimes,
+      smallOrderFeeCentimes: source.smallOrderFeeCentimes,
+      offers: source.offers,
 
       menu: menu == null ? const [] : items(menu, assetKey),
     );

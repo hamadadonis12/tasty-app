@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/address_sheet.dart';
 import '../../widgets/demo_mode.dart';
 
 import '../../state/app_state.dart';
@@ -169,60 +170,12 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     await _afterAddressChange();
   }
 
-  /// The customer's saved addresses, one tap each, from checkout (TL-038).
+  /// The customer's saved addresses, one tap each, from checkout (TL-038),
+  /// in the same quick sheet as Home's header (plan F1): current location
+  /// and a new address too. A change is priced again at once.
   Future<void> _pickSavedAddress() async {
-    final session = CustomerServices.instance.session;
-    final chosen = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheetContext) {
-        final selected = session.deliveryPoint?.addressId;
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.of(sheetContext).size.height * 0.7),
-            child: ListView(
-              key: const Key('checkout-saved-addresses'),
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 0, TastySpacing.marginPage, TastySpacing.marginPage),
-              children: [
-                Text(tr('Deliver to'), style: Theme.of(sheetContext).textTheme.titleMedium),
-                const SizedBox(height: TastySpacing.stackSm),
-                for (final a in session.addresses)
-                  ListTile(
-                    key: Key('checkout-saved-address-${a.id}'),
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      a.id == selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                      color: a.id == selected ? Theme.of(sheetContext).colorScheme.primary : null,
-                    ),
-                    title: Text(addressLabelText(a.label)),
-                    subtitle: Text(a.address, maxLines: 2, overflow: TextOverflow.ellipsis),
-                    trailing: a.isDefault ? const Icon(Icons.star_rounded, size: 18) : null,
-                    onTap: () => Navigator.of(sheetContext).pop(a.id),
-                  ),
-                ListTile(
-                  key: const Key('checkout-new-address'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.add_location_alt_outlined),
-                  title: Text(tr('Add or change an address')),
-                  onTap: () => Navigator.of(sheetContext).pop(''),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-
-    if (!mounted || chosen == null) return;
-    if (chosen.isEmpty) {
-      await _editAddress();
-      return;
-    }
-    HapticFeedback.selectionClick();
-    await session.selectAddress(chosen);
-    if (!mounted) return;
+    final changed = await showAddressSheet(context, savedKeyPrefix: 'checkout-saved-address-');
+    if (!mounted || !changed) return;
     await _afterAddressChange();
   }
 

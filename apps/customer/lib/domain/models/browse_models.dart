@@ -1,0 +1,143 @@
+import 'package:flutter/foundation.dart';
+
+/// An advertised discount code a restaurant row and the Offers screen show
+/// (customer app "Deals"; `offers[]` on `GET /customer/restaurants`).
+///
+/// Only codes an administrator chose to show everybody reach the app. The
+/// code still has to be typed at checkout, where the server applies every
+/// rule again (one use each, first order only, minimum basket).
+@immutable
+class StorefrontOffer {
+  const StorefrontOffer({
+    required this.id,
+    required this.code,
+    required this.kind,
+    this.percentBps = 0,
+    this.amountMinor = 0,
+    this.currency = 'CDF',
+    this.minSubtotalMinor = 0,
+    this.maxDiscountMinor,
+    this.firstOrderOnly = false,
+    this.endsAt,
+    this.savingBps = 0,
+  });
+
+  /// Null for an entry without a code: nothing to type at checkout.
+  static StorefrontOffer? fromJson(Map<String, dynamic> json) {
+    final code = json['code'];
+    if (code is! String || code.isEmpty) return null;
+    return StorefrontOffer(
+      id: json['id'] as String? ?? code,
+      code: code,
+      kind: json['kind'] == 'fixed' ? 'fixed' : 'percent',
+      percentBps: (json['percent_bps'] as num?)?.toInt() ?? 0,
+      amountMinor: (json['amount_minor'] as num?)?.toInt() ?? 0,
+      currency: json['currency'] as String? ?? 'CDF',
+      minSubtotalMinor: (json['min_subtotal_minor'] as num?)?.toInt() ?? 0,
+      maxDiscountMinor: (json['max_discount_minor'] as num?)?.toInt(),
+      firstOrderOnly: json['first_order_only'] == true,
+      endsAt: DateTime.tryParse(json['ends_at'] as String? ?? '')?.toLocal(),
+      savingBps: (json['saving_bps'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final String id;
+
+  /// What the customer types at checkout ("NOEL15").
+  final String code;
+
+  /// 'percent' or 'fixed'.
+  final String kind;
+
+  /// 1500 is 15%.
+  final int percentBps;
+
+  /// For a fixed amount off, in [currency]'s minor unit.
+  final int amountMinor;
+  final String currency;
+
+  /// The smallest food total it applies to, in [currency]'s minor unit.
+  final int minSubtotalMinor;
+
+  /// The most it takes off, when it has a ceiling.
+  final int? maxDiscountMinor;
+
+  final bool firstOrderOnly;
+  final DateTime? endsAt;
+
+  /// Its saving on a typical bag, in hundredths of a percent: what the
+  /// server ranks offers by.
+  final int savingBps;
+
+  bool get isPercent => kind == 'percent';
+
+  /// "15" for 15%, "12.5" for 12.5%.
+  String get percentText {
+    final whole = percentBps ~/ 100;
+    final rest = percentBps % 100;
+    if (rest == 0) return '$whole';
+    return (percentBps / 100).toStringAsFixed(rest % 10 == 0 ? 1 : 2);
+  }
+}
+
+/// One dish of "Your usual" on Home (`GET /customer/orders/usual`): a dish
+/// this customer had delivered again and again, with the ids to put it back
+/// in the bag.
+@immutable
+class UsualDish {
+  const UsualDish({
+    required this.itemId,
+    required this.name,
+    required this.branchId,
+    this.restaurantId,
+    this.restaurant,
+    this.modifierIds = const [],
+    this.modifierNames = const [],
+    this.quantity = 1,
+    this.timesOrdered = 0,
+    this.lastOrderedAt,
+    this.unitPriceCentimes = 0,
+    this.currency = 'CDF',
+  });
+
+  /// Null without the ids a bag needs.
+  static UsualDish? fromJson(Map<String, dynamic> json) {
+    final itemId = json['item_id'];
+    final branchId = json['branch_id'];
+    if (itemId is! String || itemId.isEmpty || branchId is! String || branchId.isEmpty) return null;
+    final modifiers = ((json['modifiers'] as List?) ?? const []).whereType<Map>().toList();
+    return UsualDish(
+      itemId: itemId,
+      name: json['name'] as String? ?? '',
+      branchId: branchId,
+      restaurantId: json['restaurant_id'] as String?,
+      restaurant: json['restaurant'] as String?,
+      modifierIds: [for (final m in modifiers) if (m['id'] is String) m['id'] as String],
+      modifierNames: [for (final m in modifiers) if (m['name'] is String) m['name'] as String],
+      quantity: (json['quantity'] as num?)?.toInt() ?? 1,
+      timesOrdered: (json['times_ordered'] as num?)?.toInt() ?? 0,
+      lastOrderedAt: DateTime.tryParse(json['last_ordered_at'] as String? ?? '')?.toLocal(),
+      unitPriceCentimes: (json['unit_price_centimes'] as num?)?.toInt() ?? 0,
+      currency: json['currency'] as String? ?? 'CDF',
+    );
+  }
+
+  final String itemId;
+  final String name;
+  final String branchId;
+  final String? restaurantId;
+  final String? restaurant;
+
+  /// The options chosen, by id; [modifierNames] are for the card only.
+  final List<String> modifierIds;
+  final List<String> modifierNames;
+
+  /// How many the customer took last time.
+  final int quantity;
+  final int timesOrdered;
+  final DateTime? lastOrderedAt;
+
+  /// What it cost then: shown on the card, never charged.
+  final int unitPriceCentimes;
+  final String currency;
+}

@@ -6,6 +6,7 @@ import '../../api/api_client.dart';
 import '../../api/app_version.dart';
 import '../../api/app_config.dart';
 import '../../data/api_ads_repository.dart';
+import '../../data/api_browse_repository.dart';
 import '../../data/api_customer_repositories.dart';
 import '../../data/api_after_order_repository.dart';
 import '../../data/api_engagement_repository.dart';
@@ -16,6 +17,7 @@ import '../../services/live_order_card.dart';
 import '../../services/location_provider.dart';
 import '../../state/local_store.dart';
 import '../ads/ads_controller.dart';
+import '../browse/browse_controller.dart';
 import '../catalogue/catalogue_controller.dart';
 import '../orders/orders_controller.dart';
 import '../rewards/rewards_controller.dart';
@@ -38,6 +40,7 @@ class CustomerServices {
     this.live,
     this.liveActivity,
     this.adsRepository,
+    this.browseRepository,
   });
 
   /// The real thing: secure storage, HTTP, the device's GPS.
@@ -141,6 +144,7 @@ class CustomerServices {
       live: live,
       liveActivity: liveActivity,
       adsRepository: ApiAdsRepository(client: client),
+      browseRepository: ApiBrowseRepository(client: client),
     );
   }
 
@@ -185,6 +189,10 @@ class CustomerServices {
   }
 
   AdsController? _ads;
+  /// The Offers list and "Your usual" (customer app "Deals", personal Home).
+  /// Null in tests that do not install one: Offers then ranks the
+  /// restaurant list on screen, and "Your usual" stays hidden.
+  final BrowseRepository? browseRepository;
 
   /// What can be ordered from, where the customer is.
   ///
@@ -200,6 +208,12 @@ class CustomerServices {
   OrdersController get orders => _orders ??= OrdersController(session: session);
 
   OrdersController? _orders;
+
+  /// Offers and "Your usual", kept between screens.
+  BrowseController get browse =>
+      _browse ??= BrowseController(session: session, catalogue: catalogue, repository: browseRepository);
+
+  BrowseController? _browse;
 
   /// Points, and the ledger that explains them.
   RewardsController get rewards => _rewards ??= RewardsController(session: session);
@@ -218,6 +232,7 @@ class CustomerServices {
     _instance?._orders?.dispose();
     _instance?._rewards?.dispose();
     _instance?._ads?.dispose();
+    _instance?._browse?.dispose();
     _instance?.live?.dispose();
     _instance?.client?.close();
     _instance = null;

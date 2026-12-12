@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'branch_status.dart';
+import 'browse_models.dart';
 
 /// A restaurant that can reach the chosen point, as the backend ranked it.
 ///
@@ -34,6 +35,13 @@ class ServiceableRestaurant {
     this.coverSizes = const [],
     this.logoUrl,
     this.logoSizes = const [],
+    this.deliveryFeeCentimes,
+    this.freeDelivery = false,
+    this.minimumOrderCentimes,
+    this.smallOrderThresholdCentimes,
+    this.smallOrderFeeCentimes,
+    this.offers = const [],
+    this.source,
   });
 
   factory ServiceableRestaurant.fromJson(Map<String, dynamic> json) {
@@ -69,6 +77,20 @@ class ServiceableRestaurant {
       coverSizes: ImageSize.listFrom(json['cover_sizes']),
       logoUrl: ImageSize.secureUrl(json['logo_url']),
       logoSizes: ImageSize.listFrom(json['logo_sizes']),
+      // The fee to this point and the minimum (customer app "Browse &
+      // menu"), and the advertised codes ("Deals"). Absent from an older
+      // API: the row then says nothing about them.
+      deliveryFeeCentimes: (json['delivery_fee_centimes'] as num?)?.toInt(),
+      freeDelivery: json['free_delivery'] == true,
+      minimumOrderCentimes: (json['minimum_order_centimes'] as num?)?.toInt(),
+      smallOrderThresholdCentimes: (json['small_order_threshold_centimes'] as num?)?.toInt(),
+      smallOrderFeeCentimes: (json['small_order_fee_centimes'] as num?)?.toInt(),
+      offers: ((json['offers'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => StorefrontOffer.fromJson(e.cast<String, dynamic>()))
+          .whereType<StorefrontOffer>()
+          .toList(growable: false),
+      source: json,
     );
   }
 
@@ -122,6 +144,28 @@ class ServiceableRestaurant {
   final List<ImageSize> coverSizes;
   final String? logoUrl;
   final List<ImageSize> logoSizes;
+  /// The delivery fee to the chosen point, before any busy-time fee, or
+  /// null when the API did not say.
+  final int? deliveryFeeCentimes;
+
+  /// Delivery to the chosen point costs nothing.
+  final bool freeDelivery;
+
+  /// The smallest order the branch takes, when it has one.
+  final int? minimumOrderCentimes;
+
+  /// Below this food total a small-order fee of [smallOrderFeeCentimes]
+  /// is added; both null when there is none.
+  final int? smallOrderThresholdCentimes;
+  final int? smallOrderFeeCentimes;
+
+  /// Advertised discount codes open to this branch now, best first.
+  final List<StorefrontOffer> offers;
+
+  /// The API's row as it came, so the last list can be kept on the phone
+  /// and shown at once on the next launch (plan F8). Null when the row was
+  /// built in code.
+  final Map<String, dynamic>? source;
 
   /// Open, busy, paused, closed... as the server decided it, or worked out
   /// from is_open, orderable and next_opening_at for an API without it.
