@@ -10,6 +10,7 @@ import 'package:tastylife_push/tastylife_push.dart' show CrashReporter, Firebase
 import 'api/app_config.dart';
 import 'api/app_version.dart';
 import 'features/calls/customer_calls.dart';
+import 'features/privacy/consent_gate.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
 import 'services/crash_reporting.dart';
@@ -273,7 +274,8 @@ class _CustomerBootstrapState extends State<CustomerBootstrap> {
                   if (mounted) setState(() => _splashFinished = true);
                 },
               )
-            : const HomeShell(key: ValueKey('home'));
+            // Asks for consent at the right moment (close-out A6).
+            : const ConsentGate(key: ValueKey('home'), child: HomeShell());
 
         return AnimatedSwitcher(
           duration: TastyMotion.durationMd,
