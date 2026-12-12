@@ -338,6 +338,7 @@ class CustomerOrder {
     this.restaurantSlug,
     this.statusHistory = const [],
     this.cancelledAt,
+    this.lateCancel,
   });
 
   factory CustomerOrder.fromJson(Map<String, dynamic> json) {
@@ -365,6 +366,11 @@ class CustomerOrder {
           .whereType<OrderStatusChange>()
           .toList(growable: false),
       cancelledAt: _parseDate(json['cancelled_at']),
+      // Very late: from when the customer may cancel it for a full refund
+      // (plan S4); null where the rule does not apply.
+      lateCancel: json['late_cancel'] is Map
+          ? LateCancelRule.fromJson((json['late_cancel'] as Map).cast<String, dynamic>())
+          : null,
       // Ordered for later (G-124).
       scheduledFor: _parseDate(json['scheduled_for']),
       // The same time on the restaurant's clock (QA TL-052).
@@ -551,6 +557,10 @@ class CustomerOrder {
   /// When it was cancelled, or null.
   final DateTime? cancelledAt;
 
+  /// The late rule on this order (plan S4), or null where it does not apply:
+  /// not accepted yet, for later, collected at the counter, or over.
+  final LateCancelRule? lateCancel;
+
   /// When the order first reached [status]: from [statusHistory], or the
   /// order's own placed, delivered and cancelled times. Null when unknown.
   DateTime? reachedAt(String status) {
@@ -582,6 +592,54 @@ class CustomerOrder {
       tipCanAddUntil != null &&
       now.isBefore(tipCanAddUntil!) &&
       (tipOptions?.offered ?? false);
+}
+
+/// The late rule on an order (plan S4), from its `late_cancel`: twenty
+/// minutes past the time promised, an order the driver has not picked up
+/// can be cancelled by the customer for a full refund. Once the driver has
+/// it, support helps instead.
+@immutable
+class LateCancelRule {
+  const LateCancelRule({
+    required this.opensAt,
+    this.promisedBy,
+    this.available = false,
+    this.supportInstead = false,
+    this.refundCentimes = 0,
+  });
+
+  /// Null when the time it opens is missing or unreadable: nothing offered.
+  static LateCancelRule? fromJson(Map<String, dynamic> json) {
+    final opensAt = _parseDate(json['opens_at']);
+    if (opensAt == null) return null;
+    return LateCancelRule(
+      opensAt: opensAt,
+      promisedBy: _parseDate(json['promised_by']),
+      available: json['available'] == true,
+      supportInstead: json['support_instead'] == true,
+      refundCentimes: (json['refund_centimes'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  /// From when "Cancel and get a refund" is offered.
+  final DateTime opensAt;
+
+  /// The time the order was promised for.
+  final DateTime? promisedBy;
+
+  /// Whether the server offered the cancel when the order was read.
+  final bool available;
+
+  /// Late, but the driver has the order: a support case, not a cancel.
+  final bool supportInstead;
+
+  /// What comes back: everything paid up front; nothing for cash.
+  final int refundCentimes;
+
+  /// Whether the time has come at [now]: the server said so, or the order
+  /// has grown late since it was read. The server checks again on the
+  /// locked order when the customer taps.
+  bool isLateAt(DateTime now) => available || supportInstead || !now.isBefore(opensAt);
 }
 
 /// When an order should reach the customer: a short window ("11:45 – 12:00")

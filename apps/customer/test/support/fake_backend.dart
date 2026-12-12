@@ -1306,6 +1306,36 @@ class FakeOrderingRepository implements OrderingRepository {
     }
 
     final old = backend.orders[index];
+
+    // A very late order cancelled for a full refund (plan S4): the reason
+    // says so, the money follows the payment, and tracking agrees.
+    if (old.lateCancel != null && old.status != 'placed' && old.status != 'scheduled') {
+      final late = CustomerOrder(
+        id: old.id,
+        reference: old.reference,
+        status: 'cancelled',
+        isActive: false,
+        totalCentimes: old.totalCentimes,
+        itemCount: old.itemCount,
+        restaurant: old.restaurant,
+        branch: old.branch,
+        placedAt: old.placedAt,
+        items: old.items,
+        totals: old.totals,
+        address: old.address,
+        paymentMethod: old.paymentMethod,
+        paidAt: old.paidAt,
+        amountDueCentimes: old.amountDueCentimes,
+        cancellationCode: 'late_order',
+        cancellationReason: 'You cancelled this order because it was late.',
+        cancelledAt: DateTime.now(),
+      );
+      backend.orders[index] = late;
+      backend.orderStatus = 'cancelled';
+      backend.trackingActive = false;
+      return Success(late);
+    }
+
     final cancelled = CustomerOrder(
       id: old.id,
       reference: old.reference,
