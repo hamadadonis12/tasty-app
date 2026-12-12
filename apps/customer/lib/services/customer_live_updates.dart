@@ -131,9 +131,24 @@ class CustomerLiveUpdates extends ChangeNotifier with WidgetsBindingObserver {
   /// call events on the customer's channel. Null in tests and without calls.
   static void Function(String type, Map<String, dynamic> data)? onCallEvent;
 
+  /// Chat with the driver (docs/ops/order-chat.md, features/chat): told
+  /// about chat events on the customer's channel. Null in tests.
+  static void Function(String type, Map<String, dynamic> data)? onChatEvent;
+
+  /// The driver moved or a chat message came (package "After ordering"): the
+  /// order on screen is checked again at once - the map moves, the chat
+  /// button's count changes - without reading every order again.
+  static const _onlyTheScreen = {'driver.location', 'chat.message'};
+
   void _onEvent(String type, Map<String, dynamic> data) {
     if (type.startsWith('call.')) {
       onCallEvent?.call(type, data);
+      return;
+    }
+    if (type.startsWith('chat.')) onChatEvent?.call(type, data);
+    if (_onlyTheScreen.contains(type)) {
+      final orderId = data['order_id'];
+      if (orderId is String && orderId.isNotEmpty) _changes.add(orderId);
       return;
     }
     if (type != 'order.changed' && !type.startsWith('delivery.')) return;

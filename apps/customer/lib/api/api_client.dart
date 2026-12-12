@@ -59,6 +59,52 @@ class ApiClient {
   Future<Result<Map<String, dynamic>>> delete(String path, {Map<String, dynamic>? body}) =>
       _send('DELETE', path, body: body);
 
+  /// A form with files: a problem report with its photos (package "After
+  /// ordering"). [fields] are sent as they are ("items[0][line_id]"); each
+  /// file is read from the phone and sent under its field name. A minute
+  /// rather than the usual limit: photos on a weak signal take a while.
+  Future<Result<Map<String, dynamic>>> postMultipart(
+    String path, {
+    required Map<String, String> fields,
+    List<({String field, String path})> files = const [],
+    String? idempotencyKey,
+  }) async {
+    final uri = Uri.parse('$baseUrl$path');
+
+    try {
+      final token = await _tokenStore.read();
+      final request = http.MultipartRequest('POST', uri)
+        ..headers.addAll({
+          'Accept': 'application/json',
+          'Accept-Language': AppLocale.active,
+          if (token != null) 'Authorization': 'Bearer $token',
+          'Idempotency-Key': ?idempotencyKey,
+        })
+        ..fields.addAll(fields);
+      for (final file in files) {
+        request.files.add(await http.MultipartFile.fromPath(file.field, file.path));
+      }
+
+      final response = await _http.send(request).then(http.Response.fromStream).timeout(const Duration(seconds: 60));
+
+      return _decode(response);
+    } on TimeoutException {
+      return Failure(
+        ApiFailure(
+          code: ApiErrorCode.network,
+          message: tr('That took too long. Check your connection and try again.'),
+        ),
+      );
+    } catch (_) {
+      return Failure(
+        ApiFailure(
+          code: ApiErrorCode.network,
+          message: tr('No connection. Check your signal and try again.'),
+        ),
+      );
+    }
+  }
+
   Future<Result<Map<String, dynamic>>> _send(
     String method,
     String path, {

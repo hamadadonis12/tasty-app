@@ -10,9 +10,11 @@ import 'package:tastylife_push/tastylife_push.dart' show CrashReporter, Firebase
 import 'api/app_config.dart';
 import 'api/app_version.dart';
 import 'features/calls/customer_calls.dart';
+import 'features/chat/order_chat.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
 import 'services/crash_reporting.dart';
+import 'services/customer_live_updates.dart';
 import 'services/live_activity.dart';
 import 'services/live_order_card.dart';
 import 'services/live_order_notification.dart';
@@ -92,6 +94,8 @@ void main() async {
   _listenForPush();
   // In-app calls with the driver (docs/ops/in-app-calls.md).
   CustomerCalls.start();
+  // Chat with the driver: live events go to the conversation on screen.
+  CustomerLiveUpdates.onChatEvent = OrderChatEvents.deliver;
   // wrap() installs accessibility bridging (Reduce Motion / Transparency) and
   // global glass theming around the whole app.
   runApp(LiquidGlassWidgets.wrap(child: const CustomerApp()));
@@ -108,6 +112,9 @@ void _listenForPush() {
 
   devices.notices.listen((notice) {
     unawaited(CustomerServices.instance.session.refreshActiveOrder());
+    // A message from the driver while their chat is already on screen is
+    // not announced on top of it.
+    if (notice.data['type'] == 'chat.message' && notice.data['order_id'] == OrderChatEvents.openOrderId) return;
     final text = notice.body ?? notice.title;
     if (text != null && text.isNotEmpty) {
       rootMessengerKey.currentState?.showSnackBar(SnackBar(content: Text(text)));

@@ -1627,4 +1627,87 @@ const frenchStrings = <String, String>{
       'Les appels ne sont pas disponibles pour le moment.',
   'Allow the microphone in your phone settings to make calls.':
       'Autorisez le micro dans les réglages du téléphone pour passer des appels.',
+  // After ordering: tracking timeline, help from the order, rating, chat.
+  'Thank you for your rating.':
+      'Merci pour votre note.',
+  'How was it?':
+      'C\'était comment ?',
+  'The food':
+      'Le repas',
+  'The driver':
+      'Le livreur',
+  'Send and tip {amount}':
+      'Envoyer et donner {amount} de pourboire',
+  'Missing item':
+      'Article manquant',
+  'Wrong item':
+      'Mauvais article',
+  'Late':
+      'En retard',
+  'Never arrived':
+      'Jamais arrivée',
+  'Charged too much':
+      'Facturé trop cher',
+  'Food quality':
+      'Qualité du repas',
+  'Get help with this order':
+      'Obtenir de l\'aide pour cette commande',
+  'Sorted':
+      'C\'est réglé',
+  'We have your report':
+      'Nous avons reçu votre signalement',
+  'Done':
+      'Terminé',
+  'What went wrong?':
+      'Quel est le problème ?',
+  'Which items?':
+      'Quels articles ?',
+  'Tell us more (optional)':
+      'Dites-nous en plus (facultatif)',
+  'Photos (up to 3)':
+      'Photos (jusqu\'à 3)',
+  'Photo {number}':
+      'Photo {number}',
+  'Take a photo':
+      'Prendre une photo',
+  'Choose a photo':
+      'Choisir une photo',
+  'Photos are seen only by our support team and deleted some time after your case is closed.':
+      'Les photos ne sont vues que par notre équipe d\'assistance et sont supprimées quelque temps après la clôture de votre dossier.',
+  'Fewer':
+      'Moins',
+  'More':
+      'Plus',
+  'Rate your order':
+      'Notez votre commande',
+  'Messages from your driver: {count} unread':
+      'Messages de votre livreur : {count} non lus',
+  'Message your driver':
+      'Écrire à votre livreur',
+  'typing…':
+      'écrit…',
+  'Messages are not available right now.':
+      'Les messages ne sont pas disponibles pour le moment.',
+  'Messages are possible during the delivery and up to 30 minutes after it.':
+      'Les messages sont possibles pendant la livraison et jusqu\'à 30 minutes après.',
+  'Write to your driver about the delivery: where to find you, the gate, the floor.':
+      'Écrivez à votre livreur au sujet de la livraison : où vous trouver, le portail, l\'étage.',
+  'Write a message':
+      'Écrire un message',
+  'Not sent. Tap to try again.':
+      'Non envoyé. Touchez pour réessayer.',
+  'Read':
+      'Lu',
+  'A phone number or email was hidden.':
+      'Un numéro de téléphone ou un e-mail a été masqué.',
+  'Messages with your driver':
+      'Messages avec votre livreur',
+  'Accepted by the restaurant':
+      'Acceptée par le restaurant',
+  'Ready to collect':
+      'Prête à récupérer',
+  'Collected':
+      'Récupérée',
+  '{step} at {time}':
+      '{step} à {time}',
 };

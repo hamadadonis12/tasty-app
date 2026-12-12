@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,12 +9,16 @@ import '../../domain/models/order_models.dart';
 import '../../domain/repositories/customer_repositories.dart';
 import '../auth/sign_in_invitation.dart';
 import '../calls/customer_calls.dart';
+import '../chat/order_chat.dart';
 import '../checkout/idempotency_key.dart';
+import '../orders/order_problem_screen.dart';
 import '../orders/order_words.dart';
+import '../orders/rate_order_screen.dart';
 import '../orders/pay_now.dart';
 import '../session/customer_services.dart';
 import '../../services/live_order_card.dart';
 import 'customer_map.dart';
+import 'order_timeline.dart';
 import '../location/address_map_preview.dart';
 import 'tracking_controller.dart';
 import '../../l10n/tr.dart';
@@ -125,8 +131,22 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       _checkHandover(order.id);
     }
 
+    // Delivered while watching: "How was it?" once, on its own (package
+    // "After ordering"). The server says whether it was shown before.
+    if (order != null && order.status == 'delivered' && !_ratingAsked) {
+      _ratingAsked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(RatingPrompt.maybeShowFor(context, order));
+      });
+    }
+
     setState(() {});
   }
+
+  bool _ratingAsked = false;
+
+  /// The driver has the food: the map's line goes straight to the customer.
+  bool get _collected => const ['pickedUp', 'toCustomer', 'arrived', 'handover'].contains(_tracking.tracking?.stage);
 
   /// The stage the handover code was last asked about (audit CA-26).
   String? _checkedStage;
@@ -235,6 +255,22 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         children: [
           if (widget.justPlaced) _placed(context, order),
           _status(context, order),
+          // When each step happened (package "After ordering"), from the
+          // server's history; steps still to come without a time.
+          if (_tracking.tracking != null && !order.isScheduled) ...[
+            const SizedBox(height: TastySpacing.gutterCard),
+            OrderTimeline(
+              history: _tracking.tracking!.statusHistory,
+              status: order.status,
+              pickup: order.isPickup,
+            ),
+          ],
+          // Delivered: rate and tip, or report a problem (package "After
+          // ordering"). Cancelled: a problem can be reported too.
+          if (order.status == 'delivered' || order.status == 'cancelled') ...[
+            const SizedBox(height: TastySpacing.gutterCard),
+            _afterCard(context, order),
+          ],
           // Not paid yet: a way to pay from here (customer app audit P0
           // item 6), not only from the checkout that was left.
           if (order.canPayNow) ...[
@@ -258,11 +294,32 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           // A cancelled order has nothing to show on a map (TL-041).
           if (order.status != 'cancelled') ...[
             const SizedBox(height: TastySpacing.gutterCard),
-            CustomerMap(markers: _markers()),
+            CustomerMap(markers: _markers(), collected: _collected),
           ],
           const SizedBox(height: TastySpacing.gutterCard),
           if (_tracking.driverFirstName != null && !_tracking.isFinished) ...[
             _driver(context),
+            const SizedBox(height: TastySpacing.gutterCard),
+          ],
+          // The chat stays open for 30 minutes after delivery ("I left it
+          // with the guard"), after the driver card has gone.
+          if (_tracking.isFinished && (_tracking.tracking?.chatAvailable ?? false)) ...[
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const Key('tracking-chat-after'),
+                icon: Badge(
+                  isLabelVisible: (_tracking.tracking?.chatUnread ?? 0) > 0,
+                  label: Text('${_tracking.tracking?.chatUnread ?? 0}'),
+                  child: const Icon(Icons.chat_bubble_outline),
+                ),
+                label: Text(tr('Messages with your driver')),
+                onPressed: () async {
+                  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderChatScreen(orderId: order.id)));
+                  unawaited(_tracking.refresh());
+                },
+              ),
+            ),
             const SizedBox(height: TastySpacing.gutterCard),
           ],
           // No driver hands a pickup over, so no handover code (TL-050).
@@ -279,6 +336,35 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           _receipt(context, order),
         ],
       ),
+    );
+  }
+
+  /// After the order: "Rate and tip" once delivered, and "Get help with
+  /// this order" (package "After ordering").
+  Widget _afterCard(BuildContext context, CustomerOrder order) {
+    return Column(
+      key: const Key('tracking-after'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (order.status == 'delivered')
+          FilledButton.tonalIcon(
+            key: const Key('tracking-rate'),
+            icon: const Icon(Icons.star_outline),
+            label: Text(tr('Rate your order')),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<bool>(builder: (_) => RateOrderScreen(order: order)),
+            ),
+          ),
+        const SizedBox(height: TastySpacing.stackSm),
+        OutlinedButton.icon(
+          key: const Key('tracking-get-help'),
+          icon: const Icon(Icons.support_agent),
+          label: Text(tr('Get help with this order')),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => OrderProblemScreen(order: order)),
+          ),
+        ),
+      ],
     );
   }
 
@@ -623,6 +709,14 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               ],
             ),
           ),
+          // Messages with the driver, beside the call (package "After
+          // ordering"), with the number unread.
+          if (_tracking.order != null && (_tracking.tracking?.chatAvailable ?? false))
+            ChatWithDriverButton(
+              orderId: _tracking.order!.id,
+              unread: _tracking.tracking?.chatUnread ?? 0,
+              onClosed: () => unawaited(_tracking.refresh()),
+            ),
           // A call inside the app, over the internet: no number either way
           // (docs/ops/in-app-calls.md).
           if (_tracking.order != null) CallDriverButton(orderId: _tracking.order!.id),

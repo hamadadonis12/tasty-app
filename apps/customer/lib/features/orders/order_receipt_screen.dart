@@ -6,6 +6,7 @@ import '../../domain/models/order_models.dart';
 import '../../features/checkout/idempotency_key.dart';
 import '../../services/receipt_pdf.dart';
 import '../session/customer_services.dart';
+import 'order_problem_screen.dart';
 import 'order_rating_card.dart';
 import 'order_words.dart';
 import 'pay_now.dart';
@@ -300,8 +301,22 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                         onPressed: () => _addTip(order),
                       ),
                     ],
-                    // Rate it once it has arrived (audit G-111).
-                    if (order.status == 'delivered') OrderRatingCard(orderId: order.id),
+                    // Rate it once it has arrived (audit G-111): food,
+                    // driver and a tip on one screen (package "After ordering").
+                    if (order.status == 'delivered') OrderRatingCard(order: order, onChanged: _load),
+                    // Something wrong with it: report it from here, with the
+                    // dishes and photos (package "After ordering").
+                    if (order.status == 'delivered' || order.status == 'cancelled') ...[
+                      const SizedBox(height: TastySpacing.stackSm),
+                      OutlinedButton.icon(
+                        key: const Key('receipt-get-help'),
+                        icon: const Icon(Icons.support_agent),
+                        label: Text(tr('Get help with this order')),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(builder: (_) => OrderProblemScreen(order: order)),
+                        ),
+                      ),
+                    ],
                     // Why, in plain words from the reason's code, and what
                     // happens to the money (customer app audit P0 item 7).
                     if (OrderWords.cancellationReason(order) != null) ...[
