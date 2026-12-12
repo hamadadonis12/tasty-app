@@ -14,6 +14,7 @@ use App\Application\Orders\ActiveOrderLimit;
 use App\Application\Orders\OrderScheduling;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Orders\OrderTips;
+use App\Application\Promotions\OfferPricing;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderPaymentMethod;
 use App\Domain\Orders\OrderStatus;
@@ -126,14 +127,33 @@ final class OrderController extends Controller
         }
 
         $quote = app(QuoteBook::class)->issue($customer, $branch, $validated['lines'], $result);
-        $discount = $this->discountPreview($request, $validated['discount_code'] ?? null, $branch, $result);
-        $loyalty = $this->loyaltyPreview($customer, (int) ($validated['loyalty_points'] ?? 0), $result, $discount);
+
+        /*
+         * The restaurant's own offer (restaurant portal, "Offers"): the best
+         * one for this basket, applied by itself. A code and points then
+         * count from what is left of the food, as placement does.
+         */
+        $offer = app(OfferPricing::class)->best($branch, $result['lines'], (int) $result['subtotal_centimes'],
+            (int) $result['delivery_fee_centimes'], $fulfilment === CartValidator::PICKUP, (string) $result['currency'], $customer?->id);
+        $afterOffer = ['subtotal_centimes' => (int) $result['subtotal_centimes'] - (int) ($offer['food_minor'] ?? 0)] + $result;
+
+        $discount = $this->discountPreview($request, $validated['discount_code'] ?? null, $branch, $afterOffer);
+        $loyalty = $this->loyaltyPreview($customer, (int) ($validated['loyalty_points'] ?? 0), $afterOffer, $discount);
 
         return ApiResponse::data([
             'branch_id' => $branch->public_id,
             'currency' => $result['currency'],
             'discount' => $discount,
             'loyalty' => $loyalty,
+            // The restaurant's offer applied, or null: its words, and what it
+            // takes off the food and the delivery fee. In payable_total_centimes.
+            'offer' => $offer === null ? null : [
+                'id' => $offer['id'],
+                'label' => $offer['label'],
+                'food_centimes' => $offer['food_minor'],
+                'delivery_centimes' => $offer['delivery_minor'],
+                'amount_centimes' => $offer['amount_minor'],
+            ],
             'lines' => array_map(fn (array $line): array => [
                 'item_id' => $line['item_id'],
                 'combo_id' => $line['combo_id'] ?? null,
@@ -172,7 +192,8 @@ final class OrderController extends Controller
             // paid with the order and is all the driver's.
             'payable_total_centimes' => (int) max(0, (int) $result['total_centimes']
                 - (int) (($discount['valid'] ?? false) ? $discount['amount_minor'] : 0)
-                - (int) ($loyalty['discount_centimes'] ?? 0)) + $tip,
+                - (int) ($loyalty['discount_centimes'] ?? 0)
+                - (int) ($offer['amount_minor'] ?? 0)) + $tip,
             'tip_centimes' => $tip,
             // What the tip choice offers in this order's currency.
             'tips' => OrderTips::options((string) $result['currency']) + [

@@ -65,6 +65,8 @@ class Order extends Model
             'risk_hold_at' => 'datetime',
             'risk_released_at' => 'datetime',
             'code_discount_centimes' => 'integer',
+            'offer_discount_centimes' => 'integer',
+            'offer_terms' => 'array',
             'payment_method' => OrderPaymentMethod::class,
             'payment_due_at' => 'datetime',
             'paid_at' => 'datetime',

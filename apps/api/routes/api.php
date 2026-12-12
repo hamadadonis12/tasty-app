@@ -769,3 +769,6 @@ require __DIR__.'/api_admin_contacts.php';
 
 // In-app calls between customer and driver (docs/ops/in-app-calls.md).
 require __DIR__.'/api_calls.php';
+
+// The restaurant portal's offers, reviews, bulk menu and report downloads.
+require __DIR__.'/api_restaurant_portal.php';

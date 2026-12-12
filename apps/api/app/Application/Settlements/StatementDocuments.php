@@ -35,7 +35,7 @@ final class StatementDocuments
             $statement->getAttribute('status'),
         ]);
         Csv::row($out, []);
-        Csv::row($out, ['kind', 'reference', 'occurred_at', 'gross_minor', 'commission_minor', 'adjustment_minor', 'cash_held_minor', 'net_minor', 'currency']);
+        Csv::row($out, ['kind', 'reference', 'occurred_at', 'gross_minor', 'commission_minor', 'adjustment_minor', 'cash_held_minor', 'offer_minor', 'net_minor', 'currency']);
 
         foreach ($this->lines($statement) as $line) {
             Csv::row($out, [
@@ -46,6 +46,7 @@ final class StatementDocuments
                 $line->getAttribute('commission_minor'),
                 $line->getAttribute('adjustment_minor'),
                 $line->getAttribute('cash_held_minor'),
+                (int) $line->getAttribute('offer_minor'),
                 $line->getAttribute('net_minor'),
                 $statement->getAttribute('currency'),
             ]);
@@ -53,7 +54,7 @@ final class StatementDocuments
 
         Csv::row($out, []);
         Csv::row($out, ['total', '', '', $statement->getAttribute('gross_minor'), $statement->getAttribute('commission_minor'),
-            $statement->getAttribute('adjustments_minor'), $statement->getAttribute('cash_held_minor'), $statement->getAttribute('net_minor'), $statement->getAttribute('currency')]);
+            $statement->getAttribute('adjustments_minor'), $statement->getAttribute('cash_held_minor'), (int) $statement->getAttribute('offers_minor'), $statement->getAttribute('net_minor'), $statement->getAttribute('currency')]);
 
         rewind($out);
         $csv = (string) stream_get_contents($out);
@@ -89,6 +90,8 @@ final class StatementDocuments
             ->row([0 => __('Adjustments'), 300 => $money((int) $statement->getAttribute('adjustments_minor'))], 10)
             // Cash the party already took from customers (review F1, F4).
             ->row([0 => __('Cash already held'), 300 => $money(-(int) $statement->getAttribute('cash_held_minor'))], 10)
+            // Offers the restaurant ran and paid for (restaurant portal, "Offers").
+            ->row([0 => __('Offers you paid for'), 300 => $money(-(int) $statement->getAttribute('offers_minor'))], 10)
             // A negative net is owed to TastyLife, and says so.
             ->row((int) $statement->getAttribute('net_minor') < 0
                 ? [0 => __('Owed to TastyLife'), 300 => $money(-(int) $statement->getAttribute('net_minor'))]
