@@ -9,6 +9,7 @@ import '../../ui/driver_ui.dart';
 import '../agreement/agreement_screen.dart';
 import '../earnings/earnings_screen.dart';
 import '../payout/payout_account_screen.dart';
+import '../privacy/driver_privacy_screen.dart';
 import '../session/driver_session.dart';
 import '../signup/documents_screen.dart';
 
@@ -141,6 +142,13 @@ class DriverMenu extends StatelessWidget {
                     title: profile.payoutAccount == null ? l.payoutTitle : '${l.payoutInUse} ${profile.payoutAccount}',
                     onTap: () => open(const PayoutAccountScreen()),
                   ),
+                // What the driver agrees to (close-out A6).
+                _MenuTile(
+                  key: const Key('menu-privacy'),
+                  icon: Icons.verified_user_outlined,
+                  title: l.privacyTitle,
+                  onTap: () => open(const DriverPrivacyScreen()),
+                ),
                 _MenuTile(
                   key: const Key('menu-terms'),
                   icon: Icons.description_outlined,

@@ -2313,6 +2313,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not open messages for {number}.'**
   String couldNotMessage(String number);
+
+  /// Privacy choices
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy choices'**
+  String get privacyTitle;
+
+  /// Nothing is switched on unless you say so. You can change your mind at any time.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is switched on unless you say so. You can change your mind at any time.'**
+  String get privacyIntro;
+
+  /// The wording changed. Check this choice again.
+  ///
+  /// In en, this message translates to:
+  /// **'The wording changed. Check this choice again.'**
+  String get privacyReview;
+
+  /// Help improve the app
+  ///
+  /// In en, this message translates to:
+  /// **'Help improve the app'**
+  String get privacyAnalyticsTitle;
+
+  /// Share how you use the app (screens opened, errors), without your name, so we can fix problems.
+  ///
+  /// In en, this message translates to:
+  /// **'Share how you use the app (screens opened, errors), without your name, so we can fix problems.'**
+  String get privacyAnalyticsBody;
+
+  /// Location when you are not working
+  ///
+  /// In en, this message translates to:
+  /// **'Location when you are not working'**
+  String get privacyLocationTitle;
+
+  /// Let the app read your position in the background while you are offline, to suggest busy areas. During a delivery your position is always used: it is part of the work.
+  ///
+  /// In en, this message translates to:
+  /// **'Let the app read your position in the background while you are offline, to suggest busy areas. During a delivery your position is always used: it is part of the work.'**
+  String get privacyLocationBody;
+
+  /// Offers by notification
+  ///
+  /// In en, this message translates to:
+  /// **'Offers by notification'**
+  String get privacyPushTitle;
+
+  /// Bonuses, challenges and news from TastyLife, as notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Bonuses, challenges and news from TastyLife, as notifications.'**
+  String get privacyPushBody;
+
+  /// Offers by SMS
+  ///
+  /// In en, this message translates to:
+  /// **'Offers by SMS'**
+  String get privacySmsTitle;
+
+  /// Bonuses and news by text message to your number.
+  ///
+  /// In en, this message translates to:
+  /// **'Bonuses and news by text message to your number.'**
+  String get privacySmsBody;
 }
 
 class _AppLocalizationsDelegate

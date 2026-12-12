@@ -1261,4 +1261,37 @@ class AppLocalizationsFr extends AppLocalizations {
   String couldNotMessage(String number) {
     return 'Impossible d’ouvrir les messages pour $number.';
   }
+
+  @override
+  String get privacyTitle => 'Choix de confidentialité';
+
+  @override
+  String get privacyIntro => 'Rien n\'est activé sans votre accord. Vous pouvez changer d\'avis à tout moment.';
+
+  @override
+  String get privacyReview => 'Le texte a changé. Vérifiez à nouveau ce choix.';
+
+  @override
+  String get privacyAnalyticsTitle => 'Aider à améliorer l\'application';
+
+  @override
+  String get privacyAnalyticsBody => 'Partager la façon dont vous utilisez l\'application (écrans ouverts, erreurs), sans votre nom, pour que nous puissions corriger les problèmes.';
+
+  @override
+  String get privacyLocationTitle => 'Position quand vous ne travaillez pas';
+
+  @override
+  String get privacyLocationBody => 'Permettre à l\'application de lire votre position en arrière-plan quand vous êtes hors ligne, pour suggérer les zones animées. Pendant une livraison, votre position est toujours utilisée : cela fait partie du travail.';
+
+  @override
+  String get privacyPushTitle => 'Offres par notification';
+
+  @override
+  String get privacyPushBody => 'Primes, défis et nouveautés de TastyLife, en notifications.';
+
+  @override
+  String get privacySmsTitle => 'Offres par SMS';
+
+  @override
+  String get privacySmsBody => 'Primes et nouveautés par SMS à votre numéro.';
 }

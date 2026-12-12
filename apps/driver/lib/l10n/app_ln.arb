@@ -368,5 +368,16 @@
   "quickMsgOutside": "Bonjour, je suis devant chez vous avec votre commande.",
   "quickMsgCannotFind": "Bonjour, je ne trouve pas l’adresse. Pouvez-vous m’aider ?",
   "writeOwnMessage": "Écrire mon propre message",
-  "couldNotMessage": "Impossible d’ouvrir les messages pour {number}."
+  "couldNotMessage": "Impossible d’ouvrir les messages pour {number}.",
+  "privacyTitle": "Choix de confidentialité",
+  "privacyIntro": "Rien n'est activé sans votre accord. Vous pouvez changer d'avis à tout moment.",
+  "privacyReview": "Le texte a changé. Vérifiez à nouveau ce choix.",
+  "privacyAnalyticsTitle": "Aider à améliorer l'application",
+  "privacyAnalyticsBody": "Partager la façon dont vous utilisez l'application (écrans ouverts, erreurs), sans votre nom, pour que nous puissions corriger les problèmes.",
+  "privacyLocationTitle": "Position quand vous ne travaillez pas",
+  "privacyLocationBody": "Permettre à l'application de lire votre position en arrière-plan quand vous êtes hors ligne, pour suggérer les zones animées. Pendant une livraison, votre position est toujours utilisée : cela fait partie du travail.",
+  "privacyPushTitle": "Offres par notification",
+  "privacyPushBody": "Primes, défis et nouveautés de TastyLife, en notifications.",
+  "privacySmsTitle": "Offres par SMS",
+  "privacySmsBody": "Primes et nouveautés par SMS à votre numéro."
 }
