@@ -684,5 +684,8 @@
     "The most orders must not be below the fewest.": "Le nombre maximal de commandes ne peut pas être inférieur au minimum.",
     "The highest spend must not be below the lowest.": "La dépense maximale ne peut pas être inférieure à la minimale.",
     "The last order dates are the wrong way round.": "Les dates de dernière commande sont inversées.",
-    "\"Never ordered\" cannot be combined with rules about orders.": "« N'a jamais commandé » ne peut pas être combiné avec des règles sur les commandes."
+    "\"Never ordered\" cannot be combined with rules about orders.": "« N'a jamais commandé » ne peut pas être combiné avec des règles sur les commandes.",
+    "This driver already has the order.": "Ce livreur a déjà la commande.",
+    "That driver cannot take this order now.": "Ce livreur ne peut pas prendre cette commande maintenant.",
+    "That driver could not be offered the order. It went back to normal dispatch.": "La commande n’a pas pu être proposée à ce livreur. Elle est repassée par l’attribution normale."
 }

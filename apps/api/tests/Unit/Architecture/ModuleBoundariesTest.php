@@ -120,6 +120,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/DriverController.php' => 'Drivers',
         'Api/V1/Admin/DriverLocationController.php' => 'Drivers',
         'Api/V1/Admin/DriverPayoutController.php' => 'Drivers',
+        // The live operations map reads orders and drivers (close-out).
+        'Api/V1/Admin/LiveOperationsController.php' => 'Reporting',
         'Api/V1/Admin/ExportController.php' => 'Reporting',
         'Api/V1/Admin/FeatureController.php' => 'Platform',
         'Api/V1/Admin/FinanceController.php' => 'Payments',

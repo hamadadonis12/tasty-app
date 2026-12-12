@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
+use App\Http\Api\V1\Admin\LiveOperationsController as AdminLiveOperationsController;
 use App\Http\Api\V1\Admin\MarketingController as AdminMarketingController;
 use Illuminate\Support\Facades\Route;
 
@@ -13,6 +15,12 @@ use Illuminate\Support\Facades\Route;
  */
 Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::prefix('admin')->name('admin.')->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
+        // The live operations map: active orders, online drivers, late ones.
+        Route::get('live-operations', AdminLiveOperationsController::class)->name('live-operations');
+        // Give an order to a driver operations chose; the driver still accepts.
+        Route::post('deliveries/{delivery}/offer-to-driver', [AdminDeliveryController::class, 'offerToDriver'])
+            ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.offer-to-driver');
+
         // Marketing: segments and campaigns.
         Route::prefix('marketing')->name('marketing.')->group(function (): void {
             Route::get('segments', [AdminMarketingController::class, 'segments'])->name('segments.index');
