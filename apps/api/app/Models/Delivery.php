@@ -62,7 +62,9 @@ class Delivery extends Model
     /** @return HasMany<DeliveryEvent, $this> */
     public function events(): HasMany
     {
-        return $this->hasMany(DeliveryEvent::class)->orderBy('occurred_at');
+        // occurred_at is kept to the second: the id keeps two events of the
+        // same second in the order they were written.
+        return $this->hasMany(DeliveryEvent::class)->orderBy('occurred_at')->orderBy('id');
     }
 
     /** @return HasMany<DispatchOffer, $this> */

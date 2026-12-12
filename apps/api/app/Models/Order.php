@@ -164,7 +164,7 @@ class Order extends Model
     /** @return HasMany<OrderEvent, $this> */
     public function events(): HasMany
     {
-        return $this->hasMany(OrderEvent::class)->orderBy('occurred_at');
+        return $this->hasMany(OrderEvent::class)->orderBy('occurred_at')->orderBy('id');
     }
 
     /**
