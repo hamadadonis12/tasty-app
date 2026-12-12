@@ -146,6 +146,8 @@ done in-process today:
 | `DriverRemovedFromDispatch`, `DriverLostApproval` | Drivers → Fulfilment | `DeliveriesFollowDriver` closes offers, reassigns deliveries |
 | `PushRequested`, `OfferMade`, `OrderStatusShown` | Platform → Notifications | `PushNotifier` |
 | `CallRinging`, `CallStopped` | Fulfilment → Notifications | `PushNotifier` rings the other person's phones for an in-app call, or stops them ringing ([in-app-calls.md](../ops/in-app-calls.md)) |
+| `OrderEstimateChanged` | Ordering → Notifications | `PushNotifier` updates the iPhone Live Activity with the arrival window from the kitchen's prep time (`KitchenEstimate`) |
+| `RestaurantContractAccepted` | Catalogue → Payments | `Commission::onContractAccepted` makes the commission rule settlements use take the accepted contract's rate (or notes a difference in the audit log) |
 
 Crossings done with an event held until the commit and then queued:
 

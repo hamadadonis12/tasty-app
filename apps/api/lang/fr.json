@@ -947,5 +947,7 @@
   "This payment is above your limit. Ask finance to give it back.": "Ce paiement dépasse votre limite. Demandez à la finance de le rembourser.",
   "Give a customer's payment back from a support chat": "Rembourser le paiement d’un client depuis une discussion du support",
   ":message": ":message",
-  "Choose a period of at most a year, starting before it ends.": "Choisissez une période d’un an au maximum, qui commence avant de finir."
+  "Choose a period of at most a year, starting before it ends.": "Choisissez une période d’un an au maximum, qui commence avant de finir.",
+  "A commission rule is already scheduled, so the accepted contract's rate was not applied. Check it on the finance page.": "Une règle de commission est déjà programmée : le taux du contrat accepté n’a donc pas été appliqué. Vérifiez-le sur la page Finances.",
+  "From contract :version, accepted by the restaurant": "D’après le contrat :version, accepté par le restaurant"
 }

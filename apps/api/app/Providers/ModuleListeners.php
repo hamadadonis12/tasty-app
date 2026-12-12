@@ -12,6 +12,7 @@ use App\Application\Orders\AutoAcceptOrders;
 use App\Application\Orders\OrderFollowsDelivery;
 use App\Application\Payments\PaymentsFollowOrder;
 use App\Application\Risk\RiskRules;
+use App\Application\Settlements\Commission;
 use App\Events\CallRinging;
 use App\Events\CallStopped;
 use App\Events\CompensationGranted;
@@ -32,6 +33,7 @@ use App\Events\OrderEstimateChanged;
 use App\Events\OrderStatusShown;
 use App\Events\PushRequested;
 use App\Events\RepeatedClaimsSeen;
+use App\Events\RestaurantContractAccepted;
 use App\Events\TipConfirmed;
 use App\Listeners\QueueDispatchForReadyOrder;
 use App\Listeners\RecordTipForDriver;
@@ -89,6 +91,10 @@ final class ModuleListeners
         // Fulfilment -> Notifications: an in-app call rings, or stops ringing.
         CallRinging::class => [[PushNotifier::class, 'onCallRinging']],
         CallStopped::class => [[PushNotifier::class, 'onCallStopped']],
+
+        // Catalogue -> Payments: an accepted contract sets the commission rule
+        // settlements use (close-out).
+        RestaurantContractAccepted::class => [[Commission::class, 'onContractAccepted']],
 
         // Support -> Customers: a problem settled automatically with points.
         CompensationGranted::class => [[CompensationPoints::class, 'onCompensationGranted']],

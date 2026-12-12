@@ -9,6 +9,7 @@ use App\Application\Realtime\EventBus;
 use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Events\RestaurantContractAccepted;
 use App\Models\Restaurant;
 use App\Models\RestaurantContract;
 use App\Models\RestaurantContractAcceptance;
@@ -32,9 +33,11 @@ use Illuminate\Support\Facades\DB;
  * live without having accepted the version in force; one already live keeps
  * working, and is shown the new version until it accepts.
  *
- * The commission rule that settlements apply is still set by finance
- * (Settlements\Commission, on the finance page): the contract states the
- * rate agreed, and finance enters the same rate there.
+ * Accepting a version also sets the commission rule settlements apply
+ * (Settlements\Commission::onContractAccepted, close-out): from that
+ * moment the rule in force takes the contract's rate. Finance can still add
+ * rules on the finance page; a rule finance scheduled for later is left
+ * alone and the difference is written to the audit log for finance.
  */
 final class RestaurantContracts
 {
@@ -122,6 +125,9 @@ final class RestaurantContracts
                     'version' => $contract->version,
                     'commission_bps' => $contract->commission_bps,
                 ]);
+
+                // Payments brings the commission rule in line (close-out).
+                event(new RestaurantContractAccepted((int) $restaurant->id, (string) $contract->version, (int) $contract->commission_bps));
 
                 return $acceptance;
             });
