@@ -72,7 +72,7 @@ Everything in the plan is built. Left out on purpose: photos and the case refere
 - **API** (`apps/api`):
   - `php vendor/bin/pint --test`
   - `vendor/bin/phpstan analyse` (the config needs `parseModelCastsMethod: true`, already in `phpstan.neon`)
-  - `vendor/bin/phpunit`: last full run was 1,650 passed and 5 skipped for Kafka.
+  - `vendor/bin/phpunit`: last full run (12 December 2026) was 1,709 passed and 5 skipped for Kafka; on a Mac without the demo seed and CREATEROLE, the 2 demo tests in AdminEndpointTest, DemoWalkthroughTest and the 3 in AppDatabaseRoleTest fail locally only.
 - **API document:** after any API change run `php artisan scramble:export` with `APP_URL=http://localhost:8000`, then `pnpm --filter @tastylife/types generate`.
 - **Portals:** `pnpm typecheck && pnpm lint && pnpm test && pnpm build` in `apps/owner` and `apps/admin`.
 - **Flutter** (never compiled in this work, so first priority on the Mac): `flutter pub get`, `flutter analyze` and `flutter test` in `apps/customer` and `apps/driver`. Then regenerate the driver goldens with `flutter test test/driver_screens_test.dart --update-goldens`.
