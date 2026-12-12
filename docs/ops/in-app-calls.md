@@ -265,6 +265,19 @@ start a call (201). Then, for the two people on it only: `GET /calls/current`,
 `GET /admin/orders/{order}/calls` (`admin.order.view`). Details in
 `apps/api/api.json`.
 
+The customer's order detail (`GET /customer/orders/{order}`) and tracking
+(`GET /customer/orders/{order}/tracking`) carry `calls_allowed_until`: until
+when the customer may call the order's driver, from the same rule as the call
+endpoint (`DeliveryCalls::openUntil`, through the `Orders\DriverCallWindow`
+port). While the delivery is under way it is now plus the window, so always
+ahead; after delivery or cancellation it is the end plus the window (in the
+past once closed). It is null when there is nobody to call: no driver yet,
+the driver was taken off the order, or the `in-app-calls` switch is off for
+the customer. A test (`CallsAllowedUntilTest`) checks the order, the tracking
+and the call endpoint agree at every stage. The app shows the call-back row
+after the end while this time is ahead, so it also shows when tracking is
+opened after a fresh start.
+
 Code: `app/Application/Deliveries/DeliveryCalls.php` (the rules),
 `CallIceServers.php` (relay passwords), `app/Http/Api/V1/Calls/CallController.php`,
 `app/Jobs/SendCallPush.php`, `apps/push-notifications/src/senders/apns_voip.ts`,
@@ -273,9 +286,5 @@ CallKit), `apps/*/lib/features/calls`.
 
 ## Not done yet
 
-- After delivery the customer's call-back row shows for the server's 30
-  minutes only if the tracking screen saw a driver on the order while the app
-  was running. Opened later (a fresh start after delivery), it does not show:
-  that needs the API to say until when calls are allowed on the order.
 - iPhone: the audio session handover between CallKit and WebRTC
   (`didActivateAudioSession`) is left to the plugin; see the test list above.
