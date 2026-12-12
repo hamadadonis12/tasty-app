@@ -25,6 +25,7 @@ class NotificationEvent {
     this.isOrderEvent = false,
     this.orderId,
     this.supportCaseId,
+    this.imageUrl,
   });
 
   final String id;
@@ -40,6 +41,9 @@ class NotificationEvent {
   /// What tapping it opens (TL-055): the order, or the request to support.
   final String? orderId;
   final String? supportCaseId;
+
+  /// A marketing message's picture (close-out).
+  final String? imageUrl;
 }
 
 class NotificationsScreen extends StatefulWidget {
@@ -127,6 +131,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             value: settings.offers,
             onChanged: (v) => _setSettings(offers: v),
             title: Text(tr('Offers and news')),
+            // Marketing is asked for on its own: never part of order updates.
+            subtitle: Text(
+              settings.offersChangedAt == null
+                  ? tr('Deals from restaurants and TastyLife. Separate from order updates; change it at any time.')
+                  : '${tr('Deals from restaurants and TastyLife. Separate from order updates; change it at any time.')}\n'
+                      '${tr('Last changed')}: ${MaterialLocalizations.of(context).formatShortDate(settings.offersChangedAt!)}',
+            ),
           ),
         ],
       ),
@@ -148,11 +159,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             id: n.id,
             title: n.title,
             subtitle: n.body,
-            iconCodePoint: Icons.receipt_long.codePoint,
-            iconFontFamily: Icons.receipt_long.fontFamily,
+            iconCodePoint: (n.isCampaign ? Icons.campaign_outlined : Icons.receipt_long).codePoint,
+            iconFontFamily: (n.isCampaign ? Icons.campaign_outlined : Icons.receipt_long).fontFamily,
             timestamp: n.createdAt,
             orderId: n.orderId,
             supportCaseId: n.supportCaseId,
+            imageUrl: n.imageUrl,
           ),
       ];
       _readIds.addAll(items.where((n) => n.read).map((n) => n.id));
@@ -390,7 +402,7 @@ class _Item extends StatelessWidget {
   /// build: icon tree shaking needs every icon known at compile time, and
   /// `flutter build ios`/`apk` refuses a non-constant IconData outright. The
   /// event's icon is looked up here instead; one not listed gets the bell.
-  static const List<IconData> _knownIcons = [Icons.receipt_long];
+  static const List<IconData> _knownIcons = [Icons.receipt_long, Icons.campaign_outlined];
 
   static IconData _iconFor(NotificationEvent event) {
     for (final icon in _knownIcons) {
@@ -443,6 +455,22 @@ class _Item extends StatelessWidget {
                       Text(event.title, style: text.titleSmall),
                       const SizedBox(height: 2),
                       Text(event.subtitle, style: text.bodySmall),
+                      // A marketing message's picture; nothing if it cannot load.
+                      if (event.imageUrl != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: ClipRRect(
+                            borderRadius: TastyRadii.xlRadius,
+                            child: Image.network(
+                              event.imageUrl!,
+                              key: const Key('inbox-campaign-image'),
+                              height: 120,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                            ),
+                          ),
+                        ),
                       const SizedBox(height: 2),
                       Text(
                         _formatRelativeTime(event.timestamp),

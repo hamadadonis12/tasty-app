@@ -1627,4 +1627,31 @@ const frenchStrings = <String, String>{
       'Les appels ne sont pas disponibles pour le moment.',
   'Allow the microphone in your phone settings to make calls.':
       'Autorisez le micro dans les réglages du téléphone pour passer des appels.',
+  // Live chat with support and marketing agreement (close-out).
+  'Chat with support':
+      'Discuter avec le support',
+  'Someone from support is with you':
+      'Une personne du support est avec vous',
+  'Chat closed: points were added to your account':
+      'Discussion terminée : des points ont été ajoutés à votre compte',
+  'Chat closed: your payment is being given back':
+      'Discussion terminée : votre paiement est en cours de remboursement',
+  'Chat closed: we did not hear back from you':
+      'Discussion terminée : nous n’avons pas eu de réponse de votre part',
+  'Chat closed':
+      'Discussion terminée',
+  'Not sent. Try again.':
+      'Non envoyé. Réessayez.',
+  'Write to us here. Someone from support usually answers within a few minutes.':
+      'Écrivez-nous ici. Une personne du support répond en général en quelques minutes.',
+  'This chat is closed. Write again to start a new one.':
+      'Cette discussion est terminée. Écrivez à nouveau pour en commencer une nouvelle.',
+  'Your message':
+      'Votre message',
+  'Support':
+      'Support',
+  'Deals from restaurants and TastyLife. Separate from order updates; change it at any time.':
+      'Les offres des restaurants et de TastyLife. À part des nouvelles des commandes ; modifiable à tout moment.',
+  'Last changed':
+      'Dernière modification',
 };

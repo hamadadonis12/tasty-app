@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/company_details.dart';
 import '../../domain/models/order_models.dart';
+import '../../features/support/support_chat.dart';
 import '../../features/support/support_screens.dart';
 import '../../features/session/customer_services.dart';
 import '../../state/app_state.dart';
@@ -256,6 +257,17 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
           Text(tr('Contact us'), style: text.titleSmall),
           const SizedBox(height: TastySpacing.stackSm),
           // Write to support in the app and read the answer here (TL-011).
+          // Live chat: an answer within minutes (close-out).
+          FilledButton.icon(
+            key: const Key('help-live-chat'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SupportChatScreen()),
+            ),
+            icon: const Icon(Icons.support_agent),
+            label: Text(tr('Chat with support')),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          ),
+          const SizedBox(height: TastySpacing.stackSm),
           FilledButton.icon(
             key: const Key('help-send-message'),
             onPressed: () => Navigator.of(context).push(
