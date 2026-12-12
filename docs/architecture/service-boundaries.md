@@ -84,6 +84,7 @@ only its own interface, so the boundary holds.
 | `Settlements\PayoutDestinations` | `Reporting\DriverPayoutDestinations` | Where a driver's statement is paid, masked (G-121): Payments writes it on the statement when issued and when paid; the accounts belong to Drivers. |
 | `Restaurants\StorefrontFees` | `Pricing\StorefrontFeeQuote` | The lowest delivery fee and the minimum order on a restaurant's menu page (QA TL-029), from the fee rules checkout uses. |
 | `Realtime\StaffBranches` | `Restaurants\RestaurantAccess` | Which branches' realtime feeds a restaurant member may join (G-181). Stays a synchronous read: a subscription needs the answer now. |
+| `Domain\Drivers\DriverCards` | `Drivers\CustomerFacingDrivers` | What a customer may see of the driver bringing their order - first name, vehicle model and plate - for the iPhone Live Activity and the order push (Notifications). The interface is in Domain because Drivers may not import Notifications code; Notifications no longer reads the `drivers` table itself. |
 
 ## Cross-module calls: none left (G-181)
 

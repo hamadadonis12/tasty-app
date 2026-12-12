@@ -26,9 +26,17 @@ turns what the backend said into the card and calls `update()` / `clear()`:
 The headline is the tracking screen's own wording (the delivery's stage label
 from the backend, or the order's status). The arrival time is the backend's
 estimate, the driver is the first name the backend sends, and "On time" /
-"Delayed" appear only when there is an estimate (late once it has passed by
-five minutes). Without them the card simply leaves them out. The progress bar
-moves in fixed steps by stage, never on a timer.
+"Running late" appear only when there is an estimate (late once the arrival
+window has passed, as the server says). Without them the card simply leaves
+them out. The progress bar moves in fixed steps by stage, never on a timer.
+
+Since Live Activity v2 the iPhone Live Activity, the Android notification and
+both home screen widgets share one layout, HungerStation's in TastyLife's
+colours: restaurant and TastyLife logo, the order card's sentence, the
+arrival window in large type with "On time" / "Running late", a three-part
+bar, and the driver (first name, "model | plate") or, before one, the
+restaurant's logo and the order reference, with "Track order". Details:
+[ops/ios-live-activity.md](ops/ios-live-activity.md).
 
 The card is refreshed while the app runs (in front, or briefly in the
 background on Android). With the app closed, push notifications tell the
@@ -36,9 +44,11 @@ customer that the order moved.
 
 ## Platform status
 
-**Android — production-shaped already.** An `ongoing`,
-`Category.progress` notification with `Visibility.public` renders on the lock
-screen exactly as designed, with a live progress bar and the action button.
+**Android.** An ongoing, public notification drawn by the app's own code
+in the card's layout (`OrderCardViews.kt`: a compact view in the shade, the
+full card when expanded and on the lock screen), because the notifications
+plugin cannot draw custom layouts. Where that cannot be shown the plugin's
+plain notification (text and a progress bar) is used.
 
 **iPhone — Live Activity.** On iOS 16.1 and later the order is shown as a
 Live Activity (lock screen and Dynamic Island) instead of the notification
@@ -49,9 +59,11 @@ iPhones, or with Live Activities switched off, the notification card is
 shown as before.
 
 **Android, app closed.** The order push carries the restaurant, reference,
-estimate and driver; `customerBackgroundMessage`
-(`lib/services/order_push_update.dart`) updates the card from it, and
-`OrderPushReceiver.kt` the home screen widget.
+estimate and driver (first name, vehicle model, plate); `OrderPushReceiver.kt`
+redraws both the notification and the home screen widget from it, keeping
+the logos the app stored, in the app's words. (`customerBackgroundMessage`
+no longer draws the card on Android: it would replace it with the plain
+one.)
 
 ## Home screen widgets
 

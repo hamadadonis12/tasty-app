@@ -2,10 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Reads what the app writes for the home screen widget (TastyAppGroup). -->
+	<!-- Reads what the app writes for the home screen widget (TastyAppGroup); APP_GROUP_ID
+	     comes from Flutter/AppGroup.xcconfig - change it there, not here. -->
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.tastylife.customer</string>
+		<string>$(APP_GROUP_ID)</string>
 	</array>
 </dict>
 </plist>

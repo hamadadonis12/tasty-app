@@ -2,6 +2,13 @@
    sends them in its language), and the widget gallery's description. */
 "Follow your order from the home screen." = "Follow your order from the home screen.";
 "Your order" = "Your order";
-"Arriving around" = "Arriving around";
 "No active order" = "No active order";
 "Order" = "Order";
+"On time" = "On time";
+"Running late" = "Running late";
+"Track order" = "Track order";
+"Sent" = "Sent";
+"Preparing" = "Preparing";
+"On the way" = "On the way";
+"Delivered" = "Delivered";
+"Cancelled" = "Cancelled";

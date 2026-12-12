@@ -5,94 +5,64 @@ import WidgetKit
 /// The order on the lock screen and in the Dynamic Island.
 ///
 /// Everything it says comes from the app or the API, already in the
-/// customer's language: the stage, the restaurant, the driver's first name,
-/// the arrival time. It invents nothing - no time without an estimate, no
-/// driver before one is assigned. Tapping it opens the order.
+/// customer's language: the restaurant, the status sentence, the arrival
+/// window, the driver and their vehicle. The logos are files the app copied
+/// into the App Group when the card started (a Live Activity cannot load
+/// images while it is drawn). Tapping it, or "Track order", opens the order.
 struct OrderLiveActivityWidget: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: OrderActivityAttributes.self) { context in
-      OrderLockScreenView(attributes: context.attributes, state: context.state)
+      OrderCardView(model: Self.model(context.attributes, context.state), style: .onOrange)
+        .padding(14)
         .activityBackgroundTint(Color.tastyOrange)
         .activitySystemActionForegroundColor(Color.tastyInk)
-        .widgetURL(TastyLinks.order(context.attributes.orderId))
+        .widgetURL(context.state.link)
     } dynamicIsland: { context in
-      DynamicIsland {
+      let model = Self.model(context.attributes, context.state)
+      return DynamicIsland {
+        // Expanded: the same card as the lock screen, around the camera.
         DynamicIslandExpandedRegion(.leading) {
-          Label {
-            Text(context.attributes.restaurant).lineLimit(1)
-          } icon: {
-            Image(systemName: "takeoutbag.and.cup.and.straw.fill").foregroundColor(.tastyOrange)
+          HStack(spacing: 6) {
+            CardLogo(names: [model.restaurantLogo, model.appLogo], size: 24)
+            Text(model.state.restaurant).font(.caption.weight(.semibold)).lineLimit(1).foregroundColor(.white)
           }
-          .font(.caption)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          if let eta = context.state.eta {
-            Text(eta, style: .time).font(.caption).monospacedDigit()
-          }
-        }
-        DynamicIslandExpandedRegion(.center) {
-          Text(context.state.headline).font(.headline).lineLimit(2).multilineTextAlignment(.center)
+          CardLogo(names: [model.appLogo], size: 24)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          VStack(alignment: .leading, spacing: 6) {
-            ProgressView(value: context.state.progress).tint(.tastyOrange)
-            if let driver = context.state.driverName {
-              Label(driver, systemImage: "scooter").font(.caption)
-            }
-          }
+          OrderCardView(model: model, style: .island, showsHeader: false)
+            .padding(.top, 4)
         }
       } compactLeading: {
-        Image(systemName: "takeoutbag.and.cup.and.straw.fill").foregroundColor(.tastyOrange)
+        CardLogo(names: [model.restaurantLogo, model.appLogo], size: 22)
       } compactTrailing: {
-        if let eta = context.state.eta {
-          Text(eta, style: .time).font(.caption2).monospacedDigit().foregroundColor(.tastyOrange)
+        // The latest arrival time ("11:45"), or a few words before there is one.
+        if let to = model.state.etaToDate {
+          Text(to, style: .time)
+            .font(.caption.weight(.semibold))
+            .monospacedDigit()
+            .foregroundColor(.tastyOrange)
         } else {
-          Text("\(Int((context.state.progress * 100).rounded()))%").font(.caption2).foregroundColor(.tastyOrange)
+          Text(model.shortStatus)
+            .font(.caption2.weight(.semibold))
+            .lineLimit(1)
+            .foregroundColor(.tastyOrange)
         }
       } minimal: {
-        Image(systemName: "takeoutbag.and.cup.and.straw.fill").foregroundColor(.tastyOrange)
+        CardLogo(names: [model.restaurantLogo, model.appLogo], size: 22)
       }
-      .widgetURL(TastyLinks.order(context.attributes.orderId))
+      .widgetURL(context.state.link)
       .keylineTint(.tastyOrange)
     }
   }
-}
 
-/// The lock screen card: restaurant, stage, arrival time, driver, progress.
-struct OrderLockScreenView: View {
-  let attributes: OrderActivityAttributes
-  let state: OrderActivityAttributes.ContentState
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      HStack {
-        Text(attributes.restaurant).font(.subheadline).lineLimit(1)
-        Spacer()
-        if !attributes.reference.isEmpty {
-          Text(attributes.reference).font(.caption).monospacedDigit()
-        }
-      }
-      .foregroundColor(.tastyInk.opacity(0.8))
-
-      Text(state.headline).font(.headline).foregroundColor(.tastyInk).lineLimit(2)
-
-      HStack(spacing: 12) {
-        if let eta = state.eta {
-          Label {
-            Text(attributes.etaLabel) + Text(" ") + Text(eta, style: .time)
-          } icon: {
-            Image(systemName: "clock")
-          }
-        }
-        if let driver = state.driverName {
-          Label(driver, systemImage: "scooter")
-        }
-      }
-      .font(.caption)
-      .foregroundColor(.tastyInk)
-
-      ProgressView(value: state.progress).tint(.tastyInk)
-    }
-    .padding(16)
+  static func model(_ attributes: OrderActivityAttributes, _ state: OrderCardState) -> OrderCardModel {
+    OrderCardModel(
+      state: state,
+      restaurantLogo: attributes.restaurantLogo,
+      appLogo: attributes.appLogo,
+      labels: attributes.labels
+    )
   }
 }

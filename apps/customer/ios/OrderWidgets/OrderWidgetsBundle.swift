@@ -16,6 +16,8 @@ struct OrderWidgetsBundle: WidgetBundle {
 extension Color {
   static let tastyOrange = Color(red: 1.0, green: 0x99 / 255.0, blue: 0x30 / 255.0)
   static let tastyInk = Color(red: 0x0A / 255.0, green: 0x0A / 255.0, blue: 0x0A / 255.0)
+  /// "Running late" (the same red as the Android card's chip).
+  static let tastyLate = Color(red: 0xB3 / 255.0, green: 0x26 / 255.0, blue: 0x1E / 255.0)
 }
 
 extension View {

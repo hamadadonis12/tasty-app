@@ -2,6 +2,13 @@
    sends them in its language), and the widget gallery's description. */
 "Follow your order from the home screen." = "Suivez votre commande depuis l’écran d’accueil.";
 "Your order" = "Votre commande";
-"Arriving around" = "Arrivée vers";
 "No active order" = "Aucune commande en cours";
 "Order" = "Commander";
+"On time" = "À l’heure";
+"Running late" = "En retard";
+"Track order" = "Suivre la commande";
+"Sent" = "Envoyée";
+"Preparing" = "En préparation";
+"On the way" = "En chemin";
+"Delivered" = "Livrée";
+"Cancelled" = "Annulée";

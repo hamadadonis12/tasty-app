@@ -66,10 +66,10 @@ The message formats are JSON Schemas in [docs/events](../../docs/events);
 | `FCM_CREDENTIALS` | | Path to the Firebase service-account JSON |
 | `HMS_APP_ID`, `HMS_CLIENT_ID`, `HMS_CLIENT_SECRET` | | Huawei AppGallery Connect app credentials |
 | `APNS_KEY_PATH`, `APNS_KEY_ID`, `APNS_TEAM_ID` | | Apple token key (.p8) for Live Activities; off when empty |
-| `APNS_BUNDLE_ID` | `com.tastylife.customer` | The Customer app's bundle id |
+| `APNS_CUSTOMER_BUNDLE_ID` | `com.hagobsarkissian.tastylife` | The Customer app's iPhone bundle id; the Live Activity topic is `<bundle id>.push-type.liveactivity` (`APNS_BUNDLE_ID` is the old name, still read) |
 | `APNS_ENVIRONMENT` | `production` | `sandbox` for builds run from Xcode |
 | `APNS_VOIP_ENABLED` | `false` | In-app calls ring on iPhones through Apple PushKit (same key as above); `true` once both apps have the Voice over IP capability ([in-app-calls.md](../../docs/ops/in-app-calls.md)) |
-| `APNS_VOIP_CUSTOMER_BUNDLE_ID`, `APNS_VOIP_DRIVER_BUNDLE_ID` | `APNS_BUNDLE_ID`, `com.tastylife.driver` | Each app's bundle id; the topic is `<bundle id>.voip` |
+| `APNS_VOIP_CUSTOMER_BUNDLE_ID`, `APNS_VOIP_DRIVER_BUNDLE_ID` | `APNS_CUSTOMER_BUNDLE_ID`, `com.tastylife.driver` | Each app's bundle id; the topic is `<bundle id>.voip` |
 | `PUSH_TOPIC` / `PUSH_RESULTS_TOPIC` / `PUSH_DEAD_LETTER_TOPIC` | `push.notifications` / `push.results` / `push.notifications.dead` | |
 | `KAFKA_GROUP_ID` | `push-notifications` | Run more copies with the same group to share the work |
 | `KAFKA_PARTITIONS`, `KAFKA_REPLICATION_FACTOR` | 3, 1 | Used when creating missing topics |

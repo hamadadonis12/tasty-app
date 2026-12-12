@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/tr.dart';
+import '../widgets/tasty_brand_logos.dart';
 import 'live_order_card.dart';
 
 /// The iPhone's Live Activity: the order card on the lock screen and in the
@@ -14,9 +15,14 @@ import 'live_order_card.dart';
 /// ios/Runner/LiveActivityBridge.swift answers:
 ///
 ///   isSupported            -> bool: iOS 16.1+, and Live Activities allowed
-///   start {orderId, reference, restaurant, etaLabel, state} -> bool
+///   start {orderId, reference, restaurant, logoAsset, appLogoAsset, labels,
+///          state} -> bool
 ///   update {orderId, state}
 ///   end {orderId, state?, dismissAfterMinutes}
+///   appGroup -> {id, reachable}  the App Group the app and the widget
+///                               extension share (APP_GROUP_ID in
+///                               ios/Flutter/AppGroup.xcconfig), and whether
+///                               it really is shared with this app
 ///
 /// and the native side calls back:
 ///
@@ -26,9 +32,15 @@ import 'live_order_card.dart';
 ///   ended {orderId}             the customer removed the card
 ///
 /// `state` has the fields of the Swift ContentState (see
-/// [LiveOrderCardContent.toActivityState]). On Android, on an older iPhone,
-/// or with Live Activities switched off, nothing is started and the ordinary
-/// notification card is shown instead.
+/// [LiveOrderCardContent.toActivityState]). `logoAsset` and `appLogoAsset`
+/// are logos bundled with the app: the native side copies them, made small,
+/// into the App Group the widget extension shares, because a Live Activity
+/// cannot load an image while it is drawn. Server updates reuse them.
+/// `labels` are the card's few words of its own ("On time", "Track order"),
+/// in the app's language, fixed for the life of the card.
+///
+/// On Android, on an older iPhone, or with Live Activities switched off,
+/// nothing is started and the ordinary notification card is shown instead.
 class LiveActivityMirror implements LiveOrderMirror {
   LiveActivityMirror({
     required this.sendToken,
@@ -56,6 +68,65 @@ class LiveActivityMirror implements LiveOrderMirror {
 
   bool? _supported;
 
+  /// The App Group's id when nothing else says so: the same default as
+  /// ios/Flutter/AppGroup.xcconfig and Swift's TastyAppGroup.defaultId (a
+  /// test checks they agree). The iPhone app is com.hagobsarkissian.tastylife.
+  static const defaultAppGroupId = 'group.com.hagobsarkissian.tastylife';
+
+  /// The App Group the native side reported, once asked; null before.
+  String? get appGroupId => _appGroupId;
+  String? _appGroupId;
+
+  /// Whether the App Group is shared with the app; null until asked or when
+  /// the native side could not say.
+  bool? get appGroupReachable => _appGroupReachable;
+  bool? _appGroupReachable;
+  bool _appGroupAsked = false;
+
+  /// Asks the native side for the App Group once. When it is not shared with
+  /// the app (a signing set-up mistake), the card still works but shows a
+  /// bag instead of logos and the home screen widget stays empty: say so in
+  /// the log, where whoever builds on the Mac looks.
+  Future<void> checkAppGroup() async {
+    if (_appGroupAsked || !_isIos()) return;
+    _appGroupAsked = true;
+
+    Object? answer;
+    try {
+      answer = await _channel.invokeMethod<Object?>('appGroup');
+    } on MissingPluginException {
+      // A native side from before "appGroup": the cards still work.
+      return;
+    } on PlatformException catch (e) {
+      debugPrint('Live Activity appGroup failed: ${e.code}');
+      return;
+    }
+    if (answer is! Map) return;
+    final id = answer['id'];
+    final reachable = answer['reachable'];
+    _appGroupId = id is String && id.isNotEmpty ? id : null;
+    _appGroupReachable = reachable is bool ? reachable : null;
+
+    if (_appGroupReachable == false) {
+      debugPrint('Live Activity: the App Group ${_appGroupId ?? defaultAppGroupId} is not shared with this app; '
+          'the card shows no logos and the widget no order (docs/ops/ios-live-activity.md).');
+    }
+  }
+
+  /// The card's own words, in the app's language: the chip beside the
+  /// arrival time, the button, and the short status the Dynamic Island shows
+  /// when there is no arrival time yet.
+  static Map<String, String> labels() => {
+        'onTime': tr('On time'),
+        'late': tr('Running late'),
+        'track': tr('Track order'),
+        'sent': tr('Sent'),
+        'preparing': tr('Preparing'),
+        'onTheWay': tr('On the way'),
+        'delivered': tr('Delivered'),
+        'cancelled': tr('Cancelled'),
+      };
+
   /// The orders with a card on the lock screen, oldest first: one Live
   /// Activity per order, so a customer with a few orders on the way sees
   /// each (HungerStation pass).
@@ -74,6 +145,8 @@ class LiveActivityMirror implements LiveOrderMirror {
     _supported ??= await _invoke<bool>('isSupported') ?? false;
     if (_supported != true) return false;
 
+    await checkAppGroup();
+
     final state = content.toActivityState();
 
     if (_activeOrderIds.contains(content.orderId)) {
@@ -87,9 +160,9 @@ class LiveActivityMirror implements LiveOrderMirror {
           'orderId': content.orderId,
           'reference': content.reference,
           'restaurant': content.restaurantName,
-          // Shown beside the time on the card; the card itself has no words of
-          // its own, so it is always in the app's language.
-          'etaLabel': tr('Arriving around'),
+          'logoAsset': content.logoAsset,
+          'appLogoAsset': TastyLogoAssets.tastyLife,
+          'labels': labels(),
           'state': state,
         }) ??
         false;

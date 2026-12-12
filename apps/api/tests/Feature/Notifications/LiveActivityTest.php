@@ -7,15 +7,20 @@ namespace Tests\Feature\Notifications;
 use App\Application\Devices\PushResultHandler;
 use App\Application\Notifications\LiveActivities;
 use App\Application\Orders\OrderStateMachine;
+use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\PushGateway;
 use App\Infrastructure\Push\KafkaPushGateway;
 use App\Jobs\SendLiveActivityUpdate;
 use App\Models\Branch;
 use App\Models\Customer;
+use App\Models\Delivery;
+use App\Models\Driver;
+use App\Models\DriverVehicle;
 use App\Models\LiveActivityToken;
 use App\Models\Order;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\Test;
@@ -30,6 +35,12 @@ use Tests\TestCase;
 final class LiveActivityTest extends TestCase
 {
     use RefreshDatabase;
+
+    /** The Swift ContentState's fields (apps/customer/ios/Shared/OrderActivityAttributes.swift). */
+    private const STATE_FIELDS = [
+        'restaurant', 'headline', 'status', 'step', 'stepFraction', 'etaFrom', 'etaTo', 'onTime',
+        'driverName', 'vehicleModel', 'plate', 'driverAvatar', 'reference', 'deepLink',
+    ];
 
     private const TOKEN = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
 
@@ -158,13 +169,19 @@ final class LiveActivityTest extends TestCase
         $this->assertSame(self::TOKEN, $message['deliveries'][0]['token']);
 
         $state = json_decode($message['data']['content_state'], true, 8, JSON_THROW_ON_ERROR);
-        // The Swift ContentState's fields, and the tracking screen's words.
-        $this->assertSame(['headline', 'status', 'progress', 'etaEpoch', 'driverName'], array_keys($state));
-        $this->assertSame('Le restaurant prépare votre commande', $state['headline']);
+        // The Swift ContentState's fields, in its order, and the order card's words.
+        $this->assertSame(self::STATE_FIELDS, array_keys($state));
+        $this->assertSame($this->order->branch->restaurant->name, $state['restaurant']);
+        $this->assertSame($this->order->branch->restaurant->name.' prépare votre commande', $state['headline']);
         $this->assertSame('accepted', $state['status']);
-        $this->assertSame(0.25, $state['progress']);
-        $this->assertNull($state['etaEpoch']);
-        $this->assertNull($state['driverName']);
+        $this->assertSame(0, $state['step']);
+        $this->assertSame(0.7, $state['stepFraction']);
+        $this->assertSame($this->order->reference, $state['reference']);
+        $this->assertSame('tastylife://open/order/'.$this->order->public_id, $state['deepLink']);
+        // Nothing it was not told: no window, no "on time", no driver yet.
+        foreach (['etaFrom', 'etaTo', 'onTime', 'driverName', 'vehicleModel', 'plate', 'driverAvatar'] as $field) {
+            $this->assertNull($state[$field], $field);
+        }
 
         // As it travels: valid against the shared message schema.
         $wire = json_decode(KafkaPushGateway::encode(array_diff_key($message, ['key' => true])));
@@ -184,7 +201,10 @@ final class LiveActivityTest extends TestCase
         $data = $gateway->sent[0]['data'];
         $this->assertSame('end', $data['event']);
         $this->assertArrayHasKey('dismissal_date', $data);
-        $this->assertSame(1.0, json_decode($data['content_state'], true)['progress']);
+        $state = json_decode($data['content_state'], true);
+        $this->assertSame([2, 1.0], [$state['step'], $state['stepFraction']]);
+        $this->assertSame('Livrée', $state['headline']);
+        $this->assertNull($state['etaTo']);
         $this->assertSame(0, LiveActivityToken::count());
     }
 
@@ -205,11 +225,48 @@ final class LiveActivityTest extends TestCase
     }
 
     #[Test]
+    public function on_the_way_the_card_has_the_window_the_driver_and_the_vehicle(): void
+    {
+        $this->register(language: 'en')->assertNoContent();
+        $this->travelTo(CarbonImmutable::parse('2026-12-10T12:30:00Z'));
+
+        $driver = Driver::factory()->create(['user_id' => User::factory()->create(['name' => 'Papy Kabeya'])->id]);
+        DriverVehicle::factory()->create(['driver_id' => $driver->id, 'model' => 'TVS Apache', 'plate' => 'KN 1234 AB', 'active' => true]);
+        Delivery::factory()->forOrder($this->order)->carriedBy($driver, DeliveryStage::ToCustomer)->create([
+            'dropoff_eta_at' => CarbonImmutable::parse('2026-12-10T12:47:00Z'),
+        ]);
+        $this->order->forceFill(['status' => OrderStatus::PickedUp])->save();
+
+        $gateway = $this->capture();
+        (new SendLiveActivityUpdate($this->order->id))->handle($gateway, app(LiveActivities::class));
+        $state = json_decode($gateway->sent[0]['data']['content_state'], true, 8, JSON_THROW_ON_ERROR);
+
+        $this->assertSame('Your order is on the way', $state['headline']);
+        // The order card's window: 12:40 - 12:55, on time.
+        $this->assertSame((float) CarbonImmutable::parse('2026-12-10T12:40:00Z')->getTimestamp(), $state['etaFrom']);
+        $this->assertSame((float) CarbonImmutable::parse('2026-12-10T12:55:00Z')->getTimestamp(), $state['etaTo']);
+        $this->assertTrue($state['onTime']);
+        $this->assertSame([2, 0.5], [$state['step'], $state['stepFraction']]);
+        // First name only, and the vehicle from the Drivers module.
+        $this->assertSame('Papy', $state['driverName']);
+        $this->assertSame('TVS Apache', $state['vehicleModel']);
+        $this->assertSame('KN 1234 AB', $state['plate']);
+        $this->assertNull($state['driverAvatar']);
+
+        // Past the window: running late.
+        $this->travelTo(CarbonImmutable::parse('2026-12-10T13:00:00Z'));
+        $late = app(LiveActivities::class)->contentState($this->order->refresh()->load('delivery'), 'fr');
+        $this->assertFalse($late['onTime']);
+    }
+
+    #[Test]
     public function the_progress_steps_match_the_apps(): void
     {
-        $this->assertSame(0.1, LiveActivities::progress(OrderStatus::Placed, null));
-        $this->assertSame(0.55, LiveActivities::progress(OrderStatus::Ready, null));
-        $this->assertSame(0.8, LiveActivities::progress(OrderStatus::PickedUp, null));
-        $this->assertSame(1.0, LiveActivities::progress(OrderStatus::Delivered, null));
+        // Three parts: sent -> preparing -> on the way -> delivered.
+        $this->assertSame([0, 0.35], LiveActivities::step(OrderStatus::Placed, null));
+        $this->assertSame([1, 0.65], LiveActivities::step(OrderStatus::Ready, null));
+        $this->assertSame([2, 0.25], LiveActivities::step(OrderStatus::PickedUp, null));
+        $this->assertSame([2, 0.9], LiveActivities::step(OrderStatus::PickedUp, DeliveryStage::Arrived));
+        $this->assertSame([2, 1.0], LiveActivities::step(OrderStatus::Delivered, null));
     }
 }

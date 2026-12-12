@@ -660,5 +660,14 @@
     "There is no driver to call yet.": "Aucun livreur à appeler pour le moment.",
     "Incoming call": "Appel entrant",
     "Someone is calling you about order :reference.": "Quelqu'un vous appelle au sujet de la commande :reference.",
-    ":name is calling you about order :reference.": ":name vous appelle au sujet de la commande :reference."
+    ":name is calling you about order :reference.": ":name vous appelle au sujet de la commande :reference.",
+    "Waiting for :restaurant to accept your order": "En attente de l'acceptation de :restaurant",
+    ":restaurant is preparing your order": ":restaurant prépare votre commande",
+    "Your order is ready to collect at :restaurant": "Votre commande est prête à récupérer chez :restaurant",
+    "Your order is ready for its driver": "Votre commande est prête pour le livreur",
+    "A driver is collecting your order": "Un livreur récupère votre commande",
+    "Your order is on the way": "Votre commande est en route",
+    "Follow your order": "Suivez votre commande",
+    "Waiting for your payment": "En attente de votre paiement",
+    "The restaurant": "Le restaurant"
 }

@@ -1228,6 +1228,9 @@ const frenchStrings = <String, String>{
       'Prête dans environ {minutes} min',
   'Running late':
       'En retard',
+  // The Dynamic Island's short status, before an arrival time (Live Activity v2).
+  'Preparing':
+      'En préparation',
   'Saturday':
       'Samedi',
   'See my orders':

@@ -20,6 +20,10 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<!-- The App Group shared by the app and the widget extension, from
+	     Flutter/AppGroup.xcconfig; read by TastyAppGroup.id. -->
+	<key>TastyLifeAppGroupId</key>
+	<string>$(APP_GROUP_ID)</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>

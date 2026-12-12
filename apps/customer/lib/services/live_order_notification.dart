@@ -1,9 +1,11 @@
 import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../l10n/tr.dart';
 import 'live_order_card.dart';
+import 'order_widget.dart';
 
 /// Lock-screen / notification-shade tracking for the in-flight order.
 ///
@@ -18,9 +20,14 @@ import 'live_order_card.dart';
 /// once it is delivered or cancelled. Nothing here is guessed: no driver, no
 /// estimate and no "on time" unless the server said so.
 ///
-///  * **Android**: an ongoing, `Category.progress` notification with
-///    `Visibility.public` renders on the lock screen as designed, and is
-///    refreshed while the app is running.
+///  * **Android**: an ongoing, public notification in the same layout as
+///    the iPhone Live Activity and the home screen widget (restaurant and
+///    TastyLife logo, sentence, arrival window with "On time", three-part
+///    bar, driver and "Track order"), drawn by the app's own Android code
+///    (OrderCardViews.kt, channel `tastylife/order_card`) because the plugin
+///    cannot draw a custom layout. While the app is closed the order push
+///    redraws it (OrderPushReceiver.kt). Where the custom card cannot be
+///    shown, the plugin's plain one below is used.
 ///  * **iOS** shows a lock-screen banner per stage here. The rich, always-on
 ///    card in the reference screenshot is a **Live Activity**, which needs a
 ///    native ActivityKit widget extension plus an APNs push token — the phone
@@ -45,6 +52,9 @@ class LiveOrderNotification implements LiveOrderSurface {
 
   bool _ready = false;
   bool _permitted = false;
+
+  /// The app's own Android card (OrderCardViews.kt).
+  static const MethodChannel _nativeCard = MethodChannel('tastylife/order_card');
 
   /// Payload handed to the tap handler so the app can deep-link to the
   /// tracker. Read by `main.dart`.
@@ -160,11 +170,17 @@ class LiveOrderNotification implements LiveOrderSurface {
     required double progress,
     required bool? onTime,
     bool alert = false,
+    LiveOrderCardContent? content,
   }) async {
     if (!_ready || !_permitted) return;
 
+    // Android: the card's own layout, when the open app can draw it.
+    if (content != null && defaultTargetPlatform == TargetPlatform.android && await _showNative(content, alert)) {
+      return;
+    }
+
     final pct = (progress.clamp(0.0, 1.0) * 100).round();
-    final status = onTime == null ? '' : (onTime ? tr('On time') : tr('Delayed'));
+    final status = onTime == null ? '' : (onTime ? tr('On time') : tr('Running late'));
     final body = [
       [etaWindow, status].where((part) => part.isNotEmpty).join(' · '),
       [driverName, driverVehicle].where((part) => part.isNotEmpty).join(' · '),
@@ -227,6 +243,24 @@ class LiveOrderNotification implements LiveOrderSurface {
       );
     } catch (e) {
       debugPrint('LiveOrderNotification.update failed: $e');
+    }
+  }
+
+  /// Draws [content] in the card's layout (Android). False where it cannot:
+  /// no native side (a closed app's background run, a test) or the phone
+  /// refused; the plain notification is shown instead.
+  Future<bool> _showNative(LiveOrderCardContent content, bool alert) async {
+    try {
+      return await _nativeCard.invokeMethod<bool>('show', {
+            ...OrderWidgetMirror.payloadFor(content),
+            'alert': alert,
+          }) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException catch (e) {
+      debugPrint('LiveOrderNotification native card failed: ${e.code}');
+      return false;
     }
   }
 
