@@ -228,6 +228,20 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
 
       {/* In-app calls between the customer and the driver: who, when, how long; never a recording. */}
       {order.fulfilment !== "pickup" && <CallLog orderId={order.id} t={t} locale={locale} />}
+      {order.fulfilment !== "pickup" && (
+        <Card title={t("chat.title")}>
+          <form method="get" action={`/orders/${order.id}/chat`} className="flex flex-wrap items-end gap-2 text-sm">
+            <label className="flex flex-col text-xs">
+              <span className="text-black/65">{t("chat.reason")}</span>
+              <input name="reason" required maxLength={255} className="min-w-64 rounded-lg border border-black/20 px-2 py-1 text-sm" />
+            </label>
+            <button type="submit" className="rounded-lg border border-black/20 bg-white px-3 py-1.5 text-xs font-semibold">
+              {t("chat.open")}
+            </button>
+          </form>
+          <p className="mt-2 text-xs text-black/65">{t("chat.audited")}</p>
+        </Card>
+      )}
     </>
   );
 }

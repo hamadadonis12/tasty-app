@@ -6,6 +6,7 @@ import { LoadFailure } from "@/components/load-failure";
 import { Card, Pill, Table } from "@/components/ui";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n/translate";
 import { commentOnDispute, moveDispute } from "@/lib/operations-actions";
 import type { Dispute } from "@/lib/operations-types";
 import type { AdminOrderDetail, DeliveryProof as DeliveryProofData } from "@/lib/types";
@@ -63,6 +64,55 @@ export default async function DisputePage({ params }: { params: Promise<{ disput
         )}
       </p>
       {d.description && <blockquote className="border-l-4 border-black/10 pl-3 text-sm">{d.description}</blockquote>}
+
+      {((d.items ?? []).length > 0 || (d.photos ?? []).length > 0) && (
+        <Card title={t("help.whatWasReported")}>
+          {(d.items ?? []).length > 0 && (
+            <ul className="mb-2 text-sm">
+              {(d.items ?? []).map((item) => (
+                <li key={item.line_id}>
+                  {item.quantity}× {item.name} · {money(item.value_minor, d.currency)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {d.claimed_minor != null && (
+            <p className="text-sm font-medium">{t("help.claimed", { amount: money(d.claimed_minor, d.currency) })}</p>
+          )}
+          {(d.photos ?? []).length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(d.photos ?? []).map((photo) =>
+                photo.removed ? (
+                  <span key={photo.id} className="text-xs text-black/65">{t("help.photoRemoved")}</span>
+                ) : (
+                  <a key={photo.id} href={`/dispute-photo/${d.id}/${photo.id}`} target="_blank" rel="noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a private photo through the console's own route */}
+                    <img src={`/dispute-photo/${d.id}/${photo.id}`} alt={t("help.photo")} className="h-32 w-32 rounded-lg object-cover" />
+                  </a>
+                ),
+              )}
+            </div>
+          )}
+          <p className="mt-2 text-xs text-black/65">{t("help.photosAudited")}</p>
+        </Card>
+      )}
+
+      {d.auto_decision && (
+        <Card title={t("help.automatic")}>
+          <p className="text-sm">
+            {d.auto_resolved_at
+              ? t("help.settledAutomatically", { when: shortDateTime(d.auto_resolved_at, locale) })
+              : t("help.notSettled", { why: d.auto_decision.stopped_by ? t(`help.check.${d.auto_decision.stopped_by}` as MessageKey) : "—" })}
+          </p>
+          <ul className="mt-2 text-xs">
+            {(d.auto_decision.checks ?? []).map((c, i) => (
+              <li key={i}>
+                {c.passed ? "✓" : "✗"} {t(`help.check.${c.check}` as MessageKey)}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {proofs.length > 0 && (
         <Card title={t("proof.title")}>
