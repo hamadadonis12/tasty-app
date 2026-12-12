@@ -84,6 +84,8 @@ only its own interface, so the boundary holds.
 | `Settlements\PayoutDestinations` | `Reporting\DriverPayoutDestinations` | Where a driver's statement is paid, masked (G-121): Payments writes it on the statement when issued and when paid; the accounts belong to Drivers. |
 | `Restaurants\StorefrontFees` | `Pricing\StorefrontFeeQuote` | The lowest delivery fee and the minimum order on a restaurant's menu page (QA TL-029), and each row's delivery fee and small-order threshold on the restaurant list (`toCell`), from the fee rules checkout uses. |
 | `Menus\PopularDishes` | `Orders\OrderedDishes` | A menu's most-ordered dishes in the last 30 days (`popular_item_ids`), counted from Ordering's orders for Catalogue's menu. |
+| `Promotions\RestaurantDiscountCodes` | `Growth\LiveRestaurantCodes` | The discount codes tied to a restaurant that can be used now, with their limits, for the offer labels on the restaurant list and the menu (plan F4, `Promotions\RestaurantOffers`). Read on every request, never cached with the list. |
+| `Ratings\ReviewerNames` | `Customers\ReviewerShortNames` | How a comment on the Reviews tab names its writer (plan R6): a first name and an initial, "Amani K.", or nothing. Never a full name, a phone number or an id. |
 | `Deliveries\DropoffPoints` | `Orders\OrderDropoffs` | The map point of an order's drop-off, for "Your driver is close" (plan D1). Only the point, never the address text. |
 | `Realtime\StaffBranches` | `Restaurants\RestaurantAccess` | Which branches' realtime feeds a restaurant member may join (G-181). Stays a synchronous read: a subscription needs the answer now. |
 

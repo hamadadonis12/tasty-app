@@ -1424,6 +1424,13 @@ export interface paths {
          *     `small_order_threshold_centimes` (below this subtotal a small-order fee
          *     is added; null when none applies). Each is null when it cannot be
          *     priced. `logo_url` and `cover_url` are https links, or null.
+         *
+         *     `offers` lists what the restaurant takes off (plan F4), best for
+         *     everyone first, at most five, empty when it has none: each
+         *     `{label, kind, conditions}`, with `label` short enough for the row
+         *     ("20% off"), `kind` `percent_off` or `amount_off`, and `conditions`
+         *     the sentences behind it (the code to type at checkout, the minimum
+         *     order, the cap, the end date). Worded in the request's language.
          */
         get: operations["customer.restaurants"];
         put?: never;
@@ -1469,9 +1476,36 @@ export interface paths {
          *     `free_delivery_over_centimes` and `small_order_threshold_centimes`
          *     (see the restaurant list). `popular_item_ids` lists up to six dishes of
          *     this menu, most ordered here over the last 30 days first, that can be
-         *     ordered now; empty with no history.
+         *     ordered now; empty with no history. `restaurant.offers` lists what
+         *     the restaurant takes off, as on the restaurant list (plan F4).
          */
         get: operations["customer.menu"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/restaurants/{restaurant}/ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A restaurant's ratings, for its Reviews tab (plan R6)
+         * @description `average` (null when nobody has rated) and `count` are the same
+         *     figures as the restaurant row. `comments` are the 20 newest written
+         *     ones, newest first: `author` is a first name and an initial, as
+         *     "Amani K.", or null when the customer gave no usable name; `score`
+         *     is 1 to 5; `created_at` is when it was written. Ratings hidden by
+         *     moderation neither count nor show. No ids, phone numbers or full
+         *     names.
+         */
+        get: operations["customer.restaurants.ratings"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11653,6 +11687,63 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: unknown;
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customer.restaurants.ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            average: number | null;
+                            count: number;
+                            comments: {
+                                author: string | null;
+                                score: number;
+                                comment: string;
+                                created_at: string | null;
+                            }[];
+                        };
                         meta: unknown[];
                     } | {
                         data: {

@@ -1,0 +1,153 @@
+import 'package:design_tokens/design_tokens.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../domain/models/catalogue_models.dart';
+import '../l10n/tr.dart';
+
+/// The offer label on a restaurant row and in the menu header
+/// (HungerStation plan F4): the best offer's label ("20% off"), with "+1"
+/// when there are more. A tap opens the conditions. Nothing at all when the
+/// restaurant has no offer: an empty chip would promise something.
+class OfferLabel extends StatelessWidget {
+  const OfferLabel({super.key, required this.offers});
+
+  final List<RestaurantOffer> offers;
+
+  @override
+  Widget build(BuildContext context) {
+    if (offers.isEmpty) return const SizedBox.shrink();
+
+    final scheme = Theme.of(context).colorScheme;
+    final first = offers.first;
+    final more = offers.length - 1;
+
+    void open() => showOffersSheet(context, offers);
+
+    return Semantics(
+      button: true,
+      label: more == 0
+          ? tr('Offer: {label}. Show the conditions', {'label': first.label})
+          : tr('{count} offers: {label} and more. Show the conditions', {'count': offers.length, 'label': first.label}),
+      // The InkWell's own tap is hidden with its text, so the screen
+      // reader gets the tap here.
+      onTap: open,
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: TastyRadii.fullRadius,
+        onTap: open,
+        // At least 44 high to tap, the chip itself smaller inside.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: 0.14),
+                borderRadius: TastyRadii.fullRadius,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.local_offer_outlined, size: 15, color: scheme.primary),
+                  const SizedBox(width: 6),
+                  // Wraps rather than overflows at large text on a narrow phone.
+                  Flexible(
+                    child: Text(
+                      more == 0 ? first.label : '${first.label}  +$more',
+                      key: const Key('offer-label-text'),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Each offer with its conditions, in a small sheet over the page.
+Future<void> showOffersSheet(BuildContext context, List<RestaurantOffer> offers) {
+  HapticFeedback.lightImpact();
+  final scheme = Theme.of(context).colorScheme;
+  final text = Theme.of(context).textTheme;
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: scheme.surfaceContainerLowest,
+    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xxl)),
+    ),
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        key: const Key('offers-sheet'),
+        padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, TastySpacing.stackMd, TastySpacing.marginPage, TastySpacing.stackLg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: scheme.outlineVariant, borderRadius: TastyRadii.fullRadius),
+              ),
+            ),
+            const SizedBox(height: TastySpacing.stackMd),
+            Text(tr('Offers'), style: text.titleLarge),
+            const SizedBox(height: TastySpacing.stackSm),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < offers.length; i++) ...[
+                      if (i > 0) const Divider(height: TastySpacing.stackLg),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Icon(Icons.local_offer_outlined, size: 20, color: scheme.primary),
+                          ),
+                          const SizedBox(width: TastySpacing.stackSm),
+                          Expanded(
+                            child: Text(
+                              offers[i].label,
+                              key: Key('offer-$i-label'),
+                              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
+                      for (final condition in offers[i].conditions)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6, left: 28),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ExcludeSemantics(child: Text('•  ', style: text.bodyMedium)),
+                              Expanded(child: Text(condition, style: text.bodyMedium)),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
