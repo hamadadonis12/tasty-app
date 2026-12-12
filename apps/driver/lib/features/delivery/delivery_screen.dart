@@ -125,6 +125,14 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                   ],
 
                   _StageHeader(delivery: delivery),
+                  const SizedBox(height: 12),
+                  _CurrentStop(delivery: delivery),
+                  // What the customer asked for at the door, where it cannot
+                  // be missed: highlighted, above the buttons.
+                  if (delivery.stage.hasCustomerOrder && (delivery.dropoff?.instructions ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    _CustomerNote(note: delivery.dropoff!.instructions!),
+                  ],
                   const SizedBox(height: 14),
                   _QuickActions(delivery: delivery, session: session, navigation: navigation),
 
@@ -252,7 +260,7 @@ class _DeliveryMap extends StatelessWidget {
           ? null
           : (DriverMapPoint(me.lat, me.lng), DriverMapPoint(target.lat, target.lng)),
       padding: padding,
-      emptyMessage: l.mapNoPosition,
+      emptyMessage: l.mapLocating,
     );
   }
 }
@@ -271,8 +279,7 @@ class _MapChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: TastyColors.surfaceContainerLowest,
         borderRadius: TastyRadii.pillRadius,
-        border: Border.all(color: TastyColors.brandInk, width: 1.5),
-        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 2))],
+        boxShadow: DriverShadows.float,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -320,7 +327,11 @@ class _StageHeader extends StatelessWidget {
                     child: Container(
                       height: 6,
                       decoration: BoxDecoration(
-                        color: i <= step.index ? TastyColors.brandInk : TastyColors.surfaceContainerHigh,
+                        color: i < step.index
+                            ? TastyColors.brandOrange
+                            : i == step.index
+                            ? TastyColors.brandInk
+                            : TastyColors.surfaceContainerHigh,
                         borderRadius: TastyRadii.pillRadius,
                       ),
                     ),
@@ -351,6 +362,120 @@ class _StageHeader extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Where the driver is going now, in one line under the step: the
+/// restaurant until the order is collected, then the customer (whose
+/// address only exists once the server has released it).
+class _CurrentStop extends StatelessWidget {
+  const _CurrentStop({required this.delivery});
+
+  final ActiveDelivery delivery;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final toCustomer = delivery.stage.hasCustomerOrder;
+    final dropoff = delivery.dropoff;
+    final title = toCustomer ? (dropoff?.title ?? l.customer) : '${delivery.pickup.title} — ${delivery.pickup.subtitle}';
+    final address = toCustomer ? dropoff?.address : delivery.pickup.address;
+    final eta = toCustomer ? delivery.dropoffEtaAt : delivery.pickupEtaAt;
+
+    return Container(
+      key: const Key('delivery-current-stop'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: TastyColors.surfaceContainerLow, borderRadius: TastyRadii.lgRadius),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: toCustomer ? TastyColors.brandOrange : TastyColors.brandInk,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              toCustomer ? Icons.person_pin_circle : Icons.storefront,
+              size: 21,
+              color: toCustomer ? TastyColors.brandInk : Colors.white,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, height: 1.25)),
+                if ((address ?? '').isNotEmpty)
+                  Text(address!, style: const TextStyle(fontSize: 14, color: TastyColors.onSurfaceVariant, height: 1.3)),
+              ],
+            ),
+          ),
+          if (eta != null) ...[
+            const SizedBox(width: 8),
+            DriverChip(
+              label: DeliveryScreen._formatTime(eta),
+              background: TastyColors.surfaceContainerLowest,
+              foreground: TastyColors.brandInk,
+              icon: Icons.schedule,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The customer's note ("Blue gate, ask for the concierge"), on orange so it
+/// is read before ringing the bell.
+class _CustomerNote extends StatelessWidget {
+  const _CustomerNote({required this.note});
+
+  final String note;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+
+    return Semantics(
+      label: '${l.customerNote}: $note',
+      excludeSemantics: true,
+      child: Container(
+        key: const Key('customer-note'),
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: TastyColors.brandOrangeSoft,
+          borderRadius: TastyRadii.lgRadius,
+          border: Border.all(color: TastyColors.brandOrange, width: 2),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.sticky_note_2, color: TastyColors.onPrimaryFixedVariant),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l.customerNote,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: TastyColors.onPrimaryFixedVariant),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    note,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: TastyColors.brandInk, height: 1.35),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -545,12 +670,8 @@ class _DropoffCard extends StatelessWidget {
             value: formatMoney(delivery.tipCentimes, delivery.currency),
           ),
         DriverDetailRow(icon: Icons.place_outlined, label: l.address, value: dropoff.address ?? ''),
-        if (dropoff.instructions != null && dropoff.instructions!.isNotEmpty)
-          DriverDetailRow(
-            icon: Icons.sticky_note_2_outlined,
-            label: l.instructions,
-            value: dropoff.instructions!,
-          ),
+        // The customer's note is not repeated here: it is highlighted at the
+        // top of the sheet (_CustomerNote).
         if (delivery.dropoffEtaAt != null) ...[
           DriverDetailRow(
             icon: Icons.schedule,
@@ -705,11 +826,6 @@ class _NavigationNote extends StatelessWidget {
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 12, color: TastyColors.onSurfaceVariant, height: 1.35),
           ),
-        ),
-        Text(
-          l.mapStraightLine,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 12, color: TastyColors.onSurfaceVariant, height: 1.35),
         ),
       ],
     );

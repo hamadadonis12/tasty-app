@@ -1034,4 +1034,157 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get callEndedMicrophone => 'Autorisez le micro dans les réglages du téléphone pour passer des appels.';
+
+  @override
+  String get allowLocation => 'Autoriser la localisation';
+
+  @override
+  String appVersionLabel(String version) {
+    return 'TastyLife Driver · version $version';
+  }
+
+  @override
+  String get breakdownDeliveryFees => 'Frais de livraison';
+
+  @override
+  String get breakdownBonuses => 'Primes';
+
+  @override
+  String get breakdownDeductions => 'Retenues';
+
+  @override
+  String get cashToHandIn => 'Espèces à remettre';
+
+  @override
+  String get cashToHandInNotEarnings => 'Espèces reçues des clients pour TastyLife. Elles ne font pas partie de vos gains.';
+
+  @override
+  String get centreOnMe => 'Afficher ma position';
+
+  @override
+  String get customerNote => 'Note du client';
+
+  @override
+  String get deliveriesLabel => 'Livraisons';
+
+  @override
+  String get deliveryOne => 'Livraison';
+
+  @override
+  String documentRejectedBecause(String reason) {
+    return 'Refusé : $reason. Envoyez une nouvelle photo.';
+  }
+
+  @override
+  String get documentRejectedNoReason => 'Ce document a été refusé. Envoyez une nouvelle photo, bien nette.';
+
+  @override
+  String get documentSending => 'Envoi en cours…';
+
+  @override
+  String get documentStateMissing => 'Manquant';
+
+  @override
+  String get documentStateReview => 'En vérification';
+
+  @override
+  String get documentStateRejected => 'Refusé';
+
+  @override
+  String get documentStateExpired => 'Expiré';
+
+  @override
+  String get documentStateExpiresSoon => 'Expire bientôt';
+
+  @override
+  String get documentTipsTitle => 'Pour une photo acceptée';
+
+  @override
+  String get documentTipWhole => 'Tout le document dans le cadre, les quatre coins visibles';
+
+  @override
+  String get documentTipLight => 'Bonne lumière, sans reflet ni flou';
+
+  @override
+  String get documentTipReadable => 'Chaque mot et chaque chiffre se lit';
+
+  @override
+  String get documentTipFace => 'Votre visage de face, sans rien qui le cache';
+
+  @override
+  String get documentTipNoFilter => 'Sans filtre, sans lunettes de soleil, sans chapeau';
+
+  @override
+  String get documentsCheckProgress => 'Voyez ce qui est approuvé et ce qui manque encore.';
+
+  @override
+  String get documentsOpen => 'Ouvrir mes documents';
+
+  @override
+  String documentsProgress(int approved, int total) {
+    return '$approved sur $total documents obligatoires approuvés';
+  }
+
+  @override
+  String get earned => 'Gagné';
+
+  @override
+  String get earningsByDay => 'Gains par jour';
+
+  @override
+  String get helpAndSupport => 'Aide et assistance';
+
+  @override
+  String get helpAndSupportSubtitle => 'Appeler les opérations TastyLife';
+
+  @override
+  String get supportSheetBody => 'Les opérations peuvent vous aider pour votre compte, votre paie ou vos documents. Pour un problème de livraison, utilisez Aide sur l\'écran de la livraison.';
+
+  @override
+  String get howYouArePaid => 'Comment vous êtes payé';
+
+  @override
+  String get payoutScheduleNote => 'TastyLife verse vos gains, primes et retenues comprises, à chaque relevé, sur ce compte.';
+
+  @override
+  String get languageChoose => 'Choisissez votre langue';
+
+  @override
+  String get locationExplainerTitle => 'Autorisez votre localisation';
+
+  @override
+  String get locationExplainerBody => 'TastyLife a besoin de savoir où vous êtes pour vous envoyer des commandes et vous y guider.';
+
+  @override
+  String get locationReasonOrders => 'Recevez des commandes de restaurants proches';
+
+  @override
+  String get locationReasonCustomers => 'Les clients vous voient arriver avec leur commande';
+
+  @override
+  String get locationReasonPrivacy => 'Votre position n\'est partagée que lorsque vous êtes en ligne';
+
+  @override
+  String get lookingForOrders => 'Recherche de commandes…';
+
+  @override
+  String get youAreOffline => 'Vous êtes hors ligne';
+
+  @override
+  String get mapLocating => 'Recherche de votre position…';
+
+  @override
+  String get mapUnavailable => 'Carte indisponible';
+
+  @override
+  String get mapUnavailableBody => 'Les commandes arrivent toujours, et Itinéraire ouvre votre application de cartes.';
+
+  @override
+  String get seeEarnings => 'Tout voir';
+
+  @override
+  String get statusOnline => 'En ligne';
+
+  @override
+  String get statusOnDelivery => 'En livraison';
 }

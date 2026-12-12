@@ -1887,6 +1887,300 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Allow the microphone in your phone settings to make calls.'**
   String get callEndedMicrophone;
+
+  /// Allow location
+  ///
+  /// In en, this message translates to:
+  /// **'Allow location'**
+  String get allowLocation;
+
+  /// TastyLife Driver · version {version}
+  ///
+  /// In en, this message translates to:
+  /// **'TastyLife Driver · version {version}'**
+  String appVersionLabel(String version);
+
+  /// Delivery fees
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery fees'**
+  String get breakdownDeliveryFees;
+
+  /// Bonuses
+  ///
+  /// In en, this message translates to:
+  /// **'Bonuses'**
+  String get breakdownBonuses;
+
+  /// Deductions
+  ///
+  /// In en, this message translates to:
+  /// **'Deductions'**
+  String get breakdownDeductions;
+
+  /// Cash to hand in
+  ///
+  /// In en, this message translates to:
+  /// **'Cash to hand in'**
+  String get cashToHandIn;
+
+  /// Cash you took from customers for TastyLife. It is not part of your earnings.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash you took from customers for TastyLife. It is not part of your earnings.'**
+  String get cashToHandInNotEarnings;
+
+  /// Show my position
+  ///
+  /// In en, this message translates to:
+  /// **'Show my position'**
+  String get centreOnMe;
+
+  /// Customer's note
+  ///
+  /// In en, this message translates to:
+  /// **'Customer's note'**
+  String get customerNote;
+
+  /// Deliveries
+  ///
+  /// In en, this message translates to:
+  /// **'Deliveries'**
+  String get deliveriesLabel;
+
+  /// Delivery
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery'**
+  String get deliveryOne;
+
+  /// Refused: {reason}. Send a new photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: {reason}. Send a new photo.'**
+  String documentRejectedBecause(String reason);
+
+  /// This document was refused. Send a new, clear photo.
+  ///
+  /// In en, this message translates to:
+  /// **'This document was refused. Send a new, clear photo.'**
+  String get documentRejectedNoReason;
+
+  /// Sending…
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get documentSending;
+
+  /// Missing
+  ///
+  /// In en, this message translates to:
+  /// **'Missing'**
+  String get documentStateMissing;
+
+  /// Under review
+  ///
+  /// In en, this message translates to:
+  /// **'Under review'**
+  String get documentStateReview;
+
+  /// Refused
+  ///
+  /// In en, this message translates to:
+  /// **'Refused'**
+  String get documentStateRejected;
+
+  /// Expired
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get documentStateExpired;
+
+  /// Expires soon
+  ///
+  /// In en, this message translates to:
+  /// **'Expires soon'**
+  String get documentStateExpiresSoon;
+
+  /// For a photo that is accepted
+  ///
+  /// In en, this message translates to:
+  /// **'For a photo that is accepted'**
+  String get documentTipsTitle;
+
+  /// The whole document in the frame, all four corners
+  ///
+  /// In en, this message translates to:
+  /// **'The whole document in the frame, all four corners'**
+  String get documentTipWhole;
+
+  /// Good light, no glare and no blur
+  ///
+  /// In en, this message translates to:
+  /// **'Good light, no glare and no blur'**
+  String get documentTipLight;
+
+  /// Every word and number can be read
+  ///
+  /// In en, this message translates to:
+  /// **'Every word and number can be read'**
+  String get documentTipReadable;
+
+  /// Your face straight on, nothing covering it
+  ///
+  /// In en, this message translates to:
+  /// **'Your face straight on, nothing covering it'**
+  String get documentTipFace;
+
+  /// No filter, no sunglasses, no hat
+  ///
+  /// In en, this message translates to:
+  /// **'No filter, no sunglasses, no hat'**
+  String get documentTipNoFilter;
+
+  /// See what is approved and what is still missing.
+  ///
+  /// In en, this message translates to:
+  /// **'See what is approved and what is still missing.'**
+  String get documentsCheckProgress;
+
+  /// Open my documents
+  ///
+  /// In en, this message translates to:
+  /// **'Open my documents'**
+  String get documentsOpen;
+
+  /// {approved} of {total} required documents approved
+  ///
+  /// In en, this message translates to:
+  /// **'{approved} of {total} required documents approved'**
+  String documentsProgress(int approved, int total);
+
+  /// Earned
+  ///
+  /// In en, this message translates to:
+  /// **'Earned'**
+  String get earned;
+
+  /// Earnings by day
+  ///
+  /// In en, this message translates to:
+  /// **'Earnings by day'**
+  String get earningsByDay;
+
+  /// Help and support
+  ///
+  /// In en, this message translates to:
+  /// **'Help and support'**
+  String get helpAndSupport;
+
+  /// Call TastyLife operations
+  ///
+  /// In en, this message translates to:
+  /// **'Call TastyLife operations'**
+  String get helpAndSupportSubtitle;
+
+  /// Operations can help with your account, your pay or your documents. For a problem with a delivery, use Help on the delivery screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Operations can help with your account, your pay or your documents. For a problem with a delivery, use Help on the delivery screen.'**
+  String get supportSheetBody;
+
+  /// How you are paid
+  ///
+  /// In en, this message translates to:
+  /// **'How you are paid'**
+  String get howYouArePaid;
+
+  /// TastyLife pays what you earn, bonuses and deductions included, with each statement, to this account.
+  ///
+  /// In en, this message translates to:
+  /// **'TastyLife pays what you earn, bonuses and deductions included, with each statement, to this account.'**
+  String get payoutScheduleNote;
+
+  /// Choose your language
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your language'**
+  String get languageChoose;
+
+  /// Allow your location
+  ///
+  /// In en, this message translates to:
+  /// **'Allow your location'**
+  String get locationExplainerTitle;
+
+  /// TastyLife needs to know where you are to send you orders and guide you to them.
+  ///
+  /// In en, this message translates to:
+  /// **'TastyLife needs to know where you are to send you orders and guide you to them.'**
+  String get locationExplainerBody;
+
+  /// Get orders from restaurants near you
+  ///
+  /// In en, this message translates to:
+  /// **'Get orders from restaurants near you'**
+  String get locationReasonOrders;
+
+  /// Customers see you arrive with their order
+  ///
+  /// In en, this message translates to:
+  /// **'Customers see you arrive with their order'**
+  String get locationReasonCustomers;
+
+  /// Your position is shared only while you are online
+  ///
+  /// In en, this message translates to:
+  /// **'Your position is shared only while you are online'**
+  String get locationReasonPrivacy;
+
+  /// Looking for orders…
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for orders…'**
+  String get lookingForOrders;
+
+  /// You are offline
+  ///
+  /// In en, this message translates to:
+  /// **'You are offline'**
+  String get youAreOffline;
+
+  /// Finding your position…
+  ///
+  /// In en, this message translates to:
+  /// **'Finding your position…'**
+  String get mapLocating;
+
+  /// Map unavailable
+  ///
+  /// In en, this message translates to:
+  /// **'Map unavailable'**
+  String get mapUnavailable;
+
+  /// Orders still arrive, and Navigate opens your maps app.
+  ///
+  /// In en, this message translates to:
+  /// **'Orders still arrive, and Navigate opens your maps app.'**
+  String get mapUnavailableBody;
+
+  /// See all
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get seeEarnings;
+
+  /// Online
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get statusOnline;
+
+  /// On delivery
+  ///
+  /// In en, this message translates to:
+  /// **'On delivery'**
+  String get statusOnDelivery;
 }
 
 class _AppLocalizationsDelegate

@@ -1024,4 +1024,157 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get callEndedMicrophone => 'Allow the microphone in your phone settings to make calls.';
+
+  @override
+  String get allowLocation => 'Allow location';
+
+  @override
+  String appVersionLabel(String version) {
+    return 'TastyLife Driver · version $version';
+  }
+
+  @override
+  String get breakdownDeliveryFees => 'Delivery fees';
+
+  @override
+  String get breakdownBonuses => 'Bonuses';
+
+  @override
+  String get breakdownDeductions => 'Deductions';
+
+  @override
+  String get cashToHandIn => 'Cash to hand in';
+
+  @override
+  String get cashToHandInNotEarnings => 'Cash you took from customers for TastyLife. It is not part of your earnings.';
+
+  @override
+  String get centreOnMe => 'Show my position';
+
+  @override
+  String get customerNote => 'Customer\'s note';
+
+  @override
+  String get deliveriesLabel => 'Deliveries';
+
+  @override
+  String get deliveryOne => 'Delivery';
+
+  @override
+  String documentRejectedBecause(String reason) {
+    return 'Refused: $reason. Send a new photo.';
+  }
+
+  @override
+  String get documentRejectedNoReason => 'This document was refused. Send a new, clear photo.';
+
+  @override
+  String get documentSending => 'Sending…';
+
+  @override
+  String get documentStateMissing => 'Missing';
+
+  @override
+  String get documentStateReview => 'Under review';
+
+  @override
+  String get documentStateRejected => 'Refused';
+
+  @override
+  String get documentStateExpired => 'Expired';
+
+  @override
+  String get documentStateExpiresSoon => 'Expires soon';
+
+  @override
+  String get documentTipsTitle => 'For a photo that is accepted';
+
+  @override
+  String get documentTipWhole => 'The whole document in the frame, all four corners';
+
+  @override
+  String get documentTipLight => 'Good light, no glare and no blur';
+
+  @override
+  String get documentTipReadable => 'Every word and number can be read';
+
+  @override
+  String get documentTipFace => 'Your face straight on, nothing covering it';
+
+  @override
+  String get documentTipNoFilter => 'No filter, no sunglasses, no hat';
+
+  @override
+  String get documentsCheckProgress => 'See what is approved and what is still missing.';
+
+  @override
+  String get documentsOpen => 'Open my documents';
+
+  @override
+  String documentsProgress(int approved, int total) {
+    return '$approved of $total required documents approved';
+  }
+
+  @override
+  String get earned => 'Earned';
+
+  @override
+  String get earningsByDay => 'Earnings by day';
+
+  @override
+  String get helpAndSupport => 'Help and support';
+
+  @override
+  String get helpAndSupportSubtitle => 'Call TastyLife operations';
+
+  @override
+  String get supportSheetBody => 'Operations can help with your account, your pay or your documents. For a problem with a delivery, use Help on the delivery screen.';
+
+  @override
+  String get howYouArePaid => 'How you are paid';
+
+  @override
+  String get payoutScheduleNote => 'TastyLife pays what you earn, bonuses and deductions included, with each statement, to this account.';
+
+  @override
+  String get languageChoose => 'Choose your language';
+
+  @override
+  String get locationExplainerTitle => 'Allow your location';
+
+  @override
+  String get locationExplainerBody => 'TastyLife needs to know where you are to send you orders and guide you to them.';
+
+  @override
+  String get locationReasonOrders => 'Get orders from restaurants near you';
+
+  @override
+  String get locationReasonCustomers => 'Customers see you arrive with their order';
+
+  @override
+  String get locationReasonPrivacy => 'Your position is shared only while you are online';
+
+  @override
+  String get lookingForOrders => 'Looking for orders…';
+
+  @override
+  String get youAreOffline => 'You are offline';
+
+  @override
+  String get mapLocating => 'Finding your position…';
+
+  @override
+  String get mapUnavailable => 'Map unavailable';
+
+  @override
+  String get mapUnavailableBody => 'Orders still arrive, and Navigate opens your maps app.';
+
+  @override
+  String get seeEarnings => 'See all';
+
+  @override
+  String get statusOnline => 'Online';
+
+  @override
+  String get statusOnDelivery => 'On delivery';
 }

@@ -3,22 +3,23 @@ import 'dart:math' as math;
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../l10n/app_localizations.dart';
+import 'driver_ui.dart';
 import 'street_map.dart';
 
 /// The map behind every main screen (map-first layout).
 ///
-/// Two ways of drawing it, behind one small interface (markers, the leg being
-/// driven, the parts covered by the top bar and the sheet):
+/// - **Google street map** ([StreetMap]) when the build has a Maps key. The
+///   app asks the native side at launch (lib/services/maps_key.dart), so the
+///   key in android/local.properties or ios/Flutter/Maps.xcconfig is enough.
+///   See [StreetMapAvailability].
+/// - **"Map unavailable"** otherwise, and in tests: a calm branded card over
+///   a soft background. It used to be a drawn grid "map", which drivers took
+///   for a broken screen. Everything the map would show is also in the sheet
+///   over it, and Navigate still hands the road route to Google Maps or Waze.
 ///
-/// - **Google street map** ([StreetMap]) when the build has a Maps key
-///   (`--dart-define=GOOGLE_MAPS_CONFIGURED=true` and the key in the native
-///   configuration, as in the customer app). See [StreetMapAvailability].
-/// - **The app's own drawn map** otherwise, and in tests: a to-scale plan on
-///   a square grid with the same markers and line. It is not a street map; a
-///   map view with no key would be a grey rectangle with a watermark.
-///
-/// Either way the line is straight, from the driver to the stop: the road
-/// route is what Navigate is for (Google Maps or Waze). See docs/map-first.md.
+/// The markers are still passed in either way, so a screen does not need to
+/// know which one it is on. See docs/design.md.
 class DriverMap extends StatelessWidget {
   const DriverMap({
     super.key,
@@ -35,10 +36,10 @@ class DriverMap extends StatelessWidget {
   final (DriverMapPoint from, DriverMapPoint to)? leg;
 
   /// The parts of the map covered by other things (the top bar, the bottom
-  /// sheet). Markers are kept out of them.
+  /// sheet). Markers, and the "Map unavailable" card, are kept out of them.
   final EdgeInsets padding;
 
-  /// Shown in the middle when there is nothing to put on the map.
+  /// Shown in the middle of the street map when there is nothing on it yet.
   final String? emptyMessage;
 
   @override
@@ -47,60 +48,15 @@ class DriverMap extends StatelessWidget {
       return StreetMap(markers: markers, leg: leg, padding: padding, emptyMessage: emptyMessage);
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final size = constraints.biggest;
-        final points = [for (final m in markers) m.point, if (leg != null) leg!.$1, if (leg != null) leg!.$2];
-        final frame = MapFrame.fit(points, size, padding);
-
-        return ClipRect(
-          child: Stack(
-            key: const Key('driver-map'),
-            children: [
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _GroundPainter(
-                    frame: frame,
-                    leg: leg == null ? null : (frame.toScreen(leg!.$1), frame.toScreen(leg!.$2)),
-                  ),
-                ),
-              ),
-              for (final marker in markers) _positioned(frame, marker),
-              Positioned(
-                left: padding.left + 16,
-                bottom: padding.bottom + 12,
-                child: ExcludeSemantics(child: _ScaleBar(frame: frame)),
-              ),
-              if (markers.isEmpty && emptyMessage != null)
-                Positioned.fill(
-                  child: Padding(
-                    padding: padding + const EdgeInsets.all(24),
-                    child: Center(child: MapNote(message: emptyMessage!)),
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _positioned(MapFrame frame, DriverMapMarker marker) {
-    final at = frame.toScreen(marker.point);
-    const box = _MarkerView.extent;
-
-    return Positioned(
-      left: at.dx - box / 2,
-      top: at.dy - box / 2,
-      child: _MarkerView(marker: marker),
-    );
+    return MapUnavailable(padding: padding);
   }
 }
 
-/// Whether this build can show a Google street map: it was given a Maps key.
+/// Whether this build can show a Google street map: it has a Maps key.
 ///
-/// Set once, above the app, from `AppConfig.googleMapsConfigured`. Absent -
-/// as in every widget test - means no, and the drawn map is used.
+/// Set once, above the app, from what the native side reports (or the
+/// `GOOGLE_MAPS_CONFIGURED` build switch). Absent - as in every widget test -
+/// means no, and the "Map unavailable" card is shown.
 class StreetMapAvailability extends InheritedWidget {
   const StreetMapAvailability({super.key, required this.enabled, required super.child});
 
@@ -113,7 +69,110 @@ class StreetMapAvailability extends InheritedWidget {
   bool updateShouldNotify(StreetMapAvailability oldWidget) => oldWidget.enabled != enabled;
 }
 
-/// The note under the map, and the empty message, shared by both maps.
+/// What fills the map's place when the build has no Maps key: a soft
+/// branded background and one small card that says so plainly. Never a grid
+/// pretending to be a map.
+class MapUnavailable extends StatelessWidget {
+  const MapUnavailable({super.key, this.padding = EdgeInsets.zero});
+
+  /// The parts covered by the top bar and the sheet; the card sits in what
+  /// is left.
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.biggest;
+        var visible = padding.deflateRect(Offset.zero & size);
+        // A sheet that covers nearly everything on a small phone: centre the
+        // card in the whole area instead, where it is at least not squeezed.
+        if (visible.width < 120 || visible.height < 72) visible = Offset.zero & size;
+
+        return Stack(
+          key: const Key('map-unavailable'),
+          children: [
+            const Positioned.fill(child: ExcludeSemantics(child: CustomPaint(painter: _SoftBackground()))),
+            Positioned.fromRect(
+              rect: visible.deflate(16),
+              child: Center(
+                // Scaled down, never cut off, whatever room the sheet leaves.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 300),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 20, 14),
+                      decoration: BoxDecoration(
+                        color: TastyColors.surfaceContainerLowest,
+                        borderRadius: TastyRadii.xlRadius,
+                        boxShadow: DriverShadows.float,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: const BoxDecoration(color: TastyColors.brandOrangeSoft, shape: BoxShape.circle),
+                            child: const Icon(Icons.map_outlined, color: TastyColors.brandOrangeDeep, size: 24),
+                          ),
+                          const SizedBox(width: 12),
+                          Flexible(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  l.mapUnavailable,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16,
+                                    color: TastyColors.brandInk,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  l.mapUnavailableBody,
+                                  style: const TextStyle(fontSize: 13, color: TastyColors.onSurfaceVariant, height: 1.3),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Warm white with two faint orange rounds: reads as "the brand", not as a
+/// map, and stays calm behind the sheet.
+class _SoftBackground extends CustomPainter {
+  const _SoftBackground();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = TastyColors.brandOrangeTint);
+    final round = Paint()..color = TastyColors.brandOrangeSoft.withValues(alpha: 0.55);
+    canvas.drawCircle(Offset(size.width * 0.92, size.height * 0.12), size.width * 0.42, round);
+    canvas.drawCircle(Offset(size.width * 0.05, size.height * 0.48), size.width * 0.30, round);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SoftBackground oldDelegate) => false;
+}
+
+/// The note in the middle of the street map while there is nothing on it.
 class MapNote extends StatelessWidget {
   const MapNote({super.key, required this.message});
 
@@ -126,7 +185,7 @@ class MapNote extends StatelessWidget {
       decoration: BoxDecoration(
         color: TastyColors.surfaceContainerLowest,
         borderRadius: TastyRadii.pillRadius,
-        border: Border.all(color: TastyColors.brandInk, width: 1.5),
+        boxShadow: DriverShadows.float,
       ),
       child: Text(
         message,
@@ -291,145 +350,3 @@ String formatDistance(double metres, {String decimalSeparator = '.'}) {
 /// The decimal separator for the app's language.
 String decimalSeparatorFor(BuildContext context) =>
     Localizations.localeOf(context).languageCode == 'en' ? '.' : ',';
-
-class _GroundPainter extends CustomPainter {
-  _GroundPainter({required this.frame, required this.leg});
-
-  final MapFrame frame;
-  final (Offset, Offset)? leg;
-
-  // Pale ground and dark lines: readable in full sun, which is where this is
-  // used.
-  static const _ground = TastyColors.surfaceContainer;
-  static const _gridLine = TastyColors.surfaceDim;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = _ground);
-
-    final stepPixels = frame.gridStepMetres() / frame.metresPerPixel;
-    final grid = Paint()
-      ..color = _gridLine
-      ..strokeWidth = 1;
-
-    // Anchored to the frame's centre, so the squares are true to scale.
-    final start = Offset(frame.screenCentre.dx % stepPixels, frame.screenCentre.dy % stepPixels);
-    for (var x = start.dx; x <= size.width; x += stepPixels) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
-    }
-    for (var y = start.dy; y <= size.height; y += stepPixels) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
-
-    final leg = this.leg;
-    if (leg != null) _dashed(canvas, leg.$1, leg.$2);
-  }
-
-  void _dashed(Canvas canvas, Offset from, Offset to) {
-    final casing = Paint()
-      ..color = TastyColors.surfaceContainerLowest
-      ..strokeWidth = 9
-      ..strokeCap = StrokeCap.round;
-    final line = Paint()
-      ..color = TastyColors.brandInk
-      ..strokeWidth = 5
-      ..strokeCap = StrokeCap.round;
-
-    final length = (to - from).distance;
-    if (length < 1) return;
-
-    const dash = 14.0, gap = 10.0;
-    final direction = (to - from) / length;
-    for (final paint in [casing, line]) {
-      for (var d = 0.0; d < length; d += dash + gap) {
-        final end = math.min(d + dash, length);
-        canvas.drawLine(from + direction * d, from + direction * end, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _GroundPainter old) =>
-      old.frame.metresPerPixel != frame.metresPerPixel ||
-      old.frame.screenCentre != frame.screenCentre ||
-      old.leg != leg;
-}
-
-class _MarkerView extends StatelessWidget {
-  const _MarkerView({required this.marker});
-
-  final DriverMapMarker marker;
-
-  /// The square each marker is centred in.
-  static const double extent = 56;
-
-  @override
-  Widget build(BuildContext context) {
-    final (icon, fill, ink) = switch (marker.kind) {
-      DriverMapMarkerKind.driver => (Icons.navigation, TastyColors.info, Colors.white),
-      DriverMapMarkerKind.restaurant => (Icons.storefront, TastyColors.brandInk, Colors.white),
-      DriverMapMarkerKind.customer => (Icons.person_pin_circle, TastyColors.brandOrange, TastyColors.brandInk),
-    };
-    final size = marker.kind == DriverMapMarkerKind.driver ? 30.0 : 40.0;
-
-    return Semantics(
-      key: Key('map-marker-${marker.kind.name}'),
-      label: marker.label,
-      container: true,
-      child: SizedBox(
-        width: extent,
-        height: extent,
-        child: Center(
-          child: Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              color: fill,
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 3),
-              boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 6, offset: Offset(0, 2))],
-            ),
-            child: Icon(icon, size: size * 0.55, color: ink),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// How long one grid square is, so the plan can be read as distance.
-class _ScaleBar extends StatelessWidget {
-  const _ScaleBar({required this.frame});
-
-  final MapFrame frame;
-
-  @override
-  Widget build(BuildContext context) {
-    final metres = frame.gridStepMetres();
-    final pixels = metres / frame.metresPerPixel;
-    final label = metres >= 1000 ? '${(metres / 1000).toStringAsFixed(0)} km' : '${metres.toStringAsFixed(0)} m';
-
-    return Column(
-      key: const Key('driver-map-scale'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: TastyColors.brandInk),
-        ),
-        Container(
-          width: pixels,
-          height: 6,
-          decoration: const BoxDecoration(
-            border: Border(
-              left: BorderSide(color: TastyColors.brandInk, width: 2),
-              right: BorderSide(color: TastyColors.brandInk, width: 2),
-              bottom: BorderSide(color: TastyColors.brandInk, width: 2),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}

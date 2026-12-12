@@ -70,7 +70,7 @@ class OfferScreen extends StatelessWidget {
                   maxHeightFraction: 0.9,
                   summary: [
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Expanded(
                           child: Column(
@@ -78,17 +78,36 @@ class OfferScreen extends StatelessWidget {
                             children: [
                               Semantics(
                                 header: true,
-                                child: Text(l.newOrder, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 28,
+                                      height: 28,
+                                      decoration: const BoxDecoration(
+                                        color: TastyColors.brandOrange,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(Icons.bolt, size: 18, color: TastyColors.brandInk),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        l.newOrder,
+                                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                l.youEarn,
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: TastyColors.onSurfaceVariant),
-                              ),
+                              const SizedBox(height: 6),
                               Text(
                                 formatCdf(offer.payoutCentimes),
                                 key: const Key('offer-payout'),
-                                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, height: 1.15),
+                                style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w900, height: 1.05),
+                              ),
+                              Text(
+                                l.youEarn,
+                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: TastyColors.onSurfaceVariant),
                               ),
                             ],
                           ),
@@ -102,7 +121,7 @@ class OfferScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
 
                     // A second order for this trip (grouped deliveries, G-124).
                     if (offer.isGrouped) ...[
@@ -117,36 +136,53 @@ class OfferScreen extends StatelessWidget {
                     ],
 
                     _Route(offer: offer, here: here, restaurant: restaurant),
-                    const SizedBox(height: 10),
-                    SimulatedEstimateNote(detail: l.offerEstimateNote),
 
-                    if (offer.itemCount != null) ...[
-                      const SizedBox(height: 10),
-                      _Section(
-                        title: l.order,
+                    if (offer.itemCount != null || offer.orderReference != null) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
-                          DriverDetailRow(icon: Icons.shopping_bag_outlined, label: l.items, value: '${offer.itemCount}'),
+                          if (offer.itemCount != null)
+                            DriverChip(
+                              key: const Key('offer-items'),
+                              label: '${l.items}: ${offer.itemCount}',
+                              background: TastyColors.surfaceContainerLow,
+                              foreground: TastyColors.brandInk,
+                              icon: Icons.shopping_bag_outlined,
+                            ),
                           if (offer.orderReference != null)
-                            DriverDetailRow(icon: Icons.tag, label: l.reference, value: offer.orderReference!),
+                            DriverChip(
+                              label: offer.orderReference!,
+                              background: TastyColors.surfaceContainerLow,
+                              foreground: TastyColors.brandInk,
+                              icon: Icons.tag,
+                            ),
                         ],
                       ),
                     ],
+                    const SizedBox(height: 12),
+                    SimulatedEstimateNote(detail: l.offerEstimateNote),
                   ],
                   // Pinned, so accepting never requires scrolling - at any
                   // text scale, on any phone.
                   action: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      DriverPrimaryAction(
+                      // A swipe, as in the leading rider apps: an offer
+                      // accepted by a bump in a pocket is a delivery the
+                      // driver never meant to take. Disabled while a request
+                      // is in flight, which is what stops a second swipe
+                      // becoming two requests; the idempotency key covers the
+                      // retry that still gets through. A screen reader user
+                      // accepts with a double tap.
+                      SwipeToConfirm(
                         key: const Key('offer-accept'),
                         label: l.acceptOrder,
-                        icon: Icons.check_circle,
-                        large: true,
+                        brand: true,
+                        icon: Icons.check,
                         busy: session.isBusy,
-                        // Disabled while a request is in flight, which is what
-                        // stops a double tap becoming two requests. The
-                        // idempotency key covers the retry that still gets through.
-                        onPressed: session.isBusy ? null : () => session.acceptOffer(offer),
+                        onConfirmed: session.isBusy ? null : () => session.acceptOffer(offer),
                       ),
                       const SizedBox(height: 4),
                       DriverSecondaryAction(
@@ -166,7 +202,8 @@ class OfferScreen extends StatelessWidget {
   }
 }
 
-/// Restaurant, then customer: the trip at a glance.
+/// Restaurant, then customer: the trip at a glance, as a two-stop timeline
+/// with the distance and the time for each.
 class _Route extends StatelessWidget {
   const _Route({required this.offer, required this.here, required this.restaurant});
 
@@ -187,41 +224,35 @@ class _Route extends StatelessWidget {
 
     return Container(
       key: const Key('offer-route'),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(14, 16, 16, 16),
       decoration: BoxDecoration(
-        color: TastyColors.brandOrangeTint,
+        color: TastyColors.surfaceContainerLowest,
         borderRadius: TastyRadii.cardRadius,
-        border: Border.all(color: TastyColors.brandInk, width: 1.5),
+        border: Border.all(color: TastyColors.brandLine, width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Stop(
-            icon: Icons.storefront,
+            marker: const _StopMarker(filled: true),
             caption: l.pickUp,
             title: '${pickup.restaurant} — ${pickup.branch}',
-            lines: [
-              if (pickup.address.isNotEmpty) pickup.address,
-              if (distance != null) l.offerPickupDistance(distance),
-              if (pickup.preparationMinutes != null) '${l.kitchenNeedsAbout} ${l.minutes(pickup.preparationMinutes!)}',
+            subtitle: pickup.address.isEmpty ? null : pickup.address,
+            facts: [
+              if (distance != null) (Icons.near_me_outlined, l.offerPickupDistance(distance)),
+              if (pickup.preparationMinutes != null)
+                (Icons.restaurant_outlined, '${l.kitchenNeedsAbout} ${l.minutes(pickup.preparationMinutes!)}'),
             ],
-          ),
-          // The line joining the two stops.
-          const Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: EdgeInsets.only(left: 11),
-              child: SizedBox(width: 2, height: 18, child: ColoredBox(color: TastyColors.brandInk)),
-            ),
+            line: true,
           ),
           _Stop(
-            icon: Icons.person_pin_circle,
+            marker: const _StopMarker(filled: false),
             caption: l.deliverTo,
             title: offer.dropoffArea,
-            lines: [
+            facts: [
               if (offer.dropoffGridDistance != null)
-                '${l.distanceFromRestaurant}: ${l.zones(offer.dropoffGridDistance!)}',
-              if (offer.dropoffEtaAt != null) '${l.estimatedArrival}: ${_time(offer.dropoffEtaAt!)}',
+                (Icons.straighten, '${l.distanceFromRestaurant}: ${l.zones(offer.dropoffGridDistance!)}'),
+              if (offer.dropoffEtaAt != null) (Icons.schedule, '${l.estimatedArrival}: ${_time(offer.dropoffEtaAt!)}'),
             ],
           ),
         ],
@@ -235,41 +266,107 @@ class _Route extends StatelessWidget {
   }
 }
 
-class _Stop extends StatelessWidget {
-  const _Stop({required this.icon, required this.caption, required this.title, required this.lines});
+/// The dot for a stop: filled orange for the restaurant, an orange ring for
+/// the customer.
+class _StopMarker extends StatelessWidget {
+  const _StopMarker({required this.filled});
 
-  final IconData icon;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+        color: filled ? TastyColors.brandOrange : TastyColors.surfaceContainerLowest,
+        shape: BoxShape.circle,
+        border: Border.all(color: filled ? TastyColors.brandOrangeDeep : TastyColors.brandInk, width: 3),
+      ),
+    );
+  }
+}
+
+class _Stop extends StatelessWidget {
+  const _Stop({
+    required this.marker,
+    required this.caption,
+    required this.title,
+    required this.facts,
+    this.subtitle,
+    this.line = false,
+  });
+
+  final Widget marker;
   final String caption;
   final String title;
-  final List<String> lines;
+  final String? subtitle;
+  final List<(IconData, String)> facts;
+
+  /// The line down to the next stop.
+  final bool line;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       container: true,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 24, color: TastyColors.brandInk),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  caption,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: TastyColors.onSurfaceVariant),
-                ),
-                Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.3)),
-                for (final line in lines)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(line, style: const TextStyle(fontSize: 14, height: 1.35)),
-                  ),
-              ],
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: 24,
+              child: Column(
+                children: [
+                  const SizedBox(height: 2),
+                  marker,
+                  if (line)
+                    const Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 4),
+                        child: SizedBox(width: 2, child: ColoredBox(color: TastyColors.brandMuteSoft)),
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 10),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: line ? 16 : 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      caption,
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: TastyColors.onSurfaceVariant),
+                    ),
+                    Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, height: 1.3)),
+                    if (subtitle != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(subtitle!, style: const TextStyle(fontSize: 14, height: 1.35)),
+                      ),
+                    for (final (icon, text) in facts)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(icon, size: 17, color: TastyColors.brandOrangeDeep),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3)),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -291,40 +388,6 @@ class _SlideUp extends StatelessWidget {
       curve: Curves.easeOutCubic,
       builder: (context, value, child) => FractionalTranslation(translation: Offset(0, value), child: child),
       child: child,
-    );
-  }
-}
-
-class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.children});
-
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: TastyColors.surfaceContainerLowest,
-        borderRadius: TastyRadii.cardRadius,
-        border: Border.all(color: TastyColors.brandLine),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              title,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.3),
-            ),
-          ),
-          const SizedBox(height: 6),
-          ...children,
-        ],
-      ),
     );
   }
 }

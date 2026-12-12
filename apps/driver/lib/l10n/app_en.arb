@@ -1376,5 +1376,219 @@
   "callEndedMicrophone": "Allow the microphone in your phone settings to make calls.",
   "@callEndedMicrophone": {
     "description": "Allow the microphone in your phone settings to make calls."
+  },
+  "allowLocation": "Allow location",
+  "@allowLocation": {
+    "description": "Allow location"
+  },
+  "appVersionLabel": "TastyLife Driver · version {version}",
+  "@appVersionLabel": {
+    "description": "TastyLife Driver · version {version}",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "breakdownDeliveryFees": "Delivery fees",
+  "@breakdownDeliveryFees": {
+    "description": "Delivery fees"
+  },
+  "breakdownBonuses": "Bonuses",
+  "@breakdownBonuses": {
+    "description": "Bonuses"
+  },
+  "breakdownDeductions": "Deductions",
+  "@breakdownDeductions": {
+    "description": "Deductions"
+  },
+  "cashToHandIn": "Cash to hand in",
+  "@cashToHandIn": {
+    "description": "Cash to hand in"
+  },
+  "cashToHandInNotEarnings": "Cash you took from customers for TastyLife. It is not part of your earnings.",
+  "@cashToHandInNotEarnings": {
+    "description": "Cash you took from customers for TastyLife. It is not part of your earnings."
+  },
+  "centreOnMe": "Show my position",
+  "@centreOnMe": {
+    "description": "Show my position"
+  },
+  "customerNote": "Customer's note",
+  "@customerNote": {
+    "description": "Customer's note"
+  },
+  "deliveriesLabel": "Deliveries",
+  "@deliveriesLabel": {
+    "description": "Deliveries"
+  },
+  "deliveryOne": "Delivery",
+  "@deliveryOne": {
+    "description": "Delivery"
+  },
+  "documentRejectedBecause": "Refused: {reason}. Send a new photo.",
+  "@documentRejectedBecause": {
+    "description": "Refused: {reason}. Send a new photo.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "documentRejectedNoReason": "This document was refused. Send a new, clear photo.",
+  "@documentRejectedNoReason": {
+    "description": "This document was refused. Send a new, clear photo."
+  },
+  "documentSending": "Sending…",
+  "@documentSending": {
+    "description": "Sending…"
+  },
+  "documentStateMissing": "Missing",
+  "@documentStateMissing": {
+    "description": "Missing"
+  },
+  "documentStateReview": "Under review",
+  "@documentStateReview": {
+    "description": "Under review"
+  },
+  "documentStateRejected": "Refused",
+  "@documentStateRejected": {
+    "description": "Refused"
+  },
+  "documentStateExpired": "Expired",
+  "@documentStateExpired": {
+    "description": "Expired"
+  },
+  "documentStateExpiresSoon": "Expires soon",
+  "@documentStateExpiresSoon": {
+    "description": "Expires soon"
+  },
+  "documentTipsTitle": "For a photo that is accepted",
+  "@documentTipsTitle": {
+    "description": "For a photo that is accepted"
+  },
+  "documentTipWhole": "The whole document in the frame, all four corners",
+  "@documentTipWhole": {
+    "description": "The whole document in the frame, all four corners"
+  },
+  "documentTipLight": "Good light, no glare and no blur",
+  "@documentTipLight": {
+    "description": "Good light, no glare and no blur"
+  },
+  "documentTipReadable": "Every word and number can be read",
+  "@documentTipReadable": {
+    "description": "Every word and number can be read"
+  },
+  "documentTipFace": "Your face straight on, nothing covering it",
+  "@documentTipFace": {
+    "description": "Your face straight on, nothing covering it"
+  },
+  "documentTipNoFilter": "No filter, no sunglasses, no hat",
+  "@documentTipNoFilter": {
+    "description": "No filter, no sunglasses, no hat"
+  },
+  "documentsCheckProgress": "See what is approved and what is still missing.",
+  "@documentsCheckProgress": {
+    "description": "See what is approved and what is still missing."
+  },
+  "documentsOpen": "Open my documents",
+  "@documentsOpen": {
+    "description": "Open my documents"
+  },
+  "documentsProgress": "{approved} of {total} required documents approved",
+  "@documentsProgress": {
+    "description": "{approved} of {total} required documents approved",
+    "placeholders": {
+      "approved": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "earned": "Earned",
+  "@earned": {
+    "description": "Earned"
+  },
+  "earningsByDay": "Earnings by day",
+  "@earningsByDay": {
+    "description": "Earnings by day"
+  },
+  "helpAndSupport": "Help and support",
+  "@helpAndSupport": {
+    "description": "Help and support"
+  },
+  "helpAndSupportSubtitle": "Call TastyLife operations",
+  "@helpAndSupportSubtitle": {
+    "description": "Call TastyLife operations"
+  },
+  "supportSheetBody": "Operations can help with your account, your pay or your documents. For a problem with a delivery, use Help on the delivery screen.",
+  "@supportSheetBody": {
+    "description": "Operations can help with your account, your pay or your documents. For a problem with a delivery, use Help on the delivery screen."
+  },
+  "howYouArePaid": "How you are paid",
+  "@howYouArePaid": {
+    "description": "How you are paid"
+  },
+  "payoutScheduleNote": "TastyLife pays what you earn, bonuses and deductions included, with each statement, to this account.",
+  "@payoutScheduleNote": {
+    "description": "TastyLife pays what you earn, bonuses and deductions included, with each statement, to this account."
+  },
+  "languageChoose": "Choose your language",
+  "@languageChoose": {
+    "description": "Choose your language"
+  },
+  "locationExplainerTitle": "Allow your location",
+  "@locationExplainerTitle": {
+    "description": "Allow your location"
+  },
+  "locationExplainerBody": "TastyLife needs to know where you are to send you orders and guide you to them.",
+  "@locationExplainerBody": {
+    "description": "TastyLife needs to know where you are to send you orders and guide you to them."
+  },
+  "locationReasonOrders": "Get orders from restaurants near you",
+  "@locationReasonOrders": {
+    "description": "Get orders from restaurants near you"
+  },
+  "locationReasonCustomers": "Customers see you arrive with their order",
+  "@locationReasonCustomers": {
+    "description": "Customers see you arrive with their order"
+  },
+  "locationReasonPrivacy": "Your position is shared only while you are online",
+  "@locationReasonPrivacy": {
+    "description": "Your position is shared only while you are online"
+  },
+  "lookingForOrders": "Looking for orders…",
+  "@lookingForOrders": {
+    "description": "Looking for orders…"
+  },
+  "youAreOffline": "You are offline",
+  "@youAreOffline": {
+    "description": "You are offline"
+  },
+  "mapLocating": "Finding your position…",
+  "@mapLocating": {
+    "description": "Finding your position…"
+  },
+  "mapUnavailable": "Map unavailable",
+  "@mapUnavailable": {
+    "description": "Map unavailable"
+  },
+  "mapUnavailableBody": "Orders still arrive, and Navigate opens your maps app.",
+  "@mapUnavailableBody": {
+    "description": "Orders still arrive, and Navigate opens your maps app."
+  },
+  "seeEarnings": "See all",
+  "@seeEarnings": {
+    "description": "See all"
+  },
+  "statusOnline": "Online",
+  "@statusOnline": {
+    "description": "Online"
+  },
+  "statusOnDelivery": "On delivery",
+  "@statusOnDelivery": {
+    "description": "On delivery"
   }
 }
