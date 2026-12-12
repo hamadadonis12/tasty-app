@@ -3,6 +3,7 @@ import { PromotionEdit } from "@/components/promotion-edit";
 import { PromotionState } from "@/components/promotion-state";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { PageHeader } from "@/components/page";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, api, apiPage, shortDateTime } from "@/lib/api";
 import type { Promotion, PromotionPreviewRow, RestaurantRow } from "@/lib/types";
@@ -62,7 +63,7 @@ export default async function PromotionsPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("src_layout.promotions")}</h1>
+      <PageHeader title={t("src_layout.promotions")} description={t("desc.promotions")} />
 
       <Card title={t("src_promotions_page.placed_now")}>
         {promotions.length === 0 ? (

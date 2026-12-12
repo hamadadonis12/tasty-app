@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { ActionForm, Choice, Field } from "@/components/action-form";
 import { DeliveryProof } from "@/components/delivery-proof";
 import { LoadFailure } from "@/components/load-failure";
@@ -10,6 +8,7 @@ import type { MessageKey } from "@/lib/i18n/translate";
 import { commentOnDispute, moveDispute } from "@/lib/operations-actions";
 import type { Dispute } from "@/lib/operations-types";
 import type { AdminOrderDetail, DeliveryProof as DeliveryProofData } from "@/lib/types";
+import { ActionLink, PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -51,18 +50,13 @@ export default async function DisputePage({ params }: { params: Promise<{ disput
 
   return (
     <>
-      <h1 className="text-xl font-semibold">
-        {t("ops.disputeOn", { reference: d.order_reference ?? "" })} <Pill tone={TONE[d.status]}>{t(`ops.disputeStatus.${d.status}`)}</Pill>
-      </h1>
-      <p className="text-sm text-black/70">
-        {d.restaurant} · {t(d.opened_by_party === "customer" ? "ops.customer" : "ops.restaurant")} · {d.reason}
-        {d.order_id && (
-          <>
-            {" · "}
-            <Link className="underline" href={`/orders/${d.order_id}`}>{t("ops.openOrder")}</Link>
-          </>
-        )}
-      </p>
+      <PageHeader
+        title={t("ops.disputeOn", { reference: d.order_reference ?? "" })}
+        breadcrumbs={[{ label: t("ops.disputes"), href: "/disputes" }]}
+        badges={<Pill tone={TONE[d.status]}>{t(`ops.disputeStatus.${d.status}`)}</Pill>}
+        description={<>{d.restaurant} · {t(d.opened_by_party === "customer" ? "ops.customer" : "ops.restaurant")} · {d.reason}</>}
+        actions={d.order_id ? <ActionLink href={`/orders/${d.order_id}`}>{t("ops.openOrder")}</ActionLink> : undefined}
+      />
       {d.description && <blockquote className="border-l-4 border-black/10 pl-3 text-sm">{d.description}</blockquote>}
 
       {((d.items ?? []).length > 0 || (d.photos ?? []).length > 0) && (

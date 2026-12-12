@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { ActionForm } from "@/components/action-form";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Pill, Stat, StatRow, Table } from "@/components/ui";
@@ -9,6 +7,7 @@ import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import type { Translator } from "@/lib/i18n/translate";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { currentUser } from "@/lib/session";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -41,14 +40,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ campa
 
   return (
     <>
-      <p className="text-sm">
-        <Link href="/marketing" className="underline">
-          {t("mkt.back")}
-        </Link>
-      </p>
-      <h1 className="text-xl font-semibold">
-        {c.name} <Pill>{t(`mkt.status_${c.status}`)}</Pill>
-      </h1>
+      <PageHeader title={c.name} breadcrumbs={[{ label: t("mkt.title"), href: "/marketing" }]} badges={<Pill>{t(`mkt.status_${c.status}`)}</Pill>} />
 
       <StatRow>
         <Stat label={t("mkt.sent")} value={String(c.results.sent)} hint={t("mkt.waitingCapped", { waiting: c.results.waiting, capped: c.results.capped })} />

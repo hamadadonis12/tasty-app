@@ -9,6 +9,7 @@ import type { Campaign, Option, Segment, TestRecipient } from "@/lib/advanced-ty
 import { ApiError, api, apiPage, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { City, LoyaltyTier } from "@/lib/operations-types";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +54,7 @@ export default async function MarketingPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("mkt.title")}</h1>
+      <PageHeader title={t("mkt.title")} description={t("desc.marketing")} />
 
       <Card title={t("mkt.campaigns")}>
         {campaigns.length === 0 ? (

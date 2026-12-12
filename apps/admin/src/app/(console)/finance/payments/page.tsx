@@ -7,6 +7,7 @@ import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { markRefundedByHand } from "@/lib/operations-actions";
 import type { PaymentOwedBack } from "@/lib/operations-types";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -40,9 +41,11 @@ export default async function PaymentsOwedBackPage({ searchParams }: { searchPar
 
   return (
     <>
-      <Link href="/finance" className="text-sm underline">{t("ops.finance")}</Link>
-      <h1 className="text-xl font-semibold">{t("ops.paymentsOwedBack")}</h1>
-      <p className="text-sm text-black/70">{t("ops.paymentsOwedBackNote")}</p>
+      <PageHeader
+        title={t("ops.paymentsOwedBack")}
+        breadcrumbs={[{ label: t("ops.finance"), href: "/finance" }]}
+        description={t("ops.paymentsOwedBackNote")}
+      />
 
       <Card
         title={labels[filter]}

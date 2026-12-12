@@ -168,17 +168,21 @@ export function SummaryCard({
   );
 }
 
-/** A secondary button-styled link for page actions. */
-export function ActionLink({ href, children, primary = false }: { href: string; children: React.ReactNode; primary?: boolean }) {
-  return (
-    <Link
-      href={href}
-      className={
-        primary
-          ? "inline-flex min-h-9 items-center rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-on-primary shadow-sm"
-          : "inline-flex min-h-9 items-center rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-muted"
-      }
-    >
+/**
+ * A button-styled link for page actions. `plain` makes it an ordinary link
+ * (a download or a file), which the browser must open itself.
+ */
+export function ActionLink({ href, children, primary = false, plain = false }: { href: string; children: React.ReactNode; primary?: boolean; plain?: boolean }) {
+  const className = primary
+    ? "inline-flex min-h-9 items-center rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-on-primary shadow-sm"
+    : "inline-flex min-h-9 items-center rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-muted";
+
+  return plain ? (
+    <a href={href} className={className}>
+      {children}
+    </a>
+  ) : (
+    <Link href={href} className={className}>
       {children}
     </Link>
   );

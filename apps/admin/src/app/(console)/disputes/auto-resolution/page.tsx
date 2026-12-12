@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { ActionForm, Choice, Field } from "@/components/action-form";
 import { LoadFailure } from "@/components/load-failure";
 import { Card } from "@/components/ui";
@@ -8,6 +6,7 @@ import { getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { saveAutoResolution } from "@/lib/operations-actions";
 import type { AutoResolutionRules } from "@/lib/operations-types";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -32,11 +31,11 @@ export default async function AutoResolutionPage() {
 
   return (
     <>
-      <Link href="/disputes" className="text-sm underline">
-        {t("ops.disputes")}
-      </Link>
-      <h1 className="text-xl font-semibold">{t("help.rulesTitle")}</h1>
-      <p className="text-sm text-black/70">{t("help.rulesExplain")}</p>
+      <PageHeader
+        title={t("help.rulesTitle")}
+        breadcrumbs={[{ label: t("ops.disputes"), href: "/disputes" }]}
+        description={t("help.rulesExplain")}
+      />
 
       <ActionForm action={saveAutoResolution} submitLabel={t("common.save")} className="flex flex-col gap-4 text-sm">
         <Card title={t("help.limits")}>

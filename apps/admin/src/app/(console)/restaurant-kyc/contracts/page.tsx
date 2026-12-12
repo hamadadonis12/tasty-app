@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { ActionForm, Choice, Field } from "@/components/action-form";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
@@ -8,6 +6,7 @@ import { getLocale, getT } from "@/lib/i18n/server";
 
 import { draftContract, publishContract } from "../actions";
 import { percent, type Contract } from "../types";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -33,11 +32,11 @@ export default async function ContractsPage() {
 
   return (
     <>
-      <Link href="/restaurant-kyc" className="text-sm underline">
-        {t("rkyc.title")}
-      </Link>
-      <h1 className="text-xl font-semibold">{t("rkyc.contracts")}</h1>
-      <p className="text-sm text-black/65">{t("rkyc.contractsIntro")}</p>
+      <PageHeader
+        title={t("rkyc.contracts")}
+        breadcrumbs={[{ label: t("rkyc.title"), href: "/restaurant-kyc" }]}
+        description={t("rkyc.contractsIntro")}
+      />
 
       <Card title={t("rkyc.versions")}>
         {rows.length === 0 ? (

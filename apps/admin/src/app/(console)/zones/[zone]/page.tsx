@@ -10,6 +10,7 @@ import type { ZoneDetail, ZoneImpact } from "@/lib/zones-types";
 
 import { ZoneEditor } from "../zone-editor";
 import { ZoneBranches, ZoneHistory, ZoneRename } from "../zone-panels";
+import { ActionLink, PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -38,22 +39,13 @@ export default async function ZonePage({ params }: { params: Promise<{ zone: str
 
   return (
     <>
-      <p className="text-sm">
-        <Link href="/zones" className="underline">
-          {t("zones.title")}
-        </Link>
-      </p>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold">{zone.name}</h1>
-        {zone.active ? <Pill tone="good">{t("zones.on")}</Pill> : <Pill tone="warn">{t("zones.off")}</Pill>}
-        <span className="text-sm text-black/65">{zone.city?.name}</span>
-        <form method="get" action="/zones/export" className="ml-auto">
-          <input type="hidden" name="zone" value={zone.id} />
-          <button type="submit" className="rounded-lg border border-black/20 px-3 py-1.5 text-xs font-semibold">
-            {t("zones.exportOne")}
-          </button>
-        </form>
-      </div>
+      <PageHeader
+        title={zone.name}
+        breadcrumbs={[{ label: t("zones.title"), href: "/zones" }]}
+        description={zone.city?.name}
+        badges={zone.active ? <Pill tone="good">{t("zones.on")}</Pill> : <Pill tone="warn">{t("zones.off")}</Pill>}
+        actions={<ActionLink href={`/zones/export?zone=${encodeURIComponent(zone.id)}`} plain>{t("zones.exportOne")}</ActionLink>}
+      />
 
       {showing === null ? (
         <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">

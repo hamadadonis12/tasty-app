@@ -7,6 +7,7 @@ import { ApiError, api, apiPage, money, shortDateTime } from "@/lib/api";
 import { releaseHold, resolveRiskFlag, saveRiskSettings } from "@/lib/decision-actions";
 import type { RiskFlag, RiskSettings } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { PageHeader, ViewTabs } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("risk.title")}</h1>
+      <PageHeader title={t("risk.title")} description={t("desc.risk")} />
 
       <StatRow>
         <Stat label={t("risk.shown")} value={String(flags.total ?? flags.items.length)} />
@@ -50,13 +51,10 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
         <Stat label={t("risk.holding")} value={settings.hold_before_dispatch ? t("risk.on") : t("risk.off")} />
       </StatRow>
 
-      <nav className="flex gap-3 text-sm">
-        {(["open", "cleared", "confirmed"] as const).map((s) => (
-          <Link key={s} href={`/risk?status=${s}`} className={s === status ? "font-semibold underline" : "text-black/70"}>
-            {t(`risk.status.${s}`)}
-          </Link>
-        ))}
-      </nav>
+      <ViewTabs
+        label={t("page.filters")}
+        items={(["open", "cleared", "confirmed"] as const).map((s) => ({ href: `/risk?status=${s}`, label: t(`risk.status.${s}`), current: s === status }))}
+      />
 
       <Card title={t("risk.flags")}>
         {flags.items.length === 0 ? (

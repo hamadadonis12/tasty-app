@@ -9,6 +9,7 @@ import type { CannedReply, ChatDetail } from "@/lib/advanced-types";
 import { ApiError, ago, api, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { currentUser } from "@/lib/session";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -42,22 +43,18 @@ export default async function SupportChatPage({ params }: { params: Promise<{ ch
 
   return (
     <>
-      <p className="text-sm">
-        <Link href="/support/chats" className="underline">
-          {t("chat.backToQueue")}
-        </Link>
-      </p>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-semibold">
-          {chat.customer_name ?? chat.reference} <span className="text-sm font-normal text-black/60">{chat.reference}</span>
-        </h1>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <Pill tone={open ? (chat.timers.reply_overdue ? "bad" : "info") : "neutral"}>{t(`chat.status_${chat.status}`)}</Pill>
-          {chat.timers.waiting_since && <Pill tone={chat.timers.reply_overdue ? "bad" : "warn"}>{t("chat.waitingFor", { ago: ago(chat.timers.waiting_since, locale) })}</Pill>}
-          {chat.timers.first_response_missed && <Pill tone="bad">{t("chat.firstMissed")}</Pill>}
-          <span className="text-black/60">{chat.assigned_to?.name ? t("chat.handledBy", { name: chat.assigned_to.name }) : t("chat.nobody")}</span>
-        </div>
-      </div>
+      <PageHeader
+        title={chat.customer_name ?? chat.reference}
+        breadcrumbs={[{ label: t("chat.title"), href: "/support/chats" }]}
+        description={<>{chat.reference} · {chat.assigned_to?.name ? t("chat.handledBy", { name: chat.assigned_to.name }) : t("chat.nobody")}</>}
+        badges={
+          <>
+            <Pill tone={open ? (chat.timers.reply_overdue ? "bad" : "info") : "neutral"}>{t(`chat.status_${chat.status}`)}</Pill>
+            {chat.timers.waiting_since && <Pill tone={chat.timers.reply_overdue ? "bad" : "warn"}>{t("chat.waitingFor", { ago: ago(chat.timers.waiting_since, locale) })}</Pill>}
+            {chat.timers.first_response_missed && <Pill tone="bad">{t("chat.firstMissed")}</Pill>}
+          </>
+        }
+      />
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">

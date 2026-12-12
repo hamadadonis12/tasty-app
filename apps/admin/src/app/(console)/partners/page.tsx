@@ -13,6 +13,7 @@ import {
 } from "@/lib/partner-actions";
 import type { PartnerApp, Partners, RestaurantRow } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -42,8 +43,7 @@ export default async function PartnersPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("partners.title")}</h1>
-      <p className="text-sm text-black/65">{t("partners.intro")}</p>
+      <PageHeader title={t("partners.title")} description={t("partners.intro")} />
       {!partners.webhooks_enabled && (
         <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
           {t("partners.webhooksOff")}

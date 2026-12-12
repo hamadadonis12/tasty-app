@@ -10,6 +10,7 @@ import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import { stageTone } from "@/lib/rules";
 import type { AwaitingDispatch, DeliveryRow } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { PageHeader, ViewTabs } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -79,14 +80,22 @@ export default async function DeliveriesPage({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t("src_layout.deliveries")}</h1>
-        <p className="text-sm text-black/65">
-          {total === null
-            ? t("manual.shown", { count: deliveries.length })
-            : t("manual.inTotal", { count: total })}
-        </p>
-      </div>
+      <PageHeader
+        title={t("src_layout.deliveries")}
+        description={t("desc.deliveries")}
+        badges={<Pill>{total === null ? t("manual.shown", { count: deliveries.length }) : t("manual.inTotal", { count: total })}</Pill>}
+        actions={
+          <ExportForm
+            kind="deliveries"
+            filters={{
+              stage: filters.stage && STAGES.includes(filters.stage) ? filters.stage : undefined,
+              stuck: filters.stuck === "1" ? "1" : undefined,
+              needs_help: filters.needs_help === "1" ? "1" : undefined,
+            }}
+            permissions={(await currentUser())?.permissions ?? null}
+          />
+        }
+      />
 
       <Card title={t("src_page.waiting_for_a_driver")}>
         {waiting === null ? (
@@ -139,54 +148,20 @@ export default async function DeliveriesPage({
         )}
       </Card>
 
-      <Card>
-        <div className="flex flex-wrap gap-2 text-sm">
-          <Link
-            href="/deliveries"
-            className={`rounded-full px-3 py-1 ${!filters.stage && filters.stuck !== "1" ? "bg-primary text-on-primary" : "bg-black/5"}`}
-          >
-            {t("src_deliveries_page.all")}
-          </Link>
-          <Link
-            href="/deliveries?needs_help=1"
-            className={`rounded-full px-3 py-1 ${filters.needs_help === "1" ? "bg-red-700 text-white" : "bg-red-50 text-red-900"}`}
-          >
-            {t("delivery.needsHelp")}
-          </Link>
-          <Link
-            href="/deliveries?stuck=1"
-            className={`rounded-full px-3 py-1 ${filters.stuck === "1" ? "bg-primary text-on-primary" : "bg-black/5"}`}
-          >
-            {t("src_deliveries_page.not_moving")}
-          </Link>
-          <Link
-            href="/deliveries?grouped=1"
-            className={`rounded-full px-3 py-1 ${filters.grouped === "1" ? "bg-primary text-on-primary" : "bg-black/5"}`}
-          >
-            {t("delivery.grouped")}
-          </Link>
-          {(["offerPending", "assigned", "toCustomer", "delivered", "cancelled"] as const).map((stage) => (
-            <Link
-              key={stage}
-              href={`/deliveries?stage=${stage}`}
-              className={`rounded-full px-3 py-1 ${filters.stage === stage ? "bg-primary text-on-primary" : "bg-black/5"}`}
-            >
-              {t(`chip.${stage}`)}
-            </Link>
-          ))}
-        </div>
-        <div className="mt-3">
-          <ExportForm
-            kind="deliveries"
-            filters={{
-              stage: filters.stage && STAGES.includes(filters.stage) ? filters.stage : undefined,
-              stuck: filters.stuck === "1" ? "1" : undefined,
-              needs_help: filters.needs_help === "1" ? "1" : undefined,
-            }}
-            permissions={(await currentUser())?.permissions ?? null}
-          />
-        </div>
-      </Card>
+      <ViewTabs
+        label={t("page.filters")}
+        items={[
+          { href: "/deliveries", label: t("src_deliveries_page.all"), current: !filters.stage && filters.stuck !== "1" && filters.needs_help !== "1" && filters.grouped !== "1" },
+          { href: "/deliveries?needs_help=1", label: t("delivery.needsHelp"), current: filters.needs_help === "1" },
+          { href: "/deliveries?stuck=1", label: t("src_deliveries_page.not_moving"), current: filters.stuck === "1" },
+          { href: "/deliveries?grouped=1", label: t("delivery.grouped"), current: filters.grouped === "1" },
+          ...(["offerPending", "assigned", "toCustomer", "delivered", "cancelled"] as const).map((stage) => ({
+            href: `/deliveries?stage=${stage}`,
+            label: t(`chip.${stage}`),
+            current: filters.stage === stage,
+          })),
+        ]}
+      />
 
       <Card>
         {deliveries.length === 0 ? (

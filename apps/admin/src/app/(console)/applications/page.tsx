@@ -7,6 +7,7 @@ import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import { decideApplication } from "@/lib/decision-actions";
 import type { RestaurantApplication } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { PageHeader, ViewTabs } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -33,15 +34,12 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("applications.title")}</h1>
+      <PageHeader title={t("applications.title")} description={t("desc.applications")} />
 
-      <nav className="flex gap-3 text-sm">
-        {(["submitted", "approved", "rejected"] as const).map((s) => (
-          <Link key={s} href={`/applications?status=${s}`} className={s === status ? "font-semibold underline" : "text-black/70"}>
-            {t(`applications.status.${s}`)}
-          </Link>
-        ))}
-      </nav>
+      <ViewTabs
+        label={t("page.filters")}
+        items={(["submitted", "approved", "rejected"] as const).map((s) => ({ href: `/applications?status=${s}`, label: t(`applications.status.${s}`), current: s === status }))}
+      />
 
       <Card title={t("applications.title")}>
         {applications.items.length === 0 ? (

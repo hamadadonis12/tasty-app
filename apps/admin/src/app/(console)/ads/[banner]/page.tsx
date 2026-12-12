@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { ActionForm } from "@/components/action-form";
 import { AdBannerDelete } from "@/components/ad-banner-delete";
 import { AdBannerForm, type AdFormChoices } from "@/components/ad-banner-form";
@@ -10,6 +8,7 @@ import type { AdBanner } from "@/lib/ad-types";
 import { bannerState, targetText, whereText } from "@/lib/ad-words";
 import { ApiError, api, apiPage } from "@/lib/api";
 import { getT } from "@/lib/i18n/server";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -33,18 +32,12 @@ export default async function AdPage({ params }: { params: Promise<{ banner: str
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link href="/ads" className="text-sm underline">
-            {t("ads.title")}
-          </Link>
-          <h1 className="text-xl font-semibold">{banner.title}</h1>
-          <p className="text-sm text-black/70">
-            {banner.placement_label} · {targetText(banner, t)} · {whereText(banner, t)}
-          </p>
-        </div>
-        <Pill tone={state.tone}>{state.label}</Pill>
-      </div>
+      <PageHeader
+        title={banner.title}
+        breadcrumbs={[{ label: t("ads.title"), href: "/ads" }]}
+        description={<>{banner.placement_label} · {targetText(banner, t)} · {whereText(banner, t)}</>}
+        badges={<Pill tone={state.tone}>{state.label}</Pill>}
+      />
 
       <StatRow>
         <Stat label={t("ads.seen")} value={String(banner.stats.impressions)} />

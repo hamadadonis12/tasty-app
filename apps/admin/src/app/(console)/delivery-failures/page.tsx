@@ -8,6 +8,7 @@ import { resolveFailure } from "@/lib/decision-actions";
 import type { DeliveryFailure } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { codeLabel } from "@/lib/labels";
+import { PageHeader, ViewTabs } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -35,15 +36,12 @@ export default async function DeliveryFailuresPage({ searchParams }: { searchPar
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("failures.title")}</h1>
+      <PageHeader title={t("failures.title")} description={t("desc.delivery-failures")} />
 
-      <nav className="flex gap-3 text-sm">
-        {(["open", "returned", "discarded"] as const).map((s) => (
-          <Link key={s} href={`/delivery-failures?status=${s}`} className={s === status ? "font-semibold underline" : "text-black/70"}>
-            {t(`failures.status.${s}`)}
-          </Link>
-        ))}
-      </nav>
+      <ViewTabs
+        label={t("page.filters")}
+        items={(["open", "returned", "discarded"] as const).map((s) => ({ href: `/delivery-failures?status=${s}`, label: t(`failures.status.${s}`), current: s === status }))}
+      />
 
       <Card title={t("failures.title")}>
         {failures.items.length === 0 ? (

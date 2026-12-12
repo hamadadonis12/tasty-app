@@ -6,6 +6,7 @@ import type { Account } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
 import { currentUser } from "@/lib/session";
 import { codeLabel } from "@/lib/labels";
+import { PageHeader, FilterBar, FilterField, filterControl } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -33,20 +34,13 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("nav.accounts")}</h1>
+      <PageHeader title={t("nav.accounts")} description={t("desc.accounts")} />
 
-      <form method="get" className="flex gap-2">
-        <input
-          name="q"
-          defaultValue={term}
-          minLength={3}
-          placeholder={t("accounts.search")}
-          className="min-w-0 flex-1 rounded-xl border border-black/15 bg-surface px-3 py-2 text-sm"
-        />
-        <button type="submit" className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary">
-          {t("accounts.find")}
-        </button>
-      </form>
+      <FilterBar action="/accounts" active={term.length > 0} submitLabel={t("accounts.find")}>
+        <FilterField label={t("accounts.search")} grow>
+          <input name="q" defaultValue={term} minLength={3} placeholder={t("accounts.search")} className={filterControl} />
+        </FilterField>
+      </FilterBar>
 
       {failed !== null && <LoadFailure what={t("nav.accounts")} detail={failed} />}
 

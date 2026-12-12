@@ -16,6 +16,7 @@ export async function Pager({
   total,
   shown,
   param = "page",
+  anchor,
 }: {
   path: string;
   params: Record<string, string | undefined>;
@@ -25,6 +26,8 @@ export async function Pager({
   shown: number;
   /** The address-bar name of the page number, for a page with two lists. */
   param?: string;
+  /** The tab to reopen after paging (record pages with tabs). */
+  anchor?: string;
 }) {
   const t = await getT();
   const last = total === null ? null : Math.max(1, Math.ceil(total / perPage));
@@ -38,7 +41,7 @@ export async function Pager({
       if (value) query.set(key, value);
     }
     query.set(param, String(target));
-    return `${path}?${query}`;
+    return `${path}?${query}${anchor ? `#${anchor}` : ""}`;
   };
 
   const button = "inline-flex min-h-9 items-center rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink hover:bg-muted";

@@ -5,6 +5,7 @@ import { ApiError, api, shortDateTime } from "@/lib/api";
 import { addAllowance, decideRequest, removeAllowance } from "@/lib/network-actions";
 import type { AdminAccessRequest, NetworkAccess, NetworkAllowance } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -36,8 +37,7 @@ export default async function NetworkPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("network.title")}</h1>
-      <p className="text-sm text-black/65">{t("network.intro")}</p>
+      <PageHeader title={t("network.title")} description={t("network.intro")} />
       <p className="text-sm">
         {t("network.yourAddress")} <code className="rounded bg-black/5 px-1">{network.your_address ?? "—"}</code>
       </p>

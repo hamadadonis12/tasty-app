@@ -116,7 +116,7 @@ export default async function OverviewPage() {
         />
         <Stat
           label={t("home.averageDelivery")}
-          value={today.average_delivery_minutes === null ? "—" : t("analytics.minutes", { minutes: today.average_delivery_minutes })}
+          value={today.average_delivery_minutes === null ? "—" : t("home.minutes", { minutes: today.average_delivery_minutes })}
           delta={vs(compare(today.average_delivery_minutes, before.average_delivery_minutes, false))}
           hint={today.average_delivery_minutes === null ? t("home.noDeliveriesYet") : undefined}
         />

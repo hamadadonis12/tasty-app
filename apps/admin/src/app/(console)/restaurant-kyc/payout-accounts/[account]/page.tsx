@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { ActionForm, Field } from "@/components/action-form";
 import { Card, Pill } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
@@ -9,6 +7,7 @@ import { getLocale, getT } from "@/lib/i18n/server";
 
 import { rejectRestaurantPayout, verifyRestaurantPayout } from "../../actions";
 import type { RestaurantPayoutAccount } from "../../types";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -35,16 +34,14 @@ export default async function RestaurantPayoutAccountPage({ params }: { params: 
 
   return (
     <>
-      <Link href="/restaurant-kyc/payout-accounts" className="text-sm underline">
-        {t("rkyc.payoutAccounts")}
-      </Link>
-      <h1 className="text-xl font-semibold">
-        {account.restaurant?.name ?? ""} · {account.label}{" "}
-        <Pill tone={account.state === "in_use" ? "good" : account.state === "pending" ? "warn" : "neutral"}>
+      <PageHeader
+        title={<>{account.restaurant?.name ?? ""} · {account.label}</>}
+        breadcrumbs={[{ label: t("rkyc.payoutAccounts"), href: "/restaurant-kyc/payout-accounts" }]}
+        badges={<><Pill tone={account.state === "in_use" ? "good" : account.state === "pending" ? "warn" : "neutral"}>
           {t(`payout.state.${account.state}` as MessageKey)}
-        </Pill>
-      </h1>
-      <p className="text-sm text-black/60">{t("payout.audited")}</p>
+        </Pill></>}
+        description={t("payout.audited")}
+      />
 
       <Card title={t("payout.details")}>
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">

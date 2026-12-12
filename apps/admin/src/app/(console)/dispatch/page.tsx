@@ -1,5 +1,6 @@
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { PageHeader } from "@/components/page";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import { codeLabel } from "@/lib/labels";
@@ -36,7 +37,7 @@ export default async function DispatchPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("dispatch.title")}</h1>
+      <PageHeader title={t("dispatch.title")} description={t("desc.dispatch")} />
       <Card title={t("dispatch.title")}>
         {offers.length === 0 ? (
           <Empty title={t("dispatch.none")} />

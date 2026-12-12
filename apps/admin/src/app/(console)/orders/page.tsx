@@ -7,6 +7,7 @@ import { currentUser } from "@/lib/session";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import type { AdminOrderRow } from "@/lib/types";
+import { FilterBar, FilterField, PageHeader, filterControl } from "@/components/page";
 import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -57,49 +58,39 @@ export default async function OrdersPage({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t("orders.title")}</h1>
-        {result.total !== null && <p className="text-sm text-black/65">{t("manual.inTotal", { count: result.total })}</p>}
-      </div>
+      <PageHeader
+        title={t("orders.title")}
+        description={t("desc.orders")}
+        badges={result.total !== null ? <Pill>{t("manual.inTotal", { count: result.total })}</Pill> : undefined}
+        actions={<ExportForm kind="orders" filters={kept} permissions={(await currentUser())?.permissions ?? null} />}
+      />
 
-      <Card>
-        <form method="get" className="grid gap-3 text-sm sm:grid-cols-[2fr_1fr_1fr_1fr_auto] sm:items-end">
-          <label className="block">
-            <span className="text-black/60">{t("orders.search")}</span>
-            <input
-              name="q"
-              defaultValue={kept.q ?? ""}
-              placeholder={t("orders.searchHint")}
-              className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2"
-            />
-          </label>
-          <label className="block">
-            <span className="text-black/60">{t("orders.status")}</span>
-            <select name="status" defaultValue={kept.status ?? ""} className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2">
-              <option value="">{t("src_deliveries_page.all")}</option>
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {t(`orderStatus.${s}` as Parameters<typeof t>[0])}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block">
-            <span className="text-black/60">{t("orders.from")}</span>
-            <input type="date" name="from" defaultValue={kept.from ?? ""} className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2" />
-          </label>
-          <label className="block">
-            <span className="text-black/60">{t("orders.to")}</span>
-            <input type="date" name="to" defaultValue={kept.to ?? ""} className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2" />
-          </label>
-          <button type="submit" className="rounded-lg bg-primary px-4 py-2 font-medium text-on-primary">
-            {t("orders.find")}
-          </button>
-        </form>
-        <div className="mt-3">
-          <ExportForm kind="orders" filters={kept} permissions={(await currentUser())?.permissions ?? null} />
-        </div>
-      </Card>
+      <FilterBar action="/orders" active={Boolean(kept.q || kept.status || kept.from || kept.to)} submitLabel={t("orders.find")}>
+        <FilterField label={t("orders.search")} grow>
+          <input
+            name="q"
+            defaultValue={kept.q ?? ""}
+            placeholder={t("orders.searchHint")}
+            className={filterControl}
+          />
+        </FilterField>
+        <FilterField label={t("orders.status")}>
+          <select name="status" defaultValue={kept.status ?? ""} className={filterControl}>
+            <option value="">{t("src_deliveries_page.all")}</option>
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {t(`orderStatus.${s}` as Parameters<typeof t>[0])}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+        <FilterField label={t("orders.from")}>
+          <input type="date" name="from" defaultValue={kept.from ?? ""} className={filterControl} />
+        </FilterField>
+        <FilterField label={t("orders.to")}>
+          <input type="date" name="to" defaultValue={kept.to ?? ""} className={filterControl} />
+        </FilterField>
+      </FilterBar>
 
       <Card>
         {result.items.length === 0 ? (

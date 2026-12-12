@@ -7,6 +7,7 @@ import type { MessageKey } from "@/lib/i18n/messages";
 import { getLocale, getT } from "@/lib/i18n/server";
 
 import type { RestaurantPayoutAccount } from "../types";
+import { PageHeader, ViewTabs } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -34,18 +35,15 @@ export default async function RestaurantPayoutAccountsPage({ searchParams }: { s
 
   return (
     <>
-      <Link href="/restaurant-kyc" className="text-sm underline">
-        {t("rkyc.title")}
-      </Link>
-      <h1 className="text-xl font-semibold">{t("rkyc.payoutAccounts")}</h1>
+      <PageHeader
+        title={t("rkyc.payoutAccounts")}
+        breadcrumbs={[{ label: t("rkyc.title"), href: "/restaurant-kyc" }]}
+      />
 
-      <nav className="flex gap-3 text-sm">
-        {FILTERS.map((s) => (
-          <Link key={s} href={`/restaurant-kyc/payout-accounts?status=${s}`} className={s === shown ? "font-semibold underline" : "text-black/70"}>
-            {t(`payout.filter.${s}` as MessageKey)}
-          </Link>
-        ))}
-      </nav>
+      <ViewTabs
+        label={t("page.filters")}
+        items={FILTERS.map((s) => ({ href: `/restaurant-kyc/payout-accounts?status=${s}`, label: t(`payout.filter.${s}` as MessageKey), current: s === shown }))}
+      />
 
       <Card title={t(`payout.filter.${shown}` as MessageKey)}>
         {rows.length === 0 ? (

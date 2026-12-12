@@ -7,6 +7,7 @@ import { saveAppSettings } from "@/lib/app-settings-actions";
 import { APPS, PLATFORMS, type AppSettings } from "@/lib/app-settings-types";
 import { getT } from "@/lib/i18n/server";
 import { toKinshasaInput } from "@/lib/kinshasa-time";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +34,7 @@ export default async function AppSettingsPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("appSettings.title")}</h1>
-      <p className="text-sm text-black/65">{t("appSettings.intro")}</p>
+      <PageHeader title={t("appSettings.title")} description={t("appSettings.intro")} />
 
       <ActionForm action={saveAppSettings} submitLabel={t("common.save")} className="space-y-4 text-sm">
         <FormIdInput />

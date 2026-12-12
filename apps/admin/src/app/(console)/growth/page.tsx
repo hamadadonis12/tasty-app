@@ -5,6 +5,7 @@ import { ApiError, api, apiPage, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { advertiseDiscountCode, createDiscountCode, toggleDiscountCode, updateTier } from "@/lib/operations-actions";
 import type { DiscountCode, LoyaltyTier, ReferralRow } from "@/lib/operations-types";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ export default async function GrowthPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("ops.growth")}</h1>
+      <PageHeader title={t("ops.growth")} description={t("desc.growth")} />
 
       <Card title={t("ops.discountCodes")}>
         {codes.length === 0 ? (

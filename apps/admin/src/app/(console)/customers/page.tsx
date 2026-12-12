@@ -6,6 +6,7 @@ import { LoadFailure } from "@/components/load-failure";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage } from "@/lib/api";
 import { shortDate } from "@/lib/format";
+import { FilterBar, FilterField, PageHeader, filterControl } from "@/components/page";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { currentUser } from "@/lib/session";
 import { statusTone, type CustomerRow } from "@/lib/support-types";
@@ -49,41 +50,33 @@ export default async function CustomersPage({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t("customers.title")}</h1>
-        {result !== null && result.total !== null && <p className="text-sm text-black/65">{t("manual.inTotal", { count: result.total })}</p>}
-      </div>
+      <PageHeader
+        title={t("customers.title")}
+        description={t("desc.customers")}
+        badges={result !== null && result.total !== null ? <Pill>{t("manual.inTotal", { count: result.total })}</Pill> : undefined}
+        actions={<ExportForm kind="customers" filters={kept} permissions={(await currentUser())?.permissions ?? null} />}
+      />
 
-      <Card>
-        <form method="get" className="grid gap-3 text-sm sm:grid-cols-[2fr_1fr_auto] sm:items-end">
-          <label className="block">
-            <span className="text-black/60">{t("customers.search")}</span>
-            <input
-              name="q"
-              defaultValue={kept.q ?? ""}
-              placeholder={t("customers.searchHint")}
-              className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2"
-            />
-          </label>
-          <label className="block">
-            <span className="text-black/60">{t("customers.account")}</span>
-            <select name="status" defaultValue={kept.status ?? ""} className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2">
-              <option value="">{t("src_deliveries_page.all")}</option>
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {t(`customers.status.${s}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="submit" className="rounded-lg bg-primary px-4 py-2 font-medium text-on-primary">
-            {t("orders.find")}
-          </button>
-        </form>
-        <div className="mt-3">
-          <ExportForm kind="customers" filters={kept} permissions={(await currentUser())?.permissions ?? null} />
-        </div>
-      </Card>
+      <FilterBar action="/customers" active={Boolean(kept.q || kept.status)} submitLabel={t("orders.find")}>
+        <FilterField label={t("customers.search")} grow>
+          <input
+            name="q"
+            defaultValue={kept.q ?? ""}
+            placeholder={t("customers.searchHint")}
+            className={filterControl}
+          />
+        </FilterField>
+        <FilterField label={t("customers.account")}>
+          <select name="status" defaultValue={kept.status ?? ""} className={filterControl}>
+            <option value="">{t("src_deliveries_page.all")}</option>
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {t(`customers.status.${s}`)}
+              </option>
+            ))}
+          </select>
+        </FilterField>
+      </FilterBar>
 
       <Card>
         {result === null ? (

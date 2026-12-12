@@ -5,6 +5,7 @@ import { ApiError, api, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { addDistrict, createCity, recordRate, updateCity } from "@/lib/operations-actions";
 import type { City, ExchangeRates } from "@/lib/operations-types";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ export default async function CitiesPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("ops.cities")}</h1>
+      <PageHeader title={t("ops.cities")} description={t("desc.cities")} />
 
       {cities.map((city) => (
         <Card
