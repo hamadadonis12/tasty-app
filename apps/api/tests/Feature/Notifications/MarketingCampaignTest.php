@@ -7,6 +7,7 @@ namespace Tests\Feature\Notifications;
 use App\Application\Devices\PushResultHandler;
 use App\Application\Notifications\CampaignDelivery;
 use App\Application\Notifications\Campaigns;
+use App\Application\Privacy\Consents;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\PushGateway;
 use App\Models\AuditLog;
@@ -72,6 +73,11 @@ final class MarketingCampaignTest extends TestCase
             'user_id' => $customer->user_id, 'app' => 'customer', 'platform' => $platform, 'token' => 'tok-'.Str::random(8),
             'locale' => $locale, 'last_seen_at' => now(), 'install_id' => (string) Str::uuid(),
         ]);
+        // A provable consent record goes with the switch (close-out A6):
+        // campaigns only reach people who said yes to marketing.
+        if ($offers) {
+            app(Consents::class)->record(User::query()->findOrFail($customer->user_id), 'customer', ['marketing_push' => true], 'settings');
+        }
 
         return $customer;
     }

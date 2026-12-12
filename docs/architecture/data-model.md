@@ -644,6 +644,8 @@ It is not a language preference of the person (tracker N-10, rule in
 | `phone_hash` | character(64) | yes |  |
 | `dietary_preferences` | jsonb |  | `'[]'::jsonb` |
 | `avoid_allergens` | jsonb |  | `'[]'::jsonb` |
+| `birthday` | date | yes |  |
+| `notify_offers_changed_at` | timestamp(0) with time zone | yes |  |
 
 - Link: `FOREIGN KEY (default_address_id) REFERENCES customer_addresses(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL`
@@ -926,14 +928,24 @@ It is not a language preference of the person (tracker N-10, rule in
 | `created_by` | bigint | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `voucher_batch_id` | bigint | yes |  |
+| `budget_minor` | bigint | yes |  |
+| `spent_minor` | bigint |  | `'0'::bigint` |
+| `funded_by` | character varying(16) |  | `'platform'::character varying` |
+| `restaurant_share_bps` | integer |  | `0` |
+| `max_previous_orders` | integer | yes |  |
+| `lapsed_days` | integer | yes |  |
 | `advertised` | boolean |  | `false` |
 
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
+- Rule: `CHECK (((funded_by)::text = ANY ((ARRAY['platform'::character varying, 'restaurant'::character varying, 'shared'::character varying])::text[])))`
 - Rule: `CHECK (((((kind)::text = 'percent'::text) AND ((percent_bps >= 1) AND (percent_bps <= 10000))) OR (((kind)::text = 'fixed'::text) AND (amount_minor > 0))))`
+- Rule: `CHECK ((restaurant_share_bps <= 10000))`
 - Rule: `CHECK (((max_uses_total IS NULL) OR (uses_count <= max_uses_total)))`
 - Link: `FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (restaurant_id) REFERENCES restaurants(id) ON DELETE SET NULL`
+- Link: `FOREIGN KEY (voucher_batch_id) REFERENCES voucher_batches(id) ON DELETE RESTRICT`
 - Unique: `UNIQUE (code)`
 - Unique: `UNIQUE (public_id)`
 
@@ -950,6 +962,7 @@ It is not a language preference of the person (tracker N-10, rule in
 | `status` | character varying(16) |  | `'applied'::character varying` |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `restaurant_share_minor` | bigint |  | `'0'::bigint` |
 
 - Link: `FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (discount_code_id) REFERENCES discount_codes(id) ON DELETE RESTRICT`
@@ -1536,6 +1549,151 @@ Partitioned by day; one partition per day plus a catch-all.
 - Rule: `CHECK (((earn_multiplier_percent >= 100) AND (earn_multiplier_percent <= 300)))`
 - Unique: `UNIQUE (code)`
 - Unique: `UNIQUE (public_id)`
+
+### `marketing_campaigns`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `name` | character varying(120) |  |  |
+| `type` | character varying(16) |  |  |
+| `trigger` | character varying(24) | yes |  |
+| `trigger_delay` | integer | yes |  |
+| `segment_id` | bigint | yes |  |
+| `channel_push` | boolean |  | `true` |
+| `channel_inbox` | boolean |  | `true` |
+| `channel_sms` | boolean |  | `false` |
+| `image_url` | character varying(500) | yes |  |
+| `deep_link_type` | character varying(16) | yes |  |
+| `deep_link_target` | character varying(120) | yes |  |
+| `status` | character varying(16) |  | `'draft'::character varying` |
+| `send_at` | timestamp(0) with time zone | yes |  |
+| `recurrence` | character varying(16) | yes |  |
+| `recurrence_ends_at` | timestamp(0) with time zone | yes |  |
+| `next_run_at` | timestamp(0) with time zone | yes |  |
+| `respect_quiet_hours` | boolean |  | `true` |
+| `quiet_start` | smallint |  | `'1260'::smallint` |
+| `quiet_end` | smallint |  | `'480'::smallint` |
+| `frequency_cap` | smallint |  | `'3'::smallint` |
+| `created_by` | bigint | yes |  |
+| `updated_by` | bigint | yes |  |
+| `launched_by` | bigint | yes |  |
+| `launched_at` | timestamp(0) with time zone | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((frequency_cap >= 1) AND (frequency_cap <= 21)))`
+- Rule: `CHECK (((deep_link_type IS NULL) OR ((deep_link_type)::text = ANY ((ARRAY['restaurant'::character varying, 'dish'::character varying, 'offer'::character varying, 'screen'::character varying])::text[]))))`
+- Rule: `CHECK (((quiet_start < 1440) AND (quiet_end < 1440)))`
+- Rule: `CHECK (((((type)::text = 'recurring'::text) = (recurrence IS NOT NULL)) AND ((recurrence IS NULL) OR ((recurrence)::text = ANY ((ARRAY['daily'::character varying, 'weekly'::character varying])::text[])))))`
+- Rule: `CHECK ((channel_push OR channel_inbox OR channel_sms))`
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'scheduled'::character varying, 'running'::character varying, 'paused'::character varying, 'completed'::character varying, 'cancelled'::character varying])::text[])))`
+- Rule: `CHECK (((((type)::text = 'automated'::text) = (trigger IS NOT NULL)) AND ((trigger IS NULL) OR ((trigger)::text = ANY ((ARRAY['abandoned_bag'::character varying, 'first_order'::character varying, 'win_back'::character varying, 'birthday'::character varying])::text[])))))`
+- Rule: `CHECK (((type)::text = ANY ((ARRAY['one_off'::character varying, 'recurring'::character varying, 'automated'::character varying])::text[])))`
+- Link: `FOREIGN KEY (segment_id) REFERENCES marketing_segments(id) ON DELETE RESTRICT`
+- Unique: `UNIQUE (public_id)`
+
+### `marketing_messages`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `campaign_id` | bigint |  |  |
+| `run_id` | bigint | yes |  |
+| `variant_id` | bigint |  |  |
+| `user_id` | bigint |  |  |
+| `customer_id` | bigint | yes |  |
+| `status` | character varying(16) |  | `'pending'::character varying` |
+| `skip_reason` | character varying(24) | yes |  |
+| `trigger_key` | character varying(80) | yes |  |
+| `is_test` | boolean |  | `false` |
+| `locale` | character varying(8) |  | `'fr'::character varying` |
+| `deliver_after` | timestamp(0) with time zone | yes |  |
+| `sent_at` | timestamp(0) with time zone | yes |  |
+| `phones` | smallint |  | `'0'::smallint` |
+| `delivered_at` | timestamp(0) with time zone | yes |  |
+| `opened_at` | timestamp(0) with time zone | yes |  |
+| `sms_sent_at` | timestamp(0) with time zone | yes |  |
+| `created_at` | timestamp(0) with time zone |  |  |
+
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'deferred'::character varying, 'sent'::character varying, 'skipped'::character varying, 'failed'::character varying])::text[])))`
+- Link: `FOREIGN KEY (campaign_id) REFERENCES marketing_campaigns(id) ON DELETE CASCADE`
+- Link: `FOREIGN KEY (run_id) REFERENCES marketing_runs(id) ON DELETE CASCADE`
+- Link: `FOREIGN KEY (variant_id) REFERENCES marketing_variants(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (public_id)`
+- Unique: `(run_id, user_id) WHERE (run_id IS NOT NULL)`
+- Unique: `(campaign_id, user_id, trigger_key) WHERE (trigger_key IS NOT NULL)`
+
+### `marketing_runs`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `campaign_id` | bigint |  |  |
+| `status` | character varying(16) |  | `'queued'::character varying` |
+| `audience` | integer |  | `0` |
+| `cursor_user_id` | bigint |  | `'0'::bigint` |
+| `batches_done` | integer |  | `0` |
+| `generation` | integer |  | `0` |
+| `started_at` | timestamp(0) with time zone | yes |  |
+| `finished_at` | timestamp(0) with time zone | yes |  |
+| `progress_at` | timestamp(0) with time zone | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['queued'::character varying, 'sending'::character varying, 'sent'::character varying, 'failed'::character varying, 'cancelled'::character varying])::text[])))`
+- Link: `FOREIGN KEY (campaign_id) REFERENCES marketing_campaigns(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (public_id)`
+
+### `marketing_segments`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `name` | character varying(80) |  |  |
+| `rules` | jsonb |  | `'{}'::jsonb` |
+| `created_by` | bigint | yes |  |
+| `updated_by` | bigint | yes |  |
+| `archived_at` | timestamp(0) with time zone | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Unique: `UNIQUE (public_id)`
+
+### `marketing_test_recipients`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `user_id` | bigint |  |  |
+| `added_by` | bigint | yes |  |
+| `created_at` | timestamp(0) with time zone |  |  |
+
+- Unique: `UNIQUE (user_id)`
+
+### `marketing_variants`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `campaign_id` | bigint |  |  |
+| `code` | character(1) |  |  |
+| `split_percent` | smallint |  |  |
+| `title_en` | character varying(80) |  |  |
+| `body_en` | character varying(240) |  |  |
+| `title_fr` | character varying(80) |  |  |
+| `body_fr` | character varying(240) |  |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK ((code = ANY (ARRAY['A'::bpchar, 'B'::bpchar, 'C'::bpchar])))`
+- Rule: `CHECK (((split_percent >= 1) AND (split_percent <= 100)))`
+- Link: `FOREIGN KEY (campaign_id) REFERENCES marketing_campaigns(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (campaign_id, code)`
 
 ### `menu_availability_windows`
 
@@ -2954,6 +3112,22 @@ Partitioned by day; one partition per day plus a catch-all.
 - Rule: `CHECK (((status)::text = ANY ((ARRAY['investigating'::character varying, 'identified'::character varying, 'monitoring'::character varying, 'resolved'::character varying])::text[])))`
 - Unique: `UNIQUE (public_id)`
 
+### `support_canned_replies`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `title` | character varying(80) |  |  |
+| `body_en` | text |  |  |
+| `body_fr` | text |  |  |
+| `active` | boolean |  | `true` |
+| `created_by` | bigint | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Unique: `UNIQUE (public_id)`
+
 ### `support_case_events`
 
 | Column | Type | Null | Default |
@@ -3010,6 +3184,56 @@ Partitioned by day; one partition per day plus a catch-all.
 - Unique: `UNIQUE (public_id)`
 - Unique: `UNIQUE (reference)`
 - Unique: `(delivery_id) WHERE (((source)::text = 'driver_help'::text) AND ((status)::text <> 'resolved'::text))`
+
+### `support_chat_messages`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `support_chat_id` | bigint |  |  |
+| `author` | character varying(16) |  |  |
+| `author_user_id` | bigint | yes |  |
+| `body` | text |  |  |
+| `support_canned_reply_id` | bigint | yes |  |
+| `created_at` | timestamp(0) with time zone |  |  |
+
+- Rule: `CHECK (((author)::text = ANY ((ARRAY['customer'::character varying, 'agent'::character varying, 'system'::character varying])::text[])))`
+- Link: `FOREIGN KEY (support_canned_reply_id) REFERENCES support_canned_replies(id) ON DELETE SET NULL`
+- Link: `FOREIGN KEY (support_chat_id) REFERENCES support_chats(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (public_id)`
+
+### `support_chats`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `reference` | character varying(16) |  |  |
+| `user_id` | bigint |  |  |
+| `order_id` | bigint | yes |  |
+| `topic` | character varying(40) | yes |  |
+| `language` | character(2) |  | `'fr'::bpchar` |
+| `status` | character varying(16) |  | `'waiting'::character varying` |
+| `assigned_to` | bigint | yes |  |
+| `assigned_at` | timestamp(0) with time zone | yes |  |
+| `first_response_due_at` | timestamp(0) with time zone |  |  |
+| `first_responded_at` | timestamp(0) with time zone | yes |  |
+| `last_customer_message_at` | timestamp(0) with time zone | yes |  |
+| `last_agent_message_at` | timestamp(0) with time zone | yes |  |
+| `customer_waiting_since` | timestamp(0) with time zone | yes |  |
+| `closed_at` | timestamp(0) with time zone | yes |  |
+| `closed_by` | bigint | yes |  |
+| `outcome` | character varying(24) | yes |  |
+| `outcome_note` | character varying(500) | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((outcome IS NULL) OR ((outcome)::text = ANY ((ARRAY['resolved'::character varying, 'credit_given'::character varying, 'refund_given'::character varying, 'escalated'::character varying, 'no_reply'::character varying, 'duplicate'::character varying])::text[]))))`
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['waiting'::character varying, 'active'::character varying, 'closed'::character varying])::text[])))`
+- Unique: `UNIQUE (public_id)`
+- Unique: `UNIQUE (reference)`
+- Unique: `(user_id) WHERE ((status)::text <> 'closed'::text)`
 
 ### `support_sla_targets`
 
@@ -3144,5 +3368,20 @@ Partitioned by day; one partition per day plus a catch-all.
 - Unique: `UNIQUE (public_id)`
 - Unique: `(lower((email)::text))`
 - Unique: `(phone_hash)`
+
+### `voucher_batches`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `name` | character varying(120) |  |  |
+| `prefix` | character varying(8) |  |  |
+| `quantity` | integer |  |  |
+| `created_by` | bigint | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Unique: `UNIQUE (public_id)`
 
 <!-- schema:end -->

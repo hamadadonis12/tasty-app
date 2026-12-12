@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\Reporting;
 
-use App\Application\Orders\OrderArrival;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Orders\OrderArrival;
 use App\Models\Branch;
 use App\Models\City;
 use App\Models\Delivery;
