@@ -15,6 +15,7 @@ use App\Http\Api\V1\Admin\GrowthController as AdminGrowthController;
 use App\Http\Api\V1\Admin\SupportController as AdminSupportController;
 use App\Http\Api\V1\Customer\CatalogueController as CustomerCatalogueController;
 use App\Http\Api\V1\Customer\DietaryPreferenceController as CustomerDietaryPreferenceController;
+use App\Http\Api\V1\Customer\DiscountCodeController as CustomerDiscountCodeController;
 use App\Http\Api\V1\Customer\EngagementController as CustomerEngagementController;
 use App\Http\Api\V1\Owner\FinanceController as OwnerFinanceController;
 use App\Http\Api\V1\Owner\MenuDetailsController as OwnerMenuDetailsController;
@@ -61,6 +62,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         // Ten tries a minute: guessing other people's codes is not a strategy.
         Route::post('referral', [CustomerEngagementController::class, 'applyReferral'])
             ->middleware('throttle:account-actions')->name('referral.apply');
+        // "My codes": the discount codes this customer can use now (plan A2).
+        Route::get('discount-codes', [CustomerDiscountCodeController::class, 'index'])->name('discount-codes.index');
     });
 
     Route::prefix('owner')->name('owner.')->group(function (): void {

@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Application\Accounts\OtpService;
 use App\Application\Customers\CatalogueCache;
+use App\Application\Deliveries\DeliveryCalls;
 use App\Application\Devices\PushResultHandler;
 use App\Application\Notifications\BroadcastAudience;
 use App\Application\Orders\OrderDropoffs;
@@ -26,6 +27,7 @@ use App\Domain\Deliveries\DriverAdjustments;
 use App\Domain\Deliveries\DriverCash;
 use App\Domain\Deliveries\DropoffPoints;
 use App\Domain\Menus\PopularDishes;
+use App\Domain\Orders\DriverCallWindow;
 use App\Domain\Orders\PaymentMethodAvailability;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Providers\EventPublisher;
@@ -195,6 +197,10 @@ class AppServiceProvider extends ServiceProvider
         // The cash a driver holds: Fulfilment records and shows it, Payments
         // keeps the ledger (review F4).
         $this->app->bind(DriverCash::class, DriverCashLedger::class);
+        // Until when the customer may call the driver, on the customer's
+        // order and tracking: Ordering asks, Fulfilment answers with the rule
+        // its call endpoint applies (docs/ops/in-app-calls.md).
+        $this->app->bind(DriverCallWindow::class, DeliveryCalls::class);
 
         $this->app->singleton(PushSender::class, function (): PushSender {
             $fcm = FcmPushSender::fromConfig();

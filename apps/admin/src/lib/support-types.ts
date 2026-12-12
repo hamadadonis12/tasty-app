@@ -70,6 +70,18 @@ export type CustomerProfile = CustomerRow & {
   }[] | null;
 };
 
+/**
+ * Why support gives goodwill points (plan S5), as the API takes it
+ * (`reason_code`). The customer sees it as a credit: "Late order credit".
+ */
+export const GOODWILL_REASONS = ["late_order", "missing_item", "wrong_item", "quality", "other"] as const;
+
+export type GoodwillReason = (typeof GOODWILL_REASONS)[number];
+
+export function isGoodwillReason(value: string): value is GoodwillReason {
+  return (GOODWILL_REASONS as readonly string[]).includes(value);
+}
+
 export type LedgerEntry = {
   id: string;
   reason: string;
@@ -77,6 +89,8 @@ export type LedgerEntry = {
   note: string | null;
   /** A note the system wrote, as a code the console words. */
   note_code: "item_taken_off" | null;
+  /** Why support gave goodwill points (plan S5); null on other lines and older gifts. */
+  goodwill_reason: GoodwillReason | null;
   order_id: string | null;
   order_reference: string | null;
   by: string | null;

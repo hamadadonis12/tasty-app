@@ -14,6 +14,7 @@ use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\City;
+use App\Models\Customer;
 use App\Models\DiscountCode;
 use App\Models\LoyaltyTier;
 use App\Models\Referral;
@@ -33,7 +34,7 @@ final class GrowthController extends Controller
     {
         $this->requirePermission($request, Permission::AdminGrowthManage);
 
-        $codes = DiscountCode::with(['restaurant:id,public_id,name', 'city:id,public_id,name'])->orderByDesc('id')->paginate(50);
+        $codes = DiscountCode::with(['restaurant:id,public_id,name', 'city:id,public_id,name', 'customer:id,public_id,name'])->orderByDesc('id')->paginate(50);
         $codes->setCollection($codes->getCollection()->map(fn (DiscountCode $c): array => $this->code($c)));
 
         return ApiResponse::paginated($codes);
@@ -57,11 +58,24 @@ final class GrowthController extends Controller
             'first_order_only' => ['sometimes', 'boolean'],
             'restaurant_id' => ['nullable', 'uuid'],
             'city_id' => ['nullable', 'uuid'],
+            // Shown in every customer's "My codes" in the app (plan A2).
+            'listed' => ['sometimes', 'boolean'],
+            // Given to this one customer: only they may use it, and it is in
+            // their "My codes" (plan A2).
+            'customer_id' => ['nullable', 'uuid'],
         ]);
 
         $code = DiscountCodes::normalise($validated['code']);
         if (DiscountCode::where('code', $code)->exists()) {
             throw DomainException::of(ErrorCode::ValidationFailed, ['code' => [__('That code is already used.')]]);
+        }
+
+        $customerId = null;
+        if (isset($validated['customer_id'])) {
+            $customerId = Customer::where('public_id', $validated['customer_id'])->value('id');
+            if ($customerId === null) {
+                throw DomainException::of(ErrorCode::ValidationFailed, ['customer_id' => [__('No customer has that id.')]]);
+            }
         }
 
         $record = DiscountCode::create([
@@ -79,12 +93,19 @@ final class GrowthController extends Controller
             'first_order_only' => (bool) ($validated['first_order_only'] ?? false),
             'restaurant_id' => isset($validated['restaurant_id']) ? Restaurant::where('public_id', $validated['restaurant_id'])->value('id') : null,
             'city_id' => isset($validated['city_id']) ? City::where('public_id', $validated['city_id'])->value('id') : null,
+            'listed' => (bool) ($validated['listed'] ?? false),
+            'customer_id' => $customerId,
             'active' => true,
             'created_by' => $request->user()->getKey(),
         ]);
-        app(AuditLogger::class)->record('discount_code.created', $record, $request->user(), null, null, ['code' => $code, 'kind' => $validated['kind']]);
+        app(AuditLogger::class)->record('discount_code.created', $record, $request->user(), null, null, [
+            'code' => $code,
+            'kind' => $validated['kind'],
+            'listed' => (bool) ($validated['listed'] ?? false),
+            'for_customer' => $validated['customer_id'] ?? null,
+        ]);
 
-        return ApiResponse::data($this->code($record->load(['restaurant', 'city'])), status: 201);
+        return ApiResponse::data($this->code($record->load(['restaurant', 'city', 'customer'])), status: 201);
     }
 
     public function updateCode(Request $request, string $code): JsonResponse
@@ -92,6 +113,8 @@ final class GrowthController extends Controller
         $this->requirePermission($request, Permission::AdminGrowthManage);
         $validated = $request->validate([
             'active' => ['sometimes', 'boolean'],
+            // In customers' "My codes" or not (plan A2).
+            'listed' => ['sometimes', 'boolean'],
             'ends_at' => ['sometimes', 'nullable', 'date'],
             'max_uses_total' => ['sometimes', 'nullable', 'integer', 'min:1'],
         ]);
@@ -105,7 +128,7 @@ final class GrowthController extends Controller
         $record->forceFill($validated)->save();
         app(AuditLogger::class)->record('discount_code.updated', $record, $request->user(), null, $before, $validated);
 
-        return ApiResponse::data($this->code($record->load(['restaurant', 'city'])));
+        return ApiResponse::data($this->code($record->load(['restaurant', 'city', 'customer'])));
     }
 
     public function tiers(Request $request): JsonResponse
@@ -184,6 +207,13 @@ final class GrowthController extends Controller
             'restaurant' => $c->getRelationValue('restaurant')?->getAttribute('name'),
             'city' => $c->getRelationValue('city')?->getAttribute('name'),
             'active' => (bool) $c->getAttribute('active'),
+            // In every customer's "My codes" (plan A2).
+            'listed' => (bool) $c->getAttribute('listed'),
+            // Given to one customer: only they may use it (plan A2).
+            'customer' => $c->getRelationValue('customer') === null ? null : [
+                'id' => (string) $c->getRelationValue('customer')->getAttribute('public_id'),
+                'name' => (string) $c->getRelationValue('customer')->getAttribute('name'),
+            ],
         ];
     }
 }

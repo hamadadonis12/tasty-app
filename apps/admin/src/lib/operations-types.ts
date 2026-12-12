@@ -225,6 +225,10 @@ export type DiscountCode = {
   restaurant: string | null;
   city: string | null;
   active: boolean;
+  /** Shown in every customer's "My codes" in the app (plan A2). */
+  listed: boolean;
+  /** Given to this one customer only (plan A2). */
+  customer: { id: string; name: string } | null;
 };
 
 export type LoyaltyTier = {

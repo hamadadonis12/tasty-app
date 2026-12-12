@@ -18,5 +18,15 @@
     "Your TastyLife sign-in code is %s. It expires in %d minutes.": "Code na nge ya kukota na TastyLife kele %s. Yo ta mana na baminuti %d.",
     "Your TastyLife verification code is %s. It expires in %d minutes.": "Code na nge ya kundima na TastyLife kele %s. Yo ta mana na baminuti %d.",
     "Your cart is empty.": "Panier na nge kele mpamba.",
-    "Your driver is close": "Livreur na nge me kuma pene"
+    "Your driver is close": "Livreur na nge me kuma pene",
+    "Late order credit": "Dikabu sambu na commande yina me lembana",
+    "Missing item credit": "Dikabu sambu na kima yina kondaka",
+    "Wrong item credit": "Dikabu sambu na kima ya kifu",
+    "Food quality credit": "Dikabu sambu na mbote ya madia",
+    "Credit from TastyLife": "Dikabu ya TastyLife",
+    "That discount code belongs to another account.": "Code ya réduction yai kele ya compte ya nkaka.",
+    "No customer has that id.": "Client mosi ve kele ti identifiant yai.",
+    ":percent% off": ":percent % ya réduction",
+    ":percent% off, up to :amount": ":percent % ya réduction, tii :amount",
+    ":amount off": ":amount ya réduction"
 }

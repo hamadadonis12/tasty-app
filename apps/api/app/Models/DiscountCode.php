@@ -37,6 +37,7 @@ class DiscountCode extends Model
             'max_uses_per_customer' => 'integer',
             'first_order_only' => 'boolean',
             'active' => 'boolean',
+            'listed' => 'boolean',
             'uses_count' => 'integer',
         ];
     }
@@ -51,6 +52,16 @@ class DiscountCode extends Model
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);
+    }
+
+    /**
+     * The one customer the code was given to, when it was (plan A2).
+     *
+     * @return BelongsTo<Customer, $this>
+     */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
     }
 
     /** @return BelongsTo<User, $this> */

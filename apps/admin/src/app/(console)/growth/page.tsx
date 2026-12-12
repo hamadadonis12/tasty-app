@@ -3,7 +3,7 @@ import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { ApiError, api, apiPage, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
-import { createDiscountCode, toggleDiscountCode, updateTier } from "@/lib/operations-actions";
+import { createDiscountCode, listDiscountCode, toggleDiscountCode, updateTier } from "@/lib/operations-actions";
 import type { DiscountCode, LoyaltyTier, ReferralRow } from "@/lib/operations-types";
 
 export const dynamic = "force-dynamic";
@@ -11,10 +11,16 @@ export const dynamic = "force-dynamic";
 /**
  * Discount codes, loyalty tiers and referrals (audit G-127). Explore
  * placements stay on the Promotions page.
+ *
+ * A code can be shown in every customer's "My codes" in the app, or given to
+ * one customer only (plan A2): the customer's page links here with
+ * `?customer=<id>`, which fills the new code's customer.
  */
-export default async function GrowthPage() {
+export default async function GrowthPage({ searchParams }: { searchParams?: Promise<{ customer?: string }> } = {}) {
   const t = await getT();
   const locale = await getLocale();
+  const forCustomer = (await searchParams)?.customer ?? "";
+  const customerId = /^[0-9a-f-]{36}$/i.test(forCustomer) ? forCustomer : "";
   let codes: DiscountCode[];
   let tiers: LoyaltyTier[];
   let referrals: ReferralRow[];
@@ -54,7 +60,11 @@ export default async function GrowthPage() {
               <tr key={c.id} className="align-top">
                 <td className="py-2 pr-3 font-mono">
                   {c.code} {!c.active && <Pill tone="warn">{t("ops.inactive")}</Pill>}
+                  {c.listed && <Pill tone="good">{t("ops.inMyCodes")}</Pill>}
                   <span className="block font-sans text-xs text-black/55">{[c.restaurant, c.city].filter(Boolean).join(" · ")}</span>
+                  {c.customer && (
+                    <span className="block font-sans text-xs text-black/55">{t("ops.forCustomer", { name: c.customer.name })}</span>
+                  )}
                 </td>
                 <td className="py-2 pr-3">
                   {c.kind === "percent" ? `${c.percent_bps / 100}%` : money(c.amount_minor, c.currency)}
@@ -73,12 +83,19 @@ export default async function GrowthPage() {
                     <input type="hidden" name="code" value={c.id} />
                     <input type="hidden" name="active" value={c.active ? "0" : "1"} />
                   </ActionForm>
+                  {/* A code given to one customer is in their list anyway. */}
+                  {!c.customer && (
+                    <ActionForm action={listDiscountCode} submitLabel={c.listed ? t("ops.hideFromMyCodes") : t("ops.showInMyCodes")} tone="quiet">
+                      <input type="hidden" name="code" value={c.id} />
+                      <input type="hidden" name="listed" value={c.listed ? "0" : "1"} />
+                    </ActionForm>
+                  )}
                 </td>
               </tr>
             ))}
           </Table>
         )}
-        <h3 className="mt-4 text-sm font-semibold">{t("ops.newCode")}</h3>
+        <h3 id="new-code" className="mt-4 text-sm font-semibold">{t("ops.newCode")}</h3>
         <ActionForm action={createDiscountCode} submitLabel={t("ops.create")}>
           <Field label={t("ops.code")} name="code" required placeholder="RENTREE" />
           <Choice label={t("ops.kind")} name="kind" options={[{ value: "percent", label: t("ops.percentOff") }, { value: "fixed", label: t("ops.amountOff") }]} />
@@ -93,7 +110,12 @@ export default async function GrowthPage() {
           <label className="flex items-center gap-1 text-xs">
             <input type="checkbox" name="first_order_only" /> {t("ops.firstOrderOnly")}
           </label>
+          <label className="flex items-center gap-1 text-xs">
+            <input type="checkbox" name="listed" /> {t("ops.showInMyCodes")}
+          </label>
+          <Field label={t("ops.onlyForCustomer")} name="customer_id" defaultValue={customerId} placeholder={t("ops.customerIdHint")} className="min-w-72" />
         </ActionForm>
+        <p className="mt-1 text-xs text-black/65">{t("ops.myCodesNote")}</p>
       </Card>
 
       <Card title={t("ops.tiers")}>

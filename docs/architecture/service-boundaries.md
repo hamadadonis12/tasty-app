@@ -85,6 +85,7 @@ only its own interface, so the boundary holds.
 | `Restaurants\StorefrontFees` | `Pricing\StorefrontFeeQuote` | The lowest delivery fee and the minimum order on a restaurant's menu page (QA TL-029), and each row's delivery fee and small-order threshold on the restaurant list (`toCell`), from the fee rules checkout uses. |
 | `Menus\PopularDishes` | `Orders\OrderedDishes` | A menu's most-ordered dishes in the last 30 days (`popular_item_ids`), counted from Ordering's orders for Catalogue's menu. |
 | `Deliveries\DropoffPoints` | `Orders\OrderDropoffs` | The map point of an order's drop-off, for "Your driver is close" (plan D1). Only the point, never the address text. |
+| `Orders\DriverCallWindow` | `Deliveries\DeliveryCalls` | Until when the customer may call the order's driver in the app (`calls_allowed_until` on the customer's order and tracking, docs/ops/in-app-calls.md), by the rule the call endpoint checks, so the call-back row and the endpoint agree. |
 | `Realtime\StaffBranches` | `Restaurants\RestaurantAccess` | Which branches' realtime feeds a restaurant member may join (G-181). Stays a synchronous read: a subscription needs the answer now. |
 
 ## Cross-module calls: none left (G-181)

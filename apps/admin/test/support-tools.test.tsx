@@ -77,7 +77,7 @@ function customerApi(permissions: string[]) {
     if (call.path.startsWith("/auth/me")) return me(permissions);
     if (call.path.startsWith(`/admin/customers/${CUSTOMER}/loyalty`)) {
       return page([
-        { id: "l-1", reason: "goodwill", points: 500, note: "Late order", note_code: null, order_id: null, order_reference: null, by: "Grace", occurred_at: null },
+        { id: "l-1", reason: "goodwill", points: 500, note: "Late order", note_code: null, goodwill_reason: "missing_item", order_id: null, order_reference: null, by: "Grace", occurred_at: null },
         { id: "l-2", reason: "reversed", points: 40, note: null, note_code: "item_taken_off", order_id: "o-1", order_reference: "TL-77", by: null, occurred_at: null },
       ]);
     }
@@ -105,6 +105,8 @@ describe("a customer's page (G-129)", () => {
     assert.match(view.text(), /310/);
     assert.ok(view.get('a[href="/orders/o-1"]'));
     assert.match(view.text(), /Goodwill gift from support/);
+    // The reason the customer was told (plan S5).
+    assert.match(view.text(), /Missing item/);
     assert.match(view.text(), /by Grace/);
     // A note the system wrote is worded, never shown as its code (PR #60 review).
     assert.match(view.text(), /Returned: an item was taken off the order/);
@@ -114,7 +116,25 @@ describe("a customer's page (G-129)", () => {
     assert.ok(view.get('a[href="/support/c-1"]'));
     // Both actions are there for someone allowed to use them.
     assert.match(view.text(), /Give goodwill points/);
+    // The reason is a required choice, with nothing chosen to start with.
+    const reason = view.get('select[name="reason_code"]') as HTMLSelectElement;
+    assert.equal(reason.required, true);
+    assert.equal(reason.value, "");
+    assert.deepEqual(
+      [...reason.querySelectorAll("option")].map((o) => o.getAttribute("value")),
+      ["", "late_order", "missing_item", "wrong_item", "quality", "other"],
+    );
+    // No discount code from here without the right to manage codes (plan A2).
+    assert.equal(view.container.querySelector('a[href^="/growth?customer="]'), null);
     assert.ok(view.get('input[name="user"][value="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"]'));
+  });
+
+  it("links to a discount code for this customer for an administrator who manages codes (plan A2)", async () => {
+    apiAnswers(customerApi(["admin.order.view", "admin.growth.manage"]));
+    view = await render(await CustomerPage({ params: Promise.resolve({ customer: CUSTOMER }), searchParams: Promise.resolve({}) }));
+
+    assert.ok(view.get(`a[href="/growth?customer=${CUSTOMER}#new-code"]`));
+    assert.match(view.text(), /Give this customer a discount code/);
   });
 
   it("hides the gift and the account controls from an administrator without those rights", async () => {
@@ -215,7 +235,7 @@ describe("goodwill points (G-129)", () => {
 
   it("sends the points and reason with a key that is the same for the same form", async () => {
     apiAnswers(() => ({ status: 201, body: { data: { id: "l-1", points: 500, balance: 810 } } }));
-    const fields = { customer: CUSTOMER, points: "500", reason: "Order arrived late", form_id: "form-1" };
+    const fields = { customer: CUSTOMER, points: "500", reason: "Order arrived late", reason_code: "late_order", form_id: "form-1" };
 
     const result = await support.giveGoodwill(null, form(fields));
     await support.giveGoodwill(null, form(fields));
@@ -223,19 +243,26 @@ describe("goodwill points (G-129)", () => {
 
     assert.deepEqual(result, { ok: true, message: "500 points given. They now have 810 points." });
     assert.equal(apiCalls[0].path, `/admin/customers/${CUSTOMER}/goodwill`);
-    assert.deepEqual(apiCalls[0].body, { points: 500, reason: "Order arrived late" });
+    assert.deepEqual(apiCalls[0].body, { points: 500, reason: "Order arrived late", reason_code: "late_order" });
     assert.equal(key(apiCalls[0]), key(apiCalls[1]));
     assert.notEqual(key(apiCalls[0]), key(apiCalls[2]));
     assert.ok(revalidated.includes(`/customers/${CUSTOMER}`));
   });
 
   it("asks for a reason and passes on the API's limit", async () => {
-    const short = await support.giveGoodwill(null, form({ customer: CUSTOMER, points: "10", reason: "late" }));
+    const short = await support.giveGoodwill(null, form({ customer: CUSTOMER, points: "10", reason: "late", reason_code: "late_order" }));
     assert.equal(short.ok, false);
     assert.equal(apiCalls.length, 0);
 
+    // Plan S5: a reason from the list too, before anything is sent.
+    const unchosen = await support.giveGoodwill(null, form({ customer: CUSTOMER, points: "10", reason: "Order arrived late" }));
+    assert.deepEqual(unchosen, { ok: false, message: "Choose the reason from the list." });
+    const madeUp = await support.giveGoodwill(null, form({ customer: CUSTOMER, points: "10", reason: "Order arrived late", reason_code: "because" }));
+    assert.equal(madeUp.ok, false);
+    assert.equal(apiCalls.length, 0);
+
     apiAnswers(() => apiError(422, "VALIDATION_FAILED", "Check the form.", { points: ["Give between 1 and 50000 points at a time."] }));
-    const refused = await support.giveGoodwill(null, form({ customer: CUSTOMER, points: "60000", reason: "Very late order" }));
+    const refused = await support.giveGoodwill(null, form({ customer: CUSTOMER, points: "60000", reason: "Very late order", reason_code: "quality" }));
     assert.equal(refused.ok, false);
     assert.match(refused.message, /Give between 1 and 50000 points at a time\./);
   });

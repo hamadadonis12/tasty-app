@@ -366,3 +366,81 @@ describe("cities and rates (G-117, G-122)", () => {
     assert.deepEqual(apiCalls[0].body, { base_currency: "USD", quote_currency: "CDF", rate: "2850.5", note: null });
   });
 });
+
+describe("growth: codes in customers' My codes (G-127, plan A2)", () => {
+  let GrowthPage: typeof import("../src/app/(console)/growth/page.tsx").default;
+  const CUSTOMER = "11111111-2222-3333-4444-555555555555";
+
+  before(async () => {
+    GrowthPage = (await import("../src/app/(console)/growth/page.tsx")).default;
+  });
+
+  const code = (over: Record<string, unknown> = {}) => ({
+    id: "c0de0000-0000-0000-0000-000000000001", code: "RENTREE", kind: "percent", percent_bps: 1500, amount_minor: 0, currency: "CDF",
+    min_subtotal_minor: 0, max_discount_minor: null, starts_at: "2026-12-01T00:00:00+00:00", ends_at: null, max_uses_total: null,
+    max_uses_per_customer: 1, uses_count: 0, first_order_only: false, restaurant: null, city: null, active: true, listed: false, customer: null,
+    ...over,
+  });
+
+  function growthApi(codes: unknown[]) {
+    return (call: { path: string }) => {
+      if (call.path.startsWith("/admin/discount-codes")) return { body: { data: codes, meta: { page: 1, per_page: 50, total: codes.length } } };
+      if (call.path.startsWith("/admin/loyalty-tiers")) return { body: { data: [] } };
+      return { body: { data: [], meta: { page: 1, per_page: 50, total: 0 } } };
+    };
+  }
+
+  const sent = (index: number) => apiCalls[index].body as Record<string, unknown>;
+
+  it("shows which codes are in My codes and which belong to one customer, and fills the customer from the link", async () => {
+    apiAnswers(growthApi([
+      code(),
+      code({ id: "c0de0000-0000-0000-0000-000000000002", code: "NOEL", listed: true }),
+      code({ id: "c0de0000-0000-0000-0000-000000000003", code: "SORRY", customer: { id: CUSTOMER, name: "Didier Mbuyi" } }),
+    ]));
+    view = await render(await GrowthPage({ searchParams: Promise.resolve({ customer: CUSTOMER }) }));
+
+    assert.match(view.text(), /In My codes/);
+    assert.match(view.text(), /For Didier Mbuyi only/);
+    // Listed and unlisted codes can be switched; a customer's own code needs no switch.
+    const switches = view.container.querySelectorAll('input[name="listed"][type="hidden"]');
+    assert.deepEqual([...switches].map((input) => input.getAttribute("value")), ["1", "0"]);
+    assert.equal((view.get('input[name="customer_id"]') as HTMLInputElement).value, CUSTOMER);
+    assert.ok(view.get('input[type="checkbox"][name="listed"]'));
+  });
+
+  it("ignores a customer in the link that is not an id", async () => {
+    apiAnswers(growthApi([]));
+    view = await render(await GrowthPage({ searchParams: Promise.resolve({ customer: "<script>" }) }));
+
+    assert.equal((view.get('input[name="customer_id"]') as HTMLInputElement).value, "");
+  });
+
+  it("sends whether a new code is listed and who it is for, and refuses a customer that is not an id", async () => {
+    const fields = { code: "SORRY", kind: "fixed", amount: "500", currency: "CDF", max_uses_per_customer: "1" };
+
+    const wrong = await actions.createDiscountCode(null, form({ ...fields, customer_id: "Didier" }));
+    assert.equal(wrong.ok, false);
+    assert.equal(apiCalls.length, 0);
+
+    apiAnswers(() => ({ status: 201, body: { data: code() } }));
+    await actions.createDiscountCode(null, form({ ...fields, customer_id: CUSTOMER }));
+    await actions.createDiscountCode(null, form({ ...fields, code: "NOEL", listed: "on" }));
+
+    assert.equal(apiCalls[0].path, "/admin/discount-codes");
+    assert.deepEqual({ listed: sent(0).listed, customer_id: sent(0).customer_id }, { listed: false, customer_id: CUSTOMER });
+    assert.deepEqual({ listed: sent(1).listed, customer_id: sent(1).customer_id }, { listed: true, customer_id: null });
+  });
+
+  it("lists a code in My codes, or takes it out", async () => {
+    apiAnswers(() => ({ body: { data: code({ listed: true }) } }));
+    const done = await actions.listDiscountCode(null, form({ code: "c0de0000-0000-0000-0000-000000000001", listed: "1" }));
+    await actions.listDiscountCode(null, form({ code: "c0de0000-0000-0000-0000-000000000001", listed: "0" }));
+
+    assert.equal(done.ok, true);
+    assert.equal(apiCalls[0].path, "/admin/discount-codes/c0de0000-0000-0000-0000-000000000001");
+    assert.deepEqual(apiCalls[0].body, { listed: true });
+    assert.deepEqual(apiCalls[1].body, { listed: false });
+    assert.ok(revalidated.includes("/growth"));
+  });
+});

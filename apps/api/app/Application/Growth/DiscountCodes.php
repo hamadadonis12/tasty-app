@@ -15,6 +15,7 @@ use App\Models\Customer;
 use App\Models\DiscountCode;
 use App\Models\DiscountRedemption;
 use App\Models\Order;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  *
  * The limits are the point: a code has a total number of uses, a number per
  * customer, an optional minimum basket, a cap on the discount, dates, and can
- * be tied to a restaurant, a city or a customer's first order. All of them are
+ * be tied to a restaurant, a city, one customer or a customer's first order. All of them are
  * checked when the cart is priced and again when the order is placed, under
  * the customer's lock and a lock on the code - two phones racing for the last
  * use get one success and one refusal. A code used on an order that is then
@@ -33,6 +34,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class DiscountCodes
 {
+    /** At most this many codes in one customer's list. */
+    private const MOST_LISTED = 50;
+
     public function __construct(private readonly ExchangeRates $rates) {}
 
     public static function normalise(string $code): string
@@ -54,49 +58,7 @@ final class DiscountCodes
             $this->refuse('unknown');
         }
 
-        if (! $record->getAttribute('active')) {
-            $this->refuse('inactive');
-        }
-
-        if ($record->getAttribute('starts_at') !== null && $record->getAttribute('starts_at')->isFuture()) {
-            $this->refuse('not_started');
-        }
-
-        if ($record->getAttribute('ends_at') !== null && $record->getAttribute('ends_at')->isPast()) {
-            $this->refuse('expired');
-        }
-
-        $maxTotal = $record->getAttribute('max_uses_total');
-        if ($maxTotal !== null && (int) $record->getAttribute('uses_count') >= (int) $maxTotal) {
-            $this->refuse('exhausted');
-        }
-
-        $restaurantId = $record->getAttribute('restaurant_id');
-        if ($restaurantId !== null && (int) $restaurantId !== (int) $branch->restaurant_id) {
-            $this->refuse('wrong_restaurant');
-        }
-
-        $cityId = $record->getAttribute('city_id');
-        if ($cityId !== null && (int) $cityId !== (int) $branch->getAttribute('city_id')) {
-            $this->refuse('wrong_city');
-        }
-
-        $used = DiscountRedemption::where('discount_code_id', $record->getKey())
-            ->where('customer_id', $customer->id)
-            ->where('status', 'applied')
-            ->count();
-        if ($used >= (int) $record->getAttribute('max_uses_per_customer')) {
-            $this->refuse('already_used');
-        }
-
-        if ($record->getAttribute('first_order_only')) {
-            $earlier = Order::where('customer_id', $customer->id)
-                ->where('status', '!=', OrderStatus::Cancelled->value)
-                ->exists();
-            if ($earlier) {
-                $this->refuse('first_order_only');
-            }
-        }
+        $this->check($record, $customer, $branch);
 
         $codeCurrency = Currency::from((string) $record->getAttribute('currency'));
         $minimum = $this->in(Money::of((int) $record->getAttribute('min_subtotal_minor'), $codeCurrency), $subtotal->currency);
@@ -122,6 +84,134 @@ final class DiscountCodes
             'amount_minor' => $amount,
             'currency' => $subtotal->currency->value,
         ];
+    }
+
+    /**
+     * The codes this customer can use now, for "My codes" (plan A2): the
+     * listed codes and the ones given to them, each passed through the same
+     * checks as checkout (check() below), so the list never offers a code
+     * checkout would refuse for a reason other than the basket itself.
+     *
+     * With the branch of the customer's bag, each code also says whether it
+     * works for that restaurant (`applies_to_bag`) and, when it does not,
+     * why, in checkout's own words. Without one, `applies_to_bag` is null.
+     * The minimum order is a condition shown, not checked: the list does
+     * not know the basket.
+     *
+     * @return list<array{code: DiscountCode, for_you: bool, applies_to_bag: bool|null, bag_reason: string|null, bag_message: string|null}>
+     */
+    public function availableTo(Customer $customer, ?string $branchPublicId = null): array
+    {
+        $branch = $branchPublicId === null ? null : Branch::where('public_id', $branchPublicId)->first();
+        $now = now();
+
+        $candidates = DiscountCode::query()
+            ->with(['restaurant:id,public_id,name', 'city:id,public_id,name'])
+            ->where('active', true)
+            ->where('starts_at', '<=', $now)
+            ->where(fn (Builder $q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $now))
+            ->where(fn (Builder $q) => $q->whereNull('max_uses_total')->orWhereColumn('uses_count', '<', 'max_uses_total'))
+            ->where(fn (Builder $q) => $q->where('customer_id', $customer->id)
+                ->orWhere(fn (Builder $listed) => $listed->where('listed', true)->whereNull('customer_id')))
+            // Ending soonest first; codes with no end after.
+            ->orderByRaw('ends_at is null, ends_at')
+            ->orderBy('id')
+            ->limit(self::MOST_LISTED)
+            ->get();
+
+        $found = [];
+        foreach ($candidates as $record) {
+            if ($this->refusal($record, $customer, null) !== null) {
+                continue;
+            }
+
+            $bag = $branch === null ? null : $this->refusal($record, $customer, $branch);
+
+            $found[] = [
+                'code' => $record,
+                'for_you' => $record->getAttribute('customer_id') !== null,
+                'applies_to_bag' => $branch === null ? null : $bag === null,
+                'bag_reason' => $bag?->details['reason'] ?? null,
+                'bag_message' => $bag?->getMessage(),
+            ];
+        }
+
+        return $found;
+    }
+
+    /** Why checkout would refuse this code to this customer, or null. */
+    private function refusal(DiscountCode $record, Customer $customer, ?Branch $branch): ?DomainException
+    {
+        try {
+            $this->check($record, $customer, $branch);
+
+            return null;
+        } catch (DomainException $e) {
+            return $e;
+        }
+    }
+
+    /**
+     * Every rule a code must pass apart from the basket's amount: switched
+     * on, within its dates, uses left overall and for this customer, the
+     * customer's own if given to someone, a first order when it says so,
+     * and, when a branch is given, that branch's restaurant and city.
+     * Checkout (quote) and "My codes" (availableTo) both ask here, so they
+     * cannot disagree.
+     */
+    private function check(DiscountCode $record, Customer $customer, ?Branch $branch): void
+    {
+        if (! $record->getAttribute('active')) {
+            $this->refuse('inactive');
+        }
+
+        if ($record->getAttribute('starts_at') !== null && $record->getAttribute('starts_at')->isFuture()) {
+            $this->refuse('not_started');
+        }
+
+        if ($record->getAttribute('ends_at') !== null && $record->getAttribute('ends_at')->isPast()) {
+            $this->refuse('expired');
+        }
+
+        $maxTotal = $record->getAttribute('max_uses_total');
+        if ($maxTotal !== null && (int) $record->getAttribute('uses_count') >= (int) $maxTotal) {
+            $this->refuse('exhausted');
+        }
+
+        // Given to one customer (plan A2): nobody else may use it.
+        $owner = $record->getAttribute('customer_id');
+        if ($owner !== null && (int) $owner !== (int) $customer->id) {
+            $this->refuse('other_customer');
+        }
+
+        if ($branch !== null) {
+            $restaurantId = $record->getAttribute('restaurant_id');
+            if ($restaurantId !== null && (int) $restaurantId !== (int) $branch->restaurant_id) {
+                $this->refuse('wrong_restaurant');
+            }
+
+            $cityId = $record->getAttribute('city_id');
+            if ($cityId !== null && (int) $cityId !== (int) $branch->getAttribute('city_id')) {
+                $this->refuse('wrong_city');
+            }
+        }
+
+        $used = DiscountRedemption::where('discount_code_id', $record->getKey())
+            ->where('customer_id', $customer->id)
+            ->where('status', 'applied')
+            ->count();
+        if ($used >= (int) $record->getAttribute('max_uses_per_customer')) {
+            $this->refuse('already_used');
+        }
+
+        if ($record->getAttribute('first_order_only')) {
+            $earlier = Order::where('customer_id', $customer->id)
+                ->where('status', '!=', OrderStatus::Cancelled->value)
+                ->exists();
+            if ($earlier) {
+                $this->refuse('first_order_only');
+            }
+        }
     }
 
     /**
@@ -182,6 +272,7 @@ final class DiscountCodes
             'wrong_restaurant' => __('That discount code is for a different restaurant.'),
             'wrong_city' => __('That discount code is not valid in this city.'),
             'already_used' => __('You have already used that discount code.'),
+            'other_customer' => __('That discount code belongs to another account.'),
             'first_order_only' => __('That discount code is for a first order only.'),
             'minimum_not_met' => __('Your order is below the minimum for that discount code.'),
         ];

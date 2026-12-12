@@ -185,6 +185,14 @@ export default async function CustomerPage({
             <GoodwillForm customerId={customer.id} maxPerGrant={customer.loyalty.goodwill_max_per_grant} left={goodwillLeft} />
           </div>
         )}
+        {/* A discount code only this customer can use, in their "My codes" (plan A2). */}
+        {may("admin.growth.manage") && !deleted && (
+          <p className="mb-4 text-sm">
+            <Link href={`/growth?customer=${customer.id}#new-code`} className="underline">
+              {t("customers.giveCode")}
+            </Link>
+          </p>
+        )}
         {ledger.items.length === 0 ? (
           <Empty title={t("customers.noPoints")} />
         ) : (
@@ -204,6 +212,10 @@ export default async function CustomerPage({
                 <td className="py-2 pr-3">
                   {/* A partial give-back is a "reversed" entry, but the order was not cancelled. */}
                   {entry.note_code === "item_taken_off" ? t("customers.noteCode.item_taken_off") : t(`customers.reason.${entry.reason}` as MessageKey)}
+                  {/* Why support gave it, as the customer is told (plan S5). */}
+                  {entry.goodwill_reason && (
+                    <span className="block text-xs text-black/60">{t(`customers.goodwillReasonCode.${entry.goodwill_reason}`)}</span>
+                  )}
                   {entry.order_reference && entry.order_id && (
                     <Link href={`/orders/${entry.order_id}`} className="ml-1 underline">
                       {entry.order_reference}

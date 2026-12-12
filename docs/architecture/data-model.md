@@ -737,12 +737,15 @@ It is not a language preference of the person (tracker N-10, rule in
 | `created_by` | bigint | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `listed` | boolean |  | `false` |
+| `customer_id` | bigint | yes |  |
 
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
 - Rule: `CHECK (((((kind)::text = 'percent'::text) AND ((percent_bps >= 1) AND (percent_bps <= 10000))) OR (((kind)::text = 'fixed'::text) AND (amount_minor > 0))))`
 - Rule: `CHECK (((max_uses_total IS NULL) OR (uses_count <= max_uses_total)))`
 - Link: `FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL`
+- Link: `FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (restaurant_id) REFERENCES restaurants(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (code)`
 - Unique: `UNIQUE (public_id)`
@@ -1299,7 +1302,9 @@ Partitioned by day; one partition per day plus a catch-all.
 | `occurred_at` | timestamp(0) with time zone |  |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `goodwill_reason` | character varying(24) | yes |  |
 
+- Rule: `CHECK (((goodwill_reason IS NULL) OR (((reason)::text = 'goodwill'::text) AND ((goodwill_reason)::text = ANY ((ARRAY['late_order'::character varying, 'missing_item'::character varying, 'wrong_item'::character varying, 'quality'::character varying, 'other'::character varying])::text[])))))`
 - Rule: `CHECK (((reason)::text = ANY ((ARRAY['earned'::character varying, 'redeemed'::character varying, 'reversed'::character varying, 'adjustment'::character varying, 'bonus'::character varying, 'referral'::character varying, 'goodwill'::character varying])::text[]))) NOT VALID`
 - Link: `FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT`
