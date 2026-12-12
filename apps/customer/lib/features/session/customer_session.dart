@@ -161,6 +161,15 @@ class CustomerSession extends ChangeNotifier {
 
   static const _pointKey = 'tastylife.delivery_point';
 
+  /// The last restaurant list read, with the place it was read for, shown
+  /// at once on the next launch while it is read again (plan F8).
+  static const _listKey = 'tastylife.restaurant_list';
+
+  /// How old a kept list may be and still be shown while the new one loads.
+  /// Older than this, the places and their states have moved on too much:
+  /// grey placeholders are more honest.
+  static const keptListMaxAge = Duration(hours: 3);
+
   AuthRepository get auth => _auth;
   DiscoveryRepository get discovery => _discovery;
   LoyaltyRepository get loyalty => _loyalty;
@@ -210,6 +219,10 @@ class CustomerSession extends ChangeNotifier {
   ApiFailure? get discoveryFailure => _discoveryFailure;
   LocationProblem? get locationProblem => _locationProblem;
   bool get isLocating => _locating;
+
+  /// True while a list kept from before (an earlier launch, or this place
+  /// chosen earlier) is on screen and the new one is being read.
+  bool get isRefreshingKeptList => _showingKeptList;
 
   /// True when we asked and the answer was "nobody delivers there".
   bool get isOutsideCoverage =>
@@ -297,6 +310,7 @@ class CustomerSession extends ChangeNotifier {
     // Where the customer chose last time, if Android closed the app since
     // (audit CA-20); otherwise their default address.
     _point = await _rememberedPoint() ?? (isAuthenticated ? _defaultPointFor(_addresses) : _point);
+    await _restoreKeptList();
 
     notifyListeners();
 
@@ -507,6 +521,8 @@ class CustomerSession extends ChangeNotifier {
       try {
         if (point == null) {
           await memory.remove(_pointKey);
+          // The list was read for that place: it goes with it.
+          await memory.remove(_listKey);
         } else {
           await memory.setString(_pointKey, jsonEncode(point.toJson()));
         }
@@ -637,10 +653,29 @@ class CustomerSession extends ChangeNotifier {
         shown.lat == point.lat &&
         shown.lng == point.lng;
 
-    if (!keep) {
+    // A place other than the one on screen, read before for exactly this
+    // point (an earlier launch, or chosen earlier): its list shows at once
+    // and is read again behind it (plan F8). Never another place's list -
+    // that is what clearing above protects against - and not when the
+    // customer chooses the place already on screen again, which asks afresh.
+    final rereading = shown != null &&
+        _discoveryStatus == DiscoveryStatus.loaded &&
+        shown.lat == point.lat &&
+        shown.lng == point.lng;
+    final kept = keep || rereading ? null : _keptListFor(point);
+
+    if (kept != null) {
+      _restaurants = kept;
+      _discoveryStatus = DiscoveryStatus.loaded;
+      _discoveryFailure = null;
+      _discoveryPoint = point;
+      _showingKeptList = true;
+      notifyListeners();
+    } else if (!keep) {
       _discoveryStatus = DiscoveryStatus.loading;
       _restaurants = const [];
       _discoveryFailure = null;
+      _showingKeptList = false;
       notifyListeners();
     }
 
@@ -651,14 +686,23 @@ class CustomerSession extends ChangeNotifier {
     // for the previous point used to overwrite the list for the new one.
     if (asked != _discoveryRequest) return;
 
-    if (keep && result.valueOrNull == null) return;
+    if ((keep || kept != null) && result.valueOrNull == null) {
+      // No answer: the list on screen stays rather than an error.
+      if (_showingKeptList) {
+        _showingKeptList = false;
+        notifyListeners();
+      }
+      return;
+    }
 
     _discoveryPoint = point;
+    _showingKeptList = false;
 
     result.fold(
       (list) {
         _restaurants = list;
         _discoveryStatus = DiscoveryStatus.loaded;
+        _keepList(point, list);
       },
       (failure) {
         _discoveryFailure = failure;
@@ -667,6 +711,85 @@ class CustomerSession extends ChangeNotifier {
     );
 
     notifyListeners();
+  }
+
+  // --- Lists kept for an instant start (plan F8) ----------------------------
+
+  /// Lists read this launch, by exact point, so going back to a place shows
+  /// its restaurants at once. A few places at most.
+  final Map<String, _KeptList> _keptLists = {};
+  static const _keptListCount = 5;
+  bool _showingKeptList = false;
+
+  /// The clock for kept lists, replaceable in tests.
+  @visibleForTesting
+  DateTime Function() listClock = DateTime.now;
+
+  static String _placeKey(double lat, double lng) => '$lat,$lng';
+
+  List<ServiceableRestaurant>? _keptListFor(DeliveryPoint point) {
+    final kept = _keptLists[_placeKey(point.lat, point.lng)];
+    if (kept == null) return null;
+    if (listClock().difference(kept.readAt) > keptListMaxAge) return null;
+    return kept.restaurants;
+  }
+
+  /// Keep [list] for [point]: in memory, and on the phone for the next
+  /// launch. Only a list with restaurants in it: "nobody delivers here" is
+  /// asked again rather than shown from memory.
+  void _keepList(DeliveryPoint point, List<ServiceableRestaurant> list) {
+    if (list.isEmpty) return;
+    final readAt = listClock();
+    final key = _placeKey(point.lat, point.lng);
+    _keptLists.remove(key);
+    _keptLists[key] = _KeptList(list, readAt);
+    while (_keptLists.length > _keptListCount) {
+      _keptLists.remove(_keptLists.keys.first);
+    }
+
+    final memory = _memory;
+    // Only rows exactly as the API sent them can be written down.
+    if (memory == null || list.any((r) => r.source == null)) return;
+    unawaited(() async {
+      try {
+        await memory.setString(
+          _listKey,
+          jsonEncode({
+            'lat': point.lat,
+            'lng': point.lng,
+            'read_at': readAt.toUtc().toIso8601String(),
+            'restaurants': [for (final r in list) r.source],
+          }),
+        );
+      } catch (_) {
+        // Not kept: the next launch shows grey placeholders instead.
+      }
+    }());
+  }
+
+  /// The list kept on the phone from the last launch, if it was read for
+  /// the place the customer is at now and is recent enough.
+  Future<void> _restoreKeptList() async {
+    final memory = _memory;
+    final point = _point;
+    if (memory == null || point == null) return;
+    try {
+      final raw = await memory.getString(_listKey);
+      if (raw == null) return;
+      final json = jsonDecode(raw);
+      if (json is! Map) return;
+      if (json['lat'] != point.lat || json['lng'] != point.lng) return;
+      final readAt = DateTime.tryParse(json['read_at'] as String? ?? '');
+      if (readAt == null || listClock().difference(readAt) > keptListMaxAge) return;
+      final rows = ((json['restaurants'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => ServiceableRestaurant.fromJson(e.cast<String, dynamic>()))
+          .toList(growable: false);
+      if (rows.isEmpty) return;
+      _keptLists[_placeKey(point.lat, point.lng)] = _KeptList(rows, readAt);
+    } catch (_) {
+      // Unreadable: grey placeholders, then the list as usual.
+    }
   }
 
   // --- Signing in ------------------------------------------------------------
@@ -983,8 +1106,17 @@ class CustomerSession extends ChangeNotifier {
 
     if (point != null && point.isSaved) {
       _point = null;
+      _keptLists.clear();
     }
 
     notifyListeners();
   }
+}
+
+/// A restaurant list and when it was read.
+class _KeptList {
+  const _KeptList(this.restaurants, this.readAt);
+
+  final List<ServiceableRestaurant> restaurants;
+  final DateTime readAt;
 }

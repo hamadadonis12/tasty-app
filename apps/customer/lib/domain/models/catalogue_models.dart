@@ -37,6 +37,7 @@ class ServiceableRestaurant {
     this.smallOrderThresholdCentimes,
     this.smallOrderFeeCentimes,
     this.offers = const [],
+    this.source,
   });
 
   factory ServiceableRestaurant.fromJson(Map<String, dynamic> json) {
@@ -79,6 +80,7 @@ class ServiceableRestaurant {
           .map((e) => StorefrontOffer.fromJson(e.cast<String, dynamic>()))
           .whereType<StorefrontOffer>()
           .toList(growable: false),
+      source: json,
     );
   }
 
@@ -143,6 +145,11 @@ class ServiceableRestaurant {
 
   /// Advertised discount codes open to this branch now, best first.
   final List<StorefrontOffer> offers;
+
+  /// The API's row as it came, so the last list can be kept on the phone
+  /// and shown at once on the next launch (plan F8). Null when the row was
+  /// built in code.
+  final Map<String, dynamic>? source;
 
   /// Open, busy, paused, closed... as the server decided it, or worked out
   /// from is_open, orderable and next_opening_at for an API without it.
