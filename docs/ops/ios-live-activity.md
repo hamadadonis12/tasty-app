@@ -181,10 +181,11 @@ checklist. Allow about an hour.
    **Runner** only.
 4. **Extension settings**:
    - Project > Info > Configurations: for **each** configuration (Debug,
-     Release, Profile) set the OrderWidgets line to **AppGroup** (the file
-     `Flutter/AppGroup.xcconfig`; add it to the project first, no target,
-     if it is not in the list). Leave Runner on Debug / Release as Flutter
-     made it.
+     Release, Profile) set the OrderWidgets line to
+     `OrderWidgets/OrderWidgets.xcconfig` (add it to the project first, no
+     target, if it is not in the list). It includes both Flutter's generated
+     values and `Flutter/AppGroup.xcconfig`. Leave Runner on Debug / Release
+     as Flutter made it.
    - OrderWidgets target > Build Settings > Product Bundle Identifier:
      `$(WIDGET_BUNDLE_ID)` (it must show
      `com.hagobsarkissian.tastylife.OrderWidgets`).
@@ -296,9 +297,9 @@ them all together.
 1. Add the new file `OrderWidgets/OrderCardView.swift` to the
    **OrderWidgets** target (right-click the OrderWidgets group > Add Files,
    target OrderWidgets only).
-2. Add `Flutter/AppGroup.xcconfig` to the project (no target) and set it as
-   the OrderWidgets configuration file for Debug, Release and Profile
-   (step 4). Set the two Product Bundle Identifiers to
+2. Make sure the OrderWidgets configuration file for Debug, Release and
+   Profile is `OrderWidgets/OrderWidgets.xcconfig`, which now includes
+   `Flutter/AppGroup.xcconfig` (step 4). Set the two Product Bundle Identifiers to
    `$(CUSTOMER_BUNDLE_ID)` (Runner) and `$(WIDGET_BUNDLE_ID)`
    (OrderWidgets) (steps 4 and 5).
 3. The group is now `group.com.hagobsarkissian.tastylife` (it was

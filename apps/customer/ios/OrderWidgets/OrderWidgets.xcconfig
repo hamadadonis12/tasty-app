@@ -1,4 +1,6 @@
 // The widget extension's base settings: Flutter's generated values, so the
 // extension's version and build number always match the app's (the App Store
-// refuses a mismatch). See docs/ops/ios-live-activity.md.
+// refuses a mismatch), and the bundle ids and App Group shared with the app
+// (Flutter/AppGroup.xcconfig). See docs/ops/ios-live-activity.md.
 #include "../Flutter/Generated.xcconfig"
+#include "../Flutter/AppGroup.xcconfig"

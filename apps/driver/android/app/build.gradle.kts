@@ -78,10 +78,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-    }
-
     defaultConfig {
         // The store identity; never change it after the first release.
         applicationId = "com.tastylife.driver"
@@ -135,6 +131,14 @@ android {
                 signingConfigs.getByName("debug")
             }
         }
+    }
+}
+
+// Kotlin 2.3 (needed by the Firebase Analytics library) refuses the old
+// kotlinOptions.jvmTarget string, as in the customer app.
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 
