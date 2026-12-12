@@ -30,7 +30,7 @@ import '../../l10n/app_localizations.dart';
 ///
 /// It covers four backend states - KYC blocked, offline, idle, and waiting on
 /// a location - and none of them is decided here: the session reports what
-/// the server said and this chooses a layout for it. See docs/design.md.
+/// the server said and this chooses a layout for it. See docs/map-first.md.
 class DriverDashboardScreen extends StatefulWidget {
   const DriverDashboardScreen({super.key});
 

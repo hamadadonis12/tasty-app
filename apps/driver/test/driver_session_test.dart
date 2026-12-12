@@ -935,4 +935,180 @@ void main() {
       expect(repository.calls, containsAllInOrder(['forgotPassword:0891234567', 'resetPassword:0891234567:123456']));
     });
   });
+
+  _optionalFigures();
+
+  group('location on the home map', () {
+    Future<void> settle() => Future<void>.delayed(Duration.zero);
+
+    test('never asked: the explainer comes first, and nothing prompts by itself', () async {
+      location = FakeLocationService(
+        const LocationReading(availability: LocationAvailability.permissionDenied),
+        accessState: LocationAccess.notAsked,
+        afterRequest: LocationAccess.granted,
+      );
+      session = build();
+      addTearDown(session.dispose);
+      repository.profileResult = Success(profileFixture(online: false));
+
+      await session.restore();
+      await settle();
+
+      expect(session.locationAccess, LocationAccess.notAsked);
+      expect(session.needsLocationExplainer, isTrue);
+      expect(location.requests, 0);
+
+      // "Allow location" shows the phone's prompt once; allowed, the map
+      // finds the driver straight away.
+      location.reading = const LocationReading(
+        availability: LocationAvailability.ready,
+        position: DriverPosition(lat: -4.3167, lng: 15.3),
+      );
+      await session.requestLocationAccess();
+
+      expect(location.requests, 1);
+      expect(session.needsLocationExplainer, isFalse);
+      expect(session.location?.position, isNotNull);
+    });
+
+    test('"Not now" puts the explainer away for this time', () async {
+      location = FakeLocationService(
+        const LocationReading(availability: LocationAvailability.permissionDenied),
+        accessState: LocationAccess.notAsked,
+      );
+      session = build();
+      addTearDown(session.dispose);
+      repository.profileResult = Success(profileFixture(online: false));
+      await session.restore();
+      await settle();
+
+      session.dismissLocationExplainer();
+
+      expect(session.needsLocationExplainer, isFalse);
+      expect(location.requests, 0);
+    });
+
+    test('a driver who cannot work yet is not asked', () async {
+      location = FakeLocationService(
+        const LocationReading(availability: LocationAvailability.permissionDenied),
+        accessState: LocationAccess.notAsked,
+      );
+      session = build();
+      addTearDown(session.dispose);
+      repository.profileResult = Success(profileFixture(kyc: 'pending', online: false));
+      await session.restore();
+      await settle();
+
+      expect(session.needsLocationExplainer, isFalse);
+    });
+
+    test('offline, the map finds and follows the driver without telling the server', () async {
+      session = build();
+      addTearDown(session.dispose);
+      repository.profileResult = Success(profileFixture(online: false));
+
+      await session.restore();
+      await settle();
+
+      // Read on opening the app: no more "position not known yet".
+      expect(session.location?.position, isNotNull);
+
+      location.onScreenPositions.add(const DriverPosition(lat: -4.33, lng: 15.29));
+      await settle();
+
+      expect(session.location?.position?.lat, -4.33);
+      // Off shift, nothing is sent.
+      expect(repository.calls.where((c) => c.startsWith('location:')), isEmpty);
+    });
+
+    test('put away, the offline map stops following', () async {
+      session = build();
+      addTearDown(session.dispose);
+      repository.profileResult = Success(profileFixture(online: false));
+      await session.restore();
+      await settle();
+
+      session.appPaused();
+      location.onScreenPositions.add(const DriverPosition(lat: -4.40, lng: 15.20));
+      await settle();
+
+      expect(session.location?.position?.lat, isNot(-4.40));
+    });
+
+    test('refused for good: fixing it opens the phone\'s settings, it does not ask again', () async {
+      location = _SettingsRecordingLocation(
+        const LocationReading(availability: LocationAvailability.permissionDeniedForever),
+        accessState: LocationAccess.deniedForever,
+      );
+      session = build();
+      addTearDown(session.dispose);
+      repository.profileResult = Success(profileFixture(online: false));
+      await session.restore();
+      await settle();
+
+      await session.fixLocation();
+
+      expect((location as _SettingsRecordingLocation).opened, [LocationAvailability.permissionDeniedForever]);
+      expect(location.requests, 0);
+    });
+  });
+}
+
+/// The figures the redesigned screens show only when the server sends them.
+void _optionalFigures() {
+  group('figures the server may send', () {
+    test('rating and photo on the profile; nothing made up when absent', () {
+      final base = {
+        'id': 'p',
+        'name': 'Patrick Mulumba',
+        'kyc': {'status': 'approved'},
+      };
+      final rated = DriverProfile.fromJson({
+        ...base,
+        'rating': {'average': 4.8, 'count': 120},
+        'photo_url': 'https://cdn.example/p.jpg',
+      });
+      expect(rated.rating?.average, 4.8);
+      expect(rated.rating?.count, 120);
+      expect(rated.photoUrl, 'https://cdn.example/p.jpg');
+
+      final unrated = DriverProfile.fromJson({...base, 'rating': {'average': null, 'count': 0}});
+      expect(unrated.rating?.average, isNull);
+
+      final plain = DriverProfile.fromJson({...base, 'photo_url': 'http://insecure.example/p.jpg'});
+      expect(plain.rating, isNull);
+      // Only a secure address is loaded.
+      expect(plain.photoUrl, isNull);
+    });
+
+    test('online time and accepted share on the earnings', () {
+      final summary = EarningsSummary.fromJson({
+        'period': 'today',
+        'currency': 'CDF',
+        'total_centimes': 0,
+        'delivery_count': 0,
+        'online_seconds': 12000,
+        'acceptance_rate': 92.5,
+      });
+      expect(summary.onlineSeconds, 12000);
+      expect(summary.acceptanceRate, 92.5);
+
+      final older = EarningsSummary.fromJson({'period': 'today', 'currency': 'CDF', 'total_centimes': 0});
+      expect(older.onlineSeconds, isNull);
+      expect(older.acceptanceRate, isNull);
+    });
+  });
+}
+
+/// Records which settings page the app asked the phone to open.
+class _SettingsRecordingLocation extends FakeLocationService {
+  _SettingsRecordingLocation(super.reading, {super.accessState});
+
+  final opened = <LocationAvailability>[];
+
+  @override
+  Future<bool> openSettings(LocationAvailability availability) async {
+    opened.add(availability);
+    return true;
+  }
 }

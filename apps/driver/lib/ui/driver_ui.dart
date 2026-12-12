@@ -959,6 +959,9 @@ class DriverChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      // A width limit, so the label can shorten itself even inside a Row
+      // that gives the chip all the room it asks for.
+      constraints: const BoxConstraints(maxWidth: 260),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(color: background, borderRadius: TastyRadii.pillRadius),
       child: Row(

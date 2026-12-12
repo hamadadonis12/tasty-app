@@ -42,6 +42,26 @@ follows them while the app is on screen. Off shift, that position stays on
 the phone: nothing is sent to the server until the driver goes online, and
 the offline stream stops when the app is put away.
 
+### Figures that appear when the server sends them
+
+The home sheet and the menu have room for figures the API does not send to
+the app yet. Each one shows as soon as the server adds it, and is left out
+until then, never made up:
+
+- `rating` on `GET /driver/profile`: `{"average": 4.8, "count": 120}`, the same
+  shape as restaurant ratings (`OrderRatings::summary`; the drivers table
+  already keeps `rating_count` and `rating_total`). Shown in the menu and
+  on the home sheet.
+- `photo_url` on `GET /driver/profile`: an `https://` address of the profile
+  photo. The initials stand in for it otherwise.
+- `online_seconds` and `acceptance_rate` (0 to 100) on
+  `GET /driver/earnings`, for the period asked. Shown on the home sheet.
+  Online time needs the server to record when drivers go online and
+  offline, which it does not do yet.
+
+The earnings screen says how pay is sent; a next-payout date needs a payout
+calendar on the server.
+
 ### Setting up the key (as in the customer app)
 
 The key is never committed.

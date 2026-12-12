@@ -19,7 +19,7 @@ import 'street_map.dart';
 ///   over it, and Navigate still hands the road route to Google Maps or Waze.
 ///
 /// The markers are still passed in either way, so a screen does not need to
-/// know which one it is on. See docs/design.md.
+/// know which one it is on. See docs/map-first.md.
 class DriverMap extends StatelessWidget {
   const DriverMap({
     super.key,

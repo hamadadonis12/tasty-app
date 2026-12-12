@@ -9,9 +9,13 @@ import 'package:driver/features/delivery/delivery_screen.dart';
 import 'package:driver/features/earnings/earnings_screen.dart';
 import 'package:driver/features/handover/handover_sheet.dart';
 import 'package:driver/features/offers/offer_screen.dart';
+import 'package:driver/features/onboarding/location_permission_screen.dart';
+import 'package:driver/features/signup/documents_screen.dart';
 import 'package:driver/features/session/driver_session.dart';
 import 'package:driver/features/shell/driver_shell.dart';
 import 'package:driver/domain/models/delivery_models.dart';
+import 'package:driver/domain/models/driver_models.dart';
+import 'package:driver/services/location_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -259,5 +263,47 @@ void main() {
       size: const Size(320, 568),
       textScale: 2.0,
     );
+  });
+
+  // Added with the redesign (screens 17 to 19). Like the others, make them
+  // on the Mac with --update-goldens before they can be compared.
+  testWidgets('location explainer', (tester) async {
+    final repository = FakeDriverRepository()..profileResult = Success(profileFixture(online: false));
+    final session = buildSession(
+      repository,
+      location: FakeLocationService(
+        const LocationReading(availability: LocationAvailability.permissionDenied),
+        accessState: LocationAccess.notAsked,
+      ),
+    );
+    await session.restore();
+
+    await capture(tester, '17-location-explainer', const LocationPermissionScreen(), session: session);
+  });
+
+  testWidgets('documents', (tester) async {
+    final repository = FakeDriverRepository()..profileResult = Success(profileFixture());
+    repository.uploadedDocuments.addAll(const [
+      DriverDocumentStatus(id: 'd1', type: 'id_card', status: 'approved'),
+      DriverDocumentStatus(id: 'd2', type: 'licence', status: 'rejected', reviewNote: 'The photo is blurred.'),
+      DriverDocumentStatus(id: 'd3', type: 'photo', status: 'pending'),
+    ]);
+    final session = buildSession(repository);
+    await session.restore();
+
+    await capture(tester, '18-documents', const DriverDocumentsScreen(), session: session);
+  });
+
+  testWidgets('menu', (tester) async {
+    final repository = FakeDriverRepository()..profileResult = Success(profileFixture(online: false));
+    final session = buildSession(repository);
+    await session.restore();
+
+    await mount(tester, const DriverDashboardScreen(), session: session);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('open-menu')));
+    await tester.pumpAndSettle();
+
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screens/19-menu.png'));
   });
 }

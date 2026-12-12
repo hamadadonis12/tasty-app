@@ -41,7 +41,7 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // The key is in native configuration; ask there rather than trusting a
-    // build switch someone may forget (docs/design.md, "The map").
+    // build switch someone may forget (docs/map-first.md, "How the app knows there is a key").
     if (!widget.config.googleMapsConfigured) {
       widget.mapsKey.present().then((present) {
         if (present && mounted) setState(() => _mapsKeyPresent = true);
