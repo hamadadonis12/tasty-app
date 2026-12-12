@@ -33,10 +33,13 @@ abstract class DriverRepository {
 
   Future<Result<DriverProfile>> setAvailability({required bool online});
 
+  /// [madeUpBySoftware]: the phone says the position was made up (a
+  /// mock-location app, or simulated on iOS); see DriverPosition (B4).
   Future<Result<DriverLocationStatus>> reportLocation({
     required double lat,
     required double lng,
     int? accuracyMetres,
+    bool madeUpBySoftware = false,
   });
 
   Future<Result<List<DispatchOffer>>> offers();
