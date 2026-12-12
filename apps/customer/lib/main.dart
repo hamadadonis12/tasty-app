@@ -14,7 +14,9 @@ import 'features/privacy/consent_gate.dart';
 import 'features/chat/order_chat.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
+import 'domain/models/notification_models.dart';
 import 'services/analytics.dart';
+import 'services/campaign_link.dart';
 import 'features/support/support_chat.dart';
 import 'services/crash_reporting.dart';
 import 'services/customer_live_updates.dart';
@@ -142,6 +144,9 @@ void _listenForPush() {
     if (campaignMessage != null && campaignMessage.isNotEmpty && client != null) {
       unawaited(client.post('/customer/campaign-messages/${Uri.encodeComponent(campaignMessage)}/opened'));
     }
+    // And opens where it leads: a restaurant, a dish, an offer or a screen.
+    final campaignLink = CampaignLink.fromData(notice.data);
+    if (campaignLink != null) CampaignLinks.instance.open(campaignLink);
 
     // Support answered in the live chat: open it.
     if (notice.data['type'] == 'support_chat' && SupportChatScreen.onChanged == null) {

@@ -9341,6 +9341,21 @@
                             "type": "string",
                             "pattern": "^\\d+\\.\\d+\\.\\d+$"
                         }
+                    },
+                    {
+                        "name": "platform",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "android",
+                                "ios",
+                                null
+                            ]
+                        }
                     }
                 ],
                 "responses": {
@@ -9368,16 +9383,10 @@
                                                                     "type": "string"
                                                                 },
                                                                 "update_required": {
-                                                                    "type": [
-                                                                        "integer",
-                                                                        "boolean"
-                                                                    ]
+                                                                    "type": "boolean"
                                                                 },
                                                                 "update_available": {
-                                                                    "type": [
-                                                                        "integer",
-                                                                        "boolean"
-                                                                    ]
+                                                                    "type": "boolean"
                                                                 }
                                                             },
                                                             "required": [
@@ -23668,6 +23677,30 @@
                             ],
                             "format": "uuid"
                         }
+                    },
+                    {
+                        "name": "lat",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "number",
+                                "null"
+                            ],
+                            "minimum": -90,
+                            "maximum": 90
+                        }
+                    },
+                    {
+                        "name": "lng",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "number",
+                                "null"
+                            ],
+                            "minimum": -180,
+                            "maximum": 180
+                        }
                     }
                 ],
                 "responses": {
@@ -26637,7 +26670,7 @@
         "/customer/search": {
             "get": {
                 "operationId": "customer.search",
-                "description": "The app only searched what it had already downloaded, so a dish in a\nmenu the customer had not opened was never found.",
+                "description": "The app only searched what it had already downloaded, so a dish in a\nmenu the customer had not opened was never found.\n\nWith `item` (a dish id) instead of `q`, it answers where that one dish\nis sold within reach: a marketing message that links to a dish opens\nit at a branch that can deliver it (close-out, marketing inbox).",
                 "summary": "Search restaurants and dishes that can reach this point (audit CA-32)",
                 "tags": [
                     "Discovery"
@@ -26646,11 +26679,24 @@
                     {
                         "name": "q",
                         "in": "query",
-                        "required": true,
                         "schema": {
-                            "type": "string",
+                            "type": [
+                                "string",
+                                "null"
+                            ],
                             "minLength": 2,
                             "maxLength": 60
+                        }
+                    },
+                    {
+                        "name": "item",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "uuid"
                         }
                     }
                 ],
@@ -68913,6 +68959,13 @@
                                                                                     "at"
                                                                                 ]
                                                                             }
+                                                                        },
+                                                                        "estimated_arrival_at": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ],
+                                                                            "description": "When it should arrive by the kitchen's own prep time,\nuntil a driver is found and the delivery's estimate\n(delivery.dropoff_eta_at) takes over (close-out)."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -68924,7 +68977,8 @@
                                                                         "placed_at",
                                                                         "delivered_at",
                                                                         "fulfilment",
-                                                                        "status_history"
+                                                                        "status_history",
+                                                                        "estimated_arrival_at"
                                                                     ]
                                                                 },
                                                                 "delivery_failure": {
@@ -69216,6 +69270,13 @@
                                                                                     "at"
                                                                                 ]
                                                                             }
+                                                                        },
+                                                                        "estimated_arrival_at": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ],
+                                                                            "description": "When it should arrive by the kitchen's own prep time,\nuntil a driver is found and the delivery's estimate\n(delivery.dropoff_eta_at) takes over (close-out)."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -69227,7 +69288,8 @@
                                                                         "placed_at",
                                                                         "delivered_at",
                                                                         "fulfilment",
-                                                                        "status_history"
+                                                                        "status_history",
+                                                                        "estimated_arrival_at"
                                                                     ]
                                                                 },
                                                                 "delivery_failure": {
@@ -69453,6 +69515,13 @@
                                                                                     "at"
                                                                                 ]
                                                                             }
+                                                                        },
+                                                                        "estimated_arrival_at": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ],
+                                                                            "description": "When it should arrive by the kitchen's own prep time,\nuntil a driver is found and the delivery's estimate\n(delivery.dropoff_eta_at) takes over (close-out)."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -69464,7 +69533,8 @@
                                                                         "placed_at",
                                                                         "delivered_at",
                                                                         "fulfilment",
-                                                                        "status_history"
+                                                                        "status_history",
+                                                                        "estimated_arrival_at"
                                                                     ]
                                                                 },
                                                                 "delivery_failure": {
@@ -70334,6 +70404,15 @@
                                             "other",
                                             null
                                         ]
+                                    },
+                                    "preparation_minutes": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "description": "\"Accept, ready in 25 minutes\" (close-out): moves the customer's\narrival window and lock-screen card. Accepted or preparing only.",
+                                        "minimum": 1,
+                                        "maximum": 240
                                     }
                                 },
                                 "required": [
@@ -95167,6 +95246,20 @@
                             "integer",
                             "null"
                         ]
+                    },
+                    "estimated_ready_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "estimated_arrival_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
                     }
                 },
                 "required": [
@@ -95233,7 +95326,9 @@
                     "offer_discount_centimes",
                     "offer_terms",
                     "auto_accepted_at",
-                    "preparation_minutes"
+                    "preparation_minutes",
+                    "estimated_ready_at",
+                    "estimated_arrival_at"
                 ],
                 "title": "Order"
             },

@@ -26,7 +26,7 @@ import '../../widgets/bag_bar.dart';
 import '../../widgets/options_sheet.dart';
 import '../../widgets/restaurant_facts.dart';
 import '../../widgets/skeleton.dart';
-import 'offers_screen.dart' show showOfferSheet;
+import 'offers_screen.dart' show showDealSheet, showOfferSheet;
 import '../../l10n/tr.dart';
 import '../../services/analytics.dart';
 
@@ -605,6 +605,19 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                               onTap: () => showOfferSheet(context, offer, restaurant: _r),
                               child: DealPill(label: offerLabel(offer)),
                             ),
+                          // The restaurant's own offers ("20% off", "Free
+                          // delivery"; close-out): applied at checkout.
+                          // Free delivery already shows as the fee.
+                          for (final deal in _r.deals)
+                            if (!(deal.isFreeDelivery && _r.freeDelivery))
+                              GestureDetector(
+                                key: Key('restaurant-deal-${deal.id}'),
+                                onTap: () => showDealSheet(context, deal, restaurant: _r),
+                                child: DealPill(
+                                  label: dealLabel(deal),
+                                  icon: deal.isFreeDelivery ? Icons.pedal_bike : Icons.local_offer_outlined,
+                                ),
+                              ),
                         ],
                       ),
                       // Busy, paused, closed, not delivering here (customer

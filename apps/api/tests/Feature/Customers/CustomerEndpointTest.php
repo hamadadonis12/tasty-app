@@ -119,6 +119,29 @@ final class CustomerEndpointTest extends TestCase
     }
 
     #[Test]
+    public function search_by_dish_id_says_which_branch_in_reach_sells_it(): void
+    {
+        // A marketing message that links to a dish (close-out, marketing inbox).
+        $point = 'lat='.self::HOME[0].'&lng='.self::HOME[1];
+        $dish = MenuItem::where('name', 'Lab Classic')->firstOrFail();
+
+        $this->getJson("/api/v1/customer/search?item={$dish->public_id}&{$point}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data.dishes')
+            ->assertJsonCount(0, 'data.restaurants')
+            ->assertJsonPath('data.dishes.0.id', $dish->public_id)
+            ->assertJsonPath('data.dishes.0.branch_id', $this->branch->public_id);
+
+        // Another dish id finds nothing; neither does a place out of reach.
+        $this->getJson('/api/v1/customer/search?item=00000000-0000-4000-8000-000000000000&'.$point)->assertOk()->assertJsonCount(0, 'data.dishes');
+        $this->getJson("/api/v1/customer/search?item={$dish->public_id}&lat=-11.66&lng=27.48")->assertOk()->assertJsonCount(0, 'data.dishes');
+
+        // Neither a word nor a dish: refused.
+        $this->getJson("/api/v1/customer/search?{$point}")->assertUnprocessable();
+        $this->getJson("/api/v1/customer/search?item=not-an-id&{$point}")->assertUnprocessable();
+    }
+
+    #[Test]
     public function a_guest_can_check_coverage_without_an_account(): void
     {
         $this->getJson('/api/v1/customer/serviceability?lat='.self::HOME[0].'&lng='.self::HOME[1])

@@ -127,13 +127,24 @@ final class LiveActivities
         return $driverId === null ? null : $this->drivers->forCustomer((int) $driverId);
     }
 
-    /** The delivery's arrival estimate, or null. */
+    /**
+     * The delivery's arrival estimate; before there is one, the arrival by
+     * the kitchen's own prep time while the food is being made (close-out,
+     * the same rule as the order card); otherwise null.
+     */
     public static function eta(Order $order): ?CarbonInterface
     {
         $delivery = $order->getRelationValue('delivery');
         $eta = $delivery instanceof Delivery ? $delivery->getAttribute('dropoff_eta_at') : null;
+        if ($eta instanceof CarbonInterface) {
+            return $eta;
+        }
 
-        return $eta instanceof CarbonInterface ? $eta : null;
+        $kitchen = in_array($order->status, [OrderStatus::Accepted, OrderStatus::Preparing, OrderStatus::Ready], true)
+            ? $order->getAttribute('estimated_arrival_at')
+            : null;
+
+        return $kitchen instanceof CarbonInterface ? $kitchen : null;
     }
 
     /** Opens the app at the order (lib/services/order_deep_link.dart). */

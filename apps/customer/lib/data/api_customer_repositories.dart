@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:tastylife_push/tastylife_push.dart';
 
 import '../api/api_client.dart';
 import '../api/api_error.dart';
 import '../api/result.dart';
 import '../domain/models/notification_models.dart';
+import '../domain/models/browse_models.dart';
 import '../domain/models/catalogue_models.dart';
 import '../domain/models/checkout_models.dart';
 import '../domain/models/customer_models.dart';
@@ -496,7 +498,18 @@ class ApiDiscoveryRepository with _Envelope implements DiscoveryRepository {
 
   @override
   Future<Result<AppUpdate>> versionCheck(String version) async {
-    final result = await _client.get('/app/version', query: {'app': 'customer', 'version': version});
+    // The phone system lets the server apply that system's limits (the
+    // console sets Android and iPhone separately).
+    final platform = switch (defaultTargetPlatform) {
+      TargetPlatform.android => 'android',
+      TargetPlatform.iOS => 'ios',
+      _ => null,
+    };
+    final result = await _client.get('/app/version', query: {
+      'app': 'customer',
+      'version': version,
+      if (platform != null) 'platform': platform,
+    });
 
     return result.fold(
       (json) {
@@ -555,6 +568,34 @@ class ApiDiscoveryRepository with _Envelope implements DiscoveryRepository {
           .whereType<Map>()
           .map((e) => SearchDish.fromJson(e.cast<String, dynamic>()))
           .toList();
+    });
+  }
+
+  @override
+  Future<Result<List<RestaurantDeal>>> deals({
+    required double lat,
+    required double lng,
+  }) async {
+    final result = await _client.get('/customer/deals', query: _point(lat, lng));
+    return result.fold(
+      (json) => Success(RestaurantDeal.listFrom(json['data'])),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<String?>> branchSellingDish({
+    required String itemId,
+    required double lat,
+    required double lng,
+  }) async {
+    final result = await _client.get('/customer/search', query: {..._point(lat, lng), 'item': itemId});
+    return map(result, (data) {
+      for (final dish in ((data['dishes'] as List?) ?? const []).whereType<Map>()) {
+        final branchId = dish['branch_id'];
+        if (branchId is String && branchId.isNotEmpty) return branchId;
+      }
+      return null;
     });
   }
 

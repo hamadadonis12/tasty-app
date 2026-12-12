@@ -54,8 +54,25 @@ drawn. When the card starts (and when the widget is updated) the app copies
 the restaurant's logo and the TastyLife logo - both bundled with the app -
 into the App Group's `CardImages` folder, made small (120 px), and passes the
 file names in the card's attributes. The server's updates reuse them; they
-never carry images. Restaurants whose logo is not bundled with the app show
-the TastyLife logo.
+never carry images.
+
+The restaurant's own logo, uploaded on the owner portal, comes first
+(close-out): the order carries `restaurant_logo_url` (a small JPEG, at least
+120 px wide), and just before the card starts the app downloads it into
+`CardImages/downloaded/` (`lib/services/card_logo_store.dart`): https only,
+an image only, at most 256 KB, given up after 5 seconds, and kept for 7 days
+so the next order from the same restaurant does not download it again.
+`CardImageStore.store(downloaded:)` in `LiveActivityBridge.swift` reads that
+file, makes it small and hands it to the card. When there is no logo
+address, no App Group, no signal or the file is refused, the logo bundled
+with the app is used, and when there is none of those either, the TastyLife
+logo. The home screen widget still uses the bundled logos only.
+
+To check on a phone: order from a restaurant with an uploaded logo and no
+bundled one; the lock-screen card shows the uploaded logo. If the download
+fails (for example the logo address is wrong, or the phone loses signal just
+as the order is placed at a restaurant not ordered from in the last week),
+the card still starts, with the bundled or TastyLife logo.
 
 **The App Group must be shared by the app and the extension.** Without it
 the widget and the Live Activity cannot see the logos or the widget's order:

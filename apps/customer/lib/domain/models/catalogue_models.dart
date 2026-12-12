@@ -297,6 +297,7 @@ class BranchMenu {
     this.minimumOrderCentimes,
     this.deliveryFeeFromCentimes,
     this.cuisines = const [],
+    this.deals = const [],
   });
 
   factory BranchMenu.fromJson(Map<String, dynamic> json) {
@@ -339,6 +340,9 @@ class BranchMenu {
           .whereType<Map>()
           .map((e) => MenuCategoryDto.fromJson(e.cast<String, dynamic>()))
           .toList(growable: false),
+      // The restaurant's own offers usable now (close-out), worked out on
+      // every request like the state.
+      deals: RestaurantDeal.listFrom(json['offers']),
     );
   }
 
@@ -371,6 +375,9 @@ class BranchMenu {
 
   /// The restaurant's cuisines, in the customer's language.
   final List<CatalogueEntry> cuisines;
+
+  /// The restaurant's own offers usable now at this branch (close-out).
+  final List<RestaurantDeal> deals;
 
   Iterable<MenuItemDto> get allItems => categories.expand((c) => c.items);
 

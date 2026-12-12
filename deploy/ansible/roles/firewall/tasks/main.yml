@@ -71,6 +71,14 @@
     - { port: "{{ tastylife_turn_port | string }}", proto: tcp, comment: turn }
     - { port: "{{ tastylife_turn_min_port }}:{{ tastylife_turn_max_port }}", proto: udp, comment: turn-relay }
 
+- name: TURN over TLS for in-app calls, when offered (docs/ops/in-app-calls.md)
+  when: (tastylife_turn_enabled | bool) and (tastylife_turn_tls_port | int > 0)
+  community.general.ufw:
+    rule: allow
+    port: "{{ tastylife_turn_tls_port | string }}"
+    proto: tcp
+    comment: turn-tls
+
 - name: Firewall on
   community.general.ufw:
     state: enabled

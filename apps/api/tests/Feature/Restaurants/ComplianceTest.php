@@ -6,10 +6,12 @@ namespace Tests\Feature\Restaurants;
 
 use App\Application\Restaurants\RestaurantContracts;
 use App\Application\Restaurants\RestaurantKyc;
+use App\Application\Settlements\Commission;
 use App\Mail\RestaurantComplianceNotice;
 use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\BranchHour;
+use App\Models\CommissionRule;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Restaurant;
@@ -94,7 +96,7 @@ final class ComplianceTest extends TestCase
         }
     }
 
-    private function publishContract(string $version, ?Restaurant $for = null): string
+    private function publishContract(string $version, ?Restaurant $for = null, int $commissionBps = 1500): string
     {
         $this->forgetAuthenticatedUser();
         $id = $this->actingAs($this->admin)->withHeader('Idempotency-Key', (string) Str::uuid())
@@ -102,10 +104,10 @@ final class ComplianceTest extends TestCase
                 'version' => $version,
                 'title' => 'Contrat de partenariat TastyLife',
                 'body' => 'Le restaurant confie à TastyLife la vente de ses plats en ligne, aux conditions suivantes.',
-                'commission_bps' => 1500,
+                'commission_bps' => $commissionBps,
                 'payout_terms' => 'Paiement chaque lundi, sur le compte vérifié.',
                 'restaurant_id' => $for?->public_id,
-            ]))->assertCreated()->assertJsonPath('data.status', 'draft')->json('data.id');
+            ], fn ($value): bool => $value !== null))->assertCreated()->assertJsonPath('data.status', 'draft')->json('data.id');
 
         $this->forgetAuthenticatedUser();
         $this->actingAs($this->admin)->withHeader('Idempotency-Key', (string) Str::uuid())
@@ -307,6 +309,81 @@ final class ComplianceTest extends TestCase
         $this->publishContract('2027-01');
         $this->show()->assertJsonPath('data.contract.must_accept', true)
             ->assertJsonPath('data.contract.last_accepted_version', '2026-12');
+    }
+
+    // --- The contract's commission and settlements (close-out) --------------
+
+    private function rule(int $percentBps, string $from, int $fixedMinor = 0): CommissionRule
+    {
+        return CommissionRule::create([
+            'restaurant_id' => $this->restaurant->id, 'percent_bps' => $percentBps, 'fixed_minor' => $fixedMinor,
+            'currency' => 'CDF', 'effective_from' => Carbon::parse($from),
+        ]);
+    }
+
+    private function inForce(): ?CommissionRule
+    {
+        return app(Commission::class)->ruleAt($this->restaurant->id, now());
+    }
+
+    #[Test]
+    public function accepting_a_contract_sets_the_commission_rule_settlements_use(): void
+    {
+        $this->assertNull($this->inForce());
+        $this->publishContract('2026-12');
+        $this->accept('2026-12')->assertOk();
+
+        $rule = $this->inForce();
+        $this->assertNotNull($rule);
+        $this->assertSame(1500, $rule->percent_bps);
+        $this->assertSame(0, $rule->fixed_minor);
+        $this->assertStringContainsString('2026-12', (string) $rule->note);
+        $this->assertTrue(AuditLog::where('action', 'commission.rule_added')->exists());
+    }
+
+    #[Test]
+    public function a_different_rate_is_replaced_from_now_keeping_the_fixed_fee_and_the_past(): void
+    {
+        $old = $this->rule(1200, '2026-01-01', fixedMinor: 50000);
+        $this->publishContract('2026-12', commissionBps: 1800);
+        $this->accept('2026-12')->assertOk();
+
+        $rule = $this->inForce();
+        $this->assertSame(1800, $rule->percent_bps);
+        $this->assertSame(50000, $rule->fixed_minor);
+        // Orders placed before keep the rule that applied then.
+        $this->assertNotNull($old->fresh()->effective_to);
+        $this->assertSame(1200, app(Commission::class)->ruleAt($this->restaurant->id, Carbon::parse('2026-06-01'))->percent_bps);
+
+        // The same rate accepted again (a new version) adds nothing.
+        $this->publishContract('2027-01', commissionBps: 1800);
+        $this->accept('2027-01')->assertOk();
+        $this->assertSame(2, CommissionRule::where('restaurant_id', $this->restaurant->id)->count());
+    }
+
+    #[Test]
+    public function a_rule_finance_scheduled_for_later_is_left_alone_and_the_difference_is_noted(): void
+    {
+        $this->rule(1200, '2026-01-01');
+        $scheduled = $this->rule(1000, now()->addMonth()->toIso8601String());
+        $this->publishContract('2026-12', commissionBps: 1500);
+        $this->accept('2026-12')->assertOk();
+
+        $this->assertSame(1200, $this->inForce()->percent_bps);
+        $this->assertSame(2, CommissionRule::where('restaurant_id', $this->restaurant->id)->count());
+        $note = AuditLog::where('action', 'commission.contract_mismatch')->sole();
+        $this->assertSame($scheduled->id, (int) $note->subject_id);
+        $this->assertSame(1500, $note->after['contract_percent_bps']);
+    }
+
+    #[Test]
+    public function a_contract_without_commission_ends_the_rule(): void
+    {
+        $this->rule(1200, '2026-01-01');
+        $this->publishContract('2026-12', commissionBps: 0);
+        $this->accept('2026-12')->assertOk();
+
+        $this->assertNull($this->inForce());
     }
 
     #[Test]

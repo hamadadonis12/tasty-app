@@ -80,6 +80,97 @@ class StorefrontOffer {
   }
 }
 
+/// An offer a restaurant runs itself (restaurant portal, "Offers"; close-out):
+/// "20% off the whole menu", "Free delivery", "Buy 2, get 1 free". From
+/// `GET /customer/deals` and the `offers` of a branch's menu.
+///
+/// Unlike [StorefrontOffer] there is no code: checkout applies it by itself
+/// when the bag meets its conditions.
+@immutable
+class RestaurantDeal {
+  const RestaurantDeal({
+    required this.id,
+    required this.kind,
+    required this.branchId,
+    required this.headline,
+    this.restaurantId,
+    this.conditions = const [],
+    this.endsAt,
+    this.percentBps = 0,
+    this.amountMinor = 0,
+    this.currency = 'CDF',
+    this.buyQuantity,
+    this.getQuantity,
+  });
+
+  /// Null without an id or a branch.
+  static RestaurantDeal? fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final branch = (json['branch'] as Map?)?['id'];
+    if (id is! String || id.isEmpty || branch is! String || branch.isEmpty) return null;
+    return RestaurantDeal(
+      id: id,
+      kind: json['kind'] as String? ?? '',
+      branchId: branch,
+      restaurantId: (json['restaurant'] as Map?)?['id'] as String?,
+      headline: json['headline'] as String? ?? '',
+      conditions: ((json['conditions'] as List?) ?? const []).whereType<String>().toList(growable: false),
+      endsAt: DateTime.tryParse(json['ends_at'] as String? ?? '')?.toLocal(),
+      percentBps: (json['percent_bps'] as num?)?.toInt() ?? 0,
+      amountMinor: (json['amount_minor'] as num?)?.toInt() ?? 0,
+      currency: json['currency'] as String? ?? 'CDF',
+      buyQuantity: (json['buy_quantity'] as num?)?.toInt(),
+      getQuantity: (json['get_quantity'] as num?)?.toInt(),
+    );
+  }
+
+  /// The deals in a list from the server, skipping any that cannot be used.
+  static List<RestaurantDeal> listFrom(Object? json) => [
+        for (final row in (json is List ? json : const []).whereType<Map>())
+          if (RestaurantDeal.fromJson(row.cast<String, dynamic>()) case final deal?) deal,
+      ];
+
+  final String id;
+
+  /// 'percent', 'fixed', 'free_delivery' or 'buy_x_get_y'.
+  final String kind;
+
+  /// The branch it is on at; the restaurant page of that branch shows it.
+  final String branchId;
+  final String? restaurantId;
+
+  /// The server's own words, in the app's language ("20% off the whole menu").
+  final String headline;
+
+  /// Its conditions, one per line, in the app's language.
+  final List<String> conditions;
+  final DateTime? endsAt;
+
+  /// 2000 is 20%.
+  final int percentBps;
+
+  /// For a fixed amount off, in [currency]'s minor unit.
+  final int amountMinor;
+  final String currency;
+
+  final int? buyQuantity;
+  final int? getQuantity;
+
+  bool get isFreeDelivery => kind == 'free_delivery';
+
+  /// "20" for 20%, "12.5" for 12.5%.
+  String get percentText {
+    final rest = percentBps % 100;
+    if (rest == 0) return '${percentBps ~/ 100}';
+    return (percentBps / 100).toStringAsFixed(rest % 10 == 0 ? 1 : 2);
+  }
+
+  /// Its saving as a share of the bag, in hundredths of a percent, for
+  /// ranking the Offers list next to advertised codes: a percent off counts
+  /// as itself, anything else as nothing.
+  int get savingBps => kind == 'percent' ? percentBps : 0;
+}
+
 /// One dish of "Your usual" on Home (`GET /customer/orders/usual`): a dish
 /// this customer had delivered again and again, with the ids to put it back
 /// in the bag.

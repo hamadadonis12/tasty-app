@@ -30,7 +30,7 @@ These are made only after a deprecation period:
 | Client | Notice before removal |
 |---|---|
 | Portals (we deploy them) | 30 days |
-| Customer and driver apps | 180 days, and not before `minimum` in `config/app_versions.php` has been raised past every version that uses it |
+| Customer and driver apps | 180 days, and not before the minimum version on the console's "App settings" page has been raised past every version that uses it |
 | Outside integrations | 180 days |
 
 ## How a deprecation is announced
@@ -52,6 +52,11 @@ then keeps working for at least 12 months, and both are served side by side.
 ## Forcing an app update
 
 `GET /api/v1/app/version?app=customer&version=1.4.0` answers with
-`update_required` and `update_available`, from `config/app_versions.php`.
-Raising `minimum` is how a version that must stop being used is retired —
-after the replacement is live in the stores.
+`update_required` and `update_available`. The limits are the ones on the
+admin console's "App settings" page — the same values `GET /system/config`
+serves (defaults in `config/client_config.php`). An app may add
+`&platform=android|ios`; without it the lower of the two systems' limits
+applies, so raising one system's minimum never stops phones on the other.
+Below a minimum that is not forced, `update_required` stays false and
+`update_available` is true. Raising `minimum` is how a version that must stop
+being used is retired — after the replacement is live in the stores.

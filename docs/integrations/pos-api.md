@@ -583,6 +583,12 @@ later event. Accepting an order already accepted (or further) answers `200`
 with the order as it is; a cancelled order answers `409
 INVALID_STAGE_TRANSITION`.
 
+`prep_minutes` is also what the customer sees: until a driver is found, the
+customer app's arrival window ("12:40 - 12:55") and the iPhone lock-screen
+card are worked out from it (ready time plus the trip). Send it whenever you
+can. Accepting the same order again with new minutes (the kitchen is running
+behind: "10 more minutes") counts from now and moves the customer's window.
+
 If the restaurant ticked "The POS accepts orders by itself" in its portal, the
 kitchen staff are not asked to accept in the portal: your POS should accept
 each order as soon as it arrives.

@@ -1788,6 +1788,9 @@ const frenchStrings = <String, String>{
   'Add {amount} more to order': 'Ajoutez {amount} pour commander',
   'Add {dish} to your bag': 'Ajouter {dish} à votre panier',
   'At {restaurant}': 'Chez {restaurant}',
+  'Buy {buy}, get {get} free': '{buy} achetés, {get} offert(s)',
+  'No code needed: it is taken off at checkout.':
+      'Pas besoin de code : la réduction est appliquée au paiement.',
   'Code {code} copied. Paste it at checkout.':
       'Code {code} copié. Collez-le au moment de payer.',
   'Deals from restaurants that deliver to you will show up here.':

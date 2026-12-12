@@ -336,6 +336,7 @@ class CustomerOrder {
     this.cancellationCode,
     this.arrival,
     this.restaurantSlug,
+    this.restaurantLogoUrl,
   });
 
   factory CustomerOrder.fromJson(Map<String, dynamic> json) {
@@ -355,6 +356,7 @@ class CustomerOrder {
           ? ArrivalWindow.fromJson((json['arrival'] as Map).cast<String, dynamic>())
           : null,
       restaurantSlug: json['restaurant_slug'] as String?,
+      restaurantLogoUrl: _httpsOnly(json['restaurant_logo_url']),
       // Ordered for later (G-124).
       scheduledFor: _parseDate(json['scheduled_for']),
       // The same time on the restaurant's clock (QA TL-052).
@@ -533,6 +535,13 @@ class CustomerOrder {
 
   /// The restaurant's slug, for the logo bundled with the app.
   final String? restaurantSlug;
+
+  /// The restaurant's own logo on the server, small (close-out): downloaded
+  /// for the iPhone's Live Activity when its card starts. Only https.
+  final String? restaurantLogoUrl;
+
+  static String? _httpsOnly(Object? value) =>
+      value is String && value.startsWith('https://') ? value : null;
 
   /// Waiting for a payment that can still be made now.
   bool get canPayNow => awaitingPayment && status != 'cancelled' && amountDue > 0;
@@ -743,6 +752,7 @@ class OrderTracking {
     this.stage,
     this.stageLabel,
     this.dropoffEtaAt,
+    this.kitchenEtaAt,
     this.pickupEtaAt,
     this.driverFirstName,
     this.driverVehicleType,
@@ -783,6 +793,7 @@ class OrderTracking {
       stageLabel: delivery?['stage_label'] as String?,
       pickupEtaAt: _parseDate(delivery?['pickup_eta_at']),
       dropoffEtaAt: _parseDate(delivery?['dropoff_eta_at']),
+      kitchenEtaAt: _parseDate(order['estimated_arrival_at']),
       driverFirstName: driver?['first_name'] as String?,
       driverVehicleType: driver?['vehicle_type'] as String?,
       driverVehicleModel: driver?['vehicle_model'] as String?,
@@ -813,6 +824,15 @@ class OrderTracking {
   final String? stageLabel;
   final DateTime? pickupEtaAt;
   final DateTime? dropoffEtaAt;
+
+  /// Before a driver is found: when it should arrive by the kitchen's own
+  /// prep time ("accept, ready in 25 minutes"; close-out). The delivery's
+  /// estimate wins once there is one.
+  final DateTime? kitchenEtaAt;
+
+  /// The best arrival estimate the server gave: the delivery's, else the
+  /// kitchen's.
+  DateTime? get arrivalEtaAt => dropoffEtaAt ?? kitchenEtaAt;
   final String? driverFirstName;
   final String? driverVehicleType;
 

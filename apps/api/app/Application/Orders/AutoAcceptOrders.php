@@ -38,6 +38,7 @@ final class AutoAcceptOrders
     public function __construct(
         private readonly OrderStateMachine $orders,
         private readonly BranchSchedule $schedule,
+        private readonly KitchenEstimate $estimates,
     ) {}
 
     /** The realtime feed announced a status: a new order gets a try. */
@@ -75,10 +76,14 @@ final class AutoAcceptOrders
                 guard: fn (Order $current): bool => $current->status === OrderStatus::Placed && ! $current->isAwaitingPayment(),
             );
 
-            Order::whereKey($orderId)->update([
-                'auto_accepted_at' => now(),
-                'preparation_minutes' => $minutes,
-            ]);
+            Order::whereKey($orderId)->update(['auto_accepted_at' => now()]);
+
+            // The minutes the branch chose for automatic acceptance give the
+            // customer an arrival window at once (close-out).
+            $accepted = Order::whereKey($orderId)->first();
+            if ($accepted !== null) {
+                $this->estimates->record($accepted, $minutes);
+            }
 
             return true;
         });

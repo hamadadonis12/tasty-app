@@ -38,7 +38,8 @@ void main() {
 
       final result = await ApiDiscoveryRepository(client: client).versionCheck('1.1.0');
       expect(asked?.path, '/api/v1/app/version');
-      expect(asked?.queryParameters, {'app': 'customer', 'version': '1.1.0'});
+      // Flutter tests run as Android unless told otherwise.
+      expect(asked?.queryParameters, {'app': 'customer', 'version': '1.1.0', 'platform': 'android'});
       return result.valueOrNull;
     }
 

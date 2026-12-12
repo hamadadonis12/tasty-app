@@ -158,8 +158,20 @@ class DealRestaurantRow extends StatelessWidget {
                             onTap: () => showOfferSheet(context, offer, restaurant: r),
                             child: DealPill(label: offerLabel(offer)),
                           ),
-                        if (r.freeDelivery) DealPill(label: tr('Free delivery'), icon: Icons.pedal_bike),
-                        if (r.promoted && r.offers.isEmpty && !r.freeDelivery)
+                        // The restaurant's own offers (close-out): no code,
+                        // taken off at checkout.
+                        for (final deal in r.deals)
+                          GestureDetector(
+                            key: Key('deal-${r.id}-${deal.id}'),
+                            onTap: () => showDealSheet(context, deal, restaurant: r),
+                            child: DealPill(
+                              label: dealLabel(deal),
+                              icon: deal.isFreeDelivery ? Icons.pedal_bike : Icons.local_offer_outlined,
+                            ),
+                          ),
+                        if (r.freeDelivery && !r.deals.any((d) => d.isFreeDelivery))
+                          DealPill(label: tr('Free delivery'), icon: Icons.pedal_bike),
+                        if (r.promoted && r.offers.isEmpty && r.deals.isEmpty && !r.freeDelivery)
                           DealPill(label: tr('Featured'), icon: Icons.auto_awesome_outlined),
                       ],
                     ),
@@ -178,6 +190,54 @@ class DealRestaurantRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A restaurant's own offer, in full (close-out): what it gives, where, its
+/// conditions in the server's words, and that no code is needed.
+Future<void> showDealSheet(BuildContext context, RestaurantDeal deal, {Restaurant? restaurant}) {
+  HapticFeedback.selectionClick();
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (sheetContext) {
+      final scheme = Theme.of(sheetContext).colorScheme;
+      final text = Theme.of(sheetContext).textTheme;
+      final lines = [...deal.conditions, tr('No code needed: it is taken off at checkout.')];
+      return SingleChildScrollView(
+        key: const Key('deal-sheet'),
+        padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 0, TastySpacing.marginPage, TastySpacing.stackLg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              deal.headline.isEmpty ? dealLabel(deal) : deal.headline,
+              style: text.headlineSmall?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800),
+            ),
+            if (restaurant != null) ...[
+              const SizedBox(height: 4),
+              Text(tr('At {restaurant}', {'restaurant': restaurant.name}), style: text.bodyMedium),
+            ],
+            const SizedBox(height: TastySpacing.stackMd),
+            for (final line in lines)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.check_circle_outline, size: 18, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(line, style: text.bodyMedium)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 /// One offer, in full (plan F4): what it takes off, the code to type at

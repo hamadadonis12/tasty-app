@@ -10,6 +10,7 @@ use App\Events\CallRinging;
 use App\Events\CallStopped;
 use App\Events\DeliveryShown;
 use App\Events\OfferMade;
+use App\Events\OrderEstimateChanged;
 use App\Events\OrderStatusShown;
 use App\Events\PushRequested;
 use App\Jobs\SendCallPush;
@@ -106,6 +107,16 @@ final class PushNotifier
     }
 
     public function onDeliveryShown(DeliveryShown $event): void
+    {
+        $order = Order::query()->find($event->orderId);
+
+        if ($order !== null) {
+            $this->liveActivity($order);
+        }
+    }
+
+    /** The kitchen's prep time moved the arrival window (close-out). */
+    public function onOrderEstimateChanged(OrderEstimateChanged $event): void
     {
         $order = Order::query()->find($event->orderId);
 

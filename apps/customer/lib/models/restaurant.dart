@@ -44,6 +44,7 @@ class Restaurant {
     this.smallOrderThresholdCentimes,
     this.smallOrderFeeCentimes,
     this.offers = const [],
+    this.deals = const [],
   });
 
   /// The storefront's official logo asset.
@@ -122,6 +123,7 @@ class Restaurant {
         smallOrderThresholdCentimes: smallOrderThresholdCentimes,
         smallOrderFeeCentimes: smallOrderFeeCentimes,
         offers: offers,
+        deals: deals,
       );
 
   final String name;
@@ -187,8 +189,50 @@ class Restaurant {
   /// Advertised discount codes open to it now, best first ("Deals").
   final List<StorefrontOffer> offers;
 
-  /// Something on: a code, free delivery, or a promotion.
-  bool get hasDeal => offers.isNotEmpty || freeDelivery || promoted;
+  /// Offers the restaurant runs itself, applied at checkout without a code
+  /// (restaurant portal "Offers"; close-out).
+  final List<RestaurantDeal> deals;
+
+  /// Something on: a code, an offer of its own, free delivery, or a
+  /// promotion.
+  bool get hasDeal => offers.isNotEmpty || deals.isNotEmpty || freeDelivery || promoted;
+
+  /// The same storefront with these offers of its own.
+  Restaurant withDeals(List<RestaurantDeal> next) => Restaurant(
+        id: id,
+        name: name,
+        cuisine: cuisine,
+        district: district,
+        heroImage: heroImage,
+        rating: rating,
+        reviewCount: reviewCount,
+        etaMinutes: etaMinutes,
+        deliveryFee: deliveryFee,
+        priceLevel: priceLevel,
+        menu: menu,
+        tags: tags,
+        freeDeliveryMinimum: freeDeliveryMinimum,
+        assetKey: assetKey,
+        branchId: branchId,
+        branchName: branchName,
+        isOpen: isOpen,
+        orderable: orderable,
+        promoted: promoted,
+        combos: combos,
+        currency: currency,
+        branchStatus: branchStatus,
+        coverUrl: coverUrl,
+        coverSizes: coverSizes,
+        logoUrl: logoUrl,
+        cuisineCodes: cuisineCodes,
+        deliveryFeeCentimes: deliveryFeeCentimes,
+        freeDelivery: freeDelivery,
+        minimumOrderCentimes: minimumOrderCentimes,
+        smallOrderThresholdCentimes: smallOrderThresholdCentimes,
+        smallOrderFeeCentimes: smallOrderFeeCentimes,
+        offers: offers,
+        deals: next,
+      );
 
   /// False when nobody has rated it - every restaurant from the API, which
   /// has no ratings. Screens then show no stars rather than a number.

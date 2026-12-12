@@ -132,13 +132,18 @@ one without showing a call.
    TURN_MAX_PORT=49360
    # Only behind a NAT (the public address is not on the server's own card):
    TURN_EXTERNAL_IP=
+   # TURN over TLS (optional, below): 0 off, 5349, or 443 on a second address
+   TURN_TLS_PORT=0
+   TURN_TLS_DIR=./turn-tls
+   TURN_LISTEN_IP=
    ```
 
    The API reads `TURN_HOST`, `TURN_PORT`, `TURN_SECRET` and
    `TURN_CREDENTIAL_TTL_SECONDS` (default 5400; must stay longer than the
    longest call plus the ringing). Optional: `CALLS_STUN_URLS` (extra STUN
    servers), `CALLS_RING_SECONDS`, `CALLS_WINDOW_MINUTES_AFTER`,
-   `CALLS_MAX_MINUTES`, `TURN_TLS_PORT` (0: no `turns:`; see "Not done yet").
+   `CALLS_MAX_MINUTES`, `TURN_TLS_PORT` (0: no `turns:`; see "TURN over TLS"
+   below).
 3. **Firewall** (Ansible): `tastylife_turn_enabled: true` in the inventory,
    ports equal to the settings above. It opens:
 
@@ -146,6 +151,7 @@ one without showing a call.
    | --- | --- | --- |
    | 3478 (`TURN_PORT`) | UDP and TCP | STUN and TURN |
    | 49160-49360 (`TURN_MIN_PORT`-`TURN_MAX_PORT`) | UDP | relayed sound; each relayed call uses about two ports, so 200 ports carry about 100 relayed calls at once |
+   | 5349 or 443 (`TURN_TLS_PORT`, only when set; `tastylife_turn_tls_port`) | TCP | TURN over TLS |
 
    coturn runs on the server's own network (`network_mode: host`, like the
    admin VPN); Docker publishes no port for it, so the host firewall is what
@@ -258,12 +264,60 @@ Code: `app/Application/Deliveries/DeliveryCalls.php` (the rules),
 `packages/tastylife_calls` (the call state machine `CallController`, WebRTC,
 CallKit), `apps/*/lib/features/calls`.
 
+## TURN over TLS
+
+Some networks (hotel and office Wi-Fi, some company phones) let nothing out
+but web traffic: plain TURN on 3478 is blocked there and a call cannot
+connect. With TURN over TLS the relay also listens for encrypted TCP on
+`TURN_TLS_PORT`, which looks like web traffic, and the API adds
+`turns:TURN_HOST:TURN_TLS_PORT?transport=tcp` to each call's relay addresses
+(`CallIceServers`; the phones try it after UDP and TCP). Off by default.
+
+1. **Choose the port.**
+   - **5349**, the standard TURN-over-TLS port: simplest; passes most
+     filters that allow any encrypted traffic.
+   - **443**, for the strictest networks: only on a *second* public address
+     of the server, because Caddy already uses 443 on the first. Put that
+     address in `TURN_LISTEN_IP` (the relay then listens only there, for
+     every port) and make `TURN_HOST` point at it.
+2. **The certificate.** A normal certificate for `TURN_HOST` (Let's Encrypt
+   works), as two files in `TURN_TLS_DIR` (default `deploy/turn-tls/`, kept
+   out of git): `fullchain.pem` and `privkey.pem`. The relay does not run as
+   root inside its container, so both files must be readable by any user
+   (`644`); keep the folder itself on the server only (`deploy/` is not
+   reachable from outside, and only operators log in). One way, with certbot
+   on the server, using a DNS challenge (Caddy holds port 80):
+
+   ```
+   certbot certonly --manual --preferred-challenges dns -d turn.tastylife.cd
+   install -m 644 /etc/letsencrypt/live/turn.tastylife.cd/fullchain.pem deploy/turn-tls/
+   install -m 644 /etc/letsencrypt/live/turn.tastylife.cd/privkey.pem deploy/turn-tls/
+   ```
+
+   Renewal: copy the renewed files the same way (a certbot `--deploy-hook`
+   does it by itself). The relay checks the files every ten minutes and
+   restarts by itself when they change, so the new certificate is used
+   without anyone touching it; calls relayed at that moment reconnect.
+3. **Settings**: `TURN_TLS_PORT=5349` (or 443 and `TURN_LISTEN_IP`) in
+   `deploy/.env`. The API and the relay both read it.
+4. **Firewall**: `tastylife_turn_tls_port: 5349` (or 443) in the Ansible
+   inventory opens it for TCP.
+5. **Release**: `deploy/release.sh` refuses to go on when `TURN_TLS_PORT` is
+   set and either file is missing (the relay would not start); it says which.
+6. **Check**: `openssl s_client -connect turn.tastylife.cd:5349
+   -servername turn.tastylife.cd </dev/null` shows the certificate; a test
+   call from a network that blocks UDP (or with the phone's VPN forcing TCP
+   443) shows "Answered" in the console's call log, and
+   `deploy/tl logs coturn` shows a TLS allocation.
+
+Only TLS 1.2 and newer (`--no-tlsv1 --no-tlsv1_1`); DTLS stays off. The
+relay's other limits (private addresses refused, quotas) apply the same.
+`deploy/tests/compose-test.sh` checks that it is off by default, that the
+certificate folder is mounted read-only, and that the port reaches both the
+relay and the API.
+
 ## Not done yet
 
-- **TURN over TLS** (`turns:` on port 443 or 5349), for networks that block
-  everything but web traffic. coturn needs a certificate for `TURN_HOST`
-  (for example Caddy's, mounted read-only); then set `TURN_TLS_PORT`, drop
-  `--no-tls` and open the port.
 - The customer's in-app call button shows while the order is on its way;
   after delivery only the driver can call back (the server allows both for 30
   minutes).

@@ -965,5 +965,7 @@
   "Your TastyLife account was signed in on :device. If this was not you, open Signed-in devices in your account and sign out the other devices.": "Votre compte TastyLife a été connecté sur :device. Si ce n'était pas vous, ouvrez Appareils connectés dans votre compte et déconnectez les autres appareils.",
   "Choose a phone or a number to block.": "Choisissez un téléphone ou un numéro à bloquer.",
   "Bring the cash to a TastyLife agent. The agent counts it and records it in the app, and your balance goes down at once.": "Apportez l’argent à un agent TastyLife. L’agent le compte et l’enregistre dans l’application, et votre solde baisse aussitôt.",
-  "The warning amount must not be above the cash limit.": "Le montant d’alerte ne doit pas dépasser la limite d’espèces."
+  "The warning amount must not be above the cash limit.": "Le montant d’alerte ne doit pas dépasser la limite d’espèces.",
+  "A commission rule is already scheduled, so the accepted contract's rate was not applied. Check it on the finance page.": "Une règle de commission est déjà programmée : le taux du contrat accepté n’a donc pas été appliqué. Vérifiez-le sur la page Finances.",
+  "From contract :version, accepted by the restaurant": "D’après le contrat :version, accepté par le restaurant"
 }

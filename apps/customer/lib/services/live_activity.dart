@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../l10n/tr.dart';
 import '../widgets/tasty_brand_logos.dart';
+import 'card_logo_store.dart';
 import 'live_order_card.dart';
 
 /// The iPhone's Live Activity: the order card on the lock screen and in the
@@ -15,14 +16,15 @@ import 'live_order_card.dart';
 /// ios/Runner/LiveActivityBridge.swift answers:
 ///
 ///   isSupported            -> bool: iOS 16.1+, and Live Activities allowed
-///   start {orderId, reference, restaurant, logoAsset, appLogoAsset, labels,
-///          state} -> bool
+///   start {orderId, reference, restaurant, logoAsset, logoFile?,
+///          appLogoAsset, labels, state} -> bool
 ///   update {orderId, state}
 ///   end {orderId, state?, dismissAfterMinutes}
-///   appGroup -> {id, reachable}  the App Group the app and the widget
-///                               extension share (APP_GROUP_ID in
-///                               ios/Flutter/AppGroup.xcconfig), and whether
-///                               it really is shared with this app
+///   appGroup -> {id, reachable, imagesPath?}  the App Group the app and
+///                               the widget extension share (APP_GROUP_ID in
+///                               ios/Flutter/AppGroup.xcconfig), whether it
+///                               really is shared with this app, and the
+///                               folder the card's images are kept in
 ///
 /// and the native side calls back:
 ///
@@ -36,6 +38,9 @@ import 'live_order_card.dart';
 /// are logos bundled with the app: the native side copies them, made small,
 /// into the App Group the widget extension shares, because a Live Activity
 /// cannot load an image while it is drawn. Server updates reuse them.
+/// `logoFile` is the restaurant's own logo, downloaded by the app into that
+/// folder just before (CardLogoStore, close-out); the native side prefers
+/// it and falls back to `logoAsset`.
 /// `labels` are the card's few words of its own ("On time", "Track order"),
 /// in the app's language, fixed for the life of the card.
 ///
@@ -47,7 +52,9 @@ class LiveActivityMirror implements LiveOrderMirror {
     required this.forgetToken,
     MethodChannel? channel,
     bool Function()? isIos,
+    CardLogoStore? logos,
   })  : _channel = channel ?? const MethodChannel(channelName),
+        _logos = logos ?? CardLogoStore(),
         _isIos = isIos ?? (() => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
     if (_isIos()) _channel.setMethodCallHandler(_fromNative);
   }
@@ -59,6 +66,9 @@ class LiveActivityMirror implements LiveOrderMirror {
 
   final MethodChannel _channel;
   final bool Function() _isIos;
+
+  /// Downloads restaurants' logos for the card.
+  final CardLogoStore _logos;
 
   /// Hands a card's push token to the API.
   final Future<void> Function(String orderId, String token) sendToken;
@@ -83,6 +93,11 @@ class LiveActivityMirror implements LiveOrderMirror {
   bool? _appGroupReachable;
   bool _appGroupAsked = false;
 
+  /// The App Group's folder for the card's images, when it is shared with
+  /// the app; null otherwise (no logo is downloaded then).
+  String? get imagesPath => _imagesPath;
+  String? _imagesPath;
+
   /// Asks the native side for the App Group once. When it is not shared with
   /// the app (a signing set-up mistake), the card still works but shows a
   /// bag instead of logos and the home screen widget stays empty: say so in
@@ -106,6 +121,8 @@ class LiveActivityMirror implements LiveOrderMirror {
     final reachable = answer['reachable'];
     _appGroupId = id is String && id.isNotEmpty ? id : null;
     _appGroupReachable = reachable is bool ? reachable : null;
+    final images = answer['imagesPath'];
+    _imagesPath = _appGroupReachable == true && images is String && images.isNotEmpty ? images : null;
 
     if (_appGroupReachable == false) {
       debugPrint('Live Activity: the App Group ${_appGroupId ?? defaultAppGroupId} is not shared with this app; '
@@ -154,6 +171,10 @@ class LiveActivityMirror implements LiveOrderMirror {
       return true;
     }
 
+    // The restaurant's own logo, downloaded now: the card cannot load it
+    // later. Without it the bundled logo is used.
+    final logoFile = await _downloadLogo(content.logoUrl);
+
     // Another order gets a card of its own; the others stay until their
     // orders end.
     final started = await _invoke<bool>('start', {
@@ -161,6 +182,7 @@ class LiveActivityMirror implements LiveOrderMirror {
           'reference': content.reference,
           'restaurant': content.restaurantName,
           'logoAsset': content.logoAsset,
+          if (logoFile != null) 'logoFile': logoFile,
           'appLogoAsset': TastyLogoAssets.tastyLife,
           'labels': labels(),
           'state': state,
@@ -169,6 +191,12 @@ class LiveActivityMirror implements LiveOrderMirror {
 
     if (started) _activeOrderIds.add(content.orderId);
     return started;
+  }
+
+  Future<String?> _downloadLogo(String? url) async {
+    final folder = _imagesPath;
+    if (url == null || url.isEmpty || folder == null) return null;
+    return _logos.fetch(url, imagesPath: folder);
   }
 
   @override

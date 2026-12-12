@@ -14,8 +14,8 @@ declare(strict_types=1);
  *   ("minimum") and the newest in the stores ("latest"). Below the minimum
  *   the app is stopped at an update screen when "force" is true, or shows a
  *   dismissible prompt when it is false. Below the latest, a gentle prompt.
- *   The starting values are those of config/app_versions.php, so the older
- *   GET /app/version and this agree until someone changes them here.
+ *   The older GET /app/version reads the same values (ClientConfig), so the
+ *   two answers always agree.
  * - maintenance: switch an app off with a message in English and French.
  * - support: the contacts shown in the apps.
  */

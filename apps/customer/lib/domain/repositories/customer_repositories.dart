@@ -1,5 +1,6 @@
 import '../../api/result.dart';
 import '../models/notification_models.dart';
+import '../models/browse_models.dart';
 import '../models/catalogue_models.dart';
 import '../models/checkout_models.dart';
 import '../models/customer_models.dart';
@@ -268,6 +269,21 @@ abstract class DiscoveryRepository {
   /// (audit CA-32).
   Future<Result<List<SearchDish>>> search({
     required String query,
+    required double lat,
+    required double lng,
+  });
+
+  /// The offers restaurants run themselves at branches that deliver to this
+  /// point (`GET /customer/deals`, close-out).
+  Future<Result<List<RestaurantDeal>>> deals({
+    required double lat,
+    required double lng,
+  });
+
+  /// The branch within reach of this point that sells the dish, or null
+  /// when none does (a marketing message that links to a dish).
+  Future<Result<String?>> branchSellingDish({
+    required String itemId,
     required double lat,
     required double lng,
   });
