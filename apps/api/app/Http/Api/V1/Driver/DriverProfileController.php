@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Driver;
 
 use App\Application\Drivers\DocumentExpiry;
 use App\Application\Drivers\DriverAgreements;
+use App\Application\Drivers\OnlineSessions;
 use App\Application\Realtime\EventBus;
 use App\Domain\Providers\H3Index;
 use App\Domain\Shared\ErrorCode;
@@ -77,6 +78,13 @@ final class DriverProfileController extends Controller
             // Going online starts the fairness clock; going offline stops it.
             'idle_since' => $validated['online'] ? ($driver->idle_since ?? now()) : null,
         ])->save();
+
+        // Online time (enterprise gaps B2): a stretch starts or ends here.
+        if ($validated['online']) {
+            app(OnlineSessions::class)->open((int) $driver->getKey());
+        } else {
+            app(OnlineSessions::class)->close((int) $driver->getKey(), OnlineSessions::WENT_OFFLINE);
+        }
 
         return ApiResponse::data(DriverResource::make($driver->fresh()->load('currentLocation')));
     }

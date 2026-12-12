@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Application\Drivers\OnlineSessions;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Models\Driver;
 use Illuminate\Console\Command;
@@ -23,7 +24,7 @@ final class SetSilentDriversOffline extends Command
 
     protected $description = 'Set drivers offline when their app has sent no position for a while and they carry nothing';
 
-    public function handle(): int
+    public function handle(OnlineSessions $sessions): int
     {
         $cutoff = now()->subMinutes((int) config('dispatch.offline_after_silent_minutes', 10));
 
@@ -46,6 +47,11 @@ final class SetSilentDriversOffline extends Command
         if ($count > 0) {
             $this->info("{$count} silent driver(s) set offline.");
         }
+
+        // Their online time stops at their last position, not now (B2). The
+        // same pass closes the time of drivers who went offline another way
+        // (signed out on their last phone, for instance).
+        $sessions->closeOrphans();
 
         return self::SUCCESS;
     }

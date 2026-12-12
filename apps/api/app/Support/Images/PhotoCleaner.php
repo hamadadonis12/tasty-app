@@ -80,4 +80,44 @@ final class PhotoCleaner
 
         return ['bytes' => $bytes, 'width' => $targetWidth, 'height' => $targetHeight];
     }
+
+    /**
+     * A small square-ish copy of a stored photo, re-encoded as a JPEG (no
+     * metadata), at most $edge pixels on its longer side. Null when the bytes
+     * are not a photo GD can read, or one too large to decode safely. Used
+     * for the driver's own profile photo (enterprise gaps B2).
+     */
+    public static function thumbnail(string $bytes, int $edge = 400): ?string
+    {
+        $size = @getimagesizefromstring($bytes);
+
+        if ($size === false || ! in_array($size[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)
+            || $size[0] < 1 || $size[1] < 1 || $size[0] * $size[1] > self::MAX_PIXELS) {
+            return null;
+        }
+
+        $image = @imagecreatefromstring($bytes);
+
+        if (! $image instanceof GdImage) {
+            return null;
+        }
+
+        $width = imagesx($image);
+        $height = imagesy($image);
+        $scale = min(1.0, max(16, $edge) / max($width, $height));
+        $targetWidth = max(1, (int) round($width * $scale));
+        $targetHeight = max(1, (int) round($height * $scale));
+
+        $flat = imagecreatetruecolor($targetWidth, $targetHeight);
+        imagefill($flat, 0, 0, (int) imagecolorallocate($flat, 255, 255, 255));
+        imagecopyresampled($flat, $image, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);
+        imagedestroy($image);
+
+        ob_start();
+        imagejpeg($flat, null, 82);
+        $out = (string) ob_get_clean();
+        imagedestroy($flat);
+
+        return $out;
+    }
 }

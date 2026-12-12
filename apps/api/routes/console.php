@@ -142,7 +142,10 @@ Schedule::command('privacy:encrypt-contacts')->hourly()->withoutOverlapping(60);
  * statements on Monday morning, yesterday's reconciliation each night, and
  * support cases that missed their targets flagged every few minutes.
  */
-Schedule::command('settlements:generate')->weeklyOn(1, '03:00')->timezone('Africa/Kinshasa')->withoutOverlapping(60);
+// The day and time are in config/settlements.php, which the driver app's
+// "next payout" line reads too (enterprise gaps B2).
+Schedule::command('settlements:generate')->weeklyOn((int) config('settlements.weekday', 1) % 7, (string) config('settlements.time', '03:00'))
+    ->timezone((string) config('settlements.timezone', 'Africa/Kinshasa'))->withoutOverlapping(60);
 Schedule::command('reconciliation:daily')->dailyAt('04:00')->timezone('Africa/Kinshasa')->withoutOverlapping(60);
 Schedule::command('support:flag-breaches')->everyFiveMinutes()->withoutOverlapping(10);
 // Admin console addresses past their end date, and stale access requests
