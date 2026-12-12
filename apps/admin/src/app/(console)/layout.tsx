@@ -34,6 +34,9 @@ const NAV = [
   { href: "/promotions", label: "src_layout.promotions", needs: "admin.promotion.manage" },
   { href: "/dispatch", label: "nav.dispatch", needs: "admin.dispatch.view" },
   { href: "/features", label: "nav.features", needs: "admin.feature.manage" },
+  // What the apps read at start, and the public status page (enterprise gaps A8).
+  { href: "/app-settings", label: "nav.appSettings", needs: "admin.feature.manage" },
+  { href: "/status-page", label: "nav.statusPage", needs: "admin.feature.manage" },
   // Partner API keys and webhooks (tracker G-126).
   { href: "/partners", label: "nav.partners", needs: "admin.partner.manage" },
   { href: "/accounts", label: "nav.accounts", needs: "admin.owner.manage" },

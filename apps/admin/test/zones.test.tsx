@@ -116,7 +116,9 @@ describe("zones page and actions", () => {
     const first = await actions.createZone({ name: "Gombe", cityId: CITY, geometry: geo.toGeoJson(square), clickId: "click-0001" });
     await actions.createZone({ name: "Gombe", cityId: CITY, geometry: geo.toGeoJson(square), clickId: "click-0001" });
     assert.ok(first.ok);
-    assert.equal(apiCalls[0].headers["idempotency-key"], apiCalls[1].headers["idempotency-key"]);
+    const key = (i: number) => apiCalls[i].headers["Idempotency-Key"] ?? apiCalls[i].headers["idempotency-key"];
+    assert.match(String(key(0)), /^[0-9a-f]{64}$/);
+    assert.equal(key(0), key(1));
     assert.deepEqual(revalidated, ["/zones", "/zones"]);
 
     const activated = await actions.activateZoneVersion({ zoneId: ZONE, versionId: VERSION, reason: "Launch" });
