@@ -1362,4 +1362,16 @@ class AppLocalizationsLn extends AppLocalizations {
 
   @override
   String get chatMasked => 'Un numéro de téléphone ou un e-mail a été masqué.';
+
+  @override
+  String get analyticsAskTitle => 'Aider à améliorer l\'application ?';
+
+  @override
+  String get analyticsAskYes => 'Oui, partager';
+
+  @override
+  String get analyticsAskNo => 'Non merci';
+
+  @override
+  String get analyticsAskNote => 'Vous pouvez changer cela à tout moment dans Choix de confidentialité.';
 }

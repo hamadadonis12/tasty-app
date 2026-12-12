@@ -14,6 +14,7 @@ import '../../domain/repositories/driver_repository.dart';
 import '../../services/location_service.dart';
 import '../../services/realtime_synchroniser.dart';
 import '../../app/locale_controller.dart';
+import '../../services/analytics.dart';
 
 enum AuthState { unknown, signedOut, signedIn, sessionExpired }
 
@@ -527,6 +528,7 @@ class DriverSession extends ChangeNotifier {
         _applicationId = applicationId;
         _applicationPhone = application.phone;
         _banner = null;
+        Analytics.instance.track(AnalyticsEvent.signUpCodeSent, {'vehicle': application.vehicleType});
         return true;
       }, (failure) async {
         _fail(failure);
@@ -549,6 +551,7 @@ class DriverSession extends ChangeNotifier {
         _authState = AuthState.signedIn;
         _banner = null;
         _applicationId = null;
+        Analytics.instance.track(AnalyticsEvent.signUpComplete);
         await _refreshAuthoritativeState();
         _startPolling();
         return true;
@@ -569,6 +572,7 @@ class DriverSession extends ChangeNotifier {
   Future<Result<void>> acceptAgreement(String version) async {
     final result = await _repository.acceptAgreement(version);
     if (result.isSuccess) {
+      Analytics.instance.track(AnalyticsEvent.agreementAccepted);
       await _refreshProfile();
       notifyListeners();
     }
@@ -577,11 +581,17 @@ class DriverSession extends ChangeNotifier {
 
   Future<Result<PayoutAccountSummary>> payoutAccount() => _repository.payoutAccount();
 
-  Future<Result<PayoutAccountSummary>> submitPayoutAccount(PayoutAccountInput input) =>
-      _repository.submitPayoutAccount(input, idempotencyKey: _newIdempotencyKey());
+  Future<Result<PayoutAccountSummary>> submitPayoutAccount(PayoutAccountInput input) async {
+    final result = await _repository.submitPayoutAccount(input, idempotencyKey: _newIdempotencyKey());
+    if (result.isSuccess) Analytics.instance.track(AnalyticsEvent.payoutAdded);
+    return result;
+  }
 
-  Future<Result<DriverDocumentStatus>> uploadDocument(String type, List<int> bytes, String filename) =>
-      _repository.uploadDocument(type, bytes, filename);
+  Future<Result<DriverDocumentStatus>> uploadDocument(String type, List<int> bytes, String filename) async {
+    final result = await _repository.uploadDocument(type, bytes, filename);
+    if (result.isSuccess) Analytics.instance.track(AnalyticsEvent.documentsUploaded, {'document': type});
+    return result;
+  }
 
   Future<bool> signIn({required String identifier, required String password}) async {
     return _guard(whenBusy: false, () async {
@@ -735,6 +745,7 @@ class DriverSession extends ChangeNotifier {
         // Back to the normal pace at once: the feed was read slowly while
         // off shift (DA-12), and the first offer should not wait for it.
         if (profile.isOnline) _sync.wake();
+        Analytics.instance.track(profile.isOnline ? AnalyticsEvent.goOnline : AnalyticsEvent.goOffline);
         await _refreshAuthoritativeState();
       }, (failure) async {
         _fail(failure);
@@ -871,6 +882,7 @@ class DriverSession extends ChangeNotifier {
         (delivery) async {
           _offers = const [];
           _banner = null;
+          Analytics.instance.track(AnalyticsEvent.offerAccepted, {'offer_id': offer.id, 'grouped': offer.isGrouped});
           await _refreshAuthoritativeState();
           return true;
         },
@@ -895,6 +907,7 @@ class DriverSession extends ChangeNotifier {
       final result = await _repository.declineOffer(offer.id, idempotencyKey: _newIdempotencyKey());
 
       result.fold((_) => _banner = null, (failure) => _fail(failure));
+      if (result.isSuccess) Analytics.instance.track(AnalyticsEvent.offerDeclined, {'offer_id': offer.id, 'grouped': offer.isGrouped});
 
       _offers = _offers.where((o) => o.id != offer.id).toList();
       await _refreshAuthoritativeState();
@@ -1177,6 +1190,9 @@ class DriverSession extends ChangeNotifier {
   void _applyDelivery(String deliveryId, ActiveDelivery updated) {
     final current = delivery;
     if (current != null && current.id != deliveryId) return;
+    if (updated.stage == DeliveryStage.delivered && current?.stage != DeliveryStage.delivered) {
+      Analytics.instance.track(AnalyticsEvent.deliveryCompleted, {'delivery_id': deliveryId});
+    }
 
     _activityWrites++;
     // The other orders on the trip stay listed until the server is asked

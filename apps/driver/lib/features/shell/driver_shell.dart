@@ -11,6 +11,7 @@ import '../offers/offer_screen.dart';
 import '../onboarding/location_permission_screen.dart';
 import '../session/driver_session.dart';
 import '../../l10n/app_localizations.dart';
+import '../privacy/analytics_consent.dart';
 
 /// Chooses the screen from the state the server reported.
 ///
@@ -58,7 +59,8 @@ class DriverShell extends StatelessWidget {
     // First launch, location never allowed: say why before the phone asks.
     if (session.needsLocationExplainer) return const LocationPermissionScreen();
 
-    return const DriverDashboardScreen();
+    // Asks "Help improve the app?" once, when the account has no answer (B3).
+    return const AnalyticsConsentPrompt(child: DriverDashboardScreen());
   }
 }
 

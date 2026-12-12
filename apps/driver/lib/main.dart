@@ -12,9 +12,12 @@ import 'data/api_driver_repository.dart';
 import 'data/pending_action_store.dart';
 import 'data/token_store.dart';
 import 'features/calls/driver_calls.dart';
+import 'features/privacy/analytics_consent.dart';
 import 'features/privacy/driver_privacy.dart';
 import 'features/chat/delivery_chat_screen.dart';
 import 'features/session/driver_session.dart';
+import 'services/analytics.dart';
+import 'services/crash_reporting.dart';
 import 'services/location_service.dart';
 import 'services/remote_config.dart';
 
@@ -23,7 +26,14 @@ import 'services/remote_config.dart';
 /// Everything below takes what it needs through a constructor, which is what
 /// lets the tests run the whole app against a fake repository without a
 /// network, a keychain or a GPS.
+///
+/// Everything runs inside one guarded zone, so an error that escapes every
+/// other handler still reaches the crash reports (close-out B3).
 void main() {
+  runZonedGuarded(_start, CrashReporting.recordZoneError);
+}
+
+Future<void> _start() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Crashes to Sentry, only when the build has --dart-define=SENTRY_DSN
@@ -33,6 +43,13 @@ void main() {
     release: 'driver@$appVersion',
     environment: const String.fromEnvironment('APP_ENVIRONMENT', defaultValue: 'production'),
   );
+  // And to Firebase Crashlytics, from release builds with Firebase settings
+  // only (close-out B3).
+  await CrashReporting.start();
+  // Product analytics, only once the driver said yes to "Help improve the
+  // app" (close-out B3, docs/events/client-events.md).
+  await Analytics.start(consent: AnalyticsConsent.stored);
+  Analytics.instance.track(AnalyticsEvent.appOpen);
 
   final config = AppConfig.fromEnvironment();
 
@@ -87,6 +104,7 @@ void main() {
       case AuthState.unknown:
         break;
     }
+    _followDriver(session);
   });
 
   // A push while the app is open (a new offer, a cancelled delivery): ask
@@ -117,4 +135,17 @@ void main() {
   );
 
   runApp(DriverApp(session: session, config: config, locale: locale, remoteConfig: remoteConfig));
+}
+
+/// The driver crash reports and analytics are tied to, by a code made from
+/// their id, never the id itself; and, at each sign-in, the account's
+/// analytics answer (close-out B3).
+String? _followedDriver;
+void _followDriver(DriverSession session) {
+  final id = session.authState == AuthState.signedIn ? session.profile?.id : null;
+  if (id == _followedDriver) return;
+  _followedDriver = id;
+  unawaited(CrashReporting.setDriver(id));
+  unawaited(Analytics.instance.setUser(id == null ? null : CrashReporting.pseudonymousId(id)));
+  if (id != null) unawaited(AnalyticsConsent.sync());
 }

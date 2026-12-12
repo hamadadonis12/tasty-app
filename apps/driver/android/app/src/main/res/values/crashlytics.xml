@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Crashlytics Gradle plugin is not applied (it needs the Firebase
+         files this project does not commit), so builds carry no Crashlytics
+         build id. Without this the SDK refuses to start, and takes the app
+         down with it, as soon as Firebase starts. See
+         docs/ops/mobile-release.md, "Crash reports". -->
+    <bool name="com.crashlytics.RequireBuildId">false</bool>
+</resources>

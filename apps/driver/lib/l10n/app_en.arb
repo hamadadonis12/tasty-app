@@ -1866,5 +1866,21 @@
   "chatMasked": "A phone number or email was hidden.",
   "@chatMasked": {
     "description": "A phone number or email was hidden."
+  },
+  "analyticsAskTitle": "Help improve the app?",
+  "@analyticsAskTitle": {
+    "description": "Help improve the app?"
+  },
+  "analyticsAskYes": "Yes, share",
+  "@analyticsAskYes": {
+    "description": "Yes, share"
+  },
+  "analyticsAskNo": "No thanks",
+  "@analyticsAskNo": {
+    "description": "No thanks"
+  },
+  "analyticsAskNote": "You can change this at any time in Privacy choices.",
+  "@analyticsAskNote": {
+    "description": "You can change this at any time in Privacy choices."
   }
 }

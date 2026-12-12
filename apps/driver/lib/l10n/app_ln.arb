@@ -401,5 +401,9 @@
   "chatSending": "Envoi…",
   "chatRead": "Lu",
   "chatSent": "Envoyé",
-  "chatMasked": "Un numéro de téléphone ou un e-mail a été masqué."
+  "chatMasked": "Un numéro de téléphone ou un e-mail a été masqué.",
+  "analyticsAskTitle": "Aider à améliorer l'application ?",
+  "analyticsAskYes": "Oui, partager",
+  "analyticsAskNo": "Non merci",
+  "analyticsAskNote": "Vous pouvez changer cela à tout moment dans Choix de confidentialité."
 }

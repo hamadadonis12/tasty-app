@@ -2505,6 +2505,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A phone number or email was hidden.'**
   String get chatMasked;
+
+  /// Help improve the app?
+  ///
+  /// In en, this message translates to:
+  /// **'Help improve the app?'**
+  String get analyticsAskTitle;
+
+  /// Yes, share
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, share'**
+  String get analyticsAskYes;
+
+  /// No thanks
+  ///
+  /// In en, this message translates to:
+  /// **'No thanks'**
+  String get analyticsAskNo;
+
+  /// You can change this at any time in Privacy choices.
+  ///
+  /// In en, this message translates to:
+  /// **'You can change this at any time in Privacy choices.'**
+  String get analyticsAskNote;
 }
 
 class _AppLocalizationsDelegate
