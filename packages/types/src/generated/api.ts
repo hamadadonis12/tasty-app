@@ -247,6 +247,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/app-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.app-settings.show"];
+        put: operations["admin.app-settings.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app/version": {
         parameters: {
             query?: never;
@@ -998,6 +1014,22 @@ export interface paths {
         get: operations["admin.exchange-rates.index"];
         put?: never;
         post: operations["admin.exchange-rates.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["system.config"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4895,6 +4927,109 @@ export interface paths {
         patch: operations["owner.staff.update"];
         trace?: never;
     };
+    "/system/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /system/status: components and incident notes, for the status site */
+        get: operations["system.status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/status-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Alertmanager's webhook. Reached only on the private network (its path
+         *     is under /admin, which Caddy and HideInternalRoutesOnPublicHost keep
+         *     off the internet) and only with STATUS_WEBHOOK_TOKEN; without the
+         *     setting it does not exist
+         */
+        post: operations["admin.status-alerts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/status-page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.status-page.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/status-page/components/{component}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["admin.status-page.components.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/status-page/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.status-page.incidents.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/status-page/incidents/{incident}/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.status-page.incidents.updates.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/support/cases": {
         parameters: {
             query?: never;
@@ -5056,6 +5191,160 @@ export interface paths {
         put?: never;
         /** Step two: a code from the app proves it was added */
         post: operations["auth.two-factor.confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.zones.index"];
+        put?: never;
+        post: operations["admin.zones.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/zones/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every zone's shape in use (or its latest draft when none is in use) as
+         *     one GeoJSON FeatureCollection, for a GIS tool or a backup. One zone
+         *     with ?zone=<id>
+         */
+        get: operations["admin.zones.export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/zones/{zone}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.zones.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename a zone */
+        patch: operations["admin.zones.update"];
+        trace?: never;
+    };
+    "/admin/zones/{zone}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save an edited shape as a new draft version. Customers see no change yet */
+        post: operations["admin.zones.versions.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/zones/{zone}/versions/{version}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a version in use and switch the zone on */
+        post: operations["admin.zones.versions.activate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/zones/{zone}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.zones.deactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/zones/{zone}/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Exactly which branches deliver within this zone */
+        put: operations["admin.zones.branches"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/zones/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.zones.preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/zones/{zone}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who the zone's cells in use reach today, and the fee it charges */
+        get: operations["admin.zones.impact"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6319,6 +6608,230 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.app-settings.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            settings: {
+                                flags: string[];
+                                versions: {
+                                    [key: string]: {
+                                        [key: string]: {
+                                            minimum: string;
+                                            latest: string;
+                                            force: boolean;
+                                            store_url: string | null;
+                                        };
+                                    };
+                                };
+                                maintenance: {
+                                    customer: boolean;
+                                    driver: boolean;
+                                    message_en: string;
+                                    message_fr: string;
+                                    until: string | null;
+                                };
+                                support: {
+                                    phone: string | null;
+                                    email: string | null;
+                                    whatsapp: string | null;
+                                };
+                            };
+                            /** @description Every flag the server knows, to choose which the apps see. */
+                            known_flags: {
+                                name: string;
+                                description: string;
+                            }[];
+                            /** @description What the apps get right now, as they get it. */
+                            preview: {
+                                flags: string;
+                                versions: {
+                                    [key: string]: {
+                                        [key: string]: {
+                                            minimum: string;
+                                            latest: string;
+                                            force: boolean;
+                                            store_url: string | null;
+                                        };
+                                    };
+                                };
+                                update: {
+                                    /** @enum {string} */
+                                    status: "force" | "soft" | "none";
+                                    minimum: string;
+                                    latest: string;
+                                    store_url: string | null;
+                                };
+                                maintenance: {
+                                    active: boolean;
+                                    customer: boolean;
+                                    driver: boolean;
+                                    message: {
+                                        en: string;
+                                        fr: string;
+                                    };
+                                    until: string | null;
+                                };
+                                support: {
+                                    phone: string | null;
+                                    email: string | null;
+                                    whatsapp: string | null;
+                                };
+                                refresh_after_seconds: unknown;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+        };
+    };
+    "admin.app-settings.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    flags?: string[];
+                    maintenance?: {
+                        customer?: boolean;
+                        driver?: boolean;
+                        message_en?: string;
+                        message_fr?: string;
+                        /** Format: date-time */
+                        until?: string | null;
+                    };
+                    support?: {
+                        phone?: string | null;
+                        /** Format: email */
+                        email?: string | null;
+                        whatsapp?: string | null;
+                    };
+                    versions?: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            settings: {
+                                flags: string[];
+                                versions: {
+                                    [key: string]: {
+                                        [key: string]: {
+                                            minimum: string;
+                                            latest: string;
+                                            force: boolean;
+                                            store_url: string | null;
+                                        };
+                                    };
+                                };
+                                maintenance: {
+                                    customer: boolean;
+                                    driver: boolean;
+                                    message_en: string;
+                                    message_fr: string;
+                                    until: string | null;
+                                };
+                                support: {
+                                    phone: string | null;
+                                    email: string | null;
+                                    whatsapp: string | null;
+                                };
+                            };
+                            /** @description Every flag the server knows, to choose which the apps see. */
+                            known_flags: {
+                                name: string;
+                                description: string;
+                            }[];
+                            /** @description What the apps get right now, as they get it. */
+                            preview: {
+                                flags: string;
+                                versions: {
+                                    [key: string]: {
+                                        [key: string]: {
+                                            minimum: string;
+                                            latest: string;
+                                            force: boolean;
+                                            store_url: string | null;
+                                        };
+                                    };
+                                };
+                                update: {
+                                    /** @enum {string} */
+                                    status: "force" | "soft" | "none";
+                                    minimum: string;
+                                    latest: string;
+                                    store_url: string | null;
+                                };
+                                maintenance: {
+                                    active: boolean;
+                                    customer: boolean;
+                                    driver: boolean;
+                                    message: {
+                                        en: string;
+                                        fr: string;
+                                    };
+                                    until: string | null;
+                                };
+                                support: {
+                                    phone: string | null;
+                                    email: string | null;
+                                    whatsapp: string | null;
+                                };
+                                refresh_after_seconds: unknown;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "app.version": {
@@ -9961,6 +10474,85 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "system.config": {
+        parameters: {
+            query?: {
+                app?: "customer" | "driver" | null;
+                platform?: "android" | "ios" | null;
+                version?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            flags: string;
+                            versions: {
+                                [key: string]: {
+                                    [key: string]: {
+                                        minimum: string;
+                                        latest: string;
+                                        force: boolean;
+                                        store_url: string | null;
+                                    };
+                                };
+                            };
+                            update: {
+                                /** @enum {string} */
+                                status: "force" | "soft" | "none";
+                                minimum: string;
+                                latest: string;
+                                store_url: string | null;
+                            };
+                            maintenance: {
+                                active: boolean;
+                                customer: boolean;
+                                driver: boolean;
+                                message: {
+                                    en: string;
+                                    fr: string;
+                                };
+                                until: string | null;
+                            };
+                            support: {
+                                phone: string | null;
+                                email: string | null;
+                                whatsapp: string | null;
+                            };
+                            refresh_after_seconds: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "admin.orders.customer-phone": {
@@ -28739,6 +29331,332 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "system.status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            updated_at: string;
+                            overall: string;
+                            components: {
+                                key: string;
+                                name: {
+                                    en: string;
+                                    fr: string;
+                                };
+                                state: string | null | ("degraded" | "maintenance" | "operational");
+                                note: string | null;
+                            }[];
+                            incidents: {
+                                id: string;
+                                title: {
+                                    en: string;
+                                    fr: string;
+                                };
+                                impact: string;
+                                status: string;
+                                components: unknown[];
+                                started_at: string | null;
+                                resolved_at: string | null;
+                                updates: {
+                                    status: string;
+                                    body: {
+                                        en: string;
+                                        fr: string;
+                                    };
+                                    at: string | null;
+                                }[];
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.status-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    alerts: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            recorded: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    } | string;
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.status-page.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+        };
+    };
+    "admin.status-page.components.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                component: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string|null} */
+                    state: "operational" | "degraded" | "partial_outage" | "major_outage" | "maintenance" | null;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.status-page.incidents.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title_en: string;
+                    title_fr: string;
+                    /** @enum {string} */
+                    impact: "minor" | "major" | "maintenance";
+                    /** @enum {string} */
+                    status: "investigating" | "identified" | "monitoring" | "resolved";
+                    components: ("api" | "ordering" | "payments" | "notifications")[];
+                    body_en: string;
+                    body_fr: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.status-page.incidents.updates.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                incident: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "investigating" | "identified" | "monitoring" | "resolved";
+                    /** @enum {string} */
+                    impact?: "minor" | "major" | "maintenance";
+                    components?: ("api" | "ordering" | "payments" | "notifications")[];
+                    body_en: string;
+                    body_fr: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "admin.support.cases.index": {
         parameters: {
             query?: {
@@ -29545,6 +30463,959 @@ export interface operations {
                         message: string;
                     };
                 };
+            };
+        };
+    };
+    "admin.zones.index": {
+        parameters: {
+            query?: {
+                city_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            zones: {
+                                id: string;
+                                name: string;
+                                active: boolean;
+                                city: {
+                                    id: string;
+                                    name: string;
+                                } | null;
+                                cell_count: number;
+                                branch_count: number;
+                                version_in_use: number | null;
+                                latest_version: number | null;
+                                /** @description Zones made before the drawing tool have cells but no drawn shape. */
+                                drawn: boolean;
+                            }[];
+                            cities: unknown[][];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.zones.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** Format: uuid */
+                    city_id: string;
+                    geometry: string[];
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            active: boolean;
+                            city: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            centre: {
+                                lat: number;
+                                lng: number;
+                            } | {
+                                lat: string;
+                                /** @constant */
+                                lng: 15.3125;
+                            } | null;
+                            cell_count: number;
+                            version_in_use: {
+                                id: string;
+                                version: number;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                            } | null;
+                            latest_version: {
+                                id: string;
+                                version: number;
+                                status: string;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                            } | null;
+                            history: {
+                                id: string;
+                                version: number;
+                                status: string;
+                                cell_count: number;
+                                h3_resolution: number;
+                                note: string | null;
+                                saved_by: unknown;
+                                saved_at: string | null;
+                                activated_by: unknown;
+                                activated_at: string | null;
+                            }[];
+                            /** @description Every branch of the city, and the zone it uses now, for the branch picker. */
+                            branches: {
+                                id: string;
+                                name: string;
+                                restaurant: unknown;
+                                lat: number;
+                                lng: number;
+                                status: string;
+                                in_this_zone: boolean;
+                                zone_name: string | null;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.zones.export": {
+        parameters: {
+            query?: {
+                city_id?: string | null;
+                zone?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        type: "FeatureCollection";
+                        features: {
+                            /** @constant */
+                            type: "Feature";
+                            geometry: {
+                                [key: string]: unknown;
+                            };
+                            properties: {
+                                id: string;
+                                name: string;
+                                city: string | null;
+                                active: boolean;
+                                version: number;
+                                version_status: string;
+                                h3_resolution: number;
+                                cell_count: number;
+                            };
+                        }[];
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.zones.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            active: boolean;
+                            city: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            centre: {
+                                lat: number;
+                                lng: number;
+                            } | {
+                                lat: string;
+                                /** @constant */
+                                lng: 15.3125;
+                            } | null;
+                            cell_count: number;
+                            version_in_use: {
+                                id: string;
+                                version: number;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                            } | null;
+                            latest_version: {
+                                id: string;
+                                version: number;
+                                status: string;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                            } | null;
+                            history: {
+                                id: string;
+                                version: number;
+                                status: string;
+                                cell_count: number;
+                                h3_resolution: number;
+                                note: string | null;
+                                saved_by: unknown;
+                                saved_at: string | null;
+                                activated_by: unknown;
+                                activated_at: string | null;
+                            }[];
+                            /** @description Every branch of the city, and the zone it uses now, for the branch picker. */
+                            branches: {
+                                id: string;
+                                name: string;
+                                restaurant: unknown;
+                                lat: number;
+                                lng: number;
+                                status: string;
+                                in_this_zone: boolean;
+                                zone_name: string | null;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.zones.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            active: boolean;
+                            city: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            centre: {
+                                lat: number;
+                                lng: number;
+                            } | {
+                                lat: string;
+                                /** @constant */
+                                lng: 15.3125;
+                            } | null;
+                            cell_count: number;
+                            version_in_use: {
+                                id: string;
+                                version: number;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                            } | null;
+                            latest_version: {
+                                id: string;
+                                version: number;
+                                status: string;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                            } | null;
+                            history: {
+                                id: string;
+                                version: number;
+                                status: string;
+                                cell_count: number;
+                                h3_resolution: number;
+                                note: string | null;
+                                saved_by: unknown;
+                                saved_at: string | null;
+                                activated_by: unknown;
+                                activated_at: string | null;
+                            }[];
+                            /** @description Every branch of the city, and the zone it uses now, for the branch picker. */
+                            branches: {
+                                id: string;
+                                name: string;
+                                restaurant: unknown;
+                                lat: number;
+                                lng: number;
+                                status: string;
+                                in_this_zone: boolean;
+                                zone_name: string | null;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.zones.versions.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    geometry: string[];
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            active: boolean;
+                            city: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            centre: {
+                                lat: number;
+                                lng: number;
+                            } | {
+                                lat: string;
+                                /** @constant */
+                                lng: 15.3125;
+                            } | null;
+                            cell_count: number;
+                            version_in_use: {
+                                id: string;
+                                version: number;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                            } | null;
+                            latest_version: {
+                                id: string;
+                                version: number;
+                                status: string;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                            } | null;
+                            history: {
+                                id: string;
+                                version: number;
+                                status: string;
+                                cell_count: number;
+                                h3_resolution: number;
+                                note: string | null;
+                                saved_by: unknown;
+                                saved_at: string | null;
+                                activated_by: unknown;
+                                activated_at: string | null;
+                            }[];
+                            /** @description Every branch of the city, and the zone it uses now, for the branch picker. */
+                            branches: {
+                                id: string;
+                                name: string;
+                                restaurant: unknown;
+                                lat: number;
+                                lng: number;
+                                status: string;
+                                in_this_zone: boolean;
+                                zone_name: string | null;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.zones.versions.activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zone: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            active: boolean;
+                            city: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            centre: {
+                                lat: number;
+                                lng: number;
+                            } | {
+                                lat: string;
+                                /** @constant */
+                                lng: 15.3125;
+                            } | null;
+                            cell_count: number;
+                            version_in_use: {
+                                id: string;
+                                version: number;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                            } | null;
+                            latest_version: {
+                                id: string;
+                                version: number;
+                                status: string;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                            } | null;
+                            history: {
+                                id: string;
+                                version: number;
+                                status: string;
+                                cell_count: number;
+                                h3_resolution: number;
+                                note: string | null;
+                                saved_by: unknown;
+                                saved_at: string | null;
+                                activated_by: unknown;
+                                activated_at: string | null;
+                            }[];
+                            /** @description Every branch of the city, and the zone it uses now, for the branch picker. */
+                            branches: {
+                                id: string;
+                                name: string;
+                                restaurant: unknown;
+                                lat: number;
+                                lng: number;
+                                status: string;
+                                in_this_zone: boolean;
+                                zone_name: string | null;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.zones.deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            active: boolean;
+                            city: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            centre: {
+                                lat: number;
+                                lng: number;
+                            } | {
+                                lat: string;
+                                /** @constant */
+                                lng: 15.3125;
+                            } | null;
+                            cell_count: number;
+                            version_in_use: {
+                                id: string;
+                                version: number;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                            } | null;
+                            latest_version: {
+                                id: string;
+                                version: number;
+                                status: string;
+                                geometry: {
+                                    [key: string]: unknown;
+                                } | null;
+                            } | null;
+                            history: {
+                                id: string;
+                                version: number;
+                                status: string;
+                                cell_count: number;
+                                h3_resolution: number;
+                                note: string | null;
+                                saved_by: unknown;
+                                saved_at: string | null;
+                                activated_by: unknown;
+                                activated_at: string | null;
+                            }[];
+                            /** @description Every branch of the city, and the zone it uses now, for the branch picker. */
+                            branches: {
+                                id: string;
+                                name: string;
+                                restaurant: unknown;
+                                lat: number;
+                                lng: number;
+                                status: string;
+                                in_this_zone: boolean;
+                                zone_name: string | null;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.zones.branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    branch_ids: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.zones.preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    geometry: string[];
+                    /** Format: uuid */
+                    city_id?: string | null;
+                    /** Format: uuid */
+                    zone_id?: string | null;
+                    points?: {
+                        lat: number;
+                        lng: number;
+                    }[] | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            geometry: {
+                                /** @constant */
+                                type: "Polygon";
+                                coordinates: unknown[];
+                            };
+                            cell_count: number;
+                            resolution: number;
+                            vertex_count: number;
+                            overlaps: {
+                                id: string;
+                                name: string;
+                                shared_cells: string;
+                            }[];
+                            change: {
+                                cells_added: number;
+                                cells_removed: number;
+                                /** @constant */
+                                addresses_lost: 0;
+                            } | null;
+                            /** @description Decided the way ordering decides it: by the point's cell, not the drawn line. */
+                            points: unknown[];
+                            addresses: {
+                                /** @constant */
+                                count: 0;
+                                by_commune: {
+                                    commune: string;
+                                    count: string;
+                                }[];
+                                sample: {
+                                    lat: number;
+                                    lng: number;
+                                }[];
+                            };
+                            branches: {
+                                id: string;
+                                name: string;
+                                restaurant: string | null;
+                                zone_id: string | null;
+                                zone_name: string | null;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.zones.impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zone: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            cell_count: number;
+                            addresses: {
+                                /** @constant */
+                                count: 0;
+                                by_commune: {
+                                    commune: string;
+                                    count: string;
+                                }[];
+                                sample: {
+                                    lat: number;
+                                    lng: number;
+                                }[];
+                            };
+                            branches: {
+                                id: string;
+                                name: string;
+                                restaurant: string | null;
+                                zone_id: string | null;
+                                zone_name: string | null;
+                            }[];
+                            fee_rule: {
+                                /** @enum {string} */
+                                source: "zone" | "default" | "none";
+                                id: string | null;
+                                name: string | null;
+                                base_fee_centimes: number | null;
+                                per_ring_centimes: number | null;
+                                minimum_order_centimes: number | null;
+                                currency: string | null;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

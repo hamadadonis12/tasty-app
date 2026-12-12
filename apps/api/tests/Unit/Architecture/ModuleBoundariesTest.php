@@ -79,6 +79,8 @@ final class ModuleBoundariesTest extends TestCase
         'Settings' => 'Platform',
         // Partner apps, keys, the read-only partner API and webhooks (G-126).
         'Partners' => 'Partners',
+        // Drawing delivery zones (enterprise gaps A4).
+        'Zones' => 'Catalogue',
     ];
 
     /** Files whose namespace is not (yet) their module's. */
@@ -89,6 +91,8 @@ final class ModuleBoundariesTest extends TestCase
         'Customers/ServiceabilityService.php' => 'Catalogue',
         // The locked checkout quote (G-119) is part of placing an order.
         'Customers/QuoteBook.php' => 'Ordering',
+        // Who a zone reaches: saved addresses, branches, its fee (A4).
+        'Zones/ZoneImpact.php' => 'Reporting',
     ];
 
     /** app/Http files => the module whose work they start or show. */
@@ -96,6 +100,12 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/AccountController.php' => 'Identity',
         // Business figures, customer lookup and list downloads read every module (G-82, G-129).
         'Api/V1/Admin/AnalyticsController.php' => 'Reporting',
+        // Remote settings for the apps and the status page (A8).
+        'Api/V1/Admin/AppSettingsController.php' => 'Platform',
+        'Api/V1/Admin/StatusPageController.php' => 'Platform',
+        // The zone drawing tool, and its preview of who a shape reaches (A4).
+        'Api/V1/Admin/ZoneController.php' => 'Catalogue',
+        'Api/V1/Admin/ZonePreviewController.php' => 'Reporting',
         // Messages to many people (G-127, #51).
         'Api/V1/Admin/BroadcastController.php' => 'Notifications',
         // An order's in-app calls, for support (docs/ops/in-app-calls.md).
@@ -198,6 +208,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Support/ApiResponse.php' => 'Platform',
         'Api/V1/Support/CurrentCredential.php' => 'Identity',
         'Api/V1/System/AppVersionController.php' => 'Platform',
+        'Api/V1/System/ClientConfigController.php' => 'Platform',
+        'Api/V1/System/StatusController.php' => 'Platform',
         'Api/V1/System/HealthController.php' => 'Platform',
         'Api/V1/System/MetricsController.php' => 'Platform',
         'Controllers/Controller.php' => 'Platform',
