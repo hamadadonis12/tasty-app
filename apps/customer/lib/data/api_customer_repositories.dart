@@ -549,6 +549,14 @@ class ApiDiscoveryRepository with _Envelope implements DiscoveryRepository {
       BranchMenu.fromJson,
     );
   }
+
+  @override
+  Future<Result<RestaurantRatings>> ratings(String restaurantId) async {
+    return map(
+      await _client.get('/customer/restaurants/${Uri.encodeComponent(restaurantId)}/ratings'),
+      RestaurantRatings.fromJson,
+    );
+  }
 }
 
 class ApiOrderingRepository with _Envelope implements OrderingRepository {

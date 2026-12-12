@@ -399,9 +399,9 @@ void main() {
         expect(s.contains(r'$'), isFalse, reason: 'dollar sign in "$s"');
       }
 
-      await tester.tap(find.text('Reviews'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('restaurant-no-reviews')), findsOneWidget);
+      // Nobody has rated it: no Reviews tab at all (plan R6), and no
+      // invented reviewers anywhere.
+      expect(find.text('Reviews'), findsNothing);
       expect(find.textContaining('Merveille'), findsNothing);
 
       await tester.tap(find.text('Info'));

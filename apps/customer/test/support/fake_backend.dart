@@ -343,6 +343,25 @@ class FakeBackend {
   /// The menu's most ordered dishes, by id; none by default (plan R4).
   List<String> popularItemIds = const [];
 
+  // --- Offers and reviews (HungerStation plan F4, R6) ----------------------
+
+  /// Per branch, the offers the restaurant list carries; none by default.
+  final Map<String, List<RestaurantOffer>> offersByBranch = {};
+
+  /// The offers the menu carries, or null like an API that sends none
+  /// there (the list's then stand).
+  List<RestaurantOffer>? menuOffers;
+
+  /// Per restaurant id, what GET /customer/restaurants/{id}/ratings
+  /// answers; a restaurant not here has no ratings.
+  final Map<String, RestaurantRatings> ratingsByRestaurant = {};
+
+  /// Set to make the next ratings question fail.
+  ApiFailure? ratingsFailure;
+
+  /// Lets a test hold the ratings answer back.
+  Completer<void>? holdNextRatings;
+
   /// [list] with whatever a test set above.
   List<ServiceableRestaurant> withBrowseExtras(List<ServiceableRestaurant> list) => [
         for (final r in list)
@@ -371,6 +390,7 @@ class FakeBackend {
             smallOrderThresholdCentimes: smallOrderThresholdByBranch[r.branchId] ?? r.smallOrderThresholdCentimes,
             logoUrl: logoUrlByBranch[r.branchId] ?? r.logoUrl,
             coverUrl: coverUrlByBranch[r.branchId] ?? r.coverUrl,
+            offers: offersByBranch[r.branchId] ?? r.offers,
           ),
       ];
 
@@ -892,8 +912,28 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
         minimumOrderCentimes: backend.minimumOrderCentimes,
         deliveryFeeFromCentimes: backend.deliveryFeeFromCentimes,
         popularItemIds: List.of(backend.popularItemIds),
+        offers: backend.menuOffers,
       ),
     );
+  }
+
+  @override
+  Future<Result<RestaurantRatings>> ratings(String restaurantId) async {
+    backend.calls.add('ratings:$restaurantId');
+
+    final hold = backend.holdNextRatings;
+    if (hold != null) {
+      backend.holdNextRatings = null;
+      await hold.future;
+    }
+
+    final failure = backend.ratingsFailure;
+    if (failure != null) {
+      backend.ratingsFailure = null;
+      return Failure(failure);
+    }
+
+    return Success(backend.ratingsByRestaurant[restaurantId] ?? const RestaurantRatings(average: null, count: 0));
   }
 }
 

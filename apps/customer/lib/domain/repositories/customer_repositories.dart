@@ -271,6 +271,10 @@ abstract class DiscoveryRepository {
     required double lat,
     required double lng,
   });
+
+  /// A restaurant's average, rating count and newest written comments, for
+  /// its Reviews tab (plan R6). Open to guests.
+  Future<Result<RestaurantRatings>> ratings(String restaurantId);
 }
 
 /// Pricing a cart, placing an order, and reading orders back.

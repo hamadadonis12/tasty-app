@@ -211,4 +211,11 @@ const lingalaStrings = <String, String>{
   '{count} dishes fit your diet': 'Bilei {count} ekokani na régime na yo',
   'Search the menu': 'Luka na menu',
   'No dish called "{query}" here': 'Bilei « {query} » ezali awa te',
+  // Offers and reviews (F4, R6)
+  'Offers': 'Ba offre',
+  'Offer: {label}. Show the conditions': 'Offre: {label}. Lakisa ba condition',
+  '{count} offers: {label} and more. Show the conditions': 'Ba offre {count}: {label} mpe mosusu. Lakisa ba condition',
+  'The reviews could not be loaded.': 'Tokoki te kolakisa makanisi ya ba client.',
+  'No written reviews yet': 'Moto moko akomi naino likanisi te',
+  'A TastyLife customer': 'Client moko ya TastyLife',
 };

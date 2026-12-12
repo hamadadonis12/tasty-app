@@ -1882,4 +1882,17 @@ const frenchStrings = <String, String>{
       'Une précision pour la cuisine ?',
   'For example: no onions, sauce on the side':
       'Par exemple : sans oignons, sauce à part',
+  // Offers and reviews (F4, R6)
+  'Offers':
+      'Offres',
+  'Offer: {label}. Show the conditions':
+      'Offre : {label}. Voir les conditions',
+  '{count} offers: {label} and more. Show the conditions':
+      '{count} offres : {label} et plus. Voir les conditions',
+  'The reviews could not be loaded.':
+      'Les avis n’ont pas pu être chargés.',
+  'No written reviews yet':
+      'Pas encore d’avis écrit',
+  'A TastyLife customer':
+      'Un client TastyLife',
 };
