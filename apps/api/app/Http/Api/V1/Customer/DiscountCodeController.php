@@ -14,7 +14,7 @@ use Illuminate\Http\Request;
 /**
  * "My codes" (plan A2): the discount codes this customer can use now.
  *
- * The listed codes still within their dates and limits, and the codes
+ * The advertised codes still within their dates and limits, and the codes
  * given to this customer, each already checked by the rule checkout uses
  * (DiscountCodes::availableTo), so a code shown here is one checkout takes
  * unless the basket is under its minimum or from another restaurant. Tapping
@@ -87,7 +87,7 @@ final class DiscountCodeController extends Controller
                 // Only in this city; null for any.
                 'city' => $code->getRelationValue('city')?->getAttribute('name'),
             ],
-            // Given to this customer by TastyLife, rather than listed for all.
+            // Given to this customer by TastyLife, rather than advertised to all.
             'for_you' => $forYou,
             // Whether it works for the bag's restaurant; null when no branch_id was sent.
             'applies_to_bag' => $appliesToBag,

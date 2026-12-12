@@ -3,7 +3,7 @@ import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { ApiError, api, apiPage, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
-import { createDiscountCode, listDiscountCode, toggleDiscountCode, updateTier } from "@/lib/operations-actions";
+import { advertiseDiscountCode, createDiscountCode, toggleDiscountCode, updateTier } from "@/lib/operations-actions";
 import type { DiscountCode, LoyaltyTier, ReferralRow } from "@/lib/operations-types";
 
 export const dynamic = "force-dynamic";
@@ -60,7 +60,7 @@ export default async function GrowthPage({ searchParams }: { searchParams?: Prom
               <tr key={c.id} className="align-top">
                 <td className="py-2 pr-3 font-mono">
                   {c.code} {!c.active && <Pill tone="warn">{t("ops.inactive")}</Pill>}
-                  {c.listed && <Pill tone="good">{t("ops.inMyCodes")}</Pill>}
+                  {c.advertised && <Pill tone="good">{t("ops.advertised")}</Pill>}
                   <span className="block font-sans text-xs text-black/55">{[c.restaurant, c.city].filter(Boolean).join(" · ")}</span>
                   {c.customer && (
                     <span className="block font-sans text-xs text-black/55">{t("ops.forCustomer", { name: c.customer.name })}</span>
@@ -83,11 +83,11 @@ export default async function GrowthPage({ searchParams }: { searchParams?: Prom
                     <input type="hidden" name="code" value={c.id} />
                     <input type="hidden" name="active" value={c.active ? "0" : "1"} />
                   </ActionForm>
-                  {/* A code given to one customer is in their list anyway. */}
+                  {/* A code given to one customer is in their My codes, and never shown to everyone. */}
                   {!c.customer && (
-                    <ActionForm action={listDiscountCode} submitLabel={c.listed ? t("ops.hideFromMyCodes") : t("ops.showInMyCodes")} tone="quiet">
+                    <ActionForm action={advertiseDiscountCode} submitLabel={c.advertised ? t("ops.stopAdvertising") : t("ops.advertise")} tone="quiet">
                       <input type="hidden" name="code" value={c.id} />
-                      <input type="hidden" name="listed" value={c.listed ? "0" : "1"} />
+                      <input type="hidden" name="advertised" value={c.advertised ? "0" : "1"} />
                     </ActionForm>
                   )}
                 </td>
@@ -111,11 +111,11 @@ export default async function GrowthPage({ searchParams }: { searchParams?: Prom
             <input type="checkbox" name="first_order_only" /> {t("ops.firstOrderOnly")}
           </label>
           <label className="flex items-center gap-1 text-xs">
-            <input type="checkbox" name="listed" /> {t("ops.showInMyCodes")}
+            <input type="checkbox" name="advertised" /> {t("ops.advertise")}
           </label>
           <Field label={t("ops.onlyForCustomer")} name="customer_id" defaultValue={customerId} placeholder={t("ops.customerIdHint")} className="min-w-72" />
         </ActionForm>
-        <p className="mt-1 text-xs text-black/65">{t("ops.myCodesNote")}</p>
+        <p className="mt-1 text-xs text-black/65">{t("ops.advertisedNote")}</p>
       </Card>
 
       <Card title={t("ops.tiers")}>

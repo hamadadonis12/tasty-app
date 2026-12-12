@@ -678,5 +678,6 @@
     "No customer has that id.": "Aucun client n’a cet identifiant.",
     ":percent% off": ":percent % de réduction",
     ":percent% off, up to :amount": ":percent % de réduction, jusqu’à :amount",
-    ":amount off": ":amount de réduction"
+    ":amount off": ":amount de réduction",
+    "A code given to one customer cannot be shown to every customer.": "Un code donné à un seul client ne peut pas être montré à tous les clients."
 }

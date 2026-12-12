@@ -52,5 +52,6 @@
     "No customer has that id.": "Client moko te azali na identifiant oyo.",
     ":percent% off": ":percent % ya réduction",
     ":percent% off, up to :amount": ":percent % ya réduction, tii :amount",
-    ":amount off": ":amount ya réduction"
+    ":amount off": ":amount ya réduction",
+    "A code given to one customer cannot be shown to every customer.": "Code oyo epesami na client moko ekoki kolakisama na ba client nyonso te."
 }

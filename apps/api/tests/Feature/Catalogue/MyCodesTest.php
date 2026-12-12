@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Catalogue;
 
 use App\Domain\Orders\OrderStatus;
+use App\Models\AuditLog;
 use App\Models\City;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
@@ -13,6 +14,7 @@ use App\Models\DiscountRedemption;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
@@ -22,8 +24,8 @@ use Tests\TestCase;
 
 /**
  * "My codes" (plan A2): the discount codes a customer can use now, checked
- * by the same rule as checkout, and the codes an administrator lists or
- * gives to one customer.
+ * by the same rule as checkout, and the codes an administrator advertises
+ * to every customer or gives to one.
  */
 final class MyCodesTest extends TestCase
 {
@@ -51,7 +53,7 @@ final class MyCodesTest extends TestCase
     {
         return DiscountCode::create($overrides + [
             'code' => $code, 'kind' => 'percent', 'percent_bps' => 1000, 'currency' => 'CDF',
-            'starts_at' => now()->subDay(), 'max_uses_per_customer' => 1, 'active' => true, 'listed' => true,
+            'starts_at' => now()->subDay(), 'max_uses_per_customer' => 1, 'active' => true, 'advertised' => true,
         ]);
     }
 
@@ -77,17 +79,17 @@ final class MyCodesTest extends TestCase
     }
 
     #[Test]
-    public function the_list_holds_the_listed_codes_still_usable_and_the_codes_given_to_me(): void
+    public function the_list_holds_the_advertised_codes_still_usable_and_the_codes_given_to_me(): void
     {
         $someoneElse = $this->newCustomer('+243850000020');
 
         $this->code('LISTED', ['ends_at' => now()->addDays(3), 'min_subtotal_minor' => 1000000]);
         $this->code('NOEND');
-        $this->code('FORME', ['listed' => false, 'customer_id' => $this->customer->id, 'kind' => 'fixed', 'percent_bps' => 0, 'amount_minor' => 500000]);
-        // Not shown: unlisted, someone else's, switched off, not started,
+        $this->code('FORME', ['advertised' => false, 'customer_id' => $this->customer->id, 'kind' => 'fixed', 'percent_bps' => 0, 'amount_minor' => 500000]);
+        // Not shown: not advertised, someone else's, switched off, not started,
         // ended, used up, used by me already, first order when I have ordered.
-        $this->code('QUIET', ['listed' => false]);
-        $this->code('THEIRS', ['customer_id' => $someoneElse->id]);
+        $this->code('QUIET', ['advertised' => false]);
+        $this->code('THEIRS', ['advertised' => false, 'customer_id' => $someoneElse->id]);
         $this->code('OFF', ['active' => false]);
         $this->code('LATER', ['starts_at' => now()->addHour()]);
         $this->code('ENDED', ['ends_at' => now()->subMinute()]);
@@ -153,9 +155,9 @@ final class MyCodesTest extends TestCase
         $someoneElse = $this->newCustomer('+243850000021');
         $codes = [
             $this->code('LISTED'),
-            $this->code('FORME', ['listed' => false, 'customer_id' => $this->customer->id]),
+            $this->code('FORME', ['advertised' => false, 'customer_id' => $this->customer->id]),
             $this->code('HERE', ['restaurant_id' => $this->restaurant->id]),
-            $this->code('THEIRS', ['listed' => false, 'customer_id' => $someoneElse->id]),
+            $this->code('THEIRS', ['advertised' => false, 'customer_id' => $someoneElse->id]),
             $this->code('OFF', ['active' => false]),
             $this->code('LATER', ['starts_at' => now()->addHour()]),
             $this->code('ENDED', ['ends_at' => now()->subMinute()]),
@@ -184,7 +186,7 @@ final class MyCodesTest extends TestCase
     #[Test]
     public function a_code_given_to_one_customer_is_refused_to_everyone_else_at_checkout(): void
     {
-        $this->code('FORME', ['listed' => false, 'customer_id' => $this->customer->id]);
+        $this->code('FORME', ['advertised' => false, 'customer_id' => $this->customer->id]);
         $someoneElse = $this->newCustomer('+243850000022');
         $body = [
             'branch_id' => $this->branch->public_id, 'lat' => self::HOME[0], 'lng' => self::HOME[1],
@@ -231,7 +233,7 @@ final class MyCodesTest extends TestCase
     }
 
     #[Test]
-    public function administrators_list_a_code_and_give_one_to_a_customer(): void
+    public function administrators_advertise_a_code_and_give_one_to_a_customer(): void
     {
         $created = $this->actingAs($this->admin)->postJson('/api/v1/admin/discount-codes', [
             'code' => 'sorry500', 'kind' => 'fixed', 'amount_minor' => 50000, 'currency' => 'CDF',
@@ -239,13 +241,13 @@ final class MyCodesTest extends TestCase
             'customer_id' => $this->customer->public_id,
         ], ['Idempotency-Key' => 'g-1'])
             ->assertCreated()
-            ->assertJsonPath('data.listed', false)
+            ->assertJsonPath('data.advertised', false)
             ->assertJsonPath('data.customer.id', $this->customer->public_id);
 
         $this->actingAs($this->admin)->postJson('/api/v1/admin/discount-codes', [
             'code' => 'RENTREE', 'kind' => 'percent', 'percent_bps' => 1500, 'currency' => 'CDF',
             'starts_at' => now()->toIso8601String(), 'max_uses_per_customer' => 1,
-        ], ['Idempotency-Key' => 'g-2'])->assertCreated()->assertJsonPath('data.listed', false)->assertJsonPath('data.customer', null);
+        ], ['Idempotency-Key' => 'g-2'])->assertCreated()->assertJsonPath('data.advertised', false)->assertJsonPath('data.customer', null);
 
         $this->actingAs($this->admin)->postJson('/api/v1/admin/discount-codes', [
             'code' => 'NOBODY', 'kind' => 'percent', 'percent_bps' => 1500, 'currency' => 'CDF',
@@ -253,17 +255,76 @@ final class MyCodesTest extends TestCase
             'customer_id' => '00000000-0000-0000-0000-000000000000',
         ], ['Idempotency-Key' => 'g-3'])->assertStatus(422)->assertJsonValidationErrors('customer_id', 'error.details');
 
-        // Unlisted: only the code given to this customer shows.
+        // Not advertised: only the code given to this customer shows.
         $this->forgetAuthenticatedUser();
         $this->assertSame(['SORRY500'], $this->listed($this->myCodes()));
 
         $rentree = DiscountCode::where('code', 'RENTREE')->firstOrFail();
         $this->forgetAuthenticatedUser();
-        $this->actingAs($this->admin)->patchJson("/api/v1/admin/discount-codes/{$rentree->public_id}", ['listed' => true])
-            ->assertOk()->assertJsonPath('data.listed', true);
+        $this->actingAs($this->admin)->patchJson("/api/v1/admin/discount-codes/{$rentree->public_id}", ['advertised' => true])
+            ->assertOk()->assertJsonPath('data.advertised', true);
 
         $this->forgetAuthenticatedUser();
         $this->assertSame(['SORRY500', 'RENTREE'], $this->listed($this->myCodes()));
         $this->assertSame($created->json('data.id'), DiscountCode::where('code', 'SORRY500')->value('public_id'));
+    }
+
+    #[Test]
+    public function a_code_is_shown_to_customers_only_while_it_is_advertised(): void
+    {
+        // Written without the flag, as every code before it was: not advertised.
+        $quiet = DiscountCode::create([
+            'code' => 'QUIET', 'kind' => 'percent', 'percent_bps' => 1000, 'currency' => 'CDF',
+            'starts_at' => now()->subDay(), 'max_uses_per_customer' => 1, 'active' => true,
+        ]);
+        $this->assertFalse($quiet->fresh()?->getAttribute('advertised'));
+        $this->assertSame([], $this->listed($this->myCodes()));
+
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($this->admin)->patchJson("/api/v1/admin/discount-codes/{$quiet->public_id}", ['advertised' => true])
+            ->assertOk()->assertJsonPath('data.advertised', true);
+        $this->forgetAuthenticatedUser();
+        $this->assertSame(['QUIET'], $this->listed($this->myCodes()));
+
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($this->admin)->patchJson("/api/v1/admin/discount-codes/{$quiet->public_id}", ['advertised' => false])
+            ->assertOk()->assertJsonPath('data.advertised', false);
+        $this->forgetAuthenticatedUser();
+        $this->assertSame([], $this->listed($this->myCodes()));
+
+        // Each change is on the audit trail, before and after.
+        $changes = AuditLog::where('action', 'discount_code.updated')->where('subject_id', $quiet->id)->orderBy('id')->get();
+        $this->assertSame([[false, true], [true, false]], $changes->map(fn (AuditLog $log): array => [
+            $log->getAttribute('before')['advertised'], $log->getAttribute('after')['advertised'],
+        ])->all());
+        $this->assertSame($this->admin->id, $changes->first()?->getAttribute('actor_id'));
+
+        // A new code is recorded with its flag too.
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/discount-codes', [
+            'code' => 'NOEL', 'kind' => 'percent', 'percent_bps' => 1500, 'currency' => 'CDF',
+            'starts_at' => now()->toIso8601String(), 'max_uses_per_customer' => 1, 'advertised' => true,
+        ], ['Idempotency-Key' => 'g-4'])->assertCreated()->assertJsonPath('data.advertised', true);
+        $this->assertTrue(AuditLog::where('action', 'discount_code.created')->sole()->getAttribute('after')['advertised']);
+    }
+
+    #[Test]
+    public function a_code_given_to_one_customer_is_never_advertised(): void
+    {
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/discount-codes', [
+            'code' => 'SORRY500', 'kind' => 'fixed', 'amount_minor' => 50000, 'currency' => 'CDF',
+            'starts_at' => now()->toIso8601String(), 'max_uses_per_customer' => 1,
+            'customer_id' => $this->customer->public_id, 'advertised' => true,
+        ], ['Idempotency-Key' => 'g-5'])->assertStatus(422)->assertJsonValidationErrors('advertised', 'error.details');
+        $this->assertFalse(DiscountCode::where('code', 'SORRY500')->exists());
+
+        $mine = $this->code('FORME', ['advertised' => false, 'customer_id' => $this->customer->id]);
+        $this->actingAs($this->admin)->patchJson("/api/v1/admin/discount-codes/{$mine->public_id}", ['advertised' => true])
+            ->assertStatus(422)->assertJsonValidationErrors('advertised', 'error.details');
+        $this->assertFalse($mine->fresh()?->getAttribute('advertised'));
+
+        // The database holds it too, whatever writes the row.
+        $this->expectException(QueryException::class);
+        $mine->forceFill(['advertised' => true])->save();
     }
 }

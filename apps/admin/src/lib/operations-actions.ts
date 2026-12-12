@@ -254,14 +254,18 @@ export async function commentOnDispute(_s: OperationResult | null, form: FormDat
 // --- Growth -------------------------------------------------------------------
 
 /**
- * A new discount code. `listed` shows it in every customer's "My codes" in
- * the app; `customer_id` gives it to that one customer only (plan A2).
+ * A new discount code. `advertised` shows it to every customer in the app
+ * (their "My codes", plan A2, and the restaurant's offers, plan F4); off
+ * unless ticked. `customer_id` gives it to that one customer only, and such
+ * a code is never advertised.
  */
 export async function createDiscountCode(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
   const kind = text(form, "kind");
   const percent = Number(text(form, "percent").replace(",", "."));
   const customer = text(form, "customer_id");
   if (customer !== "" && !uuid(customer)) return refuse("ops.customerIdInvalid");
+  const advertised = form.get("advertised") === "on";
+  if (customer !== "" && advertised) return refuse("ops.advertisedForOneCustomer");
 
   return send("/admin/discount-codes", "POST", {
     code: text(form, "code"),
@@ -276,7 +280,7 @@ export async function createDiscountCode(_s: OperationResult | null, form: FormD
     max_uses_total: whole(form, "max_uses_total"),
     max_uses_per_customer: whole(form, "max_uses_per_customer") ?? 1,
     first_order_only: form.get("first_order_only") === "on",
-    listed: form.get("listed") === "on",
+    advertised,
     customer_id: customer === "" ? null : customer,
   }, "ops.saved", ["/growth"], true);
 }
@@ -288,12 +292,12 @@ export async function toggleDiscountCode(_s: OperationResult | null, form: FormD
   return send(`/admin/discount-codes/${id}`, "PATCH", { active: text(form, "active") === "1" }, "ops.saved", ["/growth"]);
 }
 
-/** Show a code in customers' "My codes", or stop (plan A2). */
-export async function listDiscountCode(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+/** Show a code to every customer in the app, or stop (plans A2, F4). */
+export async function advertiseDiscountCode(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
   const id = text(form, "code");
   if (!uuid(id)) return refuse("ops.failed");
 
-  return send(`/admin/discount-codes/${id}`, "PATCH", { listed: text(form, "listed") === "1" }, "ops.saved", ["/growth"]);
+  return send(`/admin/discount-codes/${id}`, "PATCH", { advertised: text(form, "advertised") === "1" }, "ops.saved", ["/growth"]);
 }
 
 export async function updateTier(_s: OperationResult | null, form: FormData): Promise<OperationResult> {

@@ -58,12 +58,14 @@ final class GrowthController extends Controller
             'first_order_only' => ['sometimes', 'boolean'],
             'restaurant_id' => ['nullable', 'uuid'],
             'city_id' => ['nullable', 'uuid'],
-            // Shown in every customer's "My codes" in the app (plan A2).
-            'listed' => ['sometimes', 'boolean'],
+            // Shown to every customer in the app: in "My codes" (plan A2)
+            // and in the restaurant's offers (plan F4). Off unless set.
+            'advertised' => ['sometimes', 'boolean'],
             // Given to this one customer: only they may use it, and it is in
-            // their "My codes" (plan A2).
+            // their "My codes" (plan A2). Never advertised.
             'customer_id' => ['nullable', 'uuid'],
         ]);
+        $advertised = (bool) ($validated['advertised'] ?? false);
 
         $code = DiscountCodes::normalise($validated['code']);
         if (DiscountCode::where('code', $code)->exists()) {
@@ -75,6 +77,9 @@ final class GrowthController extends Controller
             $customerId = Customer::where('public_id', $validated['customer_id'])->value('id');
             if ($customerId === null) {
                 throw DomainException::of(ErrorCode::ValidationFailed, ['customer_id' => [__('No customer has that id.')]]);
+            }
+            if ($advertised) {
+                throw DomainException::of(ErrorCode::ValidationFailed, ['advertised' => [__('A code given to one customer cannot be shown to every customer.')]]);
             }
         }
 
@@ -93,7 +98,7 @@ final class GrowthController extends Controller
             'first_order_only' => (bool) ($validated['first_order_only'] ?? false),
             'restaurant_id' => isset($validated['restaurant_id']) ? Restaurant::where('public_id', $validated['restaurant_id'])->value('id') : null,
             'city_id' => isset($validated['city_id']) ? City::where('public_id', $validated['city_id'])->value('id') : null,
-            'listed' => (bool) ($validated['listed'] ?? false),
+            'advertised' => $advertised,
             'customer_id' => $customerId,
             'active' => true,
             'created_by' => $request->user()->getKey(),
@@ -101,7 +106,7 @@ final class GrowthController extends Controller
         app(AuditLogger::class)->record('discount_code.created', $record, $request->user(), null, null, [
             'code' => $code,
             'kind' => $validated['kind'],
-            'listed' => (bool) ($validated['listed'] ?? false),
+            'advertised' => $advertised,
             'for_customer' => $validated['customer_id'] ?? null,
         ]);
 
@@ -113,8 +118,8 @@ final class GrowthController extends Controller
         $this->requirePermission($request, Permission::AdminGrowthManage);
         $validated = $request->validate([
             'active' => ['sometimes', 'boolean'],
-            // In customers' "My codes" or not (plan A2).
-            'listed' => ['sometimes', 'boolean'],
+            // Shown to every customer in the app or not (plans A2, F4).
+            'advertised' => ['sometimes', 'boolean'],
             'ends_at' => ['sometimes', 'nullable', 'date'],
             'max_uses_total' => ['sometimes', 'nullable', 'integer', 'min:1'],
         ]);
@@ -122,6 +127,9 @@ final class GrowthController extends Controller
         $record = DiscountCode::where('public_id', $code)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
         if (isset($validated['max_uses_total']) && $validated['max_uses_total'] < (int) $record->getAttribute('uses_count')) {
             throw DomainException::of(ErrorCode::ValidationFailed, ['max_uses_total' => [__('The limit cannot be below the uses already made.')]]);
+        }
+        if (($validated['advertised'] ?? false) && $record->getAttribute('customer_id') !== null) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['advertised' => [__('A code given to one customer cannot be shown to every customer.')]]);
         }
 
         $before = $record->only(array_keys($validated));
@@ -207,8 +215,9 @@ final class GrowthController extends Controller
             'restaurant' => $c->getRelationValue('restaurant')?->getAttribute('name'),
             'city' => $c->getRelationValue('city')?->getAttribute('name'),
             'active' => (bool) $c->getAttribute('active'),
-            // In every customer's "My codes" (plan A2).
-            'listed' => (bool) $c->getAttribute('listed'),
+            // Shown to every customer in the app: "My codes" and the
+            // restaurant's offers (plans A2, F4).
+            'advertised' => (bool) $c->getAttribute('advertised'),
             // Given to one customer: only they may use it (plan A2).
             'customer' => $c->getRelationValue('customer') === null ? null : [
                 'id' => (string) $c->getRelationValue('customer')->getAttribute('public_id'),

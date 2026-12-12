@@ -14968,7 +14968,7 @@
                                                                     },
                                                                     "for_you": {
                                                                         "type": "string",
-                                                                        "description": "Given to this customer by TastyLife, rather than listed for all."
+                                                                        "description": "Given to this customer by TastyLife, rather than advertised to all."
                                                                     },
                                                                     "applies_to_bag": {
                                                                         "type": "string",
@@ -32111,9 +32111,9 @@
                                         ],
                                         "format": "uuid"
                                     },
-                                    "listed": {
+                                    "advertised": {
                                         "type": "boolean",
-                                        "description": "Shown in every customer's \"My codes\" in the app (plan A2)."
+                                        "description": "Shown to every customer in the app: in \"My codes\" (plan A2)\nand in the restaurant's offers (plan F4). Off unless set."
                                     },
                                     "customer_id": {
                                         "type": [
@@ -32121,7 +32121,7 @@
                                             "null"
                                         ],
                                         "format": "uuid",
-                                        "description": "Given to this one customer: only they may use it, and it is in\ntheir \"My codes\" (plan A2)."
+                                        "description": "Given to this one customer: only they may use it, and it is in\ntheir \"My codes\" (plan A2). Never advertised."
                                     }
                                 },
                                 "required": [
@@ -32204,9 +32204,9 @@
                                                                 "active": {
                                                                     "type": "boolean"
                                                                 },
-                                                                "listed": {
+                                                                "advertised": {
                                                                     "type": "boolean",
-                                                                    "description": "In every customer's \"My codes\" (plan A2)."
+                                                                    "description": "Shown to every customer in the app: \"My codes\" and the\nrestaurant's offers (plans A2, F4)."
                                                                 },
                                                                 "customer": {
                                                                     "type": [
@@ -32246,7 +32246,7 @@
                                                                 "restaurant",
                                                                 "city",
                                                                 "active",
-                                                                "listed",
+                                                                "advertised",
                                                                 "customer"
                                                             ]
                                                         }
@@ -32326,9 +32326,9 @@
                                     "active": {
                                         "type": "boolean"
                                     },
-                                    "listed": {
+                                    "advertised": {
                                         "type": "boolean",
-                                        "description": "In customers' \"My codes\" or not (plan A2)."
+                                        "description": "Shown to every customer in the app or not (plans A2, F4)."
                                     },
                                     "ends_at": {
                                         "type": [
@@ -32418,9 +32418,9 @@
                                                                 "active": {
                                                                     "type": "boolean"
                                                                 },
-                                                                "listed": {
+                                                                "advertised": {
                                                                     "type": "boolean",
-                                                                    "description": "In every customer's \"My codes\" (plan A2)."
+                                                                    "description": "Shown to every customer in the app: \"My codes\" and the\nrestaurant's offers (plans A2, F4)."
                                                                 },
                                                                 "customer": {
                                                                     "type": [
@@ -32460,7 +32460,7 @@
                                                                 "restaurant",
                                                                 "city",
                                                                 "active",
-                                                                "listed",
+                                                                "advertised",
                                                                 "customer"
                                                             ]
                                                         }

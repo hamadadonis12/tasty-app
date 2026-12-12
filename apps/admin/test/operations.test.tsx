@@ -367,7 +367,7 @@ describe("cities and rates (G-117, G-122)", () => {
   });
 });
 
-describe("growth: codes in customers' My codes (G-127, plan A2)", () => {
+describe("growth: codes shown to customers in the app (G-127, plans A2, F4)", () => {
   let GrowthPage: typeof import("../src/app/(console)/growth/page.tsx").default;
   const CUSTOMER = "11111111-2222-3333-4444-555555555555";
 
@@ -378,7 +378,7 @@ describe("growth: codes in customers' My codes (G-127, plan A2)", () => {
   const code = (over: Record<string, unknown> = {}) => ({
     id: "c0de0000-0000-0000-0000-000000000001", code: "RENTREE", kind: "percent", percent_bps: 1500, amount_minor: 0, currency: "CDF",
     min_subtotal_minor: 0, max_discount_minor: null, starts_at: "2026-12-01T00:00:00+00:00", ends_at: null, max_uses_total: null,
-    max_uses_per_customer: 1, uses_count: 0, first_order_only: false, restaurant: null, city: null, active: true, listed: false, customer: null,
+    max_uses_per_customer: 1, uses_count: 0, first_order_only: false, restaurant: null, city: null, active: true, advertised: false, customer: null,
     ...over,
   });
 
@@ -392,21 +392,23 @@ describe("growth: codes in customers' My codes (G-127, plan A2)", () => {
 
   const sent = (index: number) => apiCalls[index].body as Record<string, unknown>;
 
-  it("shows which codes are in My codes and which belong to one customer, and fills the customer from the link", async () => {
+  it("shows which codes customers see and which belong to one customer, and fills the customer from the link", async () => {
     apiAnswers(growthApi([
       code(),
-      code({ id: "c0de0000-0000-0000-0000-000000000002", code: "NOEL", listed: true }),
+      code({ id: "c0de0000-0000-0000-0000-000000000002", code: "NOEL", advertised: true }),
       code({ id: "c0de0000-0000-0000-0000-000000000003", code: "SORRY", customer: { id: CUSTOMER, name: "Didier Mbuyi" } }),
     ]));
     view = await render(await GrowthPage({ searchParams: Promise.resolve({ customer: CUSTOMER }) }));
 
-    assert.match(view.text(), /In My codes/);
+    assert.match(view.text(), /Shown to customers/);
     assert.match(view.text(), /For Didier Mbuyi only/);
-    // Listed and unlisted codes can be switched; a customer's own code needs no switch.
-    const switches = view.container.querySelectorAll('input[name="listed"][type="hidden"]');
+    // Codes for everyone can be switched; a customer's own code is never shown to all.
+    const switches = view.container.querySelectorAll('input[name="advertised"][type="hidden"]');
     assert.deepEqual([...switches].map((input) => input.getAttribute("value")), ["1", "0"]);
     assert.equal((view.get('input[name="customer_id"]') as HTMLInputElement).value, CUSTOMER);
-    assert.ok(view.get('input[type="checkbox"][name="listed"]'));
+    // A new code is not shown unless the box is ticked.
+    assert.equal((view.get('input[type="checkbox"][name="advertised"]') as HTMLInputElement).checked, false);
+    assert.match(view.text(), /Show to customers in the app/);
   });
 
   it("ignores a customer in the link that is not an id", async () => {
@@ -416,31 +418,35 @@ describe("growth: codes in customers' My codes (G-127, plan A2)", () => {
     assert.equal((view.get('input[name="customer_id"]') as HTMLInputElement).value, "");
   });
 
-  it("sends whether a new code is listed and who it is for, and refuses a customer that is not an id", async () => {
+  it("sends whether a new code is shown to customers and who it is for, and refuses a customer that is not an id", async () => {
     const fields = { code: "SORRY", kind: "fixed", amount: "500", currency: "CDF", max_uses_per_customer: "1" };
 
     const wrong = await actions.createDiscountCode(null, form({ ...fields, customer_id: "Didier" }));
     assert.equal(wrong.ok, false);
+    // One customer's code shown to everyone: refused before anything is sent.
+    const both = await actions.createDiscountCode(null, form({ ...fields, customer_id: CUSTOMER, advertised: "on" }));
+    assert.equal(both.ok, false);
+    assert.match(both.message, /cannot be shown to every customer/);
     assert.equal(apiCalls.length, 0);
 
     apiAnswers(() => ({ status: 201, body: { data: code() } }));
     await actions.createDiscountCode(null, form({ ...fields, customer_id: CUSTOMER }));
-    await actions.createDiscountCode(null, form({ ...fields, code: "NOEL", listed: "on" }));
+    await actions.createDiscountCode(null, form({ ...fields, code: "NOEL", advertised: "on" }));
 
     assert.equal(apiCalls[0].path, "/admin/discount-codes");
-    assert.deepEqual({ listed: sent(0).listed, customer_id: sent(0).customer_id }, { listed: false, customer_id: CUSTOMER });
-    assert.deepEqual({ listed: sent(1).listed, customer_id: sent(1).customer_id }, { listed: true, customer_id: null });
+    assert.deepEqual({ advertised: sent(0).advertised, customer_id: sent(0).customer_id }, { advertised: false, customer_id: CUSTOMER });
+    assert.deepEqual({ advertised: sent(1).advertised, customer_id: sent(1).customer_id }, { advertised: true, customer_id: null });
   });
 
-  it("lists a code in My codes, or takes it out", async () => {
-    apiAnswers(() => ({ body: { data: code({ listed: true }) } }));
-    const done = await actions.listDiscountCode(null, form({ code: "c0de0000-0000-0000-0000-000000000001", listed: "1" }));
-    await actions.listDiscountCode(null, form({ code: "c0de0000-0000-0000-0000-000000000001", listed: "0" }));
+  it("shows a code to customers, or stops", async () => {
+    apiAnswers(() => ({ body: { data: code({ advertised: true }) } }));
+    const done = await actions.advertiseDiscountCode(null, form({ code: "c0de0000-0000-0000-0000-000000000001", advertised: "1" }));
+    await actions.advertiseDiscountCode(null, form({ code: "c0de0000-0000-0000-0000-000000000001", advertised: "0" }));
 
     assert.equal(done.ok, true);
     assert.equal(apiCalls[0].path, "/admin/discount-codes/c0de0000-0000-0000-0000-000000000001");
-    assert.deepEqual(apiCalls[0].body, { listed: true });
-    assert.deepEqual(apiCalls[1].body, { listed: false });
+    assert.deepEqual(apiCalls[0].body, { advertised: true });
+    assert.deepEqual(apiCalls[1].body, { advertised: false });
     assert.ok(revalidated.includes("/growth"));
   });
 });

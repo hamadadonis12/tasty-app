@@ -225,9 +225,12 @@ export type DiscountCode = {
   restaurant: string | null;
   city: string | null;
   active: boolean;
-  /** Shown in every customer's "My codes" in the app (plan A2). */
-  listed: boolean;
-  /** Given to this one customer only (plan A2). */
+  /**
+   * Shown to every customer in the app: their "My codes" (plan A2) and the
+   * restaurant's offers (plan F4). False unless an administrator sets it.
+   */
+  advertised: boolean;
+  /** Given to this one customer only (plan A2); never advertised. */
   customer: { id: string; name: string } | null;
 };
 

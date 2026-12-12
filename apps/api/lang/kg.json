@@ -28,5 +28,6 @@
     "No customer has that id.": "Client mosi ve kele ti identifiant yai.",
     ":percent% off": ":percent % ya réduction",
     ":percent% off, up to :amount": ":percent % ya réduction, tii :amount",
-    ":amount off": ":amount ya réduction"
+    ":amount off": ":amount ya réduction",
+    "A code given to one customer cannot be shown to every customer.": "Code yina bo me pesa na client mosi lenda monisama ve na ba client yonso."
 }

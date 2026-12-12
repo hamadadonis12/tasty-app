@@ -11571,7 +11571,7 @@ export interface operations {
                                 /** @description Only in this city; null for any. */
                                 city: string | null;
                             };
-                            /** @description Given to this customer by TastyLife, rather than listed for all. */
+                            /** @description Given to this customer by TastyLife, rather than advertised to all. */
                             for_you: string;
                             /** @description Whether it works for the bag's restaurant; null when no branch_id was sent. */
                             applies_to_bag: string;
@@ -18936,12 +18936,15 @@ export interface operations {
                     restaurant_id?: string | null;
                     /** Format: uuid */
                     city_id?: string | null;
-                    /** @description Shown in every customer's "My codes" in the app (plan A2). */
-                    listed?: boolean;
+                    /**
+                     * @description Shown to every customer in the app: in "My codes" (plan A2)
+                     *     and in the restaurant's offers (plan F4). Off unless set.
+                     */
+                    advertised?: boolean;
                     /**
                      * Format: uuid
                      * @description Given to this one customer: only they may use it, and it is in
-                     *     their "My codes" (plan A2).
+                     *     their "My codes" (plan A2). Never advertised.
                      */
                     customer_id?: string | null;
                 };
@@ -18972,8 +18975,11 @@ export interface operations {
                             restaurant: string | null;
                             city: string | null;
                             active: boolean;
-                            /** @description In every customer's "My codes" (plan A2). */
-                            listed: boolean;
+                            /**
+                             * @description Shown to every customer in the app: "My codes" and the
+                             *     restaurant's offers (plans A2, F4).
+                             */
+                            advertised: boolean;
                             /** @description Given to one customer: only they may use it (plan A2). */
                             customer: {
                                 id: string;
@@ -19026,8 +19032,8 @@ export interface operations {
             content: {
                 "application/json": {
                     active?: boolean;
-                    /** @description In customers' "My codes" or not (plan A2). */
-                    listed?: boolean;
+                    /** @description Shown to every customer in the app or not (plans A2, F4). */
+                    advertised?: boolean;
                     /** Format: date-time */
                     ends_at?: string | null;
                     max_uses_total?: number | null;
@@ -19059,8 +19065,11 @@ export interface operations {
                             restaurant: string | null;
                             city: string | null;
                             active: boolean;
-                            /** @description In every customer's "My codes" (plan A2). */
-                            listed: boolean;
+                            /**
+                             * @description Shown to every customer in the app: "My codes" and the
+                             *     restaurant's offers (plans A2, F4).
+                             */
+                            advertised: boolean;
                             /** @description Given to one customer: only they may use it (plan A2). */
                             customer: {
                                 id: string;

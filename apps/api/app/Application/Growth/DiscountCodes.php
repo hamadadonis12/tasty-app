@@ -88,7 +88,7 @@ final class DiscountCodes
 
     /**
      * The codes this customer can use now, for "My codes" (plan A2): the
-     * listed codes and the ones given to them, each passed through the same
+     * advertised codes and the ones given to them, each passed through the same
      * checks as checkout (check() below), so the list never offers a code
      * checkout would refuse for a reason other than the basket itself.
      *
@@ -112,7 +112,7 @@ final class DiscountCodes
             ->where(fn (Builder $q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $now))
             ->where(fn (Builder $q) => $q->whereNull('max_uses_total')->orWhereColumn('uses_count', '<', 'max_uses_total'))
             ->where(fn (Builder $q) => $q->where('customer_id', $customer->id)
-                ->orWhere(fn (Builder $listed) => $listed->where('listed', true)->whereNull('customer_id')))
+                ->orWhere(fn (Builder $advertised) => $advertised->where('advertised', true)->whereNull('customer_id')))
             // Ending soonest first; codes with no end after.
             ->orderByRaw('ends_at is null, ends_at')
             ->orderBy('id')
