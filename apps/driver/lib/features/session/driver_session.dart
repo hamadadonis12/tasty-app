@@ -822,6 +822,7 @@ class DriverSession extends ChangeNotifier {
       lat: position.lat,
       lng: position.lng,
       accuracyMetres: position.accuracyMetres,
+      madeUpBySoftware: position.madeUpBySoftware,
     );
     result.fold((status) {
       final profile = _profile;
@@ -841,6 +842,7 @@ class DriverSession extends ChangeNotifier {
       lat: position.lat,
       lng: position.lng,
       accuracyMetres: position.accuracyMetres,
+      madeUpBySoftware: position.madeUpBySoftware,
     );
 
     // The server's view of freshness is what dispatch uses. Its answer to

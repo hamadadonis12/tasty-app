@@ -53,10 +53,15 @@ mixin _Envelope {
 }
 
 class ApiAuthRepository with _Envelope implements AuthRepository {
-  ApiAuthRepository({required ApiClient client, required TokenStore tokens, DeviceRegistrar? devices})
-      : _client = client,
+  ApiAuthRepository({
+    required ApiClient client,
+    required TokenStore tokens,
+    DeviceRegistrar? devices,
+    Future<void> Function()? beforeSignIn,
+  })  : _client = client,
         _tokens = tokens,
-        _devices = devices;
+        _devices = devices,
+        _beforeSignIn = beforeSignIn;
 
   final ApiClient _client;
   final TokenStore _tokens;
@@ -64,6 +69,19 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
   /// Records this phone with every sign-up and sign-in, and lets go of it at
   /// sign-out. Optional so tests and previews can leave it out.
   final DeviceRegistrar? _devices;
+
+  /// Runs just before a sign-in code is checked: the app integrity check
+  /// (enterprise gaps B4), so the server has the phone's verdict when it
+  /// decides. Best effort; never holds up the sign-in.
+  final Future<void> Function()? _beforeSignIn;
+
+  Future<void> _checkPhone() async {
+    try {
+      await _beforeSignIn?.call();
+    } catch (_) {
+      // The server's rules decide what a missing check means.
+    }
+  }
 
   /// The phone this sign-up or sign-in comes from: system (iOS, Android,
   /// Huawei), model, versions and push token. Left out if it cannot be read;
@@ -104,6 +122,7 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
     required String code,
     required String deviceName,
   }) async {
+    await _checkPhone();
     final device = await _deviceBlock();
     final result = await _client.post(
       '/customer/auth/login/verify',
@@ -133,6 +152,7 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
     required String deviceName,
     String? registrationId,
   }) async {
+    await _checkPhone();
     final device = await _deviceBlock();
     final result = await _client.post(
       '/customer/auth/signup/verify',

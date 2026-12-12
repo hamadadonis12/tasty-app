@@ -11,7 +11,9 @@ use App\Application\Notifications\PushNotifier;
 use App\Application\Orders\AutoAcceptOrders;
 use App\Application\Orders\OrderFollowsDelivery;
 use App\Application\Payments\PaymentsFollowOrder;
+use App\Application\Risk\PromoLimits;
 use App\Application\Risk\RiskRules;
+use App\Application\Risk\TrustSignals;
 use App\Events\CallRinging;
 use App\Events\CallStopped;
 use App\Events\CompensationGranted;
@@ -21,6 +23,7 @@ use App\Events\DeliveryDelivered;
 use App\Events\DeliveryFoundNoDriver;
 use App\Events\DeliveryPickedUp;
 use App\Events\DeliveryShown;
+use App\Events\DriverLocationMocked;
 use App\Events\DriverLostApproval;
 use App\Events\DriverRemovedFromDispatch;
 use App\Events\FailedDeliveryResolved;
@@ -29,6 +32,7 @@ use App\Events\OrderBecameReady;
 use App\Events\OrderCancelled;
 use App\Events\OrderCancelling;
 use App\Events\OrderStatusShown;
+use App\Events\PaymentFailed;
 use App\Events\PushRequested;
 use App\Events\RepeatedClaimsSeen;
 use App\Events\TipConfirmed;
@@ -60,6 +64,8 @@ final class ModuleListeners
         OrderCancelled::class => [
             [DeliveriesFollowOrder::class, 'close'],
             [PaymentsFollowOrder::class, 'orderCancelled'],
+            // Its promotions are given back to the phone limits (B4).
+            [PromoLimits::class, 'orderCancelled'],
         ],
 
         // Fulfilment -> Ordering (and, through it, Customers' loyalty).
@@ -90,6 +96,9 @@ final class ModuleListeners
         CompensationGranted::class => [[CompensationPoints::class, 'onCompensationGranted']],
         // Support -> Risk: a customer reporting many problems is flagged.
         RepeatedClaimsSeen::class => [[RiskRules::class, 'repeatedClaims']],
+        // Payments, Drivers -> Risk: counted by the trust and safety rules (B4).
+        PaymentFailed::class => [[TrustSignals::class, 'paymentFailed']],
+        DriverLocationMocked::class => [[TrustSignals::class, 'driverLocationMocked']],
     ];
 
     public static function register(): void

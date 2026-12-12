@@ -55,6 +55,15 @@ enum ApiErrorCode {
   restaurantSuspended('RESTAURANT_SUSPENDED'),
   branchNotAccessible('BRANCH_NOT_ACCESSIBLE'),
 
+  // --- Trust and safety (enterprise gaps B4) ---------------------------------
+
+  /// A risk rule wants a code sent to the customer's own phone before this
+  /// order; the retry carries the pass (CustomerServices.trust).
+  stepUpRequired('STEP_UP_REQUIRED'),
+
+  /// This phone or number is blocked; the message says to contact support.
+  riskBlocked('RISK_BLOCKED'),
+
   rateLimited('RATE_LIMITED'),
   providerNotConfigured('PROVIDER_NOT_CONFIGURED'),
   serverError('SERVER_ERROR'),

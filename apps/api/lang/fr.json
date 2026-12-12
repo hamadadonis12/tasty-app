@@ -947,5 +947,21 @@
   "This payment is above your limit. Ask finance to give it back.": "Ce paiement dépasse votre limite. Demandez à la finance de le rembourser.",
   "Give a customer's payment back from a support chat": "Rembourser le paiement d’un client depuis une discussion du support",
   ":message": ":message",
-  "Choose a period of at most a year, starting before it ends.": "Choisissez une période d’un an au maximum, qui commence avant de finir."
+  "Choose a period of at most a year, starting before it ends.": "Choisissez une période d’un an au maximum, qui commence avant de finir.",
+  "For your safety, confirm it is you with the code we send to your phone.": "Pour votre sécurité, confirmez que c'est bien vous avec le code que nous envoyons sur votre téléphone.",
+  "We cannot accept this from this phone right now. Contact TastyLife support.": "Nous ne pouvons pas accepter cette demande depuis ce téléphone pour le moment. Contactez le support TastyLife.",
+  "Your TastyLife code to confirm it is you is %s. It expires in %d minutes. If you did not ask for this, ignore it.": "Votre code TastyLife pour confirmer que c'est bien vous est %s. Il expire dans %d minutes. Si vous ne l'avez pas demandé, ignorez ce message.",
+  "This number cannot be blocked.": "Ce numéro ne peut pas être bloqué.",
+  "This is already blocked.": "C'est déjà bloqué.",
+  "This block was already lifted.": "Ce blocage a déjà été levé.",
+  "This mobile money number was already used for this offer on another account. Pay with another number.": "Ce numéro mobile money a déjà été utilisé pour cette offre sur un autre compte. Payez avec un autre numéro.",
+  "A referral code cannot be used on the phone of the account that shared it.": "Un code de parrainage ne peut pas être utilisé sur le téléphone du compte qui l'a partagé.",
+  "A referral has already been used from this phone or number.": "Un parrainage a déjà été utilisé depuis ce téléphone ou ce numéro.",
+  "This offer was already used on this phone by another account.": "Cette offre a déjà été utilisée sur ce téléphone par un autre compte.",
+  "This offer was already used with this phone number by another account.": "Cette offre a déjà été utilisée avec ce numéro de téléphone par un autre compte.",
+  "This flag does not name a phone.": "Ce signalement ne désigne aucun téléphone.",
+  "This flag has no customer number.": "Ce signalement n'a pas de numéro client.",
+  "New sign-in to your account": "Nouvelle connexion à votre compte",
+  "Your TastyLife account was signed in on :device. If this was not you, open Signed-in devices in your account and sign out the other devices.": "Votre compte TastyLife a été connecté sur :device. Si ce n'était pas vous, ouvrez Appareils connectés dans votre compte et déconnectez les autres appareils.",
+  "Choose a phone or a number to block.": "Choisissez un téléphone ou un numéro à bloquer."
 }

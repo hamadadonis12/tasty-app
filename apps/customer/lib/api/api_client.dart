@@ -21,6 +21,7 @@ class ApiClient {
     this.timeout = const Duration(seconds: 15),
     this.onSessionEnded,
     this.onAccountSuspended,
+    this.device,
   })  : _tokenStore = tokenStore,
         _http = httpClient ?? http.Client();
 
@@ -39,6 +40,40 @@ class ApiClient {
   /// Called, as well, when the reason is a suspended account, so the customer
   /// can be told why rather than silently becoming a guest (audit NF-096).
   final void Function()? onAccountSuspended;
+
+  /// This phone, for the server's trust and safety rules (enterprise gaps
+  /// B4): its install id and system, sent with every request as
+  /// X-Install-Id and X-Platform. Null in tests; a phone that cannot be
+  /// read sends nothing.
+  final Future<({String installId, String platform})?> Function()? device;
+
+  ({String installId, String platform})? _device;
+
+  /// A "confirm it is you" pass (STEP_UP_REQUIRED at checkout), sent once
+  /// with the next order and then forgotten.
+  String? _stepUpPass;
+
+  /// Keep a pass for the next order (B4). Good for one order.
+  void useStepUpPass(String pass) => _stepUpPass = pass;
+
+  Future<Map<String, String>> _deviceHeaders(String method, String path) async {
+    final headers = <String, String>{};
+    try {
+      final me = _device ??= await device?.call();
+      if (me != null) {
+        headers['X-Install-Id'] = me.installId;
+        headers['X-Platform'] = me.platform;
+      }
+    } catch (_) {
+      // Never holds up a request.
+    }
+    final pass = _stepUpPass;
+    if (pass != null && method == 'POST' && path == '/customer/orders') {
+      headers['X-Step-Up-Token'] = pass;
+      _stepUpPass = null;
+    }
+    return headers;
+  }
 
   Future<Result<Map<String, dynamic>>> get(String path, {Map<String, String>? query}) =>
       _send('GET', path, query: query);
@@ -128,6 +163,7 @@ class ApiClient {
         'Accept-Language': AppLocale.active,
         if (token != null) 'Authorization': 'Bearer $token',
         'Idempotency-Key': ?idempotencyKey,
+        ...await _deviceHeaders(method, path),
       };
 
       final request = http.Request(method, uri)..headers.addAll(headers);

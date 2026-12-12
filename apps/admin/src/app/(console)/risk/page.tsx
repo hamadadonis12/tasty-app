@@ -7,6 +7,9 @@ import { ApiError, api, apiPage, money, shortDateTime } from "@/lib/api";
 import { releaseHold, resolveRiskFlag, saveRiskSettings } from "@/lib/decision-actions";
 import type { RiskFlag, RiskSettings } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n/messages";
+import type { RiskBlock, RiskDecision, TrustRules } from "@/lib/trust-safety-types";
+import { BlocksCard, DecisionsCard, FlagBlockActions, TrustRulesCard } from "./trust-safety";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +23,10 @@ const box = "mt-1 w-24 rounded-xl border border-black/15 bg-white px-3 py-2 text
  * order, and many accounts on one phone. With holding switched on, a flagged
  * customer's order waits here before a driver is sent. Nothing is blocked or
  * cancelled automatically.
+ *
+ * Trust and safety v2 (enterprise gaps B4) adds the rules editor (velocity,
+ * promotion limits per phone, app integrity, made-up driver positions),
+ * what those rules decided, and blocking a phone or a number from a flag.
  */
 export default async function RiskPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const t = await getT();
@@ -28,11 +35,17 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
 
   let flags: Awaited<ReturnType<typeof apiPage<RiskFlag>>>;
   let settings: RiskSettings;
+  let rules: TrustRules;
+  let decisions: Awaited<ReturnType<typeof apiPage<RiskDecision>>>;
+  let blocks: RiskBlock[];
 
   try {
-    [flags, settings] = await Promise.all([
+    [flags, settings, rules, decisions, blocks] = await Promise.all([
       apiPage<RiskFlag>(`/admin/risk/flags?status=${encodeURIComponent(status)}`),
       api<RiskSettings>("/admin/risk/settings"),
+      api<TrustRules>("/admin/risk/rules"),
+      apiPage<RiskDecision>("/admin/risk/decisions?per_page=30"),
+      api<RiskBlock[]>("/admin/risk/blocks"),
     ]);
   } catch (error) {
     return <LoadFailure what={t("risk.title")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
@@ -115,6 +128,7 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
                         <input type="hidden" name="order" value={flag.order.id} />
                       </DecisionForm>
                     )}
+                    <FlagBlockActions flag={flag} t={t} />
                   </div>
                 )}
               </li>
@@ -122,6 +136,12 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
           </ul>
         )}
       </Card>
+
+      <DecisionsCard decisions={decisions.items} t={t} locale={locale} />
+
+      <BlocksCard blocks={blocks} t={t} locale={locale} />
+
+      <TrustRulesCard rules={rules} t={t} />
 
       <Card title={t("risk.settings")}>
         <DecisionForm action={saveRiskSettings} label={t("risk.saveSettings")} confirm className="space-y-4">
@@ -210,6 +230,22 @@ function describe(flag: RiskFlag, t: Awaited<ReturnType<typeof getT>>): string {
       });
     case "shared_device":
       return t("risk.detail.shared_device", { count: Number(d.accounts_on_device ?? 0) });
+    case "repeated_claims":
+      return t("risk.detail.repeated_claims", { count: Number(d.claims ?? 0), days: Number(d.window_days ?? 0) });
+    case "velocity":
+    case "app_integrity": {
+      const rules = Array.isArray(d.rules) ? (d.rules as unknown as { rule: string; count?: number; max?: number; window_minutes?: number }[]) : [];
+      const said = rules.map((r) => {
+        const parts = r.rule.split(".");
+        const name = parts[0] === "velocity" && parts.length === 3
+          ? `${t(`risk.tns.rule.velocity.${parts[1]}` as MessageKey)} (${t(`risk.tns.scope.${parts[2]}` as MessageKey)})`
+          : t(`risk.tns.rule.${r.rule}` as MessageKey);
+        return r.count !== undefined ? `${name}: ${t("risk.tns.counted", { count: r.count, max: r.max ?? 0, minutes: r.window_minutes ?? 0 })}` : name;
+      });
+      return `${t(`risk.tns.actions.${String(d.action ?? "hold")}` as MessageKey)} · ${said.join(" · ")}`;
+    }
+    case "mock_location":
+      return t("risk.detail.mock_location", { count: Number(d.positions ?? 0), minutes: Number(d.window_minutes ?? 0) });
     default:
       return "";
   }

@@ -15,6 +15,7 @@ import '../../services/customer_live_updates.dart';
 import '../../services/live_activity.dart';
 import '../../services/live_order_card.dart';
 import '../../services/location_provider.dart';
+import '../../services/trust_safety.dart';
 import '../../state/local_store.dart';
 import '../ads/ads_controller.dart';
 import '../browse/browse_controller.dart';
@@ -41,6 +42,7 @@ class CustomerServices {
     this.liveActivity,
     this.adsRepository,
     this.browseRepository,
+    this.trust,
   });
 
   /// The real thing: secure storage, HTTP, the device's GPS.
@@ -51,17 +53,28 @@ class CustomerServices {
     // The session has to exist before the client can report to it, and the
     // client has to exist before the session's repositories. Bound after both.
     late final CustomerSession session;
+    late final DeviceRegistrar devices;
+
+    // This phone, for the server's trust and safety rules (B4).
+    Future<({String installId, String platform})?> phone() async {
+      final me = await devices.identity();
+      return (installId: me.installId, platform: me.platform);
+    }
 
     final client = ApiClient(
       baseUrl: config.apiBaseUrl,
       tokenStore: tokens,
       onSessionEnded: () => session.onSessionEnded(),
       onAccountSuspended: () => session.markSuspended(),
+      device: phone,
     );
+
+    // App integrity, "confirm it is you" and signed-in devices (B4).
+    final trust = TrustSafety(client: client, device: phone);
 
     // The phone's record with the API: sent with every sign-up and
     // sign-in, push token registered once signed in (tastylife_push).
-    final devices = DeviceRegistrar(
+    devices = DeviceRegistrar(
       app: 'customer',
       installId: tokens.installId,
       appVersion: appVersion,
@@ -70,7 +83,7 @@ class CustomerServices {
     );
 
     session = CustomerSession(
-      auth: ApiAuthRepository(client: client, tokens: tokens, devices: devices),
+      auth: ApiAuthRepository(client: client, tokens: tokens, devices: devices, beforeSignIn: trust.checkIntegrity),
       discovery: ApiDiscoveryRepository(client: client),
       ordering: ApiOrderingRepository(client: client),
       loyalty: ApiLoyaltyRepository(client: client),
@@ -145,6 +158,7 @@ class CustomerServices {
       liveActivity: liveActivity,
       adsRepository: ApiAdsRepository(client: client),
       browseRepository: ApiBrowseRepository(client: client),
+      trust: trust,
     );
   }
 
@@ -175,6 +189,12 @@ class CustomerServices {
   /// Promoted banners on Home (owner request, like HungerStation). Null in
   /// tests that do not install one; Home then shows no banners.
   final AdsRepository? adsRepository;
+
+  /// App integrity checks, "confirm it is you" at checkout, and signed-in
+  /// devices (enterprise gaps B4). Null in tests that do not install one;
+  /// checkout then shows a STEP_UP_REQUIRED refusal as it is, and the
+  /// signed-in devices row is not shown.
+  final TrustSafety? trust;
 
   /// The banners for where the customer is, and their views and taps; null
   /// without [adsRepository].

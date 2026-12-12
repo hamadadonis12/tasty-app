@@ -50,6 +50,7 @@ class DriverPosition {
     required this.lng,
     this.accuracyMetres,
     this.isSimulated = false,
+    this.madeUpBySoftware = false,
   });
 
   final double lat;
@@ -61,6 +62,12 @@ class DriverPosition {
   /// Carried on the value itself so a screen cannot display a simulated
   /// position without knowing it was simulated.
   final bool isSimulated;
+
+  /// The phone says this position was made up by software: a mock-location
+  /// app on Android, or "simulated by software" on iOS 15+ (geolocator's
+  /// isMocked). Sent to the server, which never uses such a position and
+  /// flags a driver who sends many (enterprise gaps B4).
+  final bool madeUpBySoftware;
 }
 
 class LocationReading {
@@ -185,6 +192,7 @@ class GeolocatorLocationService extends LocationService {
           lat: position.latitude,
           lng: position.longitude,
           accuracyMetres: position.accuracy.round(),
+          madeUpBySoftware: position.isMocked,
         ),
       );
     } catch (_) {
@@ -273,7 +281,7 @@ class GeolocatorLocationService extends LocationService {
 
     return Geolocator.getPositionStream(locationSettings: settings)
         .handleError((Object _) {})
-        .map((p) => DriverPosition(lat: p.latitude, lng: p.longitude, accuracyMetres: p.accuracy.round()));
+        .map((p) => DriverPosition(lat: p.latitude, lng: p.longitude, accuracyMetres: p.accuracy.round(), madeUpBySoftware: p.isMocked));
   }
 
   @override
@@ -299,7 +307,7 @@ class GeolocatorLocationService extends LocationService {
 
     return Geolocator.getPositionStream(locationSettings: settings)
         .handleError((Object _) {})
-        .map((p) => DriverPosition(lat: p.latitude, lng: p.longitude, accuracyMetres: p.accuracy.round()));
+        .map((p) => DriverPosition(lat: p.latitude, lng: p.longitude, accuracyMetres: p.accuracy.round(), madeUpBySoftware: p.isMocked));
   }
 
   LocationReading _fallbackOr(LocationAvailability availability) {
