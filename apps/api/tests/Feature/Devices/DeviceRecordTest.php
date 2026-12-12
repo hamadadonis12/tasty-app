@@ -249,6 +249,8 @@ final class DeviceRecordTest extends TestCase
     #[Test]
     public function the_admin_sees_a_drivers_phones_but_never_their_tokens(): void
     {
+        // The clock stands still, so the time written and the time read back agree.
+        $this->freezeTime();
         $driver = Driver::factory()->create();
         DeviceToken::create([
             'user_id' => $driver->user_id, 'app' => 'driver', 'install_id' => 'driver-phone-1', 'platform' => 'huawei',
