@@ -129,6 +129,7 @@ final class ModuleBoundariesTest extends TestCase
         // Goodwill points are a loyalty ledger entry (G-129).
         'Api/V1/Admin/CustomerGoodwillController.php' => 'Customers',
         'Api/V1/Admin/DashboardController.php' => 'Reporting',
+        'Api/V1/Admin/DashboardSummaryController.php' => 'Reporting',
         'Api/V1/Admin/DeliveryController.php' => 'Fulfilment',
         'Api/V1/Admin/DeliveryFailureController.php' => 'Fulfilment',
         'Api/V1/Admin/DemoController.php' => 'Fulfilment',

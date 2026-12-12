@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Api\V1\Admin\AccountController as AdminAccountController;
 use App\Http\Api\V1\Admin\AuditController as AdminAuditController;
 use App\Http\Api\V1\Admin\DashboardController as AdminDashboardController;
+use App\Http\Api\V1\Admin\DashboardSummaryController as AdminDashboardSummaryController;
 use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
 use App\Http\Api\V1\Admin\DeliveryFailureController as AdminDeliveryFailureController;
 use App\Http\Api\V1\Admin\DemoController as AdminDemoController;
@@ -646,6 +647,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
      */
     Route::prefix('admin')->name('admin.')->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
         Route::get('dashboard', AdminDashboardController::class)->middleware('read-replica')->name('dashboard');
+        // The overview page's operations home (admin design close-out).
+        Route::get('dashboard/summary', AdminDashboardSummaryController::class)->middleware('read-replica')->name('dashboard.summary');
 
         Route::get('restaurants', [AdminRestaurantController::class, 'index'])->middleware('read-replica')->name('restaurants.index');
         Route::get('restaurants/{restaurant}', [AdminRestaurantController::class, 'show'])
