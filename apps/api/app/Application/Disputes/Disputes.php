@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Disputes;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Realtime\EventBus;
 use App\Application\Support\SupportCases;
 use App\Domain\Disputes\DisputeReason;
 use App\Domain\Orders\OrderStatus;
@@ -51,7 +52,10 @@ final class Disputes
 
     public function __construct(private readonly AuditLogger $audit) {}
 
-    public function open(Order $order, string $party, User $opener, string $reason, ?string $description): Dispute
+    /**
+     * @param  list<array{line_id: string, quantity: int}>  $items  the order's lines the problem is about
+     */
+    public function open(Order $order, string $party, User $opener, string $reason, ?string $description, array $items = []): Dispute
     {
         if (! in_array($order->status, [OrderStatus::Delivered, OrderStatus::Cancelled], true)) {
             throw DomainException::of(ErrorCode::DisputeNotAllowed, ['reason' => 'order_in_progress'],
@@ -68,8 +72,10 @@ final class Disputes
             throw DomainException::of(ErrorCode::ValidationFailed, ['reason_code' => [__('Choose a reason from the list.')]]);
         }
 
+        $lines = $this->lines($order, $items);
+
         try {
-            return DB::transaction(function () use ($order, $party, $opener, $reason, $description): Dispute {
+            return DB::transaction(function () use ($order, $party, $opener, $reason, $description, $lines): Dispute {
                 $dispute = Dispute::create([
                     'order_id' => $order->id,
                     'opened_by_party' => $party,
@@ -78,6 +84,8 @@ final class Disputes
                     'description' => $description === null ? null : trim($description),
                     'status' => 'open',
                     'currency' => $order->currency ?? 'CDF',
+                    'items' => $lines === [] ? null : $lines,
+                    'claimed_minor' => $lines === [] ? null : array_sum(array_column($lines, 'value_minor')),
                 ]);
 
                 $this->event($dispute, 'opened', null, 'open', $party, $opener, $description);
@@ -95,6 +103,119 @@ final class Disputes
 
             throw $e;
         }
+    }
+
+    /**
+     * The order's lines a problem is about, checked against the order: each
+     * line once, no more than was ordered, and what it cost when ordered (a
+     * line's share of its total, options included).
+     *
+     * @param  list<array{line_id: string, quantity: int}>  $items
+     * @return list<array{line_id: string, name: string, quantity: int, value_minor: int}>
+     */
+    private function lines(Order $order, array $items): array
+    {
+        if ($items === []) {
+            return [];
+        }
+
+        $ordered = $order->items()->get()->keyBy(fn ($item): string => (string) $item->getAttribute('public_id'));
+        $lines = [];
+
+        foreach ($items as $i => $item) {
+            $line = $ordered->get($item['line_id']);
+            $quantity = (int) $item['quantity'];
+
+            if ($line === null || isset($lines[$item['line_id']])) {
+                throw DomainException::of(ErrorCode::ValidationFailed, ["items.{$i}.line_id" => [__('Choose items from this order.')]]);
+            }
+
+            $orderedQuantity = max(1, (int) $line->getAttribute('quantity'));
+            if ($quantity < 1 || $quantity > $orderedQuantity) {
+                throw DomainException::of(ErrorCode::ValidationFailed, ["items.{$i}.quantity" => [__('Choose between 1 and :max.', ['max' => $orderedQuantity])]]);
+            }
+
+            $lines[$item['line_id']] = [
+                'line_id' => (string) $item['line_id'],
+                'name' => (string) $line->getAttribute('name'),
+                'quantity' => $quantity,
+                'value_minor' => intdiv((int) $line->getAttribute('line_total_centimes') * $quantity, $orderedQuantity),
+            ];
+        }
+
+        return array_values($lines);
+    }
+
+    /**
+     * Settle a dispute by the automatic rules (AutoResolution), without a
+     * person: the same records as a resolution by support (a settlement
+     * adjustment when the restaurant is charged, a refund flagged for
+     * finance), the dispute's trail, the audit log, and its case closed.
+     *
+     * @param  array<string, mixed>  $decision  what was checked and why
+     */
+    public function resolveAutomatically(Dispute $dispute, Order $order, string $resolution, int $amount, bool $chargeRestaurant, array $decision): Dispute
+    {
+        $note = __('Settled automatically');
+
+        $dispute->forceFill([
+            'status' => 'resolved',
+            'resolution_code' => $resolution,
+            'resolution_amount_minor' => $amount,
+            'resolved_at' => now(),
+            'auto_resolved_at' => now(),
+            'auto_decision' => $decision,
+        ])->save();
+
+        if ($chargeRestaurant) {
+            $restaurantId = (int) Branch::withTrashed()->whereKey($order->branch_id)->value('restaurant_id');
+            SettlementAdjustment::create([
+                'party_type' => 'restaurant',
+                'restaurant_id' => $restaurantId,
+                'currency' => $order->currency ?? 'CDF',
+                'amount_minor' => -$amount,
+                'reason_code' => 'dispute_refund',
+                'note' => $note,
+                'order_id' => $order->id,
+                'dispute_id' => $dispute->getKey(),
+                'created_by' => null,
+            ]);
+        }
+
+        if ($resolution === 'refund_customer') {
+            Payment::where('order_id', $order->id)
+                ->where('purpose', Payment::FOR_ORDER)
+                ->where('status', PaymentStatus::Succeeded)
+                ->whereNull('refund_required_at')
+                ->orderByDesc('id')
+                ->first()
+                ?->forceFill(['refund_required_at' => now()])->save();
+        }
+
+        $this->event($dispute, 'resolved', 'open', 'resolved', 'system', null, $note);
+        $this->audit->record('dispute.auto_resolved', $dispute, null, $note, ['status' => 'open'], [
+            'status' => 'resolved',
+            'resolution_code' => $resolution,
+            'resolution_amount_minor' => $amount,
+            'charge_restaurant' => $chargeRestaurant,
+            'decision' => $decision,
+        ]);
+
+        app(SupportCases::class)->resolveForDispute($dispute, null);
+
+        return $dispute;
+    }
+
+    /**
+     * The automatic rules did not settle it: kept, with why, for the person
+     * who takes the case.
+     *
+     * @param  array<string, mixed>  $decision
+     */
+    public function noteAutomaticDecision(Dispute $dispute, array $decision): void
+    {
+        $dispute->forceFill(['auto_decision' => $decision])->save();
+        $this->audit->record('dispute.auto_declined', $dispute, null, null, null, ['decision' => $decision]);
     }
 
     /**
@@ -177,6 +298,7 @@ final class Disputes
 
             if (in_array($to, ['resolved', 'rejected'], true)) {
                 app(SupportCases::class)->resolveForDispute($locked, $actor);
+                $this->tellCustomer($locked, $order, $to);
             }
 
             return $locked;
@@ -214,6 +336,26 @@ final class Disputes
 
             $paid?->forceFill(['refund_required_at' => now()])->save();
         }
+    }
+
+    /**
+     * The customer who reported a problem hears when support decides it
+     * (package "After ordering", "My cases"): a push that opens the case.
+     */
+    private function tellCustomer(Dispute $dispute, Order $order, string $to): void
+    {
+        $userId = $dispute->getAttribute('opened_by');
+
+        if ($dispute->getAttribute('opened_by_party') !== 'customer' || $userId === null) {
+            return;
+        }
+
+        app(EventBus::class)->notify((int) $userId, 'customer', $to === 'resolved'
+            ? [EventBus::translatable('Your problem was resolved'), EventBus::translatable('We have answered about order :reference. Open it to see what we did.')]
+            : [EventBus::translatable('We looked into your problem'), EventBus::translatable('We have answered about order :reference. Open it to see why.')],
+            ['reference' => (string) $order->reference],
+            ['type' => 'dispute.updated', 'dispute_id' => (string) $dispute->getAttribute('public_id'), 'order_id' => (string) $order->public_id],
+        );
     }
 
     private function event(Dispute $dispute, string $action, ?string $from, ?string $to, string $party, ?User $actor, ?string $note, bool $internal = false): DisputeEvent

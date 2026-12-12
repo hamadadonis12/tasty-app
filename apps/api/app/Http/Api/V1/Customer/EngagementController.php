@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Customer;
 
+use App\Application\Cities\CityDirectory;
+use App\Application\Disputes\AutoResolution;
+use App\Application\Disputes\DisputePhotos;
 use App\Application\Disputes\Disputes;
 use App\Application\Growth\LoyaltyTiers;
 use App\Application\Growth\Referrals;
@@ -20,6 +23,7 @@ use App\Models\OrderRating;
 use App\Models\Referral;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 /**
@@ -126,17 +130,43 @@ final class EngagementController extends Controller
         ], DisputeReason::forParty('customer')));
     }
 
-    public function openDispute(Request $request, string $order, Disputes $disputes): JsonResponse
+    /**
+     * Report a problem on an order (package "After ordering", item 2): the
+     * reason, the lines it is about and how many of each, a comment and up
+     * to three photos (multipart). Small, clear problems are settled at once
+     * by the automatic rules (AutoResolution); the answer says what happened
+     * in a sentence the app shows as it is.
+     */
+    public function openDispute(Request $request, string $order, Disputes $disputes, DisputePhotos $photos, AutoResolution $auto): JsonResponse
     {
+        $maxPhotos = max(0, (int) config('support.photos.max_count', 3));
         $validated = $request->validate([
             'reason_code' => ['required', Rule::in(DisputeReason::forParty('customer'))],
             'description' => ['nullable', 'string', 'max:2000'],
+            'items' => ['nullable', 'array', 'max:50'],
+            'items.*.line_id' => ['required', 'uuid'],
+            'items.*.quantity' => ['required', 'integer', 'min:1', 'max:999'],
+            'photos' => ['nullable', 'array', 'max:'.$maxPhotos],
+            'photos.*' => ['file', 'max:'.(int) config('support.photos.max_kilobytes', 8192)],
         ]);
 
-        $dispute = $disputes->open($this->ownOrder($request, $order), 'customer', $request->user(),
-            $validated['reason_code'], $validated['description'] ?? null);
+        // Without the lines (an older app), the amount is unknown: such a
+        // report always goes to a person (AutoResolution: no_amount).
+        $model = $this->ownOrder($request, $order);
+        $items = array_map(fn (array $i): array => ['line_id' => (string) $i['line_id'], 'quantity' => (int) $i['quantity']], array_values($validated['items'] ?? []));
 
-        return ApiResponse::data($this->dispute($dispute), status: 201);
+        $dispute = $disputes->open($model, 'customer', $request->user(), $validated['reason_code'], $validated['description'] ?? null, $items);
+
+        $files = array_values(array_filter((array) $request->file('photos', []), fn ($f): bool => $f instanceof UploadedFile));
+        foreach ($files as $i => $file) {
+            $photos->store($dispute, $file, "photos.{$i}");
+        }
+
+        $result = $auto->consider($dispute, $model, count($files));
+
+        return ApiResponse::data($this->dispute($dispute->fresh() ?? $dispute) + [
+            'result' => $this->result($dispute, $model, $result),
+        ], status: 201);
     }
 
     public function disputes(Request $request): JsonResponse
@@ -145,9 +175,22 @@ final class EngagementController extends Controller
 
         return ApiResponse::data(Dispute::whereHas('order', fn ($q) => $q->where('customer_id', $customer->id))
             ->where('opened_by_party', 'customer')
-            ->with('order:id,reference')
+            ->with(['order:id,reference,public_id', 'photos'])
             ->orderByDesc('id')->limit(50)->get()
             ->map(fn (Dispute $d): array => $this->dispute($d))->values()->all());
+    }
+
+    /** One of the customer's own problem reports. */
+    public function showDispute(Request $request, string $dispute): JsonResponse
+    {
+        $customer = $this->customer($request);
+        $model = Dispute::where('public_id', $dispute)
+            ->where('opened_by_party', 'customer')
+            ->whereHas('order', fn ($q) => $q->where('customer_id', $customer->id))
+            ->with(['order:id,reference,public_id', 'photos'])
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        return ApiResponse::data($this->dispute($model));
     }
 
     // --- Referrals and tiers --------------------------------------------------
@@ -249,15 +292,52 @@ final class EngagementController extends Controller
     /** @return array<string, mixed> */
     private function dispute(Dispute $dispute): array
     {
+        $order = $dispute->getRelationValue('order') ?? Order::whereKey($dispute->getAttribute('order_id'))->first(['id', 'reference', 'public_id']);
+
         return [
             'id' => $dispute->getAttribute('public_id'),
-            'order_reference' => $dispute->getRelationValue('order')?->getAttribute('reference')
-                ?? Order::whereKey($dispute->getAttribute('order_id'))->value('reference'),
+            'order_id' => $order?->getAttribute('public_id'),
+            'order_reference' => $order?->getAttribute('reference'),
             'reason_code' => $dispute->getAttribute('reason_code'),
             'reason' => DisputeReason::tryFrom((string) $dispute->getAttribute('reason_code'))?->label(),
+            'description' => $dispute->getAttribute('description'),
             'status' => $dispute->getAttribute('status'),
             'resolution_code' => $dispute->getAttribute('resolution_code'),
+            'resolution_amount_minor' => $dispute->getAttribute('resolution_amount_minor'),
+            'currency' => $dispute->getAttribute('currency'),
+            // The lines chosen and what they cost when ordered.
+            'items' => array_map(fn (array $i): array => [
+                'line_id' => $i['line_id'] ?? null, 'name' => $i['name'] ?? '', 'quantity' => (int) ($i['quantity'] ?? 0), 'value_minor' => (int) ($i['value_minor'] ?? 0),
+            ], array_values((array) ($dispute->getAttribute('items') ?? []))),
+            'claimed_minor' => $dispute->getAttribute('claimed_minor'),
+            // Settled by the automatic rules rather than by a person.
+            'settled_automatically' => $dispute->getAttribute('auto_resolved_at') !== null,
+            'photos' => $dispute->photos()->get()->map(fn ($p): array => DisputePhotos::present($p))->values()->all(),
             'created_at' => $dispute->getAttribute('created_at')?->toIso8601String(),
+            'resolved_at' => $dispute->getAttribute('resolved_at')?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * What happened, in a sentence: settled ('points', 'refund') or a case
+     * for a person ('case', with when to expect an answer).
+     *
+     * @param  array{outcome: string, amount_minor: int, points: ?int, reason: ?string}  $result
+     * @return array<string, mixed>
+     */
+    private function result(Dispute $dispute, Order $order, array $result): array
+    {
+        $respondBy = $result['outcome'] === 'case' ? app(SupportCases::class)->respondByForDispute($dispute) : null;
+        // On the restaurant's clock, which is the customer's.
+        $timezone = app(CityDirectory::class)->timezone((int) $order->branch()->value('city_id'));
+        $local = $respondBy?->copy()->setTimezone($timezone)->format('H:i');
+
+        return [
+            'outcome' => $result['outcome'],
+            'amount_minor' => $result['outcome'] === 'case' ? null : $result['amount_minor'],
+            'points' => $result['points'],
+            'respond_by' => $respondBy?->toIso8601String(),
+            'message' => AutoResolution::message($result, $local),
         ];
     }
 }

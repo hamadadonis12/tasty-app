@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Http\Api\V1\Admin\ChatLogController as AdminChatLogController;
+use App\Http\Api\V1\Admin\DisputeController as AdminDisputeController;
 use App\Http\Api\V1\Chat\ChatController;
+use App\Http\Api\V1\Public\DisputePhotoController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -35,3 +37,19 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::get('admin/orders/{order}/chat', [AdminChatLogController::class, 'forOrder'])
         ->whereUuid('order')->middleware(['admin-network', 'admin-two-factor'])->name('admin.orders.chat');
 });
+
+/*
+ * Help from the order (docs/ops/order-help.md): a photo the customer sent,
+ * behind a signed link that works for a few minutes; and, for support, the
+ * photos (each view audited) and the automatic resolution rules.
+ */
+Route::get('files/dispute-photos/{photo}', DisputePhotoController::class)
+    ->whereUuid('photo')->middleware(['signed:relative', 'throttle:discovery'])->name('files.dispute-photo');
+
+Route::middleware(['auth:sanctum', 'active'])->prefix('admin')->name('admin.')
+    ->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
+        Route::get('disputes/{dispute}/photos/{photo}', [AdminDisputeController::class, 'photo'])
+            ->whereUuid('dispute')->whereUuid('photo')->name('disputes.photos.show');
+        Route::get('support/auto-resolution', [AdminDisputeController::class, 'autoResolution'])->name('support.auto-resolution.show');
+        Route::put('support/auto-resolution', [AdminDisputeController::class, 'updateAutoResolution'])->name('support.auto-resolution.update');
+    });

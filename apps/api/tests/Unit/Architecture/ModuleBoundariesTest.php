@@ -184,6 +184,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Payments/PaymentWebhookController.php' => 'Payments',
         // A proof-of-delivery photo behind a signed link (feature #41).
         'Api/V1/Public/DeliveryProofPhotoController.php' => 'Fulfilment',
+        // A photo sent with a problem on an order (package "After ordering").
+        'Api/V1/Public/DisputePhotoController.php' => 'Support',
         'Api/V1/Public/RestaurantApplicationController.php' => 'Catalogue',
         'Api/V1/Realtime/EventController.php' => 'Platform',
         'Api/V1/Resources/AdminDriverResource.php' => 'Drivers',
@@ -273,6 +275,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Customer/AuthController.php => App\Application\Devices\DeviceRegistry',
         'Api/V1/Driver/DriverSignupController.php => App\Application\Devices\DeviceRegistry',
         // Customers -> Support, Catalogue: one controller for what follows an order (rate, ask for help, dispute).
+        'Api/V1/Customer/EngagementController.php => App\Application\Disputes\AutoResolution',
+        'Api/V1/Customer/EngagementController.php => App\Application\Disputes\DisputePhotos',
         'Api/V1/Customer/EngagementController.php => App\Application\Disputes\Disputes',
         'Api/V1/Customer/EngagementController.php => App\Application\Ratings\OrderRatings',
         'Api/V1/Customer/EngagementController.php => App\Application\Support\SupportCases',
@@ -370,6 +374,7 @@ final class ModuleBoundariesTest extends TestCase
         'Http/Api/V1/Owner/FinanceController.php => App\Models\Dispute',
         'Http/Api/V1/Resources/FinancePresenter.php => App\Models\Dispute',
         'Http/Api/V1/Resources/FinancePresenter.php => App\Models\DisputeEvent',
+        'Http/Api/V1/Resources/FinancePresenter.php => App\Models\DisputePhoto',
         // Platform -> Catalogue
         'Application/Cities/CityDirectory.php => App\Models\DeliveryZone',
         'Application/Events/DomainEvents.php => App\Models\Branch',
@@ -413,10 +418,14 @@ final class ModuleBoundariesTest extends TestCase
         'Application/Support/SupportCases.php => App\Models\Branch',
         // Support -> Fulfilment
         'Application/Support/SupportCases.php => App\Models\Delivery',
+        // Support -> Risk: an open flag stops an automatic resolution.
+        'Application/Disputes/AutoResolution.php => App\Models\RiskFlag',
         // Support -> Ordering
+        'Application/Disputes/AutoResolution.php => App\Models\Order',
         'Application/Disputes/Disputes.php => App\Models\Order',
         'Application/Support/SupportCases.php => App\Models\Order',
         // Support -> Payments
+        'Application/Disputes/AutoResolution.php => App\Models\Payment',
         'Application/Disputes/Disputes.php => App\Models\Payment',
         'Application/Disputes/Disputes.php => App\Models\SettlementAdjustment',
     ];

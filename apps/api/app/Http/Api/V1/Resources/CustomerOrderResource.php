@@ -149,6 +149,9 @@ final class CustomerOrderResource
             'address' => $order->address_snapshot,
 
             'items' => $order->items->map(fn ($item): array => [
+                // This line of this order, to say which line a problem is
+                // about (package "After ordering"); not the menu's id.
+                'line_id' => $item->getAttribute('public_id'),
                 'item_id' => $itemIds[$item->getAttribute('menu_item_id')] ?? null,
                 'combo_id' => $comboIds[$item->getAttribute('menu_combo_id')] ?? null,
                 'name' => $item->name,

@@ -117,6 +117,9 @@ Schedule::command('deliveries:prune-proof-photos')->dailyAt('03:30')->timezone('
 // Customer-driver chat messages after 30 days (docs/ops/order-chat.md).
 Schedule::command('chat:prune')->dailyAt('03:20')->timezone('UTC')->withoutOverlapping(60);
 
+// Photos sent with a problem report, a while after the case closed.
+Schedule::command('disputes:prune-photos')->dailyAt('03:35')->timezone('UTC')->withoutOverlapping(60);
+
 // Unused checkout quotes (audit G-119).
 Schedule::command('orders:prune-quotes')->dailyAt('03:15')->timezone('UTC')->withoutOverlapping(60);
 

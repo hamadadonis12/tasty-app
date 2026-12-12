@@ -28,6 +28,11 @@ return [
     // the dispute is closed. deliveries:prune-proof-photos, daily.
     'delivery_proof_photos_days' => (int) env('RETENTION_DELIVERY_PROOF_PHOTOS_DAYS', 90),
 
+    // Photos a customer sent with a problem on an order (package "After
+    // ordering"), counted from when the case was closed. Never while it is
+    // still open. disputes:prune-photos, daily.
+    'dispute_photos_days' => (int) env('RETENTION_DISPUTE_PHOTOS_DAYS', 90),
+
     /*
      * Driver identity documents (tracker G-71), counted from the review
      * decision. drivers:prune-documents, daily, deletes the file and keeps

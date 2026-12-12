@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Audit\AuditLogger;
+use App\Application\Disputes\AutoResolution;
+use App\Application\Disputes\DisputePhotos;
 use App\Application\Disputes\Disputes;
 use App\Domain\Accounts\Permission;
 use App\Domain\Accounts\Role;
@@ -14,9 +17,11 @@ use App\Http\Api\V1\Resources\FinancePresenter;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Dispute;
+use App\Models\DisputePhoto;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 
 /**
@@ -98,6 +103,89 @@ final class DisputeController extends Controller
         $disputes->comment($model, 'admin', $request->user(), $validated['note'], (bool) ($validated['internal'] ?? true));
 
         return ApiResponse::data(FinancePresenter::dispute($model, withEvents: true), status: 201);
+    }
+
+    /**
+     * One photo the customer sent, for support. Each view is on the audit
+     * trail. Served from here, not by a signed link: the console's server
+     * calls the API on an internal host (see DeliveryProofPresenter).
+     */
+    public function photo(Request $request, string $dispute, string $photo, DisputePhotos $photos, AuditLogger $audit): Response
+    {
+        $this->requirePermission($request, Permission::AdminDisputeManage);
+        $model = $this->find($dispute);
+        $file = DisputePhoto::query()->where('dispute_id', $model->getKey())->where('public_id', $photo)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        $bytes = $photos->bytes($file);
+        $audit->record('dispute.photo_viewed', $model, $request->user(), after: ['photo' => $file->public_id]);
+
+        return new Response($bytes, 200, [
+            'Content-Type' => 'image/jpeg',
+            'Content-Disposition' => 'inline; filename="problem.jpg"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** The automatic resolution rules (package "After ordering"). */
+    public function autoResolution(Request $request, AutoResolution $auto): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminDisputeManage);
+
+        return ApiResponse::data($auto->rules() + ['reason_choices' => array_keys((array) config('support.auto_resolution.reasons'))]);
+    }
+
+    /** Change the rules; on the audit trail with what they were before. */
+    public function updateAutoResolution(Request $request, AutoResolution $auto): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminDisputeManage);
+
+        $reasons = array_keys((array) config('support.auto_resolution.reasons'));
+        $rules = [
+            'enabled' => ['sometimes', 'boolean'],
+            'daily_count_per_customer' => ['sometimes', 'integer', 'between:0,20'],
+            'daily_centimes_per_customer' => ['sometimes', 'integer', 'between:0,100000000'],
+            'max_claims_30_days' => ['sometimes', 'integer', 'between:1,50'],
+            'min_delivered_orders' => ['sometimes', 'integer', 'between:0,100'],
+            'within_hours' => ['sometimes', 'integer', 'between:1,720'],
+            'reasons' => ['sometimes', 'array:'.implode(',', $reasons)],
+        ];
+        foreach ($reasons as $reason) {
+            $rules["reasons.{$reason}.enabled"] = ['sometimes', 'boolean'];
+            $rules["reasons.{$reason}.max_centimes"] = ['sometimes', 'integer', 'between:0,100000000'];
+            $rules["reasons.{$reason}.outcome"] = ['sometimes', Rule::in(['points', 'refund'])];
+            $rules["reasons.{$reason}.charge_restaurant"] = ['sometimes', 'boolean'];
+            $rules["reasons.{$reason}.photo_required"] = ['sometimes', 'boolean'];
+        }
+
+        $validated = $request->validate($rules);
+
+        return ApiResponse::data($auto->change(self::typed($validated, (array) config('support.auto_resolution')), $request->user())
+            + ['reason_choices' => $reasons]);
+    }
+
+    /**
+     * Typed as the defaults are, so "5" from a form is stored as 5.
+     *
+     * @param  array<string, mixed>  $values
+     * @param  array<string, mixed>  $defaults
+     * @return array<string, mixed>
+     */
+    private static function typed(array $values, array $defaults): array
+    {
+        $out = [];
+        foreach ($values as $key => $value) {
+            $default = $defaults[$key] ?? null;
+            $out[$key] = match (true) {
+                is_array($value) => self::typed($value, is_array($default) ? $default : []),
+                is_bool($default) => (bool) $value,
+                is_int($default) => (int) $value,
+                default => $value,
+            };
+        }
+
+        return $out;
     }
 
     private function find(string $publicId): Dispute

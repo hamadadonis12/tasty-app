@@ -13,6 +13,7 @@ use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Domain\Shared\Money;
+use App\Events\RepeatedClaimsSeen;
 use App\Jobs\DispatchReadyOrder;
 use App\Models\Customer;
 use App\Models\Driver;
@@ -42,7 +43,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class RiskRules
 {
-    public const RULES = ['failed_handover', 'cancellations', 'new_account_cash', 'shared_device'];
+    public const RULES = ['failed_handover', 'cancellations', 'new_account_cash', 'shared_device', 'repeated_claims'];
 
     public function __construct(
         private readonly PlatformSettings $settings,
@@ -102,6 +103,23 @@ final class RiskRules
         if ($customer instanceof Customer) {
             $this->checkCancellations($customer, null);
         }
+    }
+
+    /**
+     * A customer reported more problems with their orders in a short time
+     * than the automatic resolution rules allow (package "After ordering").
+     * The flag is for a person to review; with hold_before_dispatch on, the
+     * customer's next orders wait for that review, as for any open flag.
+     */
+    public function repeatedClaims(RepeatedClaimsSeen $event): void
+    {
+        $this->raise('repeated_claims', 'customer', (string) $event->customerId, [
+            'customer_id' => $event->customerId,
+            'order_id' => $event->orderId,
+        ], [
+            'claims' => $event->claims,
+            'window_days' => $event->windowDays,
+        ]);
     }
 
     /** After a wrong handover code. */
