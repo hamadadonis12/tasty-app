@@ -193,11 +193,36 @@ final class CampaignRecipients implements CampaignAudience
     /** Customers who may receive marketing at all. */
     private function reachable(): Builder
     {
-        return DB::table('customers')
+        $query = DB::table('customers')
             ->join('users', 'users.id', '=', 'customers.user_id')
             ->whereNull('users.suspended_at')
             ->where('customers.notify_offers', true)
             ->select('users.id');
+
+        return self::withRecordedConsent($query);
+    }
+
+    /**
+     * The consent record, when it exists (close-out: A6 consent records,
+     * branch closeout/kyc-consent).
+     *
+     * That work keeps each person's answer per purpose, with its history, in
+     * App\Application\Privacy\Consents. Once both branches are combined,
+     * campaigns reach only people who agreed to "marketing_push" there as
+     * well as having the app's "Offers and news" switch on; until then the
+     * switch is the only answer we have. Looked up by name so this branch
+     * does not depend on the other being merged first.
+     */
+    private static function withRecordedConsent(Builder $query): Builder
+    {
+        $consents = 'App\\Application\\Privacy\\Consents';
+
+        if (class_exists($consents) && method_exists($consents, 'whereAllowed') && config('marketing.use_consent_records', true)) {
+            /** @var Builder $query */
+            $query = $consents::whereAllowed($query, 'marketing_push', 'users.id');
+        }
+
+        return $query;
     }
 
     /** @param array<string, mixed> $rules */

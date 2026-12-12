@@ -39,6 +39,13 @@ return [
     // SMS is off unless switched on here and an SMS provider is set up.
     'sms_enabled' => (bool) env('MARKETING_SMS_ENABLED', false),
 
+    /*
+     * Also require "marketing_push" in the consent record (App\Application\
+     * Privacy\Consents, from the consent work) when that code is present.
+     * Off only for a deliberate, documented reason.
+     */
+    'use_consent_records' => (bool) env('MARKETING_USE_CONSENT_RECORDS', true),
+
     // What {first_name} becomes when a customer's name is unknown.
     'first_name_fallback' => ['en' => 'there', 'fr' => 'à vous'],
 ];
