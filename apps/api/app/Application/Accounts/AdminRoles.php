@@ -56,7 +56,8 @@ final class AdminRoles
 
             AdministratorRole::query()->firstOrCreate(
                 ['key' => $system->value],
-                ['role_id' => $role->getKey(), 'name' => $system->label(), 'is_system' => true],
+                // The English name; the console shows the reader's language.
+                ['role_id' => $role->getKey(), 'name' => $system->label('en'), 'is_system' => true],
             );
         }
     }

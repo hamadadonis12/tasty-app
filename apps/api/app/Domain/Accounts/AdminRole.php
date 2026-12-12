@@ -54,17 +54,18 @@ enum AdminRole: string
 
     public const PREFIX = 'admin:';
 
-    public function label(): string
+    /** @param  string|null  $locale  null for the request's language */
+    public function label(?string $locale = null): string
     {
         return match ($this) {
-            self::SuperAdmin => __('Super admin'),
-            self::OperationsDispatcher => __('Operations dispatcher'),
-            self::SupportAgent => __('Support agent'),
-            self::Finance => __('Finance'),
-            self::Marketing => __('Marketing'),
-            self::CityManager => __('City manager'),
-            self::RestaurantOnboarding => __('Restaurant onboarding'),
-            self::Auditor => __('Read-only auditor'),
+            self::SuperAdmin => __('Super admin', [], $locale),
+            self::OperationsDispatcher => __('Operations dispatcher', [], $locale),
+            self::SupportAgent => __('Support agent', [], $locale),
+            self::Finance => __('Finance', [], $locale),
+            self::Marketing => __('Marketing', [], $locale),
+            self::CityManager => __('City manager', [], $locale),
+            self::RestaurantOnboarding => __('Restaurant onboarding', [], $locale),
+            self::Auditor => __('Read-only auditor', [], $locale),
         };
     }
 

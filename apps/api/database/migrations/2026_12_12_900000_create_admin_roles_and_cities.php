@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Domain\Accounts\AdminRole;
-use App\Domain\Accounts\Permission as PermissionEnum;
 use App\Support\Migrations\RefuseToDropData;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
@@ -38,6 +36,189 @@ use Spatie\Permission\PermissionRegistrar;
  */
 return new class extends Migration
 {
+    /**
+     * Every permission as of this change (App\Domain\Accounts\Permission),
+     * written out: a migration gives a fresh database and an upgraded one
+     * the same result whatever the code says later (audit NF-061).
+     */
+    private const PERMISSIONS = [
+        'owner.branch.view',
+        'owner.order.view',
+        'owner.order.stage',
+        'owner.order.cancel',
+        'owner.menu.manage',
+        'owner.inventory.manage',
+        'owner.hours.manage',
+        'owner.staff.manage',
+        'owner.report.view',
+        'owner.finance.view',
+        'driver.self.manage',
+        'customer.self.manage',
+        'admin.dashboard.view',
+        'admin.restaurant.manage',
+        'admin.restaurant.status',
+        'admin.owner.manage',
+        'admin.administrator.manage',
+        'admin.driver.view',
+        'drivers.live_location.view',
+        'admin.driver.kyc.review',
+        'admin.driver.kyc.decide',
+        'admin.driver.agreement.manage',
+        'admin.driver.payout.verify',
+        'admin.order.view',
+        'admin.delivery.view',
+        'admin.dispatch.view',
+        'admin.delivery.intervene',
+        'admin.promotion.manage',
+        'admin.audit.view',
+        'admin.report.view',
+        'admin.earnings.view',
+        'admin.feature.manage',
+        'admin.pricing.manage',
+        'admin.risk.manage',
+        'admin.city.manage',
+        'admin.catalogue.manage',
+        'admin.finance.manage',
+        'admin.dispute.manage',
+        'admin.growth.manage',
+        'admin.support.manage',
+        'admin.customer.credit',
+        'admin.data.export',
+        'admin.broadcast.send',
+        'admin.customer.contact.export',
+        'admin.contact.reveal',
+        'admin.partner.manage',
+        'admin.network.manage',
+        'admin.ads.manage',
+        'admin.marketing.manage',
+        'admin.support.refund',
+    ];
+
+    /**
+     * The ready-made roles as of this change (App\Domain\Accounts\AdminRole):
+     * key => [English name, permissions]. RolesAndPermissionsSeeder keeps
+     * them in step with the code afterwards.
+     */
+    private const ROLES = [
+        'super_admin' => ['Super admin', [
+            'admin.dashboard.view',
+            'admin.restaurant.manage',
+            'admin.restaurant.status',
+            'admin.owner.manage',
+            'admin.administrator.manage',
+            'admin.driver.view',
+            'drivers.live_location.view',
+            'admin.driver.kyc.review',
+            'admin.driver.kyc.decide',
+            'admin.driver.agreement.manage',
+            'admin.driver.payout.verify',
+            'admin.order.view',
+            'admin.delivery.view',
+            'admin.dispatch.view',
+            'admin.delivery.intervene',
+            'admin.promotion.manage',
+            'admin.audit.view',
+            'admin.report.view',
+            'admin.earnings.view',
+            'admin.feature.manage',
+            'admin.pricing.manage',
+            'admin.risk.manage',
+            'admin.city.manage',
+            'admin.catalogue.manage',
+            'admin.finance.manage',
+            'admin.dispute.manage',
+            'admin.growth.manage',
+            'admin.support.manage',
+            'admin.customer.credit',
+            'admin.data.export',
+            'admin.broadcast.send',
+            'admin.customer.contact.export',
+            'admin.contact.reveal',
+            'admin.partner.manage',
+            'admin.network.manage',
+            'admin.ads.manage',
+            'admin.marketing.manage',
+            'admin.support.refund',
+        ]],
+        'operations_dispatcher' => ['Operations dispatcher', [
+            'admin.dashboard.view',
+            'admin.order.view',
+            'admin.delivery.view',
+            'admin.dispatch.view',
+            'admin.delivery.intervene',
+            'admin.driver.view',
+            'drivers.live_location.view',
+            'admin.contact.reveal',
+        ]],
+        'support_agent' => ['Support agent', [
+            'admin.dashboard.view',
+            'admin.order.view',
+            'admin.delivery.view',
+            'admin.driver.view',
+            'admin.support.manage',
+            'admin.support.refund',
+            'admin.customer.credit',
+            'admin.dispute.manage',
+        ]],
+        'finance' => ['Finance', [
+            'admin.dashboard.view',
+            'admin.order.view',
+            'admin.finance.manage',
+            'admin.earnings.view',
+            'admin.report.view',
+            'admin.pricing.manage',
+            'admin.driver.payout.verify',
+            'admin.dispute.manage',
+            'admin.data.export',
+            'admin.risk.manage',
+        ]],
+        'marketing' => ['Marketing', [
+            'admin.dashboard.view',
+            'admin.report.view',
+            'admin.promotion.manage',
+            'admin.growth.manage',
+            'admin.ads.manage',
+            'admin.marketing.manage',
+            'admin.broadcast.send',
+        ]],
+        'city_manager' => ['City manager', [
+            'admin.dashboard.view',
+            'admin.order.view',
+            'admin.delivery.view',
+            'admin.dispatch.view',
+            'admin.delivery.intervene',
+            'admin.driver.view',
+            'drivers.live_location.view',
+            'admin.driver.kyc.review',
+            'admin.driver.kyc.decide',
+            'admin.restaurant.manage',
+            'admin.restaurant.status',
+            'admin.support.manage',
+            'admin.report.view',
+            'admin.earnings.view',
+            'admin.contact.reveal',
+        ]],
+        'restaurant_onboarding' => ['Restaurant onboarding', [
+            'admin.dashboard.view',
+            'admin.restaurant.manage',
+            'admin.restaurant.status',
+            'admin.owner.manage',
+            'admin.catalogue.manage',
+        ]],
+        'auditor' => ['Read-only auditor', [
+            'admin.dashboard.view',
+            'admin.order.view',
+            'admin.delivery.view',
+            'admin.dispatch.view',
+            'admin.driver.view',
+            'admin.earnings.view',
+            'admin.report.view',
+            'admin.audit.view',
+        ]],
+    ];
+
+    private const PREFIX = 'admin:';
+
     public function up(): void
     {
         Schema::create('admin_roles', function (Blueprint $table): void {
@@ -57,9 +238,13 @@ return new class extends Migration
 
         Schema::create('admin_cities', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            // No key to users: that table is Identity's and this one the
+            // platform's (CrossModuleForeignKeysTest). Accounts are not
+            // deleted, only anonymised, and removing an administrator
+            // clears their rows here (AdminRoles::revokeAll).
+            $table->unsignedBigInteger('user_id');
             $table->foreignId('city_id')->constrained()->restrictOnDelete();
-            $table->foreignId('added_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->unsignedBigInteger('added_by')->nullable();
             $table->timestampTz('created_at')->nullable();
 
             $table->unique(['user_id', 'city_id']);
@@ -69,8 +254,8 @@ return new class extends Migration
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        foreach (PermissionEnum::cases() as $permission) {
-            Permission::findOrCreate($permission->value, 'web');
+        foreach (self::PERMISSIONS as $permission) {
+            Permission::findOrCreate($permission, 'web');
         }
 
         $accountType = Role::findOrCreate('tastylife_admin', 'web');
@@ -79,28 +264,27 @@ return new class extends Migration
         $held = $accountType->permissions()->pluck('name')->all();
         $now = now();
 
-        foreach (AdminRole::cases() as $role) {
-            $names = array_map(fn (PermissionEnum $p): string => $p->value, $role->permissions());
-            if ($role === AdminRole::SuperAdmin) {
+        foreach (self::ROLES as $key => [$name, $names]) {
+            if ($key === 'super_admin') {
                 $names = array_values(array_unique([...$names, ...$held]));
             }
 
-            $model = Role::findOrCreate($role->roleName(), 'web');
+            $model = Role::findOrCreate(self::PREFIX.$key, 'web');
             $model->syncPermissions($names);
 
             DB::table('admin_roles')->insertOrIgnore([
                 'public_id' => (string) Str::uuid(),
                 'role_id' => $model->getKey(),
-                'key' => $role->value,
+                'key' => $key,
                 // The English name; the console shows the translated one.
-                'name' => $role->label(),
+                'name' => $name,
                 'is_system' => true,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
         }
 
-        $super = Role::findByName(AdminRole::SuperAdmin->roleName(), 'web');
+        $super = Role::findByName(self::PREFIX.'super_admin', 'web');
 
         // Every administrator today becomes a Super admin...
         DB::statement(
@@ -127,21 +311,18 @@ return new class extends Migration
         }
         if (Schema::hasTable('admin_roles') && DB::table('model_has_roles')
             ->join('admin_roles', 'admin_roles.role_id', '=', 'model_has_roles.role_id')
-            ->where('admin_roles.key', '!=', AdminRole::SuperAdmin->value)->exists()) {
+            ->where('admin_roles.key', '!=', 'super_admin')->exists()) {
             throw new RuntimeException('Rolling back would give every administrator with a limited role every permission. Make them Super admin, or remove them, first.');
         }
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $accountType = Role::findOrCreate('tastylife_admin', 'web');
-        $super = Role::where('name', AdminRole::SuperAdmin->roleName())->where('guard_name', 'web')->first();
-        $accountType->givePermissionTo(
-            $super?->permissions()->pluck('name')->all()
-                ?? array_map(fn (PermissionEnum $p): string => $p->value, PermissionEnum::administrative())
-        );
+        $super = Role::where('name', self::PREFIX.'super_admin')->where('guard_name', 'web')->first();
+        $accountType->givePermissionTo($super?->permissions()->pluck('name')->all() ?? self::ROLES['super_admin'][1]);
 
         // Deleting the roles removes who held them and what they held.
-        Role::query()->where('name', 'like', AdminRole::PREFIX.'%')->where('guard_name', 'web')->get()
+        Role::query()->where('name', 'like', self::PREFIX.'%')->where('guard_name', 'web')->get()
             ->each(fn (Role $role) => $role->delete());
 
         Schema::dropIfExists('admin_cities');
