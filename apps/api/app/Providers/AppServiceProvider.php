@@ -6,8 +6,8 @@ namespace App\Providers;
 
 use App\Application\Accounts\OtpService;
 use App\Application\Customers\CatalogueCache;
-use App\Application\Customers\ReviewerShortNames;
 use App\Application\Customers\OrderUpdateSettings;
+use App\Application\Customers\ReviewerShortNames;
 use App\Application\Deliveries\OrderDeliveryEstimates;
 use App\Application\Devices\PushResultHandler;
 use App\Application\Growth\LiveRestaurantCodes;
