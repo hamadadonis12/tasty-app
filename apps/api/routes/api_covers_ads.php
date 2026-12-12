@@ -50,6 +50,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
 
         Route::get('ads', [AdminAdBannerController::class, 'index'])->name('ads.index');
         Route::post('ads', [AdminAdBannerController::class, 'store'])->middleware('idempotency')->name('ads.store');
+        Route::get('ads/dishes', [AdminAdBannerController::class, 'dishes'])->name('ads.dishes');
         Route::get('ads/{banner}', [AdminAdBannerController::class, 'show'])->whereUuid('banner')->name('ads.show');
         Route::patch('ads/{banner}', [AdminAdBannerController::class, 'update'])->whereUuid('banner')->name('ads.update');
         Route::post('ads/{banner}/image', [AdminAdBannerController::class, 'replaceImage'])->whereUuid('banner')->name('ads.image');

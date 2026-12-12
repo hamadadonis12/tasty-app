@@ -127,6 +127,21 @@ final class AdBannerTest extends TestCase
     }
 
     #[Test]
+    public function the_console_gets_what_the_form_chooses_from(): void
+    {
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/ads')->assertOk()
+            ->assertJsonPath('meta.app_paths.0', '/rewards')
+            ->assertJsonPath('meta.image.min_width', 800)
+            ->assertJsonPath('meta.restaurants.0.name', 'Burger Lab')
+            ->assertJsonPath('meta.cuisines.0.code', 'congolese')
+            ->assertJsonPath('meta.cities.0.name', 'Kinshasa');
+
+        $this->actingAs($this->admin)->getJson("/api/v1/admin/ads/dishes?restaurant_id={$this->restaurant->public_id}")->assertOk()
+            ->assertJsonPath('data.0.id', $this->dish->public_id)
+            ->assertJsonPath('data.0.name', 'Lab Classic');
+    }
+
+    #[Test]
     public function the_form_is_checked(): void
     {
         // A carousel banner needs a picture, and the right shape of picture.

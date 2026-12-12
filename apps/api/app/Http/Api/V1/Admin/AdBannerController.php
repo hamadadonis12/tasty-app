@@ -9,6 +9,7 @@ use App\Application\Restaurants\ImageVariants;
 use App\Domain\Accounts\Permission;
 use App\Domain\Promotions\AdPlacement;
 use App\Domain\Promotions\AdTargetType;
+use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
@@ -20,6 +21,7 @@ use App\Models\Cuisine;
 use App\Models\DeliveryZone;
 use App\Models\MenuItem;
 use App\Models\Restaurant;
+use App\Support\Localized;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -64,7 +66,39 @@ final class AdBannerController extends Controller
             'target_types' => array_map(fn (AdTargetType $t): array => ['value' => $t->value, 'label' => $t->label()], AdTargetType::cases()),
             'app_paths' => AdBanners::APP_PATHS,
             'image' => ImageVariants::SHAPES['banner'],
+            // What the form chooses from, so managing banners needs only
+            // this permission, not the city or catalogue ones.
+            'cities' => City::where('active', true)->orderBy('name')->get()->map(fn (City $c): array => [
+                'id' => $c->getAttribute('public_id'),
+                'name' => $c->getAttribute('name'),
+                'zones' => DeliveryZone::where('city_id', $c->getKey())->where('active', true)->orderBy('name')->get()
+                    ->map(fn (DeliveryZone $z): array => ['id' => $z->public_id, 'name' => $z->name])->values()->all(),
+            ])->values()->all(),
+            'cuisines' => Cuisine::where('active', true)->orderBy('position')->get()
+                ->map(fn (Cuisine $c): array => ['code' => (string) $c->getAttribute('code'), 'name' => Localized::pick($c, 'name')])->values()->all(),
+            'restaurants' => Restaurant::where('status', RestaurantStatus::Active)->orderBy('name')->get(['public_id', 'name'])
+                ->map(fn (Restaurant $r): array => ['id' => $r->public_id, 'name' => $r->name])->values()->all(),
         ]);
+    }
+
+    /**
+     * A restaurant's dishes, for a banner that opens one.
+     */
+    public function dishes(Request $request): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminAdManage);
+        $validated = $request->validate(['restaurant_id' => ['required', 'uuid']]);
+
+        $restaurant = Restaurant::where('public_id', $validated['restaurant_id'])
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        return ApiResponse::data(MenuItem::query()
+            ->whereHas('category', fn ($q) => $q->where('restaurant_id', $restaurant->getKey()))
+            ->orderBy('name')
+            ->limit(500)
+            ->get(['public_id', 'name'])
+            ->map(fn (MenuItem $i): array => ['id' => $i->public_id, 'name' => $i->name])
+            ->values()->all());
     }
 
     public function show(Request $request, string $banner): JsonResponse
