@@ -20,8 +20,12 @@ import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
-import 'cart_screen.dart';
-import 'customize_order_screen.dart';
+import '../../widgets/add_stepper.dart';
+import '../../widgets/bag_bar.dart';
+import '../../widgets/options_sheet.dart';
+import '../../widgets/restaurant_facts.dart';
+import '../../widgets/skeleton.dart';
+import 'offers_screen.dart' show showOfferSheet;
 import '../../l10n/tr.dart';
 
 /// `restaurant_detail` — parallax hero → sticky tab bar (Menu / Reviews /
@@ -543,13 +547,28 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                               sub: '(${_r.reviewCount})',
                             ),
                           _StatPill(
-                            icon: Icons.pedal_bike,
+                            icon: Icons.schedule,
                             label: _r.etaRange,
                             sub: '',
                           ),
-                          // No delivery-fee or free-delivery pill: the
-                          // discovery API returns neither, and the fee is
-                          // priced by the server at checkout.
+                          // The fee to the customer's own point, from the
+                          // restaurant list (customer app "Browse & menu").
+                          // None when the API did not say.
+                          if (deliveryFeeLabel(_r) != null)
+                            _StatPill(
+                              key: const Key('restaurant-fee'),
+                              icon: Icons.pedal_bike,
+                              label: deliveryFeeLabel(_r)!,
+                              sub: '',
+                            ),
+                          // Advertised codes ("Deals"): a tap shows the
+                          // code and its conditions.
+                          for (final offer in _r.offers)
+                            GestureDetector(
+                              key: Key('restaurant-offer-${offer.code}'),
+                              onTap: () => showOfferSheet(context, offer, restaurant: _r),
+                              child: DealPill(label: offerLabel(offer)),
+                            ),
                         ],
                       ),
                       // Busy, paused, closed, not delivering here (customer
@@ -615,101 +634,15 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
             ],
           ),
           ),
-          // Sticky bottom "View Cart" pill — driven by CartController.
+          // The bag bar (plan R2): count, total and what is missing for
+          // the minimum, from the first dish added.
           Positioned(
             left: TastySpacing.marginPage,
             right: TastySpacing.marginPage,
-            // Lift above the device's bottom nav inset so the pill isn't
+            // Lift above the device's bottom nav inset so the bar isn't
             // hidden under the system navigation bar.
-            bottom: 24 + MediaQuery.viewPaddingOf(context).bottom,
-            child: ListenableBuilder(
-              listenable: CartController.instance,
-              builder: (_, _) {
-                final cart = CartController.instance;
-                final empty = cart.itemCount == 0;
-                return Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: TastyRadii.fullRadius,
-                    onTap: () {
-                      HapticFeedback.mediumImpact();
-                      Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const CartScreen()),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 14,
-                      ),
-                      decoration: BoxDecoration(
-                        color: empty
-                            ? scheme.surfaceContainerHigh
-                            : scheme.primary,
-                        borderRadius: TastyRadii.fullRadius,
-                        boxShadow: empty ? null : TastyShadows.glow,
-                      ),
-                      child: Row(
-                        children: [
-                          AnimatedSwitcher(
-                            duration: TastyMotion.durationSm,
-                            transitionBuilder: (c, a) =>
-                                ScaleTransition(scale: a, child: c),
-                            child: Container(
-                              key: ValueKey(cart.itemCount),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: empty
-                                    ? scheme.surfaceContainerLow
-                                    : Colors.white.withValues(alpha: 0.25),
-                                borderRadius: TastyRadii.fullRadius,
-                              ),
-                              child: Text(
-                                '${cart.itemCount}',
-                                style: text.labelLarge?.copyWith(
-                                  color: empty
-                                      ? scheme.onSurface
-                                      : Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: TastySpacing.stackMd),
-                          // The label yields before the price does — the total
-                          // must always stay readable in the cart bar.
-                          Expanded(
-                            child: Text(
-                              empty ? tr('Your bag is empty') : tr('View bag'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.titleSmall?.copyWith(
-                                color: empty ? scheme.onSurface : Colors.white,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: TastySpacing.stackSm),
-                          AnimatedSwitcher(
-                            duration: TastyMotion.durationSm,
-                            transitionBuilder: (c, a) =>
-                                FadeTransition(opacity: a, child: c),
-                            child: Text(
-                              formatFc(cart.subtotal.round()),
-                              key: ValueKey(cart.subtotal),
-                              style: text.titleSmall?.copyWith(
-                                color: empty ? scheme.onSurface : Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
+            bottom: 16 + MediaQuery.viewPaddingOf(context).bottom,
+            child: BagBar(restaurant: _shown),
           ),
         ],
       ),
@@ -724,9 +657,13 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     final text = Theme.of(context).textTheme;
 
     if (_loadingMenu && shown.menu.isEmpty) {
+      // Grey dish rows where the menu will be, not a spinner (plan F8).
       return [
         SliverToBoxAdapter(
-          child: SizedBox(height: minHeight, child: const Center(child: CircularProgressIndicator())),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minHeight),
+            child: const SkeletonMenu(),
+          ),
         ),
       ];
     }
@@ -1191,6 +1128,7 @@ class _InfoTile extends StatelessWidget {
 
 class _StatPill extends StatelessWidget {
   const _StatPill({
+    super.key,
     required this.icon,
     required this.label,
     required this.sub,
@@ -1299,18 +1237,9 @@ class _MenuItemTile extends StatelessWidget {
       borderRadius: TastyRadii.xlRadius,
       child: InkWell(
         borderRadius: TastyRadii.xlRadius,
-        onTap: () {
-          HapticFeedback.lightImpact();
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => CustomizeOrderScreen(
-                item: item,
-                restaurantName: restaurant.name,
-                restaurant: restaurant,
-              ),
-            ),
-          );
-        },
+        // The dish's sheet, over the menu (plan O1): its photo, details and
+        // options. The "+" beside it adds a dish with no choice at once.
+        onTap: () => showOptionsSheet(context, item: item, restaurant: restaurant),
         child: Container(
           decoration: BoxDecoration(
             borderRadius: TastyRadii.xlRadius,
@@ -1415,24 +1344,13 @@ class _MenuItemTile extends StatelessWidget {
                           ),
                         ),
                       )
-                    else
+                    else if (restaurant.canOrder)
+                      // Two taps from the list to the bag (plan R1): "+",
+                      // then "− n +" right here.
                       Positioned(
-                        right: 8,
-                        bottom: 8,
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: scheme.primaryContainer,
-                            shape: BoxShape.circle,
-                            boxShadow: TastyShadows.glow,
-                          ),
-                          child: Icon(
-                            Icons.add,
-                            color: scheme.onPrimaryContainer,
-                            size: 22,
-                          ),
-                        ),
+                        right: 6,
+                        bottom: 6,
+                        child: AddStepper(item: item, restaurant: restaurant),
                       ),
                   ],
                 ),
