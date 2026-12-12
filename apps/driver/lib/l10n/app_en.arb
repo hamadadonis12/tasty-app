@@ -16,9 +16,9 @@
   "@networkOffline": {
     "description": "No connection. We will keep trying."
   },
-  "signInNoSession": "Sign-in did not return a session. Please try again.",
+  "signInNoSession": "Sign-in did not work. Please try again.",
   "@signInNoSession": {
-    "description": "Sign-in did not return a session. Please try again."
+    "description": "Sign-in did not work. Please try again."
   },
   "customer": "Customer",
   "@customer": {
@@ -161,9 +161,9 @@
   "@locationFresh": {
     "description": "Location is up to date"
   },
-  "simulatedLocation": "Development build: using a fixed Kinshasa location, not this device.",
+  "simulatedLocation": "Test location",
   "@simulatedLocation": {
-    "description": "Development build: using a fixed Kinshasa location, not this device."
+    "description": "Test location"
   },
   "refreshLocation": "Refresh location",
   "@refreshLocation": {
@@ -177,9 +177,9 @@
   "@signOut": {
     "description": "Sign out"
   },
-  "offlineBanner": "You are offline. We will keep trying, and refresh everything from the server as soon as you are back.",
+  "offlineBanner": "No connection. We will keep trying and update everything as soon as you are back.",
   "@offlineBanner": {
-    "description": "You are offline. We will keep trying, and refresh everything from the server as soon as you are back."
+    "description": "No connection. We will keep trying and update everything as soon as you are back."
   },
   "estimatedArrival": "Estimated arrival",
   "@estimatedArrival": {
@@ -253,9 +253,9 @@
   "@delivery": {
     "description": "Delivery"
   },
-  "offlineDeliverySafe": "You are offline. Your delivery is safe — we will refresh it from the server when you reconnect.",
+  "offlineDeliverySafe": "No connection. Your delivery is safe — it will update as soon as you are back.",
   "@offlineDeliverySafe": {
-    "description": "You are offline. Your delivery is safe — we will refresh it from the server when you reconnect."
+    "description": "No connection. Your delivery is safe — it will update as soon as you are back."
   },
   "pickUp": "Pick up",
   "@pickUp": {
@@ -327,9 +327,9 @@
       }
     }
   },
-  "offerEstimateNote": "Distance and times are estimated from zones, not road routing. The full address appears once you collect the order.",
+  "offerEstimateNote": "Distances and times are estimates. The full address appears once you collect the order.",
   "@offerEstimateNote": {
-    "description": "Distance and times are estimated from zones, not road routing. The full address appears once you collect the order."
+    "description": "Distances and times are estimates. The full address appears once you collect the order."
   },
   "items": "Items",
   "@items": {
@@ -402,13 +402,13 @@
       }
     }
   },
-  "travelApproximate": "Travel times are approximate, not road routing.",
+  "travelApproximate": "Travel times are estimates.",
   "@travelApproximate": {
-    "description": "Travel times are approximate, not road routing."
+    "description": "Travel times are estimates."
   },
-  "estimatedNotRouting": "Estimated, not road routing.",
+  "estimatedNotRouting": "Times are estimates.",
   "@estimatedNotRouting": {
-    "description": "Estimated, not road routing."
+    "description": "Times are estimates."
   },
   "language": "Language",
   "@language": {
@@ -1376,5 +1376,348 @@
   "callEndedMicrophone": "Allow the microphone in your phone settings to make calls.",
   "@callEndedMicrophone": {
     "description": "Allow the microphone in your phone settings to make calls."
+  },
+  "allowLocation": "Allow location",
+  "@allowLocation": {
+    "description": "Allow location"
+  },
+  "appVersionLabel": "TastyLife Driver · version {version}",
+  "@appVersionLabel": {
+    "description": "TastyLife Driver · version {version}",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "breakdownDeliveryFees": "Delivery fees",
+  "@breakdownDeliveryFees": {
+    "description": "Delivery fees"
+  },
+  "breakdownBonuses": "Bonuses",
+  "@breakdownBonuses": {
+    "description": "Bonuses"
+  },
+  "breakdownDeductions": "Deductions",
+  "@breakdownDeductions": {
+    "description": "Deductions"
+  },
+  "cashToHandIn": "Cash to hand in",
+  "@cashToHandIn": {
+    "description": "Cash to hand in"
+  },
+  "cashToHandInNotEarnings": "Cash you took from customers for TastyLife. It is not part of your earnings.",
+  "@cashToHandInNotEarnings": {
+    "description": "Cash you took from customers for TastyLife. It is not part of your earnings."
+  },
+  "centreOnMe": "Show my position",
+  "@centreOnMe": {
+    "description": "Show my position"
+  },
+  "customerNote": "Customer's note",
+  "@customerNote": {
+    "description": "Customer's note"
+  },
+  "deliveriesLabel": "Deliveries",
+  "@deliveriesLabel": {
+    "description": "Deliveries"
+  },
+  "deliveryOne": "Delivery",
+  "@deliveryOne": {
+    "description": "Delivery"
+  },
+  "documentRejectedBecause": "Refused: {reason}. Send a new photo.",
+  "@documentRejectedBecause": {
+    "description": "Refused: {reason}. Send a new photo.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "documentRejectedNoReason": "This document was refused. Send a new, clear photo.",
+  "@documentRejectedNoReason": {
+    "description": "This document was refused. Send a new, clear photo."
+  },
+  "documentSending": "Sending…",
+  "@documentSending": {
+    "description": "Sending…"
+  },
+  "documentStateMissing": "Missing",
+  "@documentStateMissing": {
+    "description": "Missing"
+  },
+  "documentStateReview": "Under review",
+  "@documentStateReview": {
+    "description": "Under review"
+  },
+  "documentStateRejected": "Refused",
+  "@documentStateRejected": {
+    "description": "Refused"
+  },
+  "documentStateExpired": "Expired",
+  "@documentStateExpired": {
+    "description": "Expired"
+  },
+  "documentStateExpiresSoon": "Expires soon",
+  "@documentStateExpiresSoon": {
+    "description": "Expires soon"
+  },
+  "documentTipsTitle": "For a photo that is accepted",
+  "@documentTipsTitle": {
+    "description": "For a photo that is accepted"
+  },
+  "documentTipWhole": "The whole document in the frame, all four corners",
+  "@documentTipWhole": {
+    "description": "The whole document in the frame, all four corners"
+  },
+  "documentTipLight": "Good light, no glare and no blur",
+  "@documentTipLight": {
+    "description": "Good light, no glare and no blur"
+  },
+  "documentTipReadable": "Every word and number can be read",
+  "@documentTipReadable": {
+    "description": "Every word and number can be read"
+  },
+  "documentTipFace": "Your face straight on, nothing covering it",
+  "@documentTipFace": {
+    "description": "Your face straight on, nothing covering it"
+  },
+  "documentTipNoFilter": "No filter, no sunglasses, no hat",
+  "@documentTipNoFilter": {
+    "description": "No filter, no sunglasses, no hat"
+  },
+  "documentsCheckProgress": "See what is approved and what is still missing.",
+  "@documentsCheckProgress": {
+    "description": "See what is approved and what is still missing."
+  },
+  "documentsOpen": "Open my documents",
+  "@documentsOpen": {
+    "description": "Open my documents"
+  },
+  "documentsProgress": "{approved} of {total} required documents approved",
+  "@documentsProgress": {
+    "description": "{approved} of {total} required documents approved",
+    "placeholders": {
+      "approved": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "earned": "Earned",
+  "@earned": {
+    "description": "Earned"
+  },
+  "earningsByDay": "Earnings by day",
+  "@earningsByDay": {
+    "description": "Earnings by day"
+  },
+  "helpAndSupport": "Help and support",
+  "@helpAndSupport": {
+    "description": "Help and support"
+  },
+  "helpAndSupportSubtitle": "Call TastyLife operations",
+  "@helpAndSupportSubtitle": {
+    "description": "Call TastyLife operations"
+  },
+  "supportSheetBody": "Operations can help with your account, your pay or your documents. For a problem with a delivery, use Help on the delivery screen.",
+  "@supportSheetBody": {
+    "description": "Operations can help with your account, your pay or your documents. For a problem with a delivery, use Help on the delivery screen."
+  },
+  "howYouArePaid": "How you are paid",
+  "@howYouArePaid": {
+    "description": "How you are paid"
+  },
+  "payoutScheduleNote": "TastyLife pays what you earn, bonuses and deductions included, with each statement, to this account.",
+  "@payoutScheduleNote": {
+    "description": "TastyLife pays what you earn, bonuses and deductions included, with each statement, to this account."
+  },
+  "languageChoose": "Choose your language",
+  "@languageChoose": {
+    "description": "Choose your language"
+  },
+  "locationExplainerTitle": "Allow your location",
+  "@locationExplainerTitle": {
+    "description": "Allow your location"
+  },
+  "locationExplainerBody": "TastyLife needs to know where you are to send you orders and guide you to them.",
+  "@locationExplainerBody": {
+    "description": "TastyLife needs to know where you are to send you orders and guide you to them."
+  },
+  "locationReasonOrders": "Get orders from restaurants near you",
+  "@locationReasonOrders": {
+    "description": "Get orders from restaurants near you"
+  },
+  "locationReasonCustomers": "Customers see you arrive with their order",
+  "@locationReasonCustomers": {
+    "description": "Customers see you arrive with their order"
+  },
+  "locationReasonPrivacy": "Your position is shared only while you are online",
+  "@locationReasonPrivacy": {
+    "description": "Your position is shared only while you are online"
+  },
+  "lookingForOrders": "Looking for orders…",
+  "@lookingForOrders": {
+    "description": "Looking for orders…"
+  },
+  "youAreOffline": "You are offline",
+  "@youAreOffline": {
+    "description": "You are offline"
+  },
+  "mapLocating": "Finding your position…",
+  "@mapLocating": {
+    "description": "Finding your position…"
+  },
+  "mapUnavailable": "Map unavailable",
+  "@mapUnavailable": {
+    "description": "Map unavailable"
+  },
+  "mapUnavailableBody": "Orders still arrive, and Navigate opens your maps app.",
+  "@mapUnavailableBody": {
+    "description": "Orders still arrive, and Navigate opens your maps app."
+  },
+  "seeEarnings": "See all",
+  "@seeEarnings": {
+    "description": "See all"
+  },
+  "statusOnline": "Online",
+  "@statusOnline": {
+    "description": "Online"
+  },
+  "statusOnDelivery": "On delivery",
+  "@statusOnDelivery": {
+    "description": "On delivery"
+  },
+  "statOnlineTime": "Online time",
+  "@statOnlineTime": {
+    "description": "Online time"
+  },
+  "statAcceptance": "Accepted",
+  "@statAcceptance": {
+    "description": "Accepted"
+  },
+  "statRating": "Rating",
+  "@statRating": {
+    "description": "Rating"
+  },
+  "durationHoursMinutes": "{hours} h {minutes} min",
+  "@durationHoursMinutes": {
+    "description": "{hours} h {minutes} min",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutes": "{minutes} min",
+  "@durationMinutes": {
+    "description": "{minutes} min",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "ratingNone": "No ratings yet",
+  "@ratingNone": {
+    "description": "No ratings yet"
+  },
+  "ratingFrom": "{count} ratings",
+  "@ratingFrom": {
+    "description": "{count} ratings",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "offerPickupEta": "{distance} away · about {minutes} min",
+  "@offerPickupEta": {
+    "description": "{distance} away · about {minutes} min",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "offerDropDistance": "About {distance} from the restaurant",
+  "@offerDropDistance": {
+    "description": "About {distance} from the restaurant",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "offerArriveBy": "Arrive by {time}",
+  "@offerArriveBy": {
+    "description": "Arrive by {time}",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "message": "Message",
+  "@message": {
+    "description": "Message"
+  },
+  "messageCustomer": "Send the customer a message",
+  "@messageCustomer": {
+    "description": "Send the customer a message"
+  },
+  "messageRestaurant": "Send the restaurant a message",
+  "@messageRestaurant": {
+    "description": "Send the restaurant a message"
+  },
+  "quickMessagesTitle": "Send a message",
+  "@quickMessagesTitle": {
+    "description": "Send a message"
+  },
+  "quickMessagesBody": "Choose a message. It opens in your messages app, ready to send.",
+  "@quickMessagesBody": {
+    "description": "Choose a message. It opens in your messages app, ready to send."
+  },
+  "quickMsgOnWayToRestaurant": "Hello, I am on my way to collect the order.",
+  "@quickMsgOnWayToRestaurant": {
+    "description": "Hello, I am on my way to collect the order."
+  },
+  "quickMsgAtRestaurant": "Hello, I am at the restaurant for the order.",
+  "@quickMsgAtRestaurant": {
+    "description": "Hello, I am at the restaurant for the order."
+  },
+  "quickMsgOnWayToCustomer": "Hello, I am on my way with your order.",
+  "@quickMsgOnWayToCustomer": {
+    "description": "Hello, I am on my way with your order."
+  },
+  "quickMsgOutside": "Hello, I am outside with your order.",
+  "@quickMsgOutside": {
+    "description": "Hello, I am outside with your order."
+  },
+  "quickMsgCannotFind": "Hello, I cannot find the address. Can you help me?",
+  "@quickMsgCannotFind": {
+    "description": "Hello, I cannot find the address. Can you help me?"
+  },
+  "writeOwnMessage": "Write my own message",
+  "@writeOwnMessage": {
+    "description": "Write my own message"
+  },
+  "couldNotMessage": "Could not open messages for {number}.",
+  "@couldNotMessage": {
+    "description": "Could not open messages for {number}.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
   }
 }

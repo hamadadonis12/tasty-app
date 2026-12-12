@@ -9,11 +9,15 @@ import 'package:driver/features/delivery/delivery_screen.dart';
 import 'package:driver/features/delivery/delivery_steps.dart';
 import 'package:driver/features/offers/offer_screen.dart';
 import 'package:driver/features/session/driver_session.dart';
+import 'package:driver/features/shell/driver_shell.dart';
+import 'package:driver/services/location_service.dart';
+import 'package:driver/services/maps_key.dart';
 import 'package:driver/services/navigation_handoff.dart';
 import 'package:driver/ui/driver_map.dart';
 import 'package:driver/ui/driver_ui.dart';
 import 'package:driver/ui/map_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_repository.dart';
@@ -245,10 +249,11 @@ void main() {
       await mount(tester, DeliveryScreen(delivery: session.delivery!), session: session);
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('map-marker-driver')), findsOneWidget);
-      expect(find.byKey(const Key('map-marker-restaurant')), findsOneWidget);
+      final kinds = _markerKinds(tester);
+      expect(kinds, contains(DriverMapMarkerKind.driver));
+      expect(kinds, contains(DriverMapMarkerKind.restaurant));
       // The backend has not released where the customer is.
-      expect(find.byKey(const Key('map-marker-customer')), findsNothing);
+      expect(kinds, isNot(contains(DriverMapMarkerKind.customer)));
     });
 
     testWidgets('after pickup: the customer too', (tester) async {
@@ -257,7 +262,7 @@ void main() {
       await mount(tester, DeliveryScreen(delivery: session.delivery!), session: session);
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('map-marker-customer')), findsOneWidget);
+      expect(_markerKinds(tester), contains(DriverMapMarkerKind.customer));
     });
 
     test('distances are straight lines, rounded, in the language\'s own way', () {
@@ -328,10 +333,32 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Go online'), findsOneWidget);
+      expect(tester.widget(find.byKey(const Key('availability-toggle'))), isA<SwipeToConfirm>());
+
+      // A tap is not enough: a phone in a pocket must not go online.
       await tester.tap(find.byKey(const Key('availability-toggle')));
+      await tester.pumpAndSettle();
+      expect(repository.calls, isNot(contains('availability:true')));
+
+      await tester.drag(find.byKey(const Key('availability-toggle')), const Offset(500, 0));
       await tester.pumpAndSettle();
 
       expect(repository.calls, contains('availability:true'));
+    });
+
+    testWidgets('online: the pill says so, and going offline is one tap', (tester) async {
+      final repository = FakeDriverRepository()..profileResult = Success(profileFixture());
+      final session = buildSession(repository);
+      await session.restore();
+
+      await mount(tester, const DriverDashboardScreen(), session: session);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byKey(const Key('status-pill-online')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('availability-toggle')));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(repository.calls, contains('availability:false'));
     });
 
     testWidgets('with new terms waiting, the switch opens them instead (G-121)', (tester) async {
@@ -352,7 +379,7 @@ void main() {
       await mount(tester, const DriverDashboardScreen(), session: session);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('availability-toggle')));
+      await tester.drag(find.byKey(const Key('availability-toggle')), const Offset(500, 0));
       await tester.pumpAndSettle();
 
       expect(find.text('Conditions des livreurs'), findsOneWidget);
@@ -373,9 +400,89 @@ void main() {
       await mount(tester, const DriverDashboardScreen(), session: session);
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('map-marker-driver')), findsOneWidget);
-      expect(find.byKey(const Key('earnings-chip')), findsOneWidget);
-      expect(find.text('Today  5 300 CDF'), findsOneWidget);
+      expect(_markerKinds(tester), contains(DriverMapMarkerKind.driver));
+      expect(find.byKey(const Key('status-pill-online')), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(const Key('earnings-chip')), matching: find.text('5 300 CDF')),
+        findsOneWidget,
+      );
+      // Today's figures in the sheet too.
+      expect(find.byKey(const Key('home-today')), findsOneWidget);
+      expect(find.byKey(const Key('stat-deliveries')), findsOneWidget);
+    });
+
+    testWidgets('offline: the whole day at a glance, when the server sends it', (tester) async {
+      final base = profileFixture(online: false);
+      final repository = FakeDriverRepository()
+        ..profileResult = Success(
+          DriverProfile(
+            id: base.id,
+            name: base.name,
+            kycStatus: base.kycStatus,
+            kycMessage: base.kycMessage,
+            isOnline: false,
+            hasActiveDelivery: false,
+            vehicle: base.vehicle,
+            rating: const DriverRating(average: 4.8, count: 120),
+          ),
+        )
+        ..earningsResult = const Success(
+          EarningsSummary(
+            period: 'today',
+            totalCentimes: 530000,
+            deliveryCount: 2,
+            entries: [],
+            onlineSeconds: 3 * 3600 + 20 * 60,
+            acceptanceRate: 92,
+          ),
+        );
+      final session = buildSession(repository);
+      await session.restore();
+
+      await mount(tester, const DriverDashboardScreen(), session: session);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('status-pill-offline')), findsOneWidget);
+      expect(find.text('3 h 20 min'), findsOneWidget);
+      expect(find.text('92%'), findsOneWidget);
+      expect(find.text('4.8'), findsOneWidget);
+    });
+
+    testWidgets('figures the server does not send are left out, not made up', (tester) async {
+      final repository = FakeDriverRepository()
+        ..profileResult = Success(offlineProfile())
+        ..earningsResult = const Success(
+          EarningsSummary(period: 'today', totalCentimes: 0, deliveryCount: 0, entries: []),
+        );
+      final session = buildSession(repository);
+      await session.restore();
+
+      await mount(tester, const DriverDashboardScreen(), session: session);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('stat-earned')), findsOneWidget);
+      expect(find.byKey(const Key('stat-online-time')), findsNothing);
+      expect(find.byKey(const Key('stat-acceptance')), findsNothing);
+      expect(find.byKey(const Key('stat-rating')), findsNothing);
+    });
+
+    testWidgets('location refused for good: one row that opens the settings', (tester) async {
+      final repository = FakeDriverRepository()..profileResult = Success(offlineProfile());
+      final session = buildSession(
+        repository,
+        location: FakeLocationService(
+          const LocationReading(availability: LocationAvailability.permissionDeniedForever),
+          accessState: LocationAccess.deniedForever,
+        ),
+      );
+      await session.restore();
+
+      await mount(tester, const DriverDashboardScreen(), session: session);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('open-location-settings')), findsOneWidget);
+      // No more "position not known" or a greyed button.
+      expect(find.byKey(const Key('refresh-location')), findsNothing);
     });
 
     testWidgets('the menu holds earnings, documents, pay, terms, language and sign out', (tester) async {
@@ -390,17 +497,53 @@ void main() {
       await tester.pumpAndSettle();
 
       for (final key in [
+        'menu-header',
         'menu-earnings',
         'menu-documents',
         'payout-link',
         'menu-terms',
-        'language-fr',
-        'language-en',
-        'language-ln',
+        'menu-language',
+        'menu-help',
         'menu-sign-out',
+        'menu-version',
       ]) {
         expect(find.byKey(Key(key)), findsOneWidget, reason: key);
       }
+
+      // The language is one row; the three choices open in a sheet.
+      expect(find.byKey(const Key('language-fr')), findsNothing);
+      await tester.tap(find.byKey(const Key('menu-language')));
+      await tester.pumpAndSettle();
+      for (final key in ['language-fr', 'language-en', 'language-ln']) {
+        expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+      }
+    });
+
+    testWidgets('the menu shows the rating when the server sends it', (tester) async {
+      final base = profileFixture();
+      final repository = FakeDriverRepository()
+        ..profileResult = Success(
+          DriverProfile(
+            id: base.id,
+            name: base.name,
+            kycStatus: base.kycStatus,
+            kycMessage: base.kycMessage,
+            isOnline: true,
+            hasActiveDelivery: false,
+            vehicle: base.vehicle,
+            rating: const DriverRating(average: 4.8, count: 120),
+          ),
+        );
+      final session = buildSession(repository);
+      await session.restore();
+
+      await mount(tester, const DriverDashboardScreen(), session: session);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const Key('open-menu')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('menu-rating')), findsOneWidget);
+      expect(find.text('4.8 · 120 ratings'), findsOneWidget);
     });
 
     testWidgets('a blocked account has no switch and no menu items it cannot use', (tester) async {
@@ -431,9 +574,11 @@ void main() {
       expect(find.text('Burger Lab — Gombe'), findsOneWidget);
       expect(find.text('Kintambo'), findsOneWidget);
       // The test driver stands at the restaurant.
-      expect(find.text('50 m from you, in a straight line'), findsOneWidget);
+      expect(find.text('50 m away · about 1 min'), findsOneWidget);
       expect(tester.widget<OfferCountdown>(find.byKey(const Key('offer-countdown'))).ring, isTrue);
-      expect(find.byKey(const Key('map-marker-restaurant')), findsOneWidget);
+      expect(_markerKinds(tester), contains(DriverMapMarkerKind.restaurant));
+      // Accepting is a swipe, never a bump in a pocket.
+      expect(tester.widget(find.byKey(const Key('offer-accept'))), isA<SwipeToConfirm>());
 
       final accept = tester.getRect(find.byKey(const Key('offer-accept')));
       final decline = tester.getRect(find.byKey(const Key('offer-decline')));
@@ -443,29 +588,43 @@ void main() {
     });
   });
 
-  group('street map or drawn map', () {
+  group('street map or "Map unavailable"', () {
     test('no Maps key unless the build says so', () {
       expect(AppConfig.fromEnvironment().googleMapsConfigured, isFalse);
     });
 
-    testWidgets('without a key the app draws its own map', (tester) async {
-      await tester.pumpWidget(
+    testWidgets('without a key: a plain "Map unavailable" card, never a grid', (tester) async {
+      await mount(
+        tester,
         const StreetMapAvailability(
           enabled: false,
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: DriverMap(
-              markers: [
-                DriverMapMarker(kind: DriverMapMarkerKind.driver, point: DriverMapPoint(-4.3167, 15.3), label: 'You'),
-              ],
-            ),
+          child: DriverMap(
+            markers: [
+              DriverMapMarker(kind: DriverMapMarkerKind.driver, point: DriverMapPoint(-4.3167, 15.3), label: 'You'),
+            ],
           ),
         ),
+        session: buildSession(FakeDriverRepository()),
       );
 
-      expect(find.byKey(const Key('driver-map')), findsOneWidget);
+      expect(find.byKey(const Key('map-unavailable')), findsOneWidget);
+      expect(find.text('Map unavailable'), findsOneWidget);
       expect(find.byKey(const Key('street-map')), findsNothing);
-      expect(find.byKey(const Key('map-marker-driver')), findsOneWidget);
+    });
+
+    testWidgets('the native side is asked whether the build has a key', (tester) async {
+      const channel = MethodChannel('tastylife/maps');
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+      messenger.setMockMethodCallHandler(channel, (call) async => call.method == 'hasKey');
+      expect(await const MapsKey().present(), isTrue);
+
+      messenger.setMockMethodCallHandler(channel, (call) async => false);
+      expect(await const MapsKey().present(), isFalse);
+
+      // No native side at all (a desktop build, most tests): no key.
+      messenger.setMockMethodCallHandler(channel, null);
+      expect(await const MapsKey().present(), isFalse);
     });
 
     testWidgets('nothing above the screens means no key, as in every other test', (tester) async {
@@ -495,10 +654,95 @@ void main() {
     });
   });
 
+  group('location explainer', () {
+    testWidgets('first launch: why, before the phone asks; "Allow" asks once', (tester) async {
+      final location = FakeLocationService(
+        const LocationReading(availability: LocationAvailability.permissionDenied),
+        accessState: LocationAccess.notAsked,
+        afterRequest: LocationAccess.granted,
+      );
+      final repository = FakeDriverRepository()..profileResult = Success(profileFixture(online: false));
+      final session = buildSession(repository, location: location);
+      await session.restore();
+
+      await mount(tester, const DriverShell(), session: session);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('location-explainer')), findsOneWidget);
+      expect(location.requests, 0);
+
+      await tester.tap(find.byKey(const Key('location-allow')));
+      await tester.pumpAndSettle();
+
+      expect(location.requests, 1);
+      expect(find.byKey(const Key('location-explainer')), findsNothing);
+      expect(find.byType(DriverDashboardScreen), findsOneWidget);
+    });
+
+    testWidgets('"Not now" goes home, where a row still asks', (tester) async {
+      final location = FakeLocationService(
+        const LocationReading(availability: LocationAvailability.permissionDenied),
+        accessState: LocationAccess.notAsked,
+      );
+      final repository = FakeDriverRepository()..profileResult = Success(profileFixture(online: false));
+      final session = buildSession(repository, location: location);
+      await session.restore();
+
+      await mount(tester, const DriverShell(), session: session);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('location-not-now')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('location-explainer')), findsNothing);
+      expect(find.byKey(const Key('allow-location')), findsOneWidget);
+      expect(location.requests, 0);
+    });
+  });
+
+  group('the delivery sheet, details', () {
+    testWidgets('the customer\'s note is highlighted, once, above the buttons', (tester) async {
+      final (_, session) = await onDelivery('toCustomer');
+
+      await mount(tester, DeliveryScreen(delivery: session.delivery!), session: session);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('customer-note')), findsOneWidget);
+      expect(find.text('Blue gate, ask for the concierge'), findsOneWidget);
+      expect(find.byKey(const Key('delivery-current-stop')), findsOneWidget);
+    });
+
+    testWidgets('no note before pickup: the address is not released yet', (tester) async {
+      final (_, session) = await onDelivery('toRestaurant');
+
+      await mount(tester, DeliveryScreen(delivery: session.delivery!), session: session);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('customer-note')), findsNothing);
+    });
+
+    testWidgets('Message offers ready sentences for the customer', (tester) async {
+      final (_, session) = await onDelivery('toCustomer');
+
+      await mount(tester, DeliveryScreen(delivery: session.delivery!), session: session);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('message-customer')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('quick-messages')), findsOneWidget);
+      expect(find.text('Hello, I am outside with your order.'), findsOneWidget);
+      expect(find.text('Write my own message'), findsOneWidget);
+    });
+  });
+
   test('the sheet keeps its sizes for the map to fit around', () {
     expect(DriverMapSheet.openFraction, greaterThan(DriverMapSheet.closedFraction));
   });
 }
+
+/// What the map was asked to show, whichever map it is.
+List<DriverMapMarkerKind> _markerKinds(WidgetTester tester) =>
+    tester.widget<DriverMap>(find.byType(DriverMap)).markers.map((m) => m.kind).toList();
 
 class _RecordingOpener implements UrlOpener {
   final opened = <Uri>[];

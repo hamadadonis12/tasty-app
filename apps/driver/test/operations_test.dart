@@ -212,4 +212,52 @@ void main() {
       expect(find.text('Expires 2027-01-15'), findsOneWidget);
     });
   });
+
+  group('documents screen', () {
+    test('each document reads as one clear state', () {
+      final today = DateTime(2026, 12, 12);
+      DriverDocumentStatus doc(String status, {String? expires}) =>
+          DriverDocumentStatus(id: 'd', type: 'licence', status: status, expiresOn: expires);
+
+      expect(documentStateOf(null, today: today), DocumentState.missing);
+      expect(documentStateOf(doc('pending'), today: today), DocumentState.underReview);
+      expect(documentStateOf(doc('rejected'), today: today), DocumentState.rejected);
+      expect(documentStateOf(doc('approved'), today: today), DocumentState.approved);
+      expect(documentStateOf(doc('approved', expires: '2027-06-01'), today: today), DocumentState.approved);
+      expect(documentStateOf(doc('approved', expires: '2026-12-30'), today: today), DocumentState.expiresSoon);
+      expect(documentStateOf(doc('approved', expires: '2026-12-01'), today: today), DocumentState.expired);
+    });
+
+    testWidgets('progress at the top, a chip per document, and why one was refused', (tester) async {
+      final repository = FakeDriverRepository()..profileResult = Success(profileFixture());
+      repository.uploadedDocuments.addAll(const [
+        DriverDocumentStatus(id: 'd1', type: 'id_card', status: 'approved'),
+        DriverDocumentStatus(id: 'd2', type: 'licence', status: 'rejected', reviewNote: 'The photo is blurred.'),
+        DriverDocumentStatus(id: 'd3', type: 'photo', status: 'pending'),
+      ]);
+      final session = buildSession(repository);
+      await session.restore();
+
+      await mount(tester, const DriverDocumentsScreen(), session: session, size: const Size(390, 1400));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('documents-progress')), findsOneWidget);
+      expect(find.text('1 of 3 required documents approved'), findsOneWidget);
+      expect(find.byKey(const Key('document-state-approved')), findsOneWidget);
+      expect(find.byKey(const Key('document-state-rejected')), findsOneWidget);
+      expect(find.byKey(const Key('document-state-underReview')), findsOneWidget);
+      // Insurance was never sent.
+      expect(find.byKey(const Key('document-state-missing')), findsOneWidget);
+      expect(find.byKey(const Key('document-licence-reason')), findsOneWidget);
+
+      // Tapping a row opens the guided sheet, with the reason first.
+      await tester.tap(find.byKey(const Key('document-licence-open')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('document-sheet')), findsOneWidget);
+      expect(find.byKey(const Key('document-sheet-reason')), findsOneWidget);
+      expect(find.byKey(const Key('document-licence-camera')), findsOneWidget);
+      expect(find.byKey(const Key('document-licence-gallery')), findsOneWidget);
+    });
+  });
 }

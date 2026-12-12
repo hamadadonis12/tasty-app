@@ -55,16 +55,17 @@ class AppConfig {
   /// should only ever check.
   final bool liveUpdates;
 
-  /// Whether this build was given a Google Maps key (map-first layout).
+  /// Forces the Google street map on (map-first layout).
   ///
-  /// The key itself lives in native configuration that is not committed
-  /// (android/local.properties, ios/Flutter/Maps.xcconfig), as in the
-  /// customer app; the Dart side only needs to know whether there is one.
-  /// With a key the screens show a Google street map; without one they show
-  /// the app's own drawn map, because a map view with no key is a grey
-  /// rectangle with a watermark, which looks like a bug.
+  /// No longer needed: at launch the app asks the native side whether the
+  /// build carries a Maps key (lib/services/maps_key.dart), and shows the
+  /// street map whenever it does. The key itself lives in native
+  /// configuration that is not committed (android/local.properties,
+  /// ios/Flutter/Maps.xcconfig). Without a key the screens show a "Map
+  /// unavailable" card, because a map view with no key is a grey rectangle
+  /// with a watermark, which looks like a bug.
   ///
-  /// Passed at build time:
+  /// Still accepted at build time:
   ///   --dart-define=GOOGLE_MAPS_CONFIGURED=true
   final bool googleMapsConfigured;
 

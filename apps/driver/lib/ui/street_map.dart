@@ -10,7 +10,7 @@ import 'driver_map.dart';
 /// layout). [DriverMap] chooses it; screens never use it directly, so they
 /// do not know which map they are on.
 ///
-/// Shows the same things as the drawn map: the driver, the restaurant, the
+/// Shows the driver, the restaurant, the
 /// customer once their address is released, and a dashed straight line for
 /// the leg being driven. The line is straight on purpose: a road route needs
 /// a routing service this app does not call, and Navigate already hands the

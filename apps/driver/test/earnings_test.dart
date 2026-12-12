@@ -233,19 +233,46 @@ void main() {
     testWidgets('shows the total, each delivery with its fee, and each adjustment', (tester) async {
       await show(tester, FakeDriverRepository()..earningsResult = Success(EarningsSummary.fromJson(earningsJson())));
 
+      Finder inside(String key, String text) => find.descendant(of: find.byKey(Key(key)), matching: find.text(text));
+
       expect(find.text('6 300 CDF'), findsOneWidget);
-      expect(find.text('From deliveries: 5 500 CDF'), findsOneWidget);
-      expect(find.text('Adjustments: +800 CDF'), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const Key('earnings-total-amount'))).data, '6 300 CDF');
+
+      // What the total is made of, a line each.
+      expect(inside('breakdown-fees', '5 500 CDF'), findsOneWidget);
+      expect(inside('breakdown-tips', '0 CDF'), findsOneWidget);
+      expect(inside('breakdown-bonuses', '+1 000 CDF'), findsOneWidget);
+      expect(inside('breakdown-deductions', '−200 CDF'), findsOneWidget);
 
       expect(find.byKey(const Key('earning-e1')), findsOneWidget);
       expect(find.text('Burger Lab'), findsOneWidget);
       expect(find.text('3 000 CDF'), findsOneWidget);
       expect(find.text('Base fee 1 500 CDF · Distance 1 500 CDF'), findsOneWidget);
 
-      expect(find.text('Bonus'), findsOneWidget);
-      expect(find.text('+1 000 CDF'), findsOneWidget);
-      expect(find.text('Penalty'), findsOneWidget);
-      expect(find.text('−200 CDF'), findsOneWidget);
+      expect(inside('adjustment-a1', 'Bonus'), findsOneWidget);
+      expect(inside('adjustment-a1', '+1 000 CDF'), findsOneWidget);
+      expect(inside('adjustment-a2', 'Penalty'), findsOneWidget);
+      expect(inside('adjustment-a2', '−200 CDF'), findsOneWidget);
+
+      // How pay is sent, with the way to the account.
+      expect(find.byKey(const Key('earnings-payout')), findsOneWidget);
+    });
+
+    testWidgets('period tabs, and a bar a day for the week', (tester) async {
+      final repository = await show(
+        tester,
+        FakeDriverRepository()..earningsResult = Success(EarningsSummary.fromJson(earningsJson())),
+      );
+
+      // One bar says nothing: no chart for today.
+      expect(find.byKey(const Key('earnings-chart')), findsNothing);
+
+      repository.earningsResult = Success(EarningsSummary.fromJson(earningsJson(period: 'week')));
+      await tester.tap(find.byKey(const Key('period-week')));
+      await tester.pumpAndSettle();
+
+      expect(repository.calls, contains('earnings:week'));
+      expect(find.byKey(const Key('earnings-chart')), findsOneWidget);
     });
 
     testWidgets('dollars are a line of their own, never added to the francs', (tester) async {
@@ -272,8 +299,10 @@ void main() {
           })),
       );
 
+      // On a card of its own, never read as part of the earnings.
       expect(find.byKey(const Key('earnings-cash-held')), findsOneWidget);
-      expect(find.text('Cash you hold for TastyLife: 15 000 CDF'), findsOneWidget);
+      expect(find.text('Cash to hand in'), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const Key('earnings-cash-amount'))).data, '15 000 CDF');
       expect(find.text('Hand it in at the office. What you have not handed in is taken off your next payments, up to what you earn.'), findsOneWidget);
       // The earnings total is unchanged by it.
       expect(find.text('6 300 CDF'), findsOneWidget);

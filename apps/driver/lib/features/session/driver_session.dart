@@ -184,6 +184,156 @@ class DriverSession extends ChangeNotifier {
 
   bool get isUsingSimulatedLocation => _location?.position?.isSimulated ?? false;
 
+  // ------------------------------------------------- location permission --
+
+  LocationAccess? _locationAccess;
+  bool _locationExplainerDismissed = false;
+  bool _disposed = false;
+
+  /// Positions for the home map while offline, kept on the phone.
+  StreamSubscription<DriverPosition>? _mapStream;
+
+  /// The app is on screen (not put away in the background).
+  bool _onScreen = true;
+
+  /// Whether the phone lets the app read the position, as last checked
+  /// (without a prompt). Null before the first check.
+  LocationAccess? get locationAccess => _locationAccess;
+
+  /// Show the screen that explains why the location is needed, before the
+  /// phone's own prompt: a driver who can work, who has not allowed it yet,
+  /// and who has not already said "not now" this time.
+  bool get needsLocationExplainer =>
+      canWork && _locationAccess == LocationAccess.notAsked && !_locationExplainerDismissed;
+
+  /// "Not now" on the explainer. The home screen still says location is
+  /// needed, with a button that asks again.
+  void dismissLocationExplainer() {
+    _locationExplainerDismissed = true;
+    notifyListeners();
+  }
+
+  /// The phone's own prompt, after the explainer. Allowed: the map finds the
+  /// driver straight away.
+  Future<void> requestLocationAccess() async {
+    _locationExplainerDismissed = true;
+    try {
+      _locationAccess = await _locationService.requestAccess();
+    } catch (_) {
+      _locationAccess = LocationAccess.unknown;
+    }
+    if (_locationAccess == LocationAccess.granted) await _readPositionForMap();
+    _syncMapStream();
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Whatever stops the position being read, fixed the one way it can be:
+  /// the prompt when the app may still ask, the phone's settings when it may
+  /// not or location is switched off, otherwise a fresh reading.
+  Future<void> fixLocation() async {
+    final availability = _location?.availability;
+    if (_locationAccess == LocationAccess.serviceOff || availability == LocationAvailability.serviceDisabled) {
+      await _locationService.openSettings(LocationAvailability.serviceDisabled);
+      return;
+    }
+    if (_locationAccess == LocationAccess.deniedForever ||
+        availability == LocationAvailability.permissionDeniedForever) {
+      await _locationService.openSettings(LocationAvailability.permissionDeniedForever);
+      return;
+    }
+    if (_locationAccess == LocationAccess.notAsked || availability == LocationAvailability.permissionDenied) {
+      await requestLocationAccess();
+      if (_locationAccess == LocationAccess.granted && isOnline) await updateLocation();
+      return;
+    }
+    await updateLocation();
+  }
+
+  /// Centre the map on the driver: a new reading, sent to the server only
+  /// when online (it is reported only while working).
+  Future<void> locateOnMap() async {
+    await _checkLocationAccess();
+    if (isOnline) {
+      await _captureLocation();
+    } else {
+      await _readPositionForMap();
+    }
+    _syncMapStream();
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _checkLocationAccess() async {
+    try {
+      _locationAccess = await _locationService.access();
+    } catch (_) {
+      _locationAccess = LocationAccess.unknown;
+    }
+  }
+
+  /*
+   * Where the driver is, for the map on the home screen while offline.
+   *
+   * Read on the phone and kept on the phone: nothing is sent to the server
+   * until the driver goes online, so being off shift is still not being
+   * tracked. Only when location is already allowed, so this never shows
+   * the phone's prompt by surprise. It used to be read only on going
+   * online, which left the home map saying "Your position is not known
+   * yet" for every driver who had just opened the app.
+   */
+  Future<void> _readPositionForMap() async {
+    if (_locationAccess != LocationAccess.granted || isOnline) return;
+    final reading = await _locationService.current();
+    // Gone online meanwhile: that reading is newer, and was reported.
+    if (isOnline || _authState != AuthState.signedIn) return;
+    _location = reading;
+  }
+
+  /// The checks above, after signing in or coming back to the app, without
+  /// holding up the screen: a first fix can take several seconds.
+  void _refreshLocationForMap() {
+    unawaited(() async {
+      await _checkLocationAccess();
+      await _readPositionForMap();
+      _syncMapStream();
+      if (!_disposed) notifyListeners();
+    }());
+  }
+
+  /*
+   * Keep the driver's dot moving on the home map while offline.
+   *
+   * Only while signed in, offline, on screen and with location allowed.
+   * Online, the reporting stream in [_updateLocationReporting] takes over;
+   * put away, it stops, so nothing runs in the background off shift.
+   */
+  void _syncMapStream() {
+    final wanted =
+        !_disposed &&
+        _onScreen &&
+        _authState == AuthState.signedIn &&
+        !isOnline &&
+        _locationAccess == LocationAccess.granted;
+    if (!wanted) {
+      unawaited(_mapStream?.cancel());
+      _mapStream = null;
+      return;
+    }
+    _mapStream ??= _locationService.watchOnScreen().listen(_onMovedOffline);
+  }
+
+  void _onMovedOffline(DriverPosition position) {
+    if (isOnline || _authState != AuthState.signedIn || _disposed) return;
+    _location = LocationReading(availability: LocationAvailability.ready, position: position);
+    notifyListeners();
+  }
+
+  /// The app was put away: stop the offline map positions until it is back
+  /// (see [reconnect]).
+  void appPaused() {
+    _onScreen = false;
+    _syncMapStream();
+  }
+
   // ------------------------------------------------- waiting for a signal --
 
   List<PendingAction> _pending = const [];
@@ -541,6 +691,10 @@ class DriverSession extends ChangeNotifier {
       _updateLocationReporting(true);
     }
 
+    // The map finds the driver while offline too, and the explainer knows
+    // whether location was ever allowed.
+    _refreshLocationForMap();
+
     await _sendPending();
   }
 
@@ -618,6 +772,9 @@ class DriverSession extends ChangeNotifier {
     _locationTimer = null;
     unawaited(_positionStream?.cancel());
     _positionStream = null;
+    // Offline, the home map keeps its own on-phone positions; online, the
+    // reporting stream below replaces them.
+    _syncMapStream();
 
     if (!online || !pollingEnabled) return;
 
@@ -1341,6 +1498,7 @@ class DriverSession extends ChangeNotifier {
   /// broken rather than the phone having been asleep. Waiting out the next
   /// interval would leave that gap open for as long as the interval is.
   Future<void> reconnect() async {
+    _onScreen = true;
     // What was tapped while away goes first, in order, then the state after it.
     await _sendPending();
     await _refreshAuthoritativeState();
@@ -1350,6 +1508,9 @@ class DriverSession extends ChangeNotifier {
       _updateLocationReporting(true);
       await _captureLocation();
       notifyListeners();
+    } else if (_authState == AuthState.signedIn) {
+      // Back from the phone's settings, perhaps with location now allowed.
+      _refreshLocationForMap();
     }
   }
 
@@ -1454,6 +1615,8 @@ class DriverSession extends ChangeNotifier {
     _locationTimer = null;
     unawaited(_positionStream?.cancel());
     _positionStream = null;
+    unawaited(_mapStream?.cancel());
+    _mapStream = null;
     _authState = state;
     _profile = null;
     // The queue stays saved for this driver's next sign-in; only the copy
@@ -1475,15 +1638,19 @@ class DriverSession extends ChangeNotifier {
     _historyHasMore = false;
     _historyFailed = false;
     _location = null;
+    _locationAccess = null;
+    _locationExplainerDismissed = false;
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _sync.stop();
     _signalRetry?.cancel();
     _pendingRetry?.cancel();
     _locationTimer?.cancel();
     unawaited(_positionStream?.cancel());
+    unawaited(_mapStream?.cancel());
     super.dispose();
   }
 

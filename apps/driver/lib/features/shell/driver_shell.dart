@@ -8,6 +8,7 @@ import '../auth/login_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../delivery/delivery_screen.dart';
 import '../offers/offer_screen.dart';
+import '../onboarding/location_permission_screen.dart';
 import '../session/driver_session.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -54,6 +55,9 @@ class DriverShell extends StatelessWidget {
       return OfferScreen(offer: offer);
     }
 
+    // First launch, location never allowed: say why before the phone asks.
+    if (session.needsLocationExplainer) return const LocationPermissionScreen();
+
     return const DriverDashboardScreen();
   }
 }
@@ -75,8 +79,8 @@ class _UpdateRequired extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.system_update, size: 56),
-              const SizedBox(height: 16),
+              const Center(child: DriverIllustration(icon: Icons.system_update)),
+              const SizedBox(height: 20),
               Text(
                 l.updateRequiredTitle,
                 textAlign: TextAlign.center,
@@ -98,8 +102,21 @@ class _Splash extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      backgroundColor: TastyColors.paper,
-      body: Center(child: CircularProgressIndicator()),
+      backgroundColor: TastyColors.surfaceContainerLowest,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DriverIllustration(icon: Icons.delivery_dining, size: 120),
+            SizedBox(height: 28),
+            SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(strokeWidth: 3, color: TastyColors.brandOrange),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

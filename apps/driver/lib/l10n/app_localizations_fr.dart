@@ -22,8 +22,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get networkOffline => 'Pas de connexion. Nous continuons d’essayer.';
 
   @override
-  String get signInNoSession =>
-      'La connexion n’a pas ouvert de session. Veuillez réessayer.';
+  String get signInNoSession => 'La connexion n’a pas abouti. Veuillez réessayer.';
 
   @override
   String get customer => 'Client';
@@ -140,8 +139,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get locationFresh => 'Position à jour';
 
   @override
-  String get simulatedLocation =>
-      'Version de développement : position fixe à Kinshasa, pas celle de cet appareil.';
+  String get simulatedLocation => 'Position de test';
 
   @override
   String get refreshLocation => 'Actualiser la position';
@@ -153,8 +151,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get signOut => 'Se déconnecter';
 
   @override
-  String get offlineBanner =>
-      'Vous êtes hors ligne. Nous continuons d’essayer et tout sera actualisé depuis le serveur dès votre retour.';
+  String get offlineBanner => 'Pas de connexion. Nous continuons d’essayer et tout sera mis à jour dès votre retour.';
 
   @override
   String get estimatedArrival => 'Arrivée estimée';
@@ -215,8 +212,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get delivery => 'Livraison';
 
   @override
-  String get offlineDeliverySafe =>
-      'Vous êtes hors ligne. Votre livraison est conservée — elle sera actualisée depuis le serveur à votre retour.';
+  String get offlineDeliverySafe => 'Pas de connexion. Votre livraison est conservée — elle sera mise à jour dès votre retour.';
 
   @override
   String get pickUp => 'Retrait';
@@ -282,8 +278,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get offerEstimateNote =>
-      'La distance et les temps sont estimés à partir des zones, pas d’un itinéraire routier. L’adresse complète apparaît une fois la commande récupérée.';
+  String get offerEstimateNote => 'Les distances et les temps sont des estimations. L’adresse complète apparaît une fois la commande récupérée.';
 
   @override
   String get items => 'Articles';
@@ -335,11 +330,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get travelApproximate =>
-      'Les temps de trajet sont approximatifs, pas un itinéraire routier.';
+  String get travelApproximate => 'Les temps de trajet sont des estimations.';
 
   @override
-  String get estimatedNotRouting => 'Estimation, pas un itinéraire routier.';
+  String get estimatedNotRouting => 'Les temps sont des estimations.';
 
   @override
   String get language => 'Langue';
@@ -1034,4 +1028,237 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get callEndedMicrophone => 'Autorisez le micro dans les réglages du téléphone pour passer des appels.';
+
+  @override
+  String get allowLocation => 'Autoriser la localisation';
+
+  @override
+  String appVersionLabel(String version) {
+    return 'TastyLife Driver · version $version';
+  }
+
+  @override
+  String get breakdownDeliveryFees => 'Frais de livraison';
+
+  @override
+  String get breakdownBonuses => 'Primes';
+
+  @override
+  String get breakdownDeductions => 'Retenues';
+
+  @override
+  String get cashToHandIn => 'Espèces à remettre';
+
+  @override
+  String get cashToHandInNotEarnings => 'Espèces reçues des clients pour TastyLife. Elles ne font pas partie de vos gains.';
+
+  @override
+  String get centreOnMe => 'Afficher ma position';
+
+  @override
+  String get customerNote => 'Note du client';
+
+  @override
+  String get deliveriesLabel => 'Livraisons';
+
+  @override
+  String get deliveryOne => 'Livraison';
+
+  @override
+  String documentRejectedBecause(String reason) {
+    return 'Refusé : $reason. Envoyez une nouvelle photo.';
+  }
+
+  @override
+  String get documentRejectedNoReason => 'Ce document a été refusé. Envoyez une nouvelle photo, bien nette.';
+
+  @override
+  String get documentSending => 'Envoi en cours…';
+
+  @override
+  String get documentStateMissing => 'Manquant';
+
+  @override
+  String get documentStateReview => 'En vérification';
+
+  @override
+  String get documentStateRejected => 'Refusé';
+
+  @override
+  String get documentStateExpired => 'Expiré';
+
+  @override
+  String get documentStateExpiresSoon => 'Expire bientôt';
+
+  @override
+  String get documentTipsTitle => 'Pour une photo acceptée';
+
+  @override
+  String get documentTipWhole => 'Tout le document dans le cadre, les quatre coins visibles';
+
+  @override
+  String get documentTipLight => 'Bonne lumière, sans reflet ni flou';
+
+  @override
+  String get documentTipReadable => 'Chaque mot et chaque chiffre se lit';
+
+  @override
+  String get documentTipFace => 'Votre visage de face, sans rien qui le cache';
+
+  @override
+  String get documentTipNoFilter => 'Sans filtre, sans lunettes de soleil, sans chapeau';
+
+  @override
+  String get documentsCheckProgress => 'Voyez ce qui est approuvé et ce qui manque encore.';
+
+  @override
+  String get documentsOpen => 'Ouvrir mes documents';
+
+  @override
+  String documentsProgress(int approved, int total) {
+    return '$approved sur $total documents obligatoires approuvés';
+  }
+
+  @override
+  String get earned => 'Gagné';
+
+  @override
+  String get earningsByDay => 'Gains par jour';
+
+  @override
+  String get helpAndSupport => 'Aide et assistance';
+
+  @override
+  String get helpAndSupportSubtitle => 'Appeler les opérations TastyLife';
+
+  @override
+  String get supportSheetBody => 'Les opérations peuvent vous aider pour votre compte, votre paie ou vos documents. Pour un problème de livraison, utilisez Aide sur l\'écran de la livraison.';
+
+  @override
+  String get howYouArePaid => 'Comment vous êtes payé';
+
+  @override
+  String get payoutScheduleNote => 'TastyLife verse vos gains, primes et retenues comprises, à chaque relevé, sur ce compte.';
+
+  @override
+  String get languageChoose => 'Choisissez votre langue';
+
+  @override
+  String get locationExplainerTitle => 'Autorisez votre localisation';
+
+  @override
+  String get locationExplainerBody => 'TastyLife a besoin de savoir où vous êtes pour vous envoyer des commandes et vous y guider.';
+
+  @override
+  String get locationReasonOrders => 'Recevez des commandes de restaurants proches';
+
+  @override
+  String get locationReasonCustomers => 'Les clients vous voient arriver avec leur commande';
+
+  @override
+  String get locationReasonPrivacy => 'Votre position n\'est partagée que lorsque vous êtes en ligne';
+
+  @override
+  String get lookingForOrders => 'Recherche de commandes…';
+
+  @override
+  String get youAreOffline => 'Vous êtes hors ligne';
+
+  @override
+  String get mapLocating => 'Recherche de votre position…';
+
+  @override
+  String get mapUnavailable => 'Carte indisponible';
+
+  @override
+  String get mapUnavailableBody => 'Les commandes arrivent toujours, et Itinéraire ouvre votre application de cartes.';
+
+  @override
+  String get seeEarnings => 'Tout voir';
+
+  @override
+  String get statusOnline => 'En ligne';
+
+  @override
+  String get statusOnDelivery => 'En livraison';
+
+  @override
+  String get statOnlineTime => 'Temps en ligne';
+
+  @override
+  String get statAcceptance => 'Acceptées';
+
+  @override
+  String get statRating => 'Note';
+
+  @override
+  String durationHoursMinutes(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String durationMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get ratingNone => 'Pas encore de note';
+
+  @override
+  String ratingFrom(int count) {
+    return '$count notes';
+  }
+
+  @override
+  String offerPickupEta(String distance, int minutes) {
+    return 'À $distance · environ $minutes min';
+  }
+
+  @override
+  String offerDropDistance(String distance) {
+    return 'Environ $distance depuis le restaurant';
+  }
+
+  @override
+  String offerArriveBy(String time) {
+    return 'Arrivée vers $time';
+  }
+
+  @override
+  String get message => 'Message';
+
+  @override
+  String get messageCustomer => 'Envoyer un message au client';
+
+  @override
+  String get messageRestaurant => 'Envoyer un message au restaurant';
+
+  @override
+  String get quickMessagesTitle => 'Envoyer un message';
+
+  @override
+  String get quickMessagesBody => 'Choisissez un message. Il s’ouvre dans votre application de messages, prêt à envoyer.';
+
+  @override
+  String get quickMsgOnWayToRestaurant => 'Bonjour, je suis en route pour récupérer la commande.';
+
+  @override
+  String get quickMsgAtRestaurant => 'Bonjour, je suis au restaurant pour la commande.';
+
+  @override
+  String get quickMsgOnWayToCustomer => 'Bonjour, je suis en route avec votre commande.';
+
+  @override
+  String get quickMsgOutside => 'Bonjour, je suis devant chez vous avec votre commande.';
+
+  @override
+  String get quickMsgCannotFind => 'Bonjour, je ne trouve pas l’adresse. Pouvez-vous m’aider ?';
+
+  @override
+  String get writeOwnMessage => 'Écrire mon propre message';
+
+  @override
+  String couldNotMessage(String number) {
+    return 'Impossible d’ouvrir les messages pour $number.';
+  }
 }

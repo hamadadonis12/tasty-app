@@ -8,23 +8,59 @@ the same session state, the same rules (the server decides every stage, the
 customer's address only appears once the order is collected, only the
 customer's code completes a delivery).
 
-## The map: Google street map, or the app's own
+## The map: Google street map, or "Map unavailable"
 
 `DriverMap` (`lib/ui/driver_map.dart`) is the one map every screen uses. It
-takes a list of markers (driver blue, restaurant, customer orange), the leg
-being driven, and the parts of the screen covered by the top bar and the
-sheet, and draws one of two maps:
+takes a list of markers (driver, restaurant, customer), the leg being driven,
+and the parts of the screen covered by the top bar and the sheet, and shows:
 
 - **Google street map** (`lib/ui/street_map.dart`, `google_maps_flutter` at
   the customer app's version) when the build has a Maps key. The view moves to
   keep every marker in the uncovered part of the map.
-- **The app's own drawn map** when it has none, and in every test: a to-scale
-  plan on a square grid with the same markers and a scale bar. A map view
-  with no key would be a grey rectangle with a watermark.
+- **A "Map unavailable" card** on a soft orange background when it has none,
+  and in every test. It used to be a drawn grid "map", which drivers took for
+  a broken screen. Everything the map shows is also in the sheet, and
+  **Navigate** still hands the road route to Google Maps or Waze.
 
-On both, the line for the leg is a straight dashed line from the driver to
-the stop, and the sheet says so: a road route needs a routing service the app
-does not call. **Navigate** hands the road route to Google Maps, or Waze.
+On the street map the line for the leg is straight from the driver to the
+stop: a road route needs a routing service the app does not call.
+
+### How the app knows there is a key
+
+At launch the app asks the native side (method channel `tastylife/maps`,
+answered in `MainActivity.kt` and `AppDelegate.swift`, read by
+`lib/services/maps_key.dart`) whether the build carries a key that is set and
+not empty. So the key in the native configuration below is enough; there is
+no second switch to forget.
+
+### Where the driver is
+
+On first launch, before the phone's own prompt, the app explains why it
+needs the location (`lib/features/onboarding/location_permission_screen.dart`).
+Once it is allowed, the home map finds the driver while offline too and
+follows them while the app is on screen. Off shift, that position stays on
+the phone: nothing is sent to the server until the driver goes online, and
+the offline stream stops when the app is put away.
+
+### Figures that appear when the server sends them
+
+The home sheet and the menu have room for figures the API does not send to
+the app yet. Each one shows as soon as the server adds it, and is left out
+until then, never made up:
+
+- `rating` on `GET /driver/profile`: `{"average": 4.8, "count": 120}`, the same
+  shape as restaurant ratings (`OrderRatings::summary`; the drivers table
+  already keeps `rating_count` and `rating_total`). Shown in the menu and
+  on the home sheet.
+- `photo_url` on `GET /driver/profile`: an `https://` address of the profile
+  photo. The initials stand in for it otherwise.
+- `online_seconds` and `acceptance_rate` (0 to 100) on
+  `GET /driver/earnings`, for the period asked. Shown on the home sheet.
+  Online time needs the server to record when drivers go online and
+  offline, which it does not do yet.
+
+The earnings screen says how pay is sent; a next-payout date needs a payout
+calendar on the server.
 
 ### Setting up the key (as in the customer app)
 
@@ -38,8 +74,9 @@ The key is never committed.
   `ios/Flutter/Maps.xcconfig` and set `GOOGLE_MAPS_API_KEY`. It reaches
   `Info.plist` as `GoogleMapsApiKey`, and `AppDelegate` passes it to
   `GMSServices.provideAPIKey` only when it is set.
-- **Dart**: build with `--dart-define=GOOGLE_MAPS_CONFIGURED=true`. Without it
-  the app shows the drawn map even if a key is present.
+- **Dart**: nothing to do. `--dart-define=GOOGLE_MAPS_CONFIGURED=true` is
+  still accepted and forces the street map on, but the app finds the key by
+  itself.
 
 Restrict each key to the app (package name and signing SHA-1 on Android,
 bundle identifier on iOS) and to the Maps SDK for that platform only.
@@ -155,7 +192,7 @@ the same screen as before.
 swipes, a full and a partial swipe, the screen-reader confirm, Navigate, Call,
 Help and Waze, which markers the map shows before and after pickup, the sheet
 opening and closing, the home switch (including the terms gate), the earnings
-chip, the menu, the offer card, and that the drawn map is used without a key
-and the key comes from uncommitted configuration. Tests always use the drawn
-map; the Google map needs a phone or simulator. The screenshots in
+chip, the menu, the offer card, and that the "Map unavailable" card is used
+without a key and the key comes from uncommitted configuration. Tests always
+use that card; the Google map needs a phone or simulator. The screenshots in
 `test/screens/` are from the old layout: see step 3 above.

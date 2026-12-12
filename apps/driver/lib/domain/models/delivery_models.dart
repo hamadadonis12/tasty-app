@@ -461,9 +461,25 @@ class EarningsSummary {
     List<EarningsTotal>? totals,
     this.adjustments = const [],
     this.cashHeld = const {},
+    this.since,
+    this.onlineSeconds,
+    this.acceptanceRate,
   }) : _totals = totals;
 
+  /// Time spent online in the period, when the server sends it
+  /// (`online_seconds`). Null otherwise, and then not shown.
+  final int? onlineSeconds;
+
+  /// Share of offers accepted in the period, 0 to 100, when the server
+  /// sends it (`acceptance_rate`, as the admin dashboard has it). Null
+  /// otherwise, and then not shown.
+  final double? acceptanceRate;
+
   final String period;
+
+  /// When the period began: midnight in the driver's city, today, on Monday
+  /// or on the 1st. Used to lay out the earnings chart by day.
+  final DateTime? since;
 
   /// The headline figure, in [currency].
   final int totalCentimes;
@@ -510,6 +526,9 @@ class EarningsSummary {
           .map((e) => EarningAdjustment.fromJson(e as Map<String, dynamic>))
           .toList(),
       cashHeld: _cashHeld(json),
+      since: DateTime.tryParse(json['since'] as String? ?? ''),
+      onlineSeconds: (json['online_seconds'] as num?)?.toInt(),
+      acceptanceRate: (json['acceptance_rate'] as num?)?.toDouble(),
     );
   }
 
