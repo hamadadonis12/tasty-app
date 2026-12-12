@@ -89,7 +89,7 @@ export function MenuItemRow({ branchId, item, canEdit = false }: { branchId: str
               }),
             )
           }
-          className="min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-white disabled:opacity-40"
+          className="min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-40"
         >
           {pending ? t("common.saving") : t("common.save")}
         </button>

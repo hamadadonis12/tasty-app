@@ -134,7 +134,7 @@ export function HoursEditor({ branchId, hours }: { branchId: string; hours: Open
           type="button"
           disabled={!dirty || pending || problems.length > 0}
           onClick={save}
-          className="min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-white disabled:opacity-40"
+          className="min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-40"
         >
           {pending ? t("common.saving") : t("hours.save")}
         </button>

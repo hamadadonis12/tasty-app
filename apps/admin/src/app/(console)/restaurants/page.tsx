@@ -58,7 +58,7 @@ export default async function RestaurantsPage({
           <span className="text-black/60">{t("restaurants.search")}</span>
           <input name="search" defaultValue={search ?? ""} className="mt-1 block rounded-lg border border-black/15 px-3 py-2" />
         </label>
-        <button type="submit" className="rounded-lg bg-ink px-4 py-2 font-medium text-white">
+        <button type="submit" className="rounded-lg bg-primary px-4 py-2 font-medium text-on-primary">
           {t("orders.find")}
         </button>
       </form>
@@ -71,7 +71,7 @@ export default async function RestaurantsPage({
               <Link
                 key={status}
                 href={status === "all" ? "/restaurants" : `/restaurants?status=${status}`}
-                className={`rounded-full px-3 py-1 ${active ? "bg-ink text-white" : "bg-black/5"}`}
+                className={`rounded-full px-3 py-1 ${active ? "bg-primary text-on-primary" : "bg-black/5"}`}
               >
                 {status}
               </Link>

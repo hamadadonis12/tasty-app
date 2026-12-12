@@ -18,6 +18,7 @@ import {
   unlockSound,
 } from "@/lib/chime";
 import { money } from "@/lib/format";
+import { publishPending } from "@/lib/pending-store";
 import { coalesce, concernsOrders, pollDelay } from "@/lib/live";
 import { useT } from "./i18n-provider";
 import { useLiveUpdates } from "./use-live-updates";
@@ -179,6 +180,7 @@ export function LiveOrderAlerts() {
       }
 
       setPending(orders);
+      publishPending(orders);
 
       const path = pathRef.current;
       if (document.visibilityState === "visible" && (path === "/" || path.startsWith("/orders"))) {
@@ -238,7 +240,7 @@ export function LiveOrderAlerts() {
   if (failing) {
     return (
       <div role="alert" className="border-t border-red-300 bg-red-50">
-        <p className="mx-auto max-w-6xl px-4 py-2.5 text-sm font-semibold text-red-900">{t("live.checkFailing")}</p>
+        <p className="px-4 py-2.5 text-sm font-semibold text-red-900 sm:px-6">{t("live.checkFailing")}</p>
       </div>
     );
   }
@@ -277,11 +279,11 @@ export function LiveOrderAlerts() {
     <>
     {soundBar}
     {posLine}
-    <div className="border-t border-brand/30 bg-brand/10">
+    <div className="border-t border-brand/40 bg-brand-soft">
       <div
         role="status"
         aria-live="polite"
-        className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6"
       >
         <span className="relative flex h-2.5 w-2.5">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand opacity-75 motion-reduce:animate-none" />
@@ -294,7 +296,7 @@ export function LiveOrderAlerts() {
             <li key={order.id}>
               <Link
                 href={`/orders/${order.id}`}
-                className={`inline-flex items-center gap-2 rounded-lg bg-white px-2.5 py-1 text-sm shadow-sm ring-1 ring-black/10 hover:ring-black/30 ${
+                className={`inline-flex min-h-9 items-center gap-2 rounded-lg bg-surface px-2.5 py-1 text-sm shadow-sm ring-1 ring-line hover:ring-black/30 ${
                   fresh.has(order.id) ? "ring-2 ring-brand" : ""
                 }`}
               >

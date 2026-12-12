@@ -26,7 +26,7 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
       <button
         type="button"
         onClick={() => reset()}
-        className="min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-white"
+        className="min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary"
       >
         {t("page.retry")}
       </button>

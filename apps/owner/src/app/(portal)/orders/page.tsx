@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ApiError, apiPage, money, shortDateTime, shortTime } from "@/lib/api";
 import { Card, Empty, ErrorPanel, Pill } from "@/components/ui";
+import { OrderBoard } from "@/components/order-board";
 import { AutoPrintTickets, AutoPrintToggle } from "@/components/print-ticket";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { OrderSummary } from "@/lib/types";
@@ -49,16 +50,16 @@ export default async function OrdersPage({
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("orders.title", { branch: branch.name })}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{t("orders.title", { branch: branch.name })}</h1>
 
-      <nav className="flex gap-2">
+      <nav className="inline-flex max-w-full gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1 shadow-sm">
         {TABS.map((tab) => (
           <Link
             key={tab}
             href={`/orders?status=${tab}`}
             aria-current={status === tab ? "page" : undefined}
-            className={`min-h-11 rounded-xl px-3 py-2 text-sm font-medium ${
-              status === tab ? "bg-ink text-white" : "border border-black/15 bg-white"
+            className={`inline-flex min-h-10 items-center whitespace-nowrap rounded-lg px-4 text-sm font-medium ${
+              status === tab ? "bg-brand-soft text-brand-text" : "text-black/65 hover:bg-muted hover:text-ink"
             }`}
           >
             {t(`orders.tab.${tab}`)}
@@ -78,59 +79,65 @@ export default async function OrdersPage({
         </>
       )}
 
-      <Card>
-        {orders.length === 0 ? (
-          <Empty
-            title={t(
-              status === "delivered" || status === "cancelled" || status === "scheduled"
-                ? `orders.empty.${status}`
-                : "orders.empty.live",
-            )}
-          />
-        ) : (
-          <ul className="divide-y divide-black/10">
-            {orders.map((order) => (
-              <li key={order.id} className="py-3">
-                <Link href={`/orders/${order.id}`} className="flex items-center gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium underline">{order.reference}</p>
-                    {order.scheduled_for && order.status === "scheduled" && (
-                      <p className="text-sm font-medium">
-                        {t("orders.scheduledFor", { time: shortDateTime(order.scheduled_for, locale) })}
-                        {order.releases_at
-                          ? ` · ${t("orders.kitchenAt", { time: shortTime(order.releases_at, locale) })}`
-                          : ""}
+      {status === "live" && orders.length > 0 ? (
+        // The kitchen's board (New / Preparing / Ready / Out for delivery),
+        // with each order's own buttons on its card.
+        <OrderBoard orders={orders} locale={locale} />
+      ) : (
+        <Card>
+          {orders.length === 0 ? (
+            <Empty
+              title={t(
+                status === "delivered" || status === "cancelled" || status === "scheduled"
+                  ? `orders.empty.${status}`
+                  : "orders.empty.live",
+              )}
+            />
+          ) : (
+            <ul className="divide-y divide-black/10">
+              {orders.map((order) => (
+                <li key={order.id} className="py-3">
+                  <Link href={`/orders/${order.id}`} className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium underline">{order.reference}</p>
+                      {order.scheduled_for && order.status === "scheduled" && (
+                        <p className="text-sm font-medium">
+                          {t("orders.scheduledFor", { time: shortDateTime(order.scheduled_for, locale) })}
+                          {order.releases_at
+                            ? ` · ${t("orders.kitchenAt", { time: shortTime(order.releases_at, locale) })}`
+                            : ""}
+                        </p>
+                      )}
+                      <p className="truncate text-sm text-black/60">
+                        {shortTime(order.placed_at, locale)} ·{" "}
+                        {t("common.items", { count: order.item_count })} ·{" "}
+                        {money(order.total_centimes, order.currency)}
+                        {order.branch ? ` · ${order.branch.name}` : ""}
                       </p>
-                    )}
-                    <p className="truncate text-sm text-black/60">
-                      {shortTime(order.placed_at, locale)} ·{" "}
-                      {t("common.items", { count: order.item_count })} ·{" "}
-                      {money(order.total_centimes, order.currency)}
-                      {order.branch ? ` · ${order.branch.name}` : ""}
-                    </p>
-                  </div>
-                  <Pill
-                    tone={
-                      order.status === "delivered"
-                        ? "good"
-                        : order.status === "cancelled"
-                          ? "bad"
-                          : "info"
-                    }
-                  >
-                    {order.status_label}
-                  </Pill>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+                    </div>
+                    <Pill
+                      tone={
+                        order.status === "delivered"
+                          ? "good"
+                          : order.status === "cancelled"
+                            ? "bad"
+                            : "info"
+                      }
+                    >
+                      {order.status_label}
+                    </Pill>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
 
       {(page > 1 || (total !== null && page * perPage < total)) && (
         <nav className="flex items-center justify-between text-sm" aria-label={t("orders.pages")}>
           {page > 1 ? (
-            <Link href={`/orders?status=${status}&page=${page - 1}`} className="min-h-11 rounded-xl border border-black/15 bg-white px-3 py-2">
+            <Link href={`/orders?status=${status}&page=${page - 1}`} className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 font-medium hover:bg-muted">
               {t("orders.newer")}
             </Link>
           ) : (
@@ -138,7 +145,7 @@ export default async function OrdersPage({
           )}
           <span className="text-black/60">{t("orders.pageOf", { page, pages: total === null ? page : Math.max(1, Math.ceil(total / perPage)) })}</span>
           {total !== null && page * perPage < total ? (
-            <Link href={`/orders?status=${status}&page=${page + 1}`} className="min-h-11 rounded-xl border border-black/15 bg-white px-3 py-2">
+            <Link href={`/orders?status=${status}&page=${page + 1}`} className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 font-medium hover:bg-muted">
               {t("orders.older")}
             </Link>
           ) : (

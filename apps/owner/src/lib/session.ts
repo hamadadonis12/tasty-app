@@ -217,14 +217,28 @@ export async function chooseBranch(branchId: string): Promise<void> {
   });
 }
 
-const loadPermissions = cache(async (): Promise<string[] | null> => {
+type Me = { name?: string; role_label?: string; permissions?: string[] };
+
+// One /auth/me per page, shared by the permissions and the top bar's name.
+const loadMe = cache(async (): Promise<Me | null> => {
   try {
-    const result = await api<{ user: { permissions?: string[] } }>("/auth/me");
-    return result.user.permissions ?? [];
+    const result = await api<{ user: Me }>("/auth/me");
+    return result.user;
   } catch {
     return null;
   }
 });
+
+const loadPermissions = cache(async (): Promise<string[] | null> => {
+  const me = await loadMe();
+  return me === null ? null : (me.permissions ?? []);
+});
+
+/** The signed-in person's name and role, for the top bar. Null when unreadable. */
+export async function myProfile(): Promise<{ name: string; role: string } | null> {
+  const me = await loadMe();
+  return me === null ? null : { name: me.name ?? "", role: me.role_label ?? "" };
+}
 
 /**
  * What the signed-in person may do, as the API enforces it (audit OP-06).

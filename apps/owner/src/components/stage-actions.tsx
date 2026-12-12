@@ -79,7 +79,7 @@ export function StageActions({ orderId, stages }: { orderId: string; stages: str
             className={`min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 ${
               stage === "cancelled"
                 ? "border border-red-300 bg-white text-red-700"
-                : "bg-ink text-white"
+                : "bg-primary text-on-primary"
             }`}
           >
             {pending ? t("common.working") : label(stage)}

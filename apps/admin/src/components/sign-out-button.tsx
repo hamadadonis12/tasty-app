@@ -11,7 +11,7 @@ export async function SignOutButton() {
   const t = await getT();
   return (
     <form action={signOut}>
-      <button type="submit" className="rounded-lg border border-black/15 px-3 py-1.5 font-medium">
+      <button type="submit" className="flex min-h-11 w-full items-center rounded-lg px-2 text-left text-sm font-medium text-red-700 hover:bg-red-50">
         {t("src_c_sign_out_button.sign_out")}
       </button>
     </form>

@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { AppShell, type ShellGroup } from "@/components/app-shell";
+import type { IconName } from "@/components/icons";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { NotificationMenu, UserMenu, type Notice } from "@/components/menus";
+import { PageSearch } from "@/components/page-search";
 import { IdleSignOut } from "@/components/idle-sign-out";
 import { LiveRefresh } from "@/components/live-refresh";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -9,53 +13,83 @@ import { api, sessionToken } from "@/lib/api";
 import { shortDate } from "@/lib/format";
 import { currentUser, requireSession } from "@/lib/session";
 import { getLocale, getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n/translate";
 import { signoutUrl } from "@/lib/signout-proof";
 
-/** Each page and the permission it needs (audit AP-06). */
-const NAV = [
-  { href: "/", label: "src_layout.overview", needs: "admin.dashboard.view" },
-  { href: "/deliveries", label: "src_layout.deliveries", needs: "admin.delivery.view" },
-  { href: "/orders", label: "orders.title", needs: "admin.order.view" },
-  // Support tools (tracker G-129, G-82, G-127/#51).
-  { href: "/customers", label: "nav.customers", needs: "admin.order.view" },
-  { href: "/analytics", label: "nav.analytics", needs: "admin.report.view" },
-  { href: "/messages", label: "nav.messages", needs: "admin.broadcast.send" },
-  { href: "/drivers", label: "src_layout.drivers", needs: "admin.driver.view" },
-  { href: "/restaurants", label: "src_layout.restaurants", needs: "admin.restaurant.manage" },
-  // Operations features (audits G-115, G-118, G-120, G-121, G-131).
-  { href: "/applications", label: "nav.applications", needs: "admin.restaurant.manage" },
-  { href: "/delivery-failures", label: "nav.failures", needs: "admin.delivery.view" },
-  { href: "/drivers/documents", label: "nav.documents", needs: "admin.driver.view" },
-  // The driver agreement and payout accounts (tracker G-121).
-  { href: "/drivers/agreements", label: "nav.driverTerms", needs: "admin.driver.view" },
-  { href: "/drivers/payout-accounts", label: "nav.payoutAccounts", needs: "admin.driver.view" },
-  // Restaurant papers, contracts and payout accounts (close-out A5).
-  { href: "/restaurant-kyc", label: "nav.restaurantKyc", needs: "admin.restaurant.status" },
-  { href: "/pricing", label: "nav.pricing", needs: "admin.pricing.manage" },
-  { href: "/risk", label: "nav.risk", needs: "admin.risk.manage" },
-  { href: "/promotions", label: "src_layout.promotions", needs: "admin.promotion.manage" },
-  { href: "/dispatch", label: "nav.dispatch", needs: "admin.dispatch.view" },
-  { href: "/features", label: "nav.features", needs: "admin.feature.manage" },
-  // What the apps read at start, and the public status page (enterprise gaps A8).
-  { href: "/app-settings", label: "nav.appSettings", needs: "admin.feature.manage" },
-  { href: "/status-page", label: "nav.statusPage", needs: "admin.feature.manage" },
-  // Partner API keys and webhooks (tracker G-126).
-  { href: "/partners", label: "nav.partners", needs: "admin.partner.manage" },
-  // POS integrations (docs/integrations/pos-api.md).
-  { href: "/integrations", label: "nav.integrations", needs: "admin.partner.manage" },
-  { href: "/accounts", label: "nav.accounts", needs: "admin.owner.manage" },
-  // Which addresses may open this console (docs/ops/admin-vpn.md).
-  { href: "/network", label: "nav.network", needs: "admin.network.manage" },
-  { href: "/cities", label: "ops.cities", needs: "admin.city.manage" },
-  // Drawing delivery zones (enterprise gaps A4).
-  { href: "/zones", label: "nav.zones", needs: "admin.city.manage" },
-  { href: "/catalogue", label: "ops.catalogue", needs: "admin.catalogue.manage" },
-  { href: "/finance", label: "ops.finance", needs: "admin.finance.manage" },
-  { href: "/disputes", label: "ops.disputes", needs: "admin.dispute.manage" },
-  { href: "/growth", label: "ops.growth", needs: "admin.growth.manage" },
-  { href: "/support", label: "ops.support", needs: "admin.support.manage" },
-  { href: "/audit", label: "src_layout.audit", needs: "admin.audit.view" },
-] as const;
+/** Each page, the permission it needs (audit AP-06), and its area of the menu. */
+const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey; icon: IconName; needs: string }[] }[] = [
+  { group: null, items: [{ href: "/", label: "src_layout.overview", icon: "home", needs: "admin.dashboard.view" }] },
+  {
+    group: "group.operations",
+    items: [
+      { href: "/deliveries", label: "src_layout.deliveries", icon: "truck", needs: "admin.delivery.view" },
+      { href: "/orders", label: "orders.title", icon: "orders", needs: "admin.order.view" },
+      { href: "/dispatch", label: "nav.dispatch", icon: "list", needs: "admin.dispatch.view" },
+      { href: "/delivery-failures", label: "nav.failures", icon: "alert", needs: "admin.delivery.view" },
+      { href: "/support", label: "ops.support", icon: "help", needs: "admin.support.manage" },
+    ],
+  },
+  {
+    // Support tools (tracker G-129, G-82, G-127/#51); driver agreement and payout accounts (G-121).
+    group: "group.people",
+    items: [
+      { href: "/customers", label: "nav.customers", icon: "users", needs: "admin.order.view" },
+      { href: "/drivers", label: "src_layout.drivers", icon: "user", needs: "admin.driver.view" },
+      { href: "/drivers/documents", label: "nav.documents", icon: "file", needs: "admin.driver.view" },
+      { href: "/drivers/agreements", label: "nav.driverTerms", icon: "file", needs: "admin.driver.view" },
+      { href: "/drivers/payout-accounts", label: "nav.payoutAccounts", icon: "card", needs: "admin.driver.view" },
+      { href: "/accounts", label: "nav.accounts", icon: "shield", needs: "admin.owner.manage" },
+    ],
+  },
+  {
+    // Operations features (audits G-115, G-118, G-120, G-121, G-131).
+    group: "group.restaurants",
+    items: [
+      { href: "/restaurants", label: "src_layout.restaurants", icon: "store", needs: "admin.restaurant.manage" },
+      { href: "/applications", label: "nav.applications", icon: "file", needs: "admin.restaurant.manage" },
+      { href: "/catalogue", label: "ops.catalogue", icon: "menu", needs: "admin.catalogue.manage" },
+      // Restaurant papers, contracts and payout accounts (close-out A5).
+      { href: "/restaurant-kyc", label: "nav.restaurantKyc", icon: "file", needs: "admin.restaurant.status" },
+    ],
+  },
+  {
+    group: "group.money",
+    items: [
+      { href: "/finance", label: "ops.finance", icon: "wallet", needs: "admin.finance.manage" },
+      { href: "/pricing", label: "nav.pricing", icon: "tag", needs: "admin.pricing.manage" },
+      { href: "/promotions", label: "src_layout.promotions", icon: "extras", needs: "admin.promotion.manage" },
+      { href: "/disputes", label: "ops.disputes", icon: "scale", needs: "admin.dispute.manage" },
+    ],
+  },
+  {
+    group: "group.growth",
+    items: [
+      { href: "/analytics", label: "nav.analytics", icon: "chart", needs: "admin.report.view" },
+      { href: "/growth", label: "ops.growth", icon: "trending", needs: "admin.growth.manage" },
+      { href: "/messages", label: "nav.messages", icon: "message", needs: "admin.broadcast.send" },
+    ],
+  },
+  {
+    group: "group.platform",
+    items: [
+      { href: "/risk", label: "nav.risk", icon: "shield", needs: "admin.risk.manage" },
+      { href: "/features", label: "nav.features", icon: "toggle", needs: "admin.feature.manage" },
+      // What the apps read at start, and the public status page (enterprise gaps A8).
+      { href: "/app-settings", label: "nav.appSettings", icon: "settings", needs: "admin.feature.manage" },
+      { href: "/status-page", label: "nav.statusPage", icon: "alert", needs: "admin.feature.manage" },
+      // Partner API keys and webhooks (tracker G-126).
+      { href: "/partners", label: "nav.partners", icon: "plug", needs: "admin.partner.manage" },
+      // POS integrations (docs/integrations/pos-api.md).
+      { href: "/integrations", label: "nav.integrations", icon: "plug", needs: "admin.partner.manage" },
+      // Which addresses may open this console (docs/ops/admin-vpn.md).
+      { href: "/network", label: "nav.network", icon: "globe", needs: "admin.network.manage" },
+      { href: "/cities", label: "ops.cities", icon: "map", needs: "admin.city.manage" },
+      // Drawing delivery zones (enterprise gaps A4).
+      { href: "/zones", label: "nav.zones", icon: "map", needs: "admin.city.manage" },
+      { href: "/audit", label: "src_layout.audit", icon: "list", needs: "admin.audit.view" },
+    ],
+  },
+];
 
 /**
  * The console shell.
@@ -89,65 +123,74 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
     ? await api<{ count: number }>("/admin/network/waiting").then((data) => data?.count ?? 0, () => 0)
     : 0;
 
+  const locale = await getLocale();
+  const groups: ShellGroup[] = NAV.map((section) => ({
+    label: section.group ? t(section.group) : null,
+    items: section.items
+      .filter((item) => user === null || user.permissions.includes(item.needs))
+      .map((item) => ({ href: item.href, label: t(item.label), icon: item.icon })),
+  })).filter((group) => group.items.length > 0);
+
+  const notices: Notice[] = [];
+  if (waitingRequests > 0) notices.push({ href: "/network", text: t("network.waitingNotice", { count: waitingRequests }), tone: "info" });
+  if (user?.two_factor_grace_ends_at && !user.two_factor_enabled) {
+    notices.push({
+      href: "/security",
+      text: t("security.graceReminder", { date: shortDate(user.two_factor_grace_ends_at, locale) }),
+      tone: "warn",
+    });
+  }
+
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-black/10 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-          <Link href="/" className="text-base font-semibold">
-            {t("src_layout.tastylife")} <span className="font-normal text-black/65">{t("src_layout.admin")}</span>
-          </Link>
-
-          <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            {NAV.filter((item) => user === null || user.permissions.includes(item.needs)).map((item) => (
-              <Link key={item.href} href={item.href} className="text-black/70 hover:text-black">
-                {t(item.label)}
-              </Link>
-            ))}
-          </nav>
-
+    <AppShell
+      brandName={t("src_layout.tastylife")}
+      brandDetail={t("src_layout.admin")}
+      groups={groups}
+      topLeft={<PageSearch pages={groups.flatMap((g) => g.items.map((i) => ({ href: i.href, label: i.label })))} />}
+      topRight={
+        <>
           <LiveRefresh />
           <IdleSignOut />
-
-          <div className="ml-auto flex items-center gap-3 text-sm">
-            {user && (
-              <span className="text-black/60">
-                {user.name} · {user.role_label}
-              </span>
-            )}
-            <Link href="/security" className="text-black/70 hover:text-black">
-              {t("security.title")}
-            </Link>
+          <NotificationMenu notices={notices} />
+          <UserMenu
+            name={user?.name ?? t("src_layout.admin")}
+            detail={user?.role_label}
+            links={[{ href: "/security", label: t("security.title"), icon: "shield" }]}
+          >
             <LanguageSwitcher />
             <SignOutButton />
-          </div>
-        </div>
-      </header>
+          </UserMenu>
+        </>
+      }
+      below={
+        <>
+          {/* Two-step sign-in is required, and this account is in its grace
+              period (audit G-69): a reminder with the date it ends. */}
+          {user?.two_factor_grace_ends_at && !user.two_factor_enabled && (
+            <div role="status" className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 sm:px-6">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>{t("security.graceReminder", { date: shortDate(user.two_factor_grace_ends_at, locale) })}</span>
+                <Link href="/security" className="font-medium underline">
+                  {t("security.turnOnNow")}
+                </Link>
+              </div>
+            </div>
+          )}
 
-      {/* Two-step sign-in is required, and this account is in its grace
-          period (audit G-69): a reminder with the date it ends. */}
-      {user?.two_factor_grace_ends_at && !user.two_factor_enabled && (
-        <div role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1">
-            <span>{t("security.graceReminder", { date: shortDate(user.two_factor_grace_ends_at, await getLocale()) })}</span>
-            <Link href="/security" className="font-medium underline">
-              {t("security.turnOnNow")}
-            </Link>
-          </div>
-        </div>
-      )}
-
-      {waitingRequests > 0 && (
-        <div role="status" className="border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-900">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1">
-            <span>{t("network.waitingNotice", { count: waitingRequests })}</span>
-            <Link href="/network" className="font-medium underline">
-              {t("network.decideNow")}
-            </Link>
-          </div>
-        </div>
-      )}
-
-      <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">{children}</main>
-    </div>
+          {waitingRequests > 0 && (
+            <div role="status" className="border-t border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-900 sm:px-6">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>{t("network.waitingNotice", { count: waitingRequests })}</span>
+                <Link href="/network" className="font-medium underline">
+                  {t("network.decideNow")}
+                </Link>
+              </div>
+            </div>
+          )}
+        </>
+      }
+    >
+      {children}
+    </AppShell>
   );
 }

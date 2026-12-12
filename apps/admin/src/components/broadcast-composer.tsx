@@ -119,7 +119,7 @@ export function BroadcastComposer({ cities }: { cities: CityOption[] }) {
           label={t("messages.send")}
           pendingLabel={t("messages.sending")}
           pending={sending}
-          className="rounded-xl bg-ink px-3 py-1.5 font-semibold text-white"
+          className="rounded-xl bg-primary px-3 py-1.5 font-semibold text-on-primary"
         />
       </div>
 

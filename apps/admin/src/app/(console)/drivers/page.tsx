@@ -73,7 +73,7 @@ export default async function DriversPage({
               <Link
                 key={status}
                 href={status === "all" ? "/drivers" : `/drivers?kyc_status=${status}`}
-                className={`rounded-full px-3 py-1 ${active ? "bg-ink text-white" : "bg-black/5"}`}
+                className={`rounded-full px-3 py-1 ${active ? "bg-primary text-on-primary" : "bg-black/5"}`}
               >
                 {status}
               </Link>

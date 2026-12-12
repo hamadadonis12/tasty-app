@@ -120,7 +120,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
           <button
             type="submit"
             disabled={pending}
-            className="rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary disabled:opacity-60"
           >
             {pending ? t("src_c_owner_invite.creating") : t("src_c_promotion_create.create_promotion")}
           </button>

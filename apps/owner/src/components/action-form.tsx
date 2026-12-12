@@ -33,7 +33,7 @@ export function ActionForm({
       <button
         type="submit"
         disabled={pending}
-        className={`min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 ${quiet ? "border border-black/15 bg-white" : "bg-ink text-white"}`}
+        className={`min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 ${quiet ? "border border-black/15 bg-white" : "bg-primary text-on-primary"}`}
       >
         {pending ? t("common.saving") : submitLabel}
       </button>
