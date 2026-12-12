@@ -9,6 +9,7 @@ use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\ServiceabilityService;
 use App\Application\Menus\MenuImages;
 use App\Application\Menus\MenuSchedule;
+use App\Application\Promotions\OfferPricing;
 use App\Application\Restaurants\BranchState;
 use App\Application\Restaurants\StorefrontFees;
 use App\Domain\Menus\Availability;
@@ -24,6 +25,7 @@ use App\Models\Cuisine;
 use App\Models\MenuCategory;
 use App\Models\MenuCombo;
 use App\Models\MenuItem;
+use App\Models\Offer;
 use App\Models\Restaurant;
 use App\Support\SearchText;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -254,6 +256,12 @@ final class DiscoveryController extends Controller
         // write to bump the cache (customer app audit P0 item 1).
         $this->addBranchState($payload, $model);
 
+        // The restaurant's offers usable now (restaurant portal, "Offers"),
+        // outside the cache: happy hours start and end with no write.
+        $timezone = (string) ($model->getAttribute('timezone') ?: 'Africa/Kinshasa');
+        $payload['offers'] = app(OfferPricing::class)->visibleAt($model)
+            ->map(fn (Offer $o): array => DealsController::deal($o, $model, $timezone))->values()->all();
+
         return ApiResponse::data($payload);
     }
 
@@ -371,6 +379,8 @@ final class DiscoveryController extends Controller
                             'description' => $item->description,
                             'price_centimes' => $item->price_centimes,
                             'image_url' => MenuImages::url($item->image_path),
+                            // Smaller copies: a square for lists, a medium one for the dish page (null before they existed).
+                            'image_variants' => MenuImages::variantUrls($item),
                             // Not served at this hour counts as unavailable
                             // (audit G-125); serving_times says when it is.
                             'available' => ($setting === null ? true : $setting->isOrderable())

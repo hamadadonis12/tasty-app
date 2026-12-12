@@ -26,6 +26,7 @@ class MenuItem extends Model
     protected function casts(): array
     {
         return [
+            'image_variants' => 'array',
             'price_centimes' => 'integer',
             // Codes, translated when shown (audit G-125, NF-063).
             'allergens' => 'array',
