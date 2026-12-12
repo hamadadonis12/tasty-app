@@ -1,4 +1,6 @@
-import { AccountActions, AdministratorInvite } from "@/components/account-actions";
+import Link from "next/link";
+
+import { AccountActions } from "@/components/account-actions";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
@@ -91,9 +93,15 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
         </Card>
       )}
 
+      {/* Administrators are invited with their roles and cities on the Team page (tracker B1). */}
       {user?.permissions.includes("admin.administrator.manage") && (
         <Card title={t("accounts.addAdmin")}>
-          <AdministratorInvite />
+          <p className="text-sm">
+            {t("accounts.addAdminOnTeam")}{" "}
+            <Link href="/team" className="font-medium text-primary underline">
+              {t("accounts.openTeam")}
+            </Link>
+          </p>
         </Card>
       )}
     </>
