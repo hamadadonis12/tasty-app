@@ -15,6 +15,7 @@ use App\Models\Restaurant;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 /**
  * What the partner API reads, always limited to the app's restaurants
@@ -126,8 +127,11 @@ final class PartnerReads
             ->get();
 
         $itemIds = $categories->flatMap(fn (MenuCategory $c) => $c->items->modelKeys())->all();
-        $settings = BranchMenuItem::query()->whereIn('menu_item_id', $itemIds)->get(['branch_id', 'menu_item_id', 'availability'])
+        $settings = BranchMenuItem::query()->whereIn('menu_item_id', $itemIds)->get(['branch_id', 'menu_item_id', 'availability', 'price_centimes'])
             ->groupBy('menu_item_id');
+        // Which branches sell which menu (restaurant ops, item 4): menu id => branch ids.
+        $sellers = DB::table('branch_menus')->whereIn('branch_id', $branches->modelKeys())->get(['branch_id', 'menu_id'])
+            ->groupBy('menu_id')->map(fn ($rows) => $rows->pluck('branch_id')->map(fn ($id): int => (int) $id)->all());
         $branchIds = $branches->mapWithKeys(fn (Branch $b): array => [(int) $b->getKey() => (string) $b->getAttribute('public_id')]);
 
         return [
@@ -161,12 +165,27 @@ final class PartnerReads
                         ])->values()->all(),
                     ])->values()->all(),
                     // Branch id => available | out_of_stock_until_open | hidden.
-                    // A branch with no setting sells the item.
+                    // A branch with no setting sells the item; a branch that
+                    // does not sell this menu shows it as hidden.
                     'availability' => $branchIds->mapWithKeys(fn (string $public, int $id): array => [
-                        $public => (string) ($settings->get($item->getKey())?->firstWhere('branch_id', $id)?->getAttribute('availability') ?? 'available'),
+                        $public => in_array($id, $sellers->get((int) $category->getAttribute('menu_id'), []), true)
+                            ? self::availabilityCode($settings->get($item->getKey())?->firstWhere('branch_id', $id)?->getAttribute('availability'))
+                            : 'hidden',
                     ])->all(),
+                    // Branch id => that branch's own price, only where it has one.
+                    'branch_prices' => (object) $branchIds->mapWithKeys(function (string $public, int $id) use ($settings, $item): array {
+                        $own = $settings->get($item->getKey())?->firstWhere('branch_id', $id)?->getAttribute('price_centimes');
+
+                        return $own === null ? [] : [$public => (int) $own];
+                    })->all(),
                 ])->values()->all(),
             ])->values()->all(),
         ];
+    }
+
+    /** The setting's code; the model casts it to the enum. */
+    private static function availabilityCode(mixed $value): string
+    {
+        return $value instanceof \BackedEnum ? (string) $value->value : (string) ($value ?? 'available');
     }
 }

@@ -47,7 +47,9 @@ use App\Http\Api\V1\Driver\DriverSignupController;
 use App\Http\Api\V1\Owner\BranchController as OwnerBranchController;
 use App\Http\Api\V1\Owner\IntegrationController as OwnerIntegrationController;
 use App\Http\Api\V1\Owner\MenuController as OwnerMenuController;
+use App\Http\Api\V1\Owner\MenusController as OwnerMenusController;
 use App\Http\Api\V1\Owner\OnboardingController as OwnerOnboardingController;
+use App\Http\Api\V1\Owner\OperationsController as OwnerOperationsController;
 use App\Http\Api\V1\Owner\OrderController as OwnerOrderController;
 use App\Http\Api\V1\Owner\ReportController as OwnerReportController;
 use App\Http\Api\V1\Owner\RestaurantController as OwnerRestaurantController;
@@ -529,6 +531,38 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->where($branchScope, $scopePattern)->name('branches.busy');
         Route::delete('branches/{branch}/busy', [OwnerBranchController::class, 'endBusy'])
             ->where($branchScope, $scopePattern)->name('branches.busy.end');
+        // Pausing, special days and automatic acceptance (restaurant ops,
+        // docs/product/restaurant-ops-research.md).
+        Route::get('branches/{branch}/operations', [OwnerOperationsController::class, 'show'])
+            ->whereUuid('branch')->name('branches.operations');
+        Route::post('branches/{branch}/pause', [OwnerOperationsController::class, 'pause'])
+            ->where($branchScope, $scopePattern)->middleware('idempotency')->name('branches.pause');
+        Route::delete('branches/{branch}/pause', [OwnerOperationsController::class, 'resume'])
+            ->where($branchScope, $scopePattern)->name('branches.pause.end');
+        Route::post('branches/{branch}/special-days', [OwnerOperationsController::class, 'storeSpecialDay'])
+            ->where($branchScope, $scopePattern)->middleware('idempotency')->name('branches.special-days.store');
+        Route::delete('branches/{branch}/special-days/{date}', [OwnerOperationsController::class, 'destroySpecialDay'])
+            ->where($branchScope, $scopePattern)->where('date', '\d{4}-\d{2}-\d{2}')->name('branches.special-days.destroy');
+        Route::put('branches/{branch}/auto-accept', [OwnerOperationsController::class, 'autoAccept'])
+            ->where($branchScope, $scopePattern)->name('branches.auto-accept');
+
+        // A restaurant's menus and which branch sells which (restaurant ops, item 4).
+        Route::get('branches/{branch}/menus', [OwnerMenusController::class, 'index'])
+            ->whereUuid('branch')->name('menus.index');
+        Route::post('branches/{branch}/menus', [OwnerMenusController::class, 'store'])
+            ->where($branchScope, $scopePattern)->middleware('idempotency')->name('menus.store');
+        Route::patch('branches/{branch}/menus/{menu}', [OwnerMenusController::class, 'update'])
+            ->where($branchScope, $scopePattern)->whereUuid('menu')->name('menus.update');
+        Route::delete('branches/{branch}/menus/{menu}', [OwnerMenusController::class, 'destroy'])
+            ->where($branchScope, $scopePattern)->whereUuid('menu')->name('menus.destroy');
+        Route::post('branches/{branch}/menus/{menu}/copy', [OwnerMenusController::class, 'copy'])
+            ->where($branchScope, $scopePattern)->whereUuid('menu')->middleware('idempotency')->name('menus.copy');
+        Route::put('branches/{branch}/menus/{menu}/branches', [OwnerMenusController::class, 'assign'])
+            ->where($branchScope, $scopePattern)->whereUuid('menu')->name('menus.branches');
+        Route::put('branches/{branch}/menus/{menu}/serving-times', [OwnerMenusController::class, 'servingTimes'])
+            ->where($branchScope, $scopePattern)->whereUuid('menu')->name('menus.serving-times');
+        Route::patch('branches/{branch}/menu/items/{item}/branch-price', [OwnerMenusController::class, 'branchPrice'])
+            ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.branch-price');
 
         Route::get('orders/{order}', [OwnerOrderController::class, 'show'])
             ->whereUuid('order')->name('orders.show');
@@ -616,6 +650,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('restaurants/{restaurant}/status', [AdminRestaurantController::class, 'changeStatus'])
             ->whereUuid('restaurant')->middleware('idempotency')->name('restaurants.status');
         Route::post('owners', [AdminRestaurantController::class, 'storeOwner'])->middleware('idempotency')->name('owners.store');
+        // TastyLife decides automatic acceptance for a branch (restaurant ops, item 3).
+        Route::put('branches/{branch}/auto-accept', [AdminRestaurantController::class, 'autoAccept'])
+            ->whereUuid('branch')->name('branches.auto-accept');
 
         // Restaurant applications (audit G-120).
         Route::get('restaurant-applications', [AdminRestaurantApplicationController::class, 'index'])->name('restaurant-applications.index');

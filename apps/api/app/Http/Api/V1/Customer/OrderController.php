@@ -333,7 +333,7 @@ final class OrderController extends Controller
         $timezone = (string) ($model->getAttribute('timezone') ?: app(CityDirectory::class)->timezone((int) $model->getAttribute('city_id')));
 
         $days = [];
-        foreach ($enabled ? $scheduling->slots($model, $travel) : [] as $slot) {
+        foreach ($enabled ? $scheduling->slots($model, $travel, channel: $pickup ? CartValidator::PICKUP : CartValidator::DELIVERY) : [] as $slot) {
             $date = $slot['starts_at']->setTimezone($timezone)->format('Y-m-d');
             $days[$date][] = [
                 'starts_at' => $slot['starts_at']->toIso8601String(),

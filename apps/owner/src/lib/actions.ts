@@ -256,9 +256,13 @@ export async function pendingOrders(): Promise<PendingOrder[] | null> {
  * allowed it; the portal had no way to add a category, a dish or a photo,
  * so every change went through TastyLife staff.
  */
-export async function createCategory(branchId: string, name: string): Promise<ActionResult> {
+export async function createCategory(branchId: string, name: string, menuId?: string): Promise<ActionResult> {
   try {
-    await api(`/owner/branches/${branchId}/menu/categories`, { method: "POST", body: { name } });
+    // On the menu shown (restaurant ops, item 4); without one, the branch's first.
+    await api(`/owner/branches/${branchId}/menu/categories`, {
+      method: "POST",
+      body: menuId ? { name, menu_id: menuId } : { name },
+    });
     revalidatePath("/menu");
     return OK;
   } catch (error) {

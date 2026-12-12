@@ -20,6 +20,35 @@ Added (new endpoints; nothing existing changes):
   `/admin/integrations...`.
 - Partner API: a key made for one POS location answers `403` on
   `/partner/*`. Partner apps may now hold `pos:integrate`.
+Added (restaurant operations, [restaurant-ops-research.md](../product/restaurant-ops-research.md);
+older apps keep working):
+
+- Opening hours per channel: `PUT /owner/branches/{branch}/hours` takes an
+  optional `channel` (`all`, `delivery`, `pickup`) and replaces only that
+  channel's week; `GET .../hours` adds `delivery_hours`, `pickup_hours`,
+  `special_days`, `open_for`, `pause`, `busy_choices`, `pause_choices` and
+  `auto_accept`. Special days: `POST /owner/branches/{branch}/special-days`,
+  `DELETE /owner/branches/{branch}/special-days/{date}`.
+- Busy and pause: `PUT .../busy` no longer needs `for_minutes` (left out: until
+  the end of today's service); `POST /owner/branches/{branch}/pause`
+  (`minutes` 15/30/60 or `until: end_of_day`), `DELETE .../pause`,
+  `GET /owner/branches/{branch}/operations` (with `seconds_left` for a
+  countdown). Closures carry `kind` (`closure` or `pause`).
+- Automatic acceptance: `PUT /owner/branches/{branch}/auto-accept`;
+  `PUT /admin/branches/{branch}/auto-accept` (`override`: `on`, `off` or null).
+  Owner orders carry `auto_accepted_at` and `preparation_minutes`; the list
+  takes `auto_accepted=1`.
+- Menus per branch: `GET|POST /owner/branches/{branch}/menus`,
+  `PATCH|DELETE .../menus/{menu}`, `POST .../menus/{menu}/copy`,
+  `PUT .../menus/{menu}/branches`, `PUT .../menus/{menu}/serving-times`,
+  `PATCH /owner/branches/{branch}/menu/items/{item}/branch-price`.
+  `GET .../menu` takes `?menu=` and adds `menu`, `branch_price_centimes` and
+  `effective_price_centimes`; `POST .../menu/categories` takes `menu_id`.
+- Customer: the menu's `branch` adds `pickup_state`, `delivery_hours`,
+  `pickup_hours` and `special_days`; each category adds `menu_id`. Prices on
+  the menu, in search, in the basket and on orders are the branch's own when
+  it has one. `state` follows the delivery hours. Partner menu adds
+  `branch_prices`.
 
 ## 2026-12-11
 

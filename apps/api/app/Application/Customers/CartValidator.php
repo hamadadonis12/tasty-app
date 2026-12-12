@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Customers;
 
+use App\Application\Menus\BranchMenus;
 use App\Application\Menus\ComboPricer;
 use App\Application\Menus\MenuSchedule;
 use App\Application\Pricing\BusyTimePricing;
@@ -117,7 +118,8 @@ final class CartValidator
          * later the moment it is released to the restaurant (G-124), when
          * dishes served at set times are checked too.
          */
-        if (! app(BranchSchedule::class)->isOpen($branch, $kitchenAt)) {
+        // The hours of this order's channel (restaurant ops, item 1).
+        if (! app(BranchSchedule::class)->isOpen($branch, $kitchenAt, $pickup ? self::PICKUP : self::DELIVERY)) {
             $changes[] = [
                 'type' => 'branch_closed',
                 'item' => $branch->name,
@@ -164,9 +166,16 @@ final class CartValidator
          * Every item and its branch setting in two queries, not two per line
          * (audit G-159): a 20-line basket ran 40 lookups at every checkout.
          */
-        $items = MenuItem::whereIn('public_id', collect($lines)->pluck('item_id')->filter()->unique()->values())
-            ->whereHas('category', fn ($q) => $q->where('restaurant_id', $branch->restaurant_id))
-            ->with(['modifierGroups.modifiers', 'windows', 'category.windows'])
+        /*
+         * Only dishes on a menu this branch sells (restaurant ops, item 4):
+         * a dish on another branch's own menu is "no longer on the menu"
+         * here, exactly like a deleted one.
+         */
+        $items = app(BranchMenus::class)->onBranch(
+            MenuItem::whereIn('public_id', collect($lines)->pluck('item_id')->filter()->unique()->values()),
+            $branch,
+        )
+            ->with(['modifierGroups.modifiers', 'windows', 'category.windows', 'category.menu.windows'])
             ->get()
             ->keyBy('public_id');
 
@@ -259,16 +268,18 @@ final class CartValidator
                 $modifiers,
             ));
 
-            // Priced from the current menu row, never from what the app sent.
-            // Never below zero: a large negative option used to make the
-            // whole order negative, then a server error (audit G-173).
-            $unit = max(0, $item->price_centimes + $modifierTotal);
+            // Priced from the current menu row, never from what the app sent,
+            // at this branch's own price when it has one (restaurant ops,
+            // item 4). Never below zero: a large negative option used to make
+            // the whole order negative, then a server error (audit G-173).
+            $price = BranchMenus::price($item, $setting);
+            $unit = max(0, $price + $modifierTotal);
             $lineTotal = $unit * $quantity;
             $subtotal += $lineTotal;
 
             $fingerprint[] = [
                 $item->public_id,
-                $item->price_centimes,
+                $price,
                 array_map(fn (MenuItemModifier $m): array => [$m->public_id, $m->price_delta_centimes], $modifiers),
             ];
 

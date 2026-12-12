@@ -52,6 +52,9 @@ final class OrderController extends Controller
             'live' => ['nullable', 'boolean'],
             // Orders for later not yet released (G-124), soonest first.
             'scheduled' => ['nullable', 'boolean'],
+            // Accepted automatically in the last hour (restaurant ops, item
+            // 3): the kitchen screen rings once for each and prints it.
+            'auto_accepted' => ['nullable', 'boolean'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
@@ -75,6 +78,7 @@ final class OrderController extends Controller
             // listed apart until it is released (G-124).
             ->when($request->boolean('live'), fn ($q) => $q->whereNotIn('status', [OrderStatus::Delivered->value, OrderStatus::Cancelled->value, OrderStatus::Scheduled->value]))
             ->when($request->boolean('scheduled'), fn ($q) => $q->where('status', OrderStatus::Scheduled->value)->orderBy('scheduled_for'))
+            ->when($request->boolean('auto_accepted'), fn ($q) => $q->where('auto_accepted_at', '>=', now()->subHour()))
             ->with(['items', 'customer', 'address', 'branch', 'deliveries.driver.user', 'deliveries.driver.activeVehicle'])
             ->orderBy($column, str_starts_with($sort, '-') ? 'desc' : 'asc')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));

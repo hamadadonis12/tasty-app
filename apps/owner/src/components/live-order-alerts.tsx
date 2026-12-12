@@ -19,6 +19,9 @@ import {
 } from "@/lib/chime";
 import { money } from "@/lib/format";
 import { publishPending } from "@/lib/pending-store";
+import { arrivals, printOrderTicket } from "@/lib/kitchen-print";
+import { autoAcceptedOrders } from "@/lib/ops-actions";
+import { autoPrintSince, readAutoPrint } from "@/lib/ticket-printing";
 import { coalesce, concernsOrders, pollDelay } from "@/lib/live";
 import { useT } from "./i18n-provider";
 import { useLiveUpdates } from "./use-live-updates";
@@ -71,6 +74,9 @@ export function LiveOrderAlerts() {
   const soundBlocked = useSyncExternalStore(subscribeBlocked, readBlocked, () => false);
 
   const seen = useRef<Set<string> | null>(null);
+  // Orders accepted automatically already seen (restaurant ops, item 3).
+  const seenAuto = useRef<Set<string> | null>(null);
+  const autoBranch = useRef<string | null>(null);
   const lastRing = useRef(0);
   const pathRef = useRef(pathname);
 
@@ -160,6 +166,9 @@ export function LiveOrderAlerts() {
       // With a working POS, only the orders it did not take.
       const ringable = ordersToRing(orders, attention);
 
+      // A new order rang already this round: an automatic one adds no second chime.
+      let rang = false;
+
       if (seen.current === null) {
         // First look: whatever is already waiting is shown, but not rung.
         seen.current = new Set(ringable.map((o) => o.id));
@@ -170,6 +179,7 @@ export function LiveOrderAlerts() {
           setFresh(new Set(arrived.map((o) => o.id)));
           if (readSound()) {
             chime();
+            rang = true;
             lastRing.current = Date.now();
           }
         } else if (readSound() && shouldRingAgain(ringable.length, lastRing.current, Date.now(), RING_AGAIN_MS)) {
@@ -181,6 +191,31 @@ export function LiveOrderAlerts() {
 
       setPending(orders);
       publishPending(orders);
+
+      /*
+       * Accepted automatically: one chime each, never repeated (nobody has
+       * to press Accept), and the ticket printed when automatic printing is
+       * on for this branch on this screen.
+       */
+      const auto = await autoAcceptedOrders();
+      if (!cancelled && auto !== null) {
+        // Another branch chosen: a first look again, not a burst of chimes.
+        if (autoBranch.current !== auto.branchId) {
+          autoBranch.current = auto.branchId;
+          seenAuto.current = null;
+        }
+        const { seen: next, fresh } = arrivals(seenAuto.current, auto.ids);
+        seenAuto.current = next;
+        if (fresh.length > 0) {
+          if (readSound() && !rang) {
+            chime();
+            lastRing.current = Date.now();
+          }
+          if (autoPrintSince(readAutoPrint(), auto.branchId) !== null) {
+            for (const id of fresh) void printOrderTicket(id);
+          }
+        }
+      }
 
       const path = pathRef.current;
       if (document.visibilityState === "visible" && (path === "/" || path.startsWith("/orders"))) {

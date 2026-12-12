@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Application\Cities\CityDirectory;
+use App\Application\Menus\BranchMenus;
 use App\Domain\Providers\H3Index;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
@@ -55,6 +57,12 @@ class Branch extends Model
                 );
             }
         });
+
+        // A new branch sells the restaurant's first menu until the owner
+        // gives it others (restaurant ops, item 4).
+        static::created(function (self $branch): void {
+            app(BranchMenus::class)->giveDefaultMenu($branch);
+        });
     }
 
     protected function casts(): array
@@ -67,6 +75,10 @@ class Branch extends Model
             'busy_until' => 'datetime',
             // The branch's own cover, when it has one (RestaurantImages).
             'cover_variants' => 'array',
+            'busy_started_at' => 'datetime',
+            'auto_accept' => 'boolean',
+            'auto_accept_channels' => 'array',
+            'auto_accept_preparation_minutes' => 'integer',
         ];
     }
 
@@ -118,5 +130,44 @@ class Branch extends Model
     public function closures(): HasMany
     {
         return $this->hasMany(BranchClosure::class);
+    }
+
+    /** @return HasMany<BranchSpecialDay, $this> */
+    public function specialDays(): HasMany
+    {
+        return $this->hasMany(BranchSpecialDay::class);
+    }
+
+    /**
+     * The menus this branch sells (restaurant ops, item 4).
+     *
+     * @return BelongsToMany<Menu, $this>
+     */
+    public function menus(): BelongsToMany
+    {
+        return $this->belongsToMany(Menu::class, 'branch_menus')->withPivot('position')->withTimestamps()
+            ->orderByPivot('position')->orderBy('menus.position')->orderBy('menus.id');
+    }
+
+    /**
+     * Whether new orders are accepted without anyone pressing Accept, as
+     * TastyLife set it or, when TastyLife did not, as the owner did
+     * (restaurant ops, item 3).
+     */
+    public function autoAcceptsOrders(): bool
+    {
+        return match ($this->getAttribute('auto_accept_override')) {
+            'on' => true,
+            'off' => false,
+            default => (bool) $this->getAttribute('auto_accept'),
+        };
+    }
+
+    /** @return list<string> delivery and/or pickup */
+    public function autoAcceptChannels(): array
+    {
+        $channels = $this->getAttribute('auto_accept_channels');
+
+        return array_values(array_intersect(['delivery', 'pickup'], is_array($channels) ? $channels : ['delivery', 'pickup']));
     }
 }

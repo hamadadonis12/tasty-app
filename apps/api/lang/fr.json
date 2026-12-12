@@ -897,5 +897,11 @@
   "Choose the screen this banner opens.": "Choisissez l'écran que cette bannière ouvre.",
   "This picture is too small. Use one at least :width × :height pixels.": "Cette image est trop petite. Utilisez-en une d'au moins :width × :height pixels.",
   "This picture is too long or too tall to be cut to shape. Use one closer to :shape.": "Cette image est trop large ou trop haute pour être recadrée. Utilisez-en une plus proche de :shape.",
-  "a square": "un carré"
+  "a square": "un carré",
+  "Choose a date from today to a year ahead.": "Choisissez une date entre aujourd'hui et dans un an.",
+  "The branch has no more opening hours today, so there is nothing to pause.": "L'établissement n'a plus d'heures d'ouverture aujourd'hui : il n'y a rien à mettre en pause.",
+  "A branch sells only this menu. Give that branch another menu first.": "Un établissement ne vend que cette carte. Donnez-lui d'abord une autre carte.",
+  ":name (copy)": ":name (copie)",
+  ":branch would have no menu left. Give it another menu first.": ":branch n'aurait plus aucune carte. Donnez-lui d'abord une autre carte.",
+  "The end time must be after the start time.": "L'heure de fin doit être après l'heure de début."
 }

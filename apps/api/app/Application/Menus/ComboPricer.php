@@ -33,7 +33,7 @@ final class ComboPricer
         $combo = MenuCombo::where('public_id', (string) $line['combo_id'])
             ->where('restaurant_id', $branch->restaurant_id)
             ->where('active', true)
-            ->with(['components.item.category.windows', 'components.item.windows'])
+            ->with(['components.item.category.windows', 'components.item.category.menu.windows', 'components.item.windows'])
             ->first();
 
         if ($combo === null) {
@@ -55,6 +55,9 @@ final class ComboPricer
 
         $stock = [];
         $snapshot = [];
+        // A combo is sold where every dish in it is on the branch's menus
+        // (restaurant ops, item 4).
+        $menuIds = app(BranchMenus::class)->menuIds($branch);
 
         foreach ($components as $component) {
             /** @var MenuComboItem $component */
@@ -64,6 +67,7 @@ final class ComboPricer
 
             $unavailable = ! $item instanceof MenuItem
                 || $item->trashed()
+                || ! in_array((int) $item->getRelationValue('category')?->getAttribute('menu_id'), $menuIds, true)
                 || ($setting !== null && ! $setting->isOrderable())
                 || ($setting !== null && $setting->stock_count !== null && $setting->stock_count < $needed)
                 || ! $this->schedule->isServedNow($item, $branch, $at);

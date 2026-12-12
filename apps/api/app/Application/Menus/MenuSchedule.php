@@ -6,6 +6,7 @@ namespace App\Application\Menus;
 
 use App\Application\Cities\CityDirectory;
 use App\Models\Branch;
+use App\Models\Menu;
 use App\Models\MenuAvailabilityWindow;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
@@ -16,8 +17,9 @@ use Illuminate\Support\Collection;
  * When a dish is served - breakfast only, lunch on weekdays (audit G-125).
  *
  * A dish with serving windows of its own follows them. Otherwise it follows
- * its category's. With neither, it is served whenever the branch is open, so
- * every menu that existed before this behaves as it did.
+ * its category's, and otherwise its menu's - a breakfast menu served 07:00
+ * to 11:00 (restaurant ops, item 4). With none, it is served whenever the
+ * branch is open, so every menu that existed before this behaves as it did.
  *
  * Windows are in the branch's own local time, Monday = 0 as in branch_hours.
  */
@@ -42,7 +44,37 @@ final class MenuSchedule
             return collect();
         }
 
-        return $category->relationLoaded('windows') ? $category->getRelationValue('windows') : $category->windows()->get();
+        $ofCategory = $category->relationLoaded('windows') ? $category->getRelationValue('windows') : $category->windows()->get();
+
+        if ($ofCategory->isNotEmpty()) {
+            return $ofCategory;
+        }
+
+        return $this->windowsOfMenu($category);
+    }
+
+    /**
+     * A menu's own serving times (a breakfast menu).
+     *
+     * @return Collection<int, MenuAvailabilityWindow>
+     */
+    private function windowsOfMenu(MenuCategory $category): Collection
+    {
+        $menuId = $category->getAttribute('menu_id');
+
+        if ($menuId === null) {
+            return collect();
+        }
+
+        if ($category->relationLoaded('menu')) {
+            $menu = $category->getRelationValue('menu');
+
+            return $menu instanceof Menu
+                ? ($menu->relationLoaded('windows') ? $menu->getRelationValue('windows') : $menu->windows()->get())
+                : collect();
+        }
+
+        return MenuAvailabilityWindow::where('menu_id', $menuId)->orderBy('weekday')->orderBy('starts_at')->get();
     }
 
     public function isServedNow(MenuItem $item, Branch $branch, ?CarbonImmutable $at = null): bool

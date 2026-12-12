@@ -201,7 +201,11 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Owner/MenuController.php' => 'Catalogue',
         'Api/V1/Owner/MenuDetailsController.php' => 'Catalogue',
         'Api/V1/Owner/OfferController.php' => 'Catalogue',
+        // A restaurant's menus and which branch sells which (restaurant ops).
+        'Api/V1/Owner/MenusController.php' => 'Catalogue',
         'Api/V1/Owner/OnboardingController.php' => 'Catalogue',
+        // Pausing, special days and automatic acceptance (restaurant ops).
+        'Api/V1/Owner/OperationsController.php' => 'Catalogue',
         'Api/V1/Owner/OrderController.php' => 'Ordering',
         'Api/V1/Owner/ProfileController.php' => 'Catalogue',
         'Api/V1/Owner/ReportController.php' => 'Reporting',

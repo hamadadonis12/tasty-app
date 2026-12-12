@@ -36,6 +36,12 @@ class MenuAvailabilityWindow extends Model
         return $this->belongsTo(MenuCategory::class, 'menu_category_id');
     }
 
+    /** @return BelongsTo<Menu, $this> */
+    public function menu(): BelongsTo
+    {
+        return $this->belongsTo(Menu::class, 'menu_id');
+    }
+
     /** @return BelongsTo<MenuItem, $this> */
     public function item(): BelongsTo
     {

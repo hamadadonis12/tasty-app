@@ -35,7 +35,7 @@ function useRun() {
 const INPUT = "min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm";
 const BUTTON = "min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-40";
 
-export function AddCategoryForm({ branchId }: { branchId: string }) {
+export function AddCategoryForm({ branchId, menuId }: { branchId: string; menuId?: string }) {
   const t = useT();
   const { pending, error, run } = useRun();
   const [name, setName] = useState("");
@@ -46,7 +46,7 @@ export function AddCategoryForm({ branchId }: { branchId: string }) {
       onSubmit={(event) => {
         event.preventDefault();
         if (name.trim() === "") return;
-        run(() => createCategory(branchId, name.trim()), () => setName(""));
+        run(() => (menuId ? createCategory(branchId, name.trim(), menuId) : createCategory(branchId, name.trim())), () => setName(""));
       }}
     >
       <label className="sr-only" htmlFor="new-category">
