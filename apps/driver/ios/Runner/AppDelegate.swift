@@ -22,9 +22,7 @@ import flutter_callkit_incoming
      * key does not call it - the app shows its own drawn map instead. A key
      * must never be shipped in source. See docs/map-first.md.
      */
-    if let key = Bundle.main.object(forInfoDictionaryKey: "GoogleMapsApiKey") as? String,
-       !key.isEmpty,
-       !key.hasPrefix("$(") {
+    if let key = AppDelegate.mapsKey() {
       GMSServices.provideAPIKey(key)
     }
 
@@ -34,6 +32,34 @@ import flutter_callkit_incoming
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     startCallPushes()
+
+    // Whether this build has a Maps key (lib/services/maps_key.dart): the
+    // app shows the Google map only then, and its "Map unavailable" card
+    // otherwise. There used to be a second switch for this on the Dart side,
+    // and a build made with the key but without it showed no map.
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "TastyMapsKey") {
+      let channel = FlutterMethodChannel(name: "tastylife/maps", binaryMessenger: registrar.messenger())
+      channel.setMethodCallHandler { call, result in
+        if call.method == "hasKey" {
+          result(AppDelegate.mapsKey() != nil)
+        } else {
+          result(FlutterMethodNotImplemented)
+        }
+      }
+      mapsChannel = channel
+    }
+  }
+
+  /// Kept alive for the app's life, like the PushKit registry.
+  private var mapsChannel: FlutterMethodChannel?
+
+  /// The key from Info.plist, when the build was given one. An unset build
+  /// setting arrives empty, or as the literal "$(GOOGLE_MAPS_API_KEY)".
+  static func mapsKey() -> String? {
+    guard let key = Bundle.main.object(forInfoDictionaryKey: "GoogleMapsApiKey") as? String else { return nil }
+    let trimmed = key.trimmingCharacters(in: .whitespaces)
+    if trimmed.isEmpty || trimmed.hasPrefix("$(") { return nil }
+    return trimmed
   }
 
   // MARK: - In-app calls ringing with the app closed (Apple PushKit)

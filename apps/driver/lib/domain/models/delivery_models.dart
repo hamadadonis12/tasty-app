@@ -461,9 +461,14 @@ class EarningsSummary {
     List<EarningsTotal>? totals,
     this.adjustments = const [],
     this.cashHeld = const {},
+    this.since,
   }) : _totals = totals;
 
   final String period;
+
+  /// When the period began: midnight in the driver's city, today, on Monday
+  /// or on the 1st. Used to lay out the earnings chart by day.
+  final DateTime? since;
 
   /// The headline figure, in [currency].
   final int totalCentimes;
@@ -510,6 +515,7 @@ class EarningsSummary {
           .map((e) => EarningAdjustment.fromJson(e as Map<String, dynamic>))
           .toList(),
       cashHeld: _cashHeld(json),
+      since: DateTime.tryParse(json['since'] as String? ?? ''),
     );
   }
 
