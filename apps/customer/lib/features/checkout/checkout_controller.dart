@@ -650,6 +650,18 @@ class CheckoutController extends ChangeNotifier {
         }
 
         /*
+         * A risk rule wants a code sent to the customer's phone first
+         * (enterprise gaps B4). Checkout stays ready with the same key: once
+         * the code is given, Confirm is tried again and carries the pass.
+         */
+        if (failure.code == ApiErrorCode.stepUpRequired) {
+          _failure = failure;
+          _stage = CheckoutStage.ready;
+          notifyListeners();
+          return false;
+        }
+
+        /*
          * A timeout or a dropped connection leaves checkout ready, not broken.
          *
          * The server's answer never arrived, so the app does not know whether

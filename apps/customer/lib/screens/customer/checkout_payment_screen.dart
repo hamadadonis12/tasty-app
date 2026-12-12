@@ -8,7 +8,9 @@ import '../../widgets/demo_mode.dart';
 import '../../state/app_state.dart';
 import 'package:flutter/services.dart';
 
+import '../../api/api_error.dart';
 import '../../features/auth/auth_gate.dart';
+import '../../features/trust/step_up_dialog.dart';
 import '../../domain/models/checkout_models.dart';
 import '../../domain/models/order_models.dart';
 import '../../features/orders/order_receipt_screen.dart';
@@ -456,9 +458,31 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       return;
     }
 
-    final placed = await _checkout.place();
+    // The phone's integrity check for the server's rules (B4); best effort,
+    // and never longer than a few seconds.
+    final trust = CustomerServices.instance.trust;
+    await trust?.checkIntegrity();
+    if (!mounted) return;
+
+    var placed = await _checkout.place();
 
     if (!mounted) return;
+
+    // A risk rule asked for a code sent to the customer's phone (B4): once
+    // it is given, the same order is tried again with the pass.
+    if (!placed && _checkout.failure?.code == ApiErrorCode.stepUpRequired) {
+      final confirmed = trust != null && await confirmItIsYou(context, trust);
+      if (!mounted) return;
+      if (!confirmed) {
+        setState(() {
+          _placing = false;
+          _placeError = _checkout.failure?.message;
+        });
+        return;
+      }
+      placed = await _checkout.place();
+      if (!mounted) return;
+    }
 
     if (!placed) {
       /*
