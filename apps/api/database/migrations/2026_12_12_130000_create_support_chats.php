@@ -95,6 +95,7 @@ return new class extends Migration
             $table->timestampTz('created_at');
 
             $table->index(['support_chat_id', 'id']);
+            $table->index('support_canned_reply_id');
         });
         DB::statement("alter table support_chat_messages add constraint support_chat_messages_author_known check (author in ('customer', 'agent', 'system'))");
     }

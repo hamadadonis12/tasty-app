@@ -165,6 +165,8 @@ return new class extends Migration
             $table->uuid('public_id')->unique();
             $table->foreignId('campaign_id')->constrained('marketing_campaigns')->cascadeOnDelete();
             $table->foreignId('run_id')->nullable()->constrained('marketing_runs')->cascadeOnDelete();
+            // Every row, so removing a sending never scans the table.
+            $table->index('run_id');
             $table->foreignId('variant_id')->constrained('marketing_variants')->cascadeOnDelete();
             $table->unsignedBigInteger('user_id');
             $table->unsignedBigInteger('customer_id')->nullable();
