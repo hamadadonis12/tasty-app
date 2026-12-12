@@ -1,4 +1,5 @@
 import 'driver_models.dart';
+import 'driver_ops_models.dart';
 import '../../app/locale_controller.dart';
 
 class DeliveryParty {
@@ -474,15 +475,21 @@ class EarningsSummary {
     this.since,
     this.onlineSeconds,
     this.acceptanceRate,
+    this.nextPayout,
   }) : _totals = totals;
+
+  /// When pay is next worked out, and any statement still to be paid
+  /// (`next_payout`, enterprise gaps B2). Null from an older server: the
+  /// earnings screen then only says how pay is sent.
+  final NextPayout? nextPayout;
 
   /// Time spent online in the period, when the server sends it
   /// (`online_seconds`). Null otherwise, and then not shown.
   final int? onlineSeconds;
 
-  /// Share of offers accepted in the period, 0 to 100, when the server
-  /// sends it (`acceptance_rate`, as the admin dashboard has it). Null
-  /// otherwise, and then not shown.
+  /// Share of offers accepted over the last seven days, 0 to 100, when the
+  /// server sends it (`acceptance_rate`, whatever the period). Null with no
+  /// offers in that time, and then not shown.
   final double? acceptanceRate;
 
   final String period;
@@ -539,6 +546,7 @@ class EarningsSummary {
       since: DateTime.tryParse(json['since'] as String? ?? ''),
       onlineSeconds: (json['online_seconds'] as num?)?.toInt(),
       acceptanceRate: (json['acceptance_rate'] as num?)?.toDouble(),
+      nextPayout: NextPayout.fromJson(json['next_payout']),
     );
   }
 

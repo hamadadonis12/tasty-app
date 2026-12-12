@@ -10,6 +10,7 @@ import '../../data/pending_action_store.dart';
 import '../../domain/models/pending_action.dart';
 import '../../domain/models/delivery_models.dart';
 import '../../domain/models/driver_models.dart';
+import '../../domain/models/driver_ops_models.dart';
 import '../../domain/repositories/driver_repository.dart';
 import '../../services/location_service.dart';
 import '../../services/realtime_synchroniser.dart';
@@ -696,6 +697,8 @@ class DriverSession extends ChangeNotifier {
 
     await _refreshAuthoritativeState();
     _startPolling();
+    // The cash held, for the "Hand in cash" banner (B2).
+    unawaited(refreshCash());
 
     if (profile.isOnline) {
       await _captureLocation();
@@ -1386,6 +1389,9 @@ class DriverSession extends ChangeNotifier {
       notifyListeners();
     }
 
+    // The cash held changes with the same deliveries (enterprise gaps B2).
+    unawaited(refreshCash());
+
     final request = ++_earningsRequests;
     final result = await _repository.earnings(period: _earningsPeriod);
     if (request != _earningsRequests) return;
@@ -1398,6 +1404,82 @@ class DriverSession extends ChangeNotifier {
       _earningsFailed = true;
       _fail(f, silent: true);
     });
+    notifyListeners();
+  }
+
+  // ------------------------------------------------- cash and demand (B2) --
+
+  CashStatus? _cash;
+  int _cashRequests = 0;
+
+  /// The cash held against the city's limit (`GET /driver/cash`). Null until
+  /// loaded, and after a failed load: the banner is then left out rather
+  /// than guessed.
+  CashStatus? get cashStatus => _cash;
+
+  /// Reload the cash status. Done with every earnings load (cash changes
+  /// with each delivery paid in cash) and when the home screen is pulled.
+  Future<void> refreshCash() async {
+    if (_authState != AuthState.signedIn) return;
+    final request = ++_cashRequests;
+    final result = await _repository.cashStatus();
+    if (request != _cashRequests || _disposed) return;
+
+    result.fold<void>((status) {
+      _cash = status;
+    }, (_) {
+      _cash = null;
+    });
+    notifyListeners();
+  }
+
+  DemandMap? _demand;
+  bool _showDemand = false;
+  bool _demandFailed = false;
+  Timer? _demandTimer;
+  int _demandRequests = 0;
+
+  /// Busy areas of the city, while the driver has the layer switched on.
+  DemandMap? get demandMap => _showDemand ? _demand : null;
+
+  /// The busy-areas layer is on (the button on the home map).
+  bool get showDemand => _showDemand;
+
+  /// The last load of busy areas failed.
+  bool get demandFailed => _demandFailed;
+
+  /// Switch the busy-areas layer on or off. On, the map is loaded now and
+  /// again as often as the server works it out (every few minutes); off,
+  /// nothing more is asked.
+  Future<void> setShowDemand(bool show) async {
+    if (show == _showDemand) return;
+    _showDemand = show;
+    _demandTimer?.cancel();
+    _demandTimer = null;
+    notifyListeners();
+    if (show) await refreshDemand();
+  }
+
+  Future<void> refreshDemand() async {
+    if (!_showDemand || _authState != AuthState.signedIn) return;
+    final request = ++_demandRequests;
+    final result = await _repository.demandMap();
+    if (request != _demandRequests || _disposed || !_showDemand) return;
+
+    result.fold<void>((map) {
+      _demand = map;
+      _demandFailed = false;
+    }, (_) {
+      _demandFailed = true;
+    });
+
+    _demandTimer?.cancel();
+    _demandTimer = null;
+    // Not in widget tests, which run no timers (see [pollingEnabled]).
+    if (pollingEnabled) {
+      final seconds = (_demand?.refreshSeconds ?? 180).clamp(60, 900).toInt();
+      _demandTimer = Timer(Duration(seconds: seconds), () => unawaited(refreshDemand()));
+    }
     notifyListeners();
   }
 
@@ -1520,6 +1602,10 @@ class DriverSession extends ChangeNotifier {
     await _sendPending();
     await _refreshAuthoritativeState();
     _startPolling();
+    // Pulled down, or back from another app: the cash held and the busy
+    // areas too (B2).
+    unawaited(refreshCash());
+    if (_showDemand) unawaited(refreshDemand());
 
     if (_authState == AuthState.signedIn && isOnline) {
       _updateLocationReporting(true);
@@ -1663,6 +1749,14 @@ class DriverSession extends ChangeNotifier {
     _earningsFailed = false;
     _earningsPeriod = 'today';
     _earningsRequests++;
+    _cash = null;
+    _cashRequests++;
+    _demand = null;
+    _showDemand = false;
+    _demandFailed = false;
+    _demandTimer?.cancel();
+    _demandTimer = null;
+    _demandRequests++;
     _history = const [];
     _historyPage = 1;
     _historyHasMore = false;
@@ -1679,6 +1773,7 @@ class DriverSession extends ChangeNotifier {
     _signalRetry?.cancel();
     _pendingRetry?.cancel();
     _locationTimer?.cancel();
+    _demandTimer?.cancel();
     unawaited(_positionStream?.cancel());
     unawaited(_mapStream?.cancel());
     super.dispose();
