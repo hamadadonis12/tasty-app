@@ -26,6 +26,26 @@ export type City = {
   /** Proof-of-delivery photo before the code (#41): null follows the platform. */
   proof_photo_required?: boolean | null;
   proof_photo_required_by_platform?: boolean;
+  /** Driver cash limit (B2), minor units in the city's currency: null follows the platform. */
+  cash_limit_minor?: number | null;
+  cash_warning_minor?: number | null;
+  cash_hand_in_note?: string | null;
+  /** What applies: the city's own limit or the platform's; nulls when there is none. */
+  cash_limit_in_force?: { currency: string; limit_minor: number | null; warning_minor: number | null; limit_from_city: boolean };
+};
+
+/** A driver over their city's cash limit, or above the warning (B2). */
+export type DriverOverCashLimit = {
+  driver_id: string | null;
+  name: string | null;
+  level: "over" | "warning";
+  currency: string;
+  held_minor: number;
+  limit_minor: number | null;
+  warning_minor: number | null;
+  over_by_minor: number;
+  to_hand_in_minor: number;
+  last_hand_in_at: string | null;
 };
 
 export type ExchangeRates = {

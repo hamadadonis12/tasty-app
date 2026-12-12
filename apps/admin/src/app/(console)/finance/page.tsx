@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ActionForm, Choice, Field } from "@/components/action-form";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill, Table } from "@/components/ui";
-import { ApiError, api, apiPage, money } from "@/lib/api";
+import { ApiError, api, apiPage, money, shortDateTime } from "@/lib/api";
 import { shortDate } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { StatementStatus } from "@/components/statement-status";
@@ -13,7 +13,7 @@ import {
   generateStatements,
   runReconciliation,
 } from "@/lib/operations-actions";
-import type { Adjustment, City, ReconciliationReport, Statement } from "@/lib/operations-types";
+import type { Adjustment, City, DriverOverCashLimit, ReconciliationReport, Statement } from "@/lib/operations-types";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +44,15 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     ]);
   } catch (error) {
     return <LoadFailure what={t("ops.finance")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
+  }
+
+  // Drivers over their city's cash limit (enterprise gaps B2). Read on its
+  // own: an API without it, or a refusal, leaves the rest of the page.
+  let overLimit: DriverOverCashLimit[] | null = null;
+  try {
+    overLimit = await api<DriverOverCashLimit[]>("/admin/drivers/cash-limits");
+  } catch {
+    overLimit = null;
   }
 
   const cityOptions = cities.map((c) => ({ value: c.id, label: c.name }));
@@ -136,6 +145,40 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           </ActionForm>
         </div>
       </Card>
+
+      {overLimit !== null && (
+        <Card title={t("finance.cashLimit")}>
+          <p className="mb-2 text-xs text-black/65">{t("finance.cashLimit.note")}</p>
+          {overLimit.length === 0 ? (
+            <Empty title={t("finance.cashLimit.none")} />
+          ) : (
+            <Table
+              head={
+                <tr>
+                  <th className="py-2 pr-3">{t("ops.driver")}</th>
+                  <th className="py-2 pr-3">{t("finance.cashLimit.held")}</th>
+                  <th className="py-2 pr-3">{t("finance.cashLimit.limit")}</th>
+                  <th className="py-2 pr-3">{t("finance.cashLimit.toHandIn")}</th>
+                  <th className="py-2 pr-3">{t("finance.cashLimit.lastHandIn")}</th>
+                </tr>
+              }
+            >
+              {overLimit.map((d) => (
+                <tr key={d.driver_id ?? d.name ?? ""}>
+                  <td className="py-2 pr-3">
+                    {d.driver_id ? <Link className="underline" href={`/drivers/${d.driver_id}`}>{d.name ?? "—"}</Link> : d.name ?? "—"}{" "}
+                    {d.level === "over" ? <Pill tone="bad">{t("finance.cashLimit.over")}</Pill> : <Pill tone="warn">{t("finance.cashLimit.warning")}</Pill>}
+                  </td>
+                  <td className="py-2 pr-3 tabular-nums">{money(d.held_minor, d.currency)}</td>
+                  <td className="py-2 pr-3 tabular-nums">{d.limit_minor === null ? "—" : money(d.limit_minor, d.currency)}</td>
+                  <td className="py-2 pr-3 tabular-nums">{money(d.to_hand_in_minor, d.currency)}</td>
+                  <td className="py-2 pr-3">{d.last_hand_in_at ? shortDateTime(d.last_hand_in_at, locale) : t("finance.cashLimit.never")}</td>
+                </tr>
+              ))}
+            </Table>
+          )}
+        </Card>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t("ops.commission")}>
