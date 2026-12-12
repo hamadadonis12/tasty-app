@@ -2495,6 +2495,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/driver/cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["driver.cash.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/driver/delivery/current": {
         parameters: {
             query?: never;
@@ -2627,6 +2643,22 @@ export interface paths {
          *     driver is released and told what to do with the food
          */
         post: operations["driver.delivery.failed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/driver/demand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["driver.demand.show"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2887,6 +2919,22 @@ export interface paths {
         };
         /** One driver's accounts, newest first, and which one is in use */
         get: operations["admin.drivers.payout-accounts.for-driver"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/driver-photos/{document}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["files.driver-photo"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3641,6 +3689,26 @@ export interface paths {
             cookie?: never;
         };
         get: operations["admin.reconciliation.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/cash-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Drivers over their city's cash limit (no cash orders until they hand
+         *     cash in) or above the warning amount (enterprise gaps B2)
+         */
+        get: operations["admin.drivers.cash-limits"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15183,6 +15251,9 @@ export interface operations {
                     support_whatsapp?: string | null;
                     active?: boolean;
                     proof_photo_required?: boolean | null;
+                    cash_limit_minor?: number | null;
+                    cash_warning_minor?: number | null;
+                    cash_hand_in_note?: string | null;
                 };
             };
         };
@@ -15257,6 +15328,9 @@ export interface operations {
                     support_whatsapp?: string | null;
                     active?: boolean;
                     proof_photo_required?: boolean | null;
+                    cash_limit_minor?: number | null;
+                    cash_warning_minor?: number | null;
+                    cash_hand_in_note?: string | null;
                 };
             };
         };
@@ -19950,6 +20024,47 @@ export interface operations {
             };
         };
     };
+    "driver.cash.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "driver.delivery.current": {
         parameters: {
             query?: never;
@@ -21139,6 +21254,66 @@ export interface operations {
             };
         };
     };
+    "driver.demand.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            generated_at: string;
+                            refresh_seconds: unknown;
+                            resolution: unknown;
+                            /** @description A circle of this radius covers about one hexagon on the map. */
+                            radius_m: number;
+                            cells: {
+                                cell: string;
+                                lat: number;
+                                lng: number;
+                                /**
+                                 * @description Relative to the busiest hexagon of the city right now.
+                                 * @enum {integer}
+                                 */
+                                level: 3 | 2 | 1;
+                                /** @description Busy now, rather than only usually at this hour. */
+                                now: string;
+                            }[];
+                            waiting_orders: number | string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "driver.documents.index": {
         parameters: {
             query?: never;
@@ -21312,6 +21487,37 @@ export interface operations {
                             /** @description In the headline currency, and every currency held. */
                             cash_held_centimes: number;
                             cash_held: unknown[];
+                            /**
+                             * @description Time online in the period, from when the driver went online
+                             *     and offline (driver_online_sessions), the current stretch
+                             *     counted up to now.
+                             */
+                            online_seconds: number;
+                            /**
+                             * @description Offers accepted out of those answered or missed, 0 to 100,
+                             *     over the last acceptance_rate_days days whatever the period.
+                             *     Null with no offers in that time.
+                             */
+                            acceptance_rate: number | null;
+                            acceptance_rate_days: unknown;
+                            acceptance_offers: number;
+                            /**
+                             * @description When pay is next worked out, and any statement still to be
+                             *     paid (settlement calendar, config/settlements.php).
+                             */
+                            next_payout: {
+                                schedule: string;
+                                next_statement_at: string;
+                                covers_from: string;
+                                covers_to: string;
+                                paid_within_days: number | null;
+                                waiting: {
+                                    number: string;
+                                    net_minor: number;
+                                    currency: string;
+                                    period_end: string;
+                                } | null;
+                            };
                             entries: {
                                 /**
                                  * @description The customer's tip for this trip, all the driver's (#54),
@@ -22428,6 +22634,49 @@ export interface operations {
             };
         };
     };
+    "files.driver-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: "inline; filename=\"driver.jpg\"";
+                    "Cache-Control"?: "private, max-age=600";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "driver.profile": {
         parameters: {
             query?: never;
@@ -22482,6 +22731,12 @@ export interface operations {
                                 average: number | null;
                                 count: number;
                             };
+                            /**
+                             * @description The approved "photo of you" from the driver's documents, as a
+                             *     signed link that works for an hour (enterprise gaps B2). Null
+                             *     until one is approved: the app shows initials.
+                             */
+                            photo_url: string;
                             /**
                              * @description Expiry dates of the documents in force, and any that have run
                              *     out and keep the driver offline (audit G-121).
@@ -22583,6 +22838,12 @@ export interface operations {
                                 average: number | null;
                                 count: number;
                             };
+                            /**
+                             * @description The approved "photo of you" from the driver's documents, as a
+                             *     signed link that works for an hour (enterprise gaps B2). Null
+                             *     until one is approved: the app shows initials.
+                             */
+                            photo_url: string;
                             /**
                              * @description Expiry dates of the documents in force, and any that have run
                              *     out and keep the driver offline (audit G-121).
@@ -22837,6 +23098,12 @@ export interface operations {
                                     average: number | null;
                                     count: number;
                                 };
+                                /**
+                                 * @description The approved "photo of you" from the driver's documents, as a
+                                 *     signed link that works for an hour (enterprise gaps B2). Null
+                                 *     until one is approved: the app shows initials.
+                                 */
+                                photo_url: string;
                                 /**
                                  * @description Expiry dates of the documents in force, and any that have run
                                  *     out and keep the driver offline (audit G-121).
@@ -25963,6 +26230,64 @@ export interface operations {
             };
             /** @description NOT_FOUND - nothing with that id, or not yours. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.drivers.cash-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            driver_id: string;
+                            name: string | null;
+                            /** @enum {string} */
+                            level: "none" | "over" | "warning" | "ok";
+                            currency: string;
+                            /** @constant */
+                            held_minor: 0;
+                            limit_minor: number | null;
+                            warning_minor: unknown;
+                            /**
+                             * @description How far over the limit, and what to hand in to be back under
+                             *     the warning amount (where cash orders come again with room).
+                             */
+                            over_by_minor: unknown;
+                            to_hand_in_minor: unknown;
+                            last_hand_in_at: string | null;
+                        }[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
