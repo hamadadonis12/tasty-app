@@ -5240,6 +5240,29 @@
                                         "type": "string",
                                         "format": "email",
                                         "maxLength": 190
+                                    },
+                                    "roles": {
+                                        "type": [
+                                            "array",
+                                            "null"
+                                        ],
+                                        "description": "Their roles and cities (tracker B1). Without roles the account\ncan sign in but do nothing until someone gives it one; no\ncities means every city.",
+                                        "items": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                        },
+                                        "maxItems": 20
+                                    },
+                                    "cities": {
+                                        "type": [
+                                            "array",
+                                            "null"
+                                        ],
+                                        "items": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                        },
+                                        "maxItems": 50
                                     }
                                 },
                                 "required": [
@@ -42342,9 +42365,15 @@
                                                                 "restaurant": {
                                                                     "type": "object",
                                                                     "properties": {
-                                                                        "id": {},
-                                                                        "name": {},
-                                                                        "currency": {}
+                                                                        "id": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "currency": {
+                                                                            "type": "string"
+                                                                        }
                                                                     },
                                                                     "required": [
                                                                         "id",
@@ -49882,6 +49911,32 @@
                                                                             "type": "array",
                                                                             "items": {}
                                                                         },
+                                                                        "admin_roles": {
+                                                                            "type": "array",
+                                                                            "description": "An administrator's roles, by name (tracker B1). Empty for everyone else.",
+                                                                            "items": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "admin_cities": {
+                                                                            "type": "array",
+                                                                            "description": "The cities an administrator is limited to; empty for every city.",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "id": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "name": {
+                                                                                        "type": "string"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "id",
+                                                                                    "name"
+                                                                                ]
+                                                                            }
+                                                                        },
                                                                         "two_factor_enabled": {
                                                                             "type": "boolean"
                                                                         },
@@ -49905,6 +49960,8 @@
                                                                         "role",
                                                                         "role_label",
                                                                         "permissions",
+                                                                        "admin_roles",
+                                                                        "admin_cities",
                                                                         "two_factor_enabled",
                                                                         "two_factor_required",
                                                                         "two_factor_grace_ends_at"
@@ -50190,6 +50247,32 @@
                                                                             "type": "array",
                                                                             "items": {}
                                                                         },
+                                                                        "admin_roles": {
+                                                                            "type": "array",
+                                                                            "description": "An administrator's roles, by name (tracker B1). Empty for everyone else.",
+                                                                            "items": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "admin_cities": {
+                                                                            "type": "array",
+                                                                            "description": "The cities an administrator is limited to; empty for every city.",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "id": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "name": {
+                                                                                        "type": "string"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "id",
+                                                                                    "name"
+                                                                                ]
+                                                                            }
+                                                                        },
                                                                         "two_factor_enabled": {
                                                                             "type": "boolean"
                                                                         },
@@ -50213,6 +50296,8 @@
                                                                         "role",
                                                                         "role_label",
                                                                         "permissions",
+                                                                        "admin_roles",
+                                                                        "admin_cities",
                                                                         "two_factor_enabled",
                                                                         "two_factor_required",
                                                                         "two_factor_grace_ends_at"
@@ -50387,6 +50472,32 @@
                                                                             "type": "array",
                                                                             "items": {}
                                                                         },
+                                                                        "admin_roles": {
+                                                                            "type": "array",
+                                                                            "description": "An administrator's roles, by name (tracker B1). Empty for everyone else.",
+                                                                            "items": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "admin_cities": {
+                                                                            "type": "array",
+                                                                            "description": "The cities an administrator is limited to; empty for every city.",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "id": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "name": {
+                                                                                        "type": "string"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "id",
+                                                                                    "name"
+                                                                                ]
+                                                                            }
+                                                                        },
                                                                         "two_factor_enabled": {
                                                                             "type": "boolean"
                                                                         },
@@ -50410,6 +50521,8 @@
                                                                         "role",
                                                                         "role_label",
                                                                         "permissions",
+                                                                        "admin_roles",
+                                                                        "admin_cities",
                                                                         "two_factor_enabled",
                                                                         "two_factor_required",
                                                                         "two_factor_grace_ends_at"
@@ -70402,39 +70515,24 @@
                                                                     "type": "string"
                                                                 },
                                                                 "payment_state": {
-                                                                    "type": "string",
-                                                                    "enum": [
-                                                                        "paid",
-                                                                        "awaiting_payment",
-                                                                        "cash_on_delivery",
-                                                                        "refund_required",
-                                                                        "refunded"
-                                                                    ]
+                                                                    "type": "string"
                                                                 },
                                                                 "payment_method": {
                                                                     "type": "string",
-                                                                    "description": "Chosen at checkout (CA-14); a mobile-money order waits for its\npayment until payment_due_at (RM-21).",
-                                                                    "enum": [
-                                                                        "cash",
-                                                                        "mpesa",
-                                                                        "orange_money",
-                                                                        "airtel_money"
-                                                                    ]
+                                                                    "description": "Chosen at checkout (CA-14); a mobile-money order waits for its\npayment until payment_due_at (RM-21)."
                                                                 },
                                                                 "payment_due_at": {
-                                                                    "type": [
-                                                                        "string",
-                                                                        "null"
-                                                                    ]
+                                                                    "type": "string"
                                                                 },
                                                                 "paid_at": {
-                                                                    "type": [
-                                                                        "string",
-                                                                        "null"
-                                                                    ]
+                                                                    "type": "string"
                                                                 },
-                                                                "subtotal_centimes": {},
-                                                                "delivery_fee_centimes": {},
+                                                                "subtotal_centimes": {
+                                                                    "type": "string"
+                                                                },
+                                                                "delivery_fee_centimes": {
+                                                                    "type": "string"
+                                                                },
                                                                 "small_order_fee_centimes": {
                                                                     "type": "integer"
                                                                 },
@@ -70445,7 +70543,9 @@
                                                                 "busy_fee_driver_share_centimes": {
                                                                     "type": "integer"
                                                                 },
-                                                                "busy_fee_rule_id": {},
+                                                                "busy_fee_rule_id": {
+                                                                    "type": "string"
+                                                                },
                                                                 "tax": {
                                                                     "type": "object",
                                                                     "properties": {
@@ -70471,7 +70571,9 @@
                                                                         "label"
                                                                     ]
                                                                 },
-                                                                "fulfilment": {},
+                                                                "fulfilment": {
+                                                                    "type": "string"
+                                                                },
                                                                 "adjustments": {
                                                                     "type": "array",
                                                                     "description": "Items taken off after ordering, and refunds they owe (G-131).",
@@ -70678,7 +70780,7 @@
                                                                     }
                                                                 },
                                                                 "on_risk_hold": {
-                                                                    "type": "boolean",
+                                                                    "type": "string",
                                                                     "description": "Risk review (G-118)."
                                                                 },
                                                                 "risk_flags": {
@@ -70723,7 +70825,9 @@
                                                                     "type": "integer",
                                                                     "description": "The driver's tip (tracker #54): not part of the total, all the\ndriver's; collected in cash with a checkout tip on a cash order."
                                                                 },
-                                                                "tip_source": {},
+                                                                "tip_source": {
+                                                                    "type": "string"
+                                                                },
                                                                 "tip_added_at": {
                                                                     "type": [
                                                                         "string",
@@ -70739,7 +70843,9 @@
                                                                         "null"
                                                                     ]
                                                                 },
-                                                                "cash_collected_centimes": {},
+                                                                "cash_collected_centimes": {
+                                                                    "type": "string"
+                                                                },
                                                                 "cash_collected_at": {
                                                                     "type": [
                                                                         "string",
@@ -70752,7 +70858,9 @@
                                                                         "null"
                                                                     ]
                                                                 },
-                                                                "cancellation_code": {},
+                                                                "cancellation_code": {
+                                                                    "type": "string"
+                                                                },
                                                                 "cancellation_message": {
                                                                     "anyOf": [
                                                                         {
@@ -79551,13 +79659,17 @@
                                                                     "type": "string"
                                                                 },
                                                                 "enabled": {
-                                                                    "type": "boolean"
+                                                                    "type": "string"
                                                                 },
                                                                 "owner_choice": {
                                                                     "type": "boolean"
                                                                 },
-                                                                "override": {},
-                                                                "note": {}
+                                                                "override": {
+                                                                    "type": "string"
+                                                                },
+                                                                "note": {
+                                                                    "type": "string"
+                                                                }
                                                             },
                                                             "required": [
                                                                 "branch_id",
@@ -87706,6 +87818,732 @@
                         "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
+            }
+        },
+        "/admin/team": {
+            "get": {
+                "operationId": "admin.team.members",
+                "summary": "Every administrator, with roles, cities, last sign-in and two-step login",
+                "tags": [
+                    "Team"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "name": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "email": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "roles": {
+                                                                        "type": "array",
+                                                                        "items": {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                                "id": {
+                                                                                    "type": "string"
+                                                                                },
+                                                                                "key": {
+                                                                                    "type": "string"
+                                                                                },
+                                                                                "name": {
+                                                                                    "type": "string"
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "id",
+                                                                                "key",
+                                                                                "name"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "cities": {
+                                                                        "type": "array",
+                                                                        "description": "Empty: works in every city.",
+                                                                        "items": {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                                "id": {
+                                                                                    "type": "string"
+                                                                                },
+                                                                                "name": {
+                                                                                    "type": "string"
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "id",
+                                                                                "name"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "last_sign_in_at": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "description": "Null when they have never signed in (an invitation not yet accepted)."
+                                                                    },
+                                                                    "two_factor_enabled": {
+                                                                        "type": "boolean"
+                                                                    },
+                                                                    "suspended": {
+                                                                        "type": "boolean"
+                                                                    },
+                                                                    "is_you": {
+                                                                        "type": "boolean"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "name",
+                                                                    "email",
+                                                                    "roles",
+                                                                    "cities",
+                                                                    "last_sign_in_at",
+                                                                    "two_factor_enabled",
+                                                                    "suspended",
+                                                                    "is_you"
+                                                                ]
+                                                            }
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
+        "/admin/team/roles": {
+            "get": {
+                "operationId": "admin.team.roles",
+                "summary": "The roles, the permission checklist grouped by area with plain\ndescriptions, and the cities to choose from",
+                "tags": [
+                    "Team"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "roles": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "key": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "description": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "system": {
+                                                                                "type": "boolean",
+                                                                                "description": "Ready-made: shown, not edited."
+                                                                            },
+                                                                            "permissions": {
+                                                                                "type": "array",
+                                                                                "items": {
+                                                                                    "type": "string"
+                                                                                }
+                                                                            },
+                                                                            "members": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "key",
+                                                                            "name",
+                                                                            "description",
+                                                                            "system",
+                                                                            "permissions",
+                                                                            "members"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "areas": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "area": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "permissions": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "area",
+                                                                            "permissions"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "cities": {
+                                                                    "type": "array",
+                                                                    "description": "The cities the reader may give: theirs, or every active one.",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "name"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "limited_to_cities": {
+                                                                    "type": "boolean",
+                                                                    "description": "Limited to cities: may not give \"every city\"."
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "roles",
+                                                                "areas",
+                                                                "cities",
+                                                                "limited_to_cities"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            },
+            "post": {
+                "operationId": "admin.team.roles.store",
+                "tags": [
+                    "Team"
+                ],
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "key": {
+                                                                    "type": "string"
+                                                                },
+                                                                "name": {
+                                                                    "type": "string"
+                                                                },
+                                                                "description": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "system": {
+                                                                    "type": "boolean",
+                                                                    "description": "Ready-made: shown, not edited."
+                                                                },
+                                                                "permissions": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "members": {
+                                                                    "anyOf": [
+                                                                        {
+                                                                            "type": "string"
+                                                                        },
+                                                                        {
+                                                                            "type": "integer",
+                                                                            "enum": [
+                                                                                0
+                                                                            ]
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "key",
+                                                                "name",
+                                                                "description",
+                                                                "system",
+                                                                "permissions",
+                                                                "members"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
+        "/admin/team/roles/{role}": {
+            "patch": {
+                "operationId": "admin.team.roles.update",
+                "tags": [
+                    "Team"
+                ],
+                "parameters": [
+                    {
+                        "name": "role",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "key": {
+                                                                    "type": "string"
+                                                                },
+                                                                "name": {
+                                                                    "type": "string"
+                                                                },
+                                                                "description": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "system": {
+                                                                    "type": "boolean",
+                                                                    "description": "Ready-made: shown, not edited."
+                                                                },
+                                                                "permissions": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "members": {
+                                                                    "type": "integer"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "key",
+                                                                "name",
+                                                                "description",
+                                                                "system",
+                                                                "permissions",
+                                                                "members"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            },
+            "delete": {
+                "operationId": "admin.team.roles.destroy",
+                "tags": [
+                    "Team"
+                ],
+                "parameters": [
+                    {
+                        "name": "role",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
+        "/admin/team/members/{user}/access": {
+            "put": {
+                "operationId": "admin.team.members.access",
+                "summary": "Set an administrator's roles and cities at once",
+                "tags": [
+                    "Team"
+                ],
+                "parameters": [
+                    {
+                        "name": "user",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "roles": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                        },
+                                        "maxItems": 20
+                                    },
+                                    "cities": {
+                                        "type": "array",
+                                        "description": "Empty: every city.",
+                                        "items": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                        },
+                                        "maxItems": 50
+                                    }
+                                },
+                                "required": [
+                                    "roles",
+                                    "cities"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
             }
         },
         "/auth/two-factor": {

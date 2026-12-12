@@ -7483,6 +7483,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every administrator, with roles, cities, last sign-in and two-step login */
+        get: operations["admin.team.members"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/team/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The roles, the permission checklist grouped by area with plain
+         *     descriptions, and the cities to choose from
+         */
+        get: operations["admin.team.roles"];
+        put?: never;
+        post: operations["admin.team.roles.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/team/roles/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["admin.team.roles.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["admin.team.roles.update"];
+        trace?: never;
+    };
+    "/admin/team/members/{user}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set an administrator's roles and cities at once */
+        put: operations["admin.team.members.access"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/two-factor": {
         parameters: {
             query?: never;
@@ -9711,6 +9781,13 @@ export interface operations {
                     name: string;
                     /** Format: email */
                     email: string;
+                    /**
+                     * @description Their roles and cities (tracker B1). Without roles the account
+                     *     can sign in but do nothing until someone gives it one; no
+                     *     cities means every city.
+                     */
+                    roles?: string[] | null;
+                    cities?: string[] | null;
                 };
             };
         };
@@ -24943,9 +25020,9 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             restaurant: {
-                                id: unknown;
-                                name: unknown;
-                                currency: unknown;
+                                id: string;
+                                name: string;
+                                currency: string;
                             };
                             current: {
                                 id: unknown;
@@ -28531,6 +28608,13 @@ export interface operations {
                                 /** @enum {string|null} */
                                 role_label: "Administrateur TastyLife" | "Propriétaire du restaurant" | "Personnel du restaurant" | "Livreur" | "Client" | null;
                                 permissions: unknown[];
+                                /** @description An administrator's roles, by name (tracker B1). Empty for everyone else. */
+                                admin_roles: string[];
+                                /** @description The cities an administrator is limited to; empty for every city. */
+                                admin_cities: {
+                                    id: string;
+                                    name: string;
+                                }[];
                                 two_factor_enabled: boolean;
                                 /**
                                  * @description True when this account may not use the admin console until it
@@ -28621,6 +28705,13 @@ export interface operations {
                                 /** @enum {string|null} */
                                 role_label: "Administrateur TastyLife" | "Propriétaire du restaurant" | "Personnel du restaurant" | "Livreur" | "Client" | null;
                                 permissions: unknown[];
+                                /** @description An administrator's roles, by name (tracker B1). Empty for everyone else. */
+                                admin_roles: string[];
+                                /** @description The cities an administrator is limited to; empty for every city. */
+                                admin_cities: {
+                                    id: string;
+                                    name: string;
+                                }[];
                                 two_factor_enabled: boolean;
                                 /**
                                  * @description True when this account may not use the admin console until it
@@ -28718,6 +28809,13 @@ export interface operations {
                                 /** @enum {string|null} */
                                 role_label: "Administrateur TastyLife" | "Propriétaire du restaurant" | "Personnel du restaurant" | "Livreur" | "Client" | null;
                                 permissions: unknown[];
+                                /** @description An administrator's roles, by name (tracker B1). Empty for everyone else. */
+                                admin_roles: string[];
+                                /** @description The cities an administrator is limited to; empty for every city. */
+                                admin_cities: {
+                                    id: string;
+                                    name: string;
+                                }[];
                                 two_factor_enabled: boolean;
                                 /**
                                  * @description True when this account may not use the admin console until it
@@ -36599,23 +36697,21 @@ export interface operations {
                                 phone: string | null;
                             } | null;
                             delivery_area: string;
-                            /** @enum {string} */
-                            payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
+                            payment_state: string;
                             /**
                              * @description Chosen at checkout (CA-14); a mobile-money order waits for its
                              *     payment until payment_due_at (RM-21).
-                             * @enum {string}
                              */
-                            payment_method: "cash" | "mpesa" | "orange_money" | "airtel_money";
-                            payment_due_at: string | null;
-                            paid_at: string | null;
-                            subtotal_centimes: unknown;
-                            delivery_fee_centimes: unknown;
+                            payment_method: string;
+                            payment_due_at: string;
+                            paid_at: string;
+                            subtotal_centimes: string;
+                            delivery_fee_centimes: string;
                             small_order_fee_centimes: number;
                             /** @description The busy-time delivery fee and the driver's part of it (tracker G-124). */
                             busy_fee_centimes: number;
                             busy_fee_driver_share_centimes: number;
-                            busy_fee_rule_id: unknown;
+                            busy_fee_rule_id: string;
                             tax: {
                                 tax_centimes: number;
                                 rate_basis_points: number | null;
@@ -36623,7 +36719,7 @@ export interface operations {
                                 inclusive: boolean;
                                 label: unknown;
                             };
-                            fulfilment: unknown;
+                            fulfilment: string;
                             /** @description Items taken off after ordering, and refunds they owe (G-131). */
                             adjustments: {
                                 id: string;
@@ -36672,7 +36768,7 @@ export interface operations {
                                 } | null;
                             }[];
                             /** @description Risk review (G-118). */
-                            on_risk_hold: boolean;
+                            on_risk_hold: string;
                             risk_flags: {
                                 id: string;
                                 rule: string;
@@ -36687,14 +36783,14 @@ export interface operations {
                              *     driver's; collected in cash with a checkout tip on a cash order.
                              */
                             tip_centimes: number;
-                            tip_source: unknown;
+                            tip_source: string;
                             tip_added_at: string | null;
                             leave_at_door: boolean;
                             released_at: string | null;
-                            cash_collected_centimes: unknown;
+                            cash_collected_centimes: string;
                             cash_collected_at: string | null;
                             cancellation_reason: string | null;
-                            cancellation_code: unknown;
+                            cancellation_code: string;
                             cancellation_message: null | string | "TastyLife a annulé cette commande.";
                             items: {
                                 name: string;
@@ -40181,10 +40277,10 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             branch_id: string;
-                            enabled: boolean;
+                            enabled: string;
                             owner_choice: boolean;
-                            override: unknown;
-                            note: unknown;
+                            override: string;
+                            note: string;
                         };
                         meta: unknown[];
                     } | {
@@ -44168,6 +44264,303 @@ export interface operations {
             };
             /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.team.members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string | null;
+                            name: string;
+                            email: string;
+                            roles: {
+                                id: string;
+                                key: string;
+                                name: string;
+                            }[];
+                            /** @description Empty: works in every city. */
+                            cities: {
+                                id: string;
+                                name: string;
+                            }[];
+                            /** @description Null when they have never signed in (an invitation not yet accepted). */
+                            last_sign_in_at: string | null;
+                            two_factor_enabled: boolean;
+                            suspended: boolean;
+                            is_you: boolean;
+                        }[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+        };
+    };
+    "admin.team.roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            roles: {
+                                id: string;
+                                key: string;
+                                name: string;
+                                description: string | null;
+                                /** @description Ready-made: shown, not edited. */
+                                system: boolean;
+                                permissions: string[];
+                                members: number;
+                            }[];
+                            areas: {
+                                area: string;
+                                permissions: string;
+                            }[];
+                            /** @description The cities the reader may give: theirs, or every active one. */
+                            cities: {
+                                id: string;
+                                name: string;
+                            }[];
+                            /** @description Limited to cities: may not give "every city". */
+                            limited_to_cities: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+        };
+    };
+    "admin.team.roles.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            key: string;
+                            name: string;
+                            description: string | null;
+                            /** @description Ready-made: shown, not edited. */
+                            system: boolean;
+                            permissions: string[];
+                            members: string | 0;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.team.roles.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.team.roles.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            key: string;
+                            name: string;
+                            description: string | null;
+                            /** @description Ready-made: shown, not edited. */
+                            system: boolean;
+                            permissions: string[];
+                            members: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.team.members.access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    roles: string[];
+                    /** @description Empty: every city. */
+                    cities: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
