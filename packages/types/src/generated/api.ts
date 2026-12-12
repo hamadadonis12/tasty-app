@@ -388,6 +388,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/ads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The banners that apply where the customer is, in display order */
+        get: operations["customer.ads.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/ads/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Banners seen and tapped since the last batch */
+        post: operations["customer.ads.events"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.ads.index"];
+        put?: never;
+        post: operations["admin.ads.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ads/dishes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A restaurant's dishes, for a banner that opens one */
+        get: operations["admin.ads.dishes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ads/{banner}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.ads.show"];
+        put?: never;
+        post?: never;
+        delete: operations["admin.ads.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["admin.ads.update"];
+        trace?: never;
+    };
+    "/admin/ads/{banner}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.ads.image"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/addresses": {
         parameters: {
             query?: never;
@@ -1411,6 +1510,155 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/owner/restaurants/{restaurant}/compliance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the restaurant stands: documents, contract, payout account, and whether it may go live */
+        get: operations["owner.restaurants.compliance.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/restaurants/{restaurant}/compliance/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one paper: a photo (JPEG, PNG) or a PDF, up to 5 MB. Replaces one
+         *     of the same type still waiting for review
+         */
+        post: operations["owner.restaurants.compliance.documents.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/restaurants/{restaurant}/compliance/contract/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept the contract version shown. Who, when and from which address are kept */
+        post: operations["owner.restaurants.compliance.contract.accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/restaurants/{restaurant}/compliance/payout-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A new payout account: checked by TastyLife, used 24 hours later at the earliest */
+        post: operations["owner.restaurants.compliance.payout-account.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/privacy/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Each choice with its current answer, and every answer given before.
+         *     `answered: false` means the person has never been asked: the app asks
+         *     at the right moment (analytics on first launch, marketing after the
+         *     first order)
+         */
+        get: operations["customer.privacy.consents.show"];
+        /**
+         * Give or withdraw one or more choices. Only changes are recorded.
+         *     `source` says where the person answered
+         */
+        put: operations["customer.privacy.consents.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/driver/privacy/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Each choice with its current answer, and every answer given before.
+         *     `answered: false` means the person has never been asked: the app asks
+         *     at the right moment (analytics on first launch, marketing after the
+         *     first order)
+         */
+        get: operations["driver.privacy.consents.show"];
+        /**
+         * Give or withdraw one or more choices. Only changes are recorded.
+         *     `source` says where the person answered
+         */
+        put: operations["driver.privacy.consents.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/privacy/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Each choice with its current answer, and every answer given before.
+         *     `answered: false` means the person has never been asked: the app asks
+         *     at the right moment (analytics on first launch, marketing after the
+         *     first order)
+         */
+        get: operations["owner.privacy.consents.show"];
+        /**
+         * Give or withdraw one or more choices. Only changes are recorded.
+         *     `source` says where the person answered
+         */
+        put: operations["owner.privacy.consents.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/orders/{order}/customer-phone": {
         parameters: {
             query?: never;
@@ -1546,6 +1794,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["admin.dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/deals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customer.deals.index"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4199,6 +4463,56 @@ export interface paths {
         patch: operations["owner.menu.options.update"];
         trace?: never;
     };
+    "/owner/branches/{branch}/menu/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rows from the table: {items: [{id, price_centimes?, availability?, category_id?}], dry_run?} */
+        patch: operations["owner.menu.bulk"];
+        trace?: never;
+    };
+    "/owner/branches/{branch}/menu/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A spreadsheet (CSV), as exported below */
+        post: operations["owner.menu.import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/menu/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["owner.menu.export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/owner/branches/{branch}/menu/categories/{category}/serving-times": {
         parameters: {
             query?: never;
@@ -4507,6 +4821,121 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["customer.notification-settings.update"];
+        trace?: never;
+    };
+    "/owner/branches/{branch}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Offers that apply to this branch: its own and the restaurant-wide ones */
+        get: operations["owner.offers.index"];
+        put?: never;
+        post: operations["owner.offers.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/offers/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What customers would read, for the form as it stands. Saves nothing */
+        post: operations["owner.offers.preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/offers/{offer}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["owner.offers.update"];
+        trace?: never;
+    };
+    "/owner/branches/{branch}/offers/{offer}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause, resume or end */
+        post: operations["owner.offers.state"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.offers.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/offers/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.offers.settings"];
+        put: operations["admin.offers.settings.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/offers/{offer}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.offers.review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/owner/restaurants/{restaurant}/setup": {
@@ -5502,6 +5931,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/owner/branches/{branch}/reports/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The same figures as a spreadsheet (restaurant portal, "Sales reports"):
+         *     one file with a section per table, headings in the reader's language,
+         *     amounts in the currency's main unit (francs, dollars) rather than
+         *     centimes
+         */
+        get: operations["owner.branches.reports.export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/owner/restaurants": {
         parameters: {
             query?: never;
@@ -5663,6 +6114,339 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["admin.restaurant-applications.reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/restaurants/{restaurant}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["owner.restaurants.images.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/restaurants/{restaurant}/images/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["owner.restaurants.images.store"];
+        delete: operations["owner.restaurants.images.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["owner.branches.cover.store"];
+        delete: operations["owner.branches.cover.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/restaurants/{restaurant}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.restaurants.images.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/restaurants/{restaurant}/images/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.restaurants.images.store"];
+        delete: operations["admin.restaurants.images.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/branches/{branch}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.branches.cover.store"];
+        delete: operations["admin.branches.cover.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/restaurant-kyc/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The review queue: papers waiting, oldest first (`pending`); approved
+         *     papers that have expired or expire within 30 days (`expiring`); or
+         *     every paper of a status
+         */
+        get: operations["admin.restaurant-kyc.documents.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/restaurant-kyc/documents/{document}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The file, for the reviewer. Audited */
+        get: operations["admin.restaurant-kyc.documents.file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/restaurant-kyc/documents/{document}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve (with the expiry date for an ID or health permit) or refuse with a reason */
+        post: operations["admin.restaurant-kyc.documents.review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/restaurant-kyc/restaurants/{restaurant}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One restaurant: where it stands, every paper sent, every payout account given */
+        get: operations["admin.restaurant-kyc.restaurants.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/restaurant-kyc/contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every version, newest first; general and negotiated ones together */
+        get: operations["admin.restaurant-kyc.contracts.index"];
+        put?: never;
+        /** A draft: for every restaurant, or for one (`restaurant_id`) whose terms were negotiated */
+        post: operations["admin.restaurant-kyc.contracts.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/restaurant-kyc/contracts/{contract}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a version in force; the restaurants it covers must accept it before going live */
+        post: operations["admin.restaurant-kyc.contracts.publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/restaurant-kyc/payout-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Changes waiting for a check, oldest first; or every account of a status. Masked */
+        get: operations["admin.restaurant-kyc.payout-accounts.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/restaurant-kyc/payout-accounts/{account}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The full details, for checking them with the owner or the network. Audited */
+        get: operations["admin.restaurant-kyc.payout-accounts.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/restaurant-kyc/payout-accounts/{account}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.restaurant-kyc.payout-accounts.verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/restaurant-kyc/payout-accounts/{account}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.restaurant-kyc.payout-accounts.reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/restaurants/{restaurant}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customer.restaurants.reviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["owner.reviews.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/reviews/{rating}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["owner.reviews.reply"];
+        post?: never;
+        delete: operations["owner.reviews.reply.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/reviews/{rating}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["owner.reviews.report"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6194,6 +6978,18 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AdPlacement
+         * @description Where a promoted banner appears in the customer app.
+         * @enum {string}
+         */
+        AdPlacement: "home_carousel" | "picked_for_you";
+        /**
+         * AdTargetType
+         * @description What a tap on a promoted banner opens.
+         * @enum {string}
+         */
+        AdTargetType: "restaurant" | "dish" | "cuisine" | "promo_code" | "app_link";
+        /**
          * AutoResolution
          * @description Automatic resolution of a problem reported on an order (package "After
          *      * ordering", item 2; docs/ops/order-help.md).
@@ -6341,6 +7137,9 @@ export interface components {
             tip_added_at: string | null;
             leave_at_door: boolean;
             rating_prompt_seen_at: string | null;
+            offer_id: number | null;
+            offer_discount_centimes: number;
+            offer_terms: unknown[] | null;
         };
         /**
          * OrderPaymentMethod
@@ -8242,6 +9041,623 @@ export interface operations {
             };
         };
     };
+    "customer.ads.index": {
+        parameters: {
+            query: {
+                lat: number;
+                lng: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            home_carousel: {
+                                [key: string]: unknown;
+                            }[];
+                            picked_for_you: {
+                                [key: string]: unknown;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customer.ads.events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    events: {
+                        /** Format: uuid */
+                        banner_id: string;
+                        /** @enum {string} */
+                        kind: "impression" | "tap";
+                    }[];
+                };
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            counted: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.ads.index": {
+        parameters: {
+            query?: {
+                placement?: components["schemas"]["AdPlacement"] | null;
+                per_page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.ads.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    title: string;
+                    placement: components["schemas"]["AdPlacement"];
+                    target_type: components["schemas"]["AdTargetType"];
+                    /** Format: uuid */
+                    target_restaurant_id?: string | null;
+                    /** Format: uuid */
+                    target_item_id?: string | null;
+                    target_cuisine?: string | null;
+                    /** @description Letters, digits and dashes, as discount codes are written. */
+                    target_promo_code?: string | null;
+                    /** @enum {string|null} */
+                    target_app_path?: "/rewards" | "/orders" | "/favourites" | "/search" | "/explore" | "/help" | null;
+                    /** Format: date-time */
+                    starts_at: string;
+                    /** Format: date-time */
+                    ends_at?: string | null;
+                    position?: number;
+                    active?: boolean;
+                    city_ids?: string[];
+                    zone_ids?: string[];
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 5120 kilobytes.
+                     */
+                    image?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            title: string;
+                            /** @enum {string} */
+                            placement: "home_carousel" | "picked_for_you";
+                            /** @enum {string} */
+                            placement_label: "Accueil — carrousel du haut" | "Accueil — rangée « Choisis pour vous »";
+                            image_url: string | null;
+                            image_sizes: unknown[];
+                            target: {
+                                /** @enum {string} */
+                                type: "restaurant" | "dish" | "cuisine" | "promo_code" | "app_link";
+                                /** @enum {string} */
+                                label: "Restaurant" | "Plat" | "Cuisine" | "Code promo" | "Écran de l'application";
+                                restaurant_id: string | null;
+                                restaurant_name: string | null;
+                                item_id: string | null;
+                                item_name: string | null;
+                                cuisine: string | null;
+                                promo_code: unknown;
+                                app_path: unknown;
+                            };
+                            cities: string;
+                            zones: string;
+                            starts_at: string;
+                            ends_at: string | null;
+                            position: number;
+                            active: boolean;
+                            /** @description Switched on and inside its dates right now. */
+                            running: boolean;
+                            stats: {
+                                impressions: string | 0;
+                                taps: string | 0;
+                                /** @description Taps per hundred views, to one decimal; null before any view. */
+                                tap_rate_percent: number | null;
+                            };
+                            created_at: string | null;
+                            updated_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.ads.dishes": {
+        parameters: {
+            query: {
+                restaurant_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                        }[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.ads.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                banner: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.ads.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                banner: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.ads.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                banner: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    title?: string;
+                    placement?: components["schemas"]["AdPlacement"];
+                    target_type?: components["schemas"]["AdTargetType"];
+                    /** Format: uuid */
+                    target_restaurant_id?: string | null;
+                    /** Format: uuid */
+                    target_item_id?: string | null;
+                    target_cuisine?: string | null;
+                    /** @description Letters, digits and dashes, as discount codes are written. */
+                    target_promo_code?: string | null;
+                    /** @enum {string|null} */
+                    target_app_path?: "/rewards" | "/orders" | "/favourites" | "/search" | "/explore" | "/help" | null;
+                    /** Format: date-time */
+                    starts_at?: string;
+                    /** Format: date-time */
+                    ends_at?: string | null;
+                    position?: number;
+                    active?: boolean;
+                    city_ids?: string[];
+                    zone_ids?: string[];
+                    image?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            title: string;
+                            /** @enum {string} */
+                            placement: "home_carousel" | "picked_for_you";
+                            /** @enum {string} */
+                            placement_label: "Accueil — carrousel du haut" | "Accueil — rangée « Choisis pour vous »";
+                            image_url: string | null;
+                            image_sizes: unknown[];
+                            target: {
+                                /** @enum {string} */
+                                type: "restaurant" | "dish" | "cuisine" | "promo_code" | "app_link";
+                                /** @enum {string} */
+                                label: "Restaurant" | "Plat" | "Cuisine" | "Code promo" | "Écran de l'application";
+                                restaurant_id: string | null;
+                                restaurant_name: string | null;
+                                item_id: string | null;
+                                item_name: string | null;
+                                cuisine: string | null;
+                                promo_code: unknown;
+                                app_path: unknown;
+                            };
+                            cities: string;
+                            zones: string;
+                            starts_at: string;
+                            ends_at: string | null;
+                            position: number;
+                            active: boolean;
+                            /** @description Switched on and inside its dates right now. */
+                            running: boolean;
+                            stats: {
+                                impressions: string;
+                                taps: string;
+                                /** @description Taps per hundred views, to one decimal; null before any view. */
+                                tap_rate_percent: number | null;
+                            };
+                            created_at: string | null;
+                            updated_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.ads.image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                banner: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 5120 kilobytes.
+                     */
+                    image: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            title: string;
+                            /** @enum {string} */
+                            placement: "home_carousel" | "picked_for_you";
+                            /** @enum {string} */
+                            placement_label: "Accueil — carrousel du haut" | "Accueil — rangée « Choisis pour vous »";
+                            image_url: string | null;
+                            image_sizes: unknown[];
+                            target: {
+                                /** @enum {string} */
+                                type: "restaurant" | "dish" | "cuisine" | "promo_code" | "app_link";
+                                /** @enum {string} */
+                                label: "Restaurant" | "Plat" | "Cuisine" | "Code promo" | "Écran de l'application";
+                                restaurant_id: string | null;
+                                restaurant_name: string | null;
+                                item_id: string | null;
+                                item_name: string | null;
+                                cuisine: string | null;
+                                promo_code: unknown;
+                                app_path: unknown;
+                            };
+                            cities: string;
+                            zones: string;
+                            starts_at: string;
+                            ends_at: string | null;
+                            position: number;
+                            active: boolean;
+                            /** @description Switched on and inside its dates right now. */
+                            running: boolean;
+                            stats: {
+                                impressions: string;
+                                taps: string;
+                                /** @description Taps per hundred views, to one decimal; null before any view. */
+                                tap_rate_percent: number | null;
+                            };
+                            created_at: string | null;
+                            updated_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "customer.addresses.index": {
         parameters: {
             query?: never;
@@ -9884,6 +11300,15 @@ export interface operations {
                                 dietary: unknown[];
                                 allergens: unknown[];
                             };
+                            /** @description Every privacy choice they made, and when (close-out A6). */
+                            consents: {
+                                purpose: string;
+                                given: boolean;
+                                version: string;
+                                source: string;
+                                as: string;
+                                at: string | null;
+                            }[];
                             loyalty: {
                                 reason: unknown;
                                 points: number;
@@ -12087,6 +13512,8 @@ export interface operations {
             query?: {
                 status?: "published" | "hidden" | null;
                 with_comment?: boolean | null;
+                /** @description Reported by the restaurant as abusive (restaurant portal, "Reviews"), oldest report first. */
+                reported?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -13419,6 +14846,878 @@ export interface operations {
             };
         };
     };
+    "owner.restaurants.compliance.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            restaurant: {
+                                id: string;
+                                name: string;
+                            };
+                            ready: boolean;
+                            /** @description What is left, in the order the owner works through it. */
+                            missing: unknown[];
+                            documents: unknown[];
+                            missing_documents: unknown[];
+                            contract: {
+                                in_force: {
+                                    [key: string]: unknown;
+                                } | null;
+                                must_accept: boolean;
+                                accepted_at: string | null;
+                                last_accepted_version: string | null;
+                                last_accepted_at: string | null;
+                            };
+                            payout_account: {
+                                verified: boolean;
+                                in_use: {
+                                    id: string;
+                                    method: string;
+                                    network: string | null;
+                                    label: string;
+                                    status: string;
+                                    state: string;
+                                    submitted_at: string;
+                                    verified_at: string | null;
+                                    usable_from: string;
+                                    rejected_at: string | null;
+                                    rejection_reason: string | null;
+                                } | null;
+                                waiting: {
+                                    id: string;
+                                    method: string;
+                                    network: string | null;
+                                    label: string;
+                                    status: string;
+                                    state: string;
+                                    submitted_at: string;
+                                    verified_at: string | null;
+                                    usable_from: string;
+                                    rejected_at: string | null;
+                                    rejection_reason: string | null;
+                                } | null;
+                                rejected: {
+                                    id: string;
+                                    method: string;
+                                    network: string | null;
+                                    label: string;
+                                    status: string;
+                                    state: string;
+                                    submitted_at: string;
+                                    verified_at: string | null;
+                                    usable_from: string;
+                                    rejected_at: string | null;
+                                    rejection_reason: string | null;
+                                } | null;
+                                networks: {
+                                    code: string;
+                                    name: string;
+                                }[];
+                                /** @constant */
+                                hold_hours: 24;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.restaurants.compliance.documents.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @enum {string} */
+                    type: "rccm" | "id_nat" | "nif" | "owner_id" | "health_permit";
+                    /**
+                     * Format: binary
+                     * @description 5 MB: the portal sends it through a server action capped at 6 MB.
+                     */
+                    file: string;
+                    /** Format: date */
+                    expires_on?: string | null;
+                    reference?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            type: string;
+                            status: string;
+                            reference: string | null;
+                            expires_on: string | null;
+                            uploaded_at: string | null;
+                            reviewed_at: string | null;
+                            review_note: string | null;
+                            file_available: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "owner.restaurants.compliance.contract.accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            restaurant: {
+                                id: string;
+                                name: string;
+                            };
+                            ready: boolean;
+                            /** @description What is left, in the order the owner works through it. */
+                            missing: unknown[];
+                            documents: unknown[];
+                            missing_documents: unknown[];
+                            contract: {
+                                in_force: {
+                                    [key: string]: unknown;
+                                } | null;
+                                must_accept: boolean;
+                                accepted_at: string | null;
+                                last_accepted_version: string | null;
+                                last_accepted_at: string | null;
+                            };
+                            payout_account: {
+                                verified: boolean;
+                                in_use: {
+                                    id: string;
+                                    method: string;
+                                    network: string | null;
+                                    label: string;
+                                    status: string;
+                                    state: string;
+                                    submitted_at: string;
+                                    verified_at: string | null;
+                                    usable_from: string;
+                                    rejected_at: string | null;
+                                    rejection_reason: string | null;
+                                } | null;
+                                waiting: {
+                                    id: string;
+                                    method: string;
+                                    network: string | null;
+                                    label: string;
+                                    status: string;
+                                    state: string;
+                                    submitted_at: string;
+                                    verified_at: string | null;
+                                    usable_from: string;
+                                    rejected_at: string | null;
+                                    rejection_reason: string | null;
+                                } | null;
+                                rejected: {
+                                    id: string;
+                                    method: string;
+                                    network: string | null;
+                                    label: string;
+                                    status: string;
+                                    state: string;
+                                    submitted_at: string;
+                                    verified_at: string | null;
+                                    usable_from: string;
+                                    rejected_at: string | null;
+                                    rejection_reason: string | null;
+                                } | null;
+                                networks: {
+                                    code: string;
+                                    name: string;
+                                }[];
+                                /** @constant */
+                                hold_hours: 24;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "owner.restaurants.compliance.payout-account.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    method: "mobile_money" | "bank";
+                    /** @enum {string|null} */
+                    network?: "mpesa" | "orange_money" | "airtel_money" | "afrimoney" | null;
+                    phone?: string | null;
+                    bank_name?: string | null;
+                    account_number?: string | null;
+                    holder_name: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            restaurant: {
+                                id: string;
+                                name: string;
+                            };
+                            ready: boolean;
+                            /** @description What is left, in the order the owner works through it. */
+                            missing: unknown[];
+                            documents: unknown[];
+                            missing_documents: unknown[];
+                            contract: {
+                                in_force: {
+                                    [key: string]: unknown;
+                                } | null;
+                                must_accept: boolean;
+                                accepted_at: string | null;
+                                last_accepted_version: string | null;
+                                last_accepted_at: string | null;
+                            };
+                            payout_account: {
+                                verified: boolean;
+                                in_use: {
+                                    id: string;
+                                    method: string;
+                                    network: string | null;
+                                    label: string;
+                                    status: string;
+                                    state: string;
+                                    submitted_at: string;
+                                    verified_at: string | null;
+                                    usable_from: string;
+                                    rejected_at: string | null;
+                                    rejection_reason: string | null;
+                                } | null;
+                                waiting: {
+                                    id: string;
+                                    method: string;
+                                    network: string | null;
+                                    label: string;
+                                    status: string;
+                                    state: string;
+                                    submitted_at: string;
+                                    verified_at: string | null;
+                                    usable_from: string;
+                                    rejected_at: string | null;
+                                    rejection_reason: string | null;
+                                } | null;
+                                rejected: {
+                                    id: string;
+                                    method: string;
+                                    network: string | null;
+                                    label: string;
+                                    status: string;
+                                    state: string;
+                                    submitted_at: string;
+                                    verified_at: string | null;
+                                    usable_from: string;
+                                    rejected_at: string | null;
+                                    rejection_reason: string | null;
+                                } | null;
+                                networks: {
+                                    code: string;
+                                    name: string;
+                                }[];
+                                /** @constant */
+                                hold_hours: 24;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customer.privacy.consents.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            consents: unknown[];
+                            history: {
+                                purpose: string;
+                                given: boolean;
+                                version: string;
+                                source: string;
+                                as: string;
+                                at: string | null;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "customer.privacy.consents.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    consents: {
+                        purpose: string;
+                        given: boolean;
+                    }[];
+                    /** @enum {string} */
+                    source: "settings" | "first_launch" | "after_first_order" | "portal" | "support";
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            consents: unknown[];
+                            history: {
+                                purpose: string;
+                                given: boolean;
+                                version: string;
+                                source: string;
+                                as: string;
+                                at: string | null;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "driver.privacy.consents.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            consents: unknown[];
+                            history: {
+                                purpose: string;
+                                given: boolean;
+                                version: string;
+                                source: string;
+                                as: string;
+                                at: string | null;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "driver.privacy.consents.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    consents: {
+                        purpose: string;
+                        given: boolean;
+                    }[];
+                    /** @enum {string} */
+                    source: "settings" | "first_launch" | "after_first_order" | "portal" | "support";
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            consents: unknown[];
+                            history: {
+                                purpose: string;
+                                given: boolean;
+                                version: string;
+                                source: string;
+                                as: string;
+                                at: string | null;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "owner.privacy.consents.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            consents: unknown[];
+                            history: {
+                                purpose: string;
+                                given: boolean;
+                                version: string;
+                                source: string;
+                                as: string;
+                                at: string | null;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.privacy.consents.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    consents: {
+                        purpose: string;
+                        given: boolean;
+                    }[];
+                    /** @enum {string} */
+                    source: "settings" | "first_launch" | "after_first_order" | "portal" | "support";
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            consents: unknown[];
+                            history: {
+                                purpose: string;
+                                given: boolean;
+                                version: string;
+                                source: string;
+                                as: string;
+                                at: string | null;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "admin.orders.customer-phone": {
         parameters: {
             query?: never;
@@ -13921,6 +16220,48 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "customer.deals.index": {
+        parameters: {
+            query?: {
+                city_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[][];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "admin.deliveries.index": {
@@ -15089,7 +17430,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown;
+                        data: string;
                         meta: unknown[];
                     } | {
                         data: {
@@ -21084,6 +23425,7 @@ export interface operations {
                              *     a driver's cash from customers), taken off the net (review F1, F4).
                              */
                             cash_held_minor: number;
+                            offers_minor: number;
                             net_minor: number;
                             /**
                              * @description Which way the money goes: to the party, or owed by it to
@@ -21108,6 +23450,7 @@ export interface operations {
                                 commission_minor: number;
                                 adjustment_minor: number;
                                 cash_held_minor: number;
+                                offer_minor: number;
                                 net_minor: number;
                             }[];
                         };
@@ -21906,6 +24249,7 @@ export interface operations {
                              *     a driver's cash from customers), taken off the net (review F1, F4).
                              */
                             cash_held_minor: number;
+                            offers_minor: number;
                             net_minor: number;
                             /**
                              * @description Which way the money goes: to the party, or owed by it to
@@ -21930,6 +24274,7 @@ export interface operations {
                                 commission_minor: number;
                                 adjustment_minor: number;
                                 cash_held_minor: number;
+                                offer_minor: number;
                                 net_minor: number;
                             }[];
                         };
@@ -22057,6 +24402,7 @@ export interface operations {
                              *     a driver's cash from customers), taken off the net (review F1, F4).
                              */
                             cash_held_minor: number;
+                            offers_minor: number;
                             net_minor: number;
                             /**
                              * @description Which way the money goes: to the party, or owed by it to
@@ -22081,6 +24427,7 @@ export interface operations {
                                 commission_minor: number;
                                 adjustment_minor: number;
                                 cash_held_minor: number;
+                                offer_minor: number;
                                 net_minor: number;
                             }[];
                         };
@@ -25392,6 +27739,12 @@ export interface operations {
                                     description: string | null;
                                     price_centimes: number;
                                     image_url: null;
+                                    /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                                    image_variants: {
+                                        thumb: null;
+                                        medium: null;
+                                    };
+                                    category_id: string;
                                     position: number;
                                     /** @enum {string} */
                                     availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -25632,6 +27985,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -25787,6 +28146,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -25898,6 +28263,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -26070,6 +28441,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -26171,6 +28548,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -26271,6 +28654,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -26371,6 +28760,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -26478,6 +28873,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -26579,6 +28980,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -26686,6 +29093,12 @@ export interface operations {
                             description: string | null;
                             price_centimes: number;
                             image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
                             position: number;
                             /** @enum {string} */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
@@ -26761,6 +29174,244 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.menu.bulk": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        /** Format: uuid */
+                        id: string;
+                        price_centimes?: number | null;
+                        availability?: string | null;
+                        /** Format: uuid */
+                        category_id?: string | null;
+                    }[];
+                    dry_run?: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            dry_run: boolean;
+                            valid: boolean;
+                            saved: number;
+                            summary: {
+                                /** @constant */
+                                update: 0;
+                                /** @constant */
+                                create: 0;
+                                /** @constant */
+                                unchanged: 0;
+                                /** @constant */
+                                problems: 0;
+                            } | {
+                                /** @constant */
+                                update: 0;
+                                /** @constant */
+                                create: 0;
+                                /** @constant */
+                                unchanged: 0;
+                                /** @constant */
+                                problems: 1;
+                            };
+                            rows: unknown[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.menu.import": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 1024 kilobytes.
+                     */
+                    file: string;
+                    dry_run?: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            dry_run: boolean;
+                            valid: boolean;
+                            saved: number;
+                            summary: {
+                                /** @constant */
+                                update: 0;
+                                /** @constant */
+                                create: 0;
+                                /** @constant */
+                                unchanged: 0;
+                                /** @constant */
+                                problems: 0;
+                            } | {
+                                /** @constant */
+                                update: 0;
+                                /** @constant */
+                                create: 0;
+                                /** @constant */
+                                unchanged: 0;
+                                /** @constant */
+                                problems: 1;
+                            };
+                            rows: unknown[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.menu.export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=UTF-8": string;
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     "owner.menu.categories.serving-times": {
@@ -27948,6 +30599,659 @@ export interface operations {
             };
         };
     };
+    "owner.offers.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            name: unknown;
+                            kind: string | null;
+                            percent_bps: number;
+                            amount_minor: number;
+                            max_discount_minor: unknown;
+                            buy_quantity: number;
+                            get_quantity: number;
+                            currency: unknown;
+                            scope: string | null;
+                            targets: {
+                                id: unknown;
+                                name: unknown;
+                            }[] | {
+                                id: string;
+                                name: string;
+                            }[];
+                            branch: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            min_subtotal_minor: number;
+                            schedule: unknown;
+                            /** @description On the branch's clock (with its offset), as the portal's form types them. */
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            max_uses_total: unknown;
+                            max_uses_per_customer: unknown;
+                            uses_count: number;
+                            state: string | null;
+                            state_label: string | null;
+                            review_status: string | null;
+                            review_note: unknown;
+                            /** @description Whether a customer ordering now would get it (dates, times, limits). */
+                            live_now: boolean;
+                            customer_text: {
+                                headline: string;
+                                conditions: string[];
+                            };
+                            created_at: string | null;
+                        }[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.offers.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            name: unknown;
+                            kind: string | null;
+                            percent_bps: number;
+                            amount_minor: number;
+                            max_discount_minor: unknown;
+                            buy_quantity: number;
+                            get_quantity: number;
+                            currency: unknown;
+                            scope: string | null;
+                            targets: {
+                                id: unknown;
+                                name: unknown;
+                            }[] | {
+                                id: string;
+                                name: string;
+                            }[];
+                            branch: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            min_subtotal_minor: number;
+                            schedule: unknown;
+                            /** @description On the branch's clock (with its offset), as the portal's form types them. */
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            max_uses_total: unknown;
+                            max_uses_per_customer: unknown;
+                            uses_count: number;
+                            state: string | null;
+                            state_label: string | null;
+                            review_status: string | null;
+                            review_note: unknown;
+                            /** @description Whether a customer ordering now would get it (dates, times, limits). */
+                            live_now: boolean;
+                            customer_text: {
+                                headline: string;
+                                conditions: string[];
+                            };
+                            created_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.offers.preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            headline: string;
+                            conditions: string[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.offers.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+                offer: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            name: unknown;
+                            kind: string | null;
+                            percent_bps: number;
+                            amount_minor: number;
+                            max_discount_minor: unknown;
+                            buy_quantity: number;
+                            get_quantity: number;
+                            currency: unknown;
+                            scope: string | null;
+                            targets: {
+                                id: unknown;
+                                name: unknown;
+                            }[] | {
+                                id: string;
+                                name: string;
+                            }[];
+                            branch: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            min_subtotal_minor: number;
+                            schedule: unknown;
+                            /** @description On the branch's clock (with its offset), as the portal's form types them. */
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            max_uses_total: unknown;
+                            max_uses_per_customer: unknown;
+                            uses_count: number;
+                            state: string | null;
+                            state_label: string | null;
+                            review_status: string | null;
+                            review_note: unknown;
+                            /** @description Whether a customer ordering now would get it (dates, times, limits). */
+                            live_now: boolean;
+                            customer_text: {
+                                headline: string;
+                                conditions: string[];
+                            };
+                            created_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.offers.state": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+                offer: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    state: "paused" | "active" | "stopped";
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            name: unknown;
+                            kind: string | null;
+                            percent_bps: number;
+                            amount_minor: number;
+                            max_discount_minor: unknown;
+                            buy_quantity: number;
+                            get_quantity: number;
+                            currency: unknown;
+                            scope: string | null;
+                            targets: {
+                                id: unknown;
+                                name: unknown;
+                            }[] | {
+                                id: string;
+                                name: string;
+                            }[];
+                            branch: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            min_subtotal_minor: number;
+                            schedule: unknown;
+                            /** @description On the branch's clock (with its offset), as the portal's form types them. */
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            max_uses_total: unknown;
+                            max_uses_per_customer: unknown;
+                            uses_count: number;
+                            state: string | null;
+                            state_label: string | null;
+                            review_status: string | null;
+                            review_note: unknown;
+                            /** @description Whether a customer ordering now would get it (dates, times, limits). */
+                            live_now: boolean;
+                            customer_text: {
+                                headline: string;
+                                conditions: string[];
+                            };
+                            created_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.offers.index": {
+        parameters: {
+            query?: {
+                review?: "approved" | "pending" | "rejected" | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.offers.settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            require_approval: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.offers.settings.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    require_approval: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            require_approval: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.offers.review": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                offer: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    decision: "approve" | "reject";
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            review_status: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "owner.restaurants.setup": {
         parameters: {
             query?: never;
@@ -27993,6 +31297,11 @@ export interface operations {
                                     /** @constant */
                                     key: "menu";
                                     done: boolean;
+                                },
+                                {
+                                    /** @constant */
+                                    key: "compliance";
+                                    done: string;
                                 }
                             ];
                         };
@@ -28268,6 +31577,11 @@ export interface operations {
                                     /** @constant */
                                     key: "menu";
                                     done: boolean;
+                                },
+                                {
+                                    /** @constant */
+                                    key: "compliance";
+                                    done: string;
                                 }
                             ];
                         };
@@ -28446,6 +31760,11 @@ export interface operations {
                                     /** @constant */
                                     key: "menu";
                                     done: boolean;
+                                },
+                                {
+                                    /** @constant */
+                                    key: "compliance";
+                                    done: string;
                                 }
                             ];
                         };
@@ -28560,6 +31879,17 @@ export interface operations {
                                 valid: boolean;
                                 reason: string | null;
                                 message: string | null;
+                            } | null;
+                            /**
+                             * @description The restaurant's offer applied, or null: its words, and what it
+                             *     takes off the food and the delivery fee. In payable_total_centimes.
+                             */
+                            offer: {
+                                id: string;
+                                label: string;
+                                food_centimes: string;
+                                delivery_centimes: string;
+                                amount_centimes: string;
                             } | null;
                             lines: unknown[];
                             /** @constant */
@@ -32987,10 +36317,7 @@ export interface operations {
     };
     "owner.branches.reports": {
         parameters: {
-            query?: {
-                from?: string | null;
-                to?: string | null;
-            };
+            query?: never;
             header?: never;
             path: {
                 branch: string;
@@ -33056,6 +36383,42 @@ export interface operations {
                                 reason: string | "Non enregistré";
                                 count: number;
                             }[];
+                            /** @description Ten best sellers (top_items keeps its five for older portals). */
+                            best_dishes: {
+                                name: string;
+                                quantity: number;
+                                revenue_centimes: number;
+                                currency: string;
+                            }[];
+                            /**
+                             * @description When orders come in: a count per day of the week (1 = Monday)
+                             *     and hour, on the branch's clock, every cell present.
+                             */
+                            busy_hours: {
+                                day: number;
+                                hour: number;
+                                orders: string | 0;
+                            }[];
+                            /** @description Customers' stars per week (Monday to Sunday), published ratings only. */
+                            ratings_trend: {
+                                week_of: string;
+                                ratings: number;
+                                average: number | null;
+                            }[];
+                            /**
+                             * @description The same length of time just before, to compare with: the
+                             *     figures that matter for "better or worse than last time".
+                             */
+                            previous: unknown[];
+                            current: {
+                                orders_placed: number;
+                                orders_delivered: number;
+                                orders_cancelled: number;
+                                revenue_centimes: number;
+                                average_order_centimes: number;
+                                average_rating: number | null;
+                                ratings: number;
+                            };
                         };
                         meta: unknown[];
                     } | {
@@ -33087,7 +36450,61 @@ export interface operations {
                 };
                 content?: never;
             };
-            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.branches.reports.export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=UTF-8": string;
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "owner.restaurants.index": {
@@ -33288,23 +36705,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | unknown[] | {
-                            id: string;
-                            name: string;
-                            slug: string;
-                            /** @enum {string} */
-                            status: "pending" | "active" | "suspended" | "closed";
-                            status_reason: string | null;
-                            is_orderable: boolean;
-                            branch_count: number;
-                            /**
-                             * @description Where the status may go next (G-176), so the console offers
-                             *     only those.
-                             */
-                            allowed_statuses: unknown[];
-                            /** @description The owner asked to go live (G-120). */
-                            setup_submitted_at: string | null;
-                        };
+                        data: string | unknown[];
                         meta: unknown[];
                     } | {
                         data: {
@@ -33365,23 +36766,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | unknown[] | {
-                            id: string;
-                            name: string;
-                            slug: string;
-                            /** @enum {string} */
-                            status: "pending" | "active" | "suspended" | "closed";
-                            status_reason: string | null;
-                            is_orderable: boolean;
-                            branch_count: number;
-                            /**
-                             * @description Where the status may go next (G-176), so the console offers
-                             *     only those.
-                             */
-                            allowed_statuses: unknown[];
-                            /** @description The owner asked to go live (G-120). */
-                            setup_submitted_at: string | null;
-                        };
+                        data: string | unknown[];
                         meta: unknown[];
                     } | {
                         data: {
@@ -33724,6 +37109,11 @@ export interface operations {
                                             /** @constant */
                                             key: "menu";
                                             done: boolean;
+                                        },
+                                        {
+                                            /** @constant */
+                                            key: "compliance";
+                                            done: string;
                                         }
                                     ];
                                 };
@@ -33767,6 +37157,1505 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.restaurants.images.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.restaurants.images.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 5120 kilobytes.
+                     */
+                    image: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.restaurants.images.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.branches.cover.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 5120 kilobytes.
+                     */
+                    image: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.branches.cover.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.restaurants.images.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.restaurants.images.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 5120 kilobytes.
+                     */
+                    image: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.restaurants.images.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.branches.cover.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 5120 kilobytes.
+                     */
+                    image: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.branches.cover.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.restaurant-kyc.documents.index": {
+        parameters: {
+            query?: {
+                status?: "pending" | "expiring" | "approved" | "rejected" | "all" | null;
+                per_page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.restaurant-kyc.documents.file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: "private, no-store";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.restaurant-kyc.documents.review": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                document: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    decision: "approved" | "rejected";
+                    /** Format: date */
+                    expires_on?: string | null;
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            type: string;
+                            status: string;
+                            reference: string | null;
+                            expires_on: string | null;
+                            uploaded_at: string | null;
+                            reviewed_at: string | null;
+                            review_note: string | null;
+                            file_available: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.restaurant-kyc.restaurants.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.restaurant-kyc.contracts.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.restaurant-kyc.contracts.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: string;
+                    title: string;
+                    body: string;
+                    commission_bps: number;
+                    payout_terms: string;
+                    /** @enum {string|null} */
+                    language?: "fr" | "en" | "ln" | null;
+                    /** Format: uuid */
+                    restaurant_id?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.restaurant-kyc.contracts.publish": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                contract: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.restaurant-kyc.payout-accounts.index": {
+        parameters: {
+            query?: {
+                status?: "pending" | "verified" | "rejected" | "withdrawn" | "all" | null;
+                per_page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.restaurant-kyc.payout-accounts.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.restaurant-kyc.payout-accounts.verify": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            method: string;
+                            network: string | null;
+                            label: string;
+                            status: string;
+                            state: string;
+                            submitted_at: string;
+                            verified_at: string | null;
+                            usable_from: string;
+                            rejected_at: string | null;
+                            rejection_reason: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.restaurant-kyc.payout-accounts.reject": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                account: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            method: string;
+                            network: string | null;
+                            label: string;
+                            status: string;
+                            state: string;
+                            submitted_at: string;
+                            verified_at: string | null;
+                            usable_from: string;
+                            rejected_at: string | null;
+                            rejection_reason: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "customer.restaurants.reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "owner.reviews.index": {
+        parameters: {
+            query?: {
+                score?: number | null;
+                filter?: "all" | "with_comment" | "unanswered" | "reported" | null;
+            };
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.reviews.reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+                rating: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reply: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            order_reference: string | null;
+                            branch: string | null;
+                            score: number;
+                            comment: unknown;
+                            created_at: string | null;
+                            reply: unknown;
+                            replied_at: string | null;
+                            reported: boolean;
+                            report_reason: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "owner.reviews.reply.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+                rating: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            order_reference: string | null;
+                            branch: string | null;
+                            score: number;
+                            comment: unknown;
+                            created_at: string | null;
+                            reply: unknown;
+                            replied_at: string | null;
+                            reported: boolean;
+                            report_reason: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.reviews.report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+                rating: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    reason: "abusive" | "personal_information" | "not_about_order" | "spam" | "other";
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            order_reference: string | null;
+                            branch: string | null;
+                            score: number;
+                            comment: unknown;
+                            created_at: string | null;
+                            reply: unknown;
+                            replied_at: string | null;
+                            reported: boolean;
+                            report_reason: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "admin.risk.flags.index": {
@@ -34371,7 +39260,7 @@ export interface operations {
                                 };
                                 impact: string;
                                 status: string;
-                                components: unknown[];
+                                components: string[];
                                 started_at: string | null;
                                 resolved_at: string | null;
                                 updates: {

@@ -755,6 +755,8 @@ class AppServiceProvider extends ServiceProvider
         ]);
         RateLimiter::for('chat-read', fn (Request $request) => Limit::perMinute(120)
             ->by('chat-read:'.self::who($request)));
+
+        /*
          * Banners seen and tapped (owner request, ads). The app sends them in
          * batches every half minute or so; this stops one phone or script
          * from inflating the counts.
