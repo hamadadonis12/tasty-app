@@ -1251,4 +1251,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String couldNotMessage(String number) {
     return 'Could not open messages for $number.';
   }
+  String get remoteMaintenanceTitle => 'The app is under maintenance';
+
+  @override
+  String remoteMaintenanceBack(String time) {
+    return 'Expected back at $time';
+  }
+
+  @override
+  String remoteSupport(String phone) {
+    return 'Support: $phone';
+  }
+
+  @override
+  String get remoteUpdateBody => 'This version of the driver app is no longer supported. Install the latest version from the store to keep receiving deliveries.';
+
+  @override
+  String get remoteUpdateAvailable => 'A new version of the driver app is available.';
+
+  @override
+  String get remoteUpdateNow => 'Update';
+
+  @override
+  String get remoteUpdateLater => 'Later';
 }

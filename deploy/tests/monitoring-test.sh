@@ -23,6 +23,7 @@ for receivers in none all; do
     if [ "$receivers" = all ]; then
         ALERT_WEBHOOK_URL=https://oncall.example/hook ALERT_SLACK_WEBHOOK_URL=https://hooks.slack.com/services/T/B/X \
         ALERT_EMAIL_TO=ops@example.com ALERT_SMTP_HOST=smtp.example.com ALERT_EMAIL_FROM=no-reply@example.com \
+        STATUS_WEBHOOK_TOKEN=status-token \
         ALERT_SLACK_CHANNEL='#alerts' ALERT_ENVIRONMENT=production sh "$work/entrypoint.sh"
     else
         ALERT_SLACK_CHANNEL='#alerts' ALERT_ENVIRONMENT=production sh "$work/entrypoint.sh"

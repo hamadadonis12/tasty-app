@@ -65,6 +65,8 @@ services:
       ALERT_SMTP_USERNAME: ${MAIL_USERNAME:-}
       ALERT_SMTP_PASSWORD: ${MAIL_PASSWORD:-}
       ALERT_ENVIRONMENT: ${APP_ENV:-production}
+      # Also send alerts to the public status page (docs/ops/status-page.md).
+      STATUS_WEBHOOK_TOKEN: ${STATUS_WEBHOOK_TOKEN:-}
     volumes:
       - ./monitoring/alertmanager:/etc/alertmanager-src:ro
       - alertmanager-data:/alertmanager

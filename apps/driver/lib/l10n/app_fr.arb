@@ -368,5 +368,12 @@
   "quickMsgOutside": "Bonjour, je suis devant chez vous avec votre commande.",
   "quickMsgCannotFind": "Bonjour, je ne trouve pas l’adresse. Pouvez-vous m’aider ?",
   "writeOwnMessage": "Écrire mon propre message",
-  "couldNotMessage": "Impossible d’ouvrir les messages pour {number}."
+  "couldNotMessage": "Impossible d’ouvrir les messages pour {number}.",
+  "remoteMaintenanceTitle": "L’application est en maintenance",
+  "remoteMaintenanceBack": "Retour prévu à {time}",
+  "remoteSupport": "Support : {phone}",
+  "remoteUpdateBody": "Cette version de l’application livreur n’est plus prise en charge. Installez la dernière version depuis la boutique pour continuer à recevoir des livraisons.",
+  "remoteUpdateAvailable": "Une nouvelle version de l’application livreur est disponible.",
+  "remoteUpdateNow": "Mettre à jour",
+  "remoteUpdateLater": "Plus tard"
 }

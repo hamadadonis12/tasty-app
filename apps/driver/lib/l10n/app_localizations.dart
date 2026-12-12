@@ -2313,6 +2313,47 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not open messages for {number}.'**
   String couldNotMessage(String number);
+  /// The app is under maintenance
+  ///
+  /// In en, this message translates to:
+  /// **'The app is under maintenance'**
+  String get remoteMaintenanceTitle;
+
+  /// Expected back at {time}
+  ///
+  /// In en, this message translates to:
+  /// **'Expected back at {time}'**
+  String remoteMaintenanceBack(String time);
+
+  /// Support: {phone}
+  ///
+  /// In en, this message translates to:
+  /// **'Support: {phone}'**
+  String remoteSupport(String phone);
+
+  /// This version of the driver app is no longer supported. Install the latest version from the store to keep receiving deliveries.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of the driver app is no longer supported. Install the latest version from the store to keep receiving deliveries.'**
+  String get remoteUpdateBody;
+
+  /// A new version of the driver app is available.
+  ///
+  /// In en, this message translates to:
+  /// **'A new version of the driver app is available.'**
+  String get remoteUpdateAvailable;
+
+  /// Update
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get remoteUpdateNow;
+
+  /// Later
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get remoteUpdateLater;
 }
 
 class _AppLocalizationsDelegate

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TastyLife – État des services / Service status</title>
+  <link rel="stylesheet" href="/status.css">
+  <script src="/status.js" defer></script>
+</head>
+<body>
+  <!--
+    The public status page (enterprise gaps A8; docs/ops/status-page.md).
+    Served by Caddy on status.<domain>. status.js reads /live.json (the API)
+    and, when the API cannot answer, /snapshot.json (its last saved copy).
+    No inline script or style: the page's content policy forbids them.
+  -->
+  <header class="top">
+    <h1>TastyLife</h1>
+    <nav>
+      <button type="button" data-lang="fr">Français</button>
+      <button type="button" data-lang="en">English</button>
+    </nav>
+  </header>
+  <main>
+    <section id="overall" class="overall overall-unknown" aria-live="polite">
+      <p id="overall-text">Chargement…</p>
+      <p id="updated" class="muted"></p>
+    </section>
+    <section>
+      <h2 id="components-title">Services</h2>
+      <ul id="components" class="components"></ul>
+    </section>
+    <section>
+      <h2 id="incidents-title">Incidents</h2>
+      <div id="incidents"></div>
+    </section>
+  </main>
+  <noscript>
+    <p>Cette page a besoin de JavaScript. / This page needs JavaScript.</p>
+  </noscript>
+</body>
+</html>

@@ -14,6 +14,7 @@ import 'data/token_store.dart';
 import 'features/calls/driver_calls.dart';
 import 'features/session/driver_session.dart';
 import 'services/location_service.dart';
+import 'services/remote_config.dart';
 
 /// Entry point and the only place dependencies are constructed.
 ///
@@ -101,5 +102,13 @@ void main() {
     FirebasePushProvider.onBackgroundMessage(driverBackgroundMessage);
   }
 
-  runApp(DriverApp(session: session, config: config, locale: locale));
+  // Maintenance mode and forced or gentle updates set by the team
+  // (enterprise gaps A8; GET /system/config).
+  final remoteConfig = RemoteConfigController(
+    fetch: (query) => client.get('/system/config', query: query),
+    app: 'driver',
+    version: appVersion,
+  );
+
+  runApp(DriverApp(session: session, config: config, locale: locale, remoteConfig: remoteConfig));
 }

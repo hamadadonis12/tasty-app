@@ -34,6 +34,9 @@ const NAV = [
   { href: "/promotions", label: "src_layout.promotions", needs: "admin.promotion.manage" },
   { href: "/dispatch", label: "nav.dispatch", needs: "admin.dispatch.view" },
   { href: "/features", label: "nav.features", needs: "admin.feature.manage" },
+  // What the apps read at start, and the public status page (enterprise gaps A8).
+  { href: "/app-settings", label: "nav.appSettings", needs: "admin.feature.manage" },
+  { href: "/status-page", label: "nav.statusPage", needs: "admin.feature.manage" },
   // Partner API keys and webhooks (tracker G-126).
   { href: "/partners", label: "nav.partners", needs: "admin.partner.manage" },
   // POS integrations (docs/integrations/pos-api.md).
@@ -42,6 +45,8 @@ const NAV = [
   // Which addresses may open this console (docs/ops/admin-vpn.md).
   { href: "/network", label: "nav.network", needs: "admin.network.manage" },
   { href: "/cities", label: "ops.cities", needs: "admin.city.manage" },
+  // Drawing delivery zones (enterprise gaps A4).
+  { href: "/zones", label: "nav.zones", needs: "admin.city.manage" },
   { href: "/catalogue", label: "ops.catalogue", needs: "admin.catalogue.manage" },
   { href: "/finance", label: "ops.finance", needs: "admin.finance.manage" },
   { href: "/disputes", label: "ops.disputes", needs: "admin.dispute.manage" },

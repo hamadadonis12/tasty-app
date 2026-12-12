@@ -1630,4 +1630,8 @@ const frenchStrings = <String, String>{
       'Les appels ne sont pas disponibles pour le moment.',
   'Allow the microphone in your phone settings to make calls.':
       'Autorisez le micro dans les réglages du téléphone pour passer des appels.',
+  // Remote settings: maintenance mode (enterprise gaps A8).
+  'TastyLife is under maintenance': 'TastyLife est en maintenance',
+  'Expected back at {time}': 'Retour prévu à {time}',
+  'Support: {phone}': 'Support : {phone}',
 };

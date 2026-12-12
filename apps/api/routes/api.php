@@ -829,3 +829,9 @@ require __DIR__.'/api_admin_contacts.php';
 
 // In-app calls between customer and driver (docs/ops/in-app-calls.md).
 require __DIR__.'/api_calls.php';
+
+// The zone drawing tool (enterprise gaps A4).
+require __DIR__.'/api_zones.php';
+
+// Remote settings for the apps and the public status page (enterprise gaps A8).
+require __DIR__.'/api_client_config.php';
