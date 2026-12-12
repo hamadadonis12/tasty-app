@@ -257,7 +257,10 @@ It is not a language preference of the person (tracker N-10, rule in
 | `created_by` | bigint | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `kind` | character varying(16) |  | `'closure'::character varying` |
+| `ended_reason` | character varying(16) | yes |  |
 
+- Rule: `CHECK (((kind)::text = ANY ((ARRAY['closure'::character varying, 'pause'::character varying])::text[])))`
 - Link: `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
 - Link: `FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (public_id)`
@@ -273,7 +276,9 @@ It is not a language preference of the person (tracker N-10, rule in
 | `closes_at` | time(0) without time zone |  |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `channel` | character varying(16) |  | `'all'::character varying` |
 
+- Rule: `CHECK (((channel)::text = ANY ((ARRAY['all'::character varying, 'delivery'::character varying, 'pickup'::character varying])::text[])))`
 - Rule: `CHECK (((weekday >= 0) AND (weekday <= 6)))`
 - Link: `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
 
@@ -290,12 +295,51 @@ It is not a language preference of the person (tracker N-10, rule in
 | `low_stock_threshold` | integer | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `price_centimes` | bigint | yes |  |
 
 - Rule: `CHECK (((availability)::text = ANY ((ARRAY['available'::character varying, 'out_of_stock_until_open'::character varying, 'hidden'::character varying])::text[])))`
+- Rule: `CHECK (((price_centimes IS NULL) OR (price_centimes >= 0)))`
 - Rule: `CHECK ((((stock_count IS NULL) OR (stock_count >= 0)) AND ((low_stock_threshold IS NULL) OR (low_stock_threshold >= 0))))`
 - Link: `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
 - Link: `FOREIGN KEY (menu_item_id) REFERENCES menu_items(id) ON DELETE CASCADE`
 - Unique: `UNIQUE (branch_id, menu_item_id)`
+
+### `branch_menus`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `branch_id` | bigint |  |  |
+| `menu_id` | bigint |  |  |
+| `position` | smallint |  | `'0'::smallint` |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Link: `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
+- Link: `FOREIGN KEY (menu_id) REFERENCES menus(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (branch_id, menu_id)`
+
+### `branch_special_days`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `branch_id` | bigint |  |  |
+| `date` | date |  |  |
+| `channel` | character varying(16) |  | `'all'::character varying` |
+| `closed` | boolean |  | `false` |
+| `opens_at` | time(0) without time zone | yes |  |
+| `closes_at` | time(0) without time zone | yes |  |
+| `note` | character varying(160) | yes |  |
+| `created_by` | bigint | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((channel)::text = ANY ((ARRAY['all'::character varying, 'delivery'::character varying, 'pickup'::character varying])::text[])))`
+- Rule: `CHECK ((closed OR ((opens_at IS NOT NULL) AND (closes_at IS NOT NULL) AND (opens_at <> closes_at))))`
+- Link: `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (public_id)`
 
 ### `branches`
 
@@ -325,7 +369,14 @@ It is not a language preference of the person (tracker N-10, rule in
 | `public_phone` | character varying(32) | yes |  |
 | `cover_path` | character varying(255) | yes |  |
 | `cover_variants` | jsonb | yes |  |
+| `busy_started_at` | timestamp(0) with time zone | yes |  |
+| `auto_accept` | boolean |  | `false` |
+| `auto_accept_channels` | jsonb |  | `'["delivery", "pickup"]'::jsonb` |
+| `auto_accept_preparation_minutes` | smallint | yes |  |
+| `auto_accept_override` | character varying(8) | yes |  |
+| `auto_accept_override_note` | character varying(255) | yes |  |
 
+- Rule: `CHECK (((auto_accept_override IS NULL) OR ((auto_accept_override)::text = ANY ((ARRAY['on'::character varying, 'off'::character varying])::text[]))))`
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
 - Rule: `CHECK ((((lat >= ('-90'::integer)::numeric) AND (lat <= (90)::numeric)) AND ((lng >= ('-180'::integer)::numeric) AND (lng <= (180)::numeric)))) NOT VALID`
 - Link: `FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE RESTRICT`
@@ -1499,11 +1550,13 @@ Partitioned by day; one partition per day plus a catch-all.
 | `ends_at` | time(0) without time zone |  |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `menu_id` | bigint | yes |  |
 
-- Rule: `CHECK (((menu_category_id IS NULL) <> (menu_item_id IS NULL)))`
+- Rule: `CHECK ((num_nonnulls(menu_category_id, menu_item_id, menu_id) = 1))`
 - Rule: `CHECK ((starts_at < ends_at))`
 - Rule: `CHECK (((weekday >= 0) AND (weekday <= 6)))`
 - Link: `FOREIGN KEY (menu_category_id) REFERENCES menu_categories(id) ON DELETE CASCADE`
+- Link: `FOREIGN KEY (menu_id) REFERENCES menus(id) ON DELETE CASCADE`
 - Link: `FOREIGN KEY (menu_item_id) REFERENCES menu_items(id) ON DELETE CASCADE`
 - Unique: `UNIQUE (public_id)`
 
@@ -1519,8 +1572,10 @@ Partitioned by day; one partition per day plus a catch-all.
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
 | `deleted_at` | timestamp(0) with time zone | yes |  |
+| `menu_id` | bigint | yes |  |
 | `external_id` | character varying(100) | yes |  |
 
+- Link: `FOREIGN KEY (menu_id) REFERENCES menus(id) ON DELETE CASCADE`
 - Link: `FOREIGN KEY (restaurant_id) REFERENCES restaurants(id) ON DELETE CASCADE`
 - Unique: `UNIQUE (public_id)`
 
@@ -1635,6 +1690,23 @@ Partitioned by day; one partition per day plus a catch-all.
 
 - Rule: `CHECK ((price_centimes >= 0))`
 - Link: `FOREIGN KEY (menu_category_id) REFERENCES menu_categories(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (public_id)`
+
+### `menus`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `restaurant_id` | bigint |  |  |
+| `name` | character varying(120) |  |  |
+| `description` | text | yes |  |
+| `position` | smallint |  | `'0'::smallint` |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+| `deleted_at` | timestamp(0) with time zone | yes |  |
+
+- Link: `FOREIGN KEY (restaurant_id) REFERENCES restaurants(id) ON DELETE CASCADE`
 - Unique: `UNIQUE (public_id)`
 
 ### `model_has_permissions`
@@ -1938,6 +2010,8 @@ Partitioned by day; one partition per day plus a catch-all.
 | `offer_id` | bigint | yes |  |
 | `offer_discount_centimes` | bigint |  | `0` |
 | `offer_terms` | jsonb | yes |  |
+| `auto_accepted_at` | timestamp(0) with time zone | yes |  |
+| `preparation_minutes` | smallint | yes |  |
 
 - Rule: `CHECK ((adjusted_centimes >= 0))`
 - Rule: `CHECK (((subtotal_centimes >= 0) AND (delivery_fee_centimes >= 0) AND (discount_centimes >= 0) AND (total_centimes >= 0)))`

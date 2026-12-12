@@ -4634,6 +4634,126 @@ export interface paths {
         patch: operations["owner.menu.combos.update"];
         trace?: never;
     };
+    "/owner/branches/{branch}/menus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every menu of the restaurant, with the branches that sell it */
+        get: operations["owner.menus.index"];
+        put?: never;
+        /** A new, empty menu, sold at this branch to begin with */
+        post: operations["owner.menus.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/menus/{menu}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a menu. Refused while it is the only menu of a branch, so no
+         *     branch is ever left with nothing to sell by accident
+         */
+        delete: operations["owner.menus.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["owner.menus.update"];
+        trace?: never;
+    };
+    "/owner/branches/{branch}/menus/{menu}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a menu: sections, dishes, options, photos and serving times.
+         *     With for_branch, that branch moves from the original to the copy and
+         *     keeps its own prices and availability - its own version of the menu
+         */
+        post: operations["owner.menus.copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/menus/{menu}/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Which branches sell this menu. Only branches the caller can reach are
+         *     changed; any other branch keeps its setting
+         */
+        put: operations["owner.menus.branches"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/menus/{menu}/serving-times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * When the whole menu is served, in each branch's own time (a
+         *     breakfast menu). An empty list: whenever the branch is open
+         */
+        put: operations["owner.menus.serving-times"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/menu/items/{item}/branch-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * This branch's own price for a dish; null goes back to the menu price.
+         *     Only this branch changes: the dish, and every other branch's price,
+         *     stay as they are
+         */
+        patch: operations["owner.menu.items.branch-price"];
+        trace?: never;
+    };
     "/system/metrics": {
         parameters: {
             query?: never;
@@ -5023,6 +5143,103 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["owner.restaurants.setup.submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Busy and pause state, with the seconds left for the countdown */
+        get: operations["owner.branches.operations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop taking orders for 15, 30 or 60 minutes, or for the rest of the
+         *     day. Reopens by itself
+         */
+        post: operations["owner.branches.pause"];
+        /** Take orders again now */
+        delete: operations["owner.branches.pause.end"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/special-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the hours of one date (restaurant ops, item 1): closed all day,
+         *     or one or more slots. Replaces what that date had for that channel
+         */
+        post: operations["owner.branches.special-days.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/special-days/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Back to the weekly hours on that date (for one channel, or all of its rows) */
+        delete: operations["owner.branches.special-days.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/branches/{branch}/auto-accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Automatic acceptance (restaurant ops, item 3): on or off, for which
+         *     channels, and the preparation time accepted orders get. An
+         *     administrator's decision for the branch still wins; the owner's
+         *     choice is kept and applies again once TastyLife lifts it
+         */
+        put: operations["owner.branches.auto-accept"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6094,6 +6311,27 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["admin.owners.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/branches/{branch}/auto-accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * TastyLife decides automatic acceptance for a branch (restaurant ops,
+         *     item 3): forced on, forced off, or (null) left to the owner again.
+         *     The owner's own choice is kept underneath and is not changed
+         */
+        put: operations["admin.branches.auto-accept"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7184,6 +7422,9 @@ export interface components {
             offer_id: number | null;
             offer_discount_centimes: number;
             offer_terms: unknown[] | null;
+            /** Format: date-time */
+            auto_accepted_at: string | null;
+            preparation_minutes: number | null;
         };
         /**
          * OrderPaymentMethod
@@ -11478,25 +11719,63 @@ export interface operations {
                             timezone: string;
                             is_open: boolean;
                             next_opening_at: string | null;
+                            /** @description Open now for each channel (restaurant ops, item 1). */
+                            open_for: {
+                                delivery: boolean;
+                                pickup: boolean;
+                            };
                             /** @description Busy mode (audit G-131), shown beside the closures. */
                             preparation_minutes: number;
-                            busy: {
-                                extra_minutes: number;
-                                until: string | null;
-                            } | null;
+                            busy: string;
+                            /** @description A pause from the busy controls, with its countdown (item 2). */
+                            pause: string;
+                            busy_choices: string;
+                            pause_choices: string;
                             hours: {
                                 weekday: number;
                                 opens_at: string;
                                 closes_at: string;
                             }[];
+                            /** @description Empty: the same as hours. */
+                            delivery_hours: {
+                                weekday: number;
+                                opens_at: string;
+                                closes_at: string;
+                            }[];
+                            pickup_hours: {
+                                weekday: number;
+                                opens_at: string;
+                                closes_at: string;
+                            }[];
+                            special_days: {
+                                id: string;
+                                date: string;
+                                channel: string;
+                                closed: boolean;
+                                opens_at: string | null;
+                                closes_at: string | null;
+                                note: unknown;
+                            }[];
                             closures: {
                                 id: string;
+                                /** @description closure | pause (from the busy controls). */
+                                kind: string;
                                 starts_at: string;
                                 ends_at: string | null;
                                 reason: string;
                                 /** @description In force right now (the portal offers "Reopen" for these). */
                                 active: boolean;
                             }[];
+                            auto_accept: {
+                                enabled: boolean;
+                                owner_choice: boolean;
+                                channels: unknown[];
+                                preparation_minutes: unknown;
+                                default_preparation_minutes: number;
+                                /** @description on | off when an administrator decided it for this branch. */
+                                set_by_tastylife: unknown;
+                                note: unknown;
+                            };
                         };
                         meta: unknown[];
                     } | {
@@ -11545,6 +11824,13 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /**
+                     * @description Which schedule: all orders (default), or delivery or pickup
+                     *     only (restaurant ops, item 1). An empty delivery or pickup
+                     *     schedule means "the same as for all orders".
+                     * @enum {string|null}
+                     */
+                    channel?: "all" | "delivery" | "pickup" | null;
                     hours: {
                         weekday: number;
                         opens_at: string;
@@ -11564,25 +11850,63 @@ export interface operations {
                             timezone: string;
                             is_open: boolean;
                             next_opening_at: string | null;
+                            /** @description Open now for each channel (restaurant ops, item 1). */
+                            open_for: {
+                                delivery: boolean;
+                                pickup: boolean;
+                            };
                             /** @description Busy mode (audit G-131), shown beside the closures. */
                             preparation_minutes: number;
-                            busy: {
-                                extra_minutes: number;
-                                until: string | null;
-                            } | null;
+                            busy: string;
+                            /** @description A pause from the busy controls, with its countdown (item 2). */
+                            pause: string;
+                            busy_choices: string;
+                            pause_choices: string;
                             hours: {
                                 weekday: number;
                                 opens_at: string;
                                 closes_at: string;
                             }[];
+                            /** @description Empty: the same as hours. */
+                            delivery_hours: {
+                                weekday: number;
+                                opens_at: string;
+                                closes_at: string;
+                            }[];
+                            pickup_hours: {
+                                weekday: number;
+                                opens_at: string;
+                                closes_at: string;
+                            }[];
+                            special_days: {
+                                id: string;
+                                date: string;
+                                channel: string;
+                                closed: boolean;
+                                opens_at: string | null;
+                                closes_at: string | null;
+                                note: unknown;
+                            }[];
                             closures: {
                                 id: string;
+                                /** @description closure | pause (from the busy controls). */
+                                kind: string;
                                 starts_at: string;
                                 ends_at: string | null;
                                 reason: string;
                                 /** @description In force right now (the portal offers "Reopen" for these). */
                                 active: boolean;
                             }[];
+                            auto_accept: {
+                                enabled: boolean;
+                                owner_choice: boolean;
+                                channels: unknown[];
+                                preparation_minutes: unknown;
+                                default_preparation_minutes: number;
+                                /** @description on | off when an administrator decided it for this branch. */
+                                set_by_tastylife: unknown;
+                                note: unknown;
+                            };
                         };
                         meta: unknown[];
                     } | {
@@ -11814,7 +12138,11 @@ export interface operations {
             content: {
                 "application/json": {
                     extra_minutes: number;
-                    for_minutes: number;
+                    /**
+                     * @description Left out: until the service running now ends (restaurant ops,
+                     *     item 2), or an hour when the branch is closed.
+                     */
+                    for_minutes?: number | null;
                 };
             };
         };
@@ -27793,7 +28121,9 @@ export interface operations {
     };
     "owner.menu.index": {
         parameters: {
-            query?: never;
+            query?: {
+                menu?: string | null;
+            };
             header?: never;
             path: {
                 branch: string;
@@ -27815,6 +28145,16 @@ export interface operations {
                                 name: string;
                                 currency: string;
                             };
+                            menu: {
+                                id: string;
+                                name: string;
+                                /**
+                                 * @description Whether this branch sells it; sections and dishes are
+                                 *     shared by every branch listed.
+                                 */
+                                sold_here: boolean;
+                                branch_ids: unknown[];
+                            };
                             categories: {
                                 id: string;
                                 name: string;
@@ -27829,6 +28169,12 @@ export interface operations {
                                     name: string;
                                     description: string | null;
                                     price_centimes: number;
+                                    /**
+                                     * @description This branch's own price, null when it sells at the menu price,
+                                     *     and what customers here pay (restaurant ops, item 4).
+                                     */
+                                    branch_price_centimes: unknown;
+                                    effective_price_centimes: number;
                                     image_url: null;
                                     /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                                     image_variants: {
@@ -27912,6 +28258,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            422: components["responses"]["ValidationException"];
         };
     };
     "owner.menu.categories.store": {
@@ -27928,6 +28275,11 @@ export interface operations {
                 "application/json": {
                     name: string;
                     position?: number | null;
+                    /**
+                     * Format: uuid
+                     * @description Which menu (restaurant ops, item 4); left out, the branch's first.
+                     */
+                    menu_id?: string | null;
                 };
             };
         };
@@ -28075,6 +28427,12 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            /**
+                             * @description This branch's own price, null when it sells at the menu price,
+                             *     and what customers here pay (restaurant ops, item 4).
+                             */
+                            branch_price_centimes: unknown;
+                            effective_price_centimes: number;
                             image_url: null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
@@ -28236,6 +28594,12 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            /**
+                             * @description This branch's own price, null when it sells at the menu price,
+                             *     and what customers here pay (restaurant ops, item 4).
+                             */
+                            branch_price_centimes: unknown;
+                            effective_price_centimes: number;
                             image_url: null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
@@ -28353,6 +28717,12 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            /**
+                             * @description This branch's own price, null when it sells at the menu price,
+                             *     and what customers here pay (restaurant ops, item 4).
+                             */
+                            branch_price_centimes: unknown;
+                            effective_price_centimes: number;
                             image_url: null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
@@ -28531,6 +28901,12 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            /**
+                             * @description This branch's own price, null when it sells at the menu price,
+                             *     and what customers here pay (restaurant ops, item 4).
+                             */
+                            branch_price_centimes: unknown;
+                            effective_price_centimes: number;
                             image_url: null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
@@ -28638,6 +29014,12 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            /**
+                             * @description This branch's own price, null when it sells at the menu price,
+                             *     and what customers here pay (restaurant ops, item 4).
+                             */
+                            branch_price_centimes: unknown;
+                            effective_price_centimes: number;
                             image_url: null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
@@ -28744,6 +29126,12 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            /**
+                             * @description This branch's own price, null when it sells at the menu price,
+                             *     and what customers here pay (restaurant ops, item 4).
+                             */
+                            branch_price_centimes: unknown;
+                            effective_price_centimes: number;
                             image_url: null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
@@ -28850,6 +29238,12 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            /**
+                             * @description This branch's own price, null when it sells at the menu price,
+                             *     and what customers here pay (restaurant ops, item 4).
+                             */
+                            branch_price_centimes: unknown;
+                            effective_price_centimes: number;
                             image_url: null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
@@ -28963,6 +29357,12 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            /**
+                             * @description This branch's own price, null when it sells at the menu price,
+                             *     and what customers here pay (restaurant ops, item 4).
+                             */
+                            branch_price_centimes: unknown;
+                            effective_price_centimes: number;
                             image_url: null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
@@ -29070,6 +29470,12 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            /**
+                             * @description This branch's own price, null when it sells at the menu price,
+                             *     and what customers here pay (restaurant ops, item 4).
+                             */
+                            branch_price_centimes: unknown;
+                            effective_price_centimes: number;
                             image_url: null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
@@ -29183,6 +29589,12 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            /**
+                             * @description This branch's own price, null when it sells at the menu price,
+                             *     and what customers here pay (restaurant ops, item 4).
+                             */
+                            branch_price_centimes: unknown;
+                            effective_price_centimes: number;
                             image_url: null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
@@ -29943,6 +30355,588 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    "owner.menus.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            branch: {
+                                id: string;
+                                name: string;
+                            };
+                            menus: {
+                                id: string;
+                                name: string;
+                                description: unknown;
+                                position: number;
+                                sold_here: boolean;
+                                /** @description Shared when more than one branch sells it. */
+                                branch_ids: unknown[];
+                                shared: boolean;
+                                section_count: number;
+                                serving_times: {
+                                    weekday: number;
+                                    starts_at: string;
+                                    ends_at: string;
+                                }[];
+                            }[];
+                            /** @description The branches the caller may give a menu to. */
+                            branches: string;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.menus.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    description?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            description: unknown;
+                            position: number;
+                            sold_here: boolean;
+                            /** @description Shared when more than one branch sells it. */
+                            branch_ids: unknown[];
+                            shared: boolean;
+                            section_count: number;
+                            serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.menus.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+                menu: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            deleted: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.menus.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+                menu: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    description?: string | null;
+                    position?: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            description: unknown;
+                            position: number;
+                            sold_here: boolean;
+                            /** @description Shared when more than one branch sells it. */
+                            branch_ids: unknown[];
+                            shared: boolean;
+                            section_count: number;
+                            serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.menus.copy": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+                menu: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    name?: string | null;
+                    for_branch?: boolean | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            description: unknown;
+                            position: number;
+                            sold_here: boolean;
+                            /** @description Shared when more than one branch sells it. */
+                            branch_ids: unknown[];
+                            shared: boolean;
+                            section_count: number;
+                            serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.menus.branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+                menu: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    branch_ids: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            description: unknown;
+                            position: number;
+                            sold_here: boolean;
+                            /** @description Shared when more than one branch sells it. */
+                            branch_ids: unknown[];
+                            shared: boolean;
+                            section_count: number;
+                            serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.menus.serving-times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+                menu: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    windows: {
+                        weekday: number;
+                        starts_at: string;
+                        ends_at: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            description: unknown;
+                            position: number;
+                            sold_here: boolean;
+                            /** @description Shared when more than one branch sells it. */
+                            branch_ids: unknown[];
+                            shared: boolean;
+                            section_count: number;
+                            serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.menu.items.branch-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    price_centimes: number | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            item_id: string;
+                            branch_id: string;
+                            price_centimes: number;
+                            branch_price_centimes: unknown;
+                            effective_price_centimes: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
         };
     };
     "system.metrics": {
@@ -31891,6 +32885,425 @@ export interface operations {
             };
         };
     };
+    "owner.branches.operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.branches.pause": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {integer|null} */
+                    minutes?: "15" | "30" | "60" | null;
+                    /** @enum {string|null} */
+                    until?: "end_of_day" | null;
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            busy: {
+                                extra_minutes: number;
+                                started_at: string | null;
+                                until: string | null;
+                                seconds_left: unknown;
+                            } | null;
+                            pause: {
+                                id: string;
+                                started_at: string;
+                                until: string | null;
+                                seconds_left: unknown;
+                                reason: string;
+                            } | null;
+                            busy_choices: [
+                                15,
+                                30,
+                                45
+                            ];
+                            pause_choices: [
+                                15,
+                                30,
+                                60
+                            ];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.branches.pause.end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            busy: {
+                                extra_minutes: number;
+                                started_at: string | null;
+                                until: string | null;
+                                seconds_left: unknown;
+                            } | null;
+                            pause: {
+                                id: string;
+                                started_at: string;
+                                until: string | null;
+                                seconds_left: unknown;
+                                reason: string;
+                            } | null;
+                            busy_choices: [
+                                15,
+                                30,
+                                45
+                            ];
+                            pause_choices: [
+                                15,
+                                30,
+                                60
+                            ];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.branches.special-days.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    date: string;
+                    /** @enum {string|null} */
+                    channel?: "all" | "delivery" | "pickup" | null;
+                    closed: boolean;
+                    slots: {
+                        opens_at: string;
+                        closes_at: string;
+                    }[];
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.branches.special-days.destroy": {
+        parameters: {
+            query?: {
+                channel?: "all" | "delivery" | "pickup" | null;
+            };
+            header?: never;
+            path: {
+                branch: string;
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            deleted: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.branches.auto-accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    channels: ("delivery" | "pickup")[];
+                    preparation_minutes?: number | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            enabled: boolean;
+                            owner_choice: boolean;
+                            channels: unknown[];
+                            preparation_minutes: unknown;
+                            default_preparation_minutes: number;
+                            /** @description on | off when an administrator decided it for this branch. */
+                            set_by_tastylife: unknown;
+                            note: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "customer.cart.validate": {
         parameters: {
             query?: never;
@@ -32821,6 +34234,11 @@ export interface operations {
                 live?: boolean | null;
                 /** @description Orders for later not yet released (G-124), soonest first. */
                 scheduled?: boolean | null;
+                /**
+                 * @description Accepted automatically in the last hour (restaurant ops, item
+                 *     3): the kitchen screen rings once for each and prints it.
+                 */
+                auto_accepted?: boolean | null;
                 page?: number | null;
             };
             header?: never;
@@ -32899,6 +34317,12 @@ export interface operations {
                              *     switched on.
                              */
                             accepted_at: string | null;
+                            /**
+                             * @description Accepted by the branch's automatic acceptance, and the
+                             *     preparation time it was accepted with (restaurant ops, item 3).
+                             */
+                            auto_accepted_at: string | null;
+                            preparation_minutes: unknown;
                             ready_at: string | null;
                             delivered_at: string | null;
                             total_centimes: number;
@@ -33053,6 +34477,12 @@ export interface operations {
                              *     switched on.
                              */
                             accepted_at: string | null;
+                            /**
+                             * @description Accepted by the branch's automatic acceptance, and the
+                             *     preparation time it was accepted with (restaurant ops, item 3).
+                             */
+                            auto_accepted_at: string | null;
+                            preparation_minutes: unknown;
                             ready_at: string | null;
                             delivered_at: string | null;
                             total_centimes: number;
@@ -33212,6 +34642,12 @@ export interface operations {
                              *     switched on.
                              */
                             accepted_at: string | null;
+                            /**
+                             * @description Accepted by the branch's automatic acceptance, and the
+                             *     preparation time it was accepted with (restaurant ops, item 3).
+                             */
+                            auto_accepted_at: string | null;
+                            preparation_minutes: unknown;
                             ready_at: string | null;
                             delivered_at: string | null;
                             total_centimes: number;
@@ -34642,9 +36078,12 @@ export interface operations {
                                     }[];
                                     /**
                                      * @description Branch id => available | out_of_stock_until_open | hidden.
-                                     *     A branch with no setting sells the item.
+                                     *     A branch with no setting sells the item; a branch that
+                                     *     does not sell this menu shows it as hidden.
                                      */
                                     availability: string[];
+                                    /** @description Branch id => that branch's own price, only where it has one. */
+                                    branch_prices: string;
                                 }[];
                             }[];
                         };
@@ -36999,6 +38438,71 @@ export interface operations {
             };
             /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.branches.auto-accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string|null} */
+                    override: "on" | "off" | null;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            branch_id: string;
+                            enabled: boolean;
+                            owner_choice: boolean;
+                            override: unknown;
+                            note: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
