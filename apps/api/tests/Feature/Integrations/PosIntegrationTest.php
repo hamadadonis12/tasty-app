@@ -318,6 +318,11 @@ final class PosIntegrationTest extends TestCase
         $this->pos($key)->withHeader('Idempotency-Key', 'abc-1')->postJson($url, ['prep_minutes' => 30])
             ->assertStatus(409)->assertJsonPath('error.code', 'IDEMPOTENCY_KEY_REUSED');
         $this->assertSame(1, $order->events()->count());
+
+        // Kept for a day: then pruned, and the key may be used again.
+        $this->travel(25)->hours();
+        $this->assertSame(1, app(PosEventFanout::class)->prune());
+        $this->pos($key)->withHeader('Idempotency-Key', 'abc-1')->postJson($url, ['prep_minutes' => 30])->assertOk();
     }
 
     #[Test]

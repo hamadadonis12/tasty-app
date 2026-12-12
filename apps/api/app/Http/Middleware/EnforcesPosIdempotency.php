@@ -62,6 +62,13 @@ final class EnforcesPosIdempotency
                 return $next($request);
             }
 
+            // Older than the time keys are kept: a new request with an old key.
+            if ($record->created_at->lt(now()->subHours(max(1, (int) config('pos.api.idempotency_hours', 24))))) {
+                $record->delete();
+
+                return $this->handle($request, $next);
+            }
+
             if ($record->request_hash !== $hash) {
                 return ApiResponse::error(ErrorCode::IdempotencyKeyReused);
             }

@@ -106,6 +106,7 @@ final class PosSandbox
                 $value('location_id', $issued['location_id']),
                 $value('api_key', $issued['api_key'], true),
                 $value('webhook_secret', $issued['webhook_secret'], true),
+                $value('webhook_test_url', 'https://your-pos.example.com/tastylife/webhooks'),
                 $value('order_id', ''),
                 $value('import_id', ''),
             ],

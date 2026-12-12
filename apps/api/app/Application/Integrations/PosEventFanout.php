@@ -159,11 +159,31 @@ final class PosEventFanout implements OutboxListener
     {
         $every = max(5, (int) config('pos.store_check_seconds', 30));
 
+        if (Cache::add('pos:prune', 1, 3600)) {
+            $this->prune();
+        }
+
         if (! Cache::add('pos:store-status-check', 1, $every)) {
             return;
         }
 
         $this->checkStores();
+    }
+
+    /**
+     * Idempotency keys older than `pos.api.idempotency_hours` and menu
+     * imports older than `pos.menu.keep_days`, in slices.
+     *
+     * @return int rows removed
+     */
+    public function prune(int $limit = 5_000): int
+    {
+        $keys = DB::delete('delete from pos_idempotency_keys where id in (select id from pos_idempotency_keys where created_at < ? order by id limit ?)',
+            [now()->subHours(max(1, (int) config('pos.api.idempotency_hours', 24))), $limit]);
+        $imports = DB::delete('delete from pos_menu_imports where id in (select id from pos_menu_imports where created_at < ? and status in (?, ?) order by id limit ?)',
+            [now()->subDays(max(1, (int) config('pos.menu.keep_days', 30))), 'succeeded', 'failed', $limit]);
+
+        return $keys + $imports;
     }
 
     /** @return int store changes sent */
