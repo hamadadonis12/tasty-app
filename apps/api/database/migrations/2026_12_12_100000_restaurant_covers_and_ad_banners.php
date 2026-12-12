@@ -74,6 +74,11 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->index(['placement', 'active', 'starts_at']);
+            // Every foreign key indexed (SchemaRulesTest): a restaurant, dish
+            // or cuisine deleted finds its banners without a full scan.
+            $table->index('target_restaurant_id');
+            $table->index('target_menu_item_id');
+            $table->index('target_cuisine_id');
         });
 
         DB::statement("alter table ad_banners add constraint ad_banners_placement check (placement in ('home_carousel', 'picked_for_you'))");

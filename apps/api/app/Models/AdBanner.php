@@ -6,6 +6,8 @@ namespace App\Models;
 
 use App\Domain\Promotions\AdPlacement;
 use App\Domain\Promotions\AdTargetType;
+use Database\Factories\AdBannerFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -26,6 +28,9 @@ use Illuminate\Support\Str;
  */
 class AdBanner extends Model
 {
+    /** @use HasFactory<AdBannerFactory> */
+    use HasFactory;
+
     protected $guarded = [];
 
     /** @var array<string, mixed> */
