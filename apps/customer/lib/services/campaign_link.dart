@@ -121,31 +121,39 @@ Future<void> openCampaignLink(
 
   switch (link.type) {
     case CampaignLinkType.screen:
-      if (link.target == 'home') {
-        navigator.popUntil((route) => route.isFirst);
-        return;
+      {
+        if (link.target == 'home') {
+          navigator.popUntil((route) => route.isFirst);
+          return;
+        }
+        final screen = campaignScreen(link.target);
+        if (screen != null) push(screen);
       }
-      final screen = campaignScreen(link.target);
-      if (screen != null) push(screen);
     case CampaignLinkType.restaurant:
-      final restaurant = campaignRestaurant(link.target);
-      if (restaurant == null) {
-        unavailable();
-        return;
+      {
+        final restaurant = campaignRestaurant(link.target);
+        if (restaurant == null) {
+          unavailable();
+          return;
+        }
+        push(RestaurantDetailScreen(restaurant: restaurant));
       }
-      push(RestaurantDetailScreen(restaurant: restaurant));
     case CampaignLinkType.offer:
-      // An offer of one restaurant opens that restaurant, where its offers
-      // show; any other offer opens the Offers screen.
-      final restaurant = campaignRestaurant(link.target);
-      push(restaurant == null ? const OffersScreen() : RestaurantDetailScreen(restaurant: restaurant));
-    case CampaignLinkType.dish:
-      final restaurant = await campaignDishRestaurant(link.target);
-      if (!navigator.mounted) return;
-      if (restaurant == null) {
-        unavailable();
-        return;
+      {
+        // An offer of one restaurant opens that restaurant, where its offers
+        // show; any other offer opens the Offers screen.
+        final restaurant = campaignRestaurant(link.target);
+        push(restaurant == null ? const OffersScreen() : RestaurantDetailScreen(restaurant: restaurant));
       }
-      push(RestaurantDetailScreen(restaurant: restaurant, openItemId: link.target));
+    case CampaignLinkType.dish:
+      {
+        final restaurant = await campaignDishRestaurant(link.target);
+        if (!navigator.mounted) return;
+        if (restaurant == null) {
+          unavailable();
+          return;
+        }
+        push(RestaurantDetailScreen(restaurant: restaurant, openItemId: link.target));
+      }
   }
 }
