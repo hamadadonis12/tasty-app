@@ -1627,4 +1627,49 @@ const frenchStrings = <String, String>{
       'Les appels ne sont pas disponibles pour le moment.',
   'Allow the microphone in your phone settings to make calls.':
       'Autorisez le micro dans les réglages du téléphone pour passer des appels.',
+
+  // --- Package 1, Browse & menu (customer app close-out) ---
+  'Add a new address': 'Ajouter une nouvelle adresse',
+  'Add {amount} more to avoid the {fee} small-order fee':
+      'Ajoutez {amount} pour éviter les frais de petite commande de {fee}',
+  'Add {amount} more to order': 'Ajoutez {amount} pour commander',
+  'Add {dish} to your bag': 'Ajouter {dish} à votre panier',
+  'At {restaurant}': 'Chez {restaurant}',
+  'Code {code} copied. Paste it at checkout.':
+      'Code {code} copié. Collez-le au moment de payer.',
+  'Copy code': 'Copier le code',
+  'Deals from restaurants that deliver to you will show up here.':
+      'Les offres des restaurants qui vous livrent apparaîtront ici.',
+  'Delivery {amount}': 'Livraison {amount}',
+  'Featured': 'À la une',
+  'Keep {place}': 'Garder {place}',
+  'Loading…': 'Chargement…',
+  'No offers near you right now': 'Aucune offre près de vous pour le moment',
+  'Not delivering to you right now': 'Ne vous livre pas en ce moment',
+  'Offers': 'Offres',
+  'On orders of {amount} or more': 'Pour les commandes de {amount} ou plus',
+  'One less': 'Un de moins',
+  'One more': 'Un de plus',
+  'One tap puts it back in your bag': 'Un geste et il revient dans votre panier',
+  'One use per customer. Type the code at checkout.':
+      'Une utilisation par client. Saisissez le code au moment de payer.',
+  'Order again': 'Commander à nouveau',
+  'Ordered {count} times': 'Commandé {count} fois',
+  'Please choose {group}': 'Veuillez choisir : {group}',
+  'Showing restaurants for {place}': 'Restaurants pour {place}',
+  'Until {date}': "Jusqu'au {date}",
+  'Up to {amount} off': "Jusqu'à {amount} de réduction",
+  'Use my current location': 'Utiliser ma position actuelle',
+  'View bag · 1 item': 'Voir le panier · 1 article',
+  'View bag · {count} items': 'Voir le panier · {count} articles',
+  'Your bag is from {restaurant}, which does not deliver to {place}.':
+      'Votre panier vient de {restaurant}, qui ne livre pas à {place}.',
+  'Your first order only': 'Votre première commande uniquement',
+  'Your usual': 'Vos habitudes',
+  '{amount} off': '{amount} de réduction',
+  '{count} in your bag': '{count} dans votre panier',
+  '{dish} and {count} more': '{dish} et {count} de plus',
+  '{dish} is in your bag': '{dish} est dans votre panier',
+  '{dish} is not available right now.': "{dish} n'est pas disponible pour le moment.",
+  '{percent}% off': '-{percent} %',
 };
