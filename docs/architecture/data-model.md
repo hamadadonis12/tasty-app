@@ -199,6 +199,19 @@ It is not a language preference of the person (tracker N-10, rule in
 - Unique: `UNIQUE (public_id)`
 - Unique: `UNIQUE (token_hash)`
 
+### `admin_cities`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `user_id` | bigint |  |  |
+| `city_id` | bigint |  |  |
+| `added_by` | bigint | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+
+- Link: `FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE RESTRICT`
+- Unique: `UNIQUE (user_id, city_id)`
+
 ### `admin_network_allowances`
 
 | Column | Type | Null | Default |
@@ -222,6 +235,27 @@ It is not a language preference of the person (tracker N-10, rule in
 - Link: `FOREIGN KEY (added_by) REFERENCES users(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (revoked_by) REFERENCES users(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (public_id)`
+
+### `admin_roles`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `role_id` | bigint |  |  |
+| `key` | character varying(60) |  |  |
+| `name` | character varying(120) |  |  |
+| `description` | character varying(500) | yes |  |
+| `is_system` | boolean |  | `false` |
+| `created_by` | bigint | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Link: `FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL`
+- Link: `FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (key)`
+- Unique: `UNIQUE (public_id)`
+- Unique: `UNIQUE (role_id)`
 
 ### `app_attest_keys`
 
