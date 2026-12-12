@@ -39,7 +39,11 @@ final class PartnerController extends Controller
         $this->requirePermission($request, Permission::AdminPartnerManage);
 
         return ApiResponse::data([
-            'apps' => PartnerApp::query()->with(['keys', 'endpoints'])->orderBy('name')->get()
+            // Keys and endpoints of POS connections are on the Integrations page.
+            'apps' => PartnerApp::query()->with([
+                'keys' => fn ($q) => $q->whereNull('pos_connection_id'),
+                'endpoints' => fn ($q) => $q->whereNull('pos_connection_id'),
+            ])->orderBy('name')->get()
                 ->map(fn (PartnerApp $app): array => $this->app($app))->values()->all(),
             'scopes' => PartnerScopes::ALL,
             'event_types' => PartnerScopes::EVENT_TYPES,
