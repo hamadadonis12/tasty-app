@@ -82,12 +82,18 @@ final class CataloguePresenter
     /** @return array<string, mixed> */
     public static function combo(MenuCombo $combo, ?Branch $branch = null): array
     {
+        $saving = ComboSaving::of($combo, $branch);
+
         return [
             'id' => $combo->getAttribute('public_id'),
             'name' => $combo->getAttribute('name'),
             'description' => $combo->getAttribute('description'),
             'price_centimes' => (int) $combo->getAttribute('price_centimes'),
-        ] + ComboSaving::of($combo, $branch) + [
+            // The dishes bought one by one, and what the combo saves (S4):
+            // at the branch's own prices on a customer menu, else at the menu
+            // price. The saving is never below zero.
+            'separate_price_centimes' => $saving['separate_price_centimes'],
+            'saving_centimes' => $saving['saving_centimes'],
             'active' => (bool) $combo->getAttribute('active'),
             'position' => (int) $combo->getAttribute('position'),
             'items' => $combo->getRelationValue('components')?->map(fn (MenuComboItem $c): array => [
