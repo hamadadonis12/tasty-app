@@ -12,7 +12,7 @@ every page and every API answer.
 | Settings | `deploy/.env` (or `.env.sops`) | `deploy/.env.staging` (or `.env.staging.sops`), from `deploy/.env.staging.example` |
 | Compose files | `compose.yml` + `compose.monitoring.yml` | the same + `compose.staging.yml` |
 | Project / volumes | `tastylife` | `tastylife-staging` |
-| `APP_ENV` | `production` | `staging` - behaves like production (two-step sign-in required, no demo endpoints), but is marked |
+| `APP_ENV` | `production` | `staging` - behaves like production (two-step sign-in required for every administrator, the demo administrator included: set it up with an authenticator app at the first sign-in; no demo endpoints), but is marked |
 | Data | Real | Demo restaurants, drivers, customers and orders (`demo-seed`), password `DEMO_PASSWORD` |
 | SMS, email, push | Real | SMS logged, not sent (`SMS_DRIVER=log`); email sent through a staging SMTP account (`docs/ops/email.md`; with `MAIL_MAILER=log` nothing reaches anyone and the console warns); no push keys |
 | Sign-in codes | By SMS only | Also in the API's answer when `OTP_EXPOSE_IN_RESPONSES=true`, so a test build (`CUSTOMER_SHOW_SIMULATED_OTP=true`) can show it; production ignores the setting |

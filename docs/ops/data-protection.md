@@ -103,8 +103,11 @@ console's audit trail.
   never other restaurants' customers.
 - Drivers see the delivery address and a masked customer number, only for
   the delivery they carry, only until it is delivered.
-- Two-step sign-in is required for administrators
-  (`TWO_FACTOR_REQUIRED_FOR_ADMINS`, with an optional grace period).
+- Two-step sign-in is required for every administrator on staging and
+  production; an administrator without it sets it up at their next sign-in
+  before the console opens. `TWO_FACTOR_REQUIRED_FOR_ADMINS` and the grace
+  period can switch it off or delay it only in local and testing (staging
+  report, security checks).
 - The servers: SSH keys of named people only ([server-setup.md](server-setup.md)).
 
 ## A breach

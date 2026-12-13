@@ -148,9 +148,8 @@ x-api-env: &api-env
   CUSTOMER_APP_LATEST_VERSION: ${CUSTOMER_APP_LATEST_VERSION:-1.0.0}
   DRIVER_APP_MINIMUM_VERSION: ${DRIVER_APP_MINIMUM_VERSION:-1.0.0}
   DRIVER_APP_LATEST_VERSION: ${DRIVER_APP_LATEST_VERSION:-1.0.0}
-  # Two-step sign-in for administrators (audit G-69): required, with this
-  # many days to turn it on, counted from TWO_FACTOR_ENFORCED_FROM or the
-  # account's creation, whichever is later.
+  # Two-step sign-in for administrators (audit G-69): always required here;
+  # the API ignores these two outside local and testing (staging report).
   TWO_FACTOR_REQUIRED_FOR_ADMINS: ${TWO_FACTOR_REQUIRED_FOR_ADMINS:-true}
   TWO_FACTOR_ADMIN_GRACE_DAYS: ${TWO_FACTOR_ADMIN_GRACE_DAYS:-0}
   TWO_FACTOR_ENFORCED_FROM: ${TWO_FACTOR_ENFORCED_FROM:-}
