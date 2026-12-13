@@ -993,5 +993,6 @@
   "menu.removeCategoryFailed": "The category was not removed",
   "menu.categoryEmpty": "No dishes in this category yet.",
   "stage.cancelOtherNote": "Which reason? A few words for your team and TastyLife (not shown to the customer)",
-  "stage.cancelOtherMissing": "Say in a few words why the order is cancelled."
+  "stage.cancelOtherMissing": "Say in a few words why the order is cancelled.",
+  "orders.placedAt": "Placed {time}"
 }
