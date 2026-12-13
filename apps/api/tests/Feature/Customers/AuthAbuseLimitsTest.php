@@ -451,12 +451,17 @@ final class AuthAbuseLimitsTest extends TestCase
     #[Test]
     public function the_general_limit_applies_to_routes_with_no_limit_of_their_own(): void
     {
-        $this->actingAs(User::factory()->owner()->create());
+        $this->actingAs(User::factory()->driver()->create());
 
         $response = $this->getJson('/api/v1/auth/me');
 
         // The api limiter is switched on: its headers are present on a route
         // that declares no throttle of its own.
         $response->assertHeader('X-RateLimit-Limit', 120);
+
+        // Restaurant owners and staff, and administrators, get the bigger
+        // allowance of portal users (staging report, finding 7).
+        $this->actingAs(User::factory()->owner()->create());
+        $this->getJson('/api/v1/auth/me')->assertHeader('X-RateLimit-Limit', (int) config('services.rate_limits.staff_per_minute'));
     }
 }

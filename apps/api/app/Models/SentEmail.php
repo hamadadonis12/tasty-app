@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Database\Factories\SentEmailFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -23,6 +25,9 @@ use Illuminate\Support\Str;
  */
 class SentEmail extends Model
 {
+    /** @use HasFactory<SentEmailFactory> */
+    use HasFactory;
+
     use MassPrunable;
 
     public const UPDATED_AT = null;
