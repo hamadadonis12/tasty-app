@@ -3,8 +3,8 @@
 import { useState, useTransition } from "react";
 
 import { setBranchPrice } from "@/lib/ops-actions";
-import { formatFrancs, toCentimes } from "@/lib/price-input";
-import { ErrorPanel } from "@/components/ui";
+import { PRICE_PROBLEM_KEYS, formatFrancs, priceProblem, toCentimes } from "@/lib/price-input";
+import { ErrorPanel, FieldError } from "@/components/ui";
 import { useT } from "@/components/i18n-provider";
 
 /**
@@ -34,7 +34,9 @@ export function BranchPriceField({
   const [francs, setFrancs] = useState(branchPrice === null ? "" : formatFrancs(branchPrice));
 
   const typed = francs.trim() === "" ? null : toCentimes(francs);
-  const invalid = francs.trim() !== "" && typed === null;
+  const issue = priceProblem(francs, { required: false });
+  const invalid = issue !== null;
+  const errorId = `branch-price-${itemId}-error`;
   const dirty = !invalid && typed !== branchPrice;
 
   function save() {
@@ -56,8 +58,10 @@ export function BranchPriceField({
           aria-label={t("branchPrice.of", { item: itemName, branch: branchName })}
           placeholder={formatFrancs(menuPrice)}
           value={francs}
+          aria-invalid={issue ? true : undefined}
+          aria-describedby={issue ? errorId : undefined}
           onChange={(event) => {
-            setFrancs(event.target.value.replace(/[^\d.,]/g, ""));
+            setFrancs(event.target.value);
             setSaved(false);
           }}
           className="min-h-11 w-28 rounded-xl border border-black/15 bg-white px-3 text-right tabular-nums"
@@ -73,6 +77,7 @@ export function BranchPriceField({
         {pending ? t("common.saving") : t("branchPrice.save")}
       </button>
       <span className="text-xs text-black/60">{t("branchPrice.hint")}</span>
+      <FieldError id={errorId} message={issue ? t(PRICE_PROBLEM_KEYS[issue]) : null} />
       {saved && (
         <span role="status" className="text-emerald-800">
           {t("branchPrice.saved")}

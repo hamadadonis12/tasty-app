@@ -8,14 +8,18 @@ import { getT } from "./i18n/server";
 import { chooseBranch, ownedRestaurants, selectedBranch } from "./session";
 import type { OrderSummary } from "./types";
 
-export type ActionResult = { ok: boolean; message: string | null };
+/**
+ * `fields` carries the API's message for each field it refused, so a form
+ * can show each one beside its own box (staging report, items 13 and 14).
+ */
+export type ActionResult = { ok: boolean; message: string | null; fields?: Record<string, string[]> };
 
 const OK: ActionResult = { ok: true, message: null };
 
 async function failure(error: unknown): Promise<ActionResult> {
   if (error instanceof ApiError) {
     const fields = Object.values(error.fieldErrors).flat();
-    return { ok: false, message: fields[0] ?? error.message };
+    return { ok: false, message: fields[0] ?? error.message, fields: error.fieldErrors };
   }
 
   return { ok: false, message: (await getT())("common.genericFailure") };

@@ -974,5 +974,12 @@
   "menus.delete": "Delete",
   "menus.confirmDelete": "Delete the menu \"{name}\"?",
   "menus.newName": "New menu name (e.g. Breakfast)",
-  "menus.create": "Create menu"
+  "menus.create": "Create menu",
+  "field.nameRequired": "Give it a name.",
+  "field.priceRequired": "Enter a price.",
+  "field.priceNotNumber": "Use numbers only, for example 8500 or 8500.50.",
+  "field.priceNegative": "A price cannot be below zero.",
+  "field.priceDecimals": "Use at most 2 digits after the decimal point.",
+  "field.priceTooLarge": "The highest price is 1 000 000 FC.",
+  "field.prepRange": "Enter whole minutes from 5 to 180."
 }

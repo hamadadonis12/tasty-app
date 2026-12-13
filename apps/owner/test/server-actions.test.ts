@@ -87,7 +87,11 @@ describe("the menu (NF-126, NF-027)", () => {
       apiError(422, "VALIDATION_FAILED", "The given data was invalid.", { name: ["That name is already used."] }),
     );
 
-    assert.deepEqual(await actions.createCategory("b-1", "Desserts"), { ok: false, message: "That name is already used." });
+    assert.deepEqual(await actions.createCategory("b-1", "Desserts"), {
+      ok: false,
+      message: "That name is already used.",
+      fields: { name: ["That name is already used."] },
+    });
     assert.deepEqual(revalidated, [], "nothing changed, nothing to refresh");
   });
 

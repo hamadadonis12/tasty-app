@@ -11,7 +11,7 @@ import type { MenuItem, StaffMember } from "../src/lib/types.ts";
  * stood in for: these tests check what each screen asks for and what it
  * shows back, and test/server-actions.test.ts checks what the actions send.
  */
-type Result = { ok: boolean; message: string | null };
+type Result = { ok: boolean; message: string | null; fields?: Record<string, string[]> };
 
 const calls: { name: string; args: unknown[] }[] = [];
 let nextResult: Result = { ok: true, message: null };
@@ -38,6 +38,9 @@ mock.module(new URL("../src/lib/actions.ts", import.meta.url).href, {
       "addStaff",
       "removeStaff",
       "setStaffBranches",
+      "saveItem",
+      "setAvailability",
+      "setInventory",
     ].map((name) => [name, action(name)]),
   ),
 });
@@ -45,11 +48,13 @@ mock.module(new URL("../src/lib/actions.ts", import.meta.url).href, {
 let menu: typeof import("../src/components/menu-editor.tsx");
 let options: typeof import("../src/components/options-editor.tsx");
 let staff: typeof import("../src/components/staff-manager.tsx");
+let row: typeof import("../src/components/menu-item-row.tsx");
 
 before(async () => {
   menu = await import("../src/components/menu-editor.tsx");
   options = await import("../src/components/options-editor.tsx");
   staff = await import("../src/components/staff-manager.tsx");
+  row = await import("../src/components/menu-item-row.tsx");
 });
 
 let view: Rendered | null = null;
@@ -119,6 +124,67 @@ describe("adding to the menu (NF-126)", () => {
     await settle();
 
     assert.equal(calls.length, 0);
+  });
+
+  it("says beside each box what is wrong instead of refusing in silence (report item 13)", async () => {
+    view = await render(<menu.AddItemForm branchId="b-1" categoryId="c-1" />);
+    await click(button("Add a dish"));
+    const price = view.get('input[inputmode="decimal"]') as HTMLInputElement;
+
+    // Pressing Add on an empty form names both problems.
+    await submit(view.get("form"));
+    await settle();
+    assert.match(view.text(), /Give it a name\./);
+    assert.match(view.text(), /Enter a price\./);
+
+    // A minus sign is kept and refused, not quietly dropped.
+    await type(price, "-500");
+    assert.equal(price.value, "-500");
+    assert.match(view.text(), /A price cannot be below zero\./);
+    assert.equal(price.getAttribute("aria-invalid"), "true");
+
+    await type(price, "12abc");
+    assert.match(view.text(), /Use numbers only/);
+    await type(price, "12.345");
+    assert.match(view.text(), /at most 2 digits/);
+    await type(price, "2000000");
+    assert.match(view.text(), /highest price is 1 000 000 FC/);
+
+    await submit(view.get("form"));
+    await settle();
+    assert.equal(calls.length, 0, "nothing is sent while a box is wrong");
+  });
+
+  it("shows the API's refusal beside the field it is about", async () => {
+    nextResult = { ok: false, message: "That name is already used.", fields: { name: ["That name is already used."] } } as Result;
+    view = await render(<menu.AddItemForm branchId="b-1" categoryId="c-1" />);
+    await click(button("Add a dish"));
+
+    await type(view.get('input[aria-label="Dish name"]'), "Lab Classic");
+    await type(view.get('input[inputmode="decimal"]'), "8500");
+    await submit(view.get("form"));
+    await settle();
+
+    assert.match(view.text(), /That name is already used\./);
+    assert.equal(view.container.querySelector('[role="alert"]'), null, "said once, beside the name");
+  });
+});
+
+describe("editing a dish (report item 13)", () => {
+  it("explains a blank name or a negative price and keeps Save off", async () => {
+    view = await render(<row.MenuItemRow branchId="b-1" item={{ ...item, modifier_groups: [] }} />);
+    const save = button("Save") as HTMLButtonElement;
+    const price = view.get('input[inputmode="decimal"]') as HTMLInputElement;
+
+    await type(price, "-500");
+    assert.equal(price.value, "-500");
+    assert.match(view.text(), /A price cannot be below zero\./);
+    assert.equal(save.disabled, true);
+
+    await type(price, "9000");
+    await type(view.get('input[aria-label="Name of Lab Classic"]'), "  ");
+    assert.match(view.text(), /Give it a name\./);
+    assert.equal(save.disabled, true);
   });
 });
 

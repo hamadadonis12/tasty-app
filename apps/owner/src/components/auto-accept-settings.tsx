@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 
 import { saveAutoAccept } from "@/lib/ops-actions";
 import type { AutoAccept } from "@/lib/ops-types";
-import { ErrorPanel, Pill } from "@/components/ui";
+import { ErrorPanel, FieldError, Pill } from "@/components/ui";
+import { prepProblem } from "@/lib/price-input";
 import { useT } from "@/components/i18n-provider";
 
 /**
@@ -24,7 +25,8 @@ export function AutoAcceptSettings({ branchId, settings }: { branchId: string; s
   const [prep, setPrep] = useState<string>(settings.preparation_minutes === null ? "" : String(settings.preparation_minutes));
 
   const prepValue = prep.trim() === "" ? null : Number(prep);
-  const valid = channels.length > 0 && (prepValue === null || (Number.isInteger(prepValue) && prepValue >= 5 && prepValue <= 180));
+  const prepIssue = prepProblem(prep);
+  const valid = channels.length > 0 && prepIssue === null;
 
   function toggle(channel: string) {
     setSaved(false);
@@ -88,12 +90,15 @@ export function AutoAcceptSettings({ branchId, settings }: { branchId: string; s
           max={180}
           placeholder={String(settings.default_preparation_minutes)}
           value={prep}
+          aria-invalid={prepIssue ? true : undefined}
+          aria-describedby={prepIssue ? `auto-accept-prep-${branchId}-error` : undefined}
           onChange={(e) => {
             setPrep(e.target.value);
             setSaved(false);
           }}
           className="mt-1 min-h-11 w-32 rounded-xl border border-black/15 bg-white px-3"
         />
+        <FieldError id={`auto-accept-prep-${branchId}-error`} message={prepIssue ? t("field.prepRange") : null} />
         <span className="mt-1 block text-xs text-black/65">
           {t("autoAccept.prepHint", { minutes: settings.default_preparation_minutes })}
         </span>

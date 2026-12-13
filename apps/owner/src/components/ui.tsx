@@ -76,6 +76,20 @@ export function ErrorPanel({ title, detail }: { title: string; detail?: string }
   );
 }
 
+/**
+ * One field's problem, written right under it (staging report, items 13 and
+ * 14). Give the input `aria-describedby={id}` and `aria-invalid` so a screen
+ * reader reads the message with the field.
+ */
+export function FieldError({ id, message }: { id: string; message: string | null | undefined }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="basis-full text-xs font-medium text-red-800">
+      {message}
+    </p>
+  );
+}
+
 export function Empty({ title, detail }: { title: string; detail?: string }) {
   return (
     <div className="flex flex-col items-center rounded-xl border border-dashed border-line-strong bg-muted/40 px-6 py-10 text-center">

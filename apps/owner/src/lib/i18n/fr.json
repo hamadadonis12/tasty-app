@@ -974,5 +974,12 @@
   "menus.delete": "Supprimer",
   "menus.confirmDelete": "Supprimer la carte « {name} » ?",
   "menus.newName": "Nom de la nouvelle carte (ex. Petit-déjeuner)",
-  "menus.create": "Créer la carte"
+  "menus.create": "Créer la carte",
+  "field.nameRequired": "Donnez-lui un nom.",
+  "field.priceRequired": "Saisissez un prix.",
+  "field.priceNotNumber": "Utilisez uniquement des chiffres, par exemple 8500 ou 8500,50.",
+  "field.priceNegative": "Un prix ne peut pas être inférieur à zéro.",
+  "field.priceDecimals": "Utilisez au plus 2 chiffres après la virgule.",
+  "field.priceTooLarge": "Le prix maximum est de 1 000 000 FC.",
+  "field.prepRange": "Saisissez un nombre entier de minutes entre 5 et 180."
 }

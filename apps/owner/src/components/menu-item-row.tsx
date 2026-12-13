@@ -3,9 +3,10 @@
 import { useState, useTransition } from "react";
 
 import { saveItem, setAvailability, setInventory } from "@/lib/actions";
-import { ErrorPanel, Pill } from "@/components/ui";
+import { ErrorPanel, FieldError, Pill } from "@/components/ui";
 import type { MenuItem } from "@/lib/types";
-import { formatFrancs, toCentimes } from "@/lib/price-input";
+import { PRICE_PROBLEM_KEYS, formatFrancs, priceProblem, toCentimes } from "@/lib/price-input";
+import { firstFor, messageLeftOver } from "@/lib/form-errors";
 import { useT } from "@/components/i18n-provider";
 import { OptionsEditor } from "@/components/options-editor";
 
@@ -38,48 +39,73 @@ export function MenuItemRow({ branchId, item, canEdit = false }: { branchId: str
   // The count this row last knew the server to hold.
   const [knownStock, setKnownStock] = useState<number | null>(item.stock_count);
 
+  const [fields, setFields] = useState<Record<string, string[]>>({});
+
   const typedCentimes = toCentimes(francs);
+  const priceIssue = priceProblem(francs);
   const priceChanged = typedCentimes !== null && typedCentimes !== item.price_centimes;
   const nameChanged = name.trim() !== item.name;
-  const dirty = priceChanged || nameChanged;
+  // Said beside the box at once (staging report, item 13), and Save waits
+  // until it is put right.
+  const nameMessage = name.trim() === "" ? t("field.nameRequired") : firstFor(fields, "name");
+  const priceMessage = priceIssue !== null ? t(PRICE_PROBLEM_KEYS[priceIssue]) : firstFor(fields, "price_centimes");
+  const invalid = name.trim() === "" || priceIssue !== null;
+  const dirty = priceChanged || nameChanged || (invalid && francs !== formatFrancs(item.price_centimes));
+  const nameId = `item-${item.id}-name-error`;
+  const priceId = `item-${item.id}-price-error`;
 
-  function run(work: () => Promise<{ ok: boolean; message: string | null }>) {
+  function run(work: () => Promise<{ ok: boolean; message: string | null; fields?: Record<string, string[]> }>) {
     setError(null);
+    setFields({});
     setSaved(false);
 
     startTransition(async () => {
       const result = await work();
 
       if (result.ok) setSaved(true);
-      else setError(result.message);
+      else {
+        setError(messageLeftOver(result.message, result.fields, ["name", "price_centimes"]));
+        setFields(result.fields ?? {});
+      }
     });
   }
 
   return (
     // The selector reads this to warn before switching branch.
     <div data-unsaved={dirty ? "true" : "false"} className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          aria-label={t("menu.nameOf", { item: item.name })}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-black/15 bg-white px-3 text-sm"
-        />
-
-        <label className="flex items-center gap-1 text-sm">
-          <span className="sr-only">{t("menu.priceOf", { item: item.name })}</span>
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="min-w-0 flex-1">
           <input
-            inputMode="decimal"
-            value={francs}
-            onChange={(event) => setFrancs(event.target.value.replace(/[^\d.,]/g, ""))}
-            className="min-h-11 w-28 rounded-xl border border-black/15 bg-white px-3 text-right text-sm tabular-nums"
+            aria-label={t("menu.nameOf", { item: item.name })}
+            value={name}
+            maxLength={160}
+            aria-invalid={nameMessage ? true : undefined}
+            aria-describedby={nameMessage ? nameId : undefined}
+            onChange={(event) => setName(event.target.value)}
+            className="min-h-11 w-full rounded-xl border border-black/15 bg-white px-3 text-sm"
           />
-          <span className="text-black/60">FC</span>
-        </label>
+          <FieldError id={nameId} message={nameMessage} />
+        </div>
+
+        <div>
+          <label className="flex items-center gap-1 text-sm">
+            <span className="sr-only">{t("menu.priceOf", { item: item.name })}</span>
+            <input
+              inputMode="decimal"
+              value={francs}
+              aria-invalid={priceMessage ? true : undefined}
+              aria-describedby={priceMessage ? priceId : undefined}
+              onChange={(event) => setFrancs(event.target.value)}
+              className="min-h-11 w-28 rounded-xl border border-black/15 bg-white px-3 text-right text-sm tabular-nums"
+            />
+            <span className="text-black/60">FC</span>
+          </label>
+          <FieldError id={priceId} message={priceMessage} />
+        </div>
 
         <button
           type="button"
-          disabled={!dirty || pending}
+          disabled={!dirty || invalid || pending}
           onClick={() =>
             run(() =>
               // Only what changed is sent.
