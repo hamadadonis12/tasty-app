@@ -1,7 +1,7 @@
 import { ApiError, api } from "@/lib/api";
 import { Card, Empty, ErrorPanel, ReadOnlyNotice } from "@/components/ui";
 import { MenuItemRow } from "@/components/menu-item-row";
-import { AddCategoryForm, AddItemForm, PhotoUpload } from "@/components/menu-editor";
+import { AddCategoryForm, AddItemForm, PhotoUpload, RemoveCategoryButton } from "@/components/menu-editor";
 import { myPermissions, ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { Menu } from "@/lib/types";
 import type { MenusPayload } from "@/lib/ops-types";
@@ -118,7 +118,13 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
               </li>
             ))}
           </ul>
-          {canEdit && <AddItemForm branchId={branch.id} categoryId={category.id} />}
+          {category.items.length === 0 && <p className="py-2 text-sm text-black/65">{t("menu.categoryEmpty")}</p>}
+          <div className="flex flex-wrap items-center gap-3">
+            {canEdit && <AddItemForm branchId={branch.id} categoryId={category.id} />}
+            {canEdit && category.items.length === 0 && (
+              <RemoveCategoryButton branchId={branch.id} categoryId={category.id} categoryName={category.name} />
+            )}
+          </div>
         </Card>
       ))}
     </>

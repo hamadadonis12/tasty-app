@@ -2,7 +2,8 @@
 
 import { useRef, useState, useTransition } from "react";
 
-import { createCategory, createItem, uploadItemPhoto } from "@/lib/actions";
+import { createCategory, createItem, deleteCategory, uploadItemPhoto } from "@/lib/actions";
+import { ConfirmButton } from "@/components/confirm-button";
 import { ErrorPanel, FieldError } from "@/components/ui";
 import { PRICE_PROBLEM_KEYS, priceProblem, toCentimes } from "@/lib/price-input";
 import { messageLeftOver } from "@/lib/form-errors";
@@ -75,6 +76,31 @@ export function AddCategoryForm({ branchId, menuId }: { branchId: string; menuId
         </div>
       )}
     </form>
+  );
+}
+
+/**
+ * "Remove category", offered only when it has no dishes (staging report,
+ * item 17); the API refuses one with dishes in any case.
+ */
+export function RemoveCategoryButton({ branchId, categoryId, categoryName }: { branchId: string; categoryId: string; categoryName: string }) {
+  const t = useT();
+  const { pending, error, run } = useRun();
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <ConfirmButton
+        label={t("menu.removeCategory")}
+        confirmLabel={t("menu.removeCategoryConfirm", { name: categoryName })}
+        disabled={pending}
+        onConfirm={() => run(() => deleteCategory(branchId, categoryId))}
+      />
+      {error && (
+        <div className="w-full">
+          <ErrorPanel title={t("menu.removeCategoryFailed")} detail={error} />
+        </div>
+      )}
+    </div>
   );
 }
 

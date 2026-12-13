@@ -32,6 +32,14 @@ describe("the menu (NF-126, NF-027)", () => {
     assert.deepEqual(revalidated, ["/menu"]);
   });
 
+  it("removes a category at its own address (report item 17)", async () => {
+    assert.deepEqual(await actions.deleteCategory("b-1", "c-9"), { ok: true, message: null });
+
+    assert.equal(last().method, "DELETE");
+    assert.equal(last().path, "/owner/branches/b-1/menu/categories/c-9");
+    assert.deepEqual(revalidated, ["/menu"]);
+  });
+
   it("adds a dish with its price in centimes", async () => {
     await actions.createItem("b-1", { category_id: "c-1", name: "Lab Classic", price_centimes: 1_250_000 });
 

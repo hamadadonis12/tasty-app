@@ -390,6 +390,31 @@ final class OwnerEndpointTest extends TestCase
         $this->assertSame($this->burgerLab->id, $category->fresh()->restaurant_id);
     }
 
+    #[Test]
+    public function an_empty_category_can_be_removed_but_one_with_dishes_cannot(): void
+    {
+        // Staging report, item 17.
+        $full = MenuCategory::where('restaurant_id', $this->burgerLab->id)->firstOrFail();
+        $empty = MenuCategory::factory()->create(['restaurant_id' => $this->burgerLab->id, 'name' => 'Desserts']);
+        $base = "/api/v1/owner/branches/{$this->gombe->public_id}/menu/categories";
+
+        $this->asOwner()->deleteJson("{$base}/{$full->public_id}")->assertStatus(422)
+            ->assertJsonPath('error.details.category.0', 'This category still has 1 dish. Move or remove it first.');
+        $this->assertNotNull($full->fresh());
+
+        // Another restaurant's owner cannot remove it.
+        $this->actingAs($this->rivalOwner)->deleteJson("/api/v1/owner/branches/{$this->rivalBranch->public_id}/menu/categories/{$empty->public_id}")
+            ->assertNotFound();
+
+        $this->asOwner()->deleteJson("{$base}/{$empty->public_id}")->assertNoContent();
+        $this->assertSoftDeleted($empty);
+        $this->assertSame(1, AuditLog::where('action', 'menu.category_deleted')->count());
+
+        // A dish removed earlier no longer counts.
+        $this->burger->delete();
+        $this->asOwner()->deleteJson("{$base}/{$full->public_id}")->assertNoContent();
+    }
+
     // --- Orders and the driver panel ---------------------------------------
 
     #[Test]

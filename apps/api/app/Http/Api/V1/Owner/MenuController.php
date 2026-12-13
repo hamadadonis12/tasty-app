@@ -134,6 +134,39 @@ final class MenuController extends Controller
         ]);
     }
 
+    /**
+     * Remove a section that has no dishes left (staging report, item 17).
+     *
+     * A section with dishes is refused, with how many: removing it would take
+     * the dishes with it, and that is a decision to make dish by dish. The
+     * section is kept in the bin (soft-deleted) like a removed dish, so past
+     * orders and the audit log still name it; its serving times go with it.
+     */
+    public function destroyCategory(Request $request, string $branch, string $category): JsonResponse
+    {
+        $model = $this->writableBranchFor($request, $branch);
+        $this->authorizeMenu($request, $model);
+
+        $record = MenuCategory::where('public_id', $category)
+            ->where('restaurant_id', $model->restaurant_id)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        $dishes = $record->items()->count();
+        if ($dishes > 0) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'category' => [trans_choice('This category still has :count dish. Move or remove it first.|This category still has :count dishes. Move or remove them first.', $dishes, ['count' => $dishes])],
+            ]);
+        }
+
+        DB::transaction(function () use ($record): void {
+            $record->windows()->delete();
+            $record->delete();
+        });
+        $this->audited('menu.category_deleted', $record, ['name' => $record->name], null);
+
+        return ApiResponse::noContent();
+    }
+
     public function storeItem(Request $request, string $branch): JsonResponse
     {
         $validated = $request->validate([

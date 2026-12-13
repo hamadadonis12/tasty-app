@@ -987,5 +987,9 @@
   "apply.badPhone": "Enter a phone number with digits only (spaces, + and - are fine), at least 6.",
   "apply.checkFields": "Please correct the box marked below.|Please correct the {count} boxes marked below.",
   "dashboard.customerName": "Customer: {name}",
-  "dashboard.driverName": "Driver: {name}"
+  "dashboard.driverName": "Driver: {name}",
+  "menu.removeCategory": "Remove category",
+  "menu.removeCategoryConfirm": "Yes, remove {name}",
+  "menu.removeCategoryFailed": "The category was not removed",
+  "menu.categoryEmpty": "No dishes in this category yet."
 }

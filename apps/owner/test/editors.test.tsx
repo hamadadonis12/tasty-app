@@ -27,6 +27,7 @@ mock.module(new URL("../src/lib/actions.ts", import.meta.url).href, {
   namedExports: Object.fromEntries(
     [
       "createCategory",
+      "deleteCategory",
       "createItem",
       "uploadItemPhoto",
       "createOption",
@@ -167,6 +168,30 @@ describe("adding to the menu (NF-126)", () => {
 
     assert.match(view.text(), /That name is already used\./);
     assert.equal(view.container.querySelector('[role="alert"]'), null, "said once, beside the name");
+  });
+});
+
+describe("removing an empty category (report item 17)", () => {
+  it("asks on the page, then removes it", async () => {
+    view = await render(<menu.RemoveCategoryButton branchId="b-1" categoryId="c-9" categoryName="Desserts" />);
+
+    await click(button("Remove category"));
+    assert.equal(calls.length, 0, "the first press only asks");
+    await click(button("Yes, remove Desserts"));
+    await settle();
+
+    assert.deepEqual(calls, [{ name: "deleteCategory", args: ["b-1", "c-9"] }]);
+  });
+
+  it("shows the refusal when the category is not empty after all", async () => {
+    nextResult = { ok: false, message: "This category still has 1 dish. Move or remove it first." };
+    view = await render(<menu.RemoveCategoryButton branchId="b-1" categoryId="c-9" categoryName="Desserts" />);
+
+    await click(button("Remove category"));
+    await click(button("Yes, remove Desserts"));
+    await settle();
+
+    assert.match(view.text(), /still has 1 dish/);
   });
 });
 

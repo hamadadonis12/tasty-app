@@ -605,6 +605,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->where($branchScope, $scopePattern)->name('menu.categories.store');
         Route::patch('branches/{branch}/menu/categories/{category}', [OwnerMenuController::class, 'updateCategory'])
             ->where($branchScope, $scopePattern)->whereUuid('category')->name('menu.categories.update');
+        Route::delete('branches/{branch}/menu/categories/{category}', [OwnerMenuController::class, 'destroyCategory'])
+            ->where($branchScope, $scopePattern)->whereUuid('category')->name('menu.categories.destroy');
         Route::post('branches/{branch}/menu/items', [OwnerMenuController::class, 'storeItem'])
             ->where($branchScope, $scopePattern)->name('menu.items.store');
         Route::patch('branches/{branch}/menu/items/{item}', [OwnerMenuController::class, 'updateItem'])

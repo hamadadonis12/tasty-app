@@ -987,5 +987,9 @@
   "apply.badPhone": "Saisissez un numéro de téléphone en chiffres (espaces, + et - acceptés), au moins 6.",
   "apply.checkFields": "Corrigez la case signalée ci-dessous.|Corrigez les {count} cases signalées ci-dessous.",
   "dashboard.customerName": "Client : {name}",
-  "dashboard.driverName": "Livreur : {name}"
+  "dashboard.driverName": "Livreur : {name}",
+  "menu.removeCategory": "Supprimer la catégorie",
+  "menu.removeCategoryConfirm": "Oui, supprimer {name}",
+  "menu.removeCategoryFailed": "La catégorie n'a pas été supprimée",
+  "menu.categoryEmpty": "Aucun plat dans cette catégorie pour l'instant."
 }

@@ -1043,5 +1043,6 @@
     "A role with this name already exists.": "Un rôle porte déjà ce nom.",
     "The branch has no more opening hours today, so there is no service to mark as busy.": "L'établissement n'a plus d'heures d'ouverture aujourd'hui : il n'y a pas de service à signaler comme chargé.",
     "A name cannot start with = + - or @, because spreadsheets run such text as a formula. Remove that sign.": "Un nom ne peut pas commencer par = + - ou @, car les tableurs exécutent ce texte comme une formule. Retirez ce signe.",
-    "A description cannot start with = + - or @, because spreadsheets run such text as a formula. Remove that sign.": "Une description ne peut pas commencer par = + - ou @, car les tableurs exécutent ce texte comme une formule. Retirez ce signe."
+    "A description cannot start with = + - or @, because spreadsheets run such text as a formula. Remove that sign.": "Une description ne peut pas commencer par = + - ou @, car les tableurs exécutent ce texte comme une formule. Retirez ce signe.",
+    "This category still has :count dish. Move or remove it first.|This category still has :count dishes. Move or remove them first.": "Cette catégorie contient encore :count plat. Déplacez-le ou retirez-le d'abord.|Cette catégorie contient encore :count plats. Déplacez-les ou retirez-les d'abord."
 }

@@ -284,6 +284,17 @@ export async function renameCategory(branchId: string, categoryId: string, name:
   }
 }
 
+/** Remove a category with no dishes left (staging report, item 17). */
+export async function deleteCategory(branchId: string, categoryId: string): Promise<ActionResult> {
+  try {
+    await api(`/owner/branches/${branchId}/menu/categories/${categoryId}`, { method: "DELETE" });
+    revalidatePath("/menu");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
 export async function createItem(
   branchId: string,
   values: { category_id: string; name: string; description?: string; price_centimes: number },
