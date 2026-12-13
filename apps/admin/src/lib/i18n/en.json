@@ -2705,5 +2705,6 @@
   "mkt.templateAdd": "Add as a draft to review",
   "mkt.templateAdded": "Added as a draft. Open it to review and launch.",
   "mkt.templateReview": "Review and launch",
-  "mkt.templateOpen": "Open the campaign"
+  "mkt.templateOpen": "Open the campaign",
+  "push.problem.switched_off": "The \"push-notifications\" switch is off, or on for only some people: order and offer notifications are not sent. Turn it on in Switches."
 }

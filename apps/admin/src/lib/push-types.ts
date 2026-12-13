@@ -12,7 +12,8 @@ export type PushProblem =
   | "apple_key_missing"
   | "handover_failing"
   | "outbox_backlog"
-  | "no_tokens";
+  | "no_tokens"
+  | "switched_off";
 
 export type PushReason =
   | "not_configured"

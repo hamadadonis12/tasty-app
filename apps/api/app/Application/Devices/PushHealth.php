@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Devices;
 
+use App\Application\Features\FeatureFlags;
 use App\Application\Notifications\CampaignPushChannel;
 use App\Domain\Providers\PushSender;
 use App\Models\OutboxMessage;
@@ -27,12 +28,15 @@ use Illuminate\Support\Facades\DB;
  *  - handover_failing      pushes could not be handed over in the last hour
  *  - outbox_backlog        campaign pushes waiting to reach Kafka
  *  - no_tokens             no phone has a push token at all
+ *  - switched_off          the "push-notifications" switch in Features is off
+ *                          (or on for only some people): order pushes are not queued
  */
 final class PushHealth
 {
     public function __construct(
         private readonly PushMonitor $monitor,
         private readonly PushSender $apiSender,
+        private readonly FeatureFlags $flags,
     ) {}
 
     /** @return array<string, mixed> */
@@ -57,6 +61,9 @@ final class PushHealth
             && CarbonImmutable::parse($r['at'])->gt(now()->subDay()));
 
         $problems = [];
+        if (! $this->flags->active('push-notifications')) {
+            $problems[] = 'switched_off';
+        }
         if (! $kafka) {
             $problems[] = 'push_service_off';
             if (! $this->apiSender->isConfigured()) {

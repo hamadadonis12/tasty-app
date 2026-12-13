@@ -22,6 +22,7 @@ export const PROBLEMS: PushProblem[] = [
   "handover_failing",
   "outbox_backlog",
   "no_tokens",
+  "switched_off",
 ];
 
 export const REASONS: PushReason[] = [

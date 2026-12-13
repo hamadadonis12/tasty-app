@@ -19,6 +19,7 @@ use App\Models\DeviceToken;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
@@ -310,5 +311,16 @@ final class PushHealthTest extends TestCase
 
         app(PushMonitor::class)->recordStatus($this->statusMessage(['providers' => ['fcm' => ['configured' => false, 'project_id' => null]]]));
         $this->artisan('ops:monitor')->expectsOutputToContain('The push service has no Firebase key (FCM_CREDENTIALS)')->assertSuccessful();
+    }
+
+    #[Test]
+    public function the_page_says_when_the_push_switch_is_off(): void
+    {
+        $this->assertNotContains('switched_off', app(PushHealth::class)->problems());
+
+        DB::table('feature_overrides')->insert(['name' => 'push-notifications', 'state' => 'off', 'created_at' => now(), 'updated_at' => now()]);
+        Cache::flush();
+
+        $this->assertContains('switched_off', app(PushHealth::class)->problems());
     }
 }

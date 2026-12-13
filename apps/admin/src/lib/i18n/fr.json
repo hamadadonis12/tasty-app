@@ -2705,5 +2705,6 @@
   "mkt.templateAdd": "Ajouter en brouillon à relire",
   "mkt.templateAdded": "Ajoutée en brouillon. Ouvrez-la pour la relire et la lancer.",
   "mkt.templateReview": "Relire et lancer",
-  "mkt.templateOpen": "Ouvrir la campagne"
+  "mkt.templateOpen": "Ouvrir la campagne",
+  "push.problem.switched_off": "L’interrupteur « push-notifications » est éteint, ou allumé pour une partie des personnes seulement : les notifications de commande et d’offre ne partent pas. Allumez-le dans Interrupteurs."
 }

@@ -41,6 +41,7 @@ final class MonitorHealth extends Command
      * set up" are shown on the page only: both are normal before launch.
      */
     private const PUSH_ALERTS = [
+        'switched_off' => 'The push-notifications switch (admin console, Switches) is off (or on for only some people): order and offer pushes are not sent.',
         'api_fcm_missing' => 'Push notifications are not sent: Kafka is not set up and FCM_CREDENTIALS is not set on the API.',
         'service_never_heard' => 'The push service has never reported. Is the push-notifications container running, and the push-results reader?',
         'service_silent' => 'No word from the push service for over five minutes: phones are probably not getting notifications. Check the push-notifications and push-results containers.',
