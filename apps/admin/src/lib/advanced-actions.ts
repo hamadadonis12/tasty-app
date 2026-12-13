@@ -318,10 +318,24 @@ function voucherRules(form: FormData): Record<string, unknown> {
 }
 
 export async function createVoucher(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  // Every code is made here now (staging report, S21), including one shown
+  // to every customer in the app or given to one customer only.
+  const customer = text(form, "customer_id");
+  if (customer !== "" && !uuid(customer)) return refuse("ops.customerIdInvalid");
+  const advertised = checked(form, "advertised");
+  if (customer !== "" && advertised) return refuse("ops.advertisedForOneCustomer");
+
   return send(
     "/admin/vouchers",
     "POST",
-    { ...voucherRules(form), code: text(form, "code"), max_uses_total: whole(form, "max_uses_total"), max_uses_per_customer: whole(form, "max_uses_per_customer") ?? 1 },
+    {
+      ...voucherRules(form),
+      code: text(form, "code"),
+      max_uses_total: whole(form, "max_uses_total"),
+      max_uses_per_customer: whole(form, "max_uses_per_customer") ?? 1,
+      advertised,
+      customer_id: customer === "" ? null : customer,
+    },
     "vch.created",
     ["/vouchers"],
     true,

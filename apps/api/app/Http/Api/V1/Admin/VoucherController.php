@@ -16,6 +16,7 @@ use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\City;
+use App\Models\Customer;
 use App\Models\DiscountCode;
 use App\Models\Restaurant;
 use App\Models\VoucherBatch;
@@ -45,7 +46,7 @@ final class VoucherController extends Controller
         $this->requirePermission($request, Permission::AdminGrowthManage);
 
         $codes = DiscountCode::query()->whereNull('voucher_batch_id')
-            ->with(['restaurant:id,public_id,name', 'city:id,public_id,name'])
+            ->with(['restaurant:id,public_id,name', 'city:id,public_id,name', 'customer:id,public_id,name'])
             ->orderByDesc('id')->paginate(25);
 
         $codes->setCollection($codes->getCollection()->map(fn (DiscountCode $c): array => $this->code($c) + [
@@ -63,6 +64,11 @@ final class VoucherController extends Controller
             'code' => ['required', 'string', 'min:4', 'max:32', 'regex:/^[A-Za-z0-9]+$/'],
             'max_uses_total' => ['nullable', 'integer', 'min:1'],
             'max_uses_per_customer' => ['required', 'integer', 'min:1', 'max:100'],
+            // What the Growth page's code form could do, now that every
+            // code is made here (staging report, S21): shown to every
+            // customer in the app, or given to one customer only.
+            'advertised' => ['sometimes', 'boolean'],
+            'customer_id' => ['nullable', 'uuid'],
         ]);
 
         $code = DiscountCodes::normalise($validated['code']);
@@ -70,19 +76,32 @@ final class VoucherController extends Controller
             throw DomainException::of(ErrorCode::ValidationFailed, ['code' => [__('That code is already used.')]]);
         }
 
+        $advertised = (bool) ($validated['advertised'] ?? false);
+        $customerId = null;
+        if (isset($validated['customer_id'])) {
+            $customerId = Customer::where('public_id', $validated['customer_id'])->value('id')
+                ?? throw DomainException::of(ErrorCode::ValidationFailed, ['customer_id' => [__('No customer has that id.')]]);
+            if ($advertised) {
+                throw DomainException::of(ErrorCode::ValidationFailed, ['advertised' => [__('A code given to one customer cannot be shown to every customer.')]]);
+            }
+        }
+
         $record = DiscountCode::create(Vouchers::columns($validated, ...$this->places($validated)) + [
             'code' => $code,
             'max_uses_total' => $validated['max_uses_total'] ?? null,
             'max_uses_per_customer' => (int) $validated['max_uses_per_customer'],
+            'advertised' => $advertised,
+            'customer_id' => $customerId,
             'active' => true,
             'created_by' => $request->user()->getKey(),
         ]);
 
         $this->audit->record('voucher.created', $record, $request->user(), null, null, [
             'code' => $code, 'funded_by' => $record->getAttribute('funded_by'), 'budget_minor' => $record->getAttribute('budget_minor'),
+            'advertised' => $advertised, 'for_customer' => $validated['customer_id'] ?? null,
         ]);
 
-        return ApiResponse::data($this->code($record->load(['restaurant', 'city'])), status: 201);
+        return ApiResponse::data($this->code($record->load(['restaurant', 'city', 'customer'])), status: 201);
     }
 
     public function batches(Request $request): JsonResponse
@@ -257,6 +276,14 @@ final class VoucherController extends Controller
             'restaurant' => $c->getRelationValue('restaurant')?->getAttribute('name'),
             'city' => $c->getRelationValue('city')?->getAttribute('name'),
             'active' => (bool) $c->getAttribute('active'),
+            // Shown to every customer in the app (S21).
+            'advertised' => (bool) $c->getAttribute('advertised'),
+            /**
+             * Given to this one customer only (S21).
+             *
+             * @var array{id: string, name: string|null}|null
+             */
+            'customer' => ($owner = $c->getRelationValue('customer')) === null ? null : ['id' => (string) $owner->getAttribute('public_id'), 'name' => $owner->getAttribute('name')],
         ];
     }
 }

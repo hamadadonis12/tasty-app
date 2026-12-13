@@ -211,4 +211,28 @@ final class VouchersTest extends TestCase
             ])
             ->assertStatus(422)->assertJsonPath('error.details.restaurant_id.0', fn (?string $m): bool => str_contains((string) $m, 'not live'));
     }
+
+    #[Test]
+    public function every_code_is_made_on_vouchers_including_one_for_a_single_customer_or_shown_to_all(): void
+    {
+        // Staging report S21: Growth and Vouchers both made codes; Vouchers
+        // is the one place now, so it does what Growth's form did.
+        $customer = Customer::factory()->create();
+        $base = [
+            'kind' => 'fixed', 'amount_minor' => 1000, 'currency' => 'CDF',
+            'starts_at' => now()->toIso8601String(), 'max_uses_per_customer' => 1,
+        ];
+
+        $this->actingAs($this->admin)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson('/api/v1/admin/vouchers', $base + ['code' => 'SORRY1', 'customer_id' => $customer->public_id])
+            ->assertCreated()->assertJsonPath('data.customer.id', $customer->public_id)->assertJsonPath('data.advertised', false);
+
+        $this->actingAs($this->admin)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson('/api/v1/admin/vouchers', $base + ['code' => 'NOEL26', 'advertised' => true])
+            ->assertCreated()->assertJsonPath('data.advertised', true)->assertJsonPath('data.customer', null);
+
+        $this->actingAs($this->admin)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson('/api/v1/admin/vouchers', $base + ['code' => 'BOTH26', 'advertised' => true, 'customer_id' => $customer->public_id])
+            ->assertStatus(422);
+    }
 }

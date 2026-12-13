@@ -2667,5 +2667,6 @@
   "messages.pushNotSetUp": "Notifications to phones are not set up on this server yet, so no phone can receive them; people still find the message in the app’s notifications.",
   "messages.noPhones": "None of them has the app on a phone that registered for notifications. A phone registers when the app has notifications set up and the person allows them; until then they find the message in the app’s notifications.",
   "messages.zeroPhonesShort": "No phone could show it as a notification; it is in the app’s notifications.",
-  "customers.emailShared": "{count} other customer account gives this same email. Emails are contact details only and are not checked, so do not use it to decide who the account belongs to; an email sent here reaches the same inbox.|{count} other customer accounts give this same email. Emails are contact details only and are not checked, so do not use it to decide who the account belongs to; an email sent here reaches the same inbox."
+  "customers.emailShared": "{count} other customer account gives this same email. Emails are contact details only and are not checked, so do not use it to decide who the account belongs to; an email sent here reaches the same inbox.|{count} other customer accounts give this same email. Emails are contact details only and are not checked, so do not use it to decide who the account belongs to; an email sent here reaches the same inbox.",
+  "growth.codesMoved": "Discount codes are made and switched on or off in one place now:"
 }

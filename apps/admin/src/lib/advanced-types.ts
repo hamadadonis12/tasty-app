@@ -223,6 +223,10 @@ export type Voucher = {
   restaurant: string | null;
   city: string | null;
   active: boolean;
+  /** Shown to every customer in the app (moved here from Growth, staging report S21). */
+  advertised?: boolean;
+  /** Given to this one customer only. */
+  customer?: { id: string; name: string | null } | null;
   performance?: VoucherPerformance;
 };
 

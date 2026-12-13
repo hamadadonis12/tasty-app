@@ -367,25 +367,32 @@ describe("cities and rates (G-117, G-122)", () => {
   });
 });
 
-describe("growth: codes shown to customers in the app (G-127, plans A2, F4)", () => {
+describe("codes shown to customers in the app (G-127, plans A2, F4), all made on Vouchers (S21)", () => {
+  let VouchersPage: typeof import("../src/app/(console)/vouchers/page.tsx").default;
   let GrowthPage: typeof import("../src/app/(console)/growth/page.tsx").default;
+  let advanced: typeof import("../src/lib/advanced-actions.ts");
   const CUSTOMER = "11111111-2222-3333-4444-555555555555";
 
   before(async () => {
+    VouchersPage = (await import("../src/app/(console)/vouchers/page.tsx")).default;
     GrowthPage = (await import("../src/app/(console)/growth/page.tsx")).default;
+    advanced = await import("../src/lib/advanced-actions.ts");
   });
 
   const code = (over: Record<string, unknown> = {}) => ({
     id: "c0de0000-0000-0000-0000-000000000001", code: "RENTREE", kind: "percent", percent_bps: 1500, amount_minor: 0, currency: "CDF",
     min_subtotal_minor: 0, max_discount_minor: null, starts_at: "2026-12-01T00:00:00+00:00", ends_at: null, max_uses_total: null,
-    max_uses_per_customer: 1, uses_count: 0, first_order_only: false, restaurant: null, city: null, active: true, advertised: false, customer: null,
+    max_uses_per_customer: 1, uses_count: 0, first_order_only: false, max_previous_orders: null, lapsed_days: null,
+    budget_minor: null, spent_minor: 0, budget_left_minor: null, funded_by: "platform", restaurant_share_bps: 0,
+    restaurant: null, city: null, active: true, advertised: false, customer: null,
     ...over,
   });
 
-  function growthApi(codes: unknown[]) {
+  function vouchersApi(codes: unknown[]) {
     return (call: { path: string }) => {
-      if (call.path.startsWith("/admin/discount-codes")) return { body: { data: codes, meta: { page: 1, per_page: 50, total: codes.length } } };
-      if (call.path.startsWith("/admin/loyalty-tiers")) return { body: { data: [] } };
+      if (call.path.startsWith("/admin/vouchers/batches")) return { body: { data: [], meta: { page: 1, per_page: 25, total: 0 } } };
+      if (call.path.startsWith("/admin/vouchers")) return { body: { data: codes, meta: { page: 1, per_page: 25, total: codes.length } } };
+      if (call.path.startsWith("/admin/cities")) return { body: { data: [] } };
       return { body: { data: [], meta: { page: 1, per_page: 50, total: 0 } } };
     };
   }
@@ -393,12 +400,12 @@ describe("growth: codes shown to customers in the app (G-127, plans A2, F4)", ()
   const sent = (index: number) => apiCalls[index].body as Record<string, unknown>;
 
   it("shows which codes customers see and which belong to one customer, and fills the customer from the link", async () => {
-    apiAnswers(growthApi([
+    apiAnswers(vouchersApi([
       code(),
       code({ id: "c0de0000-0000-0000-0000-000000000002", code: "NOEL", advertised: true }),
       code({ id: "c0de0000-0000-0000-0000-000000000003", code: "SORRY", customer: { id: CUSTOMER, name: "Didier Mbuyi" } }),
     ]));
-    view = await render(await GrowthPage({ searchParams: Promise.resolve({ customer: CUSTOMER }) }));
+    view = await render(await VouchersPage({ searchParams: Promise.resolve({ customer: CUSTOMER }) }));
 
     assert.match(view.text(), /Shown to customers/);
     assert.match(view.text(), /For Didier Mbuyi only/);
@@ -412,28 +419,40 @@ describe("growth: codes shown to customers in the app (G-127, plans A2, F4)", ()
   });
 
   it("ignores a customer in the link that is not an id", async () => {
-    apiAnswers(growthApi([]));
-    view = await render(await GrowthPage({ searchParams: Promise.resolve({ customer: "<script>" }) }));
+    apiAnswers(vouchersApi([]));
+    view = await render(await VouchersPage({ searchParams: Promise.resolve({ customer: "<script>" }) }));
 
     assert.equal((view.get('input[name="customer_id"]') as HTMLInputElement).value, "");
+  });
+
+  it("no longer makes codes on Growth, and sends an old link for one customer to Vouchers", async () => {
+    apiAnswers(() => ({ body: { data: [], meta: { page: 1, per_page: 50, total: 0 } } }));
+    view = await render(await GrowthPage({ searchParams: Promise.resolve({}) }));
+    assert.equal(view.container.querySelector('input[name="code"]'), null);
+    assert.ok(view.get('a[href="/vouchers"]'));
+    await view.unmount();
+    view = null;
+
+    const { redirectOf } = await import("./support/next.ts");
+    assert.equal(await redirectOf(() => GrowthPage({ searchParams: Promise.resolve({ customer: CUSTOMER }) })), `/vouchers?customer=${CUSTOMER}#new-code`);
   });
 
   it("sends whether a new code is shown to customers and who it is for, and refuses a customer that is not an id", async () => {
     const fields = { code: "SORRY", kind: "fixed", amount: "500", currency: "CDF", max_uses_per_customer: "1" };
 
-    const wrong = await actions.createDiscountCode(null, form({ ...fields, customer_id: "Didier" }));
+    const wrong = await advanced.createVoucher(null, form({ ...fields, customer_id: "Didier" }));
     assert.equal(wrong.ok, false);
     // One customer's code shown to everyone: refused before anything is sent.
-    const both = await actions.createDiscountCode(null, form({ ...fields, customer_id: CUSTOMER, advertised: "on" }));
+    const both = await advanced.createVoucher(null, form({ ...fields, customer_id: CUSTOMER, advertised: "on" }));
     assert.equal(both.ok, false);
     assert.match(both.message, /cannot be shown to every customer/);
     assert.equal(apiCalls.length, 0);
 
     apiAnswers(() => ({ status: 201, body: { data: code() } }));
-    await actions.createDiscountCode(null, form({ ...fields, customer_id: CUSTOMER }));
-    await actions.createDiscountCode(null, form({ ...fields, code: "NOEL", advertised: "on" }));
+    await advanced.createVoucher(null, form({ ...fields, customer_id: CUSTOMER }));
+    await advanced.createVoucher(null, form({ ...fields, code: "NOEL", advertised: "on" }));
 
-    assert.equal(apiCalls[0].path, "/admin/discount-codes");
+    assert.equal(apiCalls[0].path, "/admin/vouchers");
     assert.deepEqual({ advertised: sent(0).advertised, customer_id: sent(0).customer_id }, { advertised: false, customer_id: CUSTOMER });
     assert.deepEqual({ advertised: sent(1).advertised, customer_id: sent(1).customer_id }, { advertised: true, customer_id: null });
   });
@@ -447,6 +466,6 @@ describe("growth: codes shown to customers in the app (G-127, plans A2, F4)", ()
     assert.equal(apiCalls[0].path, "/admin/discount-codes/c0de0000-0000-0000-0000-000000000001");
     assert.deepEqual(apiCalls[0].body, { advertised: true });
     assert.deepEqual(apiCalls[1].body, { advertised: false });
-    assert.ok(revalidated.includes("/growth"));
+    assert.ok(revalidated.includes("/vouchers"));
   });
 });

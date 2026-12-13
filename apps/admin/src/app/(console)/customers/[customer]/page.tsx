@@ -216,7 +216,7 @@ export default async function CustomerPage({
                   {/* A discount code only this customer can use, in their "My codes" (plan A2). */}
                   {may("admin.growth.manage") && !deleted && (
                     <p className="mb-4 text-sm">
-                      <Link href={`/growth?customer=${customer.id}#new-code`} className="underline">
+                      <Link href={`/vouchers?customer=${customer.id}#new-code`} className="underline">
                         {t("customers.giveCode")}
                       </Link>
                     </p>
