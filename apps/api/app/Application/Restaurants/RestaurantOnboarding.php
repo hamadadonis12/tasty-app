@@ -177,6 +177,11 @@ final class RestaurantOnboarding
     public function checklist(Restaurant $restaurant): array
     {
         $branchIds = Branch::query()->where('restaurant_id', $restaurant->id)->pluck('id');
+        // Dishes not removed, in a category not removed. The number goes out
+        // with the step, so the page can say "7 dishes" beside it (S9).
+        $dishes = MenuItem::query()
+            ->whereHas('category', fn ($q) => $q->where('restaurant_id', $restaurant->id)->whereNull('deleted_at'))
+            ->count();
 
         $steps = [
             ['key' => 'profile', 'done' => trim((string) $restaurant->description) !== ''],
@@ -185,9 +190,7 @@ final class RestaurantOnboarding
             ['key' => 'hours', 'done' => $branchIds->isNotEmpty() && $branchIds->every(
                 fn (int $id): bool => BranchHour::query()->where('branch_id', $id)->exists()
             )],
-            ['key' => 'menu', 'done' => MenuItem::query()
-                ->whereHas('category', fn ($q) => $q->where('restaurant_id', $restaurant->id))
-                ->exists()],
+            ['key' => 'menu', 'done' => $dishes > 0, 'count' => $dishes],
             // Papers approved, contract accepted, payout account verified (close-out A5).
             ['key' => 'compliance', 'done' => app(RestaurantKyc::class)->readyToGoLive($restaurant)],
         ];

@@ -159,7 +159,12 @@ export type OrderAdjustment = {
 export type Busy = { extra_minutes: number; until: string | null };
 
 /** The owner's setup checklist (audit G-120). */
-export type SetupStep = { key: "profile" | "branch" | "hours" | "menu"; done: boolean };
+export type SetupStep = {
+  key: "profile" | "branch" | "hours" | "menu" | "compliance";
+  done: boolean;
+  /** On the menu step: how many dishes the restaurant has (staging report, S9). */
+  count?: number;
+};
 
 export type Setup = {
   id: string;

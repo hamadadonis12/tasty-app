@@ -181,6 +181,14 @@ describe("restaurant setup (G-120)", () => {
     assert.equal(button("Ask to go live").disabled, true);
   });
 
+  it("says how many dishes the menu step counted (S9)", async () => {
+    view = await render(
+      <setup.SetupForms setup={{ ...pending, steps: pending.steps.map((s) => (s.key === "menu" ? { ...s, done: true, count: 7 } : s)) }} />,
+    );
+
+    assert.match(view.text(), /Add at least one dish to the menu · 7 dishes/);
+  });
+
   it("saves the profile and adds a branch from its position", async () => {
     view = await render(<setup.SetupForms setup={pending} />);
 

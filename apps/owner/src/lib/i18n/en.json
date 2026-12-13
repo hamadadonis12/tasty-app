@@ -999,5 +999,6 @@
   "extras.comboSaving": "Bought separately: {separate}. The customer saves {saving}.",
   "extras.comboConfirmNoSaving": "This price saves the customer nothing. Sell it at this price anyway.",
   "extras.comboSaves": "Saves {saving}",
-  "extras.comboNoSaving": "No saving"
+  "extras.comboNoSaving": "No saving",
+  "setup.dishCount": "{count} dish|{count} dishes"
 }

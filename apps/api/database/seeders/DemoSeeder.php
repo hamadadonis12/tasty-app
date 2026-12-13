@@ -12,6 +12,7 @@ use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
 use App\Application\Handover\HandoverService;
 use App\Application\Menus\AvailabilityService;
+use App\Application\Restaurants\RestaurantKyc;
 use App\Domain\Accounts\AdminRole;
 use App\Domain\Accounts\Role;
 use App\Domain\Deliveries\DeliveryStage;
@@ -46,6 +47,10 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Promotion;
 use App\Models\Restaurant;
+use App\Models\RestaurantContract;
+use App\Models\RestaurantContractAcceptance;
+use App\Models\RestaurantDocument;
+use App\Models\RestaurantPayoutAccount;
 use App\Models\RestaurantUser;
 use App\Models\Tag;
 use App\Models\User;
@@ -209,6 +214,13 @@ final class DemoSeeder extends Seeder
             ['role' => 'owner'],
         );
 
+        // Live demo restaurants meet the go-live rule like any other
+        // (staging report, S9): papers approved, contract accepted, payout
+        // account verified - each clearly marked as demo, not real.
+        foreach ([[$burgerLab, $owner], [$shawarmama, $rivalOwner], [$niceCream, $admin], [$chocolateSarayi, $admin]] as [$restaurant, $acceptedBy]) {
+            $this->demoPapers($restaurant, $acceptedBy, $admin);
+        }
+
         $this->menu($burgerLab, [$gombe, $limete]);
         $this->menu($shawarmama, [$bandal]);
         $this->menu($niceCream, [$niceCreamGombe]);
@@ -329,6 +341,65 @@ final class DemoSeeder extends Seeder
             ['slug' => $slug],
             ['name' => $name, 'status' => RestaurantStatus::Active, 'description' => self::STORY[$slug] ?? $name],
         );
+    }
+
+    /**
+     * Demo papers, contract and payout account, so a live demo restaurant
+     * follows the go-live rule (staging report, S9). Nothing here is real:
+     * every paper says DEMO, the contract is this restaurant's own demo
+     * version (the real one for every restaurant is untouched), and the
+     * payout account is a bank account named "DEMO - NOT A REAL ACCOUNT".
+     */
+    private function demoPapers(Restaurant $restaurant, User $acceptedBy, User $admin): void
+    {
+        foreach (RestaurantKyc::REQUIRED as $type) {
+            RestaurantDocument::updateOrCreate(
+                ['restaurant_id' => $restaurant->id, 'type' => $type, 'reference' => 'DEMO-'.strtoupper($type)],
+                [
+                    'file_path' => null,
+                    'status' => 'approved',
+                    'expires_on' => in_array($type, RestaurantKyc::EXPIRING, true) ? now()->addYears(2)->toDateString() : null,
+                    'reviewed_by_user_id' => $admin->id,
+                    'reviewed_at' => now(),
+                    'review_note' => 'Demo paper, not a real document.',
+                ],
+            );
+        }
+
+        $contract = RestaurantContract::updateOrCreate(
+            ['version' => 'demo-'.$restaurant->slug],
+            [
+                'restaurant_id' => $restaurant->id,
+                'title' => 'DEMO contract - not a real agreement',
+                'body' => 'Demo data for testing the portals. This is not a contract.',
+                'commission_bps' => 1500,
+                'payout_terms' => 'Demo only.',
+                'language' => 'fr',
+                'published_at' => now()->subDay(),
+                'published_by_user_id' => $admin->id,
+                'created_by_user_id' => $admin->id,
+            ],
+        );
+        RestaurantContractAcceptance::firstOrCreate(
+            ['restaurant_id' => $restaurant->id, 'restaurant_contract_id' => $contract->id],
+            ['accepted_by_user_id' => $acceptedBy->id, 'accepted_at' => now()->subDay()],
+        );
+
+        if (! RestaurantPayoutAccount::where('restaurant_id', $restaurant->id)->where('status', 'verified')->exists()) {
+            RestaurantPayoutAccount::create([
+                'restaurant_id' => $restaurant->id,
+                'method' => 'bank',
+                'network' => null,
+                'details' => ['bank_name' => 'DEMO - NOT A REAL ACCOUNT', 'account_number' => 'DEMO000000', 'holder_name' => $restaurant->name],
+                'label' => 'DEMO - NOT A REAL ACCOUNT',
+                'status' => 'verified',
+                'submitted_by_user_id' => $acceptedBy->id,
+                'submitted_at' => now()->subDays(2),
+                'verified_at' => now()->subDays(2),
+                'verified_by_user_id' => $admin->id,
+                'usable_from' => now()->subDay(),
+            ]);
+        }
     }
 
     private function branch(Restaurant $restaurant, string $name, string $address, array $point): Branch

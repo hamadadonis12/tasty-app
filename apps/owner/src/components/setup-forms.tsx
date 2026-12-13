@@ -58,7 +58,12 @@ export function SetupForms({ setup }: { setup: Setup }) {
         {setup.steps.map((step) => (
           <li key={step.key} className="flex items-center gap-2 text-sm">
             <Pill tone={step.done ? "good" : "warn"}>{step.done ? t("setup.done") : t("setup.todo")}</Pill>
-            <span>{t(`setup.step.${step.key}` as MessageKey)}</span>
+            <span>
+              {t(`setup.step.${step.key}` as MessageKey)}
+              {typeof step.count === "number" && (
+                <span className="text-black/60"> · {t("setup.dishCount", { count: step.count })}</span>
+              )}
+            </span>
           </li>
         ))}
       </ol>

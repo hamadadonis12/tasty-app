@@ -126,7 +126,12 @@ final class OnboardingTest extends TestCase
             ]);
         }
         $category = MenuCategory::factory()->create(['restaurant_id' => $restaurant->id]);
-        MenuItem::factory()->create(['menu_category_id' => $category->id]);
+        MenuItem::factory()->count(7)->create(['menu_category_id' => $category->id]);
+
+        // The dish step counts them (staging report, S9).
+        $menuStep = collect($this->actingAs($owner)->getJson("/api/v1/owner/restaurants/{$restaurant->public_id}/setup")->json('data.steps'))
+            ->firstWhere('key', 'menu');
+        $this->assertSame(['key' => 'menu', 'done' => true, 'count' => 7], $menuStep);
 
         // Papers, contract and payout account (close-out A5): tests/Feature/Restaurants/ComplianceTest.php.
         $this->completeCompliance($restaurant, $owner);

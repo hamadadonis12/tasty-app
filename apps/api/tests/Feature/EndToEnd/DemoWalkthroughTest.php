@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\EndToEnd;
 
 use App\Application\Dispatch\DispatchService;
+use App\Application\Restaurants\RestaurantKyc;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Menus\Availability;
 use App\Models\Branch;
@@ -408,6 +409,25 @@ final class DemoWalkthroughTest extends TestCase
             ->getJson("/api/v1/owner/branches/{$gombe}/orders")
             ->assertStatus(404)
             ->assertJsonPath('error.code', 'NOT_FOUND');
+    }
+
+    #[Test]
+    public function every_live_demo_restaurant_meets_the_go_live_rule_and_its_dishes_count(): void
+    {
+        // Staging report, S9: live demo restaurants had no papers, contract
+        // or payout account, and the dish step read To do.
+        $setup = $this->as('owner@burgerlab.test')->getJson(
+            '/api/v1/owner/restaurants/'.Restaurant::where('slug', 'burger-lab')->value('public_id').'/setup',
+        )->assertOk()->json('data');
+
+        $this->assertTrue($setup['ready']);
+        $menu = collect($setup['steps'])->firstWhere('key', 'menu');
+        $this->assertTrue($menu['done']);
+        $this->assertGreaterThan(0, $menu['count']);
+
+        foreach (Restaurant::where('status', 'active')->get() as $restaurant) {
+            $this->assertTrue(app(RestaurantKyc::class)->readyToGoLive($restaurant), "{$restaurant->name} is live without its papers.");
+        }
     }
 
     #[Test]

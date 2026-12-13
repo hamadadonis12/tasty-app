@@ -999,5 +999,6 @@
   "extras.comboSaving": "Achetés séparément : {separate}. Le client économise {saving}.",
   "extras.comboConfirmNoSaving": "Ce prix ne fait rien économiser au client. Le vendre quand même à ce prix.",
   "extras.comboSaves": "Économie de {saving}",
-  "extras.comboNoSaving": "Aucune économie"
+  "extras.comboNoSaving": "Aucune économie",
+  "setup.dishCount": "{count} plat|{count} plats"
 }
