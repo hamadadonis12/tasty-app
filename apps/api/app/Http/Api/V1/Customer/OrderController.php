@@ -649,7 +649,9 @@ final class OrderController extends Controller
         $travel = $scheduling->travelMinutes($branch, $this->cellFor($lat, $lng), $pickup);
 
         try {
-            $at = $scheduling->assertBookable($branch, $slot, $travel);
+            // Against the hours of the way the order is fulfilled: pick-up
+            // slots end before closing (staging QA R9).
+            $at = $scheduling->assertBookable($branch, $slot, $travel, channel: $pickup ? CartValidator::PICKUP : CartValidator::DELIVERY);
 
             return ['scheduled_for' => $at->toIso8601String(), 'bookable' => true, 'reason' => null, 'message' => null,
                 'kitchen_at' => $at->subMinutes($branch->effectivePreparationMinutes() + $travel)];
