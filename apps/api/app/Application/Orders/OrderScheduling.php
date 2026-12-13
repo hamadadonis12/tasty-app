@@ -40,6 +40,9 @@ use Throwable;
  */
 final class OrderScheduling
 {
+    /** The channel name for collecting an order yourself (CartValidator::PICKUP). */
+    private const PICKUP = 'pickup';
+
     /** How far ahead of its slot an order can be released at the most. */
     private const RELEASE_LOOKAHEAD_HOURS = 12;
 
@@ -117,6 +120,13 @@ final class OrderScheduling
             // is ready before the window closes.
             $first = $this->onGrid($branch, $open->addMinutes($lead)->max($now->addMinutes($lead)));
             $last = $close->addMinutes($lead - $prep);
+            // A pick-up slot is a time to come to the counter: the whole slot
+            // ends by closing time, so nobody is sent to collect food as the
+            // restaurant shuts (staging QA R9: slots ran up to 23:00, the
+            // closing time itself). Preparation is already in $first.
+            if ($channel === self::PICKUP) {
+                $last = $last->min($close->subMinutes($step));
+            }
 
             for ($t = $first; $t->lte($last) && $t->lte($horizon); $t = $t->addMinutes($step)) {
                 $slots[$t->getTimestamp()] = ['starts_at' => $t, 'ends_at' => $t->addMinutes($step)];
@@ -162,7 +172,9 @@ final class OrderScheduling
             throw $this->refusal('too_far', __('That time is too far ahead. Choose a time in the next :days days.', ['days' => $this->maxDays()]));
         }
 
-        if (! $this->kitchenCanMake($branch, $release, $prep, $channel)) {
+        // Pick-up: the slot must also end by closing time (R9).
+        $openUntil = $channel === self::PICKUP ? $slot->addMinutes(self::slotMinutes()) : null;
+        if (! $this->kitchenCanMake($branch, $release, $prep, $channel, $openUntil)) {
             throw $this->refusal('branch_closed', __('The restaurant is closed at that time. Choose another time.'));
         }
 
@@ -340,16 +352,19 @@ final class OrderScheduling
         });
     }
 
-    private function kitchenCanMake(Branch $branch, CarbonImmutable $release, int $prep, ?string $channel = null): bool
+    private function kitchenCanMake(Branch $branch, CarbonImmutable $release, int $prep, ?string $channel = null, ?CarbonImmutable $openUntil = null): bool
     {
-        foreach ($this->schedule->openWindows($branch, $release, $release->addMinutes($prep)->addSecond(), $channel) as [$open, $close]) {
-            if ($open->lte($release) && $close->gte($release->addMinutes($prep))) {
+        // Open from the order reaching the kitchen until the food is ready,
+        // or, for a pick-up, until the end of the slot the customer comes in.
+        $until = $release->addMinutes($prep)->max($openUntil ?? $release);
+        foreach ($this->schedule->openWindows($branch, $release, $until->addSecond(), $channel) as [$open, $close]) {
+            if ($open->lte($release) && $close->gte($until)) {
                 return true;
             }
         }
 
         // A zero-length preparation inside a window.
-        return $prep === 0 && $this->schedule->isOpen($branch, $release, $channel);
+        return $prep === 0 && $openUntil === null && $this->schedule->isOpen($branch, $release, $channel);
     }
 
     /** The first slot boundary at or after $at, in the branch's local time. */

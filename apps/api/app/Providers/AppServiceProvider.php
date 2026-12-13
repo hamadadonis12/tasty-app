@@ -10,6 +10,7 @@ use App\Application\Customers\OrderUpdateSettings;
 use App\Application\Customers\ReviewerShortNames;
 use App\Application\Deliveries\DeliveryCalls;
 use App\Application\Deliveries\OrderDeliveryEstimates;
+use App\Application\Devices\PushDevicesPersonalData;
 use App\Application\Devices\PushResultHandler;
 use App\Application\Drivers\CustomerFacingDrivers;
 use App\Application\Growth\LiveRestaurantCodes;
@@ -20,12 +21,15 @@ use App\Application\Integrations\StoreControls;
 use App\Application\Notifications\BroadcastAudience;
 use App\Application\Notifications\CampaignAttribution;
 use App\Application\Notifications\CampaignAudience;
+use App\Application\Notifications\NotificationsPersonalData;
 use App\Application\Orders\OrderDropoffs;
 use App\Application\Orders\OrderedDishes;
 use App\Application\Partners\DedicatedEndpoints;
 use App\Application\Partners\WebhookFanout;
 use App\Application\Payments\PaymentOptions;
 use App\Application\Pricing\StorefrontFeeQuote;
+use App\Application\Privacy\PersonalData;
+use App\Application\Ratings\RatingsPersonalData;
 use App\Application\Realtime\StaffBranches;
 use App\Application\Reporting\BroadcastRecipients;
 use App\Application\Reporting\CampaignOrders;
@@ -40,6 +44,7 @@ use App\Application\Settlements\DriverCashLedger;
 use App\Application\Settlements\DriverPayoutCalendar;
 use App\Application\Settlements\PayoutDestinations;
 use App\Application\Support\ChatCustomerDirectory;
+use App\Application\Support\SupportPersonalData;
 use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DriverAdjustments;
@@ -160,6 +165,16 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(StoreControls::class, CurrentStoreControls::class);
         $this->app->tag([PosEventFanout::class], 'partners.outbox_listeners');
         $this->app->when(WebhookFanout::class)->needs('$listeners')->giveTagged('partners.outbox_listeners');
+
+        // "Download my data" (staging QA Q2): each module that keeps
+        // something about a person gives its own part of the export.
+        $this->app->tag([
+            NotificationsPersonalData::class,
+            PushDevicesPersonalData::class,
+            SupportPersonalData::class,
+            RatingsPersonalData::class,
+        ], PersonalData::TAG);
+        $this->app->when(PersonalData::class)->needs('$sections')->giveTagged(PersonalData::TAG);
 
         // Where a driver's statement is paid (G-121): Payments asks through
         // its own port; Reporting answers from the Drivers module.

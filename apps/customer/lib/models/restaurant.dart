@@ -71,6 +71,18 @@ class Restaurant {
 
   final String? branchName;
 
+  /// "Burger Lab · Gombe": the name with the branch, so two branches of one
+  /// restaurant can be told apart on offer cards and in the bag (staging QA
+  /// P11). Just the name when there is no branch name, or it repeats it.
+  String get nameWithBranch => labelWithBranch(name, branchName);
+
+  /// The same for any name and branch.
+  static String labelWithBranch(String name, String? branch) {
+    final b = branch?.trim() ?? '';
+    if (b.isEmpty || b.toLowerCase() == name.trim().toLowerCase()) return name;
+    return '$name · $b';
+  }
+
   /// Open right now, decided by the backend in the branch's own timezone.
   final bool isOpen;
 

@@ -6,10 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart' show Geolocator;
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../../widgets/shell_insets.dart';
 import '../../domain/models/catalogue_models.dart';
 import '../../domain/models/engagement_models.dart';
 import '../../features/account/dietary_preferences_screen.dart';
 import '../../features/session/customer_services.dart';
+import '../../widgets/dish_marks.dart';
 import '../../widgets/tasty_brand_logos.dart';
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
@@ -97,7 +99,10 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
       final point = session.deliveryPoint;
       if (point == null) return;
       _askedFor = query;
-      final result = await session.discovery.search(query: query, lat: point.lat, lng: point.lng);
+      // With "Fits my diet" on, the server leaves out dishes with the
+      // customer's allergens (QA Q1), so its twenty are twenty they can eat.
+      final avoid = _dietOnly ? (_diet?.allergens ?? const <String>{}) : const <String>{};
+      final result = await session.discovery.search(query: query, lat: point.lat, lng: point.lng, avoid: avoid);
       // Only the answer to what is typed now.
       if (!mounted || _askedFor != _query) return;
       setState(() => _serverDishes = result.valueOrNull ?? const []);
@@ -244,7 +249,19 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
       if (r == null) continue;
       out.add(_SearchHit.dish(
         r,
-        MenuItem(id: d.id, name: d.name, description: '', price: d.priceCentimes / 100, image: '', priceCentimes: d.priceCentimes),
+        MenuItem(
+          id: d.id,
+          name: d.name,
+          description: '',
+          price: d.priceCentimes / 100,
+          image: '',
+          priceCentimes: d.priceCentimes,
+          // Its marks travel with it (QA Q1): without them "Fits my diet"
+          // let every dish the server found through.
+          allergens: d.allergens,
+          dietary: d.dietary,
+          markCodes: d.markCodes,
+        ),
         fromMenu: false,
       ));
     }
@@ -337,7 +354,12 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
                                 ? tr('Fits my diet · {count} hidden', {'count': hidden})
                                 : tr('Fits my diet')),
                             selected: _dietOnly,
-                            onSelected: (on) => setState(() => _dietOnly = on),
+                            onSelected: (on) {
+                              setState(() => _dietOnly = on);
+                              // Ask the server again, with or without the
+                              // customer's allergens left out.
+                              _searchServerSoon(_query);
+                            },
                           ),
                         ),
                       ),
@@ -375,7 +397,14 @@ class _IdleState extends StatelessWidget {
         // This device's own searches only - none invented for a new user.
         final recents = CartController.instance.recentSearches;
         return ListView(
-          padding: const EdgeInsets.all(TastySpacing.marginPage),
+          // Room at the bottom for the tab bar and the order card (staging
+          // QA P11: the bar covered the "Search by mood" labels).
+          padding: EdgeInsets.fromLTRB(
+            TastySpacing.marginPage,
+            TastySpacing.marginPage,
+            TastySpacing.marginPage,
+            TastySpacing.marginPage + ShellBottomInset.of(context),
+          ),
           children: [
             // Find My Craving lives here now that Home is one list (plan
             // F2): the place to go when you do not know what you want.
@@ -511,9 +540,12 @@ class _ResultsList extends StatelessWidget {
   Widget build(BuildContext context) {
     if (hits.isEmpty) return const _NoResults();
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(
-        horizontal: TastySpacing.marginPage,
-        vertical: TastySpacing.stackSm,
+      // The last result clears the tab bar and the order card (P11).
+      padding: EdgeInsets.fromLTRB(
+        TastySpacing.marginPage,
+        TastySpacing.stackSm,
+        TastySpacing.marginPage,
+        TastySpacing.stackSm + ShellBottomInset.of(context),
       ),
       itemCount: hits.length,
       itemBuilder: (_, i) => _ResultTile(hit: hits[i], onOpen: onOpen),
@@ -585,6 +617,9 @@ class _ResultTile extends StatelessWidget {
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
+                      // "Contains Milk" when it has the customer's allergen,
+                      // and its marks (QA Q1).
+                      if (hit.dish != null) DishMarkBadges(item: hit.dish!),
                     ],
                   ),
                 ),

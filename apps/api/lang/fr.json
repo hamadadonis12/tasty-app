@@ -1058,5 +1058,6 @@
   "Set this restaurant's commission on the finance page before it goes live.": "Fixez la commission de ce restaurant sur la page Finances avant sa mise en ligne.",
   "Tell us what happened.": "Dites-nous ce qui s’est passé.",
   ":count order|:count orders": ":count commande|:count commandes",
-  ":count delivery|:count deliveries": ":count livraison|:count livraisons"
+  ":count delivery|:count deliveries": ":count livraison|:count livraisons",
+  "Too many wrong codes. Try again in :count minute.|Too many wrong codes. Try again in :count minutes.": "Trop de codes erronés. Réessayez dans :count minute.|Trop de codes erronés. Réessayez dans :count minutes."
 }

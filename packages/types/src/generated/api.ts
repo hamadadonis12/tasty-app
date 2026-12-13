@@ -12664,6 +12664,50 @@ export interface operations {
                                 points: number;
                                 at: string;
                             }[];
+                            /**
+                             * @description The rest of what is kept (staging QA Q2): the screen says
+                             *     "Everything TastyLife keeps", so everything is here. Which notifications they asked for.
+                             */
+                            notification_settings: {
+                                order_updates: boolean;
+                                offers: boolean;
+                            };
+                            /** @description The phones signed in to the account now. */
+                            signed_in_devices: unknown[];
+                            favourites: string[];
+                            referral: {
+                                code: unknown;
+                                friends_invited: number;
+                            };
+                            notifications: {
+                                type: string;
+                                title: string;
+                                body: string;
+                                read: boolean;
+                                at: string;
+                            }[];
+                            push_devices: {
+                                platform: string;
+                                app: string;
+                                language: string;
+                                added_at: string | null;
+                                last_seen_at: string | null;
+                                removed_at: string | null;
+                            }[];
+                            support_cases: {
+                                reference: string;
+                                topic: string;
+                                message: string | null;
+                                status: string;
+                                opened_at: string;
+                            }[];
+                            ratings: {
+                                restaurant: string | null;
+                                restaurant_score: number;
+                                driver_score: number | null;
+                                comment: string | null;
+                                at: string | null;
+                            }[];
                         };
                         meta: unknown[];
                     } | {
@@ -19260,6 +19304,7 @@ export interface operations {
             query?: {
                 q?: string | null;
                 item?: string | null;
+                "avoid[]"?: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soy" | "milk" | "tree_nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
             };
             header?: never;
             path?: never;
@@ -19287,6 +19332,19 @@ export interface operations {
                                 restaurant_id: string;
                                 branch_id: string;
                                 restaurant: string;
+                                /**
+                                 * @description What is in it and its marks, as on the menu (QA Q1):
+                                 *     the app warns about, and filters out, a dish that does
+                                 *     not fit the customer's allergies or diet.
+                                 */
+                                allergens: {
+                                    code: string;
+                                    label: string;
+                                }[];
+                                dietary: {
+                                    code: string;
+                                    label: string;
+                                }[];
                             }[];
                         };
                         meta: unknown[];
@@ -36743,12 +36801,18 @@ export interface operations {
                                 message: string;
                                 /** @constant */
                                 amount_minor: 0;
+                                /**
+                                 * @description After too many wrong codes (staging QA R7): seconds until
+                                 *     the account may try again; the app shows the wait.
+                                 */
+                                retry_after: number | null;
                             } | {
                                 code: string;
                                 valid: boolean;
                                 reason: null;
                                 message: null;
                                 amount_minor: string;
+                                retry_after: null;
                             } | {
                                 code: string;
                                 valid: boolean;
@@ -36758,6 +36822,7 @@ export interface operations {
                                 message: "Connectez-vous pour utiliser un code de réduction.";
                                 /** @constant */
                                 amount_minor: 0;
+                                retry_after: null;
                             } | null;
                             loyalty: {
                                 balance: number;

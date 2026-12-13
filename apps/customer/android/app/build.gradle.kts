@@ -263,3 +263,47 @@ tasks.configureEach {
         }
     }
 }
+
+/*
+ * Push needs Firebase (staging QA P13, S8). The staging builds had no
+ * Firebase settings, so the app never asked to send notifications and no
+ * phone token reached the server ("0 with a phone that can receive
+ * messages"). A release build now stops when it has none, or when they are
+ * for the other environment than APP_ENVIRONMENT says (staging settings in
+ * a production build, or the other way round). Put the right files in place
+ * with scripts/mobile/firebase-config.sh staging|production first. For a
+ * local test build without push only: -PallowNoFirebase.
+ */
+val firebaseOptional = project.hasProperty("allowNoFirebase")
+val firebaseProblem: String? = run {
+    val defines: Map<String, String> =
+        (project.findProperty("dart-defines") as String?)
+            ?.split(",")
+            ?.mapNotNull { entry ->
+                runCatching { String(java.util.Base64.getDecoder().decode(entry), Charsets.UTF_8) }.getOrNull()
+            }
+            ?.mapNotNull { pair -> pair.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }
+            ?.toMap()
+            ?: emptyMap()
+    val firebaseProject = firebaseResources["project_id"] ?: defines["FIREBASE_PROJECT_ID"]?.takeIf { it.isNotBlank() }
+    val environment = defines["APP_ENVIRONMENT"] ?: ""
+    val expected = mapOf("staging" to "tastylife-staging", "production" to "tastylife-prod")[environment]
+    when {
+        firebaseProject == null ->
+            "No Firebase settings: this build would have no push notifications (staging QA P13). " +
+                "Run scripts/mobile/firebase-config.sh staging (or production) before building."
+        expected != null && firebaseProject != expected ->
+            "The Firebase settings are for $firebaseProject, but this is a $environment build (APP_ENVIRONMENT). " +
+                "Run scripts/mobile/firebase-config.sh $environment before building."
+        else -> null
+    }
+}
+tasks.configureEach {
+    if ((name == "packageRelease" || name == "signReleaseBundle") && firebaseProblem != null && !firebaseOptional) {
+        doFirst {
+            throw GradleException(
+                "$firebaseProblem See docs/ops/mobile-release.md. For a local test build without push only: -PallowNoFirebase.",
+            )
+        }
+    }
+}

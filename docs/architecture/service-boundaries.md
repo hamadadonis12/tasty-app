@@ -41,6 +41,15 @@ Three files sit in the `Customers` namespace but belong to Ordering or
 Catalogue (the test maps them by file). Moving them is a rename with no
 behaviour change, left for when Ordering is extracted.
 
+"Download my data" is put together by Customers, but other modules keep
+part of it (the notifications inbox and push devices, help requests,
+ratings). Each of those modules writes a `Privacy\PersonalDataSection` and
+registers it under the `privacy.personal_data` tag; the export asks
+`Privacy\PersonalData` for them all, so it never reads another module's
+tables (staging QA Q2). A module that starts keeping something new about a
+person adds a section, and its key to the export's list
+(`Customer\AuthController::export`, so the API document describes it).
+
 The architecture tests read this table: every table the migrations create
 must be in it (`CrossModuleForeignKeysTest`), and a new table is given an
 owner by adding it here.

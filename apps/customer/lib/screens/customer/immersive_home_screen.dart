@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/shell_insets.dart';
 import '../../widgets/browse_layout_toggle.dart';
 import '../../widgets/filter_chips.dart';
 import '../../widgets/placeholder_list.dart';
@@ -13,6 +14,7 @@ import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/restaurant.dart';
+import '../../features/catalogue/city_clock.dart';
 import '../../features/ads/home_ads.dart';
 import '../../features/catalogue/catalogue_state_view.dart';
 import '../../features/session/customer_services.dart';
@@ -191,8 +193,10 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
           // and the order card (HomeShell extends the body behind both and
           // reports their height as the bottom padding), so the last
           // restaurant can always be scrolled clear of them.
+          // ShellBottomInset: the larger of what the shell reports and what
+          // it really drew (staging QA P11).
           SliverToBoxAdapter(
-            child: SizedBox(height: 32 + MediaQuery.paddingOf(context).bottom),
+            child: ShellInsetBuilder(builder: (context, bottom) => SizedBox(height: 32 + bottom)),
           ),
         ],
         ),
@@ -312,16 +316,17 @@ class _CinematicHero extends StatelessWidget {
                       listenable: AppState.instance,
                       select: () => AppState.instance.isAuthenticated ? AppState.instance.firstName : '',
                       builder: (context, firstName, _) => Text(
-                        homeGreeting(DateTime.now(), firstName),
+                        // The city's clock, not the phone's (staging QA P11).
+                        homeGreeting(CityClock.now(), firstName),
                         style: text.titleLarge?.copyWith(color: Colors.white),
                       ),
                     ),
                     if (!compact && textScaleOf(context) <= 1.15) ...[
                       const SizedBox(height: 6),
                       Text(
-                        tr(
-                          'Discover the finest culinary experiences in Kinshasa tonight.',
-                        ),
+                        // Matches the greeting's time of day (staging QA
+                        // P11: "Good morning" beside "...tonight").
+                        homeTagline(CityClock.now()),
                         style: text.bodyMedium?.copyWith(
                           color: Colors.white.withValues(alpha: 0.9),
                         ),
@@ -1011,6 +1016,14 @@ String homeGreeting(DateTime now, String firstName) {
       ? greeting
       : tr('{greeting}, {name}', {'greeting': greeting, 'name': name});
 }
+
+/// The line under the greeting, for the same time of day as [homeGreeting].
+@visibleForTesting
+String homeTagline(DateTime now) => now.hour < 5 || now.hour >= 18
+    ? tr('Discover the finest culinary experiences in Kinshasa tonight.')
+    : now.hour < 12
+    ? tr('Discover the finest culinary experiences in Kinshasa this morning.')
+    : tr('Discover the finest culinary experiences in Kinshasa this afternoon.');
 
 /// A name as people write it (TL-057): "jérôme" is greeted as "Jérôme",
 /// "jean-paul" as "Jean-Paul". Only first letters are raised; the rest is

@@ -11623,6 +11623,195 @@
                                                                             "at"
                                                                         ]
                                                                     }
+                                                                },
+                                                                "notification_settings": {
+                                                                    "type": "object",
+                                                                    "description": "The rest of what is kept (staging QA Q2): the screen says\n\"Everything TastyLife keeps\", so everything is here. Which notifications they asked for.",
+                                                                    "properties": {
+                                                                        "order_updates": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "offers": {
+                                                                            "type": "boolean"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "order_updates",
+                                                                        "offers"
+                                                                    ]
+                                                                },
+                                                                "signed_in_devices": {
+                                                                    "type": "array",
+                                                                    "description": "The phones signed in to the account now.",
+                                                                    "items": {}
+                                                                },
+                                                                "favourites": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "referral": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "code": {},
+                                                                        "friends_invited": {
+                                                                            "type": "integer",
+                                                                            "minimum": 0
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "code",
+                                                                        "friends_invited"
+                                                                    ]
+                                                                },
+                                                                "notifications": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "type": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "title": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "body": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "read": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "at": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "type",
+                                                                            "title",
+                                                                            "body",
+                                                                            "read",
+                                                                            "at"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "push_devices": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "platform": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "app": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "language": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "added_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "last_seen_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "removed_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "platform",
+                                                                            "app",
+                                                                            "language",
+                                                                            "added_at",
+                                                                            "last_seen_at",
+                                                                            "removed_at"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "support_cases": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "reference": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "topic": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "message": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "status": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "opened_at": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "reference",
+                                                                            "topic",
+                                                                            "message",
+                                                                            "status",
+                                                                            "opened_at"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "ratings": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "restaurant": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "restaurant_score": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "driver_score": {
+                                                                                "type": [
+                                                                                    "integer",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "comment": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "restaurant",
+                                                                            "restaurant_score",
+                                                                            "driver_score",
+                                                                            "comment",
+                                                                            "at"
+                                                                        ]
+                                                                    }
                                                                 }
                                                             },
                                                             "required": [
@@ -11632,7 +11821,15 @@
                                                                 "orders",
                                                                 "dietary_preferences",
                                                                 "consents",
-                                                                "loyalty"
+                                                                "loyalty",
+                                                                "notification_settings",
+                                                                "signed_in_devices",
+                                                                "favourites",
+                                                                "referral",
+                                                                "notifications",
+                                                                "push_devices",
+                                                                "support_cases",
+                                                                "ratings"
                                                             ]
                                                         }
                                                     ]
@@ -27721,6 +27918,33 @@
                             ],
                             "format": "uuid"
                         }
+                    },
+                    {
+                        "name": "avoid[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "enum": [
+                                    "gluten",
+                                    "crustaceans",
+                                    "eggs",
+                                    "fish",
+                                    "peanuts",
+                                    "soy",
+                                    "milk",
+                                    "tree_nuts",
+                                    "celery",
+                                    "mustard",
+                                    "sesame",
+                                    "sulphites",
+                                    "lupin",
+                                    "molluscs"
+                                ]
+                            },
+                            "maxItems": 14
+                        }
                     }
                 ],
                 "responses": {
@@ -27789,6 +28013,43 @@
                                                                             },
                                                                             "restaurant": {
                                                                                 "type": "string"
+                                                                            },
+                                                                            "allergens": {
+                                                                                "type": "array",
+                                                                                "description": "What is in it and its marks, as on the menu (QA Q1):\nthe app warns about, and filters out, a dish that does\nnot fit the customer's allergies or diet.",
+                                                                                "items": {
+                                                                                    "type": "object",
+                                                                                    "properties": {
+                                                                                        "code": {
+                                                                                            "type": "string"
+                                                                                        },
+                                                                                        "label": {
+                                                                                            "type": "string"
+                                                                                        }
+                                                                                    },
+                                                                                    "required": [
+                                                                                        "code",
+                                                                                        "label"
+                                                                                    ]
+                                                                                }
+                                                                            },
+                                                                            "dietary": {
+                                                                                "type": "array",
+                                                                                "items": {
+                                                                                    "type": "object",
+                                                                                    "properties": {
+                                                                                        "code": {
+                                                                                            "type": "string"
+                                                                                        },
+                                                                                        "label": {
+                                                                                            "type": "string"
+                                                                                        }
+                                                                                    },
+                                                                                    "required": [
+                                                                                        "code",
+                                                                                        "label"
+                                                                                    ]
+                                                                                }
                                                                             }
                                                                         },
                                                                         "required": [
@@ -27797,7 +28058,9 @@
                                                                             "price_centimes",
                                                                             "restaurant_id",
                                                                             "branch_id",
-                                                                            "restaurant"
+                                                                            "restaurant",
+                                                                            "allergens",
+                                                                            "dietary"
                                                                         ]
                                                                     }
                                                                 }
@@ -69146,6 +69409,13 @@
                                                                                 "amount_minor": {
                                                                                     "type": "integer",
                                                                                     "const": 0
+                                                                                },
+                                                                                "retry_after": {
+                                                                                    "type": [
+                                                                                        "integer",
+                                                                                        "null"
+                                                                                    ],
+                                                                                    "description": "After too many wrong codes (staging QA R7): seconds until\nthe account may try again; the app shows the wait."
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -69153,7 +69423,8 @@
                                                                                 "valid",
                                                                                 "reason",
                                                                                 "message",
-                                                                                "amount_minor"
+                                                                                "amount_minor",
+                                                                                "retry_after"
                                                                             ]
                                                                         },
                                                                         {
@@ -69173,6 +69444,9 @@
                                                                                 },
                                                                                 "amount_minor": {
                                                                                     "type": "string"
+                                                                                },
+                                                                                "retry_after": {
+                                                                                    "type": "null"
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -69180,7 +69454,8 @@
                                                                                 "valid",
                                                                                 "reason",
                                                                                 "message",
-                                                                                "amount_minor"
+                                                                                "amount_minor",
+                                                                                "retry_after"
                                                                             ]
                                                                         },
                                                                         {
@@ -69203,6 +69478,9 @@
                                                                                 "amount_minor": {
                                                                                     "type": "integer",
                                                                                     "const": 0
+                                                                                },
+                                                                                "retry_after": {
+                                                                                    "type": "null"
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -69210,7 +69488,8 @@
                                                                                 "valid",
                                                                                 "reason",
                                                                                 "message",
-                                                                                "amount_minor"
+                                                                                "amount_minor",
+                                                                                "retry_after"
                                                                             ]
                                                                         },
                                                                         {

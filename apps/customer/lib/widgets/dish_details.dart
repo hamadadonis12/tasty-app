@@ -9,6 +9,7 @@ import '../models/restaurant.dart';
 import '../state/app_state.dart';
 import '../state/cart_controller.dart';
 import 'basket_guard.dart';
+import 'dish_marks.dart';
 import 'tasty_food_image.dart';
 
 /// What a customer needs to know about a dish beyond its name and price
@@ -34,6 +35,9 @@ class DishDetails extends StatelessWidget {
       key: const Key('dish-details'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // First, before anything else: it contains what the customer said
+        // they avoid (QA Q1, food safety).
+        DishAllergyWarning(item: item),
         if (note != null) ...[
           const SizedBox(height: TastySpacing.stackMd),
           Row(
@@ -147,6 +151,45 @@ class CombosSection extends StatelessWidget {
     );
   }
 
+  /// A dish's price on this restaurant's menu, in centimes.
+  int? _priceOf(String itemId) {
+    for (final item in restaurant?.menu ?? const <MenuItem>[]) {
+      if (item.id == itemId) return item.priceCentimes ?? (item.price * 100).round();
+    }
+    return null;
+  }
+
+  /// "Save 6 000 FC" over the separate price struck through, when the deal
+  /// is cheaper; "Separately 54 000 FC" when it is not, so the customer can
+  /// compare (a combo once cost 90 000 FC for 54 000 FC of food). Nothing
+  /// when the separate price cannot be known.
+  List<Widget> _comparison(ComboDto combo, ColorScheme scheme, TextTheme text) {
+    final separate = combo.separateTotal(_priceOf);
+    if (separate == null) return const [];
+    final saving = separate - combo.priceCentimes;
+    if (saving > 0) {
+      return [
+        Text(
+          formatMoney(separate, currency),
+          key: Key('combo-separate-${combo.id}'),
+          style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant, decoration: TextDecoration.lineThrough),
+        ),
+        Text(
+          tr('Save {amount}', {'amount': formatMoney(saving, currency)}),
+          key: Key('combo-saving-${combo.id}'),
+          style: text.labelSmall?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700),
+        ),
+      ];
+    }
+    return [
+      Text(
+        tr('Separately {amount}', {'amount': formatMoney(separate, currency)}),
+        key: Key('combo-separate-${combo.id}'),
+        style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     if (combos.isEmpty) return const SizedBox.shrink();
@@ -190,6 +233,8 @@ class CombosSection extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(formatMoney(combo.priceCentimes, currency), style: text.titleSmall),
+                    // Against the dishes bought one by one (staging QA S4).
+                    ..._comparison(combo, scheme, text),
                     const SizedBox(height: 4),
                     if (blocked == null)
                       FilledButton.tonalIcon(

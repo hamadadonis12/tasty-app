@@ -5,6 +5,7 @@ import 'package:customer/screens/customer/delivery_address_setup_screen.dart';
 import 'package:customer/screens/customer/home_shell.dart';
 import 'package:customer/screens/customer/saved_addresses_screen.dart';
 import 'package:customer/screens/customer/settings_screen.dart';
+import 'package:customer/services/location_provider.dart';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -319,7 +320,7 @@ void main() {
     });
 
     testWidgets('Add opens a blank form that saves to the account', (tester) async {
-      await signedInSession(backend);
+      await signedInSession(backend, location: FixedLocationProvider.at(-4.33, 15.31));
       await pumpList(tester);
 
       await tap(tester, find.byKey(const Key('saved-addresses-add')));
@@ -330,11 +331,20 @@ void main() {
 
       await tester.enterText(find.byKey(const Key('address-line')), '3 Avenue Kasa-Vubu');
       await tap(tester, find.byKey(const Key('address-label-Work')));
+
+      // Without a map, the position of the address being delivered to is
+      // not this new one's (staging QA R2, P6): it asks for the location.
+      await tap(tester, find.byKey(const Key('address-confirm')));
+      expect(backend.addresses, hasLength(1));
+      expect(find.textContaining('Use my location'), findsWidgets);
+
+      await tap(tester, find.byKey(const Key('address-use-location')));
       await tap(tester, find.byKey(const Key('address-confirm')));
 
       expect(find.byType(SavedAddressesScreen), findsOneWidget);
       expect(backend.addresses, hasLength(2));
       expect(backend.addresses.last.label, 'Work');
+      expect(backend.addresses.last.lat, -4.33);
       expect(find.text('3 Avenue Kasa-Vubu'), findsOneWidget);
     });
 

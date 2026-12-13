@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/tr.dart';
+import '../features/catalogue/city_clock.dart';
 
 /// Arrival times as a window, never a bare number (HungerStation plan F2).
 ///
@@ -34,9 +35,9 @@ class EtaWindow {
     return tr('{low}–{high} min', {'low': b.low, 'high': b.high});
   }
 
-  /// "19:10–19:20" around an expected arrival, in the phone's time.
+  /// "19:10–19:20" around an expected arrival, on the city's clock (P10).
   static String clock(DateTime at) {
-    final local = at.toLocal();
+    final local = CityClock.wall(at);
     final rounded = DateTime(local.year, local.month, local.day, local.hour, _toFive(local.minute));
     String hhmm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     return '${hhmm(rounded.subtract(const Duration(minutes: spread)))}–${hhmm(rounded.add(const Duration(minutes: spread)))}';

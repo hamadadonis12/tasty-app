@@ -147,7 +147,7 @@ class DealRestaurantRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(r.name, style: text.titleSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    Text(r.nameWithBranch, style: text.titleSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
                     if (r.cuisine.isNotEmpty)
                       Text(
                         r.cuisine,

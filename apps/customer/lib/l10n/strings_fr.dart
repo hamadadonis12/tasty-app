@@ -2231,4 +2231,87 @@ const frenchStrings = <String, String>{
       'Le restaurant a accepté votre commande',
   'For later':
       'Pour plus tard',
+  // Staging QA fixes, customer app (13 Dec 2026).
+  'Contains {allergens}':
+      'Contient : {allergens}',
+  'This dish contains {allergens}, which you told us you avoid.':
+      'Ce plat contient : {allergens}. Vous nous avez dit l\'éviter.',
+  'Order updates: {value}':
+      'Suivi des commandes : {value}',
+  'Offers: {value}':
+      'Offres : {value}',
+  'On':
+      'Activé',
+  'Off':
+      'Désactivé',
+  'Added {date}':
+      'Ajouté le {date}',
+  'Removed {date}':
+      'Retiré le {date}',
+  'Not read':
+      'Non lu',
+  'Agreed':
+      'Accepté',
+  'Refused':
+      'Refusé',
+  'Your invite code: {code}':
+      'Votre code d\'invitation : {code}',
+  'Friends who joined with it: {count}':
+      'Amis inscrits avec ce code : {count}',
+  'Notification settings':
+      'Réglages des notifications',
+  'Phones that receive notifications':
+      'Téléphones qui reçoivent les notifications',
+  'Favourite restaurants':
+      'Restaurants favoris',
+  'Your ratings':
+      'Vos notes',
+  'Help requests':
+      'Demandes d\'aide',
+  '{time} {city} time':
+      '{time} (heure de {city})',
+  'Discover the finest culinary experiences in Kinshasa this morning.':
+      'Découvrez les meilleures expériences culinaires de Kinshasa ce matin.',
+  'Discover the finest culinary experiences in Kinshasa this afternoon.':
+      'Découvrez les meilleures expériences culinaires de Kinshasa cet après-midi.',
+  'No restaurant near you matches "{mood}" right now.':
+      'Aucun restaurant près de chez vous ne correspond à « {mood} » pour le moment.',
+  'No restaurant near you matches these moods right now: {moods}.':
+      'Aucun restaurant près de chez vous ne correspond à ces envies pour le moment : {moods}.',
+  'Too many wrong codes. Try again in 1 minute.':
+      'Trop de codes erronés. Réessayez dans 1 minute.',
+  'Too many wrong codes. Try again in {minutes} minutes.':
+      'Trop de codes erronés. Réessayez dans {minutes} minutes.',
+  'Discard your choices?':
+      'Abandonner vos choix ?',
+  'The options you picked for {dish} will not be added to your bag.':
+      'Les options choisies pour {dish} ne seront pas ajoutées à votre panier.',
+  'Keep choosing':
+      'Continuer à choisir',
+  'Discard':
+      'Abandonner',
+  'Choose one to continue':
+      'Choisissez une option pour continuer',
+  'Choose at least {min} to continue':
+      'Choisissez-en au moins {min} pour continuer',
+  'Use your location or put a pin on the map, so the driver can find this address.':
+      'Utilisez votre position ou placez une épingle sur la carte, pour que le livreur trouve cette adresse.',
+  'Move the map to put the pin on this address, or use your location, so the driver can find it.':
+      'Déplacez la carte pour placer l\'épingle sur cette adresse, ou utilisez votre position, pour que le livreur la trouve.',
+  'Tap "Use my location" while you are at this address, so the driver can find it. The map is not available yet.':
+      'Touchez « Utiliser ma position » lorsque vous êtes à cette adresse, pour que le livreur la trouve. La carte n\'est pas encore disponible.',
+  'Save at the test location?':
+      'Enregistrer à la position de test ?',
+  '"{line}" would be saved at the test location in Gombe, not where you are. A driver would go to Gombe.':
+      '« {line} » serait enregistrée à la position de test à Gombe, pas là où vous êtes. Un livreur irait à Gombe.',
+  'Save in Gombe':
+      'Enregistrer à Gombe',
+  'Your location is set for this address.':
+      'Votre position est enregistrée pour cette adresse.',
+  'Tap "Use my location" while you are at this address. The map is not available yet.':
+      'Touchez « Utiliser ma position » lorsque vous êtes à cette adresse. La carte n\'est pas encore disponible.',
+  'Save {amount}':
+      'Économisez {amount}',
+  'Separately {amount}':
+      'Séparément : {amount}',
 };

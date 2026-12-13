@@ -193,4 +193,49 @@ void main() {
 class _SlowPush extends _FakePush {
   @override
   Future<String?> token() => Completer<String?>().future;
+
+  group('says plainly whether push works (staging QA P13, S8)', () {
+    late List<String> logged;
+    late DebugPrintCallback previous;
+
+    setUp(() {
+      logged = [];
+      previous = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) => logged.add(message ?? '');
+    });
+
+    tearDown(() => debugPrint = previous);
+
+    test('a build without Firebase settings logs that push is off, and why', () async {
+      final r = registrar(const NoPushProvider());
+      await r.activate();
+
+      expect(r.status, PushStatus.noSettings);
+      expect(logged.where((l) => l.startsWith('[push] OFF')), hasLength(1));
+      expect(logged.join('\n'), contains('no Firebase settings'));
+    });
+
+    test('a refusal is logged as such', () async {
+      final r = registrar(_FakePush(allow: false));
+      await r.activate();
+
+      expect(r.status, PushStatus.refused);
+    });
+
+    test('no token after allowing points at the Apple key or Google services', () async {
+      final r = registrar(_FakePush(currentToken: null));
+      await r.activate();
+
+      expect(r.status, PushStatus.noToken);
+      expect(logged.join('\n'), contains('.p8'));
+    });
+
+    test('allowed with a token: on', () async {
+      final r = registrar(_FakePush());
+      await r.activate();
+
+      expect(r.status, PushStatus.on);
+      expect(logged.where((l) => l.startsWith('[push] ON')), hasLength(1));
+    });
+  });
 }

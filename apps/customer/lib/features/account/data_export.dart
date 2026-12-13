@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../l10n/tr.dart';
+import '../privacy/consents.dart' show consentText;
 import '../../state/app_state.dart';
 
 /// "Download my data" in words a customer reads (TL-042, audit G-128).
@@ -24,6 +25,15 @@ class DataExportSummary {
     required this.pointsUsed,
     required this.dietary,
     this.exportedAt,
+    this.notificationSettings = const [],
+    this.signedInDevices = const [],
+    this.pushDevices = const [],
+    this.notifications = const [],
+    this.consents = const [],
+    this.favourites = const [],
+    this.supportCases = const [],
+    this.ratings = const [],
+    this.referral = const [],
   });
 
   factory DataExportSummary.fromJson(Map<String, dynamic> json) {
@@ -57,6 +67,15 @@ class DataExportSummary {
       }
     }
     final diet = (json['dietary_preferences'] as Map?)?.cast<String, dynamic>();
+    List<Map> rows(String key) => ((json[key] as List?) ?? const []).whereType<Map>().toList(growable: false);
+    String? day(Object? raw) {
+      final at = DateTime.tryParse(raw as String? ?? '')?.toLocal();
+      return at == null ? null : _date(at);
+    }
+
+    String joined(Iterable<Object?> parts) => parts.whereType<String>().where((p) => p.isNotEmpty).join(' · ');
+    final settings = (json['notification_settings'] as Map?)?.cast<String, dynamic>();
+    final referral = (json['referral'] as Map?)?.cast<String, dynamic>();
 
     return DataExportSummary(
       name: profile['name'] as String? ?? '',
@@ -71,8 +90,68 @@ class DataExportSummary {
         ...((diet?['allergens'] as List?) ?? const []).whereType<String>(),
       ],
       exportedAt: DateTime.tryParse(json['exported_at'] as String? ?? '')?.toLocal(),
+      // Everything else kept (staging QA Q2).
+      notificationSettings: settings == null
+          ? const []
+          : [
+              tr('Order updates: {value}', {'value': settings['order_updates'] == true ? tr('On') : tr('Off')}),
+              tr('Offers: {value}', {'value': settings['offers'] == true ? tr('On') : tr('Off')}),
+            ],
+      signedInDevices: [
+        for (final d in rows('signed_in_devices'))
+          joined([
+            d['name'] as String?,
+            if (d['current'] == true) tr('This phone'),
+            if (day(d['last_used_at']) case final used?) tr('Last used {when}', {'when': used}),
+          ]),
+      ],
+      pushDevices: [
+        for (final d in rows('push_devices'))
+          joined([
+            _platform(d['platform'] as String?),
+            if (day(d['added_at']) case final added?) tr('Added {date}', {'date': added}),
+            if (day(d['removed_at']) case final removed?) tr('Removed {date}', {'date': removed}),
+          ]),
+      ],
+      notifications: [
+        for (final n in rows('notifications'))
+          joined([day(n['at']), n['title'] as String?, n['read'] == true ? tr('Read') : tr('Not read')]),
+      ],
+      consents: [
+        for (final c in rows('consents'))
+          joined([
+            day(c['at']),
+            consentText(c['purpose'] as String? ?? '').$1,
+            c['given'] == true ? tr('Agreed') : tr('Refused'),
+          ]),
+      ],
+      favourites: [for (final f in (json['favourites'] as List?) ?? const []) if (f is String && f.isNotEmpty) f],
+      supportCases: [
+        for (final c in rows('support_cases'))
+          joined([c['reference'] as String?, day(c['opened_at']), c['status'] as String?]),
+      ],
+      ratings: [
+        for (final r in rows('ratings'))
+          joined([
+            r['restaurant'] as String?,
+            '${(r['restaurant_score'] as num?)?.toInt() ?? 0}/5',
+            r['comment'] as String?,
+          ]),
+      ],
+      referral: [
+        if (referral?['code'] case final String code when code.isNotEmpty) tr('Your invite code: {code}', {'code': code}),
+        if (referral != null)
+          tr('Friends who joined with it: {count}', {'count': (referral['friends_invited'] as num?)?.toInt() ?? 0}),
+      ],
     );
   }
+
+  static String _platform(String? code) => switch (code) {
+        'ios' => 'iPhone',
+        'android' => 'Android',
+        'huawei' => 'Huawei',
+        _ => tr('Phone'),
+      };
 
   final String name;
   final String phone;
@@ -85,6 +164,18 @@ class DataExportSummary {
   /// Dietary preferences and allergies saved (TL-005), as codes.
   final List<String> dietary;
   final DateTime? exportedAt;
+
+  /// The rest of what is kept, one line each, already in words (staging QA
+  /// Q2: the screen says "Everything TastyLife keeps").
+  final List<String> notificationSettings;
+  final List<String> signedInDevices;
+  final List<String> pushDevices;
+  final List<String> notifications;
+  final List<String> consents;
+  final List<String> favourites;
+  final List<String> supportCases;
+  final List<String> ratings;
+  final List<String> referral;
 
   /// (heading, lines) in the customer's language, for the screen and the PDF.
   List<(String, List<String>)> get sections => [
@@ -102,7 +193,18 @@ class DataExportSummary {
           tr('Earned: {points}', {'points': pointsEarned}),
           tr('Used: {points}', {'points': pointsUsed}),
         ]),
-        if (dietary.isNotEmpty) (tr('Dietary preferences'), [dietary.map(dietaryLabel).join(', ')]),
+        // Every category is listed, with "None" when empty, so nothing looks
+        // left out (staging QA Q2).
+        (tr('Dietary preferences'), dietary.isEmpty ? [tr('None')] : [dietary.map(dietaryLabel).join(', ')]),
+        (tr('Privacy choices'), consents.isEmpty ? [tr('None')] : consents),
+        (tr('Notification settings'), notificationSettings.isEmpty ? [tr('None')] : notificationSettings),
+        (tr('Signed-in devices'), signedInDevices.isEmpty ? [tr('None')] : signedInDevices),
+        (tr('Phones that receive notifications'), pushDevices.isEmpty ? [tr('None')] : pushDevices),
+        (tr('Notifications'), notifications.isEmpty ? [tr('None')] : notifications),
+        (tr('Favourite restaurants'), favourites.isEmpty ? [tr('None')] : favourites),
+        (tr('Your ratings'), ratings.isEmpty ? [tr('None')] : ratings),
+        (tr('Help requests'), supportCases.isEmpty ? [tr('None')] : supportCases),
+        (tr('Invite a friend'), referral.isEmpty ? [tr('None')] : referral),
       ];
 
   static String _date(DateTime at) =>

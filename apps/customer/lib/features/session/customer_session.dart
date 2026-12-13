@@ -77,6 +77,16 @@ class DeliveryPoint {
 
   bool get isSaved => addressId != null;
 
+  /// A position somebody actually chose for this place: the phone's own
+  /// location, or a pin moved on the map (staging QA R2, P6). Not the test
+  /// location, not a city or a point the app picked: a new address typed
+  /// while one of those is in use would be saved there silently, which is
+  /// how "barsa" ended up on the Gombe test spot.
+  bool get isLocatedOrPinned => !isSaved && (rawLabel == currentLocation || rawLabel == pinnedLocation);
+
+  /// The test build's stand-in for the phone (AppConfig.simulateLocation).
+  bool get isTestLocation => !isSaved && rawLabel == testLocation;
+
   /// The names the app gives a point, in English; strings_fr.dart has them.
   static const pinnedLocation = 'Pinned location';
   static const currentLocation = 'Current location';

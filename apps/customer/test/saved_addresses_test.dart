@@ -1,4 +1,5 @@
 import 'package:customer/domain/repositories/customer_repositories.dart';
+import 'package:customer/features/session/customer_session.dart';
 import 'package:customer/state/app_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -118,8 +119,15 @@ void main() {
     // address at a guessed position.
     expect(await AppState.instance.addAddress(label: 'Home', line: 'Somewhere'), isFalse);
 
-    // With a point, the same call succeeds.
+    // A point the app picked, or the test location, is not where the
+    // customer lives (staging QA R2, P6): still refused.
     await session.useTemporaryPoint(lat: -4.3167, lng: 15.3, label: 'Here');
+    expect(await AppState.instance.addAddress(label: 'Home', line: 'Somewhere'), isFalse);
+    await session.useTemporaryPoint(lat: -4.3175, lng: 15.3008, label: DeliveryPoint.testLocation);
+    expect(await AppState.instance.addAddress(label: 'Home', line: 'Somewhere'), isFalse);
+
+    // With the phone's own location, or a pin, the same call succeeds.
+    await session.useTemporaryPoint(lat: -4.3167, lng: 15.3, label: DeliveryPoint.currentLocation);
     expect(await AppState.instance.addAddress(label: 'Home', line: 'Somewhere'), isTrue);
   });
 

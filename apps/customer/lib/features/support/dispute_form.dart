@@ -11,6 +11,7 @@ import '../../l10n/tr.dart';
 import '../checkout/idempotency_key.dart';
 import '../session/customer_services.dart';
 import 'my_cases_screen.dart';
+import '../catalogue/city_clock.dart';
 
 /// The words for a reported problem's reason, by the API's code.
 String disputeReasonLabel(String code, {String? fallback}) => switch (code) {
@@ -276,12 +277,15 @@ class _DisputeFormScreenState extends State<DisputeFormScreen> {
   }
 
   /// "14:30" today, "13/12 09:00" on another day.
+  /// On the city's clock, labelled when the phone keeps another, so it
+  /// agrees with what support sees (staging QA D15).
   static String _when(DateTime at, {DateTime? now}) {
-    final today = now ?? DateTime.now();
+    final wall = CityClock.wall(at);
+    final today = CityClock.wall(now ?? CityClock.clock());
     String two(int n) => n.toString().padLeft(2, '0');
-    final clock = '${two(at.hour)}:${two(at.minute)}';
-    final sameDay = at.year == today.year && at.month == today.month && at.day == today.day;
-    return sameDay ? clock : '${two(at.day)}/${two(at.month)} $clock';
+    final clock = CityClock.labelled(at);
+    final sameDay = wall.year == today.year && wall.month == today.month && wall.day == today.day;
+    return sameDay ? clock : '${two(wall.day)}/${two(wall.month)} $clock';
   }
 
   @override

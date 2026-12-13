@@ -13,6 +13,16 @@ import '../../widgets/basket_guard.dart';
 import '../../widgets/change_notes.dart';
 import '../session/customer_services.dart';
 
+/// Whether a past order offers "Order again" (plan RO2; staging QA R13).
+///
+/// A delivered order, and a cancelled one: the customer still wants that
+/// food, and the testers' only past orders were cancelled, so they never saw
+/// the button. The bag is filled from today's menu and says which dishes are
+/// gone. Home's "Order again" row stays delivered-only: it is a claim about
+/// what this person ate (TL-060).
+bool canOrderAgain(CustomerOrder order) =>
+    (order.status == 'delivered' || order.status == 'cancelled') && order.items.isNotEmpty;
+
 /// What "Reorder" managed to put back in the bag (TL-060).
 @immutable
 class ReorderOutcome {
@@ -162,7 +172,7 @@ Future<void> reorderOrder(BuildContext context, CustomerOrder order) async {
   // Nothing orderable is said before the bag is touched: a bag from another
   // restaurant is not emptied for nothing.
   final trial = CartController.detached();
-  trial.setRestaurant(id: restaurant.id, name: restaurant.name, branchId: restaurant.branchId);
+  trial.setRestaurant(id: restaurant.id, name: restaurant.name, branchId: restaurant.branchId, branchName: restaurant.branchName);
   if (reorderInto(trial, receipt, restaurant).added == 0) {
     say(tr('None of these dishes can be ordered right now.'));
     navigator.push(MaterialPageRoute(builder: (_) => RestaurantDetailScreen(restaurant: restaurant)));

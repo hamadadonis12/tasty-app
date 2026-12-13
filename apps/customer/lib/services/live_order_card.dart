@@ -4,6 +4,7 @@ import '../features/orders/active_order_card.dart';
 import '../features/tracking/tracking_controller.dart';
 import '../l10n/tr.dart';
 import '../widgets/tasty_brand_logos.dart';
+import '../features/catalogue/city_clock.dart';
 
 /// Where the lock-screen card is shown: [LiveOrderNotification] on a phone,
 /// a recording stand-in in tests.
@@ -352,7 +353,8 @@ class LiveOrderCard {
       restaurantName: order.restaurant ?? tracking?.pickupRestaurant ?? tr('Your order'),
       headline: TrackingController.orderStatusLabel(order, tracking),
       sentence: ActiveOrderCard.sentence(order),
-      etaWindow: window == null ? '' : '${_time(window.from.toLocal())} – ${_time(window.to.toLocal())}',
+      // The city's clock, as everywhere else in the app (P10).
+      etaWindow: window == null ? '' : '${_time(CityClock.wall(window.from))} – ${_time(CityClock.wall(window.to))}',
       driverName: tracking?.driverFirstName ?? '',
       vehicleModel: tracking?.driverVehicleModel ?? '',
       plate: tracking?.driverPlate ?? '',

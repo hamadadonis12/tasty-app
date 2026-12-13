@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 import '../../widgets/dish_details.dart';
+import '../../widgets/dish_marks.dart';
+import '../../features/account/dietary_preferences_screen.dart';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
@@ -276,6 +278,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
       'restaurant_id': widget.restaurant.id,
       'branch_id': widget.restaurant.branchId,
     });
+    // For the "Contains Milk" badges on the dishes (QA Q1).
+    DietaryPreferencesStore.instance.load();
     _loadMenu();
     _loadSlots();
     // A menu already in hand: open the banner's dish after the first frame.
@@ -298,6 +302,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
         // key is how the bundled artwork is found.
         branchId: _r.branchId,
         assetKey: _r.assetKey,
+        branchName: _r.branchName,
       );
     }
   }
@@ -1751,6 +1756,9 @@ class _MenuItemTile extends StatelessWidget {
                             ),
                           ),
                         ],
+                        // Its dietary marks, and a warning when it has an
+                        // allergen the customer avoids (QA Q1).
+                        DishMarkBadges(item: item),
                         const SizedBox(height: TastySpacing.stackSm),
                         Text(
                           formatFc(item.price.round()),

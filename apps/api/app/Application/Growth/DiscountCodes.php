@@ -19,6 +19,7 @@ use App\Models\DiscountRedemption;
 use App\Models\Order;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Discount codes at checkout (audit G-127).
@@ -36,6 +37,21 @@ use Illuminate\Support\Facades\DB;
  */
 final class DiscountCodes
 {
+    /**
+     * Wrong codes one account may try before it has to wait (staging QA R7).
+     * Real customers mistype a code once or twice; a run of wrong ones is
+     * someone guessing.
+     */
+    public const WRONG_CODE_ATTEMPTS = 5;
+
+    /** How long the wrong codes are counted, and the wait once over. */
+    public const WRONG_CODE_WINDOW_SECONDS = 600;
+
+    public static function wrongCodeKey(Customer $customer): string
+    {
+        return 'discount-code-wrong:'.$customer->getKey();
+    }
+
     /** At most this many codes in one customer's list. */
     private const MOST_LISTED = 50;
 
@@ -53,10 +69,20 @@ final class DiscountCodes
      */
     public function quote(string $code, Customer $customer, Branch $branch, Money $subtotal, bool $lock = false): array
     {
+        // Too many wrong codes from this account: nothing is checked, not
+        // even a real code, so a guesser learns nothing while it waits
+        // (staging QA R7: nine quick wrong codes were never slowed down).
+        $guesses = self::wrongCodeKey($customer);
+        if (RateLimiter::tooManyAttempts($guesses, self::WRONG_CODE_ATTEMPTS)) {
+            $wait = RateLimiter::availableIn($guesses);
+            $this->refuse('too_many_attempts', ['retry_after' => $wait, 'retry_after_minutes' => max(1, (int) ceil($wait / 60))]);
+        }
+
         $query = DiscountCode::where('code', self::normalise($code));
         $record = $lock ? $query->lockForUpdate()->first() : $query->first();
 
         if ($record === null) {
+            RateLimiter::hit($guesses, self::WRONG_CODE_WINDOW_SECONDS);
             $this->refuse('unknown');
         }
 
@@ -343,6 +369,10 @@ final class DiscountCodes
     private function refuse(string $reason, array $extra = []): never
     {
         $messages = [
+            'too_many_attempts' => trans_choice(
+                'Too many wrong codes. Try again in :count minute.|Too many wrong codes. Try again in :count minutes.',
+                (int) ($extra['retry_after_minutes'] ?? 1),
+            ),
             'unknown' => __('That discount code does not exist.'),
             'inactive' => __('That discount code is no longer active.'),
             'not_started' => __('That discount code cannot be used yet.'),

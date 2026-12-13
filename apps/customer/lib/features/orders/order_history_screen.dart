@@ -1,6 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/shell_insets.dart';
 import '../../domain/models/order_models.dart';
 import '../../widgets/help_sheet.dart';
 import '../auth/auth_gate.dart';
@@ -163,7 +164,14 @@ class _CustomerOrderHistoryScreenState extends State<CustomerOrderHistoryScreen>
             onRefresh: _refresh,
             child: ListView(
               controller: _scroll,
-              padding: const EdgeInsets.all(TastySpacing.marginPage),
+              // The last order clears the tab bar and the order card above
+              // it (staging QA Q4, P11).
+              padding: EdgeInsets.fromLTRB(
+                TastySpacing.marginPage,
+                TastySpacing.marginPage,
+                TastySpacing.marginPage,
+                TastySpacing.marginPage + ShellBottomInset.of(context),
+              ),
               children: [
                 if (orders.active.isNotEmpty) ...[
                   // Active and scheduled orders first (TL-037).
@@ -349,7 +357,7 @@ class _OrderCard extends StatelessWidget {
                   Wrap(
                     spacing: 8,
                     children: [
-                      if (order.status == 'delivered')
+                      if (canOrderAgain(order))
                         TextButton.icon(
                           key: Key('history-order-again-${order.id}'),
                           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),

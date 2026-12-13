@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../domain/models/order_models.dart';
 import '../features/orders/order_words.dart';
 import '../l10n/tr.dart';
+import '../features/catalogue/city_clock.dart';
 
 /// Where a step of the order stands.
 enum TimelineStepState { done, current, upcoming, stopped }
@@ -176,10 +177,8 @@ class OrderTimeline extends StatelessWidget {
     ];
   }
 
-  static String _time(DateTime at) {
-    final local = at.toLocal();
-    return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-  }
+  /// On the city's clock, as the restaurant and admin see it (P10).
+  static String _time(DateTime at) => CityClock.hhmm(at);
 
   @override
   Widget build(BuildContext context) {

@@ -65,6 +65,27 @@ extension AppLanguageX on AppLanguage {
 
   static AppLanguage? fromCode(String? code) =>
       AppLanguage.values.where((l) => l.code == code).firstOrNull;
+
+  /// Whether Lingala is offered (staging QA R6). Its file translates only a
+  /// few words ("Lokota", "Ndako") and everything else fell back to French,
+  /// so it is hidden until lib/l10n/strings_ln.dart is complete. Everything
+  /// else for Lingala stays in place: set this to true to offer it again.
+  static bool lingalaReady = false;
+
+  /// The languages the customer can choose, in order.
+  static List<AppLanguage> get offered => [
+        for (final l in AppLanguage.values)
+          if (l != AppLanguage.lingala || lingalaReady) l,
+      ];
+
+  /// [fromCode], for a language that is offered: a phone or a saved choice
+  /// in Lingala, while it is hidden, gets French, which is what it mostly
+  /// showed anyway.
+  static AppLanguage? offeredFromCode(String? code) {
+    final language = fromCode(code);
+    if (language == null || offered.contains(language)) return language;
+    return AppLanguage.francais;
+  }
 }
 
 /// How the restaurant list is presented. The customer picks; the choice
@@ -324,9 +345,13 @@ class AppState extends ChangeNotifier {
     final session = _session;
     if (session == null || !session.isAuthenticated) return false;
 
+    // Without coordinates given, only a position the customer chose (the
+    // phone's location or a pin) stands in; never the test location or a
+    // point the app picked (staging QA R2, P6).
     final point = session.deliveryPoint;
-    final latitude = lat ?? point?.lat;
-    final longitude = lng ?? point?.lng;
+    final usable = point != null && point.isLocatedOrPinned ? point : null;
+    final latitude = lat ?? usable?.lat;
+    final longitude = lng ?? usable?.lng;
 
     if (latitude == null || longitude == null) return false;
 
@@ -426,7 +451,7 @@ class AppState extends ChangeNotifier {
       final saved = await store.getString(_languageKey);
       // Nothing chosen yet: the phone's own languages, in its order (audit
       // G-51). The app used to start in French whatever the phone said.
-      final language = AppLanguageX.fromCode(saved) ??
+      final language = AppLanguageX.offeredFromCode(saved) ??
           languageFromPhone(phoneLocales ?? WidgetsBinding.instance.platformDispatcher.locales);
       if (language == null) return;
       _language = language;
@@ -441,7 +466,7 @@ class AppState extends ChangeNotifier {
   /// The first of the phone's languages the app has, or null.
   static AppLanguage? languageFromPhone(List<Locale> phone) {
     for (final locale in phone) {
-      final match = AppLanguageX.fromCode(locale.languageCode);
+      final match = AppLanguageX.offeredFromCode(locale.languageCode);
       if (match != null) return match;
     }
     return null;
