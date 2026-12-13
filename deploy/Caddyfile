@@ -20,13 +20,17 @@
 	@noRequestId not header X-Request-Id *
 	request_header @noRequestId X-Request-Id {http.request.uuid}
 
+	# Set after the upstream answered (">"), replacing what it sent: the
+	# portals (Next.js) and the API (nginx) send some of these too, and a
+	# plain "header" added Caddy's copy beside theirs, so a header arrived
+	# twice (staging report, finding 18). One value each now: Caddy's.
 	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		X-Content-Type-Options nosniff
+		>Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		>X-Content-Type-Options nosniff
 		# Never a page's path or query (tracker NF-162): e-mailed links
 		# carry one-time tokens in the address. The portals send the same.
-		Referrer-Policy strict-origin
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		>Referrer-Policy strict-origin
+		>Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
 		-Server
 		-X-Powered-By
 	}
@@ -76,7 +80,7 @@
 # 'self', which adds nothing.
 (portal) {
 	import common
-	header X-Frame-Options DENY
+	header >X-Frame-Options DENY
 
 	# The policy replaces the portal's own shorter one (deferred, after the
 	# upstream answered). Driver documents opened in the admin console are
@@ -214,9 +218,9 @@
 
 {$API_HOST} {
 	import common
-	header X-Frame-Options DENY
+	header >X-Frame-Options DENY
 	# JSON only: nothing here is a page that may run a script.
-	header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+	header >Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
 
 	# Per-address limits in front of the API's own (audit G-72). The API
 	# limits per account and per phone number as well; these stop one
@@ -319,8 +323,8 @@
 # survives the whole server going down, use a hosted status page as well.
 {$STATUS_HOST} {
 	import common
-	header X-Frame-Options DENY
-	header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+	header >X-Frame-Options DENY
+	header >Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
 	handle /live.json {
 		rewrite * /api/v1/system/status

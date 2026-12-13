@@ -60,6 +60,12 @@ stub_config='{
 		respond "gate {method} {uri} host={host} xff={header.X-Forwarded-For} xfh={header.X-Forwarded-Host}" 403
 	}
 	handle {
+		# As the portals (Next.js) and the API (nginx) do: some of the
+		# security headers Caddy sets too, one with another value.
+		header X-Frame-Options DENY
+		header X-Content-Type-Options nosniff
+		header Referrer-Policy no-referrer
+		header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		@post method POST
 		respond @post "{http.request.body}" 200
 		respond "upstream" 200
@@ -100,6 +106,20 @@ header_has() {
     fi
 }
 
+# header_once <description> <header name> <curl args...>: sent exactly once
+# (staging report, finding 18: one header arrived twice through two proxies).
+header_once() {
+    local what="$1" name="$2" count
+    shift 2
+    count="$(curl -s -D - -o /dev/null -A 'tastylife-test/1.0' "$@" | grep -ciE "^$name:" || true)"
+    if [ "$count" = 1 ]; then
+        echo "  ok   $what"
+    else
+        echo "  FAIL $what: $name sent $count times"
+        failures=$((failures + 1))
+    fi
+}
+
 apih=(-H "Host: api.test")
 base="http://127.0.0.1:$port"
 echo "==> headers"
@@ -110,6 +130,11 @@ header_has "staging is not indexed" '^x-robots-tag: noindex' "${apih[@]}" "$base
 header_has "portal content policy" "^content-security-policy: default-src 'self'; script-src 'self'" -H 'Host: restaurant.test' "http://127.0.0.1:$port/login"
 header_has "portal not framed" '^x-frame-options: DENY' -H 'Host: restaurant.test' "http://127.0.0.1:$port/login"
 header_has "no path or query in a Referer" '^referrer-policy: strict-origin\s*$' -H 'Host: restaurant.test' "http://127.0.0.1:$port/set-password"
+for h in strict-transport-security x-content-type-options referrer-policy x-frame-options content-security-policy; do
+    header_once "$h once on a portal" "$h" -H 'Host: restaurant.test' "http://127.0.0.1:$port/login"
+    header_once "$h once on the API" "$h" "${apih[@]}" "$base/api/v1/health"
+done
+header_has "the API's Referer rule is Caddy's" '^referrer-policy: strict-origin\s*$' "${apih[@]}" "$base/api/v1/health"
 
 echo "==> passes through"
 check "an API read reaches the API" 200 "${apih[@]}" "$base/api/v1/health"
