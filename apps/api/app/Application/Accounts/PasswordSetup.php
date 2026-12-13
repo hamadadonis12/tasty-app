@@ -192,6 +192,43 @@ final class PasswordSetup
     }
 
     /**
+     * Change a password while signed in (staging report, S16): the current
+     * password first, then the new one. Every other session ends, as after a
+     * reset - if somebody else knew the old password, they lose their way in
+     * - while the device that made the change stays signed in. Any reset link
+     * still open is retired too.
+     *
+     * @return int how many other sessions were signed out
+     */
+    public function change(User $user, string $current, string $new, ?int $keepTokenId): int
+    {
+        if ($user->password === null || ! Hash::check($current, $user->password)) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'current_password' => [__('That is not your current password.')],
+            ]);
+        }
+
+        if (Hash::check($new, $user->password)) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'password' => [__('Choose a new password, different from the current one.')],
+            ]);
+        }
+
+        return DB::transaction(function () use ($user, $new, $keepTokenId): int {
+            $user->forceFill(['password' => Hash::make($new)])->save();
+            $signedOut = $user->tokens()->when($keepTokenId !== null, fn ($q) => $q->whereKeyNot($keepTokenId))->delete();
+
+            /** @var PasswordBroker $resets */
+            $resets = Password::broker('users');
+            $resets->deleteToken($user);
+
+            $this->audit->record(action: 'auth.password.changed', subject: $user, actor: $user, after: ['other_sessions_signed_out' => $signedOut]);
+
+            return $signedOut;
+        });
+    }
+
+    /**
      * Owners and staff set their password in the owner portal, administrators
      * in the admin console. Drivers have neither, so their link goes to the
      * owner portal's page, which works for any account.

@@ -148,3 +148,19 @@ describe("orders", () => {
     assert.equal(last().headers["idempotency-key"], "tap-1");
   });
 });
+
+describe("changing the password (S16)", () => {
+  it("sends the current and new password to the API with the session", async () => {
+    const password = await import("../src/lib/password.ts");
+    apiAnswers(() => ({ body: { data: { message: "Your password is changed.", signed_out: 2 } } }));
+
+    const result = await password.changePassword("old-one", "kitchen-open-2026", "kitchen-open-2026");
+
+    assert.equal(result.ok, true);
+    assert.match(result.message ?? "", /Your password is changed\. 2 /);
+    assert.equal(last().method, "PUT");
+    assert.equal(last().path, "/auth/password");
+    assert.deepEqual(last().body, { current_password: "old-one", password: "kitchen-open-2026", password_confirmation: "kitchen-open-2026" });
+    assert.equal(last().headers.authorization, "Bearer tok-1");
+  });
+});

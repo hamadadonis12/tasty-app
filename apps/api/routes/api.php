@@ -278,6 +278,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         ->middleware('throttle:account-actions')->name('auth.two-factor.confirm');
     Route::delete('auth/two-factor', [TwoFactorController::class, 'destroy'])
         ->middleware(['throttle:account-actions', 'throttle:password-check'])->name('auth.two-factor.destroy');
+    // Change the password while signed in (staging report, S16).
+    Route::put('auth/password', [PasswordController::class, 'change'])
+        ->middleware(['throttle:account-actions', 'throttle:password-check'])->name('auth.password.change');
 
     /*
      * The realtime polling fallback.

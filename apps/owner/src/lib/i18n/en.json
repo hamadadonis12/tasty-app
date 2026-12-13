@@ -1016,5 +1016,14 @@
   "listing.limitLeft": "You can choose {count} more.|You can choose {count} more.",
   "menu.photoAlt": "Photo of {item}",
   "menu.removePhoto": "Remove photo",
-  "menu.removePhotoConfirm": "Yes, remove the photo of {item}"
+  "menu.removePhotoConfirm": "Yes, remove the photo of {item}",
+  "account.changePassword": "Change password",
+  "account.currentPassword": "Current password",
+  "account.newPassword": "New password",
+  "account.repeatPassword": "New password again",
+  "account.passwordHint": "At least 12 characters, with letters and numbers. Your other devices will be signed out; this one stays signed in.",
+  "account.enterCurrent": "Enter your current password.",
+  "account.passwordShort": "Use at least 12 characters, with letters and numbers.",
+  "account.changeFailed": "The password was not changed",
+  "account.otherDevicesOut": "{count} other device was signed out.|{count} other devices were signed out."
 }

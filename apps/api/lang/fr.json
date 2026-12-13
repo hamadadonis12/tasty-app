@@ -1051,5 +1051,8 @@
     "Choose at most :max cuisines.": "Choisissez au plus :max cuisines.",
     "Choose at most :max tags.": "Choisissez au plus :max étiquettes.",
     "One of the cuisines chosen is no longer offered. Reload the page and choose again.": "Une des cuisines choisies n'est plus proposée. Rechargez la page et choisissez à nouveau.",
-    "One of the tags chosen is no longer offered. Reload the page and choose again.": "Une des étiquettes choisies n'est plus proposée. Rechargez la page et choisissez à nouveau."
+    "One of the tags chosen is no longer offered. Reload the page and choose again.": "Une des étiquettes choisies n'est plus proposée. Rechargez la page et choisissez à nouveau.",
+    "That is not your current password.": "Ce n'est pas votre mot de passe actuel.",
+    "Choose a new password, different from the current one.": "Choisissez un nouveau mot de passe, différent de l'actuel.",
+    "Your password is changed.": "Votre mot de passe est modifié."
 }

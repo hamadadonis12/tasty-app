@@ -1016,5 +1016,14 @@
   "listing.limitLeft": "Vous pouvez encore en choisir {count}.|Vous pouvez encore en choisir {count}.",
   "menu.photoAlt": "Photo de {item}",
   "menu.removePhoto": "Retirer la photo",
-  "menu.removePhotoConfirm": "Oui, retirer la photo de {item}"
+  "menu.removePhotoConfirm": "Oui, retirer la photo de {item}",
+  "account.changePassword": "Changer le mot de passe",
+  "account.currentPassword": "Mot de passe actuel",
+  "account.newPassword": "Nouveau mot de passe",
+  "account.repeatPassword": "Nouveau mot de passe, à nouveau",
+  "account.passwordHint": "Au moins 12 caractères, avec des lettres et des chiffres. Vos autres appareils seront déconnectés ; celui-ci reste connecté.",
+  "account.enterCurrent": "Saisissez votre mot de passe actuel.",
+  "account.passwordShort": "Utilisez au moins 12 caractères, avec des lettres et des chiffres.",
+  "account.changeFailed": "Le mot de passe n'a pas été changé",
+  "account.otherDevicesOut": "{count} autre appareil a été déconnecté.|{count} autres appareils ont été déconnectés."
 }
