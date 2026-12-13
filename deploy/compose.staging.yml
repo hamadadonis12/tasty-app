@@ -99,6 +99,14 @@ services:
       - pg_stat_statements.track=top
       - -c
       - log_min_duration_statement=${PG_SLOW_QUERY_MS:-500}
+      # A slow query is logged with its text only, never the values it was
+      # given (security review 13 Dec 2026): PostgreSQL otherwise writes every
+      # value - e-mail addresses, names, live locations - into its log, which
+      # goes to Loki with the rest.
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
       - -c
       - shared_buffers=${PG_SHARED_BUFFERS:-128MB}
       - -c

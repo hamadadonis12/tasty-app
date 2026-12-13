@@ -74,7 +74,9 @@ if staging["owner"]["environment"].get("TASTYLIFE_ENVIRONMENT") != "staging":
 pg = production["postgres"]
 for where, services in (("production", production), ("staging", staging)):
     command = " ".join(services["postgres"].get("command") or [])
-    for setting in ("ssl=on", "archive_mode=on", "archive_command=tl-wal-archive %p", "ssl_min_protocol_version=TLSv1.2"):
+    for setting in ("ssl=on", "archive_mode=on", "archive_command=tl-wal-archive %p", "ssl_min_protocol_version=TLSv1.2",
+                    # Query values (e-mails, names, locations) stay out of its log.
+                    "log_parameter_max_length=0", "log_parameter_max_length_on_error=0"):
         if setting not in command:
             failures.append(f"{where} postgres is not started with {setting}")
 if pg.get("build", {}).get("dockerfile") != "postgres.Dockerfile":
@@ -139,7 +141,8 @@ else:
     if "--static-auth-secret" in script or "--use-auth-secret" not in script:
         failures.append("the call relay's secret is on its command line, or shared-secret passwords are off")
     for needed in ("--denied-peer-ip=10.0.0.0-10.255.255.255", "--denied-peer-ip=192.168.0.0-192.168.255.255",
-                   "--denied-peer-ip=172.16.0.0-172.31.255.255", "--denied-peer-ip=127.0.0.0-127.255.255.255"):
+                   "--denied-peer-ip=172.16.0.0-172.31.255.255", "--denied-peer-ip=127.0.0.0-127.255.255.255",
+                   "--denied-peer-ip=::ffff:0.0.0.0-::ffff:255.255.255.255", "--denied-peer-ip=:: "):
         if needed not in script:
             failures.append(f"the call relay is started without {needed}")
     # coturn 4.18 refuses the old --no-dtls and --no-cli; both are off unless
