@@ -2258,4 +2258,8 @@ const frenchStrings = <String, String>{
       'Aucun restaurant près de chez vous ne correspond à « {mood} » pour le moment.',
   'No restaurant near you matches these moods right now: {moods}.':
       'Aucun restaurant près de chez vous ne correspond à ces envies pour le moment : {moods}.',
+  'Too many wrong codes. Try again in 1 minute.':
+      'Trop de codes erronés. Réessayez dans 1 minute.',
+  'Too many wrong codes. Try again in {minutes} minutes.':
+      'Trop de codes erronés. Réessayez dans {minutes} minutes.',
 };

@@ -181,16 +181,38 @@ class DiscountPreview {
     required this.amountCentimes,
     this.reason,
     this.message,
+    this.retryAt,
   });
 
-  factory DiscountPreview.fromJson(Map<String, dynamic> json) =>
-      DiscountPreview(
-        code: json['code'] as String? ?? '',
-        valid: json['valid'] as bool? ?? false,
-        amountCentimes: json['amount_minor'] as int? ?? 0,
-        reason: json['reason'] as String?,
-        message: json['message'] as String?,
-      );
+  factory DiscountPreview.fromJson(Map<String, dynamic> json, {DateTime? now}) {
+    final wait = (json['retry_after'] as num?)?.toInt();
+    return DiscountPreview(
+      code: json['code'] as String? ?? '',
+      valid: json['valid'] as bool? ?? false,
+      amountCentimes: json['amount_minor'] as int? ?? 0,
+      reason: json['reason'] as String?,
+      message: json['message'] as String?,
+      retryAt: wait == null || wait <= 0 ? null : (now ?? DateTime.now()).add(Duration(seconds: wait)),
+    );
+  }
+
+  /// After too many wrong codes (staging QA R7): when this account may try
+  /// a code again. Null otherwise.
+  final DateTime? retryAt;
+
+  /// Too many wrong codes, and the wait is not over at [now].
+  bool isWaiting([DateTime? now]) {
+    final at = retryAt;
+    return at != null && (now ?? DateTime.now()).isBefore(at);
+  }
+
+  /// Whole minutes left to wait, at least one while waiting.
+  int minutesLeft([DateTime? now]) {
+    final at = retryAt;
+    if (at == null) return 0;
+    final seconds = at.difference(now ?? DateTime.now()).inSeconds;
+    return seconds <= 0 ? 0 : (seconds / 60).ceil();
+  }
 
   /// The code as the API normalised it.
   final String code;

@@ -1536,7 +1536,9 @@ class _SavingsCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 TextButton(
                   key: const Key('checkout-discount-apply'),
-                  onPressed: busy ? null : () => checkout.applyDiscountCode(codeController.text),
+                  // Not while the account waits after too many wrong codes
+                  // (staging QA R7): the message below says how long.
+                  onPressed: busy || (discount?.isWaiting() ?? false) ? null : () => checkout.applyDiscountCode(codeController.text),
                   child: Text(tr('Apply')),
                 ),
               ],
@@ -1545,7 +1547,11 @@ class _SavingsCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  discount.message ?? tr('This discount code cannot be used.'),
+                  discount.isWaiting()
+                      ? (discount.minutesLeft() == 1
+                          ? tr('Too many wrong codes. Try again in 1 minute.')
+                          : tr('Too many wrong codes. Try again in {minutes} minutes.', {'minutes': discount.minutesLeft()}))
+                      : discount.message ?? tr('This discount code cannot be used.'),
                   key: const Key('checkout-discount-message'),
                   style: text.bodySmall?.copyWith(color: scheme.error),
                 ),

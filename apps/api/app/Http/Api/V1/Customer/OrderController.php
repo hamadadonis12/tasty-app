@@ -557,17 +557,20 @@ final class OrderController extends Controller
 
         if ($customer === null) {
             return ['code' => DiscountCodes::normalise($code), 'valid' => false, 'reason' => 'sign_in_required',
-                'message' => __('Sign in to use a discount code.'), 'amount_minor' => 0];
+                'message' => __('Sign in to use a discount code.'), 'amount_minor' => 0, 'retry_after' => null];
         }
 
         try {
             $quote = app(DiscountCodes::class)->quote($code, $customer, $branch,
                 Money::of((int) $result['subtotal_centimes'], (string) $result['currency']));
 
-            return ['code' => $quote['code'], 'valid' => true, 'reason' => null, 'message' => null, 'amount_minor' => $quote['amount_minor']];
+            return ['code' => $quote['code'], 'valid' => true, 'reason' => null, 'message' => null, 'amount_minor' => $quote['amount_minor'], 'retry_after' => null];
         } catch (DomainException $e) {
             return ['code' => DiscountCodes::normalise($code), 'valid' => false,
-                'reason' => $e->details['reason'] ?? $e->errorCode->value, 'message' => $e->getMessage(), 'amount_minor' => 0];
+                'reason' => $e->details['reason'] ?? $e->errorCode->value, 'message' => $e->getMessage(), 'amount_minor' => 0,
+                // After too many wrong codes (staging QA R7): seconds until
+                // the account may try again; the app shows the wait.
+                'retry_after' => isset($e->details['retry_after']) ? (int) $e->details['retry_after'] : null];
         }
     }
 
