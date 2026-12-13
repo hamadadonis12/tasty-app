@@ -4715,6 +4715,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/marketing/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ready-made automatic campaigns (cart left, first order, gone
+         *     quiet, birthday, daily lunchtime offer), in English and French, and
+         *     the campaign made from each if it was added
+         */
+        get: operations["admin.marketing.templates.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/marketing/templates/{template}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a ready-made campaign as a draft: off until someone launches it
+         *     from its page. Adding it twice returns the one already added
+         */
+        post: operations["admin.marketing.templates.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/marketing/test-recipients": {
         parameters: {
             query?: never;
@@ -4724,7 +4765,6 @@ export interface paths {
         };
         get: operations["admin.marketing.test-recipients.index"];
         put?: never;
-        /** A staff member's customer account, by its phone number */
         post: operations["admin.marketing.test-recipients.store"];
         delete?: never;
         options?: never;
@@ -6667,6 +6707,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/push-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.push-health.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/push-health/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.push-health.test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/push-health/test/{notification}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the phones made of one test push so far */
+        get: operations["admin.push-health.test.results"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/owner/branches/{branch}/reports": {
         parameters: {
             query?: never;
@@ -8351,6 +8440,7 @@ export interface components {
             created_at: string | null;
             /** Format: date-time */
             updated_at: string | null;
+            goodwill_reason: string | null;
         };
         /** Order */
         Order: {
@@ -8394,6 +8484,53 @@ export interface components {
             /** Format: date-time */
             cash_collected_at: string | null;
             cash_collected_by_driver_id: number | null;
+            small_order_fee_centimes: number;
+            tax_centimes: number;
+            tax_rate_basis_points: number | null;
+            tax_inclusive: boolean;
+            tax_label: string | null;
+            fulfilment: string;
+            quote_id: string | null;
+            /** Format: date-time */
+            delivery_failed_at: string | null;
+            adjusted_centimes: number;
+            discount_code_id: number | null;
+            code_discount_centimes: number;
+            /** Format: date-time */
+            risk_hold_at: string | null;
+            /** Format: date-time */
+            risk_released_at: string | null;
+            risk_released_by: number | null;
+            payment_method: components["schemas"]["OrderPaymentMethod"];
+            /** Format: date-time */
+            payment_due_at: string | null;
+            /** Format: date-time */
+            paid_at: string | null;
+            busy_fee_centimes: number;
+            busy_fee_driver_share_centimes: number;
+            busy_fee_rule_id: string | null;
+            /** Format: date-time */
+            scheduled_for: string | null;
+            /** Format: date-time */
+            released_at: string | null;
+            scheduled_travel_minutes: number | null;
+            cash_collected_by: string | null;
+            tip_centimes: number;
+            tip_source: string | null;
+            /** Format: date-time */
+            tip_added_at: string | null;
+            leave_at_door: boolean;
+            rating_prompt_seen_at: string | null;
+            offer_id: number | null;
+            offer_discount_centimes: number;
+            offer_terms: unknown[] | null;
+            /** Format: date-time */
+            auto_accepted_at: string | null;
+            preparation_minutes: number | null;
+            /** Format: date-time */
+            estimated_ready_at: string | null;
+            /** Format: date-time */
+            estimated_arrival_at: string | null;
         };
         /**
          * OrderPaymentMethod
@@ -16242,7 +16379,7 @@ export interface operations {
                                 in_use: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16250,12 +16387,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 waiting: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16263,12 +16400,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 rejected: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16276,7 +16413,7 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 networks: {
                                     code: string;
@@ -16354,11 +16491,11 @@ export interface operations {
                             id: string;
                             type: string;
                             status: string;
-                            reference: string;
+                            reference: string | null;
                             expires_on: string | null;
                             uploaded_at: string | null;
                             reviewed_at: string | null;
-                            review_note: string;
+                            review_note: string | null;
                             file_available: boolean;
                         };
                         meta: unknown[];
@@ -16453,7 +16590,7 @@ export interface operations {
                                 in_use: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16461,12 +16598,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 waiting: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16474,12 +16611,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 rejected: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16487,7 +16624,7 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 networks: {
                                     code: string;
@@ -16599,7 +16736,7 @@ export interface operations {
                                 in_use: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16607,12 +16744,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 waiting: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16620,12 +16757,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 rejected: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16633,7 +16770,7 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 networks: {
                                     code: string;
@@ -16714,7 +16851,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -16776,7 +16913,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -16840,7 +16977,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -16902,7 +17039,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -16966,7 +17103,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -17028,7 +17165,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -22909,7 +23046,7 @@ export interface operations {
                             in_use: {
                                 id: string;
                                 method: string;
-                                network: string;
+                                network: string | null;
                                 label: string;
                                 state: string;
                                 submitted_at: string;
@@ -22919,7 +23056,7 @@ export interface operations {
                             waiting: {
                                 id: string;
                                 method: string;
-                                network: string;
+                                network: string | null;
                                 label: string;
                                 state: string;
                                 submitted_at: string;
@@ -22995,7 +23132,7 @@ export interface operations {
                             in_use: {
                                 id: string;
                                 method: string;
-                                network: string;
+                                network: string | null;
                                 label: string;
                                 state: string;
                                 submitted_at: string;
@@ -23005,7 +23142,7 @@ export interface operations {
                             waiting: {
                                 id: string;
                                 method: string;
-                                network: string;
+                                network: string | null;
                                 label: string;
                                 state: string;
                                 submitted_at: string;
@@ -30972,6 +31109,118 @@ export interface operations {
                         message: string;
                     };
                 };
+            };
+        };
+    };
+    "admin.marketing.templates.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            key: string;
+                            name: string;
+                            type: string;
+                            trigger: string | null;
+                            trigger_delay: string | null;
+                            recurrence: string | null;
+                            /** @enum {string|null} */
+                            send_time: "11:30" | null;
+                            /** @enum {string|null} */
+                            time_zone: "Africa/Kinshasa" | null;
+                            title_en: string;
+                            body_en: string;
+                            title_fr: string;
+                            body_fr: string;
+                            campaign: {
+                                id: string;
+                                status: string;
+                            } | null;
+                        }[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.marketing.templates.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                template: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -40940,6 +41189,224 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.push-health.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            ok: boolean;
+                            problems: ("push_service_off" | "api_fcm_missing" | "service_never_heard" | "service_silent" | "service_not_reading" | "fcm_missing" | "apple_key_missing" | "handover_failing" | "outbox_backlog" | "no_tokens")[];
+                            kafka: boolean;
+                            api_sender_configured: boolean;
+                            service: unknown[] | null;
+                            phones: {
+                                app: string;
+                                platform: string;
+                                phones: number;
+                                with_token: number;
+                                without_token: number;
+                            }[];
+                            handover_failures: {
+                                /** @constant */
+                                last_hour: 0;
+                                last: unknown;
+                            };
+                            outbox_waiting: number;
+                            recent: {
+                                notification_id: string;
+                                app: string;
+                                service: string;
+                                platform: string;
+                                status: string;
+                                reason: string;
+                                error: string;
+                                attempts: number;
+                                at: string;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.push-health.test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    app: "customer" | "driver";
+                    phone?: string | null;
+                    /** Format: email */
+                    email?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            notification_id: string;
+                            phones: number;
+                            phones_without_token: number;
+                            handed_over: boolean;
+                            error: string;
+                            /** @enum {string|null} */
+                            reason: "handover_failed" | null;
+                            /** @description Without Kafka the results are already here; with it they follow. */
+                            results: {
+                                notification_id: string;
+                                app: string;
+                                service: string;
+                                platform: string;
+                                status: string;
+                                reason: string;
+                                error: string;
+                                attempts: number;
+                                at: string;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.push-health.test.results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            notification_id: string;
+                            results: {
+                                notification_id: string;
+                                app: string;
+                                service: string;
+                                platform: string;
+                                status: string;
+                                reason: string;
+                                error: string;
+                                attempts: number;
+                                at: string;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "owner.branches.reports": {
         parameters: {
             query?: never;
@@ -42518,11 +42985,11 @@ export interface operations {
                             id: string;
                             type: string;
                             status: string;
-                            reference: string;
+                            reference: string | null;
                             expires_on: string | null;
                             uploaded_at: string | null;
                             reviewed_at: string | null;
-                            review_note: string;
+                            review_note: string | null;
                             file_available: boolean;
                         };
                         meta: unknown[];
@@ -42898,7 +43365,7 @@ export interface operations {
                         data: string | {
                             id: string;
                             method: string;
-                            network: string;
+                            network: string | null;
                             label: string;
                             status: string;
                             state: string;
@@ -42906,7 +43373,7 @@ export interface operations {
                             verified_at: string | null;
                             usable_from: string;
                             rejected_at: string | null;
-                            rejection_reason: string;
+                            rejection_reason: string | null;
                         };
                         meta: unknown[];
                     } | {
@@ -42976,7 +43443,7 @@ export interface operations {
                         data: string | {
                             id: string;
                             method: string;
-                            network: string;
+                            network: string | null;
                             label: string;
                             status: string;
                             state: string;
@@ -42984,7 +43451,7 @@ export interface operations {
                             verified_at: string | null;
                             usable_from: string;
                             rejected_at: string | null;
-                            rejection_reason: string;
+                            rejection_reason: string | null;
                         };
                         meta: unknown[];
                     } | {
