@@ -22,6 +22,7 @@ import '../../features/orders/order_history_screen.dart';
 import 'profile_photo_picker.dart';
 import 'saved_addresses_screen.dart';
 import 'settings_screen.dart';
+import '../../widgets/shell_insets.dart';
 import '../../l10n/tr.dart';
 
 /// "Download my data" (audit G-128): a readable summary, to share or save
@@ -101,14 +102,18 @@ class AccountProfileScreen extends StatelessWidget {
           const SizedBox(width: 4),
         ],
       ),
-      body: ListView(
-        // The last rows clear the floating tab bar (TL-043): the bar's height
-        // is in the bottom padding the tab shell gives this screen.
+      // The last rows clear the floating tab bar (TL-043) and the live-order
+      // card above it (staging QA Q4): it covered Legal and Download my
+      // data. ShellBottomInset is the larger of what the shell reports and
+      // what it really drew.
+      body: ShellInsetBuilder(
+        builder: (context, bottom) => ListView(
+        key: const Key('account-list'),
         padding: EdgeInsets.fromLTRB(
           TastySpacing.marginPage,
           TastySpacing.marginPage,
           TastySpacing.marginPage,
-          TastySpacing.marginPage + MediaQuery.paddingOf(context).bottom + TastySpacing.stackLg,
+          TastySpacing.marginPage + bottom + TastySpacing.stackLg,
         ),
         children: [
           // A guest has no profile to show. Saying so, with a way in, beats a
@@ -336,6 +341,7 @@ class AccountProfileScreen extends StatelessWidget {
             },
           ),
         ],
+      ),
       ),
     );
   }

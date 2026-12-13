@@ -21,6 +21,7 @@ Future<bool> bindBasketTo(BuildContext context, Restaurant restaurant, {CartCont
         name: restaurant.name,
         branchId: restaurant.branchId,
         assetKey: restaurant.assetKey,
+        branchName: restaurant.branchName,
       );
 
   if (bind()) return true;

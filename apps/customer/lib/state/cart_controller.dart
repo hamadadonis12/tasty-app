@@ -154,6 +154,19 @@ class CartController extends ChangeNotifier {
   String? get restaurantId => _restaurantId;
   String? get restaurantName => _restaurantName;
 
+  /// The branch the bag's dishes come from, e.g. "Gombe" (staging QA P11).
+  String? _branchName;
+  String? get branchName => _branchName;
+
+  /// "Burger Lab · Gombe", or null with an empty bag.
+  String? get restaurantLabel {
+    final name = _restaurantName;
+    if (name == null) return null;
+    final branch = _branchName?.trim() ?? '';
+    if (branch.isEmpty || branch.toLowerCase() == name.trim().toLowerCase()) return name;
+    return '$name · $branch';
+  }
+
   /// In-memory set of restaurant IDs the user has favourited this session.
   final Set<String> _favoriteRestaurantIds = <String>{};
   bool isFavorite(String restaurantId) => _favoriteRestaurantIds.contains(restaurantId);
@@ -219,6 +232,7 @@ class CartController extends ChangeNotifier {
     required String name,
     String? branchId,
     String? assetKey,
+    String? branchName,
   }) {
     if (_restaurantId != null && _restaurantId != id && _items.isNotEmpty) {
       return false;
@@ -226,6 +240,7 @@ class CartController extends ChangeNotifier {
 
     _restaurantId = id;
     _restaurantName = name;
+    _branchName = branchName ?? (branchId != null && branchId == _branchId ? _branchName : null);
 
     /*
      * The branch is what every database-facing call names.
@@ -249,6 +264,7 @@ class CartController extends ChangeNotifier {
         'restaurant_id': _restaurantId,
         'restaurant_name': _restaurantName,
         'branch_id': _branchId,
+        'branch_name': _branchName,
         'asset_key': _restaurantAssetKey,
         'items': _items.map((i) => i.toJson()).toList(),
         if (_changedAt != null) 'changed_at': _changedAt!.toUtc().toIso8601String(),
@@ -279,6 +295,7 @@ class CartController extends ChangeNotifier {
     _restaurantId = restaurantId;
     _restaurantName = json['restaurant_name'] as String?;
     _branchId = json['branch_id'] as String?;
+    _branchName = json['branch_name'] as String?;
     _restaurantAssetKey = json['asset_key'] as String?;
     _items.addAll(items);
     // A bag put back is as old as when it was last changed, not as now.
@@ -420,6 +437,7 @@ class CartController extends ChangeNotifier {
       _restaurantId = restaurantId;
       _restaurantName = owner['restaurant_name'] as String?;
       _branchId = owner['branch_id'] as String?;
+      _branchName = owner['branch_name'] as String?;
       _restaurantAssetKey = owner['asset_key'] as String?;
     }
     final same = _items.indexWhere((e) => _sameLine(e, line));
@@ -499,6 +517,7 @@ class CartController extends ChangeNotifier {
     _restaurantId = null;
     _restaurantName = null;
     _branchId = null;
+    _branchName = null;
     _restaurantAssetKey = null;
     _changedAt = null;
     notifyListeners();

@@ -162,7 +162,7 @@ Future<void> reorderOrder(BuildContext context, CustomerOrder order) async {
   // Nothing orderable is said before the bag is touched: a bag from another
   // restaurant is not emptied for nothing.
   final trial = CartController.detached();
-  trial.setRestaurant(id: restaurant.id, name: restaurant.name, branchId: restaurant.branchId);
+  trial.setRestaurant(id: restaurant.id, name: restaurant.name, branchId: restaurant.branchId, branchName: restaurant.branchName);
   if (reorderInto(trial, receipt, restaurant).added == 0) {
     say(tr('None of these dishes can be ordered right now.'));
     navigator.push(MaterialPageRoute(builder: (_) => RestaurantDetailScreen(restaurant: restaurant)));

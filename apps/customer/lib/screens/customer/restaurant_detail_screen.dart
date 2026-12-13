@@ -302,6 +302,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
         // key is how the bundled artwork is found.
         branchId: _r.branchId,
         assetKey: _r.assetKey,
+        branchName: _r.branchName,
       );
     }
   }

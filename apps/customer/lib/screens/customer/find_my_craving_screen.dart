@@ -70,6 +70,10 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
   /// How many matching restaurants the diet left out.
   int _hidden = 0;
 
+  /// The moods picked that no restaurant near the customer matches, said
+  /// out loud rather than silently ignored (staging QA Q5).
+  List<String> _unmatched = const [];
+
   /// The most restaurants whose menus are read for one search.
   static const _menusChecked = 12;
 
@@ -107,6 +111,9 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
       if (matches.isNotEmpty || _selected.isEmpty) candidates.add((r, matches));
     }
     candidates.sort((a, b) => b.$1.rating.compareTo(a.$1.rating));
+    // In the order the chips are shown.
+    final matched = {for (final (_, m) in candidates) ...m};
+    final unmatched = [for (final m in _moods) if (_selected.contains(m.$2) && !matched.contains(tr(m.$2))) tr(m.$2)];
 
     String reason(Restaurant r, List<String> matches) => _selected.isEmpty
         ? tr('In {district} · {etaRange}', {'district': r.district, 'etaRange': r.etaRange})
@@ -116,6 +123,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
     if (diet == null || !_dietOnly) {
       setState(() {
         _searched = true;
+        _unmatched = unmatched;
         _hidden = 0;
         _recs = [
           for (final (r, matches) in candidates.take(5)) _Recommendation(restaurant: r, reason: reason(r, matches)),
@@ -141,6 +149,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
     setState(() {
       _checking = false;
       _searched = true;
+      _unmatched = unmatched;
       _hidden = checked.length - kept.length;
       _recs = kept.take(5).toList();
     });
@@ -211,7 +220,12 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
             children: [
               for (final m in _moods)
                 FilterChip(
+                  key: Key('craving-mood-${_moodCodes[m.$2]}'),
                   label: Text('${m.$1} ${tr(m.$2)}'),
+                  // No tick: it made a picked chip wider, the row wrapped
+                  // differently and the next tap hit another mood (staging
+                  // QA Q5). The colour shows it is picked.
+                  showCheckmark: false,
                   selected: _selected.contains(m.$2),
                   onSelected: (v) {
                     HapticFeedback.selectionClick();
@@ -266,6 +280,31 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
           ),
           const SizedBox(height: TastySpacing.sectionGap),
 
+          if (_searched && _unmatched.isNotEmpty) ...[
+            Container(
+              key: const Key('craving-unmatched'),
+              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.only(bottom: TastySpacing.stackMd),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: TastyRadii.lgRadius,
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _unmatched.length == 1
+                          ? tr('No restaurant near you matches "{mood}" right now.', {'mood': _unmatched.single})
+                          : tr('No restaurant near you matches these moods right now: {moods}.', {'moods': _unmatched.join(', ')}),
+                      style: text.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (_searched) ...[
             Text(
               _recs.isEmpty ? tr('No matches yet') : tr('Hand-picked for you'),

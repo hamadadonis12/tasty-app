@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart' show Geolocator;
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../../widgets/shell_insets.dart';
 import '../../domain/models/catalogue_models.dart';
 import '../../domain/models/engagement_models.dart';
 import '../../features/account/dietary_preferences_screen.dart';
@@ -396,7 +397,14 @@ class _IdleState extends StatelessWidget {
         // This device's own searches only - none invented for a new user.
         final recents = CartController.instance.recentSearches;
         return ListView(
-          padding: const EdgeInsets.all(TastySpacing.marginPage),
+          // Room at the bottom for the tab bar and the order card (staging
+          // QA P11: the bar covered the "Search by mood" labels).
+          padding: EdgeInsets.fromLTRB(
+            TastySpacing.marginPage,
+            TastySpacing.marginPage,
+            TastySpacing.marginPage,
+            TastySpacing.marginPage + ShellBottomInset.of(context),
+          ),
           children: [
             // Find My Craving lives here now that Home is one list (plan
             // F2): the place to go when you do not know what you want.
@@ -532,9 +540,12 @@ class _ResultsList extends StatelessWidget {
   Widget build(BuildContext context) {
     if (hits.isEmpty) return const _NoResults();
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(
-        horizontal: TastySpacing.marginPage,
-        vertical: TastySpacing.stackSm,
+      // The last result clears the tab bar and the order card (P11).
+      padding: EdgeInsets.fromLTRB(
+        TastySpacing.marginPage,
+        TastySpacing.stackSm,
+        TastySpacing.marginPage,
+        TastySpacing.stackSm + ShellBottomInset.of(context),
       ),
       itemCount: hits.length,
       itemBuilder: (_, i) => _ResultTile(hit: hits[i], onOpen: onOpen),

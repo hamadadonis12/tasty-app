@@ -2248,4 +2248,14 @@ const frenchStrings = <String, String>{
       'Vos notes',
   'Help requests':
       'Demandes d\'aide',
+  '{time} {city} time':
+      '{time} (heure de {city})',
+  'Discover the finest culinary experiences in Kinshasa this morning.':
+      'Découvrez les meilleures expériences culinaires de Kinshasa ce matin.',
+  'Discover the finest culinary experiences in Kinshasa this afternoon.':
+      'Découvrez les meilleures expériences culinaires de Kinshasa cet après-midi.',
+  'No restaurant near you matches "{mood}" right now.':
+      'Aucun restaurant près de chez vous ne correspond à « {mood} » pour le moment.',
+  'No restaurant near you matches these moods right now: {moods}.':
+      'Aucun restaurant près de chez vous ne correspond à ces envies pour le moment : {moods}.',
 };

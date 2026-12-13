@@ -432,7 +432,9 @@ class _DealCard extends StatelessWidget {
                   RestaurantLogoBadge(restaurantId: r.assetKey ?? r.id, restaurantName: r.name, size: 40),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(r.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleSmall),
+                    // With the branch (staging QA P11): two "Burger Lab"
+                    // cards could not be told apart.
+                    child: Text(r.nameWithBranch, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleSmall),
                   ),
                 ],
               ),

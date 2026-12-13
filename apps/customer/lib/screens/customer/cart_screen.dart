@@ -445,6 +445,8 @@ class _BagHeader extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final logoKey = cart.restaurantAssetKey ?? cart.restaurantId;
     final name = cart.restaurantName ?? tr('This restaurant');
+    // With the branch (staging QA P11): two branches of one restaurant.
+    final label = cart.restaurantLabel ?? name;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -456,7 +458,7 @@ class _BagHeader extends StatelessWidget {
             ],
             Expanded(
               child: Text(
-                name,
+                label,
                 key: const Key('bag-restaurant'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,

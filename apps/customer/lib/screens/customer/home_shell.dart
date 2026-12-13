@@ -16,6 +16,7 @@ import '../../features/support/my_cases_screen.dart';
 import '../../services/campaign_link.dart';
 import '../../services/cases_link.dart';
 import '../../services/order_link.dart';
+import '../../widgets/shell_insets.dart';
 import '../../widgets/update_banner.dart';
 import 'smart_search_screen.dart';
 import '../../l10n/tr.dart';
@@ -172,7 +173,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         },
         child: IndexedStack(index: _index, children: _tabs),
       ),
-      bottomNavigationBar: Column(
+      // Measured, so each tab can leave room for what floats over its
+      // bottom (staging QA Q4, P11; see ShellBottomInset).
+      bottomNavigationBar: MeasureHeight(
+        onChange: (h) => ShellBottomInset.measured.value = h,
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // A newer version is recommended (RM-42); Later puts it away.
@@ -247,6 +252,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             ],
           ),
         ],
+      ),
       ),
     );
   }
