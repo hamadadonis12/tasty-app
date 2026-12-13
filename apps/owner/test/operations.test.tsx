@@ -124,6 +124,9 @@ describe("taking an item off an order (G-131)", () => {
     await type(view.get('input[type="number"]'), "2");
     await choose(reason, "customer_asked");
     await click(button("Take it off"));
+    assert.equal(calls.length, 0, "the first press asks on the page");
+    assert.match(view.text(), /Take 2× Lab Classic off this order\?/);
+    await click(button("Yes, take it off"));
     await settle();
 
     assert.equal(calls.length, 1);
@@ -140,19 +143,24 @@ describe("taking an item off an order (G-131)", () => {
     await choose(item, "l-2");
     await type(view.get('input[type="number"]'), "9");
     await click(button("Take it off"));
+    await click(button("Yes, take it off"));
     await settle();
 
     assert.equal(calls[0]?.args[2], 1);
   });
 
-  it("does nothing when the owner says no", async () => {
-    globalThis.confirm = () => false;
+  it("does nothing when the owner says no, without the browser's pop-up (S12)", async () => {
+    globalThis.confirm = () => {
+      throw new Error("The browser's pop-up was used.");
+    };
     view = await render(<adjust.AdjustOrder orderId="o-1" lines={lines} />);
     await click(button("Take an item off"));
     await click(button("Take it off"));
+    await click(button("Cancel"));
     await settle();
 
     assert.equal(calls.length, 0);
+    assert.ok(button("Take it off"), "back to the form");
   });
 });
 

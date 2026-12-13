@@ -34,6 +34,7 @@ export function AdjustOrder({
   const [reason, setReason] = useState<(typeof REASONS)[number]>("item_unavailable");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const [done, setDone] = useState(false);
   const intent = useIntentKey();
 
@@ -62,7 +63,12 @@ export function AdjustOrder({
 
   function submit() {
     if (!line) return;
-    if (!window.confirm(t("adjust.confirm", { quantity, item: line.name }))) return;
+    // Asked on the page, not in the browser's pop-up (staging report, S12).
+    if (!asking) {
+      setAsking(true);
+      return;
+    }
+    setAsking(false);
 
     setError(null);
     startTransition(async () => {
@@ -148,19 +154,24 @@ export function AdjustOrder({
         />
       </label>
 
+      {asking && line && (
+        <p role="alert" className="text-sm font-medium text-red-900">
+          {t("adjust.confirm", { quantity, item: line.name })}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
           disabled={pending}
           onClick={submit}
-          className="min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-60"
+          className={`min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 ${asking ? "bg-red-700 text-white" : "bg-primary text-on-primary"}`}
         >
-          {pending ? t("common.working") : t("adjust.submit")}
+          {pending ? t("common.working") : asking ? t("adjust.confirmYes") : t("adjust.submit")}
         </button>
         <button
           type="button"
           disabled={pending}
-          onClick={() => setOpen(false)}
+          onClick={() => (asking ? setAsking(false) : setOpen(false))}
           className="min-h-11 rounded-xl border border-black/15 bg-white px-4 text-sm font-medium"
         >
           {t("common.cancel")}

@@ -15,6 +15,7 @@ import type { MenuSummary, MenusPayload, ServingTime } from "@/lib/ops-types";
 import { useIntentKey } from "@/lib/intent-key";
 import { Card, ErrorPanel, Pill } from "@/components/ui";
 import { useT } from "@/components/i18n-provider";
+import { ConfirmButton } from "@/components/confirm-button";
 import type { MessageKey } from "@/lib/i18n/translate";
 
 type Result = { ok: boolean; message: string | null };
@@ -31,14 +32,20 @@ export function MenusManager({ branchId, data, canEdit }: { branchId: string; da
   const [name, setName] = useState("");
   const intent = useIntentKey();
 
-  function run(work: () => Promise<Result>, after?: () => void) {
+  /*
+   * `report`, when given, receives the answer instead of the panel at the
+   * top: a menu's card says "Saved" or what went wrong beside the button
+   * that was pressed (staging report, S12).
+   */
+  function run(work: () => Promise<Result>, after?: () => void, report?: (result: Result) => void) {
     setError(null);
     startTransition(async () => {
       const result = await work();
       if (result.ok) {
         intent.done();
         after?.();
-      } else setError(result.message);
+      } else if (!report) setError(result.message);
+      report?.(result);
     });
   }
 
@@ -106,10 +113,22 @@ function MenuCard({
   branches: { id: string; name: string }[];
   canEdit: boolean;
   pending: boolean;
-  run: (work: () => Promise<Result>, after?: () => void) => void;
+  run: (work: () => Promise<Result>, after?: () => void, report?: (result: Result) => void) => void;
   intentKey: (what?: string) => string;
 }) {
   const t = useT();
+  // What the last button on this card did, said beside it.
+  const [status, setStatus] = useState<{ what: "name" | "branches" | "times" | "card"; ok: boolean; text: string } | null>(null);
+  const act = (what: "name" | "branches" | "times" | "card", work: () => Promise<Result>) => {
+    setStatus(null);
+    run(work, undefined, (result) => setStatus({ what, ok: result.ok, text: result.ok ? t("menus.saved") : (result.message ?? t("menus.failed")) }));
+  };
+  const said = (what: "name" | "branches" | "times" | "card") =>
+    status?.what === what ? (
+      <p role="status" className={`basis-full text-sm ${status.ok ? "text-emerald-800" : "text-red-800"}`}>
+        {status.text}
+      </p>
+    ) : null;
   const [name, setName] = useState(menu.name);
   const [selected, setSelected] = useState<string[]>(menu.branch_ids);
   const [times, setTimes] = useState<ServingTime[]>(menu.serving_times);
@@ -152,11 +171,12 @@ function MenuCard({
             <button
               type="button"
               disabled={pending || name.trim() === "" || name.trim() === menu.name}
-              onClick={() => run(() => renameMenu(branchId, menu.id, name.trim()))}
+              onClick={() => act("name", () => renameMenu(branchId, menu.id, name.trim()))}
               className={button}
             >
               {t("menus.rename")}
             </button>
+            {said("name")}
           </div>
         )}
 
@@ -182,12 +202,13 @@ function MenuCard({
             <button
               type="button"
               disabled={pending || !branchesChanged}
-              onClick={() => run(() => assignMenu(branchId, menu.id, selected))}
+              onClick={() => act("branches", () => assignMenu(branchId, menu.id, selected))}
               className={button}
             >
               {t("menus.saveBranches")}
             </button>
           )}
+          {said("branches")}
         </fieldset>
 
         <fieldset className="space-y-2">
@@ -244,13 +265,15 @@ function MenuCard({
               <button
                 type="button"
                 disabled={pending || !timesChanged || !timesValid}
-                onClick={() => run(() => saveMenuServingTimes(branchId, menu.id, times))}
+                onClick={() => act("times", () => saveMenuServingTimes(branchId, menu.id, times))}
                 className={button}
               >
                 {t("menus.saveTimes")}
               </button>
             </div>
           )}
+          {canEdit && timesChanged && !timesValid && <p className="text-sm text-red-800">{t("menus.timesInvalid")}</p>}
+          {said("times")}
         </fieldset>
 
         {canEdit && (
@@ -258,7 +281,7 @@ function MenuCard({
             <button
               type="button"
               disabled={pending}
-              onClick={() => run(() => copyMenu(branchId, menu.id, false, intentKey(`copy-${menu.id}`)))}
+              onClick={() => act("card", () => copyMenu(branchId, menu.id, false, intentKey(`copy-${menu.id}`)))}
               className={button}
             >
               {t("menus.copy")}
@@ -267,22 +290,21 @@ function MenuCard({
               <button
                 type="button"
                 disabled={pending}
-                onClick={() => run(() => copyMenu(branchId, menu.id, true, intentKey(`own-${menu.id}`)))}
+                onClick={() => act("card", () => copyMenu(branchId, menu.id, true, intentKey(`own-${menu.id}`)))}
                 className={button}
               >
                 {t("menus.ownCopy")}
               </button>
             )}
-            <button
-              type="button"
+            {/* Asked on the page, as removing a dish is (S12). */}
+            <ConfirmButton
+              label={t("menus.delete")}
+              confirmLabel={t("menus.confirmDeleteYes", { name: menu.name })}
               disabled={pending}
-              onClick={() => {
-                if (window.confirm(t("menus.confirmDelete", { name: menu.name }))) run(() => deleteMenu(branchId, menu.id));
-              }}
+              onConfirm={() => act("card", () => deleteMenu(branchId, menu.id))}
               className="min-h-11 rounded-xl border border-red-300 bg-white px-3 text-sm font-medium text-red-900 disabled:opacity-40"
-            >
-              {t("menus.delete")}
-            </button>
+            />
+            {said("card")}
           </div>
         )}
       </div>

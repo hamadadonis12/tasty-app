@@ -1007,5 +1007,9 @@
   "setup.latRange": "Latitude goes from -90 to 90. Kinshasa is about -4.3.",
   "setup.lngRange": "Longitude goes from -180 to 180. Kinshasa is about 15.3.",
   "setup.mapLabel": "Map: click where the branch is",
-  "setup.mapHint": "Click the branch's door on the map; click again to move the pin. Zoom in for a precise spot."
+  "setup.mapHint": "Click the branch's door on the map; click again to move the pin. Zoom in for a precise spot.",
+  "adjust.confirmYes": "Yes, take it off",
+  "menus.saved": "Saved.",
+  "menus.confirmDeleteYes": "Yes, delete the menu \"{name}\"",
+  "menus.timesInvalid": "Each time needs a start and an end, and must end after it starts."
 }

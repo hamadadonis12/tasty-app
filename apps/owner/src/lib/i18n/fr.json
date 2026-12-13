@@ -1007,5 +1007,9 @@
   "setup.latRange": "La latitude va de -90 à 90. Kinshasa est vers -4,3.",
   "setup.lngRange": "La longitude va de -180 à 180. Kinshasa est vers 15,3.",
   "setup.mapLabel": "Carte : cliquez à l'emplacement de l'établissement",
-  "setup.mapHint": "Cliquez sur la porte de l'établissement sur la carte ; cliquez à nouveau pour déplacer le repère. Zoomez pour plus de précision."
+  "setup.mapHint": "Cliquez sur la porte de l'établissement sur la carte ; cliquez à nouveau pour déplacer le repère. Zoomez pour plus de précision.",
+  "adjust.confirmYes": "Oui, le retirer",
+  "menus.saved": "Enregistré.",
+  "menus.confirmDeleteYes": "Oui, supprimer le menu « {name} »",
+  "menus.timesInvalid": "Chaque horaire a besoin d'un début et d'une fin, et doit finir après avoir commencé."
 }
