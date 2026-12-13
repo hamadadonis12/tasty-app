@@ -120,7 +120,9 @@ jobs:
             cp ../../../firebase/production/google-services.json google-services.json
             echo "google-services.json from apps/firebase/production."
           elif [ "$HAS_FIREBASE_DEFINES" != "true" ]; then
-            echo "::warning::No Firebase settings (${APP^^}_GOOGLE_SERVICES_JSON_BASE64, or FIREBASE_PROJECT_ID and the rest): this build has no push and no Crashlytics. See docs/ops/mobile-release.md."
+            # No push without Firebase (staging QA P13): stop, never ship it.
+            echo "::error::No Firebase settings (${APP^^}_GOOGLE_SERVICES_JSON_BASE64, or FIREBASE_PROJECT_ID and the rest): this build would have no push and no Crashlytics. See docs/ops/mobile-release.md."
+            exit 1
           fi
 
       # Build settings for the app (API address, Firebase, Huawei, Sentry),

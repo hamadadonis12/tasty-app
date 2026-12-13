@@ -59,6 +59,27 @@ was built. Build it like this instead.
    are git-ignored). In Xcode add `Runner/GoogleService-Info.plist` to the
    Runner target once. The app starts Firebase from the `FIREBASE_*` values
    when it has them, otherwise from these files.
+
+   **Without them there is no push** (staging QA P13, S8: the staging builds
+   had none, so the app never asked to send notifications and no phone
+   token reached the server). So:
+   - the script stops with a plain reason when a file is missing, is for the
+     other environment, or lacks the app; `scripts/mobile/firebase-config.sh
+     --check staging customer` only checks the copies already in place;
+   - an Android **release build stops** when it has no Firebase settings, or
+     when they are for the other environment than `APP_ENVIRONMENT` in the
+     settings file (`tastylife-staging` for staging, `tastylife-prod` for
+     production). Only for a local test build without push:
+     `-PallowNoFirebase`;
+   - the GitHub release workflow stops too instead of warning;
+   - on each launch with a signed-in customer the app writes one line to the
+     log starting `[push]`: `ON`, or `OFF` with the reason (no Firebase
+     settings, notifications not allowed, or no push token). Read it with
+     `adb logcat | grep "\[push\]"` or in Xcode's console.
+   - **iPhone:** push also needs the Apple push key (.p8) uploaded in each
+     Firebase project (Project settings > Cloud Messaging > Apple app
+     configuration). Without it iPhones allow notifications but get no token
+     (`[push] OFF ... no push token`).
 4. **iPhone Maps key**: also put the key in `apps/customer/ios/Flutter/Maps.xcconfig`
    (`GOOGLE_MAPS_API_KEY = ...`, git-ignored): iOS reads it from there,
    Android from the settings file.
