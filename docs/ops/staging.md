@@ -50,6 +50,17 @@ the server only (untracked in the checkout, so a release leaves them alone).
 When the repository's Caddyfile changes, bring the change into
 `Caddyfile.shared-host` by hand.
 
+Its `trusted_proxies` must name production's Caddy only (its address on the
+bridge, e.g. `trusted_proxies static 172.18.0.1/32`), never a whole private
+range: any address listed there may choose the visitor address Caddy sees.
+The admin console's address check and the blocked-address list use that
+visitor address (`client_ip`, security review 13 Dec 2026). A
+`Caddyfile.shared-host` copied before that change still has `remote_ip`,
+which there is production Caddy's address for everybody: replace both
+`remote_ip` matchers with `client_ip` when bringing the change over, and set
+`ADMIN_ALLOWED_IPS` in `.env.staging` (empty opens the staging console to
+every address).
+
 The automatic deploy builds on the server, so GitHub publishes no images for
 it: the repository variable `STAGING_BUILDS_ON_SERVER` is `true`, beside the
 secrets and variables listed under "Setting it up". A release is the same

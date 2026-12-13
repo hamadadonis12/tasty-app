@@ -7,7 +7,9 @@
 # `respond` here would come after the sites' own handle blocks and never run.
 
 # Addresses: BLOCKED_IPS in deploy/.env (space-separated IPs or ranges).
-@blockedIp remote_ip {$BLOCKED_IPS:192.0.2.1/32}
+# The client's address: the connection's own unless it came through a proxy
+# listed in trusted_proxies (see the admin console in deploy/Caddyfile).
+@blockedIp client_ip {$BLOCKED_IPS:192.0.2.1/32}
 handle @blockedIp {
 	respond 403
 }
