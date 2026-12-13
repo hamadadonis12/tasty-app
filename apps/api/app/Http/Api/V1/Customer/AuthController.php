@@ -12,6 +12,7 @@ use App\Application\Customers\CustomerAuthService;
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Devices\DeviceRegistry;
 use App\Application\Privacy\Consents;
+use App\Application\Privacy\PersonalData;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Shared\ErrorCode;
@@ -22,6 +23,8 @@ use App\Http\Api\V1\Support\CurrentCredential;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\LoyaltyEntry;
+use App\Models\Referral;
+use App\Models\ReferralCode;
 use App\Models\User;
 use App\Support\Security\KnownSignIns;
 use Illuminate\Http\JsonResponse;
@@ -277,6 +280,8 @@ final class AuthController extends Controller
 
         $orders = $customer->orders()->with(['items', 'branch.restaurant'])->orderByDesc('id')->get();
         $loyalty = LoyaltyEntry::where('customer_id', $customer->id)->orderBy('id')->get();
+        $user = $request->user();
+        $token = $user?->currentAccessToken();
 
         app(AuditLogger::class)->record('customer.data_exported', subject: $customer, actor: $request->user());
 
@@ -319,7 +324,34 @@ final class AuthController extends Controller
                 'points' => (int) $e->getAttribute('points'),
                 'at' => Carbon::parse((string) $e->getAttribute('occurred_at'))->toIso8601String(),
             ])->values()->all(),
-        ]);
+            /*
+             * The rest of what is kept (staging QA Q2): the screen says
+             * "Everything TastyLife keeps", so everything is here.
+             */
+            // Which notifications they asked for.
+            'notification_settings' => [
+                'order_updates' => (bool) $customer->getAttribute('notify_order_updates'),
+                'offers' => (bool) $customer->getAttribute('notify_offers'),
+            ],
+            // The phones signed in to the account now.
+            'signed_in_devices' => $user instanceof User
+                ? array_map(fn (array $d): array => [
+                    'name' => $d['name'],
+                    'platform' => $d['platform'],
+                    'signed_in_at' => $d['signed_in_at'],
+                    'last_used_at' => $d['last_used_at'],
+                    'current' => $d['current'],
+                ], app(SignInSessions::class)->list($user, $token instanceof PersonalAccessToken ? (int) $token->getKey() : null))
+                : [],
+            'favourites' => $customer->favouriteRestaurants()->orderByDesc('customer_favourites.id')->pluck('name')->map(fn ($n): string => (string) $n)->values()->all(),
+            'referral' => [
+                'code' => ReferralCode::where('customer_id', $customer->id)->value('code'),
+                'friends_invited' => Referral::where('referrer_customer_id', $customer->id)->count(),
+            ],
+        ]
+            // The inbox, push devices, help requests and ratings, each from
+            // the module that keeps them.
+            + app(PersonalData::class)->export((int) $customer->getAttribute('user_id'), (int) $customer->getKey()));
     }
 
     /**

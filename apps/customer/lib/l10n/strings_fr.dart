@@ -2216,4 +2216,36 @@ const frenchStrings = <String, String>{
       'Contient : {allergens}',
   'This dish contains {allergens}, which you told us you avoid.':
       'Ce plat contient : {allergens}. Vous nous avez dit l\'éviter.',
+  'Order updates: {value}':
+      'Suivi des commandes : {value}',
+  'Offers: {value}':
+      'Offres : {value}',
+  'On':
+      'Activé',
+  'Off':
+      'Désactivé',
+  'Added {date}':
+      'Ajouté le {date}',
+  'Removed {date}':
+      'Retiré le {date}',
+  'Not read':
+      'Non lu',
+  'Agreed':
+      'Accepté',
+  'Refused':
+      'Refusé',
+  'Your invite code: {code}':
+      'Votre code d\'invitation : {code}',
+  'Friends who joined with it: {count}':
+      'Amis inscrits avec ce code : {count}',
+  'Notification settings':
+      'Réglages des notifications',
+  'Phones that receive notifications':
+      'Téléphones qui reçoivent les notifications',
+  'Favourite restaurants':
+      'Restaurants favoris',
+  'Your ratings':
+      'Vos notes',
+  'Help requests':
+      'Demandes d\'aide',
 };
