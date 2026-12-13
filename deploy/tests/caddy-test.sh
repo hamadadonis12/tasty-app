@@ -31,6 +31,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Address checks use the client's address, not the connection's: the same in
+# production (no trusted_proxies), and right behind production's Caddy, where
+# the connection's address is that Caddy's for everybody (docs/ops/staging.md).
+if grep -nE '^[^#]*\bremote_ip\b' "$root/Caddyfile" "$root"/caddy/*.caddy; then
+    echo "FAIL: an address check above uses remote_ip; use client_ip" >&2
+    exit 1
+fi
+
 if [ -z "${SKIP_BUILD:-}" ]; then
     docker build -q -t "$image" -f "$root/caddy.Dockerfile" "$root" >/dev/null
 fi

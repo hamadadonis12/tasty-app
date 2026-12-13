@@ -112,9 +112,30 @@ and Analytics in the driver app too.
    (the push service reads `FCM_CREDENTIALS`; there is no
    `FIREBASE_CREDENTIALS`). Readable only by root and the push service; never
    commit it. Step by step, with checks: [push-checklist.md](push-checklist.md).
-3. **Limit the keys (recommended).** Google Cloud console > APIs & Services >
-   Credentials: for the Android key add the two package names and the release
-   SHA-256 fingerprint; for the iOS key add the two bundle IDs.
+3. **Limit the keys (do this before launch).** The `api_key` values in
+   `apps/firebase/` are meant to ship inside the apps and are not secrets, but
+   unrestricted they can be used by anyone, from anywhere, against every
+   Google API the project has switched on (quota and bills in your name).
+   For each project (tastylife-prod, tastylife-staging), Google Cloud console >
+   APIs & Services > Credentials:
+   - **Android key** ("Android key (auto created by Firebase)"): Application
+     restrictions > Android apps > add `com.tastylife.customer` and
+     `com.tastylife.driver`, each with the SHA-256 of the upload key
+     (`keytool -list -v -keystore upload.jks`) **and** the SHA-256 of Google
+     Play's app signing key (Play Console > the app > Test and release > App
+     integrity > App signing): phones installed from Play carry Play's
+     signature, not yours.
+   - **iOS key** ("iOS key (auto created by Firebase)"): Application
+     restrictions > iOS apps > `com.hagobsarkissian.tastylife` (customer) and
+     `com.tastylife.driver`.
+   - **Both keys**, API restrictions > Restrict key > only what the apps use:
+     Firebase Installations API, Firebase Cloud Messaging API (and FCM
+     Registration API), Firebase Remote Config API, Firebase Crashlytics API,
+     Google Analytics for Firebase / Firebase Analytics, Token Service API.
+     Check after a test build that pushes still arrive and crashes still
+     appear; add an API back only if a test shows it missing.
+   - The **Google Maps key** is separate (docs/demo/google-maps-setup.md):
+     restrict it the same way, to Maps SDK for Android / for iOS only.
 4. **Android release fingerprint.** Firebase > each Android app > Add
    fingerprint > the SHA-256 of the release key (`keytool -list -v -keystore
    upload.jks`), needed by some Google services.

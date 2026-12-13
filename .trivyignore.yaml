@@ -13,3 +13,15 @@ misconfigurations:
     paths:
       - deploy/caddy.Dockerfile
     statement: Caddy as root until the certificate volume is re-owned (docs/ops/security-scanning.md)
+  # PostgreSQL: only the start-up script runs as root, to make and re-own
+  # the server certificate in its volume; the official entrypoint then
+  # switches to the postgres account (gosu) before the database starts.
+  - id: DS-0002
+    paths:
+      - deploy/postgres.Dockerfile
+    statement: Start-up script as root, database as postgres (docs/ops/security-scanning.md)
+  # The admin VPN sets up WireGuard and firewall rules: root with NET_ADMIN.
+  - id: DS-0002
+    paths:
+      - deploy/vpn/Dockerfile
+    statement: Network set-up needs root with NET_ADMIN (docs/ops/security-scanning.md)

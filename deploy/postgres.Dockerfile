@@ -38,5 +38,12 @@ COPY postgres/tl-entrypoint.sh /usr/local/bin/tl-entrypoint.sh
 COPY postgres/tl-walg.sh /usr/local/bin/tl-walg
 COPY postgres/tl-wal-archive.sh /usr/local/bin/tl-wal-archive
 
+# No USER line, on purpose (security review 13 Dec 2026; .trivyignore.yaml):
+# tl-entrypoint.sh starts as root only to make and re-own the server
+# certificate in its volume, then the official docker-entrypoint.sh switches
+# to the postgres account (gosu) before the database starts. PostgreSQL
+# itself refuses to run as root.
+# nosemgrep (missing-user-entrypoint: see above)
 ENTRYPOINT ["tl-entrypoint.sh"]
+# nosemgrep (missing-user: see above)
 CMD ["postgres"]

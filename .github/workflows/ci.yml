@@ -60,7 +60,7 @@ jobs:
             android: ['apps/customer/**', 'apps/driver/**', 'packages/tastylife_push/**', 'packages/tastylife_calls/**', 'packages/design-tokens/**']
             driver_backend: ['apps/api/**', 'apps/driver/**', 'scripts/driver-integration.sh']
             design_tokens: ['packages/design-tokens/**']
-            portals: ['apps/admin/**', 'apps/owner/**', 'packages/types/**', 'apps/api/api.json', 'pnpm-lock.yaml', 'package.json', 'pnpm-workspace.yaml', '.nvmrc', 'scripts/ci/**']
+            portals: ['apps/admin/**', 'apps/owner/**', 'packages/types/**', 'apps/api/api.json', 'pnpm-lock.yaml', 'package.json', 'pnpm-workspace.yaml', '.nvmrc', 'scripts/ci/**', 'osv-scanner.toml', 'docs/ops/security-scanning.md']
             push_service: ['apps/push-notifications/**', 'docs/events/**', 'pnpm-lock.yaml', 'package.json']
             images: ['apps/api/**', 'apps/push-notifications/**', 'deploy/push.Dockerfile', 'pnpm-lock.yaml']
             portal_images: ['apps/admin/**', 'apps/owner/**', 'packages/**', 'deploy/portal.Dockerfile', 'pnpm-lock.yaml', '.nvmrc', 'scripts/ci/**']
@@ -505,6 +505,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Dependency advisories
         run: pnpm audit --prod --audit-level high
+      - name: Every ignored advisory has its reason written down
+        run: node scripts/ci/check-audit-ignores.mjs
       # The portals compile against types generated from apps/api/api.json
       # (tracker NF-128). Fix with: pnpm --filter @tastylife/types generate
       - name: Generated API types are current

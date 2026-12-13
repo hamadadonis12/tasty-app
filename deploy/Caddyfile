@@ -157,9 +157,13 @@
 #  3. That page's two forms (/_access/request, /_access/confirm) work from
 #     any address, with few tries per address.
 #
-# The address checked is the connection's own: no trusted_proxies here, so a
-# client's X-Forwarded-For is never believed, and Caddy sends the API and the
-# console the real one.
+# The address checked is the client's (client_ip). With no trusted_proxies
+# here - production - that is the connection's own address, a client's
+# X-Forwarded-For is never believed, and Caddy sends the API and the console
+# the real one. Behind another Caddy that is listed in trusted_proxies (the
+# staging copy on the production server, docs/ops/staging.md) it is the
+# visitor's address that Caddy passed on; remote_ip there was that Caddy's
+# own address for everybody (security review 13 Dec 2026).
 {$ADMIN_HOST} {
 	import portal {$ADMIN_MAP_TILE_ORIGINS:https://tile.openstreetmap.org}
 
@@ -186,7 +190,7 @@
 		}
 	}
 
-	@known remote_ip {$ADMIN_ALLOWED_IPS} {$ADMIN_VPN_RANGE:10.8.0.0/24}
+	@known client_ip {$ADMIN_ALLOWED_IPS} {$ADMIN_VPN_RANGE:10.8.0.0/24}
 	handle @known {
 		import admin_console
 	}
