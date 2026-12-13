@@ -61,6 +61,26 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                 </p>
                 {application.message && <p className="italic text-black/70">“{application.message}”</p>}
 
+                {/* Sent again from the same email while this was open (finding 8). */}
+                {(application.resubmissions ?? []).length > 0 && (
+                  <details className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-900">
+                    <summary className="cursor-pointer font-medium">
+                      {t("applications.sentAgain", { count: application.resubmissions!.length, when: shortDateTime(application.resubmitted_at ?? null, locale) })}
+                    </summary>
+                    <ul className="mt-2 space-y-2">
+                      {application.resubmissions!.map((again) => (
+                        <li key={again.at}>
+                          <span className="font-medium">{shortDateTime(again.at, locale)}</span>: {again.restaurant_name} · {again.contact_name} · {again.phone} ·{" "}
+                          {again.address}, {again.city} · {t("applications.branches", { count: again.branch_count })}
+                          {again.message && <span className="block italic">“{again.message}”</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+
+                {application.status === "submitted" && <p className="text-black/65">{t("applications.whatApprovalDoes")}</p>}
+
                 {application.status === "submitted" ? (
                   <div className="flex flex-wrap gap-4">
                     <DecisionForm action={decideApplication} label={t("applications.approve")} confirm className="flex flex-wrap items-end gap-2">

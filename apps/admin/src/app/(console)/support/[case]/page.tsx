@@ -3,6 +3,7 @@ import { LoadFailure } from "@/components/load-failure";
 import { Card, Pill, Table } from "@/components/ui";
 import { ApiError, api, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { codeLabel } from "@/lib/labels";
 import { actOnCase } from "@/lib/operations-actions";
 import type { SupportCase, SupportSetup } from "@/lib/operations-types";
 import { ActionLink, PageHeader } from "@/components/page";
@@ -31,7 +32,7 @@ export default async function SupportCasePage({ params }: { params: Promise<{ ca
         title={c.reference}
         breadcrumbs={[{ label: t("ops.support"), href: "/support" }]}
         badges={<Pill tone={c.status === "resolved" ? "good" : "warn"}>{t(`ops.caseStatus.${c.status}`)}</Pill>}
-        description={<>{t(`ops.priorityName.${c.priority}`)} · {c.topic_code} · {c.requester ?? "—"}</>}
+        description={<>{t(`ops.priorityName.${c.priority}`)} · {codeLabel(t, "supportTopic", c.topic_code)} · {c.requester ?? "—"}</>}
         actions={c.order_id ? <ActionLink href={`/orders/${c.order_id}`}>{c.order_reference}</ActionLink> : undefined}
       />
       {c.message && <blockquote className="border-l-4 border-black/10 pl-3 text-sm">{c.message}</blockquote>}
@@ -106,7 +107,7 @@ export default async function SupportCasePage({ params }: { params: Promise<{ ca
           {(c.events ?? []).map((e, i) => (
             <tr key={i}>
               <td className="py-2 pr-3">{shortDateTime(e.occurred_at, locale)}</td>
-              <td className="py-2 pr-3">{e.action}</td>
+              <td className="py-2 pr-3">{codeLabel(t, "caseEvent", e.action)}</td>
               <td className="py-2 pr-3">{e.actor ?? "—"}</td>
               <td className="py-2 pr-3">{e.note}</td>
             </tr>

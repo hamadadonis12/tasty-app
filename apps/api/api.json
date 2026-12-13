@@ -5419,6 +5419,125 @@
                 }
             }
         },
+        "/admin/accounts/{user}/resend-invitation": {
+            "post": {
+                "operationId": "admin.accounts.resend-invitation",
+                "summary": "Send an owner's, a staff member's or an administrator's invitation\nagain (staging report, finding 2). The old link stops working",
+                "tags": [
+                    "Account"
+                ],
+                "parameters": [
+                    {
+                        "name": "user",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "invitation_sent": {
+                                                                    "type": "string"
+                                                                },
+                                                                "mail_delivers": {
+                                                                    "type": "boolean",
+                                                                    "description": "False when the server has no mail service (finding 1)."
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "invitation_sent",
+                                                                "mail_delivers"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
         "/customer/ads": {
             "get": {
                 "operationId": "customer.ads.index",
@@ -30747,6 +30866,13 @@
                                                                                     "null"
                                                                                 ]
                                                                             },
+                                                                            "opened_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ],
+                                                                                "description": "When a reviewer first opened it; null: nobody has, and it\ncannot be accepted yet (staging report, S7)."
+                                                                            },
                                                                             "expires_on": {
                                                                                 "type": [
                                                                                     "string",
@@ -30771,6 +30897,7 @@
                                                                             "type",
                                                                             "status",
                                                                             "reviewed_at",
+                                                                            "opened_at",
                                                                             "expires_on",
                                                                             "file_removed_at",
                                                                             "reference"
@@ -31653,6 +31780,13 @@
                                                                                     "null"
                                                                                 ]
                                                                             },
+                                                                            "opened_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ],
+                                                                                "description": "When a reviewer first opened it; null: nobody has, and it\ncannot be accepted yet (staging report, S7)."
+                                                                            },
                                                                             "expires_on": {
                                                                                 "type": [
                                                                                     "string",
@@ -31677,6 +31811,7 @@
                                                                             "type",
                                                                             "status",
                                                                             "reviewed_at",
+                                                                            "opened_at",
                                                                             "expires_on",
                                                                             "file_removed_at",
                                                                             "reference"
@@ -40313,6 +40448,92 @@
                                     },
                                     "required": [
                                         "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
+        "/admin/emails": {
+            "get": {
+                "operationId": "admin.emails.index",
+                "tags": [
+                    "EmailLog"
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "sent",
+                                "not_delivered",
+                                "not_sent",
+                                "failed",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "email",
+                        "in": "query",
+                        "description": "A full address: matched by its fingerprint, never stored.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "email",
+                            "maxLength": 190
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 1000
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "array",
+                                            "items": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
                                     ]
                                 }
                             }
@@ -54805,25 +55026,9 @@
                                             "type": "object",
                                             "properties": {
                                                 "data": {
-                                                    "anyOf": [
-                                                        {
-                                                            "type": "string"
-                                                        },
-                                                        {
-                                                            "type": "object",
-                                                            "properties": {
-                                                                "people": {
-                                                                    "type": "integer"
-                                                                },
-                                                                "with_app": {
-                                                                    "type": "integer"
-                                                                }
-                                                            },
-                                                            "required": [
-                                                                "people",
-                                                                "with_app"
-                                                            ]
-                                                        }
+                                                    "type": [
+                                                        "string",
+                                                        "array"
                                                     ]
                                                 },
                                                 "meta": {
@@ -67487,6 +67692,33 @@
                                                                     ],
                                                                     "minItems": 5,
                                                                     "maxItems": 5
+                                                                },
+                                                                "from_application": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "What the application said about the first branch, to start the\n\"Add a branch\" form with (staging report, finding 9). Null once\nthe restaurant has a branch, or when it did not apply online.",
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "address": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "city": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "branch_count": {
+                                                                            "type": "integer"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "address",
+                                                                        "city",
+                                                                        "branch_count"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -67497,7 +67729,8 @@
                                                                 "cuisine",
                                                                 "ready",
                                                                 "submitted_at",
-                                                                "steps"
+                                                                "steps",
+                                                                "from_application"
                                                             ]
                                                         }
                                                     ]
@@ -67723,6 +67956,33 @@
                                                                     ],
                                                                     "minItems": 5,
                                                                     "maxItems": 5
+                                                                },
+                                                                "from_application": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "What the application said about the first branch, to start the\n\"Add a branch\" form with (staging report, finding 9). Null once\nthe restaurant has a branch, or when it did not apply online.",
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "address": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "city": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "branch_count": {
+                                                                            "type": "integer"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "address",
+                                                                        "city",
+                                                                        "branch_count"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -67733,7 +67993,8 @@
                                                                 "cuisine",
                                                                 "ready",
                                                                 "submitted_at",
-                                                                "steps"
+                                                                "steps",
+                                                                "from_application"
                                                             ]
                                                         }
                                                     ]
@@ -68669,6 +68930,33 @@
                                                                     ],
                                                                     "minItems": 5,
                                                                     "maxItems": 5
+                                                                },
+                                                                "from_application": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "What the application said about the first branch, to start the\n\"Add a branch\" form with (staging report, finding 9). Null once\nthe restaurant has a branch, or when it did not apply online.",
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "address": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "city": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "branch_count": {
+                                                                            "type": "integer"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "address",
+                                                                        "city",
+                                                                        "branch_count"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -68679,7 +68967,8 @@
                                                                 "cuisine",
                                                                 "ready",
                                                                 "submitted_at",
-                                                                "steps"
+                                                                "steps",
+                                                                "from_application"
                                                             ]
                                                         }
                                                     ]
@@ -79919,6 +80208,53 @@
                         "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
+            },
+            "delete": {
+                "operationId": "admin.pricing.fee-rules.destroy",
+                "summary": "Delete a fee rule that is switched off (staging report, S22). A rule in\nuse is switched off first, so deleting never changes what customers\npay. Nothing else points at a rule: past orders keep the fee they\nwere quoted. Audited, with what the rule was",
+                "tags": [
+                    "Pricing"
+                ],
+                "parameters": [
+                    {
+                        "name": "rule",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
             }
         },
         "/admin/pricing/tax-rates": {
@@ -83405,11 +83741,16 @@
                                                                 },
                                                                 "invitation_sent": {
                                                                     "type": "string"
+                                                                },
+                                                                "mail_delivers": {
+                                                                    "type": "boolean",
+                                                                    "description": "False when the server has no mail service: the email was only\nwritten to the log (staging report, finding 1)."
                                                                 }
                                                             },
                                                             "required": [
                                                                 "id",
-                                                                "invitation_sent"
+                                                                "invitation_sent",
+                                                                "mail_delivers"
                                                             ]
                                                         }
                                                     ]
@@ -83706,7 +84047,8 @@
                                                                 },
                                                                 "message": {
                                                                     "type": "string",
-                                                                    "const": "Merci. Notre \u00e9quipe va \u00e9tudier votre demande et vous contactera par e-mail."
+                                                                    "description": "The same answer for a first and a second application, so the\nform cannot tell anyone who has applied; it does say that a\nsecond one is added to the first (staging report, finding 8).",
+                                                                    "const": "Merci. Notre \u00e9quipe va \u00e9tudier votre demande et vous contactera par e-mail. Si cette adresse e-mail a d\u00e9j\u00e0 fait une demande, nous avons ajout\u00e9 ces informations \u00e0 cette demande."
                                                                 }
                                                             },
                                                             "required": [
@@ -84083,6 +84425,65 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "resubmissions": {
+                                                                    "type": "array",
+                                                                    "description": "The same email sent the form again while this one was open\n(staging report, finding 8): when, and what each said.",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "at": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "restaurant_name": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "contact_name": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "phone": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "city": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "address": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "cuisine": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "branch_count": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "message": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "at",
+                                                                            "restaurant_name",
+                                                                            "contact_name",
+                                                                            "phone",
+                                                                            "city",
+                                                                            "address",
+                                                                            "cuisine",
+                                                                            "branch_count",
+                                                                            "message"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "resubmitted_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
                                                                 "restaurant": {
                                                                     "type": [
                                                                         "object",
@@ -84234,6 +84635,8 @@
                                                                 "decided_by",
                                                                 "decided_at",
                                                                 "submitted_at",
+                                                                "resubmissions",
+                                                                "resubmitted_at",
                                                                 "restaurant"
                                                             ]
                                                         }
@@ -94337,6 +94740,16 @@
                                         "type": "integer",
                                         "minimum": 1,
                                         "maximum": 100
+                                    },
+                                    "advertised": {
+                                        "type": "boolean"
+                                    },
+                                    "customer_id": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "uuid"
                                     }
                                 },
                                 "required": [
@@ -94431,6 +94844,32 @@
                                                                 },
                                                                 "active": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "advertised": {
+                                                                    "type": "boolean",
+                                                                    "description": "Shown to every customer in the app (S21)."
+                                                                },
+                                                                "customer": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Given to this one customer only (S21).",
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "name": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "name"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -94457,7 +94896,9 @@
                                                                 "restaurant_share_bps",
                                                                 "restaurant",
                                                                 "city",
-                                                                "active"
+                                                                "active",
+                                                                "advertised",
+                                                                "customer"
                                                             ]
                                                         }
                                                     ]
@@ -94816,6 +95257,32 @@
                                                                         },
                                                                         "active": {
                                                                             "type": "boolean"
+                                                                        },
+                                                                        "advertised": {
+                                                                            "type": "boolean",
+                                                                            "description": "Shown to every customer in the app (S21)."
+                                                                        },
+                                                                        "customer": {
+                                                                            "type": [
+                                                                                "object",
+                                                                                "null"
+                                                                            ],
+                                                                            "description": "Given to this one customer only (S21).",
+                                                                            "properties": {
+                                                                                "id": {
+                                                                                    "type": "string"
+                                                                                },
+                                                                                "name": {
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "id",
+                                                                                "name"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -94842,7 +95309,9 @@
                                                                         "restaurant_share_bps",
                                                                         "restaurant",
                                                                         "city",
-                                                                        "active"
+                                                                        "active",
+                                                                        "advertised",
+                                                                        "customer"
                                                                     ]
                                                                 },
                                                                 "performance": {

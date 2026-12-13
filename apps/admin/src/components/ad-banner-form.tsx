@@ -7,6 +7,7 @@ import { useT } from "@/components/i18n-provider";
 import { createBanner, dishesFor, updateBanner, type AdResult } from "@/lib/ad-actions";
 import { toKinshasaInput } from "@/lib/kinshasa-time";
 import { SCREEN_NAMES, type AdBanner, type AdMeta, type TargetType } from "@/lib/ad-types";
+import { useKeptForm } from "@/components/action-form";
 
 export type AdFormChoices = AdMeta & {
   cities: { id: string; name: string; zones: { id: string; name: string }[] }[];
@@ -26,6 +27,7 @@ const input = "rounded-lg border border-black/20 px-2 py-1 text-sm";
 export function AdBannerForm({ choices, banner }: { choices: AdFormChoices; banner?: AdBanner }) {
   const t = useT();
   const [state, submit, pending] = useActionState<AdResult | null, FormData>(banner ? updateBanner : createBanner, null);
+  const [keptRef, keptSubmit] = useKeptForm(submit, state);
   const [placement, setPlacement] = useState<string>(banner?.placement ?? "home_carousel");
   const [targetType, setTargetType] = useState<TargetType>(banner?.target.type ?? "restaurant");
   const [restaurant, setRestaurant] = useState<string>(banner?.target.restaurant_id ?? "");
@@ -47,7 +49,7 @@ export function AdBannerForm({ choices, banner }: { choices: AdFormChoices; bann
   }, [type, restaurant]);
 
   return (
-    <form action={submit} className="grid gap-3 text-sm sm:grid-cols-2">
+    <form ref={keptRef} onSubmit={keptSubmit} className="grid gap-3 text-sm sm:grid-cols-2">
       <FormIdInput />
       {banner && (
         <>

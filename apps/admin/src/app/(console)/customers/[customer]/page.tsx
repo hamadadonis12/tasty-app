@@ -98,7 +98,13 @@ export default async function CustomerPage({
                     </div>
                     <div>
                       <dt className="text-black/60">{t("customers.email")}</dt>
-                      <dd>{customer.email ?? "—"}</dd>
+                      <dd>
+                        {customer.email ?? "—"}
+                        {/* Emails are not unique on purpose; warn instead (S20). */}
+                        {(customer.email_shared_with ?? 0) > 0 && (
+                          <span className="mt-1 block text-xs font-medium text-amber-800">{t("customers.emailShared", { count: customer.email_shared_with ?? 0 })}</span>
+                        )}
+                      </dd>
                     </div>
                     <div>
                       <dt className="text-black/60">{t("customers.joined")}</dt>
@@ -210,7 +216,7 @@ export default async function CustomerPage({
                   {/* A discount code only this customer can use, in their "My codes" (plan A2). */}
                   {may("admin.growth.manage") && !deleted && (
                     <p className="mb-4 text-sm">
-                      <Link href={`/growth?customer=${customer.id}#new-code`} className="underline">
+                      <Link href={`/vouchers?customer=${customer.id}#new-code`} className="underline">
                         {t("customers.giveCode")}
                       </Link>
                     </p>

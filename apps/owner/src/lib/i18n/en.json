@@ -1040,5 +1040,6 @@
   "account.enterCurrent": "Enter your current password.",
   "account.passwordShort": "Use at least 12 characters, with letters and numbers.",
   "account.changeFailed": "The password was not changed",
-  "account.otherDevicesOut": "{count} other device was signed out.|{count} other devices were signed out."
+  "account.otherDevicesOut": "{count} other device was signed out.|{count} other devices were signed out.",
+  "setup.fromApplication": "We started this with the address from your application ({count} branch). Check it, place the branch on the map (latitude and longitude), then add it.|We started this with the address from your application ({count} branches). Check it, place the first branch on the map (latitude and longitude), then add it; add the others the same way."
 }

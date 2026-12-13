@@ -26,13 +26,28 @@ final class SetLocale
 
     public function handle(Request $request, Closure $next): Response
     {
+        $locale = self::apply($request);
+
+        return tap($next($request), fn (Response $r) => $r->headers->set('Content-Language', $locale));
+    }
+
+    /**
+     * Choose and set the request's language; returns it.
+     *
+     * Also called by the error renderer (bootstrap/app.php): a request that
+     * fails before reaching any route - an address that does not exist, a
+     * method not allowed - never runs this middleware, and its error came
+     * back in French to an English browser (staging report, finding 11).
+     */
+    public static function apply(Request $request): string
+    {
         $locale = $request->getPreferredLanguage(self::SUPPORTED);
 
         // getPreferredLanguage falls back to the first supported language
         // when nothing matches, so check the header actually asked for it.
         $asked = strtolower((string) $request->header('Accept-Language', ''));
         if ($locale === null || ! str_contains($asked, $locale)) {
-            $locale = config('app.locale', 'fr');
+            $locale = (string) config('app.locale', 'fr');
         }
 
         App::setLocale($locale);
@@ -45,6 +60,6 @@ final class SetLocale
          */
         app('translator')->setFallback(in_array($locale, ['ln', 'kg'], true) ? 'fr' : config('app.fallback_locale', 'en'));
 
-        return tap($next($request), fn (Response $r) => $r->headers->set('Content-Language', $locale));
+        return $locale;
     }
 }

@@ -129,6 +129,14 @@ final class OnboardingController extends Controller
             'description' => $restaurant->description,
             'cuisine' => $restaurant->getAttribute('cuisine'),
             ...$this->onboarding->checklist($restaurant),
+            /**
+             * What the application said about the first branch, to start the
+             * "Add a branch" form with (staging report, finding 9). Null once
+             * the restaurant has a branch, or when it did not apply online.
+             *
+             * @var array{name: string, address: string, city: string, branch_count: int}|null
+             */
+            'from_application' => $this->onboarding->firstBranchFromApplication($restaurant),
         ];
     }
 

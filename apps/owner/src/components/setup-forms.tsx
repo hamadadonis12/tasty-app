@@ -42,7 +42,17 @@ export function SetupForms({
   const [message, setMessage] = useState<string | null>(null);
   const [description, setDescription] = useState(setup.description ?? "");
   const [cuisine, setCuisine] = useState(setup.cuisine ?? "");
-  const [branch, setBranch] = useState({ name: "", address: "", city: "Kinshasa", lat: "", lng: "", phone: "", prep: "20" });
+  // Started with what the application said (staging report, finding 9).
+  const fromApplication = setup.from_application ?? null;
+  const [branch, setBranch] = useState({
+    name: fromApplication?.name ?? "",
+    address: fromApplication?.address ?? "",
+    city: fromApplication?.city || "Kinshasa",
+    lat: "",
+    lng: "",
+    phone: "",
+    prep: "20",
+  });
   const adding = useIntentKey();
   // Problems are said once Add branch has been pressed (staging report,
   // S13): an impossible position used to grey the button out in silence.
@@ -117,6 +127,9 @@ export function SetupForms({
       <section className="space-y-3">
         <h2 className="font-semibold">{t("setup.addBranch")}</h2>
         <p className="text-sm text-black/65">{t("setup.branchHelp")}</p>
+        {fromApplication && (
+          <p className="text-sm text-black/65">{t("setup.fromApplication", { count: fromApplication.branch_count })}</p>
+        )}
         <BranchMapPicker
           tileUrl={map.tileUrl}
           attribution={map.attribution}

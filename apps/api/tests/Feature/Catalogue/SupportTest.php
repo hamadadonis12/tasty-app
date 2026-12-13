@@ -94,6 +94,26 @@ final class SupportTest extends TestCase
     }
 
     #[Test]
+    public function an_unanswered_case_that_misses_its_target_moves_up_once(): void
+    {
+        // Staging report R11: every open case had missed its target for days
+        // and nothing moved it up the queue.
+        $order = $this->deliveredOrder();
+        $this->actingAs($this->customerUser())->postJson("/api/v1/customer/orders/{$order->public_id}/help", [
+            'topic' => 'order_wrong', 'message' => 'Cold food',
+        ], ['Idempotency-Key' => 'c-esc'])->assertCreated();
+        $case = SupportCase::firstOrFail();
+        $this->assertSame('normal', $case->priority);
+
+        Carbon::setTestNow(now()->addMinutes(61));
+        $this->artisan('support:flag-breaches')->assertSuccessful();
+        $this->artisan('support:flag-breaches')->assertSuccessful();
+
+        $this->assertSame('high', $case->fresh()?->priority);
+        $this->assertSame(1, $case->events()->where('action', 'escalated')->count());
+    }
+
+    #[Test]
     public function a_case_is_assigned_within_a_team_and_resolved(): void
     {
         $order = $this->deliveredOrder();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { useT } from "@/components/i18n-provider";
 
@@ -9,8 +9,12 @@ import { useT } from "@/components/i18n-provider";
  *
  * Cancelling a delivery, suspending a restaurant, rejecting a driver or
  * stopping a promotion used to happen on the first click. The first click
- * now only arms the button; the second, on "Yes, …", submits. It disarms by
- * itself after a few seconds so a stray click later does nothing.
+ * now only arms the button; the second, on "Yes, …", submits.
+ *
+ * It stays armed until the person answers - "Yes" or "Keep as is", or Escape -
+ * (staging report, finding 15). It used to close by itself after eight
+ * seconds with no countdown, so someone still reading what they were about
+ * to approve lost the question.
  */
 export function ConfirmSubmit({
   label,
@@ -25,12 +29,6 @@ export function ConfirmSubmit({
 }) {
   const t = useT();
   const [armed, setArmed] = useState(false);
-
-  useEffect(() => {
-    if (!armed) return;
-    const timer = setTimeout(() => setArmed(false), 8_000);
-    return () => clearTimeout(timer);
-  }, [armed]);
 
   if (pending) {
     return (
@@ -49,7 +47,12 @@ export function ConfirmSubmit({
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div
+      className="flex flex-wrap gap-2"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setArmed(false);
+      }}
+    >
       <button type="submit" className={className}>
         {t("confirm.yes", { action: label })}
       </button>

@@ -205,7 +205,7 @@ final class OutboxTest extends TestCase
     public function a_driver_approval_and_a_payment_are_announced(): void
     {
         $driver = Driver::factory()->create(['kyc_status' => KycStatus::Pending]);
-        DriverDocument::create(['driver_id' => $driver->id, 'type' => 'id_card', 'file_path' => 'kyc/id.jpg', 'status' => 'pending']);
+        DriverDocument::create(['driver_id' => $driver->id, 'type' => 'id_card', 'file_path' => 'kyc/id.jpg', 'status' => 'pending', 'opened_at' => now()]);
         $admin = User::factory()->admin()->create();
 
         app(KycService::class)->decide($driver, KycStatus::Approved, $admin);

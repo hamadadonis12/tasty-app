@@ -31,7 +31,7 @@ export default async function SupportChatPage({ params }: { params: Promise<{ ch
   try {
     [chat, canned] = await Promise.all([api<ChatDetail>(`/admin/support/chats/${id}`), api<CannedReply[]>("/admin/support/canned-replies")]);
   } catch (error) {
-    return <LoadFailure what={t("chat.title")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
+    return <LoadFailure what={t("supportChat.title")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
   }
 
   const open = chat.status !== "closed";
@@ -46,7 +46,7 @@ export default async function SupportChatPage({ params }: { params: Promise<{ ch
     <>
       <PageHeader
         title={chat.customer_name ?? chat.reference}
-        breadcrumbs={[{ label: t("chat.title"), href: "/support/chats" }]}
+        breadcrumbs={[{ label: t("supportChat.title"), href: "/support/chats" }]}
         description={<>{chat.reference} · {chat.assigned_to?.name ? t("chat.handledBy", { name: chat.assigned_to.name }) : t("chat.nobody")}</>}
         badges={
           <>
@@ -87,6 +87,8 @@ export default async function SupportChatPage({ params }: { params: Promise<{ ch
                   </ActionForm>
                 </div>
               )}
+              {/* Honest about the phone (staging report, S19). */}
+              {chat.customer_gets_push === false && <p className="mb-2 text-xs text-amber-800">{t("chat.noPushNote")}</p>}
               <ChatReplyBox chatId={chat.id} language={chat.language} canned={canned} />
             </Card>
           ) : (

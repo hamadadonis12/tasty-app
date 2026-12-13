@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useRef } from "react";
+import { useActionState, useEffect, useRef } from "react";
 
 import type { OpsResult } from "@/lib/decision-actions";
+import { keepValuesOnError } from "@/components/action-form";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { ErrorPanel } from "./ui";
 import { useT } from "@/components/i18n-provider";
@@ -51,12 +52,17 @@ export function DecisionForm({
     form.set("form_id", actionId.current);
     submit(form);
   };
+  // What was typed stays after a refusal; cleared once it worked (R4).
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state?.ok) formRef.current?.reset();
+  }, [state]);
   const buttonClass = `rounded-xl px-3 py-2 text-sm font-semibold disabled:opacity-60 ${
     danger ? "bg-red-700 text-white" : "bg-primary text-on-primary"
   }`;
 
   return (
-    <form action={send} className={className}>
+    <form ref={formRef} onSubmit={(event) => keepValuesOnError(send)(event)} className={className}>
       {children}
 
       {confirm ? (

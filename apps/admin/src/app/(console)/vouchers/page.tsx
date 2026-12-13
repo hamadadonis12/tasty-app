@@ -2,6 +2,7 @@ import { ActionForm, Choice, Field } from "@/components/action-form";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { closeVoucherBatch, createVoucher, createVoucherBatch } from "@/lib/advanced-actions";
+import { advertiseDiscountCode, toggleDiscountCode } from "@/lib/operations-actions";
 import type { Voucher, VoucherBatch, VoucherPerformance } from "@/lib/advanced-types";
 import { ApiError, api, apiPage, money, shortDateTime } from "@/lib/api";
 import type { Translator } from "@/lib/i18n/translate";
@@ -16,9 +17,12 @@ export const dynamic = "force-dynamic";
  * batches of single-use codes to print or hand to a partner; and how each
  * did. Restaurants' own offers are approved on the Promotions side.
  */
-export default async function VouchersPage() {
+export default async function VouchersPage({ searchParams }: { searchParams?: Promise<{ customer?: string }> } = {}) {
   const t = await getT();
   const locale = await getLocale();
+  // A customer's page links here to give them a code of their own (S21).
+  const forCustomer = (await searchParams)?.customer ?? "";
+  const customerId = /^[0-9a-f-]{36}$/i.test(forCustomer) ? forCustomer : "";
 
   let vouchers: Voucher[];
   let batches: VoucherBatch[];
@@ -29,7 +33,8 @@ export default async function VouchersPage() {
       apiPage<Voucher>("/admin/vouchers"),
       apiPage<VoucherBatch>("/admin/vouchers/batches"),
       api<City[]>("/admin/cities").catch(() => []),
-      apiPage<{ id: string; name: string }>("/admin/restaurants?per_page=100").catch(() => ({ items: [] })),
+      // Live restaurants only: a code for one not live yet could never be used (R14).
+      apiPage<{ id: string; name: string }>("/admin/restaurants?status=active&per_page=100").catch(() => ({ items: [] })),
     ]);
   } catch (error) {
     return <LoadFailure what={t("vch.title")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
@@ -113,6 +118,21 @@ export default async function VouchersPage() {
               <tr key={v.id} className="align-top">
                 <td className="py-2 pr-3 font-mono">
                   {v.code} {!v.active && <Pill tone="warn">{t("ops.inactive")}</Pill>}
+                  {v.advertised && <Pill tone="good">{t("ops.advertised")}</Pill>}
+                  {v.customer && <span className="block font-sans text-xs text-black/55">{t("ops.forCustomer", { name: v.customer.name ?? "—" })}</span>}
+                  {/* Switch on or off, and show to everyone or not: these were on Growth (S21). */}
+                  <span className="mt-1 flex flex-wrap gap-1 font-sans">
+                    <ActionForm action={toggleDiscountCode} submitLabel={v.active ? t("ops.switchOff") : t("ops.switchOn")} tone="quiet">
+                      <input type="hidden" name="code" value={v.id} />
+                      <input type="hidden" name="active" value={v.active ? "0" : "1"} />
+                    </ActionForm>
+                    {!v.customer && (
+                      <ActionForm action={advertiseDiscountCode} submitLabel={v.advertised ? t("ops.stopAdvertising") : t("ops.advertise")} tone="quiet">
+                        <input type="hidden" name="code" value={v.id} />
+                        <input type="hidden" name="advertised" value={v.advertised ? "0" : "1"} />
+                      </ActionForm>
+                    )}
+                  </span>
                 </td>
                 <td className="py-2 pr-3 text-sm">
                   <VoucherValue t={t} v={v} locale={locale} />
@@ -128,12 +148,18 @@ export default async function VouchersPage() {
       </Card>
 
       <Card title={t("vch.newCode")}>
+        <span id="new-code" />
         <ActionForm action={createVoucher} submitLabel={t("vch.makeCode")} className="grid gap-2 text-sm md:grid-cols-4">
           <Field label={t("vch.code")} name="code" required />
           <Field label={t("vch.maxUsesTotal")} name="max_uses_total" type="number" />
           <Field label={t("vch.maxUsesPerCustomer")} name="max_uses_per_customer" type="number" defaultValue={1} required />
           {rulesFields}
+          <label className="flex items-center gap-1 text-xs">
+            <input type="checkbox" name="advertised" /> {t("ops.advertise")}
+          </label>
+          <Field label={t("ops.onlyForCustomer")} name="customer_id" defaultValue={customerId} placeholder={t("ops.customerIdHint")} className="min-w-72" />
         </ActionForm>
+        <p className="mt-1 text-xs text-black/65">{t("ops.advertisedNote")}</p>
       </Card>
     </>
   );
@@ -193,7 +219,11 @@ function VoucherValue({ t, v, locale }: { t: Translator; v: Voucher; locale: "en
 function Performance({ t, p }: { t: Translator; p: VoucherPerformance }) {
   return (
     <>
-      <span className="block">{t("vch.uses", { uses: p.uses, customers: p.customers, cancelled: p.released })}</span>
+      {/* One count per sentence, so each gets its own singular or plural (R14). */}
+      <span className="block">
+        {t("vch.usesCount", { count: p.uses })} {t("vch.byCustomers", { count: p.customers })}
+        {p.released > 0 && ` · ${t("vch.givenBack", { count: p.released })}`}
+      </span>
       {p.given.map((g) => (
         <span key={g.currency} className="block">
           {t("vch.given", { total: money(g.discount_minor, g.currency), tastylife: money(g.tastylife_minor, g.currency), restaurant: money(g.restaurant_minor, g.currency) })}

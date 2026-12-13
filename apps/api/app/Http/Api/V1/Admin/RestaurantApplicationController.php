@@ -102,6 +102,14 @@ final class RestaurantApplicationController extends Controller
             'decided_by' => $application->decider?->getAttribute('name'),
             'decided_at' => $application->decided_at?->toIso8601String(),
             'submitted_at' => $application->created_at?->toIso8601String(),
+            /**
+             * The same email sent the form again while this one was open
+             * (staging report, finding 8): when, and what each said.
+             *
+             * @var list<array{at: string, restaurant_name: string, contact_name: string, phone: string, city: string, address: string, cuisine: string|null, branch_count: int, message: string|null}>
+             */
+            'resubmissions' => $application->resubmissions ?? [],
+            'resubmitted_at' => $application->resubmitted_at?->toIso8601String(),
             'restaurant' => $restaurant === null ? null : [
                 'id' => $restaurant->public_id,
                 'name' => $restaurant->name,

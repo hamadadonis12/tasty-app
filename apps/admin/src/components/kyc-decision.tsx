@@ -7,6 +7,7 @@ import { kycAllowedNext, kycNeedsReason } from "@/lib/rules";
 import { Card, ErrorPanel } from "./ui";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { useT } from "@/components/i18n-provider";
+import { useKeptForm } from "@/components/action-form";
 
 const DECISIONS = [
   { value: "approved", label: "src_c_kyc_decision.approve", hint: "src_c_kyc_decision.they_can_start_accepting_offers" },
@@ -35,6 +36,7 @@ export function KycDecision({
 }) {
   const t = useT();
   const [state, submit, pending] = useActionState(decideKyc, null);
+  const [keptRef, keptSubmit] = useKeptForm(submit, state);
   // Nothing is chosen in advance: one click used to approve a driver nobody
   // had checked (audit AP-02).
   const [decision, setDecision] = useState("");
@@ -47,7 +49,7 @@ export function KycDecision({
         {t("src_c_kyc_decision.currently")} <span className="font-medium">{current}</span>.
       </p>
 
-      <form action={submit} className="mt-3 space-y-3">
+      <form ref={keptRef} onSubmit={keptSubmit} className="mt-3 space-y-3">
         <input type="hidden" name="driver" value={driverId} />
 
         <div>

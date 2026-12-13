@@ -74,7 +74,7 @@ export type SegmentRules = {
 
 export type Segment = { id: string; name: string; rules: SegmentRules; updated_at: string | null };
 
-export type AudienceCount = { people: number; with_app: number };
+export type AudienceCount = { people: number; with_app: number; push_configured?: boolean };
 
 export type CampaignResults = {
   targeted: number;
@@ -180,6 +180,8 @@ export type ChatDetail = ChatSummary & {
   outcome_note: string | null;
   messages: { id: string; author: "customer" | "agent" | "system"; author_name: string | null; body: string; at: string | null }[];
   customer: { customer_id: string; name: string | null; language: string | null; orders: ChatOrder[] } | null;
+  /** Whether a reply also reaches the customer's phone as a notification (staging report, S19). */
+  customer_gets_push?: boolean;
   outcomes: string[];
 };
 
@@ -221,6 +223,10 @@ export type Voucher = {
   restaurant: string | null;
   city: string | null;
   active: boolean;
+  /** Shown to every customer in the app (moved here from Growth, staging report S21). */
+  advertised?: boolean;
+  /** Given to this one customer only. */
+  customer?: { id: string; name: string | null } | null;
   performance?: VoucherPerformance;
 };
 

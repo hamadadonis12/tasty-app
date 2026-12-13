@@ -5,6 +5,7 @@ import { useActionState, useRef, useState } from "react";
 import { useT } from "@/components/i18n-provider";
 import { replyToChat } from "@/lib/advanced-actions";
 import type { CannedReply } from "@/lib/advanced-types";
+import { useKeptForm } from "@/components/action-form";
 
 /**
  * The answer box of a support chat (close-out). Choosing a ready answer puts
@@ -14,6 +15,7 @@ import type { CannedReply } from "@/lib/advanced-types";
 export function ChatReplyBox({ chatId, language, canned }: { chatId: string; language: string; canned: CannedReply[] }) {
   const t = useT();
   const [state, submit, pending] = useActionState(replyToChat, null);
+  const [keptRef, keptSubmit] = useKeptForm(submit, state);
   const [cannedId, setCannedId] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
 
@@ -25,7 +27,7 @@ export function ChatReplyBox({ chatId, language, canned }: { chatId: string; lan
 
   return (
     // React empties the box once the answer is sent.
-    <form action={submit} className="space-y-2 text-sm">
+    <form ref={keptRef} onSubmit={keptSubmit} className="space-y-2 text-sm">
       <input type="hidden" name="chat" value={chatId} />
       <input type="hidden" name="canned_reply_id" value={cannedId} />
       {canned.length > 0 && (

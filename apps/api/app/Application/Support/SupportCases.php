@@ -388,10 +388,21 @@ final class SupportCases
     {
         $now = now();
 
-        $response = SupportCase::whereNull('response_breached_at')
+        $newlyLate = SupportCase::whereNull('response_breached_at')
             ->where('respond_by', '<', $now)
-            ->where(fn ($q) => $q->whereNull('first_response_at')->orWhereColumn('first_response_at', '>', 'respond_by'))
-            ->update(['response_breached_at' => $now, 'updated_at' => $now]);
+            ->where(fn ($q) => $q->whereNull('first_response_at')->orWhereColumn('first_response_at', '>', 'respond_by'));
+
+        // Unanswered and still open: moved up a priority, once (staging
+        // report, R11). Every open case on staging had missed its target for
+        // days and nothing told anyone; now each one climbs the queue the
+        // moment it is late, and its history says why.
+        $toEscalate = (clone $newlyLate)->whereNull('first_response_at')->where('status', '<>', 'resolved')->get();
+
+        $response = $newlyLate->update(['response_breached_at' => $now, 'updated_at' => $now]);
+
+        foreach ($toEscalate as $case) {
+            $this->escalate($case);
+        }
 
         $resolution = SupportCase::whereNull('resolution_breached_at')
             ->where('resolve_by', '<', $now)
@@ -399,6 +410,23 @@ final class SupportCases
             ->update(['resolution_breached_at' => $now, 'updated_at' => $now]);
 
         return ['response' => $response, 'resolution' => $resolution];
+    }
+
+    /** The next priority up, for a case that missed its answer target. */
+    private const ESCALATES_TO = ['low' => 'normal', 'normal' => 'high', 'high' => 'urgent'];
+
+    private function escalate(SupportCase $case): void
+    {
+        $to = self::ESCALATES_TO[(string) $case->getAttribute('priority')] ?? null;
+
+        DB::transaction(function () use ($case, $to): void {
+            if ($to !== null) {
+                $case->forceFill(['priority' => $to])->save();
+            }
+
+            // The console words the action in the reader's language.
+            $this->event($case, $to === null ? 'escalated_urgent' : 'escalated', null, null);
+        });
     }
 
     /**

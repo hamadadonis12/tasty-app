@@ -78,6 +78,8 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
                 </td>
                 <td className="py-2 pr-3 tabular-nums">
                   {t("messages.reachedLine", { people: b.recipients, expected: b.expected_recipients, phones: b.phones })}
+                  {/* Why "0 phones" (staging report, S8). */}
+                  {b.phones === 0 && b.recipients > 0 && <span className="block max-w-xs text-xs font-normal text-black/65">{t("messages.zeroPhonesShort")}</span>}
                 </td>
                 <td className="py-2 pr-3">
                   <Pill tone={STATUS_TONE[b.status]}>{t(`messages.status.${b.status}`)}</Pill>

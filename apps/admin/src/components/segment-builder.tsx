@@ -124,7 +124,10 @@ export function SegmentBuilder({
           ? t("mkt.counting")
           : count === null
             ? t("mkt.countFailed")
-            : t("mkt.liveCount", { people: count.people, withApp: count.with_app })}
+            : `${t("mkt.liveCount", { people: count.people, withApp: count.with_app })}${
+                // "0 phones" explained (staging report, S8).
+                count.push_configured === false ? ` ${t("messages.pushNotSetUp")}` : count.with_app === 0 && count.people > 0 ? ` ${t("messages.noPhones")}` : ""
+              }`}
       </p>
 
       <button type="submit" disabled={pending} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary disabled:opacity-60">

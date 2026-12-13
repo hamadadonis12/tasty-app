@@ -86,6 +86,9 @@ return [
     'rate_limits' => [
         'discovery_per_minute' => (int) env('RATE_LIMIT_DISCOVERY_PER_MINUTE', 120),
         'api_per_minute' => (int) env('RATE_LIMIT_API_PER_MINUTE', 120),
+        // Signed-in administrators, restaurant owners and staff: a portal
+        // page makes several calls (staging report, finding 7).
+        'staff_per_minute' => (int) env('RATE_LIMIT_STAFF_PER_MINUTE', 600),
     ],
 
     /*

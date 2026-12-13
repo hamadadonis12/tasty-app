@@ -18,6 +18,7 @@ use App\Application\Integrations\CurrentStoreControls;
 use App\Application\Integrations\PosEndpointRules;
 use App\Application\Integrations\PosEventFanout;
 use App\Application\Integrations\StoreControls;
+use App\Application\Monitoring\SentEmails;
 use App\Application\Notifications\BroadcastAudience;
 use App\Application\Notifications\CampaignAttribution;
 use App\Application\Notifications\CampaignAudience;
@@ -46,6 +47,7 @@ use App\Application\Settlements\PayoutDestinations;
 use App\Application\Support\ChatCustomerDirectory;
 use App\Application\Support\SupportPersonalData;
 use App\Domain\Accounts\LoginIdentifier;
+use App\Domain\Accounts\Role;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DriverAdjustments;
 use App\Domain\Deliveries\DriverCash;
@@ -105,6 +107,7 @@ use App\Models\MenuItemModifierGroup;
 use App\Models\PersonalAccessToken;
 use App\Models\Promotion;
 use App\Models\Restaurant;
+use App\Models\User;
 use App\Support\Tracing\Trace;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
@@ -121,6 +124,7 @@ use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Log\Context\Repository;
+use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
@@ -389,6 +393,10 @@ class AppServiceProvider extends ServiceProvider
         // A queued job's error reports carry the id of the request that
         // queued it, like its log lines do (audits G-73, G-23).
         Context::hydrated(fn (Repository $context) => Trace::restored($context));
+
+        // Every email leaves a row in the console's "Emails sent" log
+        // (staging report, finding 1).
+        Event::listen(MessageSent::class, [SentEmails::class, 'handleSent']);
 
         // One module telling another (G-181, G-97): see ModuleListeners.
         ModuleListeners::register();
@@ -841,8 +849,35 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('ad-events', fn (Request $request) => Limit::perMinute(12)
             ->by('ad-events:'.self::who($request)));
 
-        RateLimiter::for('api', fn (Request $request) => Limit::perMinute((int) config('services.rate_limits.api_per_minute'))
-            ->by(self::who($request)));
+        /*
+         * Signed-in staff - administrators, restaurant owners and their
+         * staff - get a bigger allowance (staging report, finding 7). Each
+         * portal page asks the API for several things at once (the account,
+         * the menu's badges, the page's own lists), so 10 to 15 quick clicks
+         * used up 120 a minute and every page said "Could not load". Their
+         * accounts are known and every action they take is audited; the
+         * lower limit stays for customers, drivers and anonymous callers.
+         */
+        RateLimiter::for('api', function (Request $request): Limit {
+            $who = self::who($request);
+            $staff = self::isPortalStaff($request);
+
+            return Limit::perMinute((int) config($staff ? 'services.rate_limits.staff_per_minute' : 'services.rate_limits.api_per_minute'))
+                ->by(($staff ? 'staff:' : '').$who);
+        });
+    }
+
+    /** Whether the request is signed in as someone who uses a portal. */
+    private static function isPortalStaff(Request $request): bool
+    {
+        $user = $request->user();
+
+        if ($user === null && $request->bearerToken() !== null) {
+            $user = auth('sanctum')->user();
+        }
+
+        return $user instanceof User
+            && $user->hasAnyRole([Role::TastyLifeAdmin->value, Role::RestaurantOwner->value, Role::RestaurantStaff->value]);
     }
 
     /** The public prefix of a partner key, from either header the partner API accepts. */

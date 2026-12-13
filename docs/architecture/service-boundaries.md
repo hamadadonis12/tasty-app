@@ -35,7 +35,7 @@ data lines and the controllers to these rules: see
 | **Reporting** | `Reporting`, `Zones/ZoneImpact` | none: reads, from the replica where there is one |
 | **Partners** | `Partners` | `partner_apps`, `partner_app_restaurants`, `partner_api_keys`, `partner_webhook_endpoints`, `partner_webhook_deliveries` |
 | **Integrations** | `Integrations` | `pos_connections`, `pos_orders`, `pos_menu_imports`, `pos_idempotency_keys` |
-| **Platform** | `Audit`, `Events`, `Realtime`, `Features`, `Monitoring`, `Cities`, `Money`, `Settings`, `Privacy` | `audit_logs`, `outbox_messages`, `realtime_events`, `feature_overrides`, `feature_city_overrides`, `idempotency_keys`, `cities`, `districts`, `exchange_rates`, `platform_settings`, `status_alerts`, `status_incidents`, `status_incident_updates`, `consents`, `admin_cities`, and the framework's own: `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations` |
+| **Platform** | `Audit`, `Events`, `Realtime`, `Features`, `Monitoring`, `Cities`, `Money`, `Settings`, `Privacy` | `audit_logs`, `outbox_messages`, `realtime_events`, `feature_overrides`, `feature_city_overrides`, `idempotency_keys`, `cities`, `districts`, `exchange_rates`, `platform_settings`, `status_alerts`, `status_incidents`, `status_incident_updates`, `consents`, `admin_cities`, `sent_emails`, and the framework's own: `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations` |
 
 Three files sit in the `Customers` namespace but belong to Ordering or
 Catalogue (the test maps them by file). Moving them is a rename with no

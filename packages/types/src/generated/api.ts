@@ -388,6 +388,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/accounts/{user}/resend-invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an owner's, a staff member's or an administrator's invitation
+         *     again (staging report, finding 2). The old link stops working
+         */
+        post: operations["admin.accounts.resend-invitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/ads": {
         parameters: {
             query?: never;
@@ -3134,6 +3154,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["driver.signup.verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.emails.index"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6523,7 +6559,13 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a fee rule that is switched off (staging report, S22). A rule in
+         *     use is switched off first, so deleting never changes what customers
+         *     pay. Nothing else points at a rule: past orders keep the fee they
+         *     were quoted. Audited, with what the rule was
+         */
+        delete: operations["admin.pricing.fee-rules.destroy"];
         options?: never;
         head?: never;
         patch: operations["admin.pricing.fee-rules.update"];
@@ -10393,6 +10435,59 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.accounts.resend-invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string | null;
+                            invitation_sent: string;
+                            /** @description False when the server has no mail service (finding 1). */
+                            mail_delivers: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Too many requests */
             429: {
                 headers: {
@@ -20376,6 +20471,11 @@ export interface operations {
                                 type: string;
                                 status: string;
                                 reviewed_at: string | null;
+                                /**
+                                 * @description When a reviewer first opened it; null: nobody has, and it
+                                 *     cannot be accepted yet (staging report, S7).
+                                 */
+                                opened_at: string | null;
                                 /** @description When it runs out (audit G-121). */
                                 expires_on: string | null;
                                 /**
@@ -20700,6 +20800,11 @@ export interface operations {
                                 type: string;
                                 status: string;
                                 reviewed_at: string | null;
+                                /**
+                                 * @description When a reviewer first opened it; null: nobody has, and it
+                                 *     cannot be accepted yet (staging report, S7).
+                                 */
+                                opened_at: string | null;
                                 /** @description When it runs out (audit G-121). */
                                 expires_on: string | null;
                                 /**
@@ -24252,6 +24357,36 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    "admin.emails.index": {
+        parameters: {
+            query?: {
+                status?: "sent" | "not_delivered" | "not_sent" | "failed" | null;
+                /** @description A full address: matched by its fingerprint, never stored. */
+                email?: string | null;
+                page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
         };
     };
     "customer.orders.rating.show": {
@@ -30926,10 +31061,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | {
-                            people: number;
-                            with_app: number;
-                        };
+                        data: string | unknown[];
                         meta: unknown[];
                     } | {
                         data: {
@@ -36099,6 +36231,17 @@ export interface operations {
                                     done: string;
                                 }
                             ];
+                            /**
+                             * @description What the application said about the first branch, to start the
+                             *     "Add a branch" form with (staging report, finding 9). Null once
+                             *     the restaurant has a branch, or when it did not apply online.
+                             */
+                            from_application: {
+                                name: string;
+                                address: string;
+                                city: string;
+                                branch_count: number;
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -36380,6 +36523,17 @@ export interface operations {
                                     done: string;
                                 }
                             ];
+                            /**
+                             * @description What the application said about the first branch, to start the
+                             *     "Add a branch" form with (staging report, finding 9). Null once
+                             *     the restaurant has a branch, or when it did not apply online.
+                             */
+                            from_application: {
+                                name: string;
+                                address: string;
+                                city: string;
+                                branch_count: number;
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -36564,6 +36718,17 @@ export interface operations {
                                     done: string;
                                 }
                             ];
+                            /**
+                             * @description What the application said about the first branch, to start the
+                             *     "Add a branch" form with (staging report, finding 9). Null once
+                             *     the restaurant has a branch, or when it did not apply online.
+                             */
+                            from_application: {
+                                name: string;
+                                address: string;
+                                city: string;
+                                branch_count: number;
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -40764,6 +40929,45 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.pricing.fee-rules.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "admin.pricing.fee-rules.update": {
         parameters: {
             query?: never;
@@ -42276,6 +42480,11 @@ export interface operations {
                         data: string | {
                             id: number;
                             invitation_sent: string;
+                            /**
+                             * @description False when the server has no mail service: the email was only
+                             *     written to the log (staging report, finding 1).
+                             */
+                            mail_delivers: boolean;
                         };
                         meta: unknown[];
                     } | {
@@ -42407,8 +42616,13 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             received: boolean;
-                            /** @constant */
-                            message: "Merci. Notre équipe va étudier votre demande et vous contactera par e-mail.";
+                            /**
+                             * @description The same answer for a first and a second application, so the
+                             *     form cannot tell anyone who has applied; it does say that a
+                             *     second one is added to the first (staging report, finding 8).
+                             * @constant
+                             */
+                            message: "Merci. Notre équipe va étudier votre demande et vous contactera par e-mail. Si cette adresse e-mail a déjà fait une demande, nous avons ajouté ces informations à cette demande.";
                         };
                         meta: unknown[];
                     } | {
@@ -42585,6 +42799,22 @@ export interface operations {
                             decided_by: unknown;
                             decided_at: string | null;
                             submitted_at: string | null;
+                            /**
+                             * @description The same email sent the form again while this one was open
+                             *     (staging report, finding 8): when, and what each said.
+                             */
+                            resubmissions: {
+                                at: string;
+                                restaurant_name: string;
+                                contact_name: string;
+                                phone: string;
+                                city: string;
+                                address: string;
+                                cuisine: string | null;
+                                branch_count: number;
+                                message: string | null;
+                            }[];
+                            resubmitted_at: string | null;
                             restaurant: {
                                 id: string;
                                 name: string;
@@ -47659,6 +47889,9 @@ export interface operations {
                     code: string;
                     max_uses_total?: number | null;
                     max_uses_per_customer: number;
+                    advertised?: boolean;
+                    /** Format: uuid */
+                    customer_id?: string | null;
                 };
             };
         };
@@ -47694,6 +47927,13 @@ export interface operations {
                             restaurant: string | null;
                             city: string | null;
                             active: boolean;
+                            /** @description Shown to every customer in the app (S21). */
+                            advertised: boolean;
+                            /** @description Given to this one customer only (S21). */
+                            customer: {
+                                id: string;
+                                name: string | null;
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -47847,6 +48087,13 @@ export interface operations {
                                 restaurant: string | null;
                                 city: string | null;
                                 active: boolean;
+                                /** @description Shown to every customer in the app (S21). */
+                                advertised: boolean;
+                                /** @description Given to this one customer only (S21). */
+                                customer: {
+                                    id: string;
+                                    name: string | null;
+                                } | null;
                             } | null;
                             performance: {
                                 codes: number;

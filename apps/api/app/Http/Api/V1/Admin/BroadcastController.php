@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Admin;
 
 use App\Application\Notifications\Broadcasts;
 use App\Domain\Accounts\Permission;
+use App\Domain\Providers\PushSender;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
@@ -81,6 +82,9 @@ final class BroadcastController extends Controller
 
         return ApiResponse::data($this->broadcasts->preview($validated['audience'], (string) ($validated['kind'] ?? 'offers'), $city) + [
             'kind' => Broadcasts::kindFor($validated['audience'], (string) ($validated['kind'] ?? 'offers')),
+            // Whether this server can send notifications to phones at all
+            // (staging report, S8): without it every phone count is 0.
+            'push_configured' => app(PushSender::class)->isConfigured(),
         ]);
     }
 

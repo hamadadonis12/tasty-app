@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { API_BASE_URL, SESSION_COOKIE } from "@/lib/api";
 import { EXPORT_FILTERS, isExportKind } from "@/lib/exports";
+import { getLocale } from "@/lib/i18n/server";
 import { traceHeaders } from "@/lib/trace";
 
 /**
@@ -37,7 +38,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       ...(await traceHeaders()),
       Authorization: `Bearer ${token}`,
       Accept: "text/csv, application/json",
-      "Accept-Language": request.cookies.get("tastylife_lang")?.value === "en" ? "en" : "fr",
+      // The console's own language: the person's choice, else their
+      // browser's (staging report, S18). Only the cookie was read, so an
+      // English browser with no choice made got French headings.
+      "Accept-Language": await getLocale(),
     },
     cache: "no-store",
     signal: controller.signal,

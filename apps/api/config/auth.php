@@ -139,16 +139,26 @@ return [
     |
     */
 
+    /*
+     * Mandatory for every administrator on staging and production (staging
+     * report, security checks): the setting can switch it off only in local
+     * and testing, where the demo and its scripts sign in with a password
+     * alone. Elsewhere TWO_FACTOR_REQUIRED_FOR_ADMINS=false is ignored, and so
+     * is a grace period: an administrator without it sets it up at their
+     * next sign-in, before the console opens.
+     */
     'two_factor' => [
-        'required_for_admins' => (bool) env(
-            'TWO_FACTOR_REQUIRED_FOR_ADMINS',
-            ! in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),
-        ),
+        'required_for_admins' => in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)
+            ? (bool) env('TWO_FACTOR_REQUIRED_FOR_ADMINS', false)
+            : true,
 
         // Days an administrator has to turn it on, counted from
         // enforced_from or the account's creation, whichever is later
-        // (audit G-69). 0: required at once. See TwoFactorPolicy.
-        'admin_grace_days' => (int) env('TWO_FACTOR_ADMIN_GRACE_DAYS', 0),
+        // (audit G-69). 0: required at once. See TwoFactorPolicy. Only in
+        // local and testing (above).
+        'admin_grace_days' => in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)
+            ? (int) env('TWO_FACTOR_ADMIN_GRACE_DAYS', 0)
+            : 0,
         'enforced_from' => (string) env('TWO_FACTOR_ENFORCED_FROM', ''),
     ],
 

@@ -213,7 +213,17 @@ export type Restaurant = RestaurantRow & {
     /** Accepting orders by itself, and who decided (restaurant ops, item 3). */
     auto_accept?: { enabled: boolean; owner_choice: boolean; override: "on" | "off" | null; note: string | null };
   }[];
-  members: { name: string; email: string; role: string; suspended: boolean }[];
+  members: {
+    /** The account, for "Resend invitation" (staging report, finding 2). */
+    user_id: string;
+    name: string;
+    email: string;
+    role: string;
+    suspended: boolean;
+    has_signed_in: boolean;
+    invitation_sent_at: string | null;
+    invitation_expired: boolean;
+  }[];
   /** The owner's setup checklist (audit G-120). */
   setup?: SetupChecklist;
 };
@@ -479,6 +489,19 @@ export type RestaurantApplication = {
   decided_by: string | null;
   decided_at: string | null;
   submitted_at: string | null;
+  /** The same email sent the form again while this was open (staging report, finding 8). */
+  resubmissions?: {
+    at: string;
+    restaurant_name: string;
+    contact_name: string;
+    phone: string;
+    city: string;
+    address: string;
+    cuisine: string | null;
+    branch_count: number;
+    message: string | null;
+  }[];
+  resubmitted_at?: string | null;
   restaurant: { id: string; name: string; status: string; setup: SetupChecklist } | null;
 };
 

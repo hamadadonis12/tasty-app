@@ -6,6 +6,7 @@ import { cancelDelivery, markDelivered, reassignDelivery, unlockHandover, type A
 import { Card, ErrorPanel } from "./ui";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { useT } from "@/components/i18n-provider";
+import { useKeptForm } from "@/components/action-form";
 
 /**
  * What an administrator can do to a delivery in flight: reassign, cancel,
@@ -85,12 +86,13 @@ function Intervention({
 }) {
   const t = useT();
   const [state, submit, pending] = useActionState(action, null);
+  const [keptRef, keptSubmit] = useKeptForm(submit, state);
 
   return (
     <Card title={title}>
       <p className="text-sm text-black/60">{explanation}</p>
 
-      <form action={submit} className="mt-3 space-y-3">
+      <form ref={keptRef} onSubmit={keptSubmit} className="mt-3 space-y-3">
         <input type="hidden" name="delivery" value={deliveryId} />
 
         <div>

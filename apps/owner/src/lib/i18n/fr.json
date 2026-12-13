@@ -1040,5 +1040,6 @@
   "account.enterCurrent": "Saisissez votre mot de passe actuel.",
   "account.passwordShort": "Utilisez au moins 12 caractères, avec des lettres et des chiffres.",
   "account.changeFailed": "Le mot de passe n'a pas été changé",
-  "account.otherDevicesOut": "{count} autre appareil a été déconnecté.|{count} autres appareils ont été déconnectés."
+  "account.otherDevicesOut": "{count} autre appareil a été déconnecté.|{count} autres appareils ont été déconnectés.",
+  "setup.fromApplication": "Nous avons commencé avec l’adresse de votre demande ({count} succursale). Vérifiez-la, placez la succursale sur la carte (latitude et longitude), puis ajoutez-la.|Nous avons commencé avec l’adresse de votre demande ({count} succursales). Vérifiez-la, placez la première succursale sur la carte (latitude et longitude), puis ajoutez-la ; ajoutez les autres de la même façon."
 }

@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Admin;
 
 use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
+use App\Application\Monitoring\SentEmails;
 use App\Application\Restaurants\AdminRestaurantSearch;
 use App\Application\Restaurants\BranchSchedule;
 use App\Application\Restaurants\RestaurantImages;
@@ -24,6 +25,7 @@ use App\Models\Branch;
 use App\Models\Restaurant;
 use App\Models\RestaurantUser;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -135,7 +137,9 @@ final class RestaurantController extends Controller
 
             if (! $checklist['ready']) {
                 throw DomainException::of(ErrorCode::ValidationFailed, [
-                    'status' => [__('This restaurant has not finished its setup yet.')],
+                    'status' => [RestaurantOnboarding::missingSentence($checklist)],
+                    // The steps' codes, for a screen that ticks them off;
+                    // the sentence above is what a person reads.
                     'missing' => collect($checklist['steps'])->where('done', false)->pluck('key')->values()->all(),
                 ]);
             }
@@ -219,6 +223,9 @@ final class RestaurantController extends Controller
         return ApiResponse::data([
             'id' => $membership->id,
             'invitation_sent' => $invited,
+            // False when the server has no mail service: the email was only
+            // written to the log (staging report, finding 1).
+            'mail_delivers' => SentEmails::mailStatus()['delivers'],
         ], status: 201);
     }
 
@@ -287,6 +294,13 @@ final class RestaurantController extends Controller
             return $payload;
         }
 
+        /** @var array<string, CarbonImmutable> $invitations */
+        $invitations = DB::table((string) config('auth.passwords.invites.table', 'account_invitation_tokens'))
+            ->whereIn(DB::raw('lower(email)'), $restaurant->members->map(fn (RestaurantUser $m): string => mb_strtolower((string) $m->user->email))->all())
+            ->get(['email', 'created_at'])
+            ->mapWithKeys(fn (object $row): array => [mb_strtolower((string) $row->email) => CarbonImmutable::parse((string) $row->created_at)])
+            ->all();
+
         return $payload + [
             'setup' => app(RestaurantOnboarding::class)->checklist($restaurant),
             // Needed before it may go live (QA S2).
@@ -309,12 +323,24 @@ final class RestaurantController extends Controller
                 ],
             ])->values()->all(),
 
-            'members' => $restaurant->members->map(fn (RestaurantUser $m): array => [
-                'name' => $m->user->name,
-                'email' => $m->user->email,
-                'role' => $m->role,
-                'suspended' => $m->user->isSuspended(),
-            ])->values()->all(),
+            'members' => $restaurant->members->map(function (RestaurantUser $m) use ($invitations): array {
+                $invited = $invitations[mb_strtolower((string) $m->user->email)] ?? null;
+
+                return [
+                    // The account, for "Resend invitation" (staging report, finding 2).
+                    'user_id' => $m->user->public_id,
+                    'name' => $m->user->name,
+                    'email' => $m->user->email,
+                    'role' => $m->role,
+                    'suspended' => $m->user->isSuspended(),
+                    // Never signed in: still waiting on the invitation.
+                    'has_signed_in' => $m->user->last_login_at !== null,
+                    // When the latest invitation link was made, and whether
+                    // it has run out (three days).
+                    'invitation_sent_at' => $invited?->toIso8601String(),
+                    'invitation_expired' => $invited !== null && $invited->lt(now()->subMinutes((int) config('auth.passwords.invites.expire', 4320))),
+                ];
+            })->values()->all(),
         ];
     }
 }

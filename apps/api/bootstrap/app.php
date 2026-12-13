@@ -167,6 +167,12 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
+            // In the caller's language even when no route was reached, so
+            // the language middleware never ran (staging report, finding 11).
+            if ($request->route() === null) {
+                SetLocale::apply($request);
+            }
+
             return match (true) {
                 $e instanceof DomainException => ApiResponse::error(
                     $e->errorCode, $e->details, $e->getMessage()
@@ -249,9 +255,12 @@ return Application::configure(basePath: dirname(__DIR__))
                     ErrorCode::Maintenance
                 ),
 
+                // Said plainly, with how long to wait (staging report,
+                // finding 7): pages showed "Could not load" and nothing else.
                 $e instanceof TooManyRequestsHttpException => ApiResponse::error(
                     ErrorCode::RateLimited,
-                    ['retry_after_seconds' => (int) ($e->getHeaders()['Retry-After'] ?? 60)]
+                    ['retry_after_seconds' => $wait = max(1, (int) ($e->getHeaders()['Retry-After'] ?? 60))],
+                    trans_choice('Too many requests. Wait :seconds second, then try again.|Too many requests. Wait :seconds seconds, then try again.', $wait, ['seconds' => $wait]),
                 ),
 
                 /*

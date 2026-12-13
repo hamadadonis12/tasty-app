@@ -219,6 +219,8 @@ export type Setup = {
   ready: boolean;
   submitted_at: string | null;
   steps: SetupStep[];
+  /** The first branch as the application described it, until one is added (staging report, finding 9). */
+  from_application?: { name: string; address: string; city: string; branch_count: number } | null;
 };
 
 type ApiMenu = ResponseData<"owner.menu.index">;

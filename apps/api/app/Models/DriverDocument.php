@@ -31,6 +31,8 @@ class DriverDocument extends Model
         return [
             'reviewed_at' => 'datetime',
             'file_removed_at' => 'datetime',
+            // First opened by a reviewer (staging report, S7).
+            'opened_at' => 'datetime',
             // A calendar day in Kinshasa, not an instant (audit G-121).
             'expires_on' => 'date:Y-m-d',
             // Encrypted with the app's key (audit G-71): the path names the

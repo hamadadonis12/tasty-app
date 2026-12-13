@@ -10,6 +10,7 @@ use App\Application\Notifications\CampaignAudience;
 use App\Application\Notifications\Campaigns;
 use App\Application\Notifications\SegmentRules;
 use App\Domain\Accounts\Permission;
+use App\Domain\Providers\PushSender;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
@@ -59,7 +60,10 @@ final class MarketingController extends Controller
         $this->requirePermission($request, Permission::AdminMarketingManage);
         $validated = $request->validate(SegmentRules::validation());
 
-        return ApiResponse::data($this->campaigns->preview((array) ($validated['rules'] ?? [])));
+        return ApiResponse::data($this->campaigns->preview((array) ($validated['rules'] ?? [])) + [
+            // Without a push service every phone count is 0 (staging report, S8).
+            'push_configured' => app(PushSender::class)->isConfigured(),
+        ]);
     }
 
     public function storeSegment(Request $request): JsonResponse

@@ -6,6 +6,7 @@ import { createPromotion } from "@/lib/actions";
 import { Card, ErrorPanel } from "./ui";
 import type { RestaurantRow } from "@/lib/types";
 import { useT } from "@/components/i18n-provider";
+import { useKeptForm } from "@/components/action-form";
 
 const PLACEMENTS = [
   { value: "explore_featured", label: "src_c_promotion_create.explore_featured_row" },
@@ -16,6 +17,7 @@ const PLACEMENTS = [
 export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] }) {
   const t = useT();
   const [state, submit, pending] = useActionState(createPromotion, null);
+  const [keptRef, keptSubmit] = useKeptForm(submit, state);
 
   if (restaurants.length === 0) {
     return (
@@ -29,7 +31,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
 
   return (
     <Card title={t("src_c_promotion_create.promote_a_restaurant")}>
-      <form action={submit} className="grid gap-3 sm:grid-cols-2">
+      <form ref={keptRef} onSubmit={keptSubmit} className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label htmlFor="restaurant_id" className="block text-sm font-medium">
             {t("src_c_promotion_create.restaurant")}

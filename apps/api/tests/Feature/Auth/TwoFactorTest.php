@@ -254,4 +254,47 @@ final class TwoFactorTest extends TestCase
             $_ENV['APP_ENV'] = $_SERVER['APP_ENV'] = 'testing';
         }
     }
+
+    #[Test]
+    public function outside_local_and_testing_the_setting_cannot_switch_it_off_or_delay_it(): void
+    {
+        // Staging report, security checks: mandatory for every administrator.
+        foreach (['staging', 'production'] as $environment) {
+            putenv("APP_ENV={$environment}");
+            putenv('TWO_FACTOR_REQUIRED_FOR_ADMINS=false');
+            putenv('TWO_FACTOR_ADMIN_GRACE_DAYS=30');
+            $_ENV['APP_ENV'] = $_SERVER['APP_ENV'] = $environment;
+            $_ENV['TWO_FACTOR_REQUIRED_FOR_ADMINS'] = $_SERVER['TWO_FACTOR_REQUIRED_FOR_ADMINS'] = 'false';
+            $_ENV['TWO_FACTOR_ADMIN_GRACE_DAYS'] = $_SERVER['TWO_FACTOR_ADMIN_GRACE_DAYS'] = '30';
+
+            try {
+                $config = require config_path('auth.php');
+                $this->assertTrue($config['two_factor']['required_for_admins'], "{$environment}: the setting switched it off");
+                $this->assertSame(0, $config['two_factor']['admin_grace_days'], "{$environment}: a grace period delayed it");
+            } finally {
+                putenv('APP_ENV=testing');
+                putenv('TWO_FACTOR_REQUIRED_FOR_ADMINS');
+                putenv('TWO_FACTOR_ADMIN_GRACE_DAYS');
+                $_ENV['APP_ENV'] = $_SERVER['APP_ENV'] = 'testing';
+                unset($_ENV['TWO_FACTOR_REQUIRED_FOR_ADMINS'], $_SERVER['TWO_FACTOR_REQUIRED_FOR_ADMINS'], $_ENV['TWO_FACTOR_ADMIN_GRACE_DAYS'], $_SERVER['TWO_FACTOR_ADMIN_GRACE_DAYS']);
+            }
+        }
+
+        // Local and testing may still switch it off, for the demo.
+        $config = require config_path('auth.php');
+        $this->assertFalse($config['two_factor']['required_for_admins']);
+    }
+
+    #[Test]
+    public function an_administrator_without_it_is_sent_to_set_it_up_at_sign_in(): void
+    {
+        config(['auth.two_factor.required_for_admins' => true, 'auth.two_factor.admin_grace_days' => 0]);
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->getJson('/api/v1/auth/me')->assertOk()
+            ->assertJsonPath('data.user.two_factor_required', true)
+            ->assertJsonPath('data.user.two_factor_enabled', false);
+        $this->actingAs($admin)->getJson('/api/v1/admin/dashboard')
+            ->assertStatus(403)->assertJsonPath('error.code', 'TWO_FACTOR_REQUIRED');
+    }
 }

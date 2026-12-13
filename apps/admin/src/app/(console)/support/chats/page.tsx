@@ -34,13 +34,13 @@ export default async function SupportChatsPage({ searchParams }: { searchParams:
     meta = page.meta;
     canned = replies;
   } catch (error) {
-    return <LoadFailure what={t("chat.title")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
+    return <LoadFailure what={t("supportChat.title")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
   }
 
   return (
     <>
       <PageHeader
-        title={t("chat.title")}
+        title={t("supportChat.title")}
         description={t("chat.targets", { first: Number(meta.first_response_minutes ?? 0), reply: Number(meta.reply_minutes ?? 0) })}
         badges={<Pill tone={Number(meta.waiting ?? 0) > 0 ? "warn" : "neutral"}>{t("chat.waitingNow", { count: Number(meta.waiting ?? 0) })}</Pill>}
       />

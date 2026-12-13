@@ -38,7 +38,10 @@ final class RestaurantApplicationController extends Controller
 
         return ApiResponse::data([
             'received' => true,
-            'message' => __('Thank you. Our team will review your application and contact you by email.'),
+            // The same answer for a first and a second application, so the
+            // form cannot tell anyone who has applied; it does say that a
+            // second one is added to the first (staging report, finding 8).
+            'message' => __('Thank you. Our team will review your application and contact you by email. If this email address has already applied, we have added these details to that application.'),
         ], status: 202);
     }
 }

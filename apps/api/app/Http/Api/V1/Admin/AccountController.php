@@ -8,6 +8,7 @@ use App\Application\Accounts\AdminRoles;
 use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
 use App\Application\Cities\AdminCityScope;
+use App\Application\Monitoring\SentEmails;
 use App\Domain\Accounts\Permission;
 use App\Domain\Accounts\Role;
 use App\Domain\Customers\PhoneNumber;
@@ -276,6 +277,24 @@ final class AccountController extends Controller
     /**
      * The account an action is about, after checking who may act on it.
      */
+    /**
+     * Send an owner's, a staff member's or an administrator's invitation
+     * again (staging report, finding 2). The old link stops working.
+     */
+    public function resendInvitation(Request $request, string $user): JsonResponse
+    {
+        $target = $this->target($request, $user);
+
+        $sent = app(PasswordSetup::class)->resendInvitation($target, $request->user());
+
+        return ApiResponse::data([
+            'id' => $target->public_id,
+            'invitation_sent' => $sent,
+            // False when the server has no mail service (finding 1).
+            'mail_delivers' => SentEmails::mailStatus()['delivers'],
+        ]);
+    }
+
     private function target(Request $request, string $publicId): User
     {
         $target = User::where('public_id', $publicId)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));

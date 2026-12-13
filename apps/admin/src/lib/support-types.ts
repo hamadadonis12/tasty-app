@@ -22,6 +22,8 @@ export type CustomerRow = {
 export type CustomerProfile = CustomerRow & {
   first_name: string | null;
   last_name: string | null;
+  /** Other customer accounts with the same email (staging report, S20). */
+  email_shared_with?: number;
   phone_verified: boolean;
   account: {
     id: string;
@@ -137,6 +139,6 @@ export type BroadcastRow = {
   stalled: boolean;
 };
 
-export type BroadcastPreview = { people: number; with_app: number; kind: "offers" | "service" };
+export type BroadcastPreview = { people: number; with_app: number; kind: "offers" | "service"; push_configured?: boolean };
 
 export type CityOption = { id: string; name: string };

@@ -4,7 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { coalesce, concernsOperations, concernsSupport, refreshDelay } from "@/lib/live";
-import { useT } from "./i18n-provider";
+import { BUSINESS_TIME_ZONE, cityTime } from "@/lib/format";
+import { useLocale, useT } from "./i18n-provider";
 import { useLiveUpdates } from "./use-live-updates";
 
 /** Pages that watch things move. Pages with forms are left alone. */
@@ -30,6 +31,7 @@ const LIVE_RELOAD_MS = 2_000;
  */
 export function LiveRefresh() {
   const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   const chat = isChatPage(pathname);
@@ -105,7 +107,9 @@ export function LiveRefresh() {
       </span>
       {updatedAt
         ? t("live.updated", {
-            time: updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+            // Kinshasa time, named, like every other time in the console
+            // (staging report, finding 10): it used to be the viewer's clock.
+            time: cityTime(updatedAt, locale, BUSINESS_TIME_ZONE, true),
           })
         : t("live.label")}
     </span>

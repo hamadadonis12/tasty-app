@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { createOwner } from "@/lib/actions";
 import { Card, ErrorPanel } from "./ui";
 import { useT } from "@/components/i18n-provider";
+import { useKeptForm } from "@/components/action-form";
 
 /**
  * Giving somebody the keys to a restaurant.
@@ -23,6 +24,7 @@ export function OwnerInvite({
 }) {
   const t = useT();
   const [state, submit, pending] = useActionState(createOwner, null);
+  const [keptRef, keptSubmit] = useKeptForm(submit, state);
 
   return (
     <Card title={t("src_c_owner_invite.add_an_owner")}>
@@ -30,7 +32,7 @@ export function OwnerInvite({
         {t("manual.ownerInviteIntro", { restaurant: restaurantName })}
       </p>
 
-      <form action={submit} className="mt-3 space-y-3">
+      <form ref={keptRef} onSubmit={keptSubmit} className="mt-3 space-y-3">
         <input type="hidden" name="restaurant_id" value={restaurantId} />
 
         <div>

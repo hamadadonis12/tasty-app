@@ -7,9 +7,11 @@ namespace Tests\Feature\Support;
 use App\Domain\Accounts\Role;
 use App\Domain\Payments\PaymentStatus;
 use App\Domain\Providers\PushGateway;
+use App\Domain\Providers\PushSender;
 use App\Jobs\RefundPayment;
 use App\Models\AuditLog;
 use App\Models\Customer;
+use App\Models\DeviceToken;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\RealtimeEvent;
@@ -182,5 +184,41 @@ final class SupportChatTest extends TestCase
         $this->actingAs($this->agent)->withHeader('Idempotency-Key', (string) Str::uuid())
             ->postJson("/api/v1/admin/orders/{$big->public_id}/support-refund", ['reason' => 'Wrong order entirely'])
             ->assertCreated();
+    }
+
+    #[Test]
+    public function the_console_is_told_whether_a_reply_reaches_the_customer_s_phone(): void
+    {
+        // Staging report S19: "The customer gets a notification" was shown
+        // while no phone could receive one.
+        $id = $this->write('Hello?');
+
+        $this->actingAs($this->agent)->postJson("/api/v1/admin/support/chats/{$id}/messages", ['body' => 'Here.'])
+            ->assertOk()->assertJsonPath('data.customer_gets_push', false);
+
+        $this->app->instance(PushSender::class, new class implements PushSender
+        {
+            public function send(string $token, string $title, string $body, array $data = []): array
+            {
+                return ['delivered' => true, 'simulated' => false, 'unregistered' => false, 'provider' => 'test', 'reference' => null];
+            }
+
+            public function isConfigured(): bool
+            {
+                return true;
+            }
+
+            public function name(): string
+            {
+                return 'test';
+            }
+        });
+        DeviceToken::query()->create([
+            'user_id' => $this->customerUser->id, 'app' => 'customer', 'platform' => 'android',
+            'token' => 'token-1', 'last_seen_at' => now(),
+        ]);
+
+        $this->actingAs($this->agent)->getJson("/api/v1/admin/support/chats/{$id}")
+            ->assertOk()->assertJsonPath('data.customer_gets_push', true);
     }
 }

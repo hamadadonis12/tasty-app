@@ -19,6 +19,7 @@ import {
 } from "@/lib/integration-actions";
 import type { MessageKey } from "@/lib/i18n/messages";
 import type { PosDelivery, PosIntegration } from "@/lib/integration-types";
+import { zoneLabel } from "@/lib/format";
 
 const box = "mt-1 min-h-11 w-full rounded-xl border border-black/15 bg-white px-3 text-sm";
 const button = "min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm font-medium disabled:opacity-60";
@@ -63,7 +64,7 @@ export function IntegrationPanel({ branchId, data, locale }: { branchId: string;
   }
 
   const when = (value: string | null) =>
-    value ? new Date(value).toLocaleString(locale, { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Kinshasa" }) : "—";
+    value ? `${new Date(value).toLocaleString(locale, { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Kinshasa" })} ${zoneLabel()}` : "—";
 
   return (
     <>

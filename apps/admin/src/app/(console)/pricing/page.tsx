@@ -2,7 +2,7 @@ import { DecisionForm } from "@/components/decision-form";
 import { Card, Empty, Pill } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, money } from "@/lib/api";
-import { previewBusyRule, saveBusyRule, saveFeeRule, saveTaxRate } from "@/lib/decision-actions";
+import { deleteFeeRule, previewBusyRule, saveBusyRule, saveFeeRule, saveTaxRate } from "@/lib/decision-actions";
 import type { BusyFeeRule, FeeRule, Pricing, TaxRate } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
 import { PageHeader } from "@/components/page";
@@ -55,6 +55,12 @@ export default async function PricingPage() {
                   <Pill tone={rule.active ? "good" : "neutral"}>{rule.active ? t("pricing.active") : t("pricing.inactive")}</Pill>
                 </div>
                 <RuleForm rule={rule} zones={pricing.zones} t={t} />
+                {/* Only a switched-off rule can go, so deleting never changes a fee in use (S22). */}
+                {!rule.active && (
+                  <DecisionForm action={deleteFeeRule} label={t("pricing.delete")} confirm danger className="flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="id" value={rule.id} />
+                  </DecisionForm>
+                )}
               </section>
             ))}
           </div>

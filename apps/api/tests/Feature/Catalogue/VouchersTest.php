@@ -11,6 +11,7 @@ use App\Application\Settlements\SettlementGenerator;
 use App\Application\Settlements\VoucherFunding;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\AuditLog;
@@ -194,5 +195,44 @@ final class VouchersTest extends TestCase
             ->assertCreated()->assertJsonPath('data.funded_by', 'restaurant')->assertJsonPath('data.budget_left_minor', 500000);
 
         $this->actingAs($this->owner)->getJson('/api/v1/admin/vouchers')->assertForbidden();
+    }
+
+    #[Test]
+    public function a_code_cannot_be_tied_to_a_restaurant_that_is_not_live(): void
+    {
+        // Staging report R14: the voucher form offered restaurants not live yet.
+        $this->restaurant->forceFill(['status' => RestaurantStatus::Pending])->save();
+
+        $this->actingAs($this->admin)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson('/api/v1/admin/vouchers', [
+                'code' => 'NOTLIVE', 'kind' => 'fixed', 'amount_minor' => 1000, 'currency' => 'CDF',
+                'starts_at' => now()->toIso8601String(), 'max_uses_per_customer' => 1, 'funded_by' => 'platform',
+                'restaurant_id' => $this->restaurant->public_id,
+            ])
+            ->assertStatus(422)->assertJsonPath('error.details.restaurant_id.0', fn (?string $m): bool => str_contains((string) $m, 'not live'));
+    }
+
+    #[Test]
+    public function every_code_is_made_on_vouchers_including_one_for_a_single_customer_or_shown_to_all(): void
+    {
+        // Staging report S21: Growth and Vouchers both made codes; Vouchers
+        // is the one place now, so it does what Growth's form did.
+        $customer = Customer::factory()->create();
+        $base = [
+            'kind' => 'fixed', 'amount_minor' => 1000, 'currency' => 'CDF',
+            'starts_at' => now()->toIso8601String(), 'max_uses_per_customer' => 1,
+        ];
+
+        $this->actingAs($this->admin)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson('/api/v1/admin/vouchers', $base + ['code' => 'SORRY1', 'customer_id' => $customer->public_id])
+            ->assertCreated()->assertJsonPath('data.customer.id', $customer->public_id)->assertJsonPath('data.advertised', false);
+
+        $this->actingAs($this->admin)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson('/api/v1/admin/vouchers', $base + ['code' => 'NOEL26', 'advertised' => true])
+            ->assertCreated()->assertJsonPath('data.advertised', true)->assertJsonPath('data.customer', null);
+
+        $this->actingAs($this->admin)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson('/api/v1/admin/vouchers', $base + ['code' => 'BOTH26', 'advertised' => true, 'customer_id' => $customer->public_id])
+            ->assertStatus(422);
     }
 }

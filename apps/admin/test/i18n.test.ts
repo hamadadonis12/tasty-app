@@ -62,13 +62,14 @@ describe("times are Kinshasa's", () => {
   const at = "2026-10-03T10:40:00Z";
 
   it("shows a time on Kinshasa's clock", () => {
-    assert.equal(shortTime(at, "fr"), "11:40");
-    assert.equal(shortTime(at, "en"), "11:40");
+    // Labelled with the city (staging report, finding 10).
+    assert.equal(shortTime(at, "fr"), "11:40 Kinshasa");
+    assert.equal(shortTime(at, "en"), "11:40 Kinshasa");
   });
 
   it("puts the date on Kinshasa's calendar near midnight", () => {
     // 23:30 UTC on the 3rd is already the 4th in Kinshasa.
-    assert.match(shortDateTime("2026-10-03T23:30:00Z", "en"), /^04 Oct 00:30$/);
+    assert.match(shortDateTime("2026-10-03T23:30:00Z", "en"), /^04 Oct 00:30 Kinshasa$/);
   });
 });
 

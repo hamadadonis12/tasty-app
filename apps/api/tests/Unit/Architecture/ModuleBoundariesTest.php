@@ -110,6 +110,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/AnalyticsController.php' => 'Reporting',
         // Remote settings for the apps and the status page (A8).
         'Api/V1/Admin/AppSettingsController.php' => 'Platform',
+        // The "Emails sent" log (staging report, finding 1).
+        'Api/V1/Admin/EmailLogController.php' => 'Platform',
         'Api/V1/Admin/StatusPageController.php' => 'Platform',
         // The zone drawing tool, and its preview of who a shape reaches (A4).
         'Api/V1/Admin/ZoneController.php' => 'Catalogue',

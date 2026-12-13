@@ -6,6 +6,7 @@ namespace App\Application\Reporting;
 
 use App\Application\Support\ChatCustomerDirectory;
 use App\Domain\Payments\PaymentStatus;
+use App\Domain\Providers\PushSender;
 use App\Models\Customer;
 use App\Models\DeviceToken;
 use App\Models\Order;
@@ -41,6 +42,12 @@ final class SupportChatCustomers implements ChatCustomerDirectory
             'language' => DeviceToken::query()->where('user_id', $userId)->where('app', 'customer')->orderByDesc('last_seen_at')->value('locale'),
             'orders' => $orders->map(fn (Order $o): array => $this->order($o))->values()->all(),
         ];
+    }
+
+    public function canReceivePush(int $userId): bool
+    {
+        return app(PushSender::class)->isConfigured()
+            && DeviceToken::query()->where('user_id', $userId)->where('app', 'customer')->whereNotNull('token')->exists();
     }
 
     public function ownOrder(int $userId, string $orderPublicId): ?array
