@@ -981,5 +981,9 @@
   "field.priceNegative": "A price cannot be below zero.",
   "field.priceDecimals": "Use at most 2 digits after the decimal point.",
   "field.priceTooLarge": "The highest price is 1 000 000 FC.",
-  "field.prepRange": "Enter whole minutes from 5 to 180."
+  "field.prepRange": "Enter whole minutes from 5 to 180.",
+  "apply.required": "Fill in this box.",
+  "apply.badEmail": "Enter an email address like name@example.com.",
+  "apply.badPhone": "Enter a phone number with digits only (spaces, + and - are fine), at least 6.",
+  "apply.checkFields": "Please correct the box marked below.|Please correct the {count} boxes marked below."
 }

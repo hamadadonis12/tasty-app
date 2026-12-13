@@ -4,21 +4,11 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import { applyToJoin } from "@/lib/actions";
-import { ErrorPanel } from "@/components/ui";
+import { ErrorPanel, FieldError } from "@/components/ui";
 import { useT } from "@/components/i18n-provider";
 import type { MessageKey } from "@/lib/i18n/translate";
-
-const FIELDS = [
-  ["restaurant_name", "apply.restaurantName", "text", true],
-  ["contact_name", "apply.contactName", "text", true],
-  ["email", "apply.email", "email", true],
-  ["phone", "apply.phone", "tel", true],
-  ["city", "apply.city", "text", true],
-  ["address", "apply.address", "text", true],
-  ["cuisine", "apply.cuisine", "text", false],
-] as const;
-
-type Field = (typeof FIELDS)[number][0];
+import { messageLeftOver } from "@/lib/form-errors";
+import { FIELDS, applicationProblems, type Field } from "@/lib/application-form";
 
 /**
  * "Put my restaurant on TastyLife" (audit G-120).
@@ -31,6 +21,7 @@ export default function ApplyPage() {
   const [pending, startTransition] = useTransition();
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<Field | "message", string>>>({});
   const [values, setValues] = useState<Record<Field, string>>({
     restaurant_name: "",
     contact_name: "",
@@ -60,10 +51,17 @@ export default function ApplyPage() {
       <p className="mt-1 text-sm text-black/65">{t("apply.intro")}</p>
 
       <form
+        noValidate
         className="mt-8 space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
           setError(null);
+          const problems = applicationProblems(values);
+          if (Object.keys(problems).length > 0) {
+            setFieldErrors(Object.fromEntries(Object.entries(problems).map(([field, key]) => [field, t(key)])));
+            return;
+          }
+          setFieldErrors({});
           startTransition(async () => {
             const result = await applyToJoin({
               restaurant_name: values.restaurant_name.trim(),
@@ -75,8 +73,13 @@ export default function ApplyPage() {
               ...(values.cuisine.trim() ? { cuisine: values.cuisine.trim() } : {}),
               ...(message.trim() ? { message: message.trim() } : {}),
             });
-            if (result.ok) setSent(true);
-            else setError(result.message);
+            if (result.ok) {
+              setSent(true);
+              return;
+            }
+            const fields = result.fields ?? {};
+            setFieldErrors(Object.fromEntries(Object.entries(fields).map(([field, messages]) => [field, messages[0]])));
+            setError(messageLeftOver(result.message, fields, [...FIELDS.map(([name]) => name), "message"]));
           });
         }}
       >
@@ -91,9 +94,12 @@ export default function ApplyPage() {
               type={type}
               required={required}
               value={values[name]}
+              aria-invalid={fieldErrors[name] ? true : undefined}
+              aria-describedby={fieldErrors[name] ? `${name}-error` : undefined}
               onChange={(event) => setValues({ ...values, [name]: event.target.value })}
               className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
             />
+            <FieldError id={`${name}-error`} message={fieldErrors[name]} />
           </div>
         ))}
 
@@ -105,11 +111,19 @@ export default function ApplyPage() {
             id="message"
             value={message}
             maxLength={2000}
+            aria-invalid={fieldErrors.message ? true : undefined}
+            aria-describedby={fieldErrors.message ? "message-error" : undefined}
             onChange={(event) => setMessage(event.target.value)}
             className="mt-1 min-h-24 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-base"
           />
+          <FieldError id="message-error" message={fieldErrors.message} />
         </div>
 
+        {Object.keys(fieldErrors).length > 0 && (
+          <p role="alert" className="text-sm font-medium text-red-800">
+            {t("apply.checkFields", { count: Object.keys(fieldErrors).length })}
+          </p>
+        )}
         {error && <ErrorPanel title={t("apply.failed")} detail={error} />}
 
         <button
