@@ -347,7 +347,7 @@
   "setup.description": "Description vue par les clients",
   "setup.cuisine": "Cuisine",
   "setup.addBranch": "Ajouter une succursale",
-  "setup.branchHelp": "Sa position détermine où vous livrez et le prix de la livraison. Copiez la latitude et la longitude depuis une carte.",
+  "setup.branchHelp": "Sa position décide où vous livrez et combien coûte la livraison. Cliquez sur sa porte sur la carte, ou saisissez la latitude et la longitude.",
   "setup.branchName": "Nom de la succursale",
   "setup.branchAddress": "Adresse",
   "setup.branchCity": "Ville",
@@ -1000,5 +1000,12 @@
   "extras.comboConfirmNoSaving": "Ce prix ne fait rien économiser au client. Le vendre quand même à ce prix.",
   "extras.comboSaves": "Économie de {saving}",
   "extras.comboNoSaving": "Aucune économie",
-  "setup.dishCount": "{count} plat|{count} plats"
+  "setup.dishCount": "{count} plat|{count} plats",
+  "setup.required": "Remplissez cette case.",
+  "setup.positionMissing": "Choisissez l'emplacement de l'établissement sur la carte, ou saisissez sa latitude et sa longitude.",
+  "setup.positionNotNumber": "La latitude et la longitude sont des nombres, par exemple -4,3217 et 15,3125.",
+  "setup.latRange": "La latitude va de -90 à 90. Kinshasa est vers -4,3.",
+  "setup.lngRange": "La longitude va de -180 à 180. Kinshasa est vers 15,3.",
+  "setup.mapLabel": "Carte : cliquez à l'emplacement de l'établissement",
+  "setup.mapHint": "Cliquez sur la porte de l'établissement sur la carte ; cliquez à nouveau pour déplacer le repère. Zoomez pour plus de précision."
 }

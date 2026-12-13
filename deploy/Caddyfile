@@ -72,8 +72,8 @@
 #
 # The one argument is one more place images may come from: the admin
 # console's zone map loads map pictures from a tile server (enterprise gaps
-# A4, ADMIN_MAP_TILE_ORIGINS, one address); the restaurant portal passes
-# 'self', which adds nothing.
+# A4, ADMIN_MAP_TILE_ORIGINS, one address), and the restaurant portal's
+# new-branch map does too (staging report S13, OWNER_MAP_TILE_ORIGINS).
 (portal) {
 	import common
 	header X-Frame-Options DENY
@@ -199,7 +199,8 @@
 # --- Restaurant portal -------------------------------------------------------
 
 {$RESTAURANT_HOST} {
-	import portal 'self'
+	# The new-branch map loads map pictures from a tile server (S13).
+	import portal {$OWNER_MAP_TILE_ORIGINS:https://tile.openstreetmap.org}
 
 	reverse_proxy owner:3000 {
 		import proxy_retry

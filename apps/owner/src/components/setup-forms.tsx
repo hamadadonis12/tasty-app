@@ -4,7 +4,10 @@ import { useState, useTransition } from "react";
 
 import { addBranch, saveProfile, submitSetup } from "@/lib/actions";
 import { useIntentKey } from "@/lib/intent-key";
-import { ErrorPanel, Pill } from "@/components/ui";
+import { ErrorPanel, FieldError, Pill } from "@/components/ui";
+import { BranchMapPicker } from "@/components/branch-map-picker";
+import { DEFAULT_CENTRE, positionProblem } from "@/lib/map-tiles";
+import { prepProblem } from "@/lib/price-input";
 import type { Setup } from "@/lib/types";
 import { useT } from "@/components/i18n-provider";
 import type { MessageKey } from "@/lib/i18n/translate";
@@ -19,7 +22,20 @@ const primary = "min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-
  * on before it is complete; this page only helps the owner work through it.
  * Hours and the menu have their own pages, linked from their steps.
  */
-export function SetupForms({ setup }: { setup: Setup }) {
+const POSITION_KEYS = {
+  missing: "setup.positionMissing",
+  notNumber: "setup.positionNotNumber",
+  latRange: "setup.latRange",
+  lngRange: "setup.lngRange",
+} as const;
+
+export function SetupForms({
+  setup,
+  map = { tileUrl: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: "&copy; OpenStreetMap contributors" },
+}: {
+  setup: Setup;
+  map?: { tileUrl: string; attribution: string };
+}) {
   const t = useT();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +44,9 @@ export function SetupForms({ setup }: { setup: Setup }) {
   const [cuisine, setCuisine] = useState(setup.cuisine ?? "");
   const [branch, setBranch] = useState({ name: "", address: "", city: "Kinshasa", lat: "", lng: "", phone: "", prep: "20" });
   const adding = useIntentKey();
+  // Problems are said once Add branch has been pressed (staging report,
+  // S13): an impossible position used to grey the button out in silence.
+  const [triedBranch, setTriedBranch] = useState(false);
 
   function run(action: () => Promise<{ ok: boolean; message: string | null }>, success: string) {
     setError(null);
@@ -39,18 +58,20 @@ export function SetupForms({ setup }: { setup: Setup }) {
     });
   }
 
-  const lat = Number(branch.lat);
-  const lng = Number(branch.lng);
-  const branchValid =
-    branch.name.trim() !== "" &&
-    branch.address.trim() !== "" &&
-    branch.city.trim() !== "" &&
-    branch.lat.trim() !== "" &&
-    branch.lng.trim() !== "" &&
-    Number.isFinite(lat) &&
-    Number.isFinite(lng) &&
-    Math.abs(lat) <= 90 &&
-    Math.abs(lng) <= 180;
+  const lat = Number(branch.lat.replace(",", "."));
+  const lng = Number(branch.lng.replace(",", "."));
+  const position = positionProblem(branch.lat, branch.lng);
+  const branchProblems: Partial<Record<keyof typeof branch, string>> = {
+    ...(branch.name.trim() === "" ? { name: t("setup.required") } : {}),
+    ...(branch.address.trim() === "" ? { address: t("setup.required") } : {}),
+    ...(branch.city.trim() === "" ? { city: t("setup.required") } : {}),
+    ...(position === "latRange" ? { lat: t(POSITION_KEYS.latRange) } : {}),
+    ...(position === "lngRange" ? { lng: t(POSITION_KEYS.lngRange) } : {}),
+    ...(prepProblem(branch.prep, { required: true }) ? { prep: t("field.prepRange") } : {}),
+  };
+  const positionMessage = position === "missing" || position === "notNumber" ? t(POSITION_KEYS[position]) : null;
+  const branchValid = Object.keys(branchProblems).length === 0 && position === null;
+  const shown = triedBranch ? branchProblems : {};
 
   return (
     <div className="space-y-6">
@@ -96,6 +117,14 @@ export function SetupForms({ setup }: { setup: Setup }) {
       <section className="space-y-3">
         <h2 className="font-semibold">{t("setup.addBranch")}</h2>
         <p className="text-sm text-black/65">{t("setup.branchHelp")}</p>
+        <BranchMapPicker
+          tileUrl={map.tileUrl}
+          attribution={map.attribution}
+          centre={position === null ? { lat, lng } : DEFAULT_CENTRE}
+          value={position === null ? { lat, lng } : null}
+          onPick={(point) => setBranch((current) => ({ ...current, lat: String(point.lat), lng: String(point.lng) }))}
+        />
+        {triedBranch && positionMessage && <FieldError id="branch-position-error" message={positionMessage} />}
         <div className="grid gap-3 sm:grid-cols-2">
           {(
             [
@@ -113,16 +142,21 @@ export function SetupForms({ setup }: { setup: Setup }) {
               <input
                 value={branch[field]}
                 inputMode={field === "lat" || field === "lng" || field === "prep" ? "decimal" : undefined}
+                aria-invalid={shown[field] ? true : undefined}
+                aria-describedby={shown[field] ? `branch-${field}-error` : undefined}
                 onChange={(event) => setBranch({ ...branch, [field]: event.target.value })}
                 className={input}
               />
+              <FieldError id={`branch-${field}-error`} message={shown[field]} />
             </label>
           ))}
         </div>
         <button
           type="button"
-          disabled={pending || !branchValid}
-          onClick={() =>
+          disabled={pending}
+          onClick={() => {
+            setTriedBranch(true);
+            if (!branchValid) return;
             run(async () => {
               const result = await addBranch(
                 setup.id,
@@ -133,17 +167,18 @@ export function SetupForms({ setup }: { setup: Setup }) {
                   lat,
                   lng,
                   ...(branch.phone.trim() ? { contact_phone: branch.phone.trim() } : {}),
-                  preparation_minutes: Math.max(5, Math.min(180, Number(branch.prep) || 20)),
+                  preparation_minutes: Number(branch.prep),
                 },
                 adding.key(JSON.stringify(branch)),
               );
               if (result.ok) {
                 adding.done();
+                setTriedBranch(false);
                 setBranch({ name: "", address: "", city: branch.city, lat: "", lng: "", phone: "", prep: "20" });
               }
               return result;
-            }, t("setup.branchAdded"))
-          }
+            }, t("setup.branchAdded"));
+          }}
           className={primary}
         >
           {t("setup.addBranchButton")}
