@@ -117,6 +117,11 @@ enum Permission: string
     // Give a customer's payment back from a support chat (close-out), up to
     // the support limit; above it the finance permission is needed too.
     case AdminSupportRefund = 'admin.support.refund';
+    // The public status page: posting an incident and marking a part of
+    // the service as having trouble (staging report, finding 3). The
+    // people watching operations live need it during an outage; it used to
+    // need the platform-switches permission, which only Super admin holds.
+    case AdminStatusPageManage = 'admin.status_page.manage';
 
     /**
      * Whether only TastyLife staff may hold it (tracker B1). Everything that
@@ -154,7 +159,8 @@ enum Permission: string
             self::AdminDataExport, self::AdminCustomerContactExport => 'money',
             self::AdminPromotionManage, self::AdminGrowthManage, self::AdminAdManage, self::AdminMarketingManage,
             self::AdminBroadcastSend => 'marketing',
-            self::AdminCityManage, self::AdminFeatureManage, self::AdminPartnerManage, self::AdminRiskManage => 'platform',
+            self::AdminCityManage, self::AdminFeatureManage, self::AdminPartnerManage, self::AdminRiskManage,
+            self::AdminStatusPageManage => 'platform',
             self::AdminAdministratorManage, self::AdminNetworkManage, self::AdminAuditView => 'security',
             default => 'own',
         };
@@ -213,6 +219,7 @@ enum Permission: string
             self::AdminAdManage => __('Manage promoted banners in the customer app'),
             self::AdminMarketingManage => __('Build customer segments and marketing campaigns'),
             self::AdminSupportRefund => __('Give a customer\'s payment back from a support chat'),
+            self::AdminStatusPageManage => __('Post incidents on the public status page'),
         };
     }
 }

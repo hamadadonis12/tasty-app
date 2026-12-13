@@ -207,7 +207,17 @@ export type Restaurant = RestaurantRow & {
     /** Accepting orders by itself, and who decided (restaurant ops, item 3). */
     auto_accept?: { enabled: boolean; owner_choice: boolean; override: "on" | "off" | null; note: string | null };
   }[];
-  members: { name: string; email: string; role: string; suspended: boolean }[];
+  members: {
+    /** The account, for "Resend invitation" (staging report, finding 2). */
+    user_id: string;
+    name: string;
+    email: string;
+    role: string;
+    suspended: boolean;
+    has_signed_in: boolean;
+    invitation_sent_at: string | null;
+    invitation_expired: boolean;
+  }[];
   /** The owner's setup checklist (audit G-120). */
   setup?: SetupChecklist;
 };

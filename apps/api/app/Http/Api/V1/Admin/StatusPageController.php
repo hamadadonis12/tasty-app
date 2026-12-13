@@ -16,7 +16,8 @@ use Illuminate\Validation\Rule;
 /**
  * The console's "Status page" (enterprise gaps A8): set a component's state
  * by hand, and write incident notes in English and French for the public
- * status site. Needs admin.feature.manage. Every change is audited.
+ * status site. Needs admin.status_page.manage (Super admin and Operations
+ * dispatcher; staging report, finding 3). Every change is audited.
  */
 final class StatusPageController extends Controller
 {
@@ -26,14 +27,14 @@ final class StatusPageController extends Controller
 
     public function show(Request $request): JsonResponse
     {
-        $this->requirePermission($request, Permission::AdminFeatureManage);
+        $this->requirePermission($request, Permission::AdminStatusPageManage);
 
         return ApiResponse::data($this->status->forAdmin());
     }
 
     public function overrideComponent(Request $request, string $component): JsonResponse
     {
-        $this->requirePermission($request, Permission::AdminFeatureManage);
+        $this->requirePermission($request, Permission::AdminStatusPageManage);
         $validated = $request->validate([
             'state' => ['present', 'nullable', Rule::in(StatusPage::STATES)],
             'note' => ['nullable', 'string', 'max:300'],
@@ -46,7 +47,7 @@ final class StatusPageController extends Controller
 
     public function storeIncident(Request $request): JsonResponse
     {
-        $this->requirePermission($request, Permission::AdminFeatureManage);
+        $this->requirePermission($request, Permission::AdminStatusPageManage);
         $validated = $request->validate([
             'title_en' => ['required', 'string', 'max:160'],
             'title_fr' => ['required', 'string', 'max:160'],
@@ -65,7 +66,7 @@ final class StatusPageController extends Controller
 
     public function storeUpdate(Request $request, string $incident): JsonResponse
     {
-        $this->requirePermission($request, Permission::AdminFeatureManage);
+        $this->requirePermission($request, Permission::AdminStatusPageManage);
         $validated = $request->validate([
             'status' => ['required', Rule::in(StatusPage::INCIDENT_STATUSES)],
             'impact' => ['sometimes', Rule::in(StatusPage::IMPACTS)],

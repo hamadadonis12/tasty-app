@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Admin;
 
 use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
+use App\Application\Monitoring\SentEmails;
 use App\Application\Restaurants\AdminRestaurantSearch;
 use App\Application\Restaurants\BranchSchedule;
 use App\Application\Restaurants\RestaurantImages;
@@ -200,6 +201,9 @@ final class RestaurantController extends Controller
         return ApiResponse::data([
             'id' => $membership->id,
             'invitation_sent' => $invited,
+            // False when the server has no mail service: the email was only
+            // written to the log (staging report, finding 1).
+            'mail_delivers' => SentEmails::mailStatus()['delivers'],
         ], status: 201);
     }
 

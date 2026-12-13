@@ -8,10 +8,11 @@ import { RestaurantStatusForm } from "@/components/restaurant-status";
 import { Tabs } from "@/components/tabs";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
-import { ApiError, api } from "@/lib/api";
+import { ApiError, api, shortDateTime } from "@/lib/api";
 import type { Restaurant } from "@/lib/types";
 import type { RestaurantPictures as Pictures } from "@/lib/ad-types";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { resendInvitation } from "@/lib/invitation-actions";
 import { setBranchAutoAccept } from "@/lib/review-actions";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export default async function RestaurantPage({
   params: Promise<{ restaurant: string }>;
 }) {
   const t = await getT();
+  const locale = await getLocale();
   const { restaurant: id } = await params;
 
   let restaurant: Restaurant;
@@ -174,16 +176,39 @@ export default async function RestaurantPage({
                           <th className="pr-3">{t("src_c_owner_invite.name")}</th>
                           <th className="pr-3">{t("src_c_owner_invite.email")}</th>
                           <th className="pr-3">{t("src_restaurants_restaurant_page.role")}</th>
+                          <th className="pr-3">{t("invite.column")}</th>
                         </tr>
                       }
                     >
                       {restaurant.members.map((member) => (
-                        <tr key={member.email}>
+                        <tr key={member.email} className="align-top">
                           <td className="py-2 pr-3 font-medium">{member.name}</td>
                           <td className="py-2 pr-3 text-black/70">{member.email}</td>
                           <td className="py-2 pr-3">
                             {codeLabel(t, "role", member.role)}
                             {member.suspended && <span className="block text-xs text-red-800">{t("src_page.suspended")}</span>}
+                          </td>
+                          <td className="py-2 pr-3">
+                            {member.has_signed_in ? (
+                              <span className="text-xs text-black/60">{t("invite.signedIn")}</span>
+                            ) : (
+                              <>
+                                <span className="block text-xs text-black/60">
+                                  {member.invitation_sent_at === null
+                                    ? t("invite.neverSent")
+                                    : member.invitation_expired
+                                      ? t("invite.expired", { when: shortDateTime(member.invitation_sent_at, locale) })
+                                      : t("invite.waiting", { when: shortDateTime(member.invitation_sent_at, locale) })}
+                                </span>
+                                {!member.suspended && (
+                                  <ActionForm action={resendInvitation} submitLabel={t("invite.resend")} tone="quiet" className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+                                    <input type="hidden" name="user" value={member.user_id} />
+                                    <input type="hidden" name="name" value={member.name} />
+                                    <input type="hidden" name="back" value={`/restaurants/${restaurant.id}`} />
+                                  </ActionForm>
+                                )}
+                              </>
+                            )}
                           </td>
                         </tr>
                       ))}

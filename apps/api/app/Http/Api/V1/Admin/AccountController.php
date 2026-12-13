@@ -8,6 +8,7 @@ use App\Application\Accounts\AdminRoles;
 use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
 use App\Application\Cities\AdminCityScope;
+use App\Application\Monitoring\SentEmails;
 use App\Domain\Accounts\Permission;
 use App\Domain\Accounts\Role;
 use App\Domain\Customers\PhoneNumber;
@@ -286,7 +287,12 @@ final class AccountController extends Controller
 
         $sent = app(PasswordSetup::class)->resendInvitation($target, $request->user());
 
-        return ApiResponse::data(['id' => $target->public_id, 'invitation_sent' => $sent]);
+        return ApiResponse::data([
+            'id' => $target->public_id,
+            'invitation_sent' => $sent,
+            // False when the server has no mail service (finding 1).
+            'mail_delivers' => SentEmails::mailStatus()['delivers'],
+        ]);
     }
 
     private function target(Request $request, string $publicId): User

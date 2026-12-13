@@ -1045,5 +1045,7 @@
     "Only restaurant owners, restaurant staff and administrators are invited by email.": "Seuls les propriétaires, le personnel des restaurants et les administrateurs sont invités par e-mail.",
     "This account is stopped. Restart it before sending the invitation again.": "Ce compte est arrêté. Réactivez-le avant de renvoyer l’invitation.",
     "This person has already signed in. If they forgot their password, they can use \"Forgot password\" on the sign-in page.": "Cette personne s’est déjà connectée. Si elle a oublié son mot de passe, elle peut utiliser « Mot de passe oublié » sur la page de connexion.",
-    "This invitation was sent again several times in the last hour. Wait :minutes minutes before trying again.": "Cette invitation a déjà été renvoyée plusieurs fois dans l’heure. Attendez :minutes minutes avant de réessayer."
+    "This invitation was sent again several times in the last hour. Wait :minutes minutes before trying again.": "Cette invitation a déjà été renvoyée plusieurs fois dans l’heure. Attendez :minutes minutes avant de réessayer.",
+    "Too many requests. Wait :seconds second, then try again.|Too many requests. Wait :seconds seconds, then try again.": "Trop de demandes. Attendez :seconds seconde, puis réessayez.|Trop de demandes. Attendez :seconds secondes, puis réessayez.",
+    "Post incidents on the public status page": "Publier des incidents sur la page d’état publique"
 }

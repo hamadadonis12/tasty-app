@@ -100,6 +100,9 @@ enum AdminRole: string
                 // A dispatcher rings the driver or the customer when a
                 // delivery is stuck. Each "Show number" is audited.
                 Permission::AdminContactReveal,
+                // ...and tells customers on the status page when something
+                // is wrong (staging report, finding 3).
+                Permission::AdminStatusPageManage,
             ],
 
             // No contact reveal: support talks to customers through the

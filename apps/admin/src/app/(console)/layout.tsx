@@ -16,9 +16,10 @@ import { currentUser, requireSession } from "@/lib/session";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { signoutUrl } from "@/lib/signout-proof";
+import { menuFor } from "@/lib/menu";
 
 /** Each page, the permission it needs (audit AP-06), and its area of the menu. */
-const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey; icon: IconName; needs: string }[] }[] = [
+const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey; icon: IconName; needs: string | string[] }[] }[] = [
   { group: null, items: [{ href: "/", label: "src_layout.overview", icon: "home", needs: "admin.dashboard.view" }] },
   {
     group: "group.operations",
@@ -45,6 +46,8 @@ const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey;
       { href: "/accounts", label: "nav.accounts", icon: "shield", needs: "admin.owner.manage" },
       // Administrators, their roles and cities (tracker B1).
       { href: "/team", label: "nav.team", icon: "users", needs: "admin.administrator.manage" },
+      // What the platform emailed and whether it went (staging report, finding 1).
+      { href: "/emails", label: "nav.emails", icon: "message", needs: ["admin.owner.manage", "admin.administrator.manage", "admin.audit.view"] },
     ],
   },
   {
@@ -90,7 +93,8 @@ const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey;
       { href: "/features", label: "nav.features", icon: "toggle", needs: "admin.feature.manage" },
       // What the apps read at start, and the public status page (enterprise gaps A8).
       { href: "/app-settings", label: "nav.appSettings", icon: "settings", needs: "admin.feature.manage" },
-      { href: "/status-page", label: "nav.statusPage", icon: "alert", needs: "admin.feature.manage" },
+      // Its own permission, so operations can post an incident (staging report, finding 3).
+      { href: "/status-page", label: "nav.statusPage", icon: "alert", needs: "admin.status_page.manage" },
       // Partner API keys and webhooks (tracker G-126).
       { href: "/partners", label: "nav.partners", icon: "plug", needs: "admin.partner.manage" },
       // POS integrations (docs/integrations/pos-api.md).
@@ -138,12 +142,16 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
     : 0;
 
   const locale = await getLocale();
-  const groups: ShellGroup[] = NAV.map((section) => ({
+  /*
+   * Only the pages this account may open (staging report, finding 3). When
+   * the account could not be read - the request limit, the API restarting -
+   * the menu used to show every page, each of which then said "You do not
+   * have access to this". Now it shows none, and says why.
+   */
+  const groups: ShellGroup[] = menuFor(NAV, user?.permissions ?? null).map((section) => ({
     label: section.group ? t(section.group) : null,
-    items: section.items
-      .filter((item) => user === null || user.permissions.includes(item.needs))
-      .map((item) => ({ href: item.href, label: t(item.label), icon: item.icon })),
-  })).filter((group) => group.items.length > 0);
+    items: section.items.map((item) => ({ href: item.href, label: t(item.label), icon: item.icon })),
+  }));
 
   const notices: Notice[] = [];
   if (waitingRequests > 0) notices.push({ href: "/network", text: t("network.waitingNotice", { count: waitingRequests }), tone: "info" });
@@ -179,6 +187,12 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
       }
       below={
         <>
+          {user === null && (
+            <div role="alert" className="border-t border-red-200 bg-red-50 px-4 py-2 text-sm text-red-900 sm:px-6">
+              {t("menu.accountUnreadable")}
+            </div>
+          )}
+
           {/* Two-step sign-in is required, and this account is in its grace
               period (audit G-69): a reminder with the date it ends. */}
           {user?.two_factor_grace_ends_at && !user.two_factor_enabled && (

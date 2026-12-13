@@ -148,16 +148,18 @@ export async function createOwner(
   }
 
   let invited: boolean;
+  let delivers = true;
 
   try {
     const body = { name, email, restaurant_id: restaurantId };
-    const result = await api<{ invitation_sent: boolean }>("/admin/owners", {
+    const result = await api<{ invitation_sent: boolean; mail_delivers?: boolean }>("/admin/owners", {
       method: "POST",
       body,
       idempotencyKey: keyFor("owners", body),
     });
 
     invited = result.invitation_sent;
+    delivers = result.mail_delivers ?? true;
   } catch (error) {
     return await failure(error, t("action.ownerFailed"));
   }
@@ -168,6 +170,10 @@ export async function createOwner(
   // on the email, so say which happened rather than claiming success.
   // Created either way (audit AP-09): a failed email is not "not created",
   // which made the retry fail with "email already taken".
+  // A server with no mail service writes the email to its log only
+  // (staging report, finding 1): say so instead of "emailed".
+  if (invited && !delivers) return { ok: true, message: t("action.ownerNoMailService", { name }) };
+
   return invited
     ? { ok: true, message: t("action.ownerInvited", { name }) }
     : { ok: true, message: t("action.ownerNotEmailed", { name }) };

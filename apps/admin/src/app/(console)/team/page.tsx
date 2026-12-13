@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import { DecisionForm } from "@/components/decision-form";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill } from "@/components/ui";
@@ -7,6 +8,7 @@ import { getLocale, getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { deleteRole, inviteAdministrator, saveRole, setActive, updateAccess } from "@/lib/team-actions";
 import type { TeamCatalogue, TeamCity, TeamMember, TeamRole } from "@/lib/team-types";
+import { resendInvitation } from "@/lib/invitation-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -112,6 +114,14 @@ function Member({ member, catalogue, locale, t }: { member: TeamMember; catalogu
             : t("team.neverSignedIn")}
         </span>
       </div>
+      {/* Lost or expired invitation (staging report, finding 2). */}
+      {!member.last_sign_in_at && !member.suspended && !member.is_you && (
+        <ActionForm action={resendInvitation} submitLabel={t("invite.resend")} tone="quiet" className="flex flex-wrap items-center gap-2 text-sm">
+          <input type="hidden" name="user" value={member.id} />
+          <input type="hidden" name="name" value={member.name} />
+          <input type="hidden" name="back" value="/team" />
+        </ActionForm>
+      )}
 
       <details>
         <summary className="cursor-pointer text-primary">{t("team.changeAccess")}</summary>
