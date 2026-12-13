@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 
+import { mapText } from "@/lib/map-text";
+
 /**
  * The street map of the live operations page (admin design close-out):
  * Leaflet with OpenStreetMap tiles, like the zones page (ADMIN_MAP_TILE_URL
@@ -133,7 +135,7 @@ export function LiveMapView({
         points.push([o.from.lat, o.from.lng]);
         leaflet
           .circleMarker([o.from.lat, o.from.lng], { radius: 6, color: surface, weight: 2, fillColor: o.late ? late : ink, fillOpacity: 1 })
-          .bindTooltip(`${o.restaurant} · ${o.reference}`)
+          .bindTooltip(mapText(`${o.restaurant} · ${o.reference}`))
           .on("click", open)
           .addTo(group);
       }
@@ -147,7 +149,7 @@ export function LiveMapView({
             fillColor: surface,
             fillOpacity: 1,
           })
-          .bindTooltip(`${o.reference} · ${o.area}`)
+          .bindTooltip(mapText(`${o.reference} · ${o.area}`))
           .on("click", open)
           .addTo(group);
       }
@@ -157,7 +159,7 @@ export function LiveMapView({
       points.push([d.at.lat, d.at.lng]);
       leaflet
         .circleMarker([d.at.lat, d.at.lng], { radius: 5, color: surface, weight: 2, fillColor: !d.fresh ? stale : d.busy ? busy : free, fillOpacity: 1 })
-        .bindTooltip(`${d.name} · ${d.label}`)
+        .bindTooltip(mapText(`${d.name} · ${d.label}`))
         .addTo(group);
     }
 

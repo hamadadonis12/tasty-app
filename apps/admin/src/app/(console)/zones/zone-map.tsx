@@ -5,6 +5,7 @@ import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 
+import { mapText } from "@/lib/map-text";
 import { fromGeoJson, midpoints, type LatLng, type PolygonGeometry } from "@/lib/zones-geo";
 
 /**
@@ -110,7 +111,7 @@ export function ZoneMap(props: ZoneMapProps) {
       const { outline, holes } = fromGeoJson(zone.geometry);
       leaflet
         .polygon([outline, ...holes], { color: zone.active ? "#6b7280" : "#c4c4c4", weight: 1, fillOpacity: 0.08, dashArray: zone.active ? undefined : "4 4", interactive: false })
-        .bindTooltip(zone.name)
+        .bindTooltip(mapText(zone.name))
         .addTo(group);
     }
   }, [ready, others]);
@@ -187,7 +188,7 @@ export function ZoneMap(props: ZoneMapProps) {
           keyboard: false,
           icon: leaflet.divIcon({ className: "", html: `<span style="display:block;width:12px;height:12px;background:${branch.inZone ? "#047857" : "#111827"};border:2px solid #fff"></span>`, iconSize: [12, 12], iconAnchor: [6, 6] }),
         })
-        .bindTooltip(branch.name)
+        .bindTooltip(mapText(branch.name))
         .addTo(group);
     }
     for (const point of testPoints) {
