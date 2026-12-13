@@ -48,6 +48,10 @@ export class ApiError extends Error {
     const result: Record<string, string[]> = {};
 
     for (const [field, value] of Object.entries(this.details)) {
+      // "missing" lists step codes ("branch", "hours") for a screen to
+      // tick off, not sentences; the sentence is in another field (staging
+      // report, finding 12).
+      if (field === "missing") continue;
       if (Array.isArray(value)) {
         const messages = value.filter((m): m is string => typeof m === "string");
         if (messages.length > 0) result[field] = messages;

@@ -167,6 +167,12 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
+            // In the caller's language even when no route was reached, so
+            // the language middleware never ran (staging report, finding 11).
+            if ($request->route() === null) {
+                SetLocale::apply($request);
+            }
+
             return match (true) {
                 $e instanceof DomainException => ApiResponse::error(
                     $e->errorCode, $e->details, $e->getMessage()

@@ -124,7 +124,9 @@ final class RestaurantController extends Controller
 
             if (! $checklist['ready']) {
                 throw DomainException::of(ErrorCode::ValidationFailed, [
-                    'status' => [__('This restaurant has not finished its setup yet.')],
+                    'status' => [RestaurantOnboarding::missingSentence($checklist)],
+                    // The steps' codes, for a screen that ticks them off;
+                    // the sentence above is what a person reads.
                     'missing' => collect($checklist['steps'])->where('done', false)->pluck('key')->values()->all(),
                 ]);
             }

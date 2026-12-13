@@ -28,8 +28,7 @@ async function failure(error: unknown): Promise<OpsResult> {
   if (error instanceof ApiError) {
     const fields = Object.values(error.fieldErrors).flat();
     const hint = typeof error.details.hint === "string" ? error.details.hint : null;
-    const missing = Array.isArray(error.details.missing) ? (error.details.missing as string[]).join(", ") : null;
-    const parts = [fields.length > 0 ? fields.join(" ") : error.message, hint, missing];
+    const parts = [fields.length > 0 ? fields.join(" ") : error.message, hint];
 
     return { ok: false, message: parts.filter((part) => part !== null && part !== "").join(" ") };
   }

@@ -254,7 +254,6 @@
     "Only the restaurant owner can change this.": "Seul le propriétaire du restaurant peut modifier ceci.",
     "Another active rule already covers this. Switch that one off first.": "Une autre règle active couvre déjà ce cas. Désactivez-la d'abord.",
     "That delivery zone does not exist.": "Cette zone de livraison n'existe pas.",
-    "This restaurant has not finished its setup yet.": "Ce restaurant n'a pas encore terminé sa configuration.",
     "The customer collects this order. No driver is needed.": "Le client vient chercher cette commande. Aucun livreur n'est nécessaire.",
     "This order is on hold for a risk review. Release the hold first.": "Cette commande est bloquée pour une vérification de risque. Levez d'abord le blocage.",
     "Thank you. You do not need to return the food. You are free for the next order.": "Merci. Vous n'avez pas à rapporter la nourriture. Vous êtes libre pour la prochaine commande.",
@@ -294,7 +293,6 @@
     "A document has expired": "Un document a expiré",
     "This application has already been decided.": "Une décision a déjà été prise pour cette demande.",
     "An account already uses this email. Invite the owner from the restaurant page instead.": "Un compte utilise déjà cet e-mail. Invitez plutôt le propriétaire depuis la page du restaurant.",
-    "Finish every step of the checklist first.": "Terminez d'abord toutes les étapes de la liste.",
     "This restaurant is already live.": "Ce restaurant est déjà en ligne.",
     "Take a photo of where you are, so support can see it.": "Prenez une photo de l'endroit où vous êtes, pour que l'assistance puisse la voir.",
     "A failed delivery can be reported once you have collected the order.": "Un échec de livraison peut être signalé une fois la commande récupérée.",
@@ -1047,5 +1045,11 @@
     "This invitation was sent again several times in the last hour. Wait :minutes minutes before trying again.": "Cette invitation a déjà été renvoyée plusieurs fois dans l’heure. Attendez :minutes minutes avant de réessayer.",
     "Too many requests. Wait :seconds second, then try again.|Too many requests. Wait :seconds seconds, then try again.": "Trop de demandes. Attendez :seconds seconde, puis réessayez.|Trop de demandes. Attendez :seconds secondes, puis réessayez.",
     "Post incidents on the public status page": "Publier des incidents sur la page d’état publique",
-    "Thank you. Our team will review your application and contact you by email. If this email address has already applied, we have added these details to that application.": "Merci. Notre équipe va étudier votre demande et vous contactera par e-mail. Si cette adresse e-mail a déjà fait une demande, nous avons ajouté ces informations à cette demande."
+    "Thank you. Our team will review your application and contact you by email. If this email address has already applied, we have added these details to that application.": "Merci. Notre équipe va étudier votre demande et vous contactera par e-mail. Si cette adresse e-mail a déjà fait une demande, nous avons ajouté ces informations à cette demande.",
+    "a description of the restaurant": "une description du restaurant",
+    "a branch": "une succursale",
+    "opening hours for every branch": "des horaires pour chaque succursale",
+    "at least one dish": "au moins un plat",
+    "approved papers, the accepted contract and a checked payout account": "des documents approuvés, le contrat accepté et un compte de paiement vérifié",
+    "This restaurant has not finished its setup yet. Still missing: :steps.": "Ce restaurant n’a pas encore terminé sa configuration. Il manque encore : :steps."
 }

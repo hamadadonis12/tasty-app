@@ -264,6 +264,28 @@ final class RestaurantOnboarding
         ];
     }
 
+    /**
+     * The setup steps still to do, as one plain sentence (staging report,
+     * finding 12): the refusal used to end with "profile branch hours menu
+     * compliance", the steps' codes.
+     *
+     * @param  array{steps: array<int, array{key: string, done: bool}>}  $checklist
+     */
+    public static function missingSentence(array $checklist): string
+    {
+        $words = collect($checklist['steps'])->where('done', false)->pluck('key')
+            ->map(fn (string $key): string => match ($key) {
+                'profile' => __('a description of the restaurant'),
+                'branch' => __('a branch'),
+                'hours' => __('opening hours for every branch'),
+                'menu' => __('at least one dish'),
+                'compliance' => __('approved papers, the accepted contract and a checked payout account'),
+                default => $key,
+            })->values()->all();
+
+        return __('This restaurant has not finished its setup yet. Still missing: :steps.', ['steps' => implode(', ', $words)]);
+    }
+
     /** The owner says setup is done and asks to go live. */
     public function submitForReview(Restaurant $restaurant, User $owner): array
     {
@@ -271,7 +293,7 @@ final class RestaurantOnboarding
 
         if (! $checklist['ready']) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'checklist' => [__('Finish every step of the checklist first.')],
+                'checklist' => [self::missingSentence($checklist)],
                 'missing' => collect($checklist['steps'])->where('done', false)->pluck('key')->values()->all(),
             ]);
         }

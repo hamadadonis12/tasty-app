@@ -75,11 +75,37 @@ return [
     'url' => 'Le champ :attribute doit être une adresse web valide.',
     'uuid' => 'Le champ :attribute doit être un identifiant valide.',
 
-    'custom' => [],
+    // Percentages are stored in hundredths of a percent ("bps"); said the
+    // way the screens show them (staging report, finding 12).
+    'custom' => [
+        'percent_bps' => [
+            'max' => 'Le pourcentage ne peut pas dépasser 100 %.',
+            'min' => 'Le pourcentage est trop bas.',
+            'integer' => 'Saisissez le pourcentage en chiffres.',
+            'required_if' => 'Saisissez le pourcentage.',
+        ],
+        'commission_bps' => [
+            'max' => 'La commission ne peut pas dépasser 100 %.',
+            'min' => 'La commission ne peut pas être inférieure à 0 %.',
+            'integer' => 'Saisissez la commission en chiffres.',
+        ],
+        'restaurant_share_bps' => [
+            'max' => 'La part du restaurant doit être inférieure à 100 %.',
+            'min' => 'La part du restaurant doit être supérieure à 0 %.',
+            'integer' => 'Saisissez la part du restaurant en chiffres.',
+            'required_if' => 'Saisissez la part du restaurant.',
+        ],
+    ],
 
     'attributes' => [
         'address' => 'adresse',
+        'amount_minor' => 'montant',
         'branch_ids' => 'succursales',
+        'commission_bps' => 'commission',
+        'max_discount_minor' => 'remise maximale',
+        'min_subtotal_minor' => 'commande minimale',
+        'percent_bps' => 'pourcentage',
+        'restaurant_share_bps' => 'part du restaurant',
         'closes_at' => 'heure de fermeture',
         'code' => 'code',
         'decision' => 'décision',
