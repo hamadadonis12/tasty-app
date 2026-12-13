@@ -23,6 +23,7 @@ use App\Models\Branch;
 use App\Models\Restaurant;
 use App\Models\RestaurantUser;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -267,6 +268,13 @@ final class RestaurantController extends Controller
             return $payload;
         }
 
+        /** @var array<string, CarbonImmutable> $invitations */
+        $invitations = DB::table((string) config('auth.passwords.invites.table', 'account_invitation_tokens'))
+            ->whereIn(DB::raw('lower(email)'), $restaurant->members->map(fn (RestaurantUser $m): string => mb_strtolower((string) $m->user->email))->all())
+            ->get(['email', 'created_at'])
+            ->mapWithKeys(fn (object $row): array => [mb_strtolower((string) $row->email) => CarbonImmutable::parse((string) $row->created_at)])
+            ->all();
+
         return $payload + [
             'setup' => app(RestaurantOnboarding::class)->checklist($restaurant),
             'branches' => $restaurant->branches->map(fn ($b): array => [
@@ -287,12 +295,24 @@ final class RestaurantController extends Controller
                 ],
             ])->values()->all(),
 
-            'members' => $restaurant->members->map(fn (RestaurantUser $m): array => [
-                'name' => $m->user->name,
-                'email' => $m->user->email,
-                'role' => $m->role,
-                'suspended' => $m->user->isSuspended(),
-            ])->values()->all(),
+            'members' => $restaurant->members->map(function (RestaurantUser $m) use ($invitations): array {
+                $invited = $invitations[mb_strtolower((string) $m->user->email)] ?? null;
+
+                return [
+                    // The account, for "Resend invitation" (staging report, finding 2).
+                    'user_id' => $m->user->public_id,
+                    'name' => $m->user->name,
+                    'email' => $m->user->email,
+                    'role' => $m->role,
+                    'suspended' => $m->user->isSuspended(),
+                    // Never signed in: still waiting on the invitation.
+                    'has_signed_in' => $m->user->last_login_at !== null,
+                    // When the latest invitation link was made, and whether
+                    // it has run out (three days).
+                    'invitation_sent_at' => $invited?->toIso8601String(),
+                    'invitation_expired' => $invited !== null && $invited->lt(now()->subMinutes((int) config('auth.passwords.invites.expire', 4320))),
+                ];
+            })->values()->all(),
         ];
     }
 }

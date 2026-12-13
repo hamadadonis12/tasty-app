@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mail;
 
+use App\Mail\Concerns\LogsFailedSend;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
@@ -14,6 +15,8 @@ use Illuminate\Queue\SerializesModels;
 
 final class AccountInvitation extends Mailable implements ShouldBeEncrypted
 {
+    use LogsFailedSend;
+
     // Sent from the queue; the account is stored by reference and the
     // password link is encrypted while it waits for a worker.
     use Queueable;

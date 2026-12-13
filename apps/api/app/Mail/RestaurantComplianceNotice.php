@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mail;
 
+use App\Mail\Concerns\LogsFailedSend;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Mail\Mailable;
@@ -22,6 +23,7 @@ use Illuminate\Queue\SerializesModels;
  */
 final class RestaurantComplianceNotice extends Mailable implements ShouldBeEncrypted
 {
+    use LogsFailedSend;
     use Queueable;
     use SerializesModels;
 

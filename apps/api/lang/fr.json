@@ -1040,5 +1040,10 @@
     "You work in some cities only, so you can only give the cities you work in.": "Vous ne travaillez que dans certaines villes : vous ne pouvez donner que ces villes.",
     "This administrator works in cities you do not. Ask someone who works in all of them.": "Cet administrateur travaille dans des villes qui ne sont pas les vôtres. Demandez à quelqu’un qui travaille dans toutes.",
     "Ready-made roles cannot be changed. Make your own role instead.": "Les rôles prêts à l’emploi ne peuvent pas être modifiés. Créez plutôt votre propre rôle.",
-    "A role with this name already exists.": "Un rôle porte déjà ce nom."
+    "A role with this name already exists.": "Un rôle porte déjà ce nom.",
+    "No mail service is set up on this server (MAIL_MAILER is \":mailer\"). Emails such as owner invitations and password links are not delivered to anyone. Ask the person who runs the server to set the mail settings (docs/ops/email.md).": "Aucun service d’e-mail n’est configuré sur ce serveur (MAIL_MAILER vaut « :mailer »). Les e-mails comme les invitations des propriétaires et les liens de mot de passe ne parviennent à personne. Demandez à la personne qui gère le serveur de régler l’envoi des e-mails (docs/ops/email.md).",
+    "Only restaurant owners, restaurant staff and administrators are invited by email.": "Seuls les propriétaires, le personnel des restaurants et les administrateurs sont invités par e-mail.",
+    "This account is stopped. Restart it before sending the invitation again.": "Ce compte est arrêté. Réactivez-le avant de renvoyer l’invitation.",
+    "This person has already signed in. If they forgot their password, they can use \"Forgot password\" on the sign-in page.": "Cette personne s’est déjà connectée. Si elle a oublié son mot de passe, elle peut utiliser « Mot de passe oublié » sur la page de connexion.",
+    "This invitation was sent again several times in the last hour. Wait :minutes minutes before trying again.": "Cette invitation a déjà été renvoyée plusieurs fois dans l’heure. Attendez :minutes minutes avant de réessayer."
 }

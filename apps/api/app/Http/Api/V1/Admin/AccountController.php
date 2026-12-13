@@ -276,6 +276,19 @@ final class AccountController extends Controller
     /**
      * The account an action is about, after checking who may act on it.
      */
+    /**
+     * Send an owner's, a staff member's or an administrator's invitation
+     * again (staging report, finding 2). The old link stops working.
+     */
+    public function resendInvitation(Request $request, string $user): JsonResponse
+    {
+        $target = $this->target($request, $user);
+
+        $sent = app(PasswordSetup::class)->resendInvitation($target, $request->user());
+
+        return ApiResponse::data(['id' => $target->public_id, 'invitation_sent' => $sent]);
+    }
+
     private function target(Request $request, string $publicId): User
     {
         $target = User::where('public_id', $publicId)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));

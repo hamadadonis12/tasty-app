@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Restaurants;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Monitoring\SentEmails;
 use App\Application\Realtime\EventBus;
 use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
@@ -567,19 +568,22 @@ final class RestaurantKyc
                 continue;
             }
 
+            $mail = new RestaurantComplianceNotice(
+                name: (string) $owner->name,
+                subjectKey: $subject,
+                lines: $lines,
+                replace: $replace + ['restaurant' => (string) $restaurant->name],
+            );
+
             try {
-                Mail::to($owner->email)->locale($locale)->queue(new RestaurantComplianceNotice(
-                    name: (string) $owner->name,
-                    subjectKey: $subject,
-                    lines: $lines,
-                    replace: $replace + ['restaurant' => (string) $restaurant->name],
-                ));
+                Mail::to($owner->email)->locale($locale)->queue($mail);
             } catch (Throwable $e) {
                 Log::warning('A restaurant compliance email could not be queued.', [
                     'restaurant_id' => $restaurant->id,
                     'user_id' => $owner->id,
                     'error' => $e->getMessage(),
                 ]);
+                app(SentEmails::class)->failed((string) $owner->email, 'RestaurantComplianceNotice', $mail->subjectForLog(), $e);
             }
         }
     }

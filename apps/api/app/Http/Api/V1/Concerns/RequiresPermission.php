@@ -25,4 +25,16 @@ trait RequiresPermission
             throw DomainException::of(ErrorCode::Forbidden);
         }
     }
+
+    /** At least one of these. For pages several roles share. */
+    protected function requireAnyPermission(Request $request, Permission ...$permissions): void
+    {
+        foreach ($permissions as $permission) {
+            if ($request->user()?->hasPermissionTo($permission->value)) {
+                return;
+            }
+        }
+
+        throw DomainException::of(ErrorCode::Forbidden);
+    }
 }

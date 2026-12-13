@@ -916,3 +916,5 @@ require __DIR__.'/api_trust_safety.php';
 require __DIR__.'/api_driver_ops.php';
 // Administrator roles and cities: the console's Team page (tracker B1).
 require __DIR__.'/api_admin_team.php';
+// Console tools from the staging test report: emails sent, resend invitation.
+require __DIR__.'/api_admin_tools.php';

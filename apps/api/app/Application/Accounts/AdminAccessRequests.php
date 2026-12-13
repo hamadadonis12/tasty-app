@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Accounts;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Monitoring\SentEmails;
 use App\Domain\Accounts\Permission;
 use App\Domain\Accounts\Role;
 use App\Domain\Shared\ErrorCode;
@@ -358,6 +359,7 @@ final class AdminAccessRequests
                 'request' => $request->public_id,
                 'error' => $e->getMessage(),
             ]);
+            app(SentEmails::class)->failed($to, SentEmails::kindOf($mail::class), method_exists($mail, 'subjectForLog') ? $mail->subjectForLog() : '', $e);
         }
     }
 }

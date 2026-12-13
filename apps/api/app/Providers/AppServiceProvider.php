@@ -17,6 +17,7 @@ use App\Application\Integrations\CurrentStoreControls;
 use App\Application\Integrations\PosEndpointRules;
 use App\Application\Integrations\PosEventFanout;
 use App\Application\Integrations\StoreControls;
+use App\Application\Monitoring\SentEmails;
 use App\Application\Notifications\BroadcastAudience;
 use App\Application\Notifications\CampaignAttribution;
 use App\Application\Notifications\CampaignAudience;
@@ -114,6 +115,7 @@ use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Log\Context\Repository;
+use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
@@ -369,6 +371,10 @@ class AppServiceProvider extends ServiceProvider
         // A queued job's error reports carry the id of the request that
         // queued it, like its log lines do (audits G-73, G-23).
         Context::hydrated(fn (Repository $context) => Trace::restored($context));
+
+        // Every email leaves a row in the console's "Emails sent" log
+        // (staging report, finding 1).
+        Event::listen(MessageSent::class, [SentEmails::class, 'handleSent']);
 
         // One module telling another (G-181, G-97): see ModuleListeners.
         ModuleListeners::register();
