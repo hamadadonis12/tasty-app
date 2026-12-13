@@ -12,6 +12,7 @@ use App\Application\Restaurants\RestaurantImages;
 use App\Application\Restaurants\RestaurantOnboarding;
 use App\Domain\Accounts\Permission;
 use App\Domain\Accounts\Role;
+use App\Domain\Restaurants\CommissionInForce;
 use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -44,17 +45,25 @@ final class RestaurantController extends Controller
 
         $validated = $request->validate(AdminRestaurantSearch::rules() + [
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            // Live restaurants with no commission rule in force (QA S2):
+            // the finance page's warning.
+            'missing_commission' => ['nullable', 'boolean'],
         ]);
+
+        $withCommission = app(CommissionInForce::class)->restaurantIds();
 
         // Shared with the restaurants download (G-129).
         // Only the administrator's cities (tracker B1): a restaurant belongs
         // to the city it is registered in.
         $restaurants = $this->inAdminCities(app(AdminRestaurantSearch::class)->query($validated), 'city_id')
+            ->when($request->boolean('missing_commission'), fn ($q) => $q->where('status', RestaurantStatus::Active->value)->whereNotIn('id', $withCommission))
             ->with(['branches', 'members.user'])
             ->orderBy('name')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
 
-        $restaurants->setCollection($restaurants->getCollection()->map(fn (Restaurant $r): array => $this->payload($r)));
+        $restaurants->setCollection($restaurants->getCollection()->map(fn (Restaurant $r): array => $this->payload($r) + [
+            'has_commission' => in_array((int) $r->id, $withCommission, true),
+        ]));
 
         return ApiResponse::paginated($restaurants);
     }
@@ -68,6 +77,10 @@ final class RestaurantController extends Controller
 
     /**
      * Approve, suspend or close, with a reason.
+     *
+     * Going live (or back live) needs a commission rule in force (QA S2):
+     * finance's rule, or the one an accepted contract made. Without it every
+     * order earns TastyLife nothing.
      */
     public function changeStatus(Request $request, string $restaurant): JsonResponse
     {
@@ -126,6 +139,13 @@ final class RestaurantController extends Controller
                     'missing' => collect($checklist['steps'])->where('done', false)->pluck('key')->values()->all(),
                 ]);
             }
+        }
+
+        if ($target === RestaurantStatus::Active && ! app(CommissionInForce::class)->has((int) $model->id)) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'status' => [__('Set this restaurant\'s commission on the finance page before it goes live.')],
+                'missing' => ['commission'],
+            ]);
         }
 
         DB::transaction(function () use ($model, $target, $reason, $request, $before): void {
@@ -269,6 +289,8 @@ final class RestaurantController extends Controller
 
         return $payload + [
             'setup' => app(RestaurantOnboarding::class)->checklist($restaurant),
+            // Needed before it may go live (QA S2).
+            'has_commission' => app(CommissionInForce::class)->has((int) $restaurant->id),
             'branches' => $restaurant->branches->map(fn ($b): array => [
                 'id' => $b->public_id,
                 'name' => $b->name,

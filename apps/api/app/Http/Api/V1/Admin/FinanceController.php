@@ -11,6 +11,7 @@ use App\Application\Settlements\Commission;
 use App\Application\Settlements\DriverCashLedger;
 use App\Application\Settlements\Reconciliation;
 use App\Application\Settlements\SettlementGenerator;
+use App\Application\Settlements\StatementCoverage;
 use App\Application\Settlements\StatementDocuments;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\Currency;
@@ -132,7 +133,8 @@ final class FinanceController extends Controller
         $receivable = $receivableByCurrency->filter(fn (int $amount): bool => $amount > 0)->sortKeys()
             ->map(fn (int $amount, string $currency): array => ['currency' => $currency, 'net_minor' => $amount])->values()->all();
 
-        $statements->setCollection($statements->getCollection()->map(fn (SettlementStatement $s): array => FinancePresenter::statement($s)));
+        $earlier = StatementCoverage::earlier($statements->getCollection());
+        $statements->setCollection($statements->getCollection()->map(fn (SettlementStatement $s): array => FinancePresenter::statement($s, earlier: $earlier)));
 
         return ApiResponse::paginated($statements, meta: ['owed_by_currency' => $owed, 'receivable_by_currency' => $receivable]);
     }

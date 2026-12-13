@@ -9,6 +9,7 @@ use App\Models\SettlementLine;
 use App\Models\SettlementStatement;
 use App\Support\Csv;
 use App\Support\Pdf\SimplePdf;
+use Carbon\CarbonImmutable;
 
 /**
  * A settlement statement as a CSV or a PDF to download (audit G-110).
@@ -35,8 +36,11 @@ final class StatementDocuments
             $statement->getAttribute('status'),
         ]);
         Csv::row($out, []);
-        Csv::row($out, ['kind', 'reference', 'occurred_at', 'gross_minor', 'commission_minor', 'adjustment_minor', 'cash_held_minor', 'offer_minor', 'net_minor', 'currency']);
+        // before_period: an order (or trip) from before the period, settled
+        // now because no earlier statement had it (QA S1).
+        Csv::row($out, ['kind', 'reference', 'occurred_at', 'gross_minor', 'commission_minor', 'adjustment_minor', 'cash_held_minor', 'offer_minor', 'net_minor', 'currency', 'before_period']);
 
+        $start = $statement->getAttribute('period_start');
         foreach ($this->lines($statement) as $line) {
             Csv::row($out, [
                 $line->getAttribute('kind'),
@@ -49,6 +53,7 @@ final class StatementDocuments
                 (int) $line->getAttribute('offer_minor'),
                 $line->getAttribute('net_minor'),
                 $statement->getAttribute('currency'),
+                $this->beforePeriod($line, $start) ? 'yes' : 'no',
             ]);
         }
 
@@ -78,6 +83,7 @@ final class StatementDocuments
                 'from' => $statement->getAttribute('period_start')?->setTimezone($tz)->format('Y-m-d'),
                 'to' => $statement->getAttribute('period_end')?->setTimezone($tz)->subSecond()->format('Y-m-d'),
             ]))
+            ->line($this->coverage($statement, $tz))
             ->line(__('Status: :status', ['status' => match ($statement->getAttribute('status')) {
                 'paid' => __('Paid'),
                 // Owed to TastyLife, taken off the next statement (PR #50 review 4).
@@ -121,6 +127,36 @@ final class StatementDocuments
         }
 
         return $pdf->render();
+    }
+
+    /**
+     * What the statement holds besides its period (QA S1): "Includes 412
+     * orders from before this period (from 2026-11-05): 41 000 000.00 CDF",
+     * or that everything is from the period.
+     */
+    private function coverage(SettlementStatement $statement, string $tz): string
+    {
+        $earlier = StatementCoverage::earlierFor($statement);
+
+        if ($earlier === null) {
+            return __('Everything on this statement is from this period.');
+        }
+
+        return __('Includes :count from before this period (from :date) that no earlier statement had: :amount', [
+            'count' => $statement->getAttribute('party_type') === 'restaurant'
+                ? trans_choice(':count order|:count orders', $earlier['line_count'])
+                : trans_choice(':count delivery|:count deliveries', $earlier['line_count']),
+            'date' => CarbonImmutable::parse($earlier['earliest_at'])->setTimezone($tz)->format('Y-m-d'),
+            'amount' => number_format($earlier['gross_minor'] / 100, 2, '.', ' ').' '.$statement->getAttribute('currency'),
+        ]);
+    }
+
+    private function beforePeriod(SettlementLine $line, mixed $start): bool
+    {
+        $at = $line->getAttribute('occurred_at');
+
+        return in_array($line->getAttribute('kind'), StatementCoverage::TRADE, true)
+            && $at instanceof \DateTimeInterface && $start instanceof \DateTimeInterface && $at < $start;
     }
 
     /** @return iterable<SettlementLine> */

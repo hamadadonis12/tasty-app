@@ -361,6 +361,28 @@ final class DemoWalkthroughTest extends TestCase
     }
 
     #[Test]
+    public function the_demo_orders_add_up(): void
+    {
+        // QA item 5: TL-DEMO02 listed 62 100 FC of dishes under an 11 500 FC
+        // subtotal. Every scripted order's subtotal is its lines, its total
+        // the subtotal and the delivery fee.
+        foreach (['TL-DEMO01', 'TL-DEMO02', 'TL-DEMO03'] as $reference) {
+            $order = Order::where('reference', $reference)->firstOrFail();
+            $lines = (int) $order->items()->sum('line_total_centimes');
+
+            $this->assertGreaterThan(0, $lines, $reference);
+            $this->assertSame($lines, (int) $order->subtotal_centimes, $reference);
+            $this->assertSame($lines + (int) $order->delivery_fee_centimes, (int) $order->total_centimes, $reference);
+        }
+
+        // An older demo database with the wrong totals is put right by the next run.
+        Order::where('reference', 'TL-DEMO02')->update(['subtotal_centimes' => 1150000, 'total_centimes' => 1400000]);
+        $this->seed(DemoSeeder::class);
+        $order = Order::where('reference', 'TL-DEMO02')->firstOrFail();
+        $this->assertSame((int) $order->items()->sum('line_total_centimes'), (int) $order->subtotal_centimes);
+    }
+
+    #[Test]
     public function the_seed_produces_the_documented_driver_scenarios(): void
     {
         $drivers = Driver::with(['user', 'currentLocation'])->get();

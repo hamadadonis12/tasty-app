@@ -10,6 +10,8 @@ use App\Application\Reporting\LiveOperationsBoard;
 use App\Application\Settlements\CashLimitReport;
 use App\Domain\Accounts\Permission;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Restaurants\CommissionInForce;
+use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
@@ -21,6 +23,7 @@ use App\Models\DriverPayoutAccount;
 use App\Models\Offer;
 use App\Models\Order;
 use App\Models\OrderRating;
+use App\Models\Restaurant;
 use App\Models\RestaurantDocument;
 use App\Models\RestaurantPayoutAccount;
 use App\Models\SupportCase;
@@ -133,6 +136,13 @@ final class DashboardSummaryController extends Controller
                 'offers_to_review' => Offer::query()->where('review_status', 'pending')->count(),
                 'reported_reviews' => OrderRating::query()->reportedAndUnhandled()->count(),
                 'network_requests' => $this->accessRequests->waitingCount(),
+                // Live restaurants earning TastyLife nothing: no commission
+                // rule in force (QA S2).
+                'restaurants_without_commission' => Restaurant::query()
+                    ->where('status', RestaurantStatus::Active->value)
+                    ->when($cityId !== null, fn ($q) => $q->where('city_id', $cityId))
+                    ->whereNotIn('id', app(CommissionInForce::class)->restaurantIds())
+                    ->count(),
                 // Drivers holding more cash than their city allows (B2).
                 'drivers_over_cash_limit' => count(array_filter(
                     $this->cashLimits->driversToCallIn(),
