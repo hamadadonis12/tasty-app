@@ -9,6 +9,7 @@ import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import { canIntervene } from "@/lib/rules";
 import type { Delivery } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n/translate";
 import { PageHeader, SummaryCard } from "@/components/page";
 import { Tabs } from "@/components/tabs";
 
@@ -47,6 +48,8 @@ export default async function DeliveryPage({
           <>
             <Pill tone={finished ? "neutral" : "info"}>{delivery.stage_label}</Pill>
             {delivery.help_requested_at && <Pill tone="bad">{t("delivery.needsHelp")}</Pill>}
+            {delivery.escalated_at && <Pill tone="bad">{t("delivery.escalated")}</Pill>}
+            {delivery.completed_by_operations && <Pill tone="neutral">{t("delivery.completedByOperations")}</Pill>}
           </>
         }
       />
@@ -65,6 +68,16 @@ export default async function DeliveryPage({
           <p className="text-sm font-medium text-red-800">
             {t("delivery.helpAsked", { when: shortDateTime(delivery.help_requested_at, locale) })}
             {delivery.help_reason ? ` — ${delivery.help_reason}` : ""}
+          </p>
+        </Card>
+      )}
+
+      {delivery.escalated_at && (
+        <Card title={t("delivery.escalated")}>
+          <p className="text-sm font-medium text-red-800">
+            {t(`delivery.escalation_${delivery.escalation_reason ?? "stuck"}` as MessageKey, {
+              when: shortDateTime(delivery.escalated_at, locale),
+            })}
           </p>
         </Card>
       )}
@@ -259,7 +272,11 @@ export default async function DeliveryPage({
                     </p>
                   </Card>
                 ) : (
-                  <DeliveryControls deliveryId={delivery.id} handoverLocked={delivery.handover?.locked ?? false} />
+                  <DeliveryControls
+                    deliveryId={delivery.id}
+                    handoverLocked={delivery.handover?.locked ?? false}
+                    canMarkDelivered={delivery.can_mark_delivered ?? false}
+                  />
                 )}
               </>
             ),

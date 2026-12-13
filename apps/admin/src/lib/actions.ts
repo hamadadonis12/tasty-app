@@ -270,6 +270,39 @@ export async function unlockHandover(
   return { ok: true, message: t("action.unlockDone") };
 }
 
+/**
+ * Mark a delivery delivered (staging report R5): the food arrived but the
+ * handover could not be confirmed in the app. The reason is required and
+ * goes to the audit trail.
+ */
+export async function markDelivered(
+  _state: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const t = await getT();
+  const delivery = String(formData.get("delivery") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+
+  if (reason.length < 3) {
+    return { ok: false, message: t("action.reasonLength") };
+  }
+
+  try {
+    await api(`/admin/deliveries/${delivery}/mark-delivered`, {
+      method: "POST",
+      body: { reason },
+      idempotencyKey: keyFor(`mark-delivered/${delivery}`, { reason }),
+    });
+  } catch (error) {
+    return await failure(error, t("action.markDeliveredFailed"));
+  }
+
+  revalidatePath(`/deliveries/${delivery}`);
+  revalidatePath("/deliveries");
+
+  return { ok: true, message: t("action.markDeliveredDone") };
+}
+
 /** Pause, resume or stop a promotion. */
 export async function changePromotionState(
   _state: ActionResult | null,

@@ -9,6 +9,7 @@ import { offerToDriver } from "@/lib/advanced-actions";
 import type { LiveDriver, LiveOperations, LiveOrder } from "@/lib/advanced-types";
 import { ApiError, ago, api, shortTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { waitLength } from "@/lib/format";
 import { codeLabel } from "@/lib/labels";
 import type { City } from "@/lib/operations-types";
 import { mapTiles } from "@/lib/zones-map";
@@ -225,7 +226,7 @@ export default async function LiveMapPage({
                   {t(`lmap.stage_${o.stage_group === "other" ? "waiting" : o.stage_group}`)}
                   {o.late && (
                     <span className="block">
-                      <Pill tone="bad">{t(`lmap.late_${o.late_reason ?? "stuck"}`, { minutes: o.minutes_late })}</Pill>
+                      <Pill tone="bad">{t(`lmap.late_${o.late_reason ?? "stuck"}`, { duration: waitLength(o.minutes_late, locale) })}</Pill>
                     </span>
                   )}
                 </td>

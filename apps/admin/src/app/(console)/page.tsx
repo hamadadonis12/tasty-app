@@ -5,7 +5,7 @@ import { ActionLink, PageHeader } from "@/components/page";
 import { Card, Pill, Stat } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, money, shortTime } from "@/lib/api";
-import { dayLabel } from "@/lib/format";
+import { dayLabel, waitLength } from "@/lib/format";
 import type { Integrations } from "@/lib/integration-types";
 import { compare, problems, type DashboardSummary, type Delta } from "@/lib/overview";
 import { currentUser } from "@/lib/session";
@@ -184,6 +184,28 @@ export default async function OverviewPage() {
         </Card>
       </div>
 
+      {(summary.escalated ?? []).length > 0 && (
+        <Card title={t("home.escalatedList")} description={t("home.escalatedHint")}>
+          <ul className="divide-y divide-line">
+            {(summary.escalated ?? []).map((o) => (
+              <li key={o.delivery_id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <span>
+                  <Link href={`/deliveries/${o.delivery_id}`} className="font-medium hover:underline">
+                    {o.order_reference ?? o.delivery_id}
+                  </Link>
+                  <span className="ml-2 text-black/60">{o.restaurant}</span>
+                </span>
+                <span className="flex items-center gap-2">
+                  <Pill tone="bad">{t(`lmap.late_${o.reason === "no_driver" ? "no_driver" : "stuck"}` as MessageKey, {
+                    duration: waitLength(o.escalated_at ? (Date.parse(summary.generated_at) - Date.parse(o.escalated_at)) / 60000 : 0, locale),
+                  })}</Pill>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {summary.late_orders.length > 0 && (
         <Card
           title={t("home.lateList")}
@@ -202,7 +224,7 @@ export default async function OverviewPage() {
                   </Link>
                   <span className="ml-2 text-black/60">{o.restaurant}</span>
                 </span>
-                <Pill tone="bad">{t(`lmap.late_${o.late_reason ?? "stuck"}` as MessageKey, { minutes: o.minutes_late })}</Pill>
+                <Pill tone="bad">{t(`lmap.late_${o.late_reason ?? "stuck"}` as MessageKey, { duration: waitLength(o.minutes_late, locale) })}</Pill>
               </li>
             ))}
           </ul>

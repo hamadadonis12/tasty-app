@@ -85,3 +85,20 @@ export function dayLabel(date: string, locale: Locale = "fr"): string {
     timeZone: "UTC",
   });
 }
+
+/**
+ * A wait in plain words (staging report bug 6): "45 min", "3 h 5 min",
+ * "7 d 20 h". The console used to say "11318 min past the arrival time"
+ * for an order stuck since five days earlier.
+ */
+export function waitLength(minutes: number, locale: Locale = "fr"): string {
+  const total = Math.max(0, Math.round(minutes));
+  const days = Math.floor(total / 1440);
+  const hours = Math.floor((total % 1440) / 60);
+  const mins = total % 60;
+  const d = locale === "fr" ? "j" : "d";
+
+  if (days > 0) return hours > 0 ? `${days} ${d} ${hours} h` : `${days} ${d}`;
+  if (hours > 0) return mins > 0 ? `${hours} h ${mins} min` : `${hours} h`;
+  return `${mins} min`;
+}

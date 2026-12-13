@@ -2,20 +2,29 @@
 
 import { useActionState } from "react";
 
-import { cancelDelivery, reassignDelivery, unlockHandover, type ActionResult } from "@/lib/actions";
+import { cancelDelivery, markDelivered, reassignDelivery, unlockHandover, type ActionResult } from "@/lib/actions";
 import { Card, ErrorPanel } from "./ui";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { useT } from "@/components/i18n-provider";
 
 /**
- * The two things an administrator can do to a delivery in flight.
+ * What an administrator can do to a delivery in flight: reassign, cancel,
+ * and - once the driver has the food - mark it delivered (report R5).
  *
- * Both take a mandatory reason, both are recorded against the administrator's
+ * Each takes a mandatory reason, both are recorded against the administrator's
  * name, and neither is a one-tap button: a delivery already on a bike affects
  * a rider's evening and a customer waiting for dinner, so the form asks for
  * the reason before it will submit at all.
  */
-export function DeliveryControls({ deliveryId, handoverLocked = false }: { deliveryId: string; handoverLocked?: boolean }) {
+export function DeliveryControls({
+  deliveryId,
+  handoverLocked = false,
+  canMarkDelivered = false,
+}: {
+  deliveryId: string;
+  handoverLocked?: boolean;
+  canMarkDelivered?: boolean;
+}) {
   const t = useT();
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -25,6 +34,16 @@ export function DeliveryControls({ deliveryId, handoverLocked = false }: { deliv
           explanation={t("delivery.unlockExplain")}
           verb={t("delivery.unlockVerb")}
           action={unlockHandover}
+          deliveryId={deliveryId}
+          destructive={false}
+        />
+      )}
+      {canMarkDelivered && (
+        <Intervention
+          title={t("delivery.markDeliveredTitle")}
+          explanation={t("delivery.markDeliveredExplain")}
+          verb={t("delivery.markDeliveredVerb")}
+          action={markDelivered}
           deliveryId={deliveryId}
           destructive={false}
         />

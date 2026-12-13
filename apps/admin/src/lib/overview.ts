@@ -21,7 +21,17 @@ export type DashboardSummary = {
   timezone: string;
   today: DaySummary;
   same_day_last_week: DaySummary;
-  live: { active_orders: number; late_orders: number; waiting_for_driver: number; online_drivers: number; free_drivers: number };
+  live: {
+    active_orders: number;
+    late_orders: number;
+    waiting_for_driver: number;
+    online_drivers: number;
+    free_drivers: number;
+    /** Handed to operations by the system (report R1, P3, bug 6); absent from older APIs. */
+    escalated?: number;
+  };
+  /** The ones waiting longest, a few by name. */
+  escalated?: { delivery_id: string; order_reference: string | null; restaurant: string | null; reason: string | null; escalated_at: string | null }[];
   by_hour: { today: { hour: number; orders: number }[]; same_day_last_week: { hour: number; orders: number }[] };
   support: { open_cases: number; waiting_chats: number };
   late_orders: { delivery_id: string; order_reference: string | null; restaurant: string | null; late_reason: string | null; minutes_late: number }[];
@@ -101,6 +111,7 @@ export function problems(
 ): Problem[] {
   const q = summary.queues;
   const list: Problem[] = [
+    { id: "escalated", count: summary.live.escalated ?? 0, href: "/deliveries?needs_help=1", needs: "admin.delivery.view", tone: "bad" },
     { id: "late", count: summary.live.late_orders, href: "/live-map?late=1", needs: "admin.delivery.view", tone: "bad" },
     { id: "unassigned", count: summary.live.waiting_for_driver, href: "/live-map?stage=waiting", needs: "admin.delivery.view", tone: "bad" },
     { id: "stuck", count: stuckDeliveries, href: "/deliveries?stuck=1", needs: "admin.delivery.view", tone: "bad" },

@@ -98,6 +98,12 @@ export type Delivery = DeliveryRow & {
   /** The driver asked operations for help (audit NF-102). */
   help_requested_at?: string | null;
   help_reason?: string | null;
+  /** Handed to operations by the system (report R1, P3, bug 6): no_driver, stuck, stuck_with_food. */
+  escalated_at?: string | null;
+  escalation_reason?: string | null;
+  /** "Mark delivered" is offered once the driver has the food (report R5). */
+  can_mark_delivered?: boolean;
+  completed_by_operations?: boolean;
   handover?: {
     locked: boolean;
     attempts_remaining: number | null;
