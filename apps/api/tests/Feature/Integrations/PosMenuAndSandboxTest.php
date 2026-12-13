@@ -20,8 +20,12 @@ use App\Models\PosConnection;
 use App\Models\PosMenuImport;
 use App\Models\Restaurant;
 use App\Models\User;
+use GuzzleHttp\Promise\Create;
+use GuzzleHttp\Psr7\Response as Psr7Response;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -148,6 +152,38 @@ final class PosMenuAndSandboxTest extends TestCase
         $this->assertSame('PLU-2', $diff['availability']['disable'][0]['external_id']);
         $this->assertSame(900000, $burger->fresh()->price_centimes);
         $this->assertSame('hidden', DB::table('branch_menu_items')->where('menu_item_id', $juice->id)->value('availability'));
+    }
+
+    /**
+     * A dish photo is read only up to the size limit (security review,
+     * December 2026): an image address that sends without end used to be
+     * held whole in the worker's memory before its size was checked.
+     */
+    #[Test]
+    public function an_image_bigger_than_the_limit_is_not_read_past_the_limit(): void
+    {
+        config(['pos.menu.fetch_images' => true, 'pos.menu.image_max_bytes' => 100_000]);
+        $sent = 0;
+        // Ten megabytes, made only as they are read.
+        $endless = Utils::streamFor(function (int $length) use (&$sent): string|false {
+            if ($sent >= 10_000_000) {
+                return false;
+            }
+            $chunk = str_repeat('x', min($length, 10_000_000 - $sent));
+            $sent += strlen($chunk);
+
+            return $chunk;
+        });
+        Http::fake(fn () => Create::promiseFor(new Psr7Response(200, ['Content-Type' => 'image/jpeg'], $endless)));
+
+        [$connection, $key] = $this->connected();
+        $menu = $this->menu();
+        $menu['items'][0]['image_url'] = 'https://cdn.example/huge.jpg';
+        $import = $this->push($key, $connection, $menu);
+
+        $this->assertLessThan(300_000, $sent, 'read no further than the limit');
+        $this->assertNull(MenuItem::query()->where('external_id', 'PLU-1')->sole()->image_path);
+        $this->assertStringContainsString('could not be fetched', implode(' ', (array) PosMenuImport::query()->where('public_id', $import['id'])->sole()->warnings));
     }
 
     #[Test]
