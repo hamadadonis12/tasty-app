@@ -202,7 +202,9 @@ final class PasswordSetup
      */
     public function change(User $user, string $current, string $new, ?int $keepTokenId): int
     {
-        if ($user->password === null || ! Hash::check($current, $user->password)) {
+        // An account with no password (a customer signing in by code) never
+        // matches: Hash::check is false for an empty or missing hash.
+        if (! Hash::check($current, $user->password)) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
                 'current_password' => [__('That is not your current password.')],
             ]);

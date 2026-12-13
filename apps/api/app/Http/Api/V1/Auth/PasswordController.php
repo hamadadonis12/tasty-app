@@ -72,7 +72,9 @@ final class PasswordController extends Controller
         if (! $user instanceof User) {
             throw DomainException::of(ErrorCode::Unauthenticated);
         }
-        $token = $user->currentAccessToken();
+        // A stand-in token (Sanctum's TransientToken) can reach here too, as
+        // in CurrentCredential: only a real token is kept by its id.
+        $token = $request->user()?->currentAccessToken();
 
         $signedOut = $this->passwords->change(
             $user,
