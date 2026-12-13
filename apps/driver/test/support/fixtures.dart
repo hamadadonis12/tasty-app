@@ -38,6 +38,8 @@ DriverProfile profileFixture({
 DispatchOffer offerFixture({
   String id = 'offer-1',
   Duration expiresIn = const Duration(seconds: 45),
+  bool foodReady = false,
+  int tipCentimes = 0,
 }) {
   return DispatchOffer.fromJson({
     'id': id,
@@ -51,10 +53,14 @@ DispatchOffer offerFixture({
       'address': 'Boulevard du 30 Juin, Gombe',
       'lat': -4.3167,
       'lng': 15.3,
-      'preparation_minutes': 20,
+      // The server sends no minutes once the food is ready (report D4).
+      'preparation_minutes': foodReady ? null : 20,
+      'food_ready': foodReady,
     },
     'dropoff': {'area': 'Kintambo', 'grid_distance': 2, 'eta_at': null},
     'order': {'reference': 'TL-DEMO01', 'item_count': 2},
+    'tip_centimes': tipCentimes,
+    'tip_currency': 'CDF',
   });
 }
 

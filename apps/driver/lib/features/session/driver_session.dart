@@ -109,16 +109,21 @@ class DriverSession extends ChangeNotifier {
 
   final Set<String> _seenEnded = {};
 
-  ({String deliveryId, int left})? _attemptsLeft;
+  ({String deliveryId, int left, ActiveDelivery basedOn})? _attemptsLeft;
 
-  /// Tries left for the handover code: the latest the server said, from a
-  /// refused code if that is newer than the delivery as last loaded.
+  /// Tries left for the handover code: the latest the server said.
+  ///
+  /// A refused code's count is newer than the delivery loaded before it, so
+  /// it wins until the delivery is loaded again; then the server's own
+  /// figure does. This used to keep the lower of the two for good, so one
+  /// stale "0" (staging report D2) stayed on screen even after the server
+  /// said 5 - or after an administrator unlocked the code.
   int? get handoverAttemptsRemaining {
     final current = delivery;
     if (current == null) return null;
     final latest = _attemptsLeft;
-    if (latest != null && latest.deliveryId == current.id) {
-      return latest.left < current.handover.attemptsRemaining ? latest.left : current.handover.attemptsRemaining;
+    if (latest != null && latest.deliveryId == current.id && identical(latest.basedOn, current)) {
+      return latest.left;
     }
     return current.handover.attemptsRemaining;
   }
@@ -1124,7 +1129,9 @@ class DriverSession extends ChangeNotifier {
     });
   }
 
-  Future<bool> submitHandoverCode(String code) async {
+  /// [cashCollectedCentimes]: what the driver confirmed taking at the door
+  /// for a cash order (staging report D3); the server checks it matches.
+  Future<bool> submitHandoverCode(String code, {int? cashCollectedCentimes}) async {
     final current = delivery;
     if (current == null) return false;
 
@@ -1142,6 +1149,7 @@ class DriverSession extends ChangeNotifier {
         kind: PendingActionKind.handover,
         deliveryId: current.id,
         code: code,
+        cashCollectedCentimes: cashCollectedCentimes,
         queuedAt: _clock(),
       );
 
@@ -1150,7 +1158,12 @@ class DriverSession extends ChangeNotifier {
         return true;
       }
 
-      final result = await _repository.verifyHandover(current.id, code: code, idempotencyKey: action.key);
+      final result = await _repository.verifyHandover(
+        current.id,
+        code: code,
+        idempotencyKey: action.key,
+        cashCollectedCentimes: cashCollectedCentimes,
+      );
 
       return result.fold(
         (completed) async {
@@ -1173,8 +1186,9 @@ class DriverSession extends ChangeNotifier {
           // The server says how many tries are left with every wrong code
           // (audit DA-11); the sheet used to keep showing the old number.
           final left = failure.details['attempts_remaining'];
-          if (left is int) {
-            _attemptsLeft = (deliveryId: current.id, left: left);
+          final shown = delivery;
+          if (left is int && shown != null) {
+            _attemptsLeft = (deliveryId: current.id, left: left, basedOn: shown);
           }
 
           _fail(failure);
@@ -1334,13 +1348,19 @@ class DriverSession extends ChangeNotifier {
     if (action.kind == PendingActionKind.handover) {
       final code = action.code;
       if (code == null) return null;
-      final result = await _repository.verifyHandover(action.deliveryId, code: code, idempotencyKey: action.key);
+      final result = await _repository.verifyHandover(
+        action.deliveryId,
+        code: code,
+        idempotencyKey: action.key,
+        cashCollectedCentimes: action.cashCollectedCentimes,
+      );
       return result.fold<ApiFailure?>((completed) {
         _applyDelivery(action.deliveryId, completed);
         return null;
       }, (failure) {
         final left = failure.details['attempts_remaining'];
-        if (left is int) _attemptsLeft = (deliveryId: action.deliveryId, left: left);
+        final shown = delivery;
+        if (left is int && shown != null) _attemptsLeft = (deliveryId: action.deliveryId, left: left, basedOn: shown);
         return failure;
       });
     }

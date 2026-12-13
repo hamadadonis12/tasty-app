@@ -470,6 +470,7 @@ class ApiDriverRepository implements DriverRepository {
     String deliveryId, {
     required String code,
     String? idempotencyKey,
+    int? cashCollectedCentimes,
   }) async {
     /*
      * The session gives each typed code a key (audit DA-17): a code whose
@@ -479,7 +480,7 @@ class ApiDriverRepository implements DriverRepository {
      */
     final result = await _client.post(
       '/driver/delivery/$deliveryId/handover',
-      body: {'code': code},
+      body: {'code': code, 'cash_collected_centimes': ?cashCollectedCentimes},
       idempotencyKey: idempotencyKey,
     );
 

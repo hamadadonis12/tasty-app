@@ -109,9 +109,9 @@ final class DriverDeliveryResource
                 'cash_to_collect_centimes' => HandoverService::cashDue(self::placedOrder($order)),
                 /*
                  * The customer's tip, all of it the driver's (tracker #54).
-                 * Shown once the driver has the job, never on an offer, so
-                 * a tip cannot decide which orders get carried. Part of the
-                 * cash above when it is collected at the door.
+                 * Also on the offer now, so the driver knows the whole pay
+                 * before accepting (staging report D5, the owner's call).
+                 * Part of the cash above when it is collected at the door.
                  */
                 'tip_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),
                 'currency' => $order->getAttribute('currency') ?? 'CDF',

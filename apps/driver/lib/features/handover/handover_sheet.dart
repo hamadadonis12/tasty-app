@@ -53,6 +53,11 @@ class _HandoverSheetState extends State<HandoverSheet> {
   bool _askedForHelp = false;
   bool _photographing = false;
 
+  /// "I collected X FC in cash", ticked before the code on a cash order
+  /// (staging report D3): the driver used to be asked nothing about the
+  /// money, which only showed up later as cash "to hand in".
+  bool _cashConfirmed = false;
+
   @override
   void initState() {
     super.initState();
@@ -69,12 +74,17 @@ class _HandoverSheetState extends State<HandoverSheet> {
   Future<void> _submit() async {
     final code = _controller.text.trim();
     if (code.isEmpty || _submitting) return;
+    if ((widget.session.delivery?.cashToCollectCentimes ?? 0) > 0 && !_cashConfirmed) return;
 
     // Disabled for the duration, so a double tap cannot spend two of the
     // driver's limited attempts on one code.
     setState(() => _submitting = true);
 
-    final accepted = await widget.session.submitHandoverCode(code);
+    final cashDue = widget.session.delivery?.cashToCollectCentimes ?? 0;
+    final accepted = await widget.session.submitHandoverCode(
+      code,
+      cashCollectedCentimes: cashDue > 0 ? cashDue : null,
+    );
 
     if (!mounted) return;
 
@@ -183,6 +193,10 @@ class _HandoverSheetState extends State<HandoverSheet> {
     final proof = delivery?.proof ?? ProofState.none;
     // The server refuses the code until there is a photo where one is required.
     final needsPhoto = proof.photoRequired && !proof.photoTaken;
+    // A cash order: the money first, then the code (report D3).
+    final cashDue = delivery?.cashToCollectCentimes ?? 0;
+    final cashText = formatMoney(cashDue, delivery?.currency ?? 'CDF');
+    final needsCash = cashDue > 0 && !_cashConfirmed;
 
     return Padding(
       // Lifts the sheet above the keyboard, so the field and the button are
@@ -265,11 +279,28 @@ class _HandoverSheetState extends State<HandoverSheet> {
               ],
               const SizedBox(height: 16),
 
+              if (cashDue > 0) ...[
+                Text(
+                  l.cashCollectFirst(cashText),
+                  key: const Key('handover-cash-hint'),
+                  style: const TextStyle(fontSize: 14, height: 1.35, fontWeight: FontWeight.w600),
+                ),
+                CheckboxListTile(
+                  key: const Key('handover-cash-collected'),
+                  value: _cashConfirmed,
+                  onChanged: locked || _submitting ? null : (value) => setState(() => _cashConfirmed = value ?? false),
+                  title: Text(l.cashCollectedConfirm(cashText)),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                ),
+                const SizedBox(height: 8),
+              ],
+
               TextField(
                 key: const Key('handover-code-field'),
                 controller: _controller,
                 focusNode: _focus,
-                enabled: !locked && !_submitting,
+                enabled: !locked && !_submitting && !needsCash,
                 keyboardType: TextInputType.number,
                 textAlign: TextAlign.center,
                 maxLength: 8,
@@ -320,7 +351,7 @@ class _HandoverSheetState extends State<HandoverSheet> {
                 key: const Key('handover-submit'),
                 label: l.confirmDelivery,
                 busy: _submitting || widget.session.isBusy,
-                onPressed: locked || needsPhoto ? null : _submit,
+                onPressed: locked || needsPhoto || needsCash ? null : _submit,
               ),
               const SizedBox(height: 4),
               DriverSecondaryAction(

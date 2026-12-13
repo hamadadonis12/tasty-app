@@ -38,6 +38,7 @@ class PendingAction {
     required this.queuedAt,
     this.toStage,
     this.code,
+    this.cashCollectedCentimes,
     this.reason,
     this.label,
   });
@@ -54,6 +55,10 @@ class PendingAction {
   /// the phone's secure storage.
   final String? code;
 
+  /// For [PendingActionKind.handover] on a cash order: the cash the driver
+  /// confirmed taking (staging report D3).
+  final int? cashCollectedCentimes;
+
   /// For [PendingActionKind.help].
   final String? reason;
 
@@ -68,6 +73,7 @@ class PendingAction {
     'queued_at': queuedAt.toUtc().toIso8601String(),
     'to_stage': ?toStage?.wireValue,
     'code': ?code,
+    'cash_collected_centimes': ?cashCollectedCentimes,
     'reason': ?reason,
     'label': ?label,
   };
@@ -97,6 +103,7 @@ class PendingAction {
       queuedAt: queuedAt,
       toStage: stage == null ? null : DeliveryStage.fromWire(stage),
       code: code,
+      cashCollectedCentimes: (json['cash_collected_centimes'] as num?)?.toInt(),
       reason: json['reason'] as String?,
       label: json['label'] as String?,
     );

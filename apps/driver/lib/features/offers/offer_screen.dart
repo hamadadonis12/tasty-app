@@ -105,7 +105,7 @@ class OfferScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                formatCdf(offer.payoutCentimes),
+                                formatMoney(offer.payoutCentimes, offer.payoutCurrency),
                                 key: const Key('offer-payout'),
                                 style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w900, height: 1.05),
                               ),
@@ -113,6 +113,18 @@ class OfferScreen extends StatelessWidget {
                                 l.youEarn,
                                 style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: TastyColors.onSurfaceVariant),
                               ),
+                              // Fee + tip before accepting (staging report D5).
+                              if (offer.tipCentimes > 0)
+                                Text(
+                                  l.offerPayWithTip(
+                                    formatMoney(offer.tipCentimes, offer.tipCurrency),
+                                    offer.tipCurrency == offer.payoutCurrency
+                                        ? formatMoney(offer.payoutCentimes + offer.tipCentimes, offer.payoutCurrency)
+                                        : '${formatMoney(offer.payoutCentimes, offer.payoutCurrency)} + ${formatMoney(offer.tipCentimes, offer.tipCurrency)}',
+                                  ),
+                                  key: const Key('offer-tip'),
+                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: DriverColors.online),
+                                ),
                             ],
                           ),
                         ),
@@ -250,7 +262,11 @@ class _Route extends StatelessWidget {
                     pickupMinutesFor(toRestaurant),
                   ),
                 ),
-              if (pickup.preparationMinutes != null)
+              // The real state of the food (staging report D4), not the
+              // branch's usual preparation time.
+              if (pickup.foodReady)
+                (Icons.check_circle_outline, l.foodIsReady)
+              else if (pickup.preparationMinutes != null)
                 (Icons.restaurant_outlined, '${l.kitchenNeedsAbout} ${l.minutes(pickup.preparationMinutes!)}'),
             ],
             line: true,

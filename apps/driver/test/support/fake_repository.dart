@@ -53,6 +53,8 @@ class FakeDriverRepository implements DriverRepository {
 
   /// Codes submitted for verification, so a test can prove the app sent what
   /// the driver typed and nothing else.
+  /// The cash confirmed with each code (report D3), null when none.
+  final List<int?> submittedCash = [];
   final List<String> submittedCodes = [];
 
   /// Holds the accept response open.
@@ -304,9 +306,11 @@ class FakeDriverRepository implements DriverRepository {
     String deliveryId, {
     required String code,
     String? idempotencyKey,
+    int? cashCollectedCentimes,
   }) async {
     calls.add('handover');
     submittedCodes.add(code);
+    submittedCash.add(cashCollectedCentimes);
     handoverKeys.add(idempotencyKey);
     if (handoverResults.isNotEmpty) return handoverResults.removeAt(0);
     return handoverResult ?? _noDelivery();

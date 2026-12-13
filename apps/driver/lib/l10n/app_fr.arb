@@ -433,5 +433,9 @@
   "payoutCoversWeek": "Pour la semaine du {from} au {to}",
   "payoutWithinDays": "L’argent est en général envoyé dans les {days} jours qui suivent le relevé.",
   "payoutFollowsStatement": "TastyLife envoie l’argent une fois le relevé établi.",
-  "payoutWaiting": "{amount} du relevé {number} est en attente de paiement."
+  "payoutWaiting": "{amount} du relevé {number} est en attente de paiement.",
+  "foodIsReady": "La commande est prête",
+  "offerPayWithTip": "+ {tip} de pourboire · {total} au total",
+  "cashCollectFirst": "Encaissez d’abord {amount} en espèces, puis demandez le code.",
+  "cashCollectedConfirm": "J’ai encaissé {amount} en espèces"
 }

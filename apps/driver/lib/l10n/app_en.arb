@@ -2053,5 +2053,39 @@
         "type": "String"
       }
     }
+  },
+  "foodIsReady": "Food is ready",
+  "@foodIsReady": {
+    "description": "Food is ready"
+  },
+  "offerPayWithTip": "+ {tip} tip · {total} in all",
+  "@offerPayWithTip": {
+    "description": "+ {tip} tip · {total} in all",
+    "placeholders": {
+      "tip": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "cashCollectFirst": "Collect {amount} in cash first, then ask for the code.",
+  "@cashCollectFirst": {
+    "description": "Collect {amount} in cash first, then ask for the code.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "cashCollectedConfirm": "I collected {amount} in cash",
+  "@cashCollectedConfirm": {
+    "description": "I collected {amount} in cash",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   }
 }

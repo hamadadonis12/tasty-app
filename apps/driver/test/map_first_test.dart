@@ -403,7 +403,7 @@ void main() {
       expect(_markerKinds(tester), contains(DriverMapMarkerKind.driver));
       expect(find.byKey(const Key('status-pill-online')), findsOneWidget);
       expect(
-        find.descendant(of: find.byKey(const Key('earnings-chip')), matching: find.text('5 300 CDF')),
+        find.descendant(of: find.byKey(const Key('earnings-chip')), matching: find.text('5 300 FC')),
         findsOneWidget,
       );
       // Today's figures in the sheet too.

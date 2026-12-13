@@ -72,7 +72,16 @@ abstract class DriverRepository {
   /// there was no signal (audit DA-17): sent again, it cannot complete the
   /// delivery twice. The server replays only a success, so a wrong code sent
   /// again still counts as a try.
-  Future<Result<ActiveDelivery>> verifyHandover(String deliveryId, {required String code, String? idempotencyKey});
+  ///
+  /// [cashCollectedCentimes] is the cash the driver confirmed taking for a
+  /// cash order (staging report D3); the server refuses a wrong amount
+  /// without counting a try.
+  Future<Result<ActiveDelivery>> verifyHandover(
+    String deliveryId, {
+    required String code,
+    String? idempotencyKey,
+    int? cashCollectedCentimes,
+  });
 
   /// A photo of the hand-over (feature #41). The server strips its location
   /// data and keeps it private; a new photo replaces the last.

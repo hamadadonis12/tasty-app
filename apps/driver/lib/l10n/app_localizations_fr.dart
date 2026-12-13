@@ -1534,4 +1534,22 @@ class AppLocalizationsFr extends AppLocalizations {
   String payoutWaiting(String amount, String number) {
     return '$amount du relevé $number est en attente de paiement.';
   }
+
+  @override
+  String get foodIsReady => 'La commande est prête';
+
+  @override
+  String offerPayWithTip(String tip, String total) {
+    return '+ $tip de pourboire · $total au total';
+  }
+
+  @override
+  String cashCollectFirst(String amount) {
+    return 'Encaissez d’abord $amount en espèces, puis demandez le code.';
+  }
+
+  @override
+  String cashCollectedConfirm(String amount) {
+    return 'J’ai encaissé $amount en espèces';
+  }
 }

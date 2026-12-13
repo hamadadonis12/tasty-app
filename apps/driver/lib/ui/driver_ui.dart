@@ -60,6 +60,9 @@ String formatCdf(int centimes) => formatMoney(centimes, 'CDF');
 /// An amount in the currency the API says it is in (RM-49): francs as whole
 /// francs, dollars with their cents, the way the customer app shows them.
 /// Nothing is converted. [signed] puts a plus on gains, for adjustments.
+///
+/// Francs read "FC", as on every other TastyLife screen: the API's currency
+/// code "CDF" was shown as it was (staging report D13).
 String formatMoney(int centimes, String currency, {bool signed = false}) {
   final sign = centimes < 0 ? '−' : (signed && centimes > 0 ? '+' : '');
   final amount = centimes.abs();
@@ -69,7 +72,7 @@ String formatMoney(int centimes, String currency, {bool signed = false}) {
     return '$sign\$$whole.${(amount % 100).toString().padLeft(2, '0')}';
   }
 
-  return '$sign$whole $currency';
+  return '$sign$whole ${currency == 'CDF' ? 'FC' : currency}';
 }
 
 String _grouped(int whole) {

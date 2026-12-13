@@ -2703,6 +2703,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{amount} on statement {number} is waiting to be paid.'**
   String payoutWaiting(String amount, String number);
+
+  /// Food is ready
+  ///
+  /// In en, this message translates to:
+  /// **'Food is ready'**
+  String get foodIsReady;
+
+  /// + {tip} tip · {total} in all
+  ///
+  /// In en, this message translates to:
+  /// **'+ {tip} tip · {total} in all'**
+  String offerPayWithTip(String tip, String total);
+
+  /// Collect {amount} in cash first, then ask for the code.
+  ///
+  /// In en, this message translates to:
+  /// **'Collect {amount} in cash first, then ask for the code.'**
+  String cashCollectFirst(String amount);
+
+  /// I collected {amount} in cash
+  ///
+  /// In en, this message translates to:
+  /// **'I collected {amount} in cash'**
+  String cashCollectedConfirm(String amount);
 }
 
 class _AppLocalizationsDelegate

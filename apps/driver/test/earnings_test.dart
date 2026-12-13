@@ -104,15 +104,15 @@ void main() {
 
   group('amounts', () {
     test('francs are whole francs, dollars keep their cents', () {
-      expect(formatMoney(250000, 'CDF'), '2 500 CDF');
+      expect(formatMoney(250000, 'CDF'), '2 500 FC');
       expect(formatMoney(123456, 'USD'), r'$1 234.56');
       expect(formatMoney(500, 'USD'), r'$5.00');
-      expect(formatCdf(1250000), '12 500 CDF');
+      expect(formatCdf(1250000), '12 500 FC');
     });
 
     test('adjustments are signed, and a penalty is never "- 200"', () {
-      expect(formatMoney(100000, 'CDF', signed: true), '+1 000 CDF');
-      expect(formatMoney(-20000000, 'CDF', signed: true), '−200 000 CDF');
+      expect(formatMoney(100000, 'CDF', signed: true), '+1 000 FC');
+      expect(formatMoney(-20000000, 'CDF', signed: true), '−200 000 FC');
       expect(formatMoney(-150, 'USD'), r'−$1.50');
     });
   });
@@ -235,24 +235,24 @@ void main() {
 
       Finder inside(String key, String text) => find.descendant(of: find.byKey(Key(key)), matching: find.text(text));
 
-      expect(find.text('6 300 CDF'), findsOneWidget);
-      expect(tester.widget<Text>(find.byKey(const Key('earnings-total-amount'))).data, '6 300 CDF');
+      expect(find.text('6 300 FC'), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const Key('earnings-total-amount'))).data, '6 300 FC');
 
       // What the total is made of, a line each.
-      expect(inside('breakdown-fees', '5 500 CDF'), findsOneWidget);
-      expect(inside('breakdown-tips', '0 CDF'), findsOneWidget);
-      expect(inside('breakdown-bonuses', '+1 000 CDF'), findsOneWidget);
-      expect(inside('breakdown-deductions', '−200 CDF'), findsOneWidget);
+      expect(inside('breakdown-fees', '5 500 FC'), findsOneWidget);
+      expect(inside('breakdown-tips', '0 FC'), findsOneWidget);
+      expect(inside('breakdown-bonuses', '+1 000 FC'), findsOneWidget);
+      expect(inside('breakdown-deductions', '−200 FC'), findsOneWidget);
 
       expect(find.byKey(const Key('earning-e1')), findsOneWidget);
       expect(find.text('Burger Lab'), findsOneWidget);
-      expect(find.text('3 000 CDF'), findsOneWidget);
-      expect(find.text('Base fee 1 500 CDF · Distance 1 500 CDF'), findsOneWidget);
+      expect(find.text('3 000 FC'), findsOneWidget);
+      expect(find.text('Base fee 1 500 FC · Distance 1 500 FC'), findsOneWidget);
 
       expect(inside('adjustment-a1', 'Bonus'), findsOneWidget);
-      expect(inside('adjustment-a1', '+1 000 CDF'), findsOneWidget);
+      expect(inside('adjustment-a1', '+1 000 FC'), findsOneWidget);
       expect(inside('adjustment-a2', 'Penalty'), findsOneWidget);
-      expect(inside('adjustment-a2', '−200 CDF'), findsOneWidget);
+      expect(inside('adjustment-a2', '−200 FC'), findsOneWidget);
 
       // How pay is sent, with the way to the account.
       expect(find.byKey(const Key('earnings-payout')), findsOneWidget);
@@ -281,7 +281,7 @@ void main() {
         FakeDriverRepository()..earningsResult = Success(EarningsSummary.fromJson(earningsJson(dollars: true))),
       );
 
-      expect(find.text('6 300 CDF'), findsOneWidget);
+      expect(find.text('6 300 FC'), findsOneWidget);
       expect(find.text(r'Also earned: $5.00'), findsOneWidget);
       expect(find.text(r'$5.00'), findsOneWidget);
     });
@@ -302,10 +302,10 @@ void main() {
       // On a card of its own, never read as part of the earnings.
       expect(find.byKey(const Key('earnings-cash-held')), findsOneWidget);
       expect(find.text('Cash to hand in'), findsOneWidget);
-      expect(tester.widget<Text>(find.byKey(const Key('earnings-cash-amount'))).data, '15 000 CDF');
+      expect(tester.widget<Text>(find.byKey(const Key('earnings-cash-amount'))).data, '15 000 FC');
       expect(find.text('Hand it in at the office. What you have not handed in is taken off your next payments, up to what you earn.'), findsOneWidget);
       // The earnings total is unchanged by it.
-      expect(find.text('6 300 CDF'), findsOneWidget);
+      expect(find.text('6 300 FC'), findsOneWidget);
     });
 
     testWidgets('no cash held, no cash card', (tester) async {
@@ -319,7 +319,7 @@ void main() {
 
       expect(find.byKey(const Key('earnings-empty')), findsOneWidget);
       expect(find.text('Nothing earned in this period yet'), findsOneWidget);
-      expect(find.text('0 CDF'), findsOneWidget);
+      expect(find.text('0 FC'), findsOneWidget);
     });
 
     testWidgets('a failed load says so instead of showing nothing earned', (tester) async {
@@ -330,7 +330,7 @@ void main() {
       );
 
       expect(find.byKey(const Key('earnings-failed')), findsOneWidget);
-      expect(find.text('0 CDF'), findsNothing);
+      expect(find.text('0 FC'), findsNothing);
     });
 
     testWidgets('a failed history says so instead of "no deliveries yet"', (tester) async {

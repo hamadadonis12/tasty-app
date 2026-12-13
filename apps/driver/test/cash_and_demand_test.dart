@@ -133,9 +133,9 @@ void main() {
 
       expect(find.byKey(const Key('hand-in-cash')), findsOneWidget);
       expect(find.text('Hand in cash'), findsOneWidget);
-      expect(find.text('120 000 CDF held of 100 000 CDF'), findsOneWidget);
+      expect(find.text('120 000 FC held of 100 000 FC'), findsOneWidget);
       expect(find.textContaining('Cash orders are paused'), findsOneWidget);
-      expect(find.text('Hand in 40 000 CDF to be back under the warning amount.'), findsOneWidget);
+      expect(find.text('Hand in 40 000 FC to be back under the warning amount.'), findsOneWidget);
       expect(find.byKey(const Key('hand-in-cash-where')), findsOneWidget);
       expect(find.byKey(const Key('hand-in-cash-progress')), findsOneWidget);
       expect(repository.calls, contains('cash'));
@@ -293,7 +293,7 @@ void main() {
       expect(find.textContaining('Next statement:'), findsOneWidget);
       expect(find.textContaining('For the week of'), findsOneWidget);
       expect(find.text('The money is usually sent within 2 days of the statement.'), findsOneWidget);
-      expect(find.text('45 000 CDF on statement DRV-2026-0001 is waiting to be paid.'), findsOneWidget);
+      expect(find.text('45 000 FC on statement DRV-2026-0001 is waiting to be paid.'), findsOneWidget);
     });
 
     testWidgets('an older server: only how pay is sent', (tester) async {

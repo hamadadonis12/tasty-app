@@ -1515,4 +1515,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String payoutWaiting(String amount, String number) {
     return '$amount on statement $number is waiting to be paid.';
   }
+
+  @override
+  String get foodIsReady => 'Food is ready';
+
+  @override
+  String offerPayWithTip(String tip, String total) {
+    return '+ $tip tip · $total in all';
+  }
+
+  @override
+  String cashCollectFirst(String amount) {
+    return 'Collect $amount in cash first, then ask for the code.';
+  }
+
+  @override
+  String cashCollectedConfirm(String amount) {
+    return 'I collected $amount in cash';
+  }
 }

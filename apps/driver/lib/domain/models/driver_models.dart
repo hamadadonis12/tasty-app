@@ -240,6 +240,8 @@ class OfferPickup {
     required this.branch,
     required this.address,
     this.preparationMinutes,
+    this.foodReady = false,
+    this.readyAt,
     this.lat,
     this.lng,
   });
@@ -247,7 +249,17 @@ class OfferPickup {
   final String restaurant;
   final String branch;
   final String address;
+
+  /// Minutes the kitchen still needs; null once the food is ready (staging
+  /// report D4: the offer said "Kitchen needs about 20 min" for food that
+  /// was already waiting).
   final int? preparationMinutes;
+
+  /// The food is ready and waiting at the counter.
+  final bool foodReady;
+
+  /// When it was ready, or when the kitchen says it will be.
+  final DateTime? readyAt;
   final double? lat;
   final double? lng;
 
@@ -255,7 +267,9 @@ class OfferPickup {
     restaurant: json['restaurant'] as String? ?? '',
     branch: json['branch'] as String? ?? '',
     address: json['address'] as String? ?? '',
-    preparationMinutes: json['preparation_minutes'] as int?,
+    preparationMinutes: (json['preparation_minutes'] as num?)?.toInt(),
+    foodReady: json['food_ready'] as bool? ?? false,
+    readyAt: DateTime.tryParse(json['ready_at'] as String? ?? ''),
     lat: (json['lat'] as num?)?.toDouble(),
     lng: (json['lng'] as num?)?.toDouble(),
   );
@@ -274,6 +288,9 @@ class DispatchOffer {
     this.itemCount,
     this.groupedWithReference,
     this.groupExtraMinutes,
+    this.payoutCurrency = 'CDF',
+    this.tipCentimes = 0,
+    this.tipCurrency = 'CDF',
   });
 
   final String id;
@@ -306,6 +323,14 @@ class DispatchOffer {
   /// How much longer, in minutes, that first customer waits.
   final int? groupExtraMinutes;
 
+  /// What the payout is in (audit NF-050).
+  final String payoutCurrency;
+
+  /// The customer's tip, all of it the driver's (staging report D5): shown
+  /// beside the fee so the whole pay is known before accepting.
+  final int tipCentimes;
+  final String tipCurrency;
+
   /// Offered on top of a delivery the driver already holds.
   bool get isGrouped => groupedWithReference != null;
 
@@ -332,6 +357,9 @@ class DispatchOffer {
       itemCount: order['item_count'] as int?,
       groupedWithReference: grouped == null ? null : (grouped['order_reference'] as String? ?? ''),
       groupExtraMinutes: (grouped?['extra_minutes'] as num?)?.toInt(),
+      payoutCurrency: json['payout_currency'] as String? ?? 'CDF',
+      tipCentimes: (json['tip_centimes'] as num?)?.toInt() ?? 0,
+      tipCurrency: json['tip_currency'] as String? ?? json['payout_currency'] as String? ?? 'CDF',
     );
   }
 
