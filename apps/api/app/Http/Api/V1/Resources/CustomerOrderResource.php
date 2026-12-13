@@ -290,6 +290,11 @@ final class CustomerOrderResource
             ],
 
             'adjustments' => OrderMoney::adjustments($order),
+            // Money agreed back on a problem they reported, shown as a
+            // refund line under the total (QA D8): how much, how it reaches
+            // them (points, their mobile-money account, or support calls a
+            // cash payer) and by when.
+            'refunds' => OrderMoney::refunds($order),
             'delivery_failure' => self::deliveryFailure($order),
 
             /*

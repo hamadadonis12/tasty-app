@@ -63,6 +63,9 @@ final class OrderProblemTest extends TestCase
     /** @param  array<string, mixed>  $body */
     private function report(array $body, ?Order $order = null): TestResponse
     {
+        // Every report says what happened (QA D7).
+        $body += ['description' => 'It was not right'];
+
         return $this->actingAs($this->user)->post('/api/v1/customer/orders/'.($order ?? $this->order)->public_id.'/disputes', $body, ['Accept' => 'application/json']);
     }
 
@@ -223,7 +226,7 @@ final class OrderProblemTest extends TestCase
         $order = $this->deliveredOrder(['delivered_at' => now()->subHour()], customer: $customer);
         $line = OrderItem::factory()->create(['order_id' => $order->id, 'quantity' => 1, 'line_total_centimes' => 200000]);
         $this->actingAs($newcomer)->post("/api/v1/customer/orders/{$order->public_id}/disputes", [
-            'reason_code' => 'missing_items', 'items' => [['line_id' => $line->public_id, 'quantity' => 1]],
+            'reason_code' => 'missing_items', 'description' => '1 × Fries', 'items' => [['line_id' => $line->public_id, 'quantity' => 1]],
         ], ['Accept' => 'application/json'])->assertJsonPath('data.result.outcome', 'case');
         $this->assertSame('new_customer', Dispute::query()->latest('id')->firstOrFail()->auto_decision['stopped_by']);
     }

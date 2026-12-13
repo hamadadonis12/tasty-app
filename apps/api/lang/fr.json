@@ -1040,5 +1040,14 @@
     "You work in some cities only, so you can only give the cities you work in.": "Vous ne travaillez que dans certaines villes : vous ne pouvez donner que ces villes.",
     "This administrator works in cities you do not. Ask someone who works in all of them.": "Cet administrateur travaille dans des villes qui ne sont pas les vôtres. Demandez à quelqu’un qui travaille dans toutes.",
     "Ready-made roles cannot be changed. Make your own role instead.": "Les rôles prêts à l’emploi ne peuvent pas être modifiés. Créez plutôt votre propre rôle.",
-    "A role with this name already exists.": "Un rôle porte déjà ce nom."
+    "A role with this name already exists.": "Un rôle porte déjà ce nom.",
+    "At most :amount can still be given back on this order.": "Au plus :amount peut encore être rendu sur cette commande.",
+    "Everything on this statement is from this period.": "Tout ce relevé concerne cette période.",
+    "Everything this order cost has already been given back.": "Tout le montant de cette commande a déjà été rendu.",
+    "Includes :count from before this period (from :date) that no earlier statement had: :amount": "Comprend :count d’avant cette période (depuis le :date) qu’aucun relevé précédent ne contenait : :amount",
+    "Say why the dispute is rejected.": "Dites pourquoi le litige est refusé.",
+    "Set this restaurant's commission on the finance page before it goes live.": "Fixez la commission de ce restaurant sur la page Finances avant sa mise en ligne.",
+    "Tell us what happened.": "Dites-nous ce qui s’est passé.",
+    ":count order|:count orders": ":count commande|:count commandes",
+    ":count delivery|:count deliveries": ":count livraison|:count livraisons"
 }

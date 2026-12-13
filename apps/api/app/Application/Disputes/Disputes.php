@@ -7,6 +7,7 @@ namespace App\Application\Disputes;
 use App\Application\Audit\AuditLogger;
 use App\Application\Support\SupportCases;
 use App\Domain\Disputes\DisputeReason;
+use App\Domain\Disputes\RefundRoute;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Payments\PaymentStatus;
 use App\Domain\Shared\ErrorCode;
@@ -20,8 +21,10 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\SettlementAdjustment;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -43,6 +46,16 @@ final class Disputes
     public const WINDOW_DAYS = 30;
 
     public const RESOLUTIONS = ['refund_customer', 'credit_restaurant', 'no_action'];
+
+    /**
+     * Resolutions that give the customer money or its worth back: a refund
+     * decided by support, and points given by the automatic rules. Together
+     * they can never pass what the order cost (QA D1).
+     */
+    public const GIVEN_BACK = ['refund_customer', 'credit_customer_points'];
+
+    /** The fewest characters a description of the problem may have (QA D7, D11). */
+    public const DESCRIPTION_MIN = 3;
 
     /** @var array<string, list<string>> */
     private const NEXT = [
@@ -72,6 +85,13 @@ final class Disputes
 
         if (! in_array($reason, DisputeReason::forParty($party), true)) {
             throw DomainException::of(ErrorCode::ValidationFailed, ['reason_code' => [__('Choose a reason from the list.')]]);
+        }
+
+        // Every report says what happened, from the customer or the
+        // restaurant (QA D7, D11): a bare "Never arrived" gives support
+        // nothing to check, and the trail nothing to show later.
+        if (mb_strlen(trim((string) $description)) < self::DESCRIPTION_MIN) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['description' => [__('Tell us what happened.')]]);
         }
 
         $lines = $this->lines($order, $items);
@@ -260,7 +280,14 @@ final class Disputes
                 throw DomainException::of(ErrorCode::InvalidStageTransition, ['from' => $from, 'to' => $to]);
             }
 
-            $order = Order::findOrFail($locked->getAttribute('order_id'));
+            // The order is locked too: two disputes on one order resolved at
+            // the same moment must not both fit under its total (QA D1).
+            $order = Order::query()->whereKey($locked->getAttribute('order_id'))->lockForUpdate()->firstOrFail();
+
+            // The restaurant (or the customer) is owed a reason (QA D12).
+            if ($to === 'rejected' && trim((string) $note) === '') {
+                throw DomainException::of(ErrorCode::ValidationFailed, ['note' => [__('Say why the dispute is rejected.')]]);
+            }
 
             if ($to === 'resolved') {
                 if (! in_array($resolution, self::RESOLUTIONS, true)) {
@@ -271,6 +298,19 @@ final class Disputes
                 if ($needsMoney && ($amount === null || $amount <= 0 || $amount > (int) $order->total_centimes)) {
                     throw DomainException::of(ErrorCode::ValidationFailed, [
                         'resolution_amount_minor' => [__('Enter an amount above zero and no more than the order total.')],
+                    ]);
+                }
+
+                // A refund counts what was already given back on this order
+                // (QA D1): 5 000 FC on one complaint and 21 000 FC on a
+                // second gave 26 000 FC back on a 24 585 FC order.
+                $left = self::refundableLeft($order);
+                if ($resolution === 'refund_customer' && (int) $amount > $left) {
+                    throw DomainException::of(ErrorCode::ValidationFailed, [
+                        'resolution_amount_minor' => [$left === 0
+                            ? __('Everything this order cost has already been given back.')
+                            : __('At most :amount can still be given back on this order.', ['amount' => self::words($left, (string) ($order->currency ?? 'CDF'))])],
+                        'refundable_minor' => $left,
                     ]);
                 }
 
@@ -308,6 +348,44 @@ final class Disputes
         });
     }
 
+    /**
+     * What the customer has already had back on an order (QA D1): every
+     * refund or points settlement of its disputes, or - when the whole
+     * payment went back through the provider (a cancellation, a refund from
+     * a support chat, or finance refunding a flagged payment, which the
+     * providers only do in full) - that payment, whichever is more. The two
+     * are not added: a payment flagged by a dispute refund and then given
+     * back by hand holds that refund.
+     */
+    public static function givenBack(Order $order): int
+    {
+        $disputes = (int) Dispute::query()
+            ->where('order_id', $order->getKey())
+            ->where('status', 'resolved')
+            ->whereIn('resolution_code', self::GIVEN_BACK)
+            ->sum('resolution_amount_minor');
+
+        $payments = (int) Payment::query()
+            ->where('order_id', $order->getKey())
+            ->where('purpose', Payment::FOR_ORDER)
+            ->where(fn ($q) => $q->whereNotNull('refund_requested_at')->orWhereNotNull('refunded_at')->orWhere('status', PaymentStatus::Refunded->value))
+            ->sum('amount_centimes');
+
+        return max($disputes, $payments);
+    }
+
+    /** What can still be given back on an order: its total less what already was. */
+    public static function refundableLeft(Order $order): int
+    {
+        return max(0, (int) $order->total_centimes - self::givenBack($order));
+    }
+
+    /** "5 000 FC" or "12 USD", for a message. */
+    private static function words(int $minor, string $currency): string
+    {
+        return number_format(intdiv($minor, 100), 0, ',', ' ').' '.($currency === 'USD' ? 'USD' : 'FC');
+    }
+
     /** The largest photo a report takes, in kilobytes (plan S2). */
     public static function photoMaxKilobytes(): int
     {
@@ -332,8 +410,9 @@ final class Disputes
      * A report as the customer who sent it sees it (plan S2, S3): the case
      * reference they were given, when support promised to answer (the case's
      * response target, from the support targets by priority) while nobody
-     * has yet, and their photos behind short-lived links. No staff notes,
-     * no assignee, no amounts.
+     * has yet, their photos behind short-lived links, and - once settled -
+     * the money agreed back and how it reaches them (QA D8). No staff
+     * notes, no assignee.
      *
      * @return array<string, mixed>
      */
@@ -356,7 +435,61 @@ final class Disputes
             // "We will reply before 20:30": until support first answers.
             'reply_by' => $waiting ? $case?->getAttribute('respond_by')?->toIso8601String() : null,
             'photos' => $this->photos->forCustomer($dispute),
+            // Money agreed back: how much, how it reaches them, by when (QA D8).
+            'refund' => self::refundFor($dispute),
             'created_at' => $dispute->getAttribute('created_at')?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * The money a resolved report gives back, as the customer is told it
+     * (QA D8): "5 000 FC back to your M-Pesa account by Tuesday", "support
+     * will call you to send 5 000 FC by Monday" for a cash payer, or the
+     * points already added. Null while open, or when nothing is given back.
+     *
+     * @return array{amount_minor: int, currency: string, route: string, points: ?int, agreed_at: ?string, expected_by: ?string, paid_back_at: ?string}|null
+     */
+    public static function refundFor(Dispute $dispute): ?array
+    {
+        $amount = (int) $dispute->getAttribute('resolution_amount_minor');
+
+        if ($dispute->getAttribute('status') !== 'resolved' || $amount <= 0) {
+            return null;
+        }
+
+        // The customer's lists load the order with a few columns only; how
+        // it was paid is needed here.
+        $order = $dispute->getRelationValue('order');
+        $order = $order instanceof Order && array_key_exists('payment_method', $order->getAttributes())
+            ? $order
+            : Order::query()->whereKey($dispute->getAttribute('order_id'))->first();
+        if ($order === null) {
+            return null;
+        }
+
+        $route = RefundRoute::for((string) $dispute->getAttribute('resolution_code'), $order->paymentMethod()->isPrepaid());
+        if ($route === null) {
+            return null;
+        }
+
+        $agreed = $dispute->getAttribute('resolved_at');
+        $agreed = $agreed instanceof CarbonInterface ? $agreed : null;
+        // A provider refund finished: the money is back.
+        $paidBack = $route === RefundRoute::MobileMoney
+            ? Payment::query()->where('order_id', $order->getKey())->where('purpose', Payment::FOR_ORDER)->whereNotNull('refunded_at')->max('refunded_at')
+            : null;
+        $decision = (array) ($dispute->getAttribute('auto_decision') ?? []);
+
+        return [
+            'amount_minor' => $amount,
+            'currency' => (string) ($dispute->getAttribute('currency') ?? $order->currency ?? 'CDF'),
+            // points, mobile_money (back to the account they paid with) or
+            // support_pays (a cash payer: support calls and sends it).
+            'route' => $route->value,
+            'points' => $route === RefundRoute::Points && isset($decision['points']) ? (int) $decision['points'] : null,
+            'agreed_at' => $agreed?->toIso8601String(),
+            'expected_by' => $paidBack === null ? $route->expectedBy($agreed)?->toIso8601String() : null,
+            'paid_back_at' => $paidBack === null ? null : Carbon::parse((string) $paidBack)->toIso8601String(),
         ];
     }
 
@@ -365,13 +498,44 @@ final class Disputes
      * (reference, answer and resolution targets) and the customer's photos,
      * fetched one by one through the console's own audited route.
      *
-     * @return array{case: array<string, mixed>|null, photos: list<array<string, mixed>>}
+     * And what support needs before deciding (QA D1, D7): every other
+     * report on the same order with how it ended, the money already given
+     * back on it and how much can still be, whether this is a repeat
+     * complaint, and how the customer paid (a cash payer is paid back by
+     * support, not through a provider).
+     *
+     * @return array<string, mixed>
      */
     public function forStaff(Dispute $dispute): array
     {
         $case = SupportCases::forDispute((int) $dispute->getKey());
+        $order = Order::query()->whereKey($dispute->getAttribute('order_id'))->first();
+        $others = Dispute::query()
+            ->where('order_id', $dispute->getAttribute('order_id'))
+            ->whereKeyNot($dispute->getKey())
+            ->orderBy('id')
+            ->get();
 
         return [
+            'other_disputes' => $others->map(fn (Dispute $d): array => [
+                'id' => $d->getAttribute('public_id'),
+                'opened_by_party' => $d->getAttribute('opened_by_party'),
+                'reason_code' => $d->getAttribute('reason_code'),
+                'reason' => DisputeReason::tryFrom((string) $d->getAttribute('reason_code'))?->label(),
+                'description' => $d->getAttribute('description'),
+                'status' => $d->getAttribute('status'),
+                'resolution_code' => $d->getAttribute('resolution_code'),
+                'resolution_amount_minor' => $d->getAttribute('resolution_amount_minor'),
+                'settled_automatically' => $d->getAttribute('auto_resolved_at') !== null,
+                'created_at' => $d->getAttribute('created_at')?->toIso8601String(),
+                'resolved_at' => $d->getAttribute('resolved_at')?->toIso8601String(),
+            ])->values()->all(),
+            // The same party complained about this order before (QA D7).
+            'repeat_complaint' => $others->contains(fn (Dispute $d): bool => $d->getAttribute('opened_by_party') === $dispute->getAttribute('opened_by_party')
+                && (int) $d->getKey() < (int) $dispute->getKey()),
+            'given_back_minor' => $order === null ? 0 : self::givenBack($order),
+            'refundable_minor' => $order === null ? 0 : self::refundableLeft($order),
+            'payment_method' => $order?->paymentMethod()->value,
             'case' => $case === null ? null : [
                 'id' => $case->getAttribute('public_id'),
                 'reference' => $case->getAttribute('reference'),

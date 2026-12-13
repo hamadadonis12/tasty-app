@@ -296,6 +296,14 @@ final class AuthController extends Controller
                 'restaurant' => $o->getRelationValue('branch')?->getRelationValue('restaurant')?->getAttribute('name'),
                 'placed_at' => $o->getAttribute('created_at')?->toIso8601String(),
                 'total_centimes' => $o->getAttribute('total_centimes'),
+                // The driver's tip and what the customer paid in all, as the
+                // order page shows it (QA Q3): 24 585 FC of food and fees and
+                // a 1 000 FC tip is 25 585 FC paid.
+                'tip_centimes' => (int) ($o->getAttribute('tip_centimes') ?? 0),
+                // A checkout tip is paid with the order (OrderTips::amountDue;
+                // Customers may not call Ordering, so the same rule here).
+                'amount_due_centimes' => (int) $o->getAttribute('total_centimes')
+                    + ($o->getAttribute('tip_source') === 'checkout' ? (int) ($o->getAttribute('tip_centimes') ?? 0) : 0),
                 'currency' => $o->getAttribute('currency') ?? 'CDF',
                 'items' => $o->getRelationValue('items')->map(fn ($i): array => [
                     'name' => $i->getAttribute('name'),

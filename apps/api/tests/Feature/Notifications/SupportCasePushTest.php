@@ -60,7 +60,7 @@ final class SupportCasePushTest extends TestCase
         $order = $this->deliveredOrder();
 
         return (string) $this->actingAs($this->me)->postJson("/api/v1/customer/orders/{$order->public_id}/disputes", [
-            'reason_code' => 'missing_items',
+            'reason_code' => 'missing_items', 'description' => '1 × Fanta',
         ], ['Idempotency-Key' => (string) Str::uuid()])->assertCreated()->json('data.id');
     }
 
@@ -129,7 +129,7 @@ final class SupportCasePushTest extends TestCase
     {
         $order = $this->deliveredOrder();
         $dispute = (string) $this->actingAs($this->owner)->postJson("/api/v1/owner/orders/{$order->public_id}/disputes",
-            ['reason_code' => 'commission_incorrect'], ['Idempotency-Key' => 'o-1'])->assertCreated()->json('data.id');
+            ['reason_code' => 'commission_incorrect', 'description' => 'Charged 20% instead of 15%'], ['Idempotency-Key' => 'o-1'])->assertCreated()->json('data.id');
 
         $this->move($dispute, 'investigating');
 

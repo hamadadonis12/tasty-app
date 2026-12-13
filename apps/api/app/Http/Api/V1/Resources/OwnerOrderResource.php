@@ -8,6 +8,7 @@ use App\Application\Orders\OrderAdjustments;
 use App\Application\Orders\OrderScheduling;
 use App\Domain\Accounts\Permission;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Disputes\DisputeReason;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\PhoneMasker;
@@ -134,6 +135,26 @@ final class OwnerOrderResource
 
             // Items taken off after the order was placed (G-131).
             'adjustments' => OrderMoney::adjustments($order),
+            // The discount and who pays it (QA R3): without it, subtotal plus
+            // delivery did not add up to the total, and the restaurant could
+            // not see that TastyLife paid a voucher.
+            'discount' => OrderMoney::discount($order),
+            // Refunds and credits settled on this order's disputes, and
+            // whether each comes off the restaurant's next statement (QA D10).
+            'refunds' => OrderMoney::refunds($order, forRestaurant: true),
+            // Disputes on this order, so the restaurant adds details to an
+            // open one instead of being refused a second (QA D11).
+            'disputes' => $order->disputes()->orderBy('id')->get()->map(fn ($d): array => [
+                'id' => (string) $d->getAttribute('public_id'),
+                'opened_by_party' => (string) $d->getAttribute('opened_by_party'),
+                'reason_code' => (string) $d->getAttribute('reason_code'),
+                'reason' => DisputeReason::tryFrom((string) $d->getAttribute('reason_code'))?->label(),
+                'description' => $d->getAttribute('description'),
+                'status' => (string) $d->getAttribute('status'),
+                'resolution_code' => $d->getAttribute('resolution_code'),
+                'resolution_amount_minor' => $d->getAttribute('resolution_amount_minor'),
+                'created_at' => $d->getAttribute('created_at')?->toIso8601String(),
+            ])->values()->all(),
             // Which lines can still be reduced, and by how much.
             'adjustable' => in_array($order->status, OrderAdjustments::ADJUSTABLE, true),
             'item_lines' => self::itemLines($order),
