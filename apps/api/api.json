@@ -82801,6 +82801,7 @@
                                                                     "items": {
                                                                         "type": "string",
                                                                         "enum": [
+                                                                            "switched_off",
                                                                             "push_service_off",
                                                                             "api_fcm_missing",
                                                                             "service_never_heard",

@@ -42170,7 +42170,7 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             ok: boolean;
-                            problems: ("push_service_off" | "api_fcm_missing" | "service_never_heard" | "service_silent" | "service_not_reading" | "fcm_missing" | "apple_key_missing" | "handover_failing" | "outbox_backlog" | "no_tokens")[];
+                            problems: ("switched_off" | "push_service_off" | "api_fcm_missing" | "service_never_heard" | "service_silent" | "service_not_reading" | "fcm_missing" | "apple_key_missing" | "handover_failing" | "outbox_backlog" | "no_tokens")[];
                             kafka: boolean;
                             api_sender_configured: boolean;
                             service: unknown[] | null;

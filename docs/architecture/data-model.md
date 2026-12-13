@@ -744,6 +744,9 @@ It is not a language preference of the person (tracker N-10, rule in
 | `proof_photo_removed_at` | timestamp(0) with time zone | yes |  |
 | `left_at_door` | boolean |  | `false` |
 | `driver_nearby_at` | timestamp(0) with time zone | yes |  |
+| `escalated_at` | timestamp(0) with time zone | yes |  |
+| `escalation_reason` | character varying(40) | yes |  |
+| `completed_by_operations` | boolean | yes |  |
 
 - Rule: `CHECK ((driver_slot = ANY (ARRAY[1, 2])))`
 - Rule: `CHECK ((payout_currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
@@ -1284,6 +1287,8 @@ It is not a language preference of the person (tracker N-10, rule in
 | `updated_at` | timestamp(0) with time zone | yes |  |
 | `expires_on` | date | yes |  |
 | `file_removed_at` | timestamp(0) with time zone | yes |  |
+| `opened_at` | timestamp(0) with time zone | yes |  |
+| `opened_by` | bigint | yes |  |
 
 - Rule: `CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying, 'superseded'::character varying])::text[]))) NOT VALID`
 - Rule: `CHECK (((type)::text = ANY ((ARRAY['id_card'::character varying, 'licence'::character varying, 'insurance'::character varying, 'photo'::character varying])::text[]))) NOT VALID`
@@ -1690,6 +1695,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `launched_at` | timestamp(0) with time zone | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `template` | character varying(32) | yes |  |
 
 - Rule: `CHECK (((frequency_cap >= 1) AND (frequency_cap <= 21)))`
 - Rule: `CHECK (((deep_link_type IS NULL) OR ((deep_link_type)::text = ANY ((ARRAY['restaurant'::character varying, 'dish'::character varying, 'offer'::character varying, 'screen'::character varying])::text[]))))`
@@ -2733,6 +2739,23 @@ Partitioned by day; one partition per day plus a catch-all.
 - Link: `FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (public_id)`
 
+### `push_results`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `notification_id` | character varying(64) |  |  |
+| `device_id` | bigint | yes |  |
+| `user_id` | bigint | yes |  |
+| `app` | character varying(16) | yes |  |
+| `service` | character varying(16) |  |  |
+| `platform` | character varying(16) | yes |  |
+| `status` | character varying(16) |  |  |
+| `reason` | character varying(32) | yes |  |
+| `error` | character varying(300) | yes |  |
+| `attempts` | smallint |  | `'0'::smallint` |
+| `created_at` | timestamp(0) with time zone |  |  |
+
 ### `realtime_events`
 
 | Column | Type | Null | Default |
@@ -2841,6 +2864,8 @@ Partitioned by day; one partition per day plus a catch-all.
 | `ip_address` | character varying(45) | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `resubmissions` | jsonb | yes |  |
+| `resubmitted_at` | timestamp(0) with time zone | yes |  |
 
 - Rule: `CHECK (((status)::text = ANY ((ARRAY['submitted'::character varying, 'approved'::character varying, 'rejected'::character varying])::text[])))`
 - Link: `FOREIGN KEY (decided_by) REFERENCES users(id) ON DELETE SET NULL`
@@ -3142,6 +3167,24 @@ Partitioned by day; one partition per day plus a catch-all.
 | `updated_at` | timestamp(0) with time zone | yes |  |
 
 - Unique: `UNIQUE (name, guard_name)`
+
+### `sent_emails`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `recipient_masked` | character varying(200) |  |  |
+| `recipient_hash` | character varying(64) |  |  |
+| `kind` | character varying(80) |  |  |
+| `subject` | character varying(255) |  |  |
+| `status` | character varying(16) |  |  |
+| `mailer` | character varying(40) | yes |  |
+| `error` | character varying(500) | yes |  |
+| `created_at` | timestamp(0) with time zone |  |  |
+
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['sent'::character varying, 'not_delivered'::character varying, 'not_sent'::character varying, 'failed'::character varying])::text[])))`
+- Unique: `UNIQUE (public_id)`
 
 ### `settlement_adjustments`
 
