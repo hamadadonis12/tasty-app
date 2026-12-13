@@ -1,4 +1,5 @@
 import { ActionForm } from "@/components/action-form";
+import { LimitedChoices } from "@/components/limited-choices";
 import type { FormResult } from "@/lib/catalogue-actions";
 import { Card, Empty, ErrorPanel, Stat } from "@/components/ui";
 import { ApiError, api, apiPage } from "@/lib/api";
@@ -105,26 +106,8 @@ export default async function ListingPage() {
       <Card title={t("listing.howListed")}>
         <ActionForm action={saveListing} submitLabel={t("common.save")} className="space-y-4 text-sm">
           <input type="hidden" name="restaurant" value={restaurant.id} />
-          <fieldset>
-            <legend className="font-semibold">{t("listing.cuisines", { max: profile.limits.cuisines })}</legend>
-            <div className="mt-2 flex flex-wrap gap-3">
-              {profile.cuisines.map((c) => (
-                <label key={c.code} className="flex min-h-11 items-center gap-2 rounded-xl border border-black/10 px-3">
-                  <input type="checkbox" name="cuisines" value={c.code} defaultChecked={c.selected} /> {c.name}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend className="font-semibold">{t("listing.tags", { max: profile.limits.tags })}</legend>
-            <div className="mt-2 flex flex-wrap gap-3">
-              {profile.tags.map((tag) => (
-                <label key={tag.code} className="flex min-h-11 items-center gap-2 rounded-xl border border-black/10 px-3">
-                  <input type="checkbox" name="tags" value={tag.code} defaultChecked={tag.selected} /> {tag.name}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <LimitedChoices name="cuisines" legend={t("listing.cuisines", { max: profile.limits.cuisines })} max={profile.limits.cuisines} options={profile.cuisines} />
+          <LimitedChoices name="tags" legend={t("listing.tags", { max: profile.limits.tags })} max={profile.limits.tags} options={profile.tags} />
         </ActionForm>
       </Card>
 

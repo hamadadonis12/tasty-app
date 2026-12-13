@@ -106,7 +106,9 @@ final class CatalogueAndRatingsTest extends TestCase
 
         $this->actingAs($this->owner)->putJson("/api/v1/owner/restaurants/{$this->restaurant->public_id}/profile", [
             'cuisines' => ['grill', 'pizza', 'burgers', 'chicken'], 'tags' => [],
-        ])->assertStatus(422);
+        ])->assertStatus(422)
+            // In plain words (staging report, S14).
+            ->assertJsonPath('error.details.cuisines.0', 'Choose at most 3 cuisines.');
 
         // A switched-off cuisine is no longer offered.
         Cuisine::where('code', 'grill')->update(['active' => false]);

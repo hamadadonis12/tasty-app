@@ -1047,5 +1047,9 @@
     "This category still has :count dish. Move or remove it first.|This category still has :count dishes. Move or remove them first.": "Cette catégorie contient encore :count plat. Déplacez-le ou retirez-le d'abord.|Cette catégorie contient encore :count plats. Déplacez-les ou retirez-les d'abord.",
     "The dishes in this combo cost :amount bought separately. Set a lower price so the combo saves the customer money, or confirm that it saves nothing.": "Les plats de ce menu coûtent :amount achetés séparément. Fixez un prix plus bas pour que le menu fasse économiser le client, ou confirmez qu'il ne fait rien économiser.",
     "Enter a real date.": "Saisissez une vraie date.",
-    "The end date must be on or after the start date.": "La date de fin doit être le même jour que la date de début ou après."
+    "The end date must be on or after the start date.": "La date de fin doit être le même jour que la date de début ou après.",
+    "Choose at most :max cuisines.": "Choisissez au plus :max cuisines.",
+    "Choose at most :max tags.": "Choisissez au plus :max étiquettes.",
+    "One of the cuisines chosen is no longer offered. Reload the page and choose again.": "Une des cuisines choisies n'est plus proposée. Rechargez la page et choisissez à nouveau.",
+    "One of the tags chosen is no longer offered. Reload the page and choose again.": "Une des étiquettes choisies n'est plus proposée. Rechargez la page et choisissez à nouveau."
 }
