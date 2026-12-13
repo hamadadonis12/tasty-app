@@ -291,6 +291,30 @@ final class MarketingCampaignTest extends TestCase
     }
 
     #[Test]
+    public function a_launched_campaign_is_changed_only_by_someone_allowed_to_send_it(): void
+    {
+        // Security review: a person who may only prepare campaigns rewrote
+        // one already approved and waiting for its time.
+        $this->customer();
+        $id = $this->create($this->campaign(['send_at' => now()->addHour()->toIso8601String()]));
+        $this->launch($id)->assertOk()->assertJsonPath('data.status', 'scheduled');
+
+        $marketer = User::factory()->create();
+        $marketer->givePermissionTo('admin.marketing.manage');
+        $rewritten = $this->campaign(['name' => 'Rewritten', 'send_at' => now()->addHour()->toIso8601String()]);
+        $rewritten['variants'][0]['body_en'] = 'Something nobody approved.';
+
+        $this->actingAs($marketer)->patchJson("/api/v1/admin/marketing/campaigns/{$id}", $rewritten)->assertForbidden();
+        $this->assertSame('Weekend treat', MarketingCampaign::query()->where('public_id', $id)->value('name'));
+
+        // A draft is still theirs to prepare; a sender may change a launched one.
+        $draft = $this->create($this->campaign());
+        $this->actingAs($marketer)->patchJson("/api/v1/admin/marketing/campaigns/{$draft}", $rewritten)->assertOk();
+        $this->actingAs($this->admin)->patchJson("/api/v1/admin/marketing/campaigns/{$id}", $rewritten)->assertOk()
+            ->assertJsonPath('data.name', 'Rewritten');
+    }
+
+    #[Test]
     public function a_scheduled_campaign_starts_on_time_and_a_recurring_one_moves_to_its_next_day(): void
     {
         $this->customer();

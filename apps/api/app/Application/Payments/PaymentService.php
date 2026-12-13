@@ -11,6 +11,7 @@ use App\Application\Orders\OrderTips;
 use App\Application\Realtime\EventBus;
 use App\Application\Risk\PromoLimits;
 use App\Domain\Customers\PhoneNumber;
+use App\Domain\Disputes\MoneyGivenBack;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentMethod;
@@ -515,6 +516,17 @@ final class PaymentService
 
             if ($payment->refund_required_at !== null || $payment->refunded_at !== null) {
                 throw DomainException::of(ErrorCode::ValidationFailed, ['order' => [__('This payment is already being given back.')]]);
+            }
+
+            // Nothing given back on the order's reports already (security
+            // review): checked again here, under the order's lock, which a
+            // report's automatic settlement takes too.
+            $already = app(MoneyGivenBack::class)->onOrder((int) $order->id);
+            if ($already > 0) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'order' => [__('Part of this order was already made good on a reported problem. Settle the rest on that report, not with a full refund.')],
+                    'given_back_minor' => $already,
+                ]);
             }
 
             $payment->forceFill(['refund_required_at' => now()])->save();

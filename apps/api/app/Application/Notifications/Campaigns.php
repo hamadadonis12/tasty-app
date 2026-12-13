@@ -74,12 +74,22 @@ final class Campaigns
     }
 
     /**
+     * A campaign that is no longer a draft was approved by someone allowed
+     * to message many people; only such a person ($mayChangeLaunched) may
+     * change it.
+     *
      * @param  array<string, mixed>  $data
      */
-    public function update(MarketingCampaign $campaign, array $data, User $actor): MarketingCampaign
+    public function update(MarketingCampaign $campaign, array $data, User $actor, bool $mayChangeLaunched = false): MarketingCampaign
     {
-        return DB::transaction(function () use ($campaign, $data, $actor): MarketingCampaign {
+        return DB::transaction(function () use ($campaign, $data, $actor, $mayChangeLaunched): MarketingCampaign {
             $campaign = MarketingCampaign::query()->whereKey($campaign->getKey())->lockForUpdate()->firstOrFail();
+
+            // Checked again on the locked row: launched in the meantime, it
+            // needs the right to send to many people (security review).
+            if (! $mayChangeLaunched && $campaign->getAttribute('status') !== 'draft') {
+                throw DomainException::of(ErrorCode::Forbidden);
+            }
 
             if (! in_array($campaign->getAttribute('status'), ['draft', 'scheduled', 'paused'], true)) {
                 throw DomainException::of(ErrorCode::InvalidStageTransition, [

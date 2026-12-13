@@ -181,7 +181,21 @@ final class MarketingController extends Controller
     public function update(Request $request, string $campaign): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminMarketingManage);
-        $model = $this->campaigns->update($this->find($campaign), $request->validate(self::campaignRules()), $request->user());
+        $found = $this->find($campaign);
+
+        /*
+         * A launched campaign (waiting for its time, or paused) was approved
+         * by someone allowed to message many people. Changing its words or
+         * its audience is approving it again (security review): without
+         * this, a person who may only prepare campaigns could rewrite one
+         * that is about to go out, or point it at every customer.
+         */
+        if ($found->getAttribute('status') !== 'draft') {
+            $this->requirePermission($request, Permission::AdminBroadcastSend);
+        }
+
+        $model = $this->campaigns->update($found, $request->validate(self::campaignRules()), $request->user(),
+            $request->user()->hasPermissionTo(Permission::AdminBroadcastSend->value));
 
         return ApiResponse::data($this->campaign($model->load('segment')) + [
             'variants' => $model->variants->map(fn (MarketingVariant $v): array => $this->variant($v))->values()->all(),

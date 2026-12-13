@@ -12,6 +12,7 @@ use App\Application\Deliveries\DeliveryCalls;
 use App\Application\Deliveries\OrderDeliveryEstimates;
 use App\Application\Devices\PushDevicesPersonalData;
 use App\Application\Devices\PushResultHandler;
+use App\Application\Disputes\DisputeMoneyGivenBack;
 use App\Application\Drivers\CustomerFacingDrivers;
 use App\Application\Growth\LiveRestaurantCodes;
 use App\Application\Integrations\CurrentStoreControls;
@@ -53,6 +54,7 @@ use App\Domain\Deliveries\DriverAdjustments;
 use App\Domain\Deliveries\DriverCash;
 use App\Domain\Deliveries\DriverPayouts;
 use App\Domain\Deliveries\DropoffPoints;
+use App\Domain\Disputes\MoneyGivenBack;
 use App\Domain\Drivers\DriverCards;
 use App\Domain\Menus\PopularDishes;
 use App\Domain\Notifications\OrderUpdatePreferences;
@@ -273,6 +275,10 @@ class AppServiceProvider extends ServiceProvider
         // When a late order may be cancelled for a refund (plan S4) depends
         // on its delivery's arrival estimate: Ordering asks, Fulfilment answers.
         $this->app->bind(DeliveryEstimates::class, OrderDeliveryEstimates::class);
+        // Before a whole payment goes back from a support chat, what was
+        // already given back on the order's reports (security review):
+        // Payments asks, Support answers.
+        $this->app->bind(MoneyGivenBack::class, DisputeMoneyGivenBack::class);
         // The cash a driver holds: Fulfilment records and shows it, Payments
         // keeps the ledger (review F4).
         $this->app->bind(DriverCash::class, DriverCashLedger::class);

@@ -1101,5 +1101,8 @@
   "This person has the app but no phone with a push token. On the phone, allow notifications for the app and open it again.": "Cette personne a l’application mais aucun téléphone avec un jeton de notification. Sur le téléphone, autorisez les notifications pour l’application puis rouvrez-la.",
   "This person has no phone signed in to this app.": "Cette personne n’a aucun téléphone connecté à cette application.",
   "Test notification": "Notification de test",
-  "This is a test from TastyLife. If you can read it, notifications work on this phone.": "Ceci est un test de TastyLife. Si vous pouvez le lire, les notifications fonctionnent sur ce téléphone."
+  "This is a test from TastyLife. If you can read it, notifications work on this phone.": "Ceci est un test de TastyLife. Si vous pouvez le lire, les notifications fonctionnent sur ce téléphone.",
+  "Part of this order was already made good on a reported problem. Settle the rest on that report, not with a full refund.": "Une partie de cette commande a déjà été compensée sur un problème signalé. Réglez le reste sur ce signalement, pas par un remboursement complet.",
+  "This amount is above your limit. Ask finance to settle it.": "Ce montant dépasse votre limite. Demandez à la finance de le régler.",
+  "This order was cancelled: anything paid online goes back in full with the cancellation, and a cash order was never paid.": "Cette commande a été annulée : ce qui a été payé en ligne est remboursé en entier avec l’annulation, et une commande en espèces n'a jamais été payée."
 }
