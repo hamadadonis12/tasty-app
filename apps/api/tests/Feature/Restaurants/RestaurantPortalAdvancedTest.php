@@ -285,6 +285,34 @@ final class RestaurantPortalAdvancedTest extends TestCase
         $this->assertTrue(MenuItem::where('name', 'Lab Double')->where('price_centimes', 1200000)->where('menu_category_id', $this->category->id)->exists());
     }
 
+    #[Test]
+    public function an_import_refuses_dish_names_a_spreadsheet_would_run_as_a_formula(): void
+    {
+        // Staging report, S6.
+        $edited = "id,category,name,price,availability,description\n"
+            .',Burgers,"=HYPERLINK(""http://evil.example"",""Click"")",5000,available,'."\n"
+            .",Burgers,@SUM(A1),5000,available,\n"
+            .",Burgers,Safe dish,5000,available,+cmd|' /C calc'!A0\n";
+
+        $file = UploadedFile::fake()->createWithContent('menu.csv', $edited);
+        $check = $this->actingAs($this->owner)->post($this->base('/menu/import'), ['file' => $file, 'dry_run' => '1'],
+            ['Accept' => 'application/json', 'Idempotency-Key' => 'f-1'])->assertOk();
+        $check->assertJsonPath('data.valid', false)->assertJsonPath('data.summary.problems', 3);
+        $this->assertStringContainsString('formula', (string) $check->json('data.rows.0.errors.0'));
+        $this->assertStringContainsString('formula', (string) $check->json('data.rows.1.errors.0'));
+        $this->assertStringContainsString('formula', (string) $check->json('data.rows.2.errors.0'));
+
+        // A dish already called like that (from before this check) exports
+        // as plain text and comes back unchanged, not refused.
+        $this->dish->forceFill(['name' => '=1+1'])->save();
+        $csv = (string) $this->actingAs($this->owner)->get($this->base('/menu/export'))->assertOk()->getContent();
+        $this->assertStringContainsString(",'=1+1,", $csv);
+        $again = UploadedFile::fake()->createWithContent('menu.csv', $csv);
+        $this->actingAs($this->owner)->post($this->base('/menu/import'), ['file' => $again, 'dry_run' => '1'],
+            ['Accept' => 'application/json', 'Idempotency-Key' => 'f-2'])->assertOk()
+            ->assertJsonPath('data.valid', true)->assertJsonPath('data.summary.unchanged', 1);
+    }
+
     // ----- Dish photos ---------------------------------------------------------
 
     #[Test]

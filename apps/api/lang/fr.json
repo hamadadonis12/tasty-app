@@ -1041,5 +1041,7 @@
     "This administrator works in cities you do not. Ask someone who works in all of them.": "Cet administrateur travaille dans des villes qui ne sont pas les vôtres. Demandez à quelqu’un qui travaille dans toutes.",
     "Ready-made roles cannot be changed. Make your own role instead.": "Les rôles prêts à l’emploi ne peuvent pas être modifiés. Créez plutôt votre propre rôle.",
     "A role with this name already exists.": "Un rôle porte déjà ce nom.",
-    "The branch has no more opening hours today, so there is no service to mark as busy.": "L'établissement n'a plus d'heures d'ouverture aujourd'hui : il n'y a pas de service à signaler comme chargé."
+    "The branch has no more opening hours today, so there is no service to mark as busy.": "L'établissement n'a plus d'heures d'ouverture aujourd'hui : il n'y a pas de service à signaler comme chargé.",
+    "A name cannot start with = + - or @, because spreadsheets run such text as a formula. Remove that sign.": "Un nom ne peut pas commencer par = + - ou @, car les tableurs exécutent ce texte comme une formule. Retirez ce signe.",
+    "A description cannot start with = + - or @, because spreadsheets run such text as a formula. Remove that sign.": "Une description ne peut pas commencer par = + - ou @, car les tableurs exécutent ce texte comme une formule. Retirez ce signe."
 }
