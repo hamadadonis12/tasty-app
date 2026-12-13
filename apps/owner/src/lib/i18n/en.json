@@ -985,5 +985,7 @@
   "apply.required": "Fill in this box.",
   "apply.badEmail": "Enter an email address like name@example.com.",
   "apply.badPhone": "Enter a phone number with digits only (spaces, + and - are fine), at least 6.",
-  "apply.checkFields": "Please correct the box marked below.|Please correct the {count} boxes marked below."
+  "apply.checkFields": "Please correct the box marked below.|Please correct the {count} boxes marked below.",
+  "dashboard.customerName": "Customer: {name}",
+  "dashboard.driverName": "Driver: {name}"
 }

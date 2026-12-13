@@ -162,7 +162,10 @@ export default async function DashboardPage() {
                       <p className="truncate text-sm text-black/60">
                         {t("common.items", { count: order.item_count })} ·{" "}
                         {money(order.total_centimes, order.currency)}
-                        {order.driver?.display_name ? ` · ${order.driver.display_name}` : ""}
+                        {/* Labelled, customer first (staging report, item 16): a bare
+                            name here was the driver's, read as the customer's. */}
+                        {order.customer_name ? ` · ${t("dashboard.customerName", { name: order.customer_name })}` : ""}
+                        {order.driver?.display_name ? ` · ${t("dashboard.driverName", { name: order.driver.display_name })}` : ""}
                       </p>
                     </div>
                     <Pill tone={order.status === "placed" ? "bad" : order.status === "ready" ? "warn" : "info"}>

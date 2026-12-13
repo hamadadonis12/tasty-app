@@ -985,5 +985,7 @@
   "apply.required": "Remplissez cette case.",
   "apply.badEmail": "Saisissez une adresse e-mail comme nom@exemple.com.",
   "apply.badPhone": "Saisissez un numéro de téléphone en chiffres (espaces, + et - acceptés), au moins 6.",
-  "apply.checkFields": "Corrigez la case signalée ci-dessous.|Corrigez les {count} cases signalées ci-dessous."
+  "apply.checkFields": "Corrigez la case signalée ci-dessous.|Corrigez les {count} cases signalées ci-dessous.",
+  "dashboard.customerName": "Client : {name}",
+  "dashboard.driverName": "Livreur : {name}"
 }
