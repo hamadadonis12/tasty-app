@@ -305,7 +305,10 @@ final class DemoSeeder extends Seeder
         $branch->forceFill([
             'delivery_zone_id' => $zone->id,
             'district_id' => District::where('code', $commune)->value('id'),
-            'public_phone' => '+243 82 000 00'.str_pad((string) ($branch->id % 100), 2, '0', STR_PAD_LEFT),
+            'public_phone' => $phone = '+243 82 000 00'.str_pad((string) ($branch->id % 100), 2, '0', STR_PAD_LEFT),
+            // The same number for drivers: staging's driver app dialled
+            // +243 820 000 000 while the Info tab showed this one (report D6).
+            'contact_phone' => $phone,
         ])->save();
     }
 

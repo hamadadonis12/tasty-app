@@ -33,8 +33,9 @@ use Illuminate\Support\Str;
  * reached the restaurant (QA TL-055: without it the customer had no word
  * that it went through), has been accepted, has left, is nearly there, has
  * arrived, or was cancelled; a driver has an offer that will expire.
- * "Ready" is not among them: it means nothing to someone who cannot collect
- * it.
+ * "Ready" for a delivery is kept in the inbox without a push (staging
+ * report Q6: the inbox skipped that step); it is not worth waking someone
+ * who cannot collect it.
  *
  * Queued after the commit, so a rolled-back change never notifies anyone.
  */
@@ -215,6 +216,18 @@ final class PushNotifier
             default => $this->orderMessage($to),
         };
 
+        // Ready for its driver: in the inbox, so the steps read in full
+        // there, but no push (report Q6).
+        if (! $pickup && $to === OrderStatus::Ready->value) {
+            $this->sendOrderMessage($order, $to, [
+                self::translatable('Ready for its driver'),
+                self::translatable('Order :reference is ready at :restaurant and waiting for its driver.'),
+            ], push: false);
+            $this->liveActivity($order);
+
+            return;
+        }
+
         $this->sendOrderMessage($order, $to, $message);
         $this->liveActivity($order);
     }
@@ -264,7 +277,7 @@ final class PushNotifier
      * @param  array{0: string, 1: string}|null  $message
      * @param  string  $type  'order.changed' for a new status; the apps' lock-screen card follows those only
      */
-    private function sendOrderMessage(Order $order, string $to, ?array $message, string $type = 'order.changed'): void
+    private function sendOrderMessage(Order $order, string $to, ?array $message, string $type = 'order.changed', bool $push = true): void
     {
         $customer = $order->customer;
         $userId = $customer?->user_id;
@@ -298,7 +311,7 @@ final class PushNotifier
         $this->keep((int) $userId, $message, $replace, $data);
 
         // A customer who turned order updates off gets no push for them.
-        if ($customer->getAttribute('notify_order_updates') === false) {
+        if (! $push || $customer->getAttribute('notify_order_updates') === false) {
             return;
         }
 

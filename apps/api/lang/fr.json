@@ -1046,5 +1046,7 @@
     "The amount collected does not match what this order asks for. Check it with the customer.": "Le montant encaissé ne correspond pas à celui de cette commande. Vérifiez-le avec le client.",
     "The customer has not opened their code yet. Ask them to tap “Show my code” in the TastyLife app.": "Le client n’a pas encore affiché son code. Demandez-lui de toucher « Afficher mon code » dans l’application TastyLife.",
     "This code has expired. Ask the customer to show a new one.": "Ce code a expiré. Demandez au client d’en afficher un nouveau.",
-    "That code is not correct. :count try left.|That code is not correct. :count tries left.": "Ce code n’est pas correct. Il reste :count essai.|Ce code n’est pas correct. Il reste :count essais."
+    "That code is not correct. :count try left.|That code is not correct. :count tries left.": "Ce code n’est pas correct. Il reste :count essai.|Ce code n’est pas correct. Il reste :count essais.",
+    "Ready for its driver": "Prête pour le livreur",
+    "Order :reference is ready at :restaurant and waiting for its driver.": "La commande :reference est prête chez :restaurant et attend son livreur."
 }

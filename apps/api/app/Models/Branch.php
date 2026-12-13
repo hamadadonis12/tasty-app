@@ -96,6 +96,24 @@ class Branch extends Model
         return (int) $this->preparation_minutes + ($this->isBusy() ? (int) $this->getAttribute('busy_extra_minutes') : 0);
     }
 
+    /**
+     * The number a driver calls the branch on (staging report D6): the
+     * branch's own contact number, or the number it shows customers when it
+     * has no separate one. The driver app's "Call" and its order details
+     * both use this, so they always dial the same number.
+     */
+    public function phoneForDrivers(): ?string
+    {
+        foreach (['contact_phone', 'public_phone'] as $field) {
+            $phone = trim((string) $this->getAttribute($field));
+            if ($phone !== '') {
+                return $phone;
+            }
+        }
+
+        return null;
+    }
+
     /** @return BelongsTo<Restaurant, $this> */
     public function restaurant(): BelongsTo
     {

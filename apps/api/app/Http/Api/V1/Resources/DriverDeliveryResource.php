@@ -64,7 +64,8 @@ final class DriverDeliveryResource
                 'address' => $branch->address,
                 'lat' => $branch->lat,
                 'lng' => $branch->lng,
-                'phone' => $branch->contact_phone,
+                // One number for "Call" and the order details (report D6).
+                'phone' => $branch->phoneForDrivers(),
             ],
 
             /*

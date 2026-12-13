@@ -20,6 +20,7 @@ use App\Models\DispatchAttemptRejection;
 use App\Models\DispatchOffer;
 use App\Models\Driver;
 use App\Models\Order;
+use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -474,7 +475,7 @@ final class DispatchService
                     'branch_h3' => $branch->h3_cell,
                     'customer_h3' => $customerCell,
                     'dropoff_grid_distance' => $pickupToDropoff,
-                    'dropoff_eta_at' => now()->addMinutes((int) ceil((float) $dropoff['minutes'])),
+                    'dropoff_eta_at' => self::arrivalTarget($order, (float) $dropoff['minutes']),
                     'payout_centimes' => $payout->minor + $busyBonus,
                     'payout_currency' => $payout->currency->value,
                     'busy_bonus_centimes' => $busyBonus,
@@ -505,6 +506,30 @@ final class DispatchService
 
             return $winner;
         }
+    }
+
+    /**
+     * When the food should reach the customer: one estimate everywhere
+     * (staging report P5, D4).
+     *
+     * This used to be now plus the ride from the restaurant to the door
+     * alone - one minute when both sit in the same map cell - so admin
+     * showed a drop-off one minute after ordering, and the driver's offer
+     * said "Arrive by" the current time, while the customer had been
+     * promised 09:50 to 10:05. Now: the arrival the customer was promised
+     * (KitchenEstimate) while it can still be met; otherwise the time to
+     * find a driver and reach the restaurant (the same buffer orders for
+     * later are planned with) plus the ride.
+     */
+    public static function arrivalTarget(Order $order, float $rideMinutes): CarbonInterface
+    {
+        $buffer = max(0, (int) config('orders.scheduling.dispatch_buffer_minutes', 10));
+        $earliest = now()->addMinutes($buffer + (int) ceil(max(0.0, $rideMinutes)));
+        $promised = $order->getAttribute('estimated_arrival_at');
+
+        return $promised instanceof CarbonInterface && $promised->gt($earliest)
+            ? $promised->copy()
+            : $earliest;
     }
 
     /**

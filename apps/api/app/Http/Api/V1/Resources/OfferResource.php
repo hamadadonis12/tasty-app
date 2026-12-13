@@ -6,6 +6,8 @@ namespace App\Http\Api\V1\Resources;
 
 use App\Models\Delivery;
 use App\Models\DispatchOffer;
+use App\Models\Order;
+use Carbon\CarbonInterface;
 
 final class OfferResource
 {
@@ -37,13 +39,33 @@ final class OfferResource
             // The busy-time part of the payout, already included above (tracker G-124).
             'busy_bonus_centimes' => (int) ($delivery->getAttribute('busy_bonus_centimes') ?? 0),
 
+            /*
+             * The customer's tip, all of it the driver's (staging report D5),
+             * so the driver sees the whole pay before accepting: fee + tip.
+             * In the order's currency, which tip_currency names; the app adds
+             * the two only when they are in the same money.
+             */
+            'tip_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),
+            'tip_currency' => (string) ($order->getAttribute('currency') ?? 'CDF'),
+
             'pickup' => [
                 'restaurant' => $branch->restaurant->name,
                 'branch' => $branch->name,
                 'address' => $branch->address,
                 'lat' => $branch->lat,
                 'lng' => $branch->lng,
-                'preparation_minutes' => $branch->effectivePreparationMinutes(),
+                /*
+                 * When the food is ready (staging report D4). Dispatch starts
+                 * at Ready, so this is normally already true, and the offer
+                 * said "Kitchen needs about 20 min" from the branch's usual
+                 * preparation time. food_ready and ready_at say how it really
+                 * is; preparation_minutes is now the minutes still to wait,
+                 * and null once the food is ready, so an older app shows no
+                 * kitchen line at all rather than a wrong one.
+                 */
+                'food_ready' => self::foodReady($order),
+                'ready_at' => self::readyAt($order)?->toIso8601String(),
+                'preparation_minutes' => self::minutesUntilReady($order),
             ],
 
             /*
@@ -73,6 +95,30 @@ final class OfferResource
              */
             'grouped_with' => self::groupedWith($offer),
         ];
+    }
+
+    private static function foodReady(Order $order): bool
+    {
+        return $order->getAttribute('ready_at') !== null;
+    }
+
+    /** When it was ready, or when the kitchen says it will be. */
+    private static function readyAt(Order $order): ?CarbonInterface
+    {
+        $at = $order->getAttribute('ready_at') ?? $order->getAttribute('estimated_ready_at');
+
+        return $at instanceof CarbonInterface ? $at : null;
+    }
+
+    private static function minutesUntilReady(Order $order): ?int
+    {
+        if (self::foodReady($order)) {
+            return null;
+        }
+
+        $at = self::readyAt($order);
+
+        return $at === null ? null : max(1, (int) ceil(now()->diffInSeconds($at, false) / 60));
     }
 
     /** @return array{delivery_id: string, order_reference: ?string, extra_minutes: ?int}|null */
