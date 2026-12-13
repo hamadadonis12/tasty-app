@@ -43,6 +43,19 @@
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${googleMapsApiKey}"/>
+        <!-- Graphics (staging QA P2): Flutter's own renderer, Impeller, which
+             uses Vulkan on Android 10+ phones that have a working Vulkan driver
+             and falls back by itself to OpenGL on older phones and on GPUs
+             Flutter knows to be faulty. This is the safest choice for low-end
+             phones: it is what Flutter tests and fixes, and the older Skia
+             renderer is being phased out. The blank screen seen in BlueStacks
+             came from its "OpenGL" graphics mode, not from phones; testers set
+             BlueStacks to DirectX. If a real phone shows the same blank
+             screen, set this to "false" (Skia) and follow
+             docs/ops/mobile-release.md, "Graphics on low-end phones". -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="true"/>
         <!-- Crashlytics sends nothing until a release build with Firebase
              settings turns it on (lib/services/crash_reporting.dart). -->
         <meta-data

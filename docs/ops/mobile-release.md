@@ -106,6 +106,37 @@ it fails a debug-signed APK or a CPU folder without `libflutter.so`, and
 warns when there is no Firebase at all. These builds are production
 builds (`APP_ENVIRONMENT=production`).
 
+## Graphics on low-end phones (staging QA P2)
+
+The customer app showed a white, then black screen in BlueStacks set to
+"OpenGL" graphics, and worked once BlueStacks was switched to "DirectX".
+
+- **What the app uses:** Impeller, Flutter's current renderer, set
+  explicitly in `android/app/src/main/AndroidManifest.xml`
+  (`io.flutter.embedding.android.EnableImpeller` = `true`). On Android 10
+  and later it draws with Vulkan where the phone's Vulkan driver works; on
+  older phones, phones without Vulkan, and graphics chips Flutter has listed
+  as faulty, it falls back by itself to OpenGL. Flutter's documentation says
+  no action is needed for that fallback.
+- **Why not Skia (the older renderer):** it is the path Flutter no longer
+  improves and is phasing out; turning Impeller off would also turn off
+  Flutter's own fixes for low-end chips. Keeping Impeller with its fallback
+  is the safer choice for the cheap Android phones most customers use.
+- **Testers on BlueStacks:** Settings > Graphics > Graphics renderer:
+  **DirectX**, then restart BlueStacks. Its OpenGL mode is an emulator
+  problem, not a phone one.
+- **Before each public release:** open the app on two or three low-end
+  phones (for example an Android Go phone, a Tecno or Itel with 2 GB of
+  memory, one Android 9 phone). Check: the home screen appears, scrolling a
+  menu is smooth, the map (when there is a key) and photos draw.
+- **If a real phone shows the blank screen:** note its model and Android
+  version, then build once with `android:value="false"` for that
+  meta-data (Skia) and test the same phone. If Skia fixes it, ship with
+  `false`, update `test/android_manifest_test.dart` (it checks the value
+  on purpose), and report the phone to Flutter
+  (https://github.com/flutter/flutter/issues, label "e: impeller") so it is
+  added to Flutter's own fallback list.
+
 ## What the owner must provide
 
 GitHub > Settings > Environments > **mobile-release** (create it): add

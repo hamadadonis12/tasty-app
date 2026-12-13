@@ -10,6 +10,18 @@ void main() {
     expect(manifest, contains('android:allowBackup="false"'));
   });
 
+  test('the graphics renderer is a deliberate choice, not left to chance (staging QA P2)', () {
+    // Impeller, with Flutter's own fallback to OpenGL on old or faulty GPUs.
+    // Changing it is a decision for docs/ops/mobile-release.md, "Graphics on
+    // low-end phones", not a side effect.
+    expect(manifest, contains('android:name="io.flutter.embedding.android.EnableImpeller"'));
+    expect(
+      RegExp(r'io\.flutter\.embedding\.android\.EnableImpeller"\s*android:value="true"').hasMatch(manifest),
+      isTrue,
+      reason: 'see docs/ops/mobile-release.md before switching to Skia',
+    );
+  });
+
   test('the app stays upright: its screens are not built for landscape', () {
     expect(manifest, contains('android:screenOrientation="portrait"'));
   });
