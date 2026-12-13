@@ -566,7 +566,9 @@ final class DiscoveryController extends Controller
                 ->filter(fn (MenuCombo $c): bool => $c->components->every(
                     fn ($component): bool => in_array((int) $component->item?->category?->getAttribute('menu_id'), $menuIds, true),
                 ))
-                ->map(fn (MenuCombo $c): array => CataloguePresenter::combo($c))
+                // With what the dishes cost apart at this branch, and the
+                // saving, for the app to show (staging report, S4).
+                ->map(fn (MenuCombo $c): array => CataloguePresenter::combo($c, $model))
                 ->values()->all(),
             'categories' => $categories->map(fn (MenuCategory $c): array => [
                 'id' => $c->public_id,

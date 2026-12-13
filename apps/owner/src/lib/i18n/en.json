@@ -994,5 +994,10 @@
   "menu.categoryEmpty": "No dishes in this category yet.",
   "stage.cancelOtherNote": "Which reason? A few words for your team and TastyLife (not shown to the customer)",
   "stage.cancelOtherMissing": "Say in a few words why the order is cancelled.",
-  "orders.placedAt": "Placed {time}"
+  "orders.placedAt": "Placed {time}",
+  "extras.comboSeparate": "Bought separately these dishes cost {separate}.",
+  "extras.comboSaving": "Bought separately: {separate}. The customer saves {saving}.",
+  "extras.comboConfirmNoSaving": "This price saves the customer nothing. Sell it at this price anyway.",
+  "extras.comboSaves": "Saves {saving}",
+  "extras.comboNoSaving": "No saving"
 }

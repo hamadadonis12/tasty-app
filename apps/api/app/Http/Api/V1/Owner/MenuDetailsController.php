@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Owner;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Customers\CatalogueCache;
+use App\Application\Menus\ComboSaving;
 use App\Application\Menus\MenuImages;
 use App\Application\Menus\MenuSchedule;
 use App\Domain\Accounts\Permission;
@@ -113,6 +114,7 @@ final class MenuDetailsController extends Controller
     {
         $validated = $this->validateCombo($request, creating: true);
         $model = $this->menuBranch($request, $branch);
+        $this->checkSaving($model, $validated, null);
 
         $combo = DB::transaction(function () use ($model, $validated): MenuCombo {
             $combo = MenuCombo::create([
@@ -139,6 +141,7 @@ final class MenuDetailsController extends Controller
         $validated = $this->validateCombo($request, creating: false);
         $model = $this->menuBranch($request, $branch);
         $record = $this->comboFor($model, $combo);
+        $this->checkSaving($model, $validated, $record);
 
         DB::transaction(function () use ($model, $record, $validated): void {
             $record->forceFill(array_intersect_key($validated, array_flip(['name', 'description', 'price_centimes', 'active', 'position'])))->save();
@@ -147,7 +150,7 @@ final class MenuDetailsController extends Controller
             }
         });
 
-        $this->audit('menu.combo_updated', $record, array_diff_key($validated, ['items' => true]));
+        $this->audit('menu.combo_updated', $record, array_diff_key($validated, ['items' => true, 'confirm_no_saving' => true]));
         app(CatalogueCache::class)->bump();
 
         return ApiResponse::data(CataloguePresenter::combo($record->fresh(['components.item']) ?? $record));
@@ -224,7 +227,46 @@ final class MenuDetailsController extends Controller
             'items' => [$required, 'array', 'min:2', 'max:10'],
             'items.*.item_id' => ['required', 'uuid', 'distinct'],
             'items.*.quantity' => ['nullable', 'integer', 'min:1', 'max:20'],
+            // Sell it even though it saves nothing (staging report, S4).
+            'confirm_no_saving' => ['sometimes', 'boolean'],
         ]);
+    }
+
+    /**
+     * A combo must cost less than its dishes bought separately, at the menu
+     * price (staging report, S4), unless the owner says it is meant that way.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function checkSaving(Branch $branch, array $validated, ?MenuCombo $current): void
+    {
+        if (! empty($validated['confirm_no_saving'])) {
+            return;
+        }
+        if (! isset($validated['price_centimes']) && ! isset($validated['items'])) {
+            return;
+        }
+
+        $price = (int) ($validated['price_centimes'] ?? $current?->getAttribute('price_centimes'));
+
+        if (isset($validated['items'])) {
+            $parts = array_map(fn (array $entry): array => [$this->itemFor($branch, $entry['item_id']), (int) ($entry['quantity'] ?? 1)], $validated['items']);
+            $separate = ComboSaving::separateTotal($parts);
+        } else {
+            $separate = $current === null ? 0 : ComboSaving::of($current->load('components.item'))['separate_price_centimes'];
+        }
+
+        if ($separate > 0 && $price >= $separate) {
+            $currency = (string) ($branch->getAttribute('currency') ?? 'CDF');
+            $amount = $currency === 'USD'
+                ? '$'.number_format($separate / 100, 2, '.', ',')
+                : number_format(intdiv($separate, 100), 0, ',', ' ').' FC';
+
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'price_centimes' => [__('The dishes in this combo cost :amount bought separately. Set a lower price so the combo saves the customer money, or confirm that it saves nothing.', ['amount' => $amount])],
+                'separate_price_centimes' => $separate,
+            ]);
+        }
     }
 
     /**

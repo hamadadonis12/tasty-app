@@ -199,6 +199,8 @@ export async function saveCombo(_s: FormResult | null, form: FormData): Promise<
     description: text(form, "description") || null,
     price_centimes: price,
     items: items.map((item_id) => ({ item_id, quantity: 1 })),
+    // The owner ticked "sell it at this price anyway" (staging report, S4).
+    ...(text(form, "confirm_no_saving") === "1" ? { confirm_no_saving: true } : {}),
   };
 
   return uuid(combo)
