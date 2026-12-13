@@ -8,6 +8,7 @@ use App\Domain\Accounts\Role;
 use App\Domain\Menus\Availability;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
+use App\Models\AuditLog;
 use App\Models\BranchMenuItem;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
@@ -353,6 +354,29 @@ final class RestaurantPortalAdvancedTest extends TestCase
             ->assertSuccessful();
         Storage::disk('menu_images')->assertMissing($variants['thumb']);
         Storage::disk('menu_images')->assertMissing($variants['medium']);
+    }
+
+    #[Test]
+    public function a_dish_photo_can_be_removed_with_its_copies(): void
+    {
+        // Staging report, S15.
+        Storage::fake('menu_images');
+        $this->actingAs($this->owner)->post($this->base("/menu/items/{$this->dish->public_id}/image"), ['image' => $this->jpeg(1600, 1000)], ['Accept' => 'application/json'])
+            ->assertSuccessful();
+        $dish = $this->dish->fresh();
+        $files = [(string) $dish?->image_path, ...array_values((array) $dish?->getAttribute('image_variants'))];
+
+        $this->actingAs($this->owner)->deleteJson($this->base("/menu/items/{$this->dish->public_id}/image"))
+            ->assertOk()->assertJsonPath('data.image_url', null);
+
+        $this->assertNull($this->dish->fresh()?->image_path);
+        foreach ($files as $file) {
+            Storage::disk('menu_images')->assertMissing($file);
+        }
+        $this->assertSame(1, AuditLog::where('action', 'menu.item_photo_removed')->count());
+
+        // Staff who only mark stock cannot.
+        $this->actingAs($this->staff())->deleteJson($this->base("/menu/items/{$this->dish->public_id}/image"))->assertForbidden();
     }
 
     private function jpeg(int $width, int $height): UploadedFile

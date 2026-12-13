@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 
-import { createCategory, createItem, deleteCategory, uploadItemPhoto } from "@/lib/actions";
+import { createCategory, createItem, deleteCategory, removeItemPhoto, uploadItemPhoto } from "@/lib/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { ErrorPanel, FieldError } from "@/components/ui";
 import { PRICE_PROBLEM_KEYS, priceProblem, toCentimes } from "@/lib/price-input";
@@ -220,7 +220,7 @@ export function PhotoUpload({ branchId, itemId, itemName, imageUrl }: { branchId
     <form ref={form} className="flex flex-wrap items-center gap-2 text-sm">
       {imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- served from the storage disk, any host
-        <img src={imageUrl} alt="" className="h-12 w-12 rounded-lg object-cover" />
+        <img src={imageUrl} alt={t("menu.photoAlt", { item: itemName })} className="h-12 w-12 rounded-lg object-cover" />
       ) : (
         <span className="text-black/65">{t("menu.noPhoto")}</span>
       )}
@@ -240,6 +240,15 @@ export function PhotoUpload({ branchId, itemId, itemName, imageUrl }: { branchId
           }}
         />
       </label>
+      {/* A photo can be taken off again (staging report, S15). */}
+      {imageUrl && (
+        <ConfirmButton
+          label={t("menu.removePhoto")}
+          confirmLabel={t("menu.removePhotoConfirm", { item: itemName })}
+          disabled={pending}
+          onConfirm={() => run(() => removeItemPhoto(branchId, itemId))}
+        />
+      )}
       {error && (
         <div className="w-full">
           <ErrorPanel title={t("menu.photoFailed")} detail={error} />

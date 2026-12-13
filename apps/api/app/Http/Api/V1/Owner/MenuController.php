@@ -278,6 +278,21 @@ final class MenuController extends Controller
         return ApiResponse::data($this->item($record->fresh(), $model));
     }
 
+    /** Take the dish's photo off (staging report, S15). */
+    public function removeImage(Request $request, string $branch, string $item): JsonResponse
+    {
+        $model = $this->writableBranchFor($request, $branch);
+        $this->authorizeMenu($request, $model);
+
+        $record = $this->itemFor($model, $item);
+        $before = app(MenuImages::class)->removeCover($record);
+        if ($before !== null) {
+            $this->audited('menu.item_photo_removed', $record, ['image_path' => $before], ['image_path' => null]);
+        }
+
+        return ApiResponse::data($this->item($record->fresh(), $model));
+    }
+
     /**
      * Availability, saved immediately.
      */

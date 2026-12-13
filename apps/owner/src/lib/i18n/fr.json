@@ -1013,5 +1013,8 @@
   "menus.confirmDeleteYes": "Oui, supprimer le menu « {name} »",
   "menus.timesInvalid": "Chaque horaire a besoin d'un début et d'une fin, et doit finir après avoir commencé.",
   "listing.limitReached": "Vous en avez choisi {max}, le maximum. Décochez-en un pour en choisir un autre.",
-  "listing.limitLeft": "Vous pouvez encore en choisir {count}.|Vous pouvez encore en choisir {count}."
+  "listing.limitLeft": "Vous pouvez encore en choisir {count}.|Vous pouvez encore en choisir {count}.",
+  "menu.photoAlt": "Photo de {item}",
+  "menu.removePhoto": "Retirer la photo",
+  "menu.removePhotoConfirm": "Oui, retirer la photo de {item}"
 }

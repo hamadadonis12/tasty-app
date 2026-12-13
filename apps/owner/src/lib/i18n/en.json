@@ -1013,5 +1013,8 @@
   "menus.confirmDeleteYes": "Yes, delete the menu \"{name}\"",
   "menus.timesInvalid": "Each time needs a start and an end, and must end after it starts.",
   "listing.limitReached": "You have chosen {max}, the most allowed. Untick one to choose another.",
-  "listing.limitLeft": "You can choose {count} more.|You can choose {count} more."
+  "listing.limitLeft": "You can choose {count} more.|You can choose {count} more.",
+  "menu.photoAlt": "Photo of {item}",
+  "menu.removePhoto": "Remove photo",
+  "menu.removePhotoConfirm": "Yes, remove the photo of {item}"
 }

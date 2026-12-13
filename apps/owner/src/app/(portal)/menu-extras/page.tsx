@@ -131,7 +131,7 @@ export default async function MenuExtrasPage() {
                     <div key={p.id} className="flex flex-col items-start gap-1">
                       {p.url && (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={p.url} alt="" className="h-16 w-16 rounded-lg object-cover" />
+                        <img src={p.url} alt={t("menu.photoAlt", { item: dish.name })} className="h-16 w-16 rounded-lg object-cover" />
                       )}
                       <ActionForm action={removePhoto} submitLabel={t("extras.removePhoto")} quiet>
                         <input type="hidden" name="branch" value={branch.id} />
@@ -142,7 +142,7 @@ export default async function MenuExtrasPage() {
                   <ActionForm action={addPhoto} submitLabel={t("extras.addPhoto")} quiet>
                     <input type="hidden" name="branch" value={branch.id} />
                     <input type="hidden" name="item" value={dish.id} />
-                    <input type="file" name="image" accept="image/jpeg,image/png,image/webp" className="text-sm" />
+                    <input type="file" name="image" accept="image/jpeg,image/png,image/webp" aria-label={t("menu.photoOf", { item: dish.name })} className="text-sm" />
                   </ActionForm>
                 </div>
               </li>

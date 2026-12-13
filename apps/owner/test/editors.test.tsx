@@ -30,6 +30,7 @@ mock.module(new URL("../src/lib/actions.ts", import.meta.url).href, {
       "deleteCategory",
       "createItem",
       "uploadItemPhoto",
+      "removeItemPhoto",
       "createOption",
       "createOptionGroup",
       "deleteItem",
@@ -192,6 +193,26 @@ describe("removing an empty category (report item 17)", () => {
     await settle();
 
     assert.match(view.text(), /still has 1 dish/);
+  });
+});
+
+describe("a dish's photo (S15)", () => {
+  it("describes the photo and can take it off after asking", async () => {
+    view = await render(<menu.PhotoUpload branchId="b-1" itemId="i-1" itemName="Lab Classic" imageUrl="https://img.example/1.jpg" />);
+
+    assert.equal(view.get("img").getAttribute("alt"), "Photo of Lab Classic");
+    await click(button("Remove photo"));
+    assert.equal(calls.length, 0);
+    await click(button("Yes, remove the photo of Lab Classic"));
+    await settle();
+    assert.deepEqual(calls, [{ name: "removeItemPhoto", args: ["b-1", "i-1"] }]);
+  });
+
+  it("offers no Remove when there is no photo", async () => {
+    view = await render(<menu.PhotoUpload branchId="b-1" itemId="i-1" itemName="Lab Classic" imageUrl={null} />);
+
+    assert.equal(view.container.querySelector("img"), null);
+    assert.doesNotMatch(view.text(), /Remove photo/);
   });
 });
 

@@ -164,6 +164,29 @@ final class MenuImages
         ]);
     }
 
+    /**
+     * Take the cover photo off a dish (staging report, S15): the dish shows
+     * no photo again, and the files go. Returns the path that was removed.
+     */
+    public function removeCover(MenuItem $item): ?string
+    {
+        $previous = $item->image_path;
+        $variants = (array) ($item->getAttribute('image_variants') ?? []);
+        $item->forceFill(['image_path' => null, 'image_variants' => null])->save();
+
+        $disk = Storage::disk('menu_images');
+        if ($previous !== null) {
+            $disk->delete($previous);
+        }
+        foreach ($variants as $old) {
+            if (is_string($old)) {
+                $disk->delete($old);
+            }
+        }
+
+        return $previous;
+    }
+
     /** Remove a gallery photo and its file. */
     public function deletePhoto(MenuItemPhoto $photo): void
     {

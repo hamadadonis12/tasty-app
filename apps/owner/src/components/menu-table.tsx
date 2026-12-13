@@ -300,7 +300,7 @@ function PhotoCell({ branchId, row, canEdit, onUploaded }: { branchId: string; r
     <div className="w-20">
       {row.imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- served from the storage disk, any host
-        <img src={row.imageUrl} alt="" className="h-12 w-12 rounded-lg object-cover" />
+        <img src={row.imageUrl} alt={t("menu.photoAlt", { item: row.name })} className="h-12 w-12 rounded-lg object-cover" />
       ) : (
         <span className="block h-12 w-12 rounded-lg bg-black/5" aria-hidden="true" />
       )}

@@ -613,6 +613,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.update');
         Route::post('branches/{branch}/menu/items/{item}/image', [OwnerMenuController::class, 'uploadImage'])
             ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.image');
+        Route::delete('branches/{branch}/menu/items/{item}/image', [OwnerMenuController::class, 'removeImage'])
+            ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.image.destroy');
         Route::patch('branches/{branch}/menu/items/{item}/availability', [OwnerMenuController::class, 'setAvailability'])
             ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.availability');
         Route::patch('branches/{branch}/menu/items/{item}/inventory', [OwnerMenuController::class, 'setInventory'])

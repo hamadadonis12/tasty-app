@@ -308,6 +308,18 @@ export async function createItem(
   }
 }
 
+/** Take a dish's photo off (staging report, S15). */
+export async function removeItemPhoto(branchId: string, itemId: string): Promise<ActionResult> {
+  try {
+    await api(`/owner/branches/${branchId}/menu/items/${itemId}/image`, { method: "DELETE" });
+    revalidatePath("/menu");
+    revalidatePath("/menu-table");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
 export async function uploadItemPhoto(branchId: string, itemId: string, form: FormData): Promise<ActionResult> {
   try {
     const file = form.get("image");
