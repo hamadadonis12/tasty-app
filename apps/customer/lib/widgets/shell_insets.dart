@@ -61,16 +61,17 @@ class MeasureHeight extends SingleChildRenderObjectWidget {
   final ValueChanged<double> onChange;
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderMeasureHeight(onChange);
+  RenderObject createRenderObject(BuildContext context) => RenderMeasureHeight(onChange);
 
   @override
-  void updateRenderObject(BuildContext context, _RenderMeasureHeight renderObject) {
+  void updateRenderObject(BuildContext context, RenderMeasureHeight renderObject) {
     renderObject.onChange = onChange;
   }
 }
 
-class _RenderMeasureHeight extends RenderProxyBox {
-  _RenderMeasureHeight(this.onChange);
+/// The render object behind [MeasureHeight].
+class RenderMeasureHeight extends RenderProxyBox {
+  RenderMeasureHeight(this.onChange);
 
   ValueChanged<double> onChange;
   double? _last;

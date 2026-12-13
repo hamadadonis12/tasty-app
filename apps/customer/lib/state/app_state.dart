@@ -349,9 +349,9 @@ class AppState extends ChangeNotifier {
     // phone's location or a pin) stands in; never the test location or a
     // point the app picked (staging QA R2, P6).
     final point = session.deliveryPoint;
-    final usable = point != null && point.isLocatedOrPinned;
-    final latitude = lat ?? (usable ? point.lat : null);
-    final longitude = lng ?? (usable ? point.lng : null);
+    final usable = point != null && point.isLocatedOrPinned ? point : null;
+    final latitude = lat ?? usable?.lat;
+    final longitude = lng ?? usable?.lng;
 
     if (latitude == null || longitude == null) return false;
 
