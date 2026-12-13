@@ -314,6 +314,31 @@ final class OwnerEndpointTest extends TestCase
     }
 
     #[Test]
+    public function the_portal_shows_a_sold_out_dish_available_again_once_the_branch_reopens(): void
+    {
+        // Staging report, S5: 20:00 local, sold out until 08:00 tomorrow.
+        Carbon::setTestNow(Carbon::parse('2026-09-21 19:00:00', 'UTC'));
+        $this->asOwner()->patchJson(
+            "/api/v1/owner/branches/{$this->gombe->public_id}/menu/items/{$this->burger->public_id}/availability",
+            ['availability' => Availability::OutOfStockUntilOpen->value],
+        )->assertOk();
+
+        // 09:00 local the next day: open again, and nobody touched it.
+        Carbon::setTestNow(Carbon::parse('2026-09-22 08:00:00', 'UTC'));
+        $item = $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/menu")
+            ->assertOk()->json('data.categories.0.items.0');
+
+        $this->assertTrue($item['is_orderable']);
+        $this->assertSame('available', $item['availability']);
+        $this->assertSame('Available', $item['availability_label']);
+        $this->assertNull($item['out_of_stock_until']);
+
+        // The menu spreadsheet says the same.
+        $csv = (string) $this->asOwner()->get("/api/v1/owner/branches/{$this->gombe->public_id}/menu/export")->assertOk()->getContent();
+        $this->assertStringContainsString(',available,', $csv);
+    }
+
+    #[Test]
     public function availability_is_per_branch(): void
     {
         $this->asOwner()->patchJson(

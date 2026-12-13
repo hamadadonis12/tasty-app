@@ -132,7 +132,8 @@ final class MenuBulkEdits
                 if ($wanted === null) {
                     $errors[] = __('Availability must be available, out_of_stock_until_open or hidden.');
                 } else {
-                    $current = $item?->branchSettings->first()->availability ?? Availability::Available;
+                    // As it stands now: a hold whose opening has come is over (S5).
+                    $current = $item?->branchSettings->first()?->effectiveAvailability() ?? Availability::Available;
                     if ($item === null || $wanted !== $current) {
                         $changes['availability'] = [$item === null ? null : $current->value, $wanted->value];
                     }
@@ -285,7 +286,7 @@ final class MenuBulkEdits
                 (string) $item->getRelationValue('category')?->getAttribute('name'),
                 $item->name,
                 number_format((int) $item->price_centimes / 100, 2, '.', ''),
-                ($setting instanceof BranchMenuItem ? $setting->availability : Availability::Available)->value,
+                ($setting instanceof BranchMenuItem ? $setting->effectiveAvailability() : Availability::Available)->value,
                 (string) $item->description,
             ]);
         }
