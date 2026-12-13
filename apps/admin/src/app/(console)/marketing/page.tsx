@@ -5,6 +5,8 @@ import { LoadFailure } from "@/components/load-failure";
 import { SegmentBuilder } from "@/components/segment-builder";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { addTestRecipient, archiveSegment, createCampaign, removeTestRecipient } from "@/lib/advanced-actions";
+import { addCampaignTemplate } from "@/lib/push-actions";
+import type { CampaignTemplate } from "@/lib/push-types";
 import type { Campaign, Option, Segment, TestRecipient } from "@/lib/advanced-types";
 import { ApiError, api, apiPage, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -32,17 +34,20 @@ export default async function MarketingPage() {
   let zones: { city: string; zones: Option[] }[] = [];
   let cuisines: Option[] = [];
   let tiers: { code: string; name: string }[] = [];
+  // Ready-made automatic campaigns; the page still opens without them.
+  let templates: CampaignTemplate[] = [];
   try {
     let rawCities: City[];
     let rawCuisines: { id: string; name_en: string; name_fr: string }[];
     let rawTiers: LoyaltyTier[];
-    [segments, { items: campaigns }, testers, rawCities, rawCuisines, rawTiers] = await Promise.all([
+    [segments, { items: campaigns }, testers, rawCities, rawCuisines, rawTiers, templates] = await Promise.all([
       api<Segment[]>("/admin/marketing/segments"),
       apiPage<Campaign>("/admin/marketing/campaigns?per_page=50"),
       api<TestRecipient[]>("/admin/marketing/test-recipients"),
       api<City[]>("/admin/cities").catch(() => []),
       api<{ id: string; name_en: string; name_fr: string }[]>("/admin/catalogue/cuisines").catch(() => []),
       api<LoyaltyTier[]>("/admin/loyalty-tiers").catch(() => []),
+      api<CampaignTemplate[]>("/admin/marketing/templates").catch(() => []),
     ]);
     cities = rawCities.map((c) => ({ id: c.id, name: c.name }));
     zones = rawCities.map((c) => ({ city: c.name, zones: (c.zones ?? []).map((z) => ({ id: z.id, name: z.active ? z.name : `${z.name} (${t("mkt.zoneOff")})` })) }));
@@ -90,6 +95,37 @@ export default async function MarketingPage() {
           </Table>
         )}
       </Card>
+
+      {templates.length > 0 && (
+        <Card title={t("mkt.templates")} description={t("mkt.templatesIntro")}>
+          <ul className="grid gap-3 md:grid-cols-2">
+            {templates.map((x) => (
+              <li key={x.key} className="rounded-xl border border-line p-3 text-sm">
+                <p className="font-medium">
+                  {t(`mkt.template_${x.key}`)}{" "}
+                  {x.campaign ? <Pill tone={TONE[x.campaign.status as keyof typeof TONE] ?? "neutral"}>{t(`mkt.status_${x.campaign.status as keyof typeof TONE}`)}</Pill> : <Pill>{t("mkt.templateOff")}</Pill>}
+                </p>
+                <p className="text-xs text-black/60">{t(`mkt.template_${x.key}_when`)}</p>
+                <p className="mt-2 text-xs">
+                  <span className="font-medium">{locale === "en" ? x.title_en : x.title_fr}</span>
+                  <span className="block text-black/65">{locale === "en" ? x.body_en : x.body_fr}</span>
+                </p>
+                <div className="mt-2">
+                  {x.campaign ? (
+                    <Link href={`/marketing/${x.campaign.id}`} className="text-xs font-medium underline">
+                      {t(x.campaign.status === "draft" ? "mkt.templateReview" : "mkt.templateOpen")}
+                    </Link>
+                  ) : (
+                    <ActionForm action={addCampaignTemplate} submitLabel={t("mkt.templateAdd")} tone="quiet">
+                      <input type="hidden" name="template" value={x.key} />
+                    </ActionForm>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <Card title={t("mkt.newCampaign")}>
         <ActionForm action={createCampaign} submitLabel={t("mkt.saveDraft")} className="grid gap-3 text-sm md:grid-cols-3">
