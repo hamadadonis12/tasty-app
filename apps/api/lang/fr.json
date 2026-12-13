@@ -1051,5 +1051,6 @@
     "opening hours for every branch": "des horaires pour chaque succursale",
     "at least one dish": "au moins un plat",
     "approved papers, the accepted contract and a checked payout account": "des documents approuvés, le contrat accepté et un compte de paiement vérifié",
-    "This restaurant has not finished its setup yet. Still missing: :steps.": "Ce restaurant n’a pas encore terminé sa configuration. Il manque encore : :steps."
+    "This restaurant has not finished its setup yet. Still missing: :steps.": "Ce restaurant n’a pas encore terminé sa configuration. Il manque encore : :steps.",
+    "That restaurant is not live, so nobody could use this code there. Choose a live restaurant.": "Ce restaurant n’est pas en ligne : personne ne pourrait y utiliser ce code. Choisissez un restaurant en ligne."
 }

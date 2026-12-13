@@ -8,6 +8,7 @@ use App\Application\Audit\AuditLogger;
 use App\Application\Growth\DiscountCodes;
 use App\Application\Growth\Vouchers;
 use App\Domain\Accounts\Permission;
+use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -184,8 +185,14 @@ final class VoucherController extends Controller
     {
         $restaurant = null;
         if (isset($validated['restaurant_id'])) {
-            $restaurant = Restaurant::where('public_id', $validated['restaurant_id'])->value('id')
+            $model = Restaurant::where('public_id', $validated['restaurant_id'])->first(['id', 'status'])
                 ?? throw DomainException::of(ErrorCode::ValidationFailed, ['restaurant_id' => [__('That restaurant does not exist.')]]);
+            // Only a restaurant customers can order from (staging report,
+            // R14): a code for one not live yet could never be used.
+            if ($model->getAttribute('status') !== RestaurantStatus::Active) {
+                throw DomainException::of(ErrorCode::ValidationFailed, ['restaurant_id' => [__('That restaurant is not live, so nobody could use this code there. Choose a live restaurant.')]]);
+            }
+            $restaurant = (int) $model->getKey();
         }
         $city = null;
         if (isset($validated['city_id'])) {

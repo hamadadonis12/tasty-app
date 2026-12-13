@@ -29,7 +29,8 @@ export default async function VouchersPage() {
       apiPage<Voucher>("/admin/vouchers"),
       apiPage<VoucherBatch>("/admin/vouchers/batches"),
       api<City[]>("/admin/cities").catch(() => []),
-      apiPage<{ id: string; name: string }>("/admin/restaurants?per_page=100").catch(() => ({ items: [] })),
+      // Live restaurants only: a code for one not live yet could never be used (R14).
+      apiPage<{ id: string; name: string }>("/admin/restaurants?status=active&per_page=100").catch(() => ({ items: [] })),
     ]);
   } catch (error) {
     return <LoadFailure what={t("vch.title")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
@@ -193,7 +194,11 @@ function VoucherValue({ t, v, locale }: { t: Translator; v: Voucher; locale: "en
 function Performance({ t, p }: { t: Translator; p: VoucherPerformance }) {
   return (
     <>
-      <span className="block">{t("vch.uses", { uses: p.uses, customers: p.customers, cancelled: p.released })}</span>
+      {/* One count per sentence, so each gets its own singular or plural (R14). */}
+      <span className="block">
+        {t("vch.usesCount", { count: p.uses })} {t("vch.byCustomers", { count: p.customers })}
+        {p.released > 0 && ` · ${t("vch.givenBack", { count: p.released })}`}
+      </span>
       {p.given.map((g) => (
         <span key={g.currency} className="block">
           {t("vch.given", { total: money(g.discount_minor, g.currency), tastylife: money(g.tastylife_minor, g.currency), restaurant: money(g.restaurant_minor, g.currency) })}

@@ -5,6 +5,7 @@ import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { ApiError, api, apiPage, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { codeLabel } from "@/lib/labels";
 import { saveArticle, saveTargets } from "@/lib/operations-actions";
 import type { HelpArticle, SupportCase, SupportSetup } from "@/lib/operations-types";
 import { PageHeader } from "@/components/page";
@@ -71,7 +72,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
               <tr key={c.id} className="align-top">
                 <td className="py-2 pr-3">
                   <Link className="underline" href={`/support/${c.id}`}>{c.reference}</Link>
-                  <span className="block text-xs text-black/55">{c.topic_code}{c.order_reference ? ` · ${c.order_reference}` : ""}</span>
+                  <span className="block text-xs text-black/55">{codeLabel(t, "supportTopic", c.topic_code)}{c.order_reference ? ` · ${c.order_reference}` : ""}</span>
                 </td>
                 <td className="py-2 pr-3"><Pill tone={PRIORITY_TONE[c.priority]}>{t(`ops.priorityName.${c.priority}`)}</Pill></td>
                 <td className="py-2 pr-3">{c.team ?? "—"}{c.assignee ? ` · ${c.assignee}` : ""}</td>
