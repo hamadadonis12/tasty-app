@@ -204,7 +204,9 @@ final class ReportController extends Controller
                 ->get()
                 ->map(fn ($row): array => [
                     'code' => $row->cancellation_code,
-                    'reason' => CancellationReason::tryFrom((string) $row->cancellation_code)?->message() ?? __('Not recorded'),
+                    // Worded for the restaurant reading its report, not the
+                    // customer's "You cancelled this order" (staging report, S17).
+                    'reason' => CancellationReason::tryFrom((string) $row->cancellation_code)?->label() ?? __('Not recorded'),
                     'count' => (int) $row->getAttribute('total'),
                 ])->all(),
 

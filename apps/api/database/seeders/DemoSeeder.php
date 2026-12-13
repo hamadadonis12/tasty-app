@@ -18,6 +18,7 @@ use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Drivers\KycStatus;
 use App\Domain\Drivers\VehicleType;
 use App\Domain\Menus\Availability;
+use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Promotions\PromotionPlacement;
 use App\Domain\Promotions\PromotionState;
@@ -774,11 +775,13 @@ final class DemoSeeder extends Seeder
             $addresses[] = $this->customer($name, sprintf('+24381%07d', 2000000 + $index), $point, $street);
         }
 
+        // Each with its code, as every real cancellation has one: without it
+        // the report said "Not recorded" for most cancelled orders (S17).
         $reasons = [
-            'Customer cancelled before preparation',
-            'Item out of stock',
-            'Kitchen too busy',
-            'Customer unreachable',
+            ['Customer cancelled before preparation', CancellationReason::CustomerCancelled],
+            ['Item out of stock', CancellationReason::ItemUnavailable],
+            ['Kitchen too busy', CancellationReason::TooBusy],
+            ['Customer unreachable', CancellationReason::DeliveryFailed],
         ];
 
         // Relative size of each branch: the first is the flagship.
@@ -819,6 +822,7 @@ final class DemoSeeder extends Seeder
 
                     $fee = 250000;
                     $cancelled = mt_rand(1, 12) === 1;
+                    [$why, $code] = $reasons[mt_rand(0, count($reasons) - 1)];
                     $sequence++;
 
                     $order = Order::create([
@@ -836,7 +840,8 @@ final class DemoSeeder extends Seeder
                         'ready_at' => $cancelled ? null : $placed->copy()->addMinutes(mt_rand(14, 26)),
                         'delivered_at' => $cancelled ? null : $placed->copy()->addMinutes(mt_rand(32, 55)),
                         'cancelled_at' => $cancelled ? $placed->copy()->addMinutes(mt_rand(3, 12)) : null,
-                        'cancellation_reason' => $cancelled ? $reasons[mt_rand(0, count($reasons) - 1)] : null,
+                        'cancellation_reason' => $cancelled ? $why : null,
+                        'cancellation_code' => $cancelled ? $code->value : null,
                     ]);
                     $order->forceFill(['created_at' => $placed, 'updated_at' => $placed])->saveQuietly();
 

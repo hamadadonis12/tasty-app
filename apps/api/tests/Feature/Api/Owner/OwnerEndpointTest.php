@@ -497,6 +497,28 @@ final class OwnerEndpointTest extends TestCase
     }
 
     #[Test]
+    public function another_reason_needs_a_few_words_which_are_kept_with_the_order(): void
+    {
+        // Staging report, P12.
+        $order = Order::factory()->create(['branch_id' => $this->gombe->id]);
+        $url = "/api/v1/owner/orders/{$order->public_id}/stage";
+
+        $this->asOwner()->withHeader('Idempotency-Key', 'p12-a')->postJson($url, ['to_status' => 'cancelled', 'reason_code' => 'other'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure(['error' => ['details' => ['reason']]]);
+        $this->assertNotSame(OrderStatus::Cancelled, $order->fresh()->status);
+
+        $this->asOwner()->withHeader('Idempotency-Key', 'p12-b')->postJson($url, [
+            'to_status' => 'cancelled', 'reason_code' => 'other', 'reason' => 'Gas bottle ran out',
+        ])->assertOk();
+
+        $order->refresh();
+        $this->assertSame(OrderStatus::Cancelled, $order->status);
+        $this->assertSame('other', $order->getAttribute('cancellation_code'));
+        $this->assertSame('Gas bottle ran out', $order->getAttribute('cancellation_reason'));
+    }
+
+    #[Test]
     public function the_kitchen_cannot_cancel_an_order_the_driver_already_has(): void
     {
         $order = Order::factory()->status(OrderStatus::PickedUp)->create(['branch_id' => $this->gombe->id]);

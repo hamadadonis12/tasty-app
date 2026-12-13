@@ -101,6 +101,9 @@ final class RestaurantPortalAdvancedTest extends TestCase
         $this->assertSame(2, $wednesdayTen['orders']);
 
         $this->assertSame(1, collect($report['cancellations'])->sum('count'));
+        // Worded for the restaurant, not the customer's "The restaurant had
+        // to close." sentence (staging report, S17).
+        $this->assertSame('The restaurant had to close', $report['cancellations'][0]['reason']);
 
         $this->assertSame(3, $report['current']['orders_placed']);
         $this->assertSame(2, $report['current']['orders_delivered']);

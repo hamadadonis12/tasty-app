@@ -991,5 +991,7 @@
   "menu.removeCategory": "Supprimer la catégorie",
   "menu.removeCategoryConfirm": "Oui, supprimer {name}",
   "menu.removeCategoryFailed": "La catégorie n'a pas été supprimée",
-  "menu.categoryEmpty": "Aucun plat dans cette catégorie pour l'instant."
+  "menu.categoryEmpty": "Aucun plat dans cette catégorie pour l'instant.",
+  "stage.cancelOtherNote": "Quelle raison ? Quelques mots pour votre équipe et TastyLife (non affichés au client)",
+  "stage.cancelOtherMissing": "Dites en quelques mots pourquoi la commande est annulée."
 }
