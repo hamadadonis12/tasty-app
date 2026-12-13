@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Reporting;
 
+use App\Application\Dispatch\DispatchService;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Promotions\OfferReview;
 use App\Models\Branch;
@@ -130,6 +131,22 @@ final class DashboardSummaryTest extends TestCase
         $this->postJson("/api/v1/admin/ratings/{$reported->public_id}/moderation", ['status' => 'published'])->assertOk();
 
         $this->getJson('/api/v1/admin/ratings?reported=1')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    #[Test]
+    public function report_p3_a_ready_order_with_no_driver_is_listed_for_operations(): void
+    {
+        $order = Order::factory()->ready()->create(['branch_id' => $this->branch->id]);
+        $delivery = app(DispatchService::class)->dispatch($order);
+
+        $this->travel((int) config('dispatch.no_driver_alert_minutes') + 1)->minutes();
+        $this->artisan('deliveries:escalate')->assertSuccessful();
+
+        $data = $this->actingAs($this->admin)->getJson('/api/v1/admin/dashboard/summary')->assertOk()->json('data');
+
+        $this->assertSame(1, $data['live']['escalated']);
+        $this->assertSame($delivery->public_id, $data['escalated'][0]['delivery_id']);
+        $this->assertSame('no_driver', $data['escalated'][0]['reason']);
     }
 
     #[Test]

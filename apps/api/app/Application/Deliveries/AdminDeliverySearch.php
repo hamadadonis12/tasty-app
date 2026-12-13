@@ -53,9 +53,10 @@ final class AdminDeliverySearch
              * person among the forty that are fine.
              */
             ->when(filter_var($filters['stuck'] ?? false, FILTER_VALIDATE_BOOLEAN), fn ($q) => $q->stuck())
-            // Drivers who asked for help and are still waiting (NF-102).
+            // Drivers who asked for help and are still waiting (NF-102), and
+            // deliveries the system handed to operations (report R1, bug 6).
             ->when(filter_var($filters['needs_help'] ?? false, FILTER_VALIDATE_BOOLEAN), fn ($q) => $q
-                ->whereNotNull('help_requested_at')
+                ->where(fn ($w) => $w->whereNotNull('help_requested_at')->orWhereNotNull('escalated_at'))
                 ->whereNotIn('stage', ['delivered', 'cancelled', 'reassigned']))
             ->when(filter_var($filters['grouped'] ?? false, FILTER_VALIDATE_BOOLEAN), fn ($q) => $q->whereNotNull('group_id'))
             ->when(isset($filters['from']), fn ($q) => $q->where('created_at', '>=', Carbon::parse((string) $filters['from'], $tz)->startOfDay()->utc()))

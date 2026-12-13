@@ -1040,5 +1040,11 @@
     "You work in some cities only, so you can only give the cities you work in.": "Vous ne travaillez que dans certaines villes : vous ne pouvez donner que ces villes.",
     "This administrator works in cities you do not. Ask someone who works in all of them.": "Cet administrateur travaille dans des villes qui ne sont pas les vôtres. Demandez à quelqu’un qui travaille dans toutes.",
     "Ready-made roles cannot be changed. Make your own role instead.": "Les rôles prêts à l’emploi ne peuvent pas être modifiés. Créez plutôt votre propre rôle.",
-    "A role with this name already exists.": "Un rôle porte déjà ce nom."
+    "A role with this name already exists.": "Un rôle porte déjà ce nom.",
+    "A reason is required to mark a delivery delivered.": "Une raison est obligatoire pour marquer une livraison comme livrée.",
+    "Only a delivery whose food the driver has collected can be marked delivered.": "Seule une livraison dont le livreur a récupéré la commande peut être marquée comme livrée.",
+    "The amount collected does not match what this order asks for. Check it with the customer.": "Le montant encaissé ne correspond pas à celui de cette commande. Vérifiez-le avec le client.",
+    "The customer has not opened their code yet. Ask them to tap “Show my code” in the TastyLife app.": "Le client n’a pas encore affiché son code. Demandez-lui de toucher « Afficher mon code » dans l’application TastyLife.",
+    "This code has expired. Ask the customer to show a new one.": "Ce code a expiré. Demandez au client d’en afficher un nouveau.",
+    "That code is not correct. :count try left.|That code is not correct. :count tries left.": "Ce code n’est pas correct. Il reste :count essai.|Ce code n’est pas correct. Il reste :count essais."
 }

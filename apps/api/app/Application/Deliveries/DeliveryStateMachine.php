@@ -187,6 +187,63 @@ final class DeliveryStateMachine
     }
 
     /**
+     * An administrator says the food did arrive (staging report R5).
+     *
+     * For a delivery whose handover could not be confirmed in the app - the
+     * driver's phone died, the code would not go through - but which the
+     * customer did receive. Only once the driver has collected the food:
+     * before that nothing can have arrived. The reason is mandatory, written
+     * to the delivery's history and to the audit trail, and the delivery is
+     * marked as completed by operations.
+     */
+    public function completeByOperations(Delivery $delivery, User $actor, string $reason): Delivery
+    {
+        $reason = trim($reason);
+
+        if ($reason === '') {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'reason' => [__('A reason is required to mark a delivery delivered.')],
+            ]);
+        }
+
+        return DB::transaction(function () use ($delivery, $actor, $reason): Delivery {
+            $delivery = Delivery::whereKey($delivery->id)->lockForUpdate()->firstOrFail();
+            /** @var DeliveryStage $from */
+            $from = $delivery->stage;
+
+            if (! $from->hasCustomerOrder()) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'from' => $from->value,
+                    'to' => DeliveryStage::Delivered->value,
+                    'allowed' => [],
+                    'hint' => __('Only a delivery whose food the driver has collected can be marked delivered.'),
+                ]);
+            }
+
+            $this->apply($delivery, DeliveryStage::Delivered);
+            $delivery->forceFill(['completed_by_operations' => true])->save();
+            $this->record($delivery, $from, DeliveryStage::Delivered, 'admin', $actor->id, $reason);
+            $this->syncOrder($delivery, DeliveryStage::Delivered);
+            $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Delivered->value);
+            $this->domainEvents->deliveryStageChanged($delivery, $from->value, DeliveryStage::Delivered->value, 'admin');
+
+            $this->availability->freeFromNow($delivery->driver);
+
+            // Inside the transaction: an unaudited completion cannot exist.
+            $this->audit->record(
+                action: 'delivery.marked_delivered',
+                subject: $delivery,
+                actor: $actor,
+                reason: $reason,
+                before: ['stage' => $from->value],
+                after: ['stage' => DeliveryStage::Delivered->value],
+            );
+
+            return $delivery->fresh() ?? $delivery;
+        });
+    }
+
+    /**
      * Administrative cancellation. The reason is mandatory and audited.
      */
     public function cancel(Delivery $delivery, User $actor, string $reason): Delivery
@@ -246,8 +303,11 @@ final class DeliveryStateMachine
 
     /**
      * Take the delivery off its driver and put it back to dispatch.
+     *
+     * $actor is null when the system does it: a driver whose app has gone
+     * silent before collecting the food (report R1, bug 6).
      */
-    public function reassign(Delivery $delivery, User $actor, string $reason): Delivery
+    public function reassign(Delivery $delivery, ?User $actor, string $reason): Delivery
     {
         $reason = trim($reason);
 
@@ -287,9 +347,10 @@ final class DeliveryStateMachine
                 ]);
             }
 
-            $this->record($delivery, $from, DeliveryStage::Reassigned, 'admin', $actor->id, $reason);
+            $actorType = $actor === null ? 'system' : 'admin';
+            $this->record($delivery, $from, DeliveryStage::Reassigned, $actorType, $actor?->id, $reason);
             $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Reassigned->value);
-            $this->domainEvents->deliveryStageChanged($delivery, $from->value, DeliveryStage::Reassigned->value, 'admin');
+            $this->domainEvents->deliveryStageChanged($delivery, $from->value, DeliveryStage::Reassigned->value, $actorType);
 
             /*
              * The reassigned delivery is closed and a fresh one opened, rather
@@ -360,6 +421,9 @@ final class DeliveryStateMachine
     private function apply(Delivery $delivery, DeliveryStage $to): void
     {
         $delivery->stage = $to;
+        // It moved again, so it no longer waits on operations (report bug 6).
+        $delivery->escalated_at = null;
+        $delivery->escalation_reason = null;
 
         match ($to) {
             DeliveryStage::PickedUp => $delivery->picked_up_at = now(),

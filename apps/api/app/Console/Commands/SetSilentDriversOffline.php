@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
  * A driver whose app was killed stayed "online" forever: dispatch skipped
  * them, but the live map and online counts did not. A driver on a delivery is
  * left alone - their phone may just be in a dead spot, and operations follow
- * that delivery separately.
+ * that delivery separately - for up to an hour; after that they are set
+ * offline as well (staging report R1).
  */
 final class SetSilentDriversOffline extends Command
 {
@@ -27,21 +28,40 @@ final class SetSilentDriversOffline extends Command
     public function handle(OnlineSessions $sessions): int
     {
         $cutoff = now()->subMinutes((int) config('dispatch.offline_after_silent_minutes', 10));
+        $longCutoff = now()->subMinutes(max(
+            (int) config('dispatch.offline_after_silent_minutes', 10),
+            (int) config('dispatch.offline_after_silent_with_delivery_minutes', 60),
+        ));
 
-        $count = Driver::query()
-            ->where('availability', 'online')
-            ->where(fn ($q) => $q
+        $silentSince = fn ($q, $since) => $q
+            ->where(fn ($w) => $w
                 ->whereNull('current_location_id')
                 ->orWhereNotExists(fn ($l) => $l->select(DB::raw(1))
                     ->from('driver_locations')
                     ->whereColumn('driver_locations.id', 'drivers.current_location_id')
-                    ->where('driver_locations.recorded_at', '>', $cutoff)))
-            ->where(fn ($q) => $q->whereNull('last_online_at')->orWhere('last_online_at', '<', $cutoff))
-            ->whereDoesntHave('deliveries', fn ($d) => $d->whereNotIn('stage', [
-                DeliveryStage::Delivered->value,
-                DeliveryStage::Cancelled->value,
-                DeliveryStage::Reassigned->value,
-            ]))
+                    ->where('driver_locations.recorded_at', '>', $since)))
+            ->where(fn ($w) => $w->whereNull('last_online_at')->orWhere('last_online_at', '<', $since));
+
+        $live = fn ($d) => $d->whereNotIn('stage', [
+            DeliveryStage::Delivered->value,
+            DeliveryStage::Cancelled->value,
+            DeliveryStage::Reassigned->value,
+        ]);
+
+        /*
+         * Why staging kept drivers "Online" for 12 to 14 hours (report R1):
+         * a driver holding any unfinished delivery was skipped, and both
+         * drivers were tied to deliveries stuck for days - so this never
+         * touched them. A driver on a delivery still gets a long grace
+         * (offline_after_silent_with_delivery_minutes) for a dead spot; after
+         * that they are offline too, and the stuck delivery itself goes to
+         * operations (deliveries:escalate).
+         */
+        $count = Driver::query()
+            ->where('availability', 'online')
+            ->where(fn ($q) => $q
+                ->where(fn ($free) => $silentSince($free, $cutoff)->whereDoesntHave('deliveries', $live))
+                ->orWhere(fn ($busy) => $silentSince($busy, $longCutoff)))
             ->update(['availability' => 'offline', 'idle_since' => null]);
 
         if ($count > 0) {

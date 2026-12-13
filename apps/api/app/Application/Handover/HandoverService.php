@@ -91,11 +91,15 @@ final class HandoverService
      * evaluation commits what it learned, and only then does the caller hear
      * about it.
      */
-    public function verify(Delivery $delivery, Driver $driver, string $submitted): Delivery
+    public function verify(Delivery $delivery, Driver $driver, string $submitted, ?int $cashCollected = null): Delivery
     {
         // A photo first, where one is required (feature #41): checked before
         // the code, so a missing photo never spends one of the attempts.
         $this->requirePhoto($delivery, $driver);
+
+        // The cash the driver confirmed taking, when the app sends it (report
+        // D3): checked before the code too, so a slip never costs a try.
+        $this->requireCashConfirmed($delivery, $driver, $cashCollected);
 
         $outcome = DB::transaction(fn (): array => $this->evaluate($delivery, $driver, $submitted));
 
@@ -116,7 +120,7 @@ final class HandoverService
                 app(RiskRules::class)->handoverFailed($driver);
             }
 
-            throw DomainException::of($outcome['code'], $outcome['details']);
+            throw DomainException::of($outcome['code'], $outcome['details'], $outcome['message']);
         }
 
         if ($outcome['already_delivered']) {
@@ -135,40 +139,52 @@ final class HandoverService
 
             $completed = $this->stages->completeAfterHandover($current, $driver);
 
-            /*
-             * An unpaid order was paid in cash at the door (audit G-109):
-             * recorded against the driver who collected it, once. Decided
-             * from the way to pay and a succeeded payment, never a pending
-             * one, so a cash order is never closed with nothing recorded
-             * (review F2). A tip the customer chose at checkout was collected
-             * with it (tracker #54); it is the driver's, so it is in what was
-             * collected but not in the cash held for TastyLife, and the
-             * earnings below mark it as already in their hand.
-             */
-            $order = Order::query()->whereKey($completed->order_id)->lockForUpdate()->first();
-            // What the driver holds for TastyLife is the order total only;
-            // what they took at the door also has the customer's tip, which
-            // is theirs (review of PR #52, B2).
-            $cash = $order?->cashToCollect() ?? 0;
-            if ($order !== null && $order->getAttribute('cash_collected_at') === null && self::cashDue($order) > 0) {
-                $order->forceFill([
-                    'cash_collected_centimes' => self::cashDue($order),
-                    'cash_collected_at' => now(),
-                    'cash_collected_by_driver_id' => $driver->id,
-                    'cash_collected_by' => 'driver',
-                ])->save();
-
-                // The driver now holds it for TastyLife, until it is handed
-                // in or set against their statement (review F4).
-                app(DriverCash::class)->collected($driver->id, (int) $order->id, $cash, (string) ($order->getAttribute('currency') ?? 'CDF'));
-            }
-
-            // Guarded by a unique index on (delivery_id, kind), so a retried
-            // completion cannot pay twice. Pays the trip and any tip.
-            $this->earnings->recordFor($completed->setRelation('order', $order));
+            $this->recordCashAndEarnings($completed, $driver);
 
             return $completed->fresh();
         });
+    }
+
+    /**
+     * The cash taken at the door and the driver's pay, once, for a completed
+     * delivery. Shared by the customer's code and an administrator's "Mark
+     * delivered" (report R5), so both close an order the same way.
+     */
+    private function recordCashAndEarnings(Delivery $completed, Driver $driver): ?Order
+    {
+        /*
+         * An unpaid order was paid in cash at the door (audit G-109):
+         * recorded against the driver who collected it, once. Decided
+         * from the way to pay and a succeeded payment, never a pending
+         * one, so a cash order is never closed with nothing recorded
+         * (review F2). A tip the customer chose at checkout was collected
+         * with it (tracker #54); it is the driver's, so it is in what was
+         * collected but not in the cash held for TastyLife, and the
+         * earnings below mark it as already in their hand.
+         */
+        $order = Order::query()->whereKey($completed->order_id)->lockForUpdate()->first();
+        // What the driver holds for TastyLife is the order total only;
+        // what they took at the door also has the customer's tip, which
+        // is theirs (review of PR #52, B2).
+        $cash = $order?->cashToCollect() ?? 0;
+        if ($order !== null && $order->getAttribute('cash_collected_at') === null && self::cashDue($order) > 0) {
+            $order->forceFill([
+                'cash_collected_centimes' => self::cashDue($order),
+                'cash_collected_at' => now(),
+                'cash_collected_by_driver_id' => $driver->id,
+                'cash_collected_by' => 'driver',
+            ])->save();
+
+            // The driver now holds it for TastyLife, until it is handed
+            // in or set against their statement (review F4).
+            app(DriverCash::class)->collected($driver->id, (int) $order->id, $cash, (string) ($order->getAttribute('currency') ?? 'CDF'));
+        }
+
+        // Guarded by a unique index on (delivery_id, kind), so a retried
+        // completion cannot pay twice. Pays the trip and any tip.
+        $this->earnings->recordFor($completed->setRelation('order', $order));
+
+        return $order;
     }
 
     /**
@@ -241,6 +257,56 @@ final class HandoverService
         });
     }
 
+    /**
+     * The driver's "Collected X FC" must match what the order asks for (D3).
+     *
+     * Optional for older apps, which send nothing. An app that sends an
+     * amount for an order with nothing to collect, or the wrong amount, is
+     * told so plainly; nothing is counted against the code.
+     */
+    private function requireCashConfirmed(Delivery $delivery, Driver $driver, ?int $cashCollected): void
+    {
+        if ($cashCollected === null) {
+            return;
+        }
+
+        $current = $delivery->fresh() ?? $delivery;
+        if ($current->driver_id !== $driver->id || $current->getAttribute('stage') === DeliveryStage::Delivered) {
+            return;
+        }
+
+        $order = Order::query()->find($current->order_id);
+        $due = $order instanceof Order ? self::cashDue($order) : 0;
+
+        if ($cashCollected !== $due) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'cash_collected_centimes' => [__('The amount collected does not match what this order asks for. Check it with the customer.')],
+                'cash_due_centimes' => $due,
+            ]);
+        }
+    }
+
+    /**
+     * An administrator marks the delivery delivered (staging report R5):
+     * the food arrived but the handover could not be confirmed in the app.
+     * Cash on delivery is recorded as taken by the driver, as at a normal
+     * handover, and the driver is paid for the trip. Audited with the
+     * reason by the state machine.
+     */
+    public function completeByOperations(Delivery $delivery, User $actor, string $reason): Delivery
+    {
+        return DB::transaction(function () use ($delivery, $actor, $reason): Delivery {
+            $completed = $this->stages->completeByOperations($delivery, $actor, $reason);
+            $driver = $completed->driver_id === null ? null : Driver::query()->find($completed->driver_id);
+
+            if ($driver instanceof Driver) {
+                $this->recordCashAndEarnings($completed, $driver);
+            }
+
+            return $completed->fresh() ?? $completed;
+        });
+    }
+
     private function requirePhoto(Delivery $delivery, Driver $driver): void
     {
         $current = $delivery->fresh() ?? $delivery;
@@ -275,7 +341,7 @@ final class HandoverService
     /**
      * Decide the outcome and record it. Never throws.
      *
-     * @return array{result: string, code: ?ErrorCode, details: array, locked_now: bool, already_delivered: bool}
+     * @return array{result: string, code: ?ErrorCode, details: array, locked_now: bool, already_delivered: bool, message: ?string}
      */
     private function evaluate(Delivery $delivery, Driver $driver, string $submitted): array
     {
@@ -290,7 +356,7 @@ final class HandoverService
         if ($delivery->stage === DeliveryStage::Delivered) {
             return [
                 'result' => 'success', 'code' => null, 'details' => [],
-                'locked_now' => false, 'already_delivered' => true,
+                'locked_now' => false, 'already_delivered' => true, 'message' => null,
             ];
         }
 
@@ -304,8 +370,21 @@ final class HandoverService
 
         $record = HandoverCode::where('delivery_id', $delivery->id)->lockForUpdate()->first();
 
+        /*
+         * The customer has not opened their code yet (staging report D2).
+         *
+         * This used to answer "0 tries left", so the driver app showed the
+         * counter falling from 5 to 0 after one wrong code - and then the
+         * right code, opened a moment later, went through. Nothing can be
+         * guessed while there is no code, so nothing is counted: the driver
+         * is told what to ask for and keeps every try.
+         */
         if ($record === null) {
-            return $this->failure(ErrorCode::HandoverCodeInvalid, ['attempts_remaining' => 0]);
+            return $this->failure(
+                ErrorCode::HandoverCodeInvalid,
+                ['attempts_remaining' => (int) config('handover.max_attempts'), 'hint' => 'code_not_shown_yet'],
+                message: __('The customer has not opened their code yet. Ask them to tap “Show my code” in the TastyLife app.'),
+            );
         }
 
         if ($record->isLocked()) {
@@ -319,7 +398,8 @@ final class HandoverService
 
             return $this->failure(ErrorCode::HandoverCodeInvalid, [
                 'attempts_remaining' => $record->attemptsRemaining(),
-            ]);
+                'hint' => 'code_expired',
+            ], message: __('This code has expired. Ask the customer to show a new one.'));
         }
 
         // Hash::check, never a string comparison, and never against a value
@@ -337,10 +417,13 @@ final class HandoverService
 
             $this->logAttempt($delivery, $driver, $lockedNow ? 'locked' : 'invalid');
 
+            $left = $record->attemptsRemaining();
+
             return $this->failure(
                 $lockedNow ? ErrorCode::HandoverLocked : ErrorCode::HandoverCodeInvalid,
-                ['attempts_remaining' => $record->attemptsRemaining()],
+                ['attempts_remaining' => $left],
                 $lockedNow,
+                $lockedNow ? null : trans_choice('That code is not correct. :count try left.|That code is not correct. :count tries left.', $left, ['count' => $left]),
             );
         }
 
@@ -349,11 +432,11 @@ final class HandoverService
 
         return [
             'result' => 'success', 'code' => null, 'details' => [],
-            'locked_now' => false, 'already_delivered' => false,
+            'locked_now' => false, 'already_delivered' => false, 'message' => null,
         ];
     }
 
-    private function failure(ErrorCode $code, array $details = [], bool $lockedNow = false): array
+    private function failure(ErrorCode $code, array $details = [], bool $lockedNow = false, ?string $message = null): array
     {
         return [
             'result' => 'failed',
@@ -361,6 +444,7 @@ final class HandoverService
             'details' => $details,
             'locked_now' => $lockedNow,
             'already_delivered' => false,
+            'message' => $message,
         ];
     }
 

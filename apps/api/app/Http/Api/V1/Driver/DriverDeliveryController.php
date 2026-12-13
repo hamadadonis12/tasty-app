@@ -160,12 +160,16 @@ final class DriverDeliveryController extends Controller
     {
         $validated = $request->validate([
             'code' => ['required', 'string', 'max:16'],
+            // The cash the driver confirmed taking at the door, in minor
+            // units (report D3). Optional: older apps do not send it.
+            'cash_collected_centimes' => ['sometimes', 'nullable', 'integer', 'min:0'],
         ]);
 
         $completed = $this->handover->verify(
             $this->findOwn($request, $delivery),
             $this->driver($request),
             $validated['code'],
+            isset($validated['cash_collected_centimes']) ? (int) $validated['cash_collected_centimes'] : null,
         );
 
         return ApiResponse::data([

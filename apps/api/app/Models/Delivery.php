@@ -44,6 +44,8 @@ class Delivery extends Model
             'proof_photo_removed_at' => 'datetime',
             'left_at_door' => 'boolean',
             'driver_nearby_at' => 'datetime',
+            'escalated_at' => 'datetime',
+            'completed_by_operations' => 'boolean',
         ];
     }
 

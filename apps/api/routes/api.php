@@ -792,6 +792,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.reassign');
         Route::post('deliveries/{delivery}/handover/unlock', [AdminDeliveryController::class, 'unlockHandover'])
             ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.handover.unlock');
+        // The food arrived but the handover could not be confirmed (report R5).
+        Route::post('deliveries/{delivery}/mark-delivered', [AdminDeliveryController::class, 'markDelivered'])
+            ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.mark-delivered');
 
         Route::get('dispatch/offers', [AdminDeliveryController::class, 'offers'])->name('dispatch.offers');
 

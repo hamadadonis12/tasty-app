@@ -178,6 +178,25 @@ final class DeliveryController extends Controller
     }
 
     /**
+     * Mark the delivery delivered (staging report R5): the customer has the
+     * food but the handover code could not be confirmed in the app. Only
+     * once the driver has collected the food; the reason is required and
+     * goes to the audit trail and the delivery's history.
+     */
+    public function markDelivered(Request $request, string $delivery): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminDeliveryIntervene);
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $completed = $this->handover->completeByOperations($this->find($delivery), $request->user(), $validated['reason']);
+
+        return ApiResponse::data($this->summary($completed->fresh()->load(['order.branch.restaurant', 'driver.user'])));
+    }
+
+    /**
      * Take the delivery off its driver and return it to dispatch.
      */
     public function reassign(Request $request, string $delivery): JsonResponse
@@ -337,6 +356,13 @@ final class DeliveryController extends Controller
             'cancellation_reason' => SystemText::render($delivery->cancellation_reason),
             'help_requested_at' => $delivery->getAttribute('help_requested_at')?->toIso8601String(),
             'help_reason' => $delivery->getAttribute('help_reason'),
+            // Handed to operations by the system: nobody took it, or it
+            // stopped moving (report R1, P3, bug 6).
+            'escalated_at' => $delivery->getAttribute('escalated_at')?->toIso8601String(),
+            'escalation_reason' => $delivery->getAttribute('escalation_reason'),
+            // "Mark delivered" is offered once the food is collected (R5).
+            'can_mark_delivered' => $delivery->stage->hasCustomerOrder(),
+            'completed_by_operations' => (bool) $delivery->getAttribute('completed_by_operations'),
             'updated_at' => $delivery->updated_at->toIso8601String(),
             // Carried together with other orders by the same driver (G-124).
             'group' => $this->group($delivery),

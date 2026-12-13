@@ -59,6 +59,24 @@ return [
     'offline_after_silent_minutes' => (int) env('DISPATCH_OFFLINE_AFTER_SILENT_MINUTES', 10),
 
     /*
+     * A driver holding a delivery is left online while their phone is in a
+     * dead spot - but not for ever (staging report R1: drivers showed
+     * "Online" 12 to 14 hours after their last position, tied to deliveries
+     * stuck for days). After this many silent minutes they are set offline
+     * too; the delivery itself is escalated by deliveries:escalate.
+     */
+    'offline_after_silent_with_delivery_minutes' => (int) env('DISPATCH_OFFLINE_AFTER_SILENT_WITH_DELIVERY_MINUTES', 60),
+
+    /*
+     * deliveries:escalate (report P3, bug 6). A ready order with no driver
+     * after no_driver_alert_minutes, and a delivery with no step for
+     * stuck_alert_minutes, are handed to operations: shown under "Needs
+     * help" in the admin console and sent to the alerts channel.
+     */
+    'no_driver_alert_minutes' => (int) env('DISPATCH_NO_DRIVER_ALERT_MINUTES', 5),
+    'stuck_alert_minutes' => (int) env('DISPATCH_STUCK_ALERT_MINUTES', 30),
+
+    /*
      * Fixes too vague, or too far from the last one to have been travelled,
      * are kept as history but do not move the driver (audit G-151). Dispatch
      * offered orders on the strength of a fix 2 km wide, or one that jumped

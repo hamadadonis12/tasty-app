@@ -38,8 +38,15 @@ Schedule::command('calls:expire')->everyMinute()->withoutOverlapping(5);
 // orders the automatic acceptance missed are accepted (restaurant ops).
 Schedule::command('restaurants:operations')->everyMinute()->withoutOverlapping(5);
 
-// Drivers whose app went quiet stop showing as online (audit NF-044).
-Schedule::command('drivers:offline-when-silent')->everyFiveMinutes()->withoutOverlapping(10);
+// Drivers whose app went quiet stop showing as online (audit NF-044). Every
+// minute: on staging drivers showed "Online" 12 to 14 hours after their last
+// position (report R1).
+Schedule::command('drivers:offline-when-silent')->everyMinute()->withoutOverlapping(5);
+
+// A ready order nobody has taken, or a delivery that stopped moving, goes to
+// a person; an order whose silent driver never collected it goes back to
+// dispatch (report R1, P3, bug 6; config/dispatch.php).
+Schedule::command('deliveries:escalate')->everyMinute()->withoutOverlapping(5);
 
 /*
  * Promotions start and expire on their schedule. The ordering re-checks the

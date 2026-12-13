@@ -271,6 +271,9 @@ final class OfferAcceptance
             'pickup_grid_distance' => $pickupDistance,
             'pickup_eta_at' => now()->addMinutes((int) ceil((float) $pickup['minutes'])),
             'assigned_at' => now(),
+            // Somebody took it: no longer waiting on operations (report P3).
+            'escalated_at' => null,
+            'escalation_reason' => null,
         ])->save();
 
         // The driver is now working, so they drop out of the fairness queue.

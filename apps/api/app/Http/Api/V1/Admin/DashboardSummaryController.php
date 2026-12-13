@@ -16,6 +16,7 @@ use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\City;
+use App\Models\Delivery;
 use App\Models\Driver;
 use App\Models\DriverPayoutAccount;
 use App\Models\Offer;
@@ -102,7 +103,20 @@ final class DashboardSummaryController extends Controller
                 'waiting_for_driver' => $board['counts']['waiting_for_driver'],
                 'online_drivers' => $board['counts']['online_drivers'],
                 'free_drivers' => $board['counts']['free_drivers'],
+                // Handed to operations by the system (report R1, P3, bug 6).
+                'escalated' => $this->escalated($cityId)->count(),
             ],
+
+            // The ones waiting longest first, a few by name (deliveries:escalate).
+            'escalated' => $this->escalated($cityId)->with('order.branch.restaurant')
+                ->orderBy('escalated_at')->limit(self::LATE_LISTED)->get()
+                ->map(fn (Delivery $d): array => [
+                    'delivery_id' => (string) $d->getAttribute('public_id'),
+                    'order_reference' => $d->orderReference(),
+                    'restaurant' => $d->order?->branch?->restaurant?->name,
+                    'reason' => $d->getAttribute('escalation_reason'),
+                    'escalated_at' => $d->getAttribute('escalated_at')?->toIso8601String(),
+                ])->values()->all(),
 
             'by_hour' => [
                 'today' => $this->byHour($orders, $today, $now),
@@ -140,6 +154,20 @@ final class DashboardSummaryController extends Controller
                 )),
             ],
         ]);
+    }
+
+    /**
+     * Live deliveries the system handed to operations, in the city if one
+     * is chosen.
+     *
+     * @return Builder<Delivery>
+     */
+    private function escalated(?int $cityId): Builder
+    {
+        return Delivery::query()
+            ->whereNotNull('escalated_at')
+            ->whereNotIn('stage', ['delivered', 'cancelled', 'reassigned'])
+            ->when($cityId !== null, fn ($q) => $q->whereHas('order.branch', fn ($b) => $b->where('city_id', $cityId)));
     }
 
     /**
