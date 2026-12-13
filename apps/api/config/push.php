@@ -22,5 +22,16 @@ return [
         // A window where at most this share was delivered, and at least
         // half came back unregistered, makes the sender suspect.
         'suspect_delivered_share' => (float) env('PUSH_RESULTS_SUSPECT_DELIVERED_SHARE', 0.02),
+        // Days each push's result per phone is kept for the admin Push health page.
+        'keep_days' => (int) env('PUSH_RESULTS_KEEP_DAYS', 7),
+    ],
+
+    /*
+     * The push service writes a status message every minute (docs/events/
+     * push.status.v1). With nothing newer than this, the Push health page
+     * says it is not running (or the results reader is not).
+     */
+    'status' => [
+        'silent_after_seconds' => (int) env('PUSH_STATUS_SILENT_AFTER_SECONDS', 300),
     ],
 ];

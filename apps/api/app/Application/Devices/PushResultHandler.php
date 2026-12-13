@@ -44,6 +44,8 @@ use Illuminate\Support\Facades\Log;
  */
 final class PushResultHandler
 {
+    public function __construct(private readonly PushMonitor $monitor = new PushMonitor) {}
+
     /**
      * @param  array<string, mixed>  $result  one message from push.results
      */
@@ -60,6 +62,9 @@ final class PushResultHandler
         }
 
         $service = is_string($result['service'] ?? null) && $result['service'] !== '' ? mb_substr($result['service'], 0, 16) : 'unknown';
+
+        // Kept a few days for the admin Push health page, with a plain reason.
+        $this->monitor->record($result);
 
         /*
          * An iPhone Live Activity card (service "apns"): device_id is the
@@ -129,6 +134,9 @@ final class PushResultHandler
      */
     public function settle(): array
     {
+        // The Push health page's history is kept only a few days.
+        $this->monitor->prune();
+
         $length = self::windowSeconds();
         $current = intdiv(now()->getTimestamp(), $length);
         $forgotten = 0;

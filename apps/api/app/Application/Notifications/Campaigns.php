@@ -324,7 +324,27 @@ final class Campaigns
 
         $at = CarbonImmutable::parse($at);
 
-        return $at->lt(now()) ? CarbonImmutable::now() : $at;
+        if ($at->gte(now())) {
+            return $at;
+        }
+
+        /*
+         * A daily or weekly campaign whose first time has passed (launched
+         * after it, or resumed from a draft written days ago) keeps its time
+         * of day: the next 11:30, not "now". Starting it now made every later
+         * sending follow at the launch time, so a lunchtime offer launched at
+         * 15:00 went out at 15:00 every day.
+         */
+        if (($attributes['type'] ?? null) === 'recurring') {
+            $step = ($attributes['recurrence'] ?? null) === 'weekly' ? 7 : 1;
+            while ($at->lt(now())) {
+                $at = $at->addDays($step);
+            }
+
+            return $at;
+        }
+
+        return CarbonImmutable::now();
     }
 
     /**
@@ -374,7 +394,9 @@ final class Campaigns
         if ($type === 'recurring' && ! in_array($data['recurrence'] ?? null, ['daily', 'weekly'], true)) {
             $errors['recurrence'] = [__('Choose how often it is sent.')];
         }
-        if (($data['send_at'] ?? null) !== null && $type !== 'automated' && CarbonImmutable::parse($data['send_at'])->lt(now()->subMinutes(5))) {
+        // A daily or weekly campaign's first time may have passed: it keeps
+        // its time of day and starts at the next one (firstRunAt).
+        if (($data['send_at'] ?? null) !== null && $type === 'one_off' && CarbonImmutable::parse($data['send_at'])->lt(now()->subMinutes(5))) {
             $errors['send_at'] = [__('The sending time is in the past.')];
         }
 

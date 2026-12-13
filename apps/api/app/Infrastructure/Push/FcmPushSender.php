@@ -80,7 +80,14 @@ final class FcmPushSender implements PushSender
         $errorCode = (string) (collect($response->json('error.details') ?? [])
             ->firstWhere('@type', 'type.googleapis.com/google.firebase.fcm.v1.FcmError')['errorCode'] ?? '');
 
-        if ($response->status() === 404 || $errorCode === 'UNREGISTERED') {
+        /*
+         * Only FCM's own UNREGISTERED means the token is dead. A bare 404 is
+         * what every send gets when the project id is wrong or deleted; it
+         * used to be read as a dead token here (the push service was fixed
+         * in PR #50 review 2, this copy was not), marking every phone's
+         * token for forgetting.
+         */
+        if ($errorCode === 'UNREGISTERED') {
             return [
                 'delivered' => false,
                 'simulated' => false,
@@ -88,6 +95,15 @@ final class FcmPushSender implements PushSender
                 'provider' => $this->name(),
                 'reference' => null,
             ];
+        }
+
+        // Apple refused Firebase: the Apple key (.p8) is missing or wrong in
+        // Firebase Cloud Messaging. Said in words the Push health page explains.
+        if ($errorCode === 'THIRD_PARTY_AUTH_ERROR') {
+            throw new RuntimeException("apns_auth_error: Apple refused Firebase; upload the Apple key (.p8) in Firebase Cloud Messaging for this iPhone app (HTTP {$response->status()} {$errorCode}).");
+        }
+        if ($errorCode === 'SENDER_ID_MISMATCH') {
+            throw new RuntimeException("sender_id_mismatch: the phone's app belongs to another Firebase project than FCM_CREDENTIALS (HTTP {$response->status()} {$errorCode}).");
         }
 
         throw new RuntimeException("FCM refused the notification (HTTP {$response->status()} {$errorCode}).");
