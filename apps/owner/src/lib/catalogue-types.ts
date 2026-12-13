@@ -53,6 +53,8 @@ export type Mark = { code: string; label: string };
 export type MenuDish = {
   id: string;
   name: string;
+  /** The menu price, for the combo form's "bought separately" total. */
+  price_centimes?: number;
   allergens: Mark[];
   dietary: Mark[];
   photos: { id: string; url: string | null }[];
@@ -71,6 +73,9 @@ export type Combo = {
   name: string;
   description: string | null;
   price_centimes: number;
+  /** The dishes bought one by one, and what the combo saves (staging report, S4). */
+  separate_price_centimes?: number;
+  saving_centimes?: number;
   active: boolean;
   position: number;
   items: { item_id: string | null; name: string | null; quantity: number }[];

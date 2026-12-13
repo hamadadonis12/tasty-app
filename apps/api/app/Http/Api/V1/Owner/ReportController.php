@@ -64,9 +64,14 @@ final class ReportController extends Controller
     /** @return array<string, mixed> */
     private function build(Request $request, string $branch): array
     {
+        // Plain sentences, shown beside the dates (staging report, S10).
         $validated = $request->validate([
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
+        ], [
+            'from.date' => __('Enter a real date.'),
+            'to.date' => __('Enter a real date.'),
+            'to.after_or_equal' => __('The end date must be on or after the start date.'),
         ]);
 
         if (! $request->user()->hasPermissionTo(Permission::OwnerReportView->value)) {
@@ -204,7 +209,9 @@ final class ReportController extends Controller
                 ->get()
                 ->map(fn ($row): array => [
                     'code' => $row->cancellation_code,
-                    'reason' => CancellationReason::tryFrom((string) $row->cancellation_code)?->message() ?? __('Not recorded'),
+                    // Worded for the restaurant reading its report, not the
+                    // customer's "You cancelled this order" (staging report, S17).
+                    'reason' => CancellationReason::tryFrom((string) $row->cancellation_code)?->label() ?? __('Not recorded'),
                     'count' => (int) $row->getAttribute('total'),
                 ])->all(),
 

@@ -10,8 +10,8 @@ import {
   deleteOptionGroup,
   updateOption,
 } from "@/lib/actions";
-import { ErrorPanel } from "@/components/ui";
-import { formatFrancs, toCentimes } from "@/lib/price-input";
+import { ErrorPanel, FieldError } from "@/components/ui";
+import { PRICE_PROBLEM_KEYS, formatFrancs, priceProblem, toCentimes } from "@/lib/price-input";
 import type { MenuItem, Modifier, ModifierGroup } from "@/lib/types";
 import { useT } from "@/components/i18n-provider";
 
@@ -47,7 +47,8 @@ function OptionRow({ branchId, option }: { branchId: string; option: Modifier })
   const { pending, error, run } = useRun();
   const [francs, setFrancs] = useState(formatFrancs(option.price_delta_centimes));
   const centimes = toCentimes(francs);
-  const changed = centimes !== null && centimes !== option.price_delta_centimes;
+  const issue = priceProblem(francs);
+  const changed = issue === null && centimes !== null && centimes !== option.price_delta_centimes;
 
   return (
     <li className="space-y-1">
@@ -59,7 +60,9 @@ function OptionRow({ branchId, option }: { branchId: string; option: Modifier })
           <input
             inputMode="decimal"
             value={francs}
-            onChange={(event) => setFrancs(event.target.value.replace(/[^\d.,]/g, ""))}
+            aria-invalid={issue ? true : undefined}
+            aria-describedby={issue ? `option-${option.id}-price-error` : undefined}
+            onChange={(event) => setFrancs(event.target.value)}
             className={`${INPUT} w-24 text-right tabular-nums`}
           />
           <span className="text-black/65">FC</span>
@@ -75,6 +78,7 @@ function OptionRow({ branchId, option }: { branchId: string; option: Modifier })
         <button type="button" disabled={pending} onClick={() => run(() => deleteOption(branchId, option.id))} className={LINK}>
           {t("options.removeOption")}
         </button>
+        <FieldError id={`option-${option.id}-price-error`} message={issue ? t(PRICE_PROBLEM_KEYS[issue]) : null} />
       </div>
       {error && <ErrorPanel title={t("options.failed")} detail={error} />}
     </li>
@@ -87,13 +91,14 @@ function AddOption({ branchId, groupId }: { branchId: string; groupId: string })
   const [name, setName] = useState("");
   const [francs, setFrancs] = useState("0");
   const centimes = toCentimes(francs);
+  const issue = priceProblem(francs);
 
   return (
     <form
       className="flex flex-wrap items-center gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (name.trim() === "" || centimes === null) return;
+        if (name.trim() === "" || issue !== null || centimes === null) return;
         run(() => createOption(branchId, groupId, { name: name.trim(), price_delta_centimes: centimes }), () => {
           setName("");
           setFrancs("0");
@@ -114,14 +119,17 @@ function AddOption({ branchId, groupId }: { branchId: string; groupId: string })
         <input
           inputMode="decimal"
           value={francs}
-          onChange={(event) => setFrancs(event.target.value.replace(/[^\d.,]/g, ""))}
+          aria-invalid={issue ? true : undefined}
+          aria-describedby={issue ? `add-option-${groupId}-price-error` : undefined}
+          onChange={(event) => setFrancs(event.target.value)}
           className={`${INPUT} w-24 text-right tabular-nums`}
         />
         <span className="text-black/65">FC</span>
       </label>
-      <button type="submit" disabled={pending || name.trim() === "" || centimes === null} className={BUTTON}>
+      <button type="submit" disabled={pending || name.trim() === "" || issue !== null} className={BUTTON}>
         {t("options.addOption")}
       </button>
+      <FieldError id={`add-option-${groupId}-price-error`} message={issue ? t(PRICE_PROBLEM_KEYS[issue]) : null} />
       {error && (
         <div className="w-full">
           <ErrorPanel title={t("options.failed")} detail={error} />

@@ -566,10 +566,10 @@ services:
       TASTYLIFE_SOCKET_URL: wss://${API_HOST:?Set API_HOST}
       # "staging" shows a STAGING band on every page (audit G-62).
       TASTYLIFE_ENVIRONMENT: ${APP_ENV:-production}
-      # Map pictures for the zone drawing tool (enterprise gaps A4). Empty:
-      # OpenStreetMap. Another provider also needs ADMIN_MAP_TILE_ORIGINS.
-      ADMIN_MAP_TILE_URL: ${ADMIN_MAP_TILE_URL:-}
-      ADMIN_MAP_ATTRIBUTION: ${ADMIN_MAP_ATTRIBUTION:-}
+      # Map pictures for picking a new branch's spot (staging report, S13).
+      # Empty: OpenStreetMap. Another provider also needs OWNER_MAP_TILE_ORIGINS.
+      OWNER_MAP_TILE_URL: ${OWNER_MAP_TILE_URL:-}
+      OWNER_MAP_ATTRIBUTION: ${OWNER_MAP_ATTRIBUTION:-}
     restart: unless-stopped
     # The portal answers its sign-in page (audits NF-148, NF-069).
     healthcheck:
@@ -598,6 +598,11 @@ services:
       TASTYLIFE_SOCKET_URL: wss://${API_HOST:?Set API_HOST}
       # "staging" shows a STAGING band on every page (audit G-62).
       TASTYLIFE_ENVIRONMENT: ${APP_ENV:-production}
+      # Map pictures for the zone drawing tool (enterprise gaps A4). Empty:
+      # OpenStreetMap. Another provider also needs ADMIN_MAP_TILE_ORIGINS.
+      # (These were on the restaurant portal's service by mistake.)
+      ADMIN_MAP_TILE_URL: ${ADMIN_MAP_TILE_URL:-}
+      ADMIN_MAP_ATTRIBUTION: ${ADMIN_MAP_ATTRIBUTION:-}
     restart: unless-stopped
     # The portal answers its sign-in page (audits NF-148, NF-069).
     healthcheck:
@@ -777,6 +782,8 @@ services:
       STATUS_HOST: ${STATUS_HOST:-http://status.localhost}
       # Where the admin console's zone map may load pictures from (A4).
       ADMIN_MAP_TILE_ORIGINS: ${ADMIN_MAP_TILE_ORIGINS:-https://tile.openstreetmap.org}
+      # And the restaurant portal's branch map (staging report, S13).
+      OWNER_MAP_TILE_ORIGINS: ${OWNER_MAP_TILE_ORIGINS:-https://tile.openstreetmap.org}
     volumes:
       # The Caddyfile is in the image (so a release can tell whether it
       # changed); the block list and per-environment snippets are mounted, so

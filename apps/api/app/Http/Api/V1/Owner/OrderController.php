@@ -115,7 +115,10 @@ final class OrderController extends Controller
                     fn (OrderStatus $s): bool => $s->isKitchenOwned() || $s === OrderStatus::Cancelled || $s === OrderStatus::Delivered,
                 ))
             )],
-            'reason' => ['nullable', 'string', 'max:500'],
+            // With "Another reason" the restaurant says which in a few words
+            // (staging report, P12): kept with the order for the restaurant and
+            // TastyLife, never shown to the customer.
+            'reason' => ['nullable', 'required_if:reason_code,'.CancellationReason::Other->value, 'string', 'min:3', 'max:500'],
             // Why, from a fixed list the customer is shown translated
             // (audit NF-026). The free-text reason is an internal note.
             'reason_code' => ['required_if:to_status,cancelled', 'nullable', Rule::in(CancellationReason::restaurantChoices())],

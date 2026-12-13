@@ -313,8 +313,8 @@ final class BranchController extends Controller
     {
         $validated = $request->validate([
             'extra_minutes' => ['required', 'integer', 'between:5,'.(int) config('orders.busy_max_extra_minutes', 90)],
-            // Left out: until the service running now ends (restaurant ops,
-            // item 2), or an hour when the branch is closed.
+            // Left out: until today's service ends (restaurant ops, item 2;
+            // staging report, item 4). Refused when no service is left today.
             'for_minutes' => ['nullable', 'integer', 'between:5,'.((int) config('orders.busy_max_hours', 12) * 60)],
         ]);
 

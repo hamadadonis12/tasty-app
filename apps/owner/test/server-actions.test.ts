@@ -32,6 +32,14 @@ describe("the menu (NF-126, NF-027)", () => {
     assert.deepEqual(revalidated, ["/menu"]);
   });
 
+  it("removes a category at its own address (report item 17)", async () => {
+    assert.deepEqual(await actions.deleteCategory("b-1", "c-9"), { ok: true, message: null });
+
+    assert.equal(last().method, "DELETE");
+    assert.equal(last().path, "/owner/branches/b-1/menu/categories/c-9");
+    assert.deepEqual(revalidated, ["/menu"]);
+  });
+
   it("adds a dish with its price in centimes", async () => {
     await actions.createItem("b-1", { category_id: "c-1", name: "Lab Classic", price_centimes: 1_250_000 });
 
@@ -87,7 +95,11 @@ describe("the menu (NF-126, NF-027)", () => {
       apiError(422, "VALIDATION_FAILED", "The given data was invalid.", { name: ["That name is already used."] }),
     );
 
-    assert.deepEqual(await actions.createCategory("b-1", "Desserts"), { ok: false, message: "That name is already used." });
+    assert.deepEqual(await actions.createCategory("b-1", "Desserts"), {
+      ok: false,
+      message: "That name is already used.",
+      fields: { name: ["That name is already used."] },
+    });
     assert.deepEqual(revalidated, [], "nothing changed, nothing to refresh");
   });
 
@@ -134,5 +146,21 @@ describe("orders", () => {
     assert.equal(last().path, "/owner/orders/o-1/stage");
     assert.deepEqual(last().body, { to_status: "cancelled", reason_code: "out_of_stock", reason: "No buns" });
     assert.equal(last().headers["idempotency-key"], "tap-1");
+  });
+});
+
+describe("changing the password (S16)", () => {
+  it("sends the current and new password to the API with the session", async () => {
+    const password = await import("../src/lib/password.ts");
+    apiAnswers(() => ({ body: { data: { message: "Your password is changed.", signed_out: 2 } } }));
+
+    const result = await password.changePassword("old-one", "kitchen-open-2026", "kitchen-open-2026");
+
+    assert.equal(result.ok, true);
+    assert.match(result.message ?? "", /Your password is changed\. 2 /);
+    assert.equal(last().method, "PUT");
+    assert.equal(last().path, "/auth/password");
+    assert.deepEqual(last().body, { current_password: "old-one", password: "kitchen-open-2026", password_confirmation: "kitchen-open-2026" });
+    assert.equal(last().headers.authorization, "Bearer tok-1");
   });
 });

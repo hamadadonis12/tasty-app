@@ -124,6 +124,9 @@ describe("taking an item off an order (G-131)", () => {
     await type(view.get('input[type="number"]'), "2");
     await choose(reason, "customer_asked");
     await click(button("Take it off"));
+    assert.equal(calls.length, 0, "the first press asks on the page");
+    assert.match(view.text(), /Take 2× Lab Classic off this order\?/);
+    await click(button("Yes, take it off"));
     await settle();
 
     assert.equal(calls.length, 1);
@@ -140,19 +143,24 @@ describe("taking an item off an order (G-131)", () => {
     await choose(item, "l-2");
     await type(view.get('input[type="number"]'), "9");
     await click(button("Take it off"));
+    await click(button("Yes, take it off"));
     await settle();
 
     assert.equal(calls[0]?.args[2], 1);
   });
 
-  it("does nothing when the owner says no", async () => {
-    globalThis.confirm = () => false;
+  it("does nothing when the owner says no, without the browser's pop-up (S12)", async () => {
+    globalThis.confirm = () => {
+      throw new Error("The browser's pop-up was used.");
+    };
     view = await render(<adjust.AdjustOrder orderId="o-1" lines={lines} />);
     await click(button("Take an item off"));
     await click(button("Take it off"));
+    await click(button("Cancel"));
     await settle();
 
     assert.equal(calls.length, 0);
+    assert.ok(button("Take it off"), "back to the form");
   });
 });
 
@@ -181,6 +189,14 @@ describe("restaurant setup (G-120)", () => {
     assert.equal(button("Ask to go live").disabled, true);
   });
 
+  it("says how many dishes the menu step counted (S9)", async () => {
+    view = await render(
+      <setup.SetupForms setup={{ ...pending, steps: pending.steps.map((s) => (s.key === "menu" ? { ...s, done: true, count: 7 } : s)) }} />,
+    );
+
+    assert.match(view.text(), /Add at least one dish to the menu · 7 dishes/);
+  });
+
   it("saves the profile and adds a branch from its position", async () => {
     view = await render(<setup.SetupForms setup={pending} />);
 
@@ -190,7 +206,6 @@ describe("restaurant setup (G-120)", () => {
 
     const inputs = Array.from(view.container.querySelectorAll("section:nth-of-type(2) input")) as HTMLInputElement[];
     const [name, address, , , lat, lng] = inputs;
-    assert.equal(button("Add branch").disabled, true, "nothing to add yet");
     await type(name!, "Gombe");
     await type(address!, "12 Avenue du Commerce");
     await type(lat!, "-4.3167");
@@ -202,6 +217,41 @@ describe("restaurant setup (G-120)", () => {
     assert.equal(calls[1]?.name, "addBranch");
     assert.deepEqual((calls[1]?.args[1] as Record<string, unknown>).lat, -4.3167);
     assert.deepEqual((calls[1]?.args[1] as Record<string, unknown>).city, "Kinshasa");
+  });
+
+  it("explains what is wrong with a new branch instead of greying the button out (S13)", async () => {
+    view = await render(<setup.SetupForms setup={pending} />);
+    const inputs = Array.from(view.container.querySelectorAll("section:nth-of-type(2) input")) as HTMLInputElement[];
+    const [name, address, , , lat, lng, prep] = inputs;
+
+    // Nothing typed: Add branch says what is missing.
+    assert.equal(button("Add branch").disabled, false);
+    await click(button("Add branch"));
+    assert.match(view.text(), /Pick the branch's spot on the map/);
+    assert.match(view.text(), /Fill in this box\./);
+
+    await type(name!, "Gombe");
+    await type(address!, "12 Avenue du Commerce");
+    await type(lat!, "-95");
+    await type(lng!, "15.3");
+    await type(prep!, "200");
+    await click(button("Add branch"));
+    assert.match(view.text(), /Latitude goes from -90 to 90/);
+    assert.match(view.text(), /whole minutes from 5 to 180/);
+    assert.equal(calls.filter((c) => c.name === "addBranch").length, 0, "nothing sent while wrong");
+
+    await type(lat!, "-4.3167");
+    await type(prep!, "25");
+    await click(button("Add branch"));
+    await settle();
+    const sent = calls.find((c) => c.name === "addBranch")!;
+    assert.equal((sent.args[1] as Record<string, unknown>).preparation_minutes, 25);
+  });
+
+  it("shows a map to pick the spot", async () => {
+    view = await render(<setup.SetupForms setup={pending} />);
+
+    assert.ok(view.get('[role="application"][aria-label="Map: click where the branch is"]'));
   });
 
   it("asks to go live once ready", async () => {

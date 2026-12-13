@@ -586,7 +586,9 @@ final class DiscoveryController extends Controller
                 ->filter(fn (MenuCombo $c): bool => $c->components->every(
                     fn ($component): bool => in_array((int) $component->item?->category?->getAttribute('menu_id'), $menuIds, true),
                 ))
-                ->map(fn (MenuCombo $c): array => CataloguePresenter::combo($c))
+                // With what the dishes cost apart at this branch, and the
+                // saving, for the app to show (staging report, S4).
+                ->map(fn (MenuCombo $c): array => CataloguePresenter::combo($c, $model))
                 ->values()->all(),
             'categories' => $categories->map(fn (MenuCategory $c): array => [
                 'id' => $c->public_id,
@@ -629,8 +631,11 @@ final class DiscoveryController extends Controller
                             // (audit G-125); serving_times says when it is.
                             'available' => ($setting === null ? true : $setting->isOrderable())
                                 && app(MenuSchedule::class)->isServedNow($item, $model),
-                            'availability' => ($setting->availability ?? Availability::Available)->value,
-                            'out_of_stock_until' => $setting?->out_of_stock_until?->toIso8601String(),
+                            // The state now, as the owner portal shows it (S5).
+                            'availability' => ($setting?->effectiveAvailability() ?? Availability::Available)->value,
+                            'out_of_stock_until' => $setting?->effectiveAvailability() === Availability::OutOfStockUntilOpen
+                                ? $setting->out_of_stock_until?->toIso8601String()
+                                : null,
                             // In stock but not served at this hour: when it
                             // next is, so the app says "Available from 07:00"
                             // rather than "Sold out" (customer app audit P0

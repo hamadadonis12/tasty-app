@@ -6,6 +6,7 @@ import { SetupForms } from "@/components/setup-forms";
 import { ownedRestaurants } from "@/lib/session";
 import type { Setup } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
+import { mapTiles } from "@/lib/map-tiles";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +56,7 @@ export default async function SetupPage() {
                 {setup.status === "active" ? t("setup.live") : t("setup.notLive")}
               </Pill>
             </div>
-            <SetupForms setup={setup} />
+            <SetupForms setup={setup} map={mapTiles()} />
           </Card>
         ),
       )}

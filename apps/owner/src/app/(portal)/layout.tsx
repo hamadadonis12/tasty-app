@@ -116,7 +116,7 @@ export default async function PortalLayout({ children }: { children: React.React
       brandDetail={t("login.portal")}
       groups={groups}
       topLeft={
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <BranchSelector branches={branches} selected={branch.id} />
           <span className="hidden truncate text-sm text-black/60 lg:inline">{restaurantNames}</span>
         </div>

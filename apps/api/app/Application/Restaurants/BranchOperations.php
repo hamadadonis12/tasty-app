@@ -39,20 +39,31 @@ final class BranchOperations
     ) {}
 
     /**
-     * Busy for a while. With no length given, until the end of the service
-     * running now (never more than the configured maximum), or an hour.
+     * Busy for a while. With no length given, until today's service ends -
+     * the closing time of the last service that starts today, even when that
+     * runs past midnight - as the portal promises (staging report, item 4).
+     * A chosen length is capped at the configured maximum; the end of the
+     * service is not, because a branch open 09:00 to 23:00 that goes busy at
+     * 07:51 must stay busy until 23:00, not 19:51.
+     *
+     * With no service left today there is nothing to slow down, so it is
+     * refused with a plain message instead of guessing a length.
      */
     public function busy(Branch $branch, int $extraMinutes, ?int $forMinutes, ?User $actor): Branch
     {
         $now = CarbonImmutable::now();
-        $max = (int) config('orders.busy_max_hours', 12) * 60;
 
         if ($forMinutes === null) {
-            $end = $this->schedule->endOfTodaysTrading($branch, $now);
-            $forMinutes = $end === null ? 60 : max(5, (int) ceil(($end->getTimestamp() - $now->getTimestamp()) / 60));
-        }
+            $until = $this->schedule->endOfTodaysTrading($branch, $now);
 
-        $until = $now->addMinutes(min($forMinutes, $max));
+            if ($until === null) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'extra_minutes' => [__('The branch has no more opening hours today, so there is no service to mark as busy.')],
+                ]);
+            }
+        } else {
+            $until = $now->addMinutes(min($forMinutes, (int) config('orders.busy_max_hours', 12) * 60));
+        }
 
         $branch->forceFill([
             'busy_extra_minutes' => $extraMinutes,

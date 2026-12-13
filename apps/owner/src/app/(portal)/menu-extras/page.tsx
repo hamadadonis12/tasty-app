@@ -1,7 +1,8 @@
 import { ActionForm } from "@/components/action-form";
 import { Card, Empty, ErrorPanel, Pill, ReadOnlyNotice } from "@/components/ui";
 import { ApiError, api, money } from "@/lib/api";
-import { addPhoto, removePhoto, saveCombo, saveMarks, saveServingTimes, setComboActive } from "@/lib/catalogue-actions";
+import { addPhoto, removePhoto, saveMarks, saveServingTimes, setComboActive } from "@/lib/catalogue-actions";
+import { ComboForm } from "@/components/combo-form";
 import { ALLERGENS, DIETARY, type Combo, type MenuCategory, type ServingTime } from "@/lib/catalogue-types";
 import { getT } from "@/lib/i18n/server";
 import type { Translator } from "@/lib/i18n/translate";
@@ -63,6 +64,10 @@ export default async function MenuExtrasPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">
                   {combo.name} · {money(combo.price_centimes, currency)} {!combo.active && <Pill tone="warn">{t("extras.hidden")}</Pill>}
+                  {typeof combo.saving_centimes === "number" && combo.saving_centimes > 0 && (
+                    <Pill tone="good">{t("extras.comboSaves", { saving: money(combo.saving_centimes, currency) })}</Pill>
+                  )}
+                  {combo.saving_centimes === 0 && <Pill tone="warn">{t("extras.comboNoSaving")}</Pill>}
                 </span>
                 <ActionForm action={setComboActive} submitLabel={combo.active ? t("extras.hide") : t("extras.show")} quiet>
                   <input type="hidden" name="branch" value={branch.id} />
@@ -75,29 +80,11 @@ export default async function MenuExtrasPage() {
           ))}
         </ul>
         <h3 className="mt-4 text-sm font-semibold">{t("extras.newCombo")}</h3>
-        <ActionForm action={saveCombo} submitLabel={t("extras.addCombo")} className="space-y-2 text-sm">
-          <input type="hidden" name="branch" value={branch.id} />
-          <div className="flex flex-wrap gap-2">
-            <label className="flex flex-col">
-              <span className="text-black/65">{t("extras.comboName")}</span>
-              <input name="name" required maxLength={120} className="min-h-11 rounded-xl border border-black/15 bg-white px-3" />
-            </label>
-            <label className="flex flex-col">
-              <span className="text-black/65">{t("extras.bundlePrice", { currency })}</span>
-              <input name="price" required inputMode="decimal" className="min-h-11 rounded-xl border border-black/15 bg-white px-3" />
-            </label>
-          </div>
-          <fieldset>
-            <legend className="text-black/65">{t("extras.comboDishes")}</legend>
-            <div className="mt-1 flex flex-wrap gap-2">
-              {dishes.map((d) => (
-                <label key={d.id} className="flex min-h-11 items-center gap-2 rounded-xl border border-black/10 px-3">
-                  <input type="checkbox" name="items" value={d.id} /> {d.name}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </ActionForm>
+        <ComboForm
+          branchId={branch.id}
+          currency={currency}
+          dishes={dishes.map((d) => ({ id: d.id, name: d.name, price_centimes: d.price_centimes }))}
+        />
       </Card>
 
       {categories.map((category) => (
@@ -144,7 +131,7 @@ export default async function MenuExtrasPage() {
                     <div key={p.id} className="flex flex-col items-start gap-1">
                       {p.url && (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={p.url} alt="" className="h-16 w-16 rounded-lg object-cover" />
+                        <img src={p.url} alt={t("menu.photoAlt", { item: dish.name })} className="h-16 w-16 rounded-lg object-cover" />
                       )}
                       <ActionForm action={removePhoto} submitLabel={t("extras.removePhoto")} quiet>
                         <input type="hidden" name="branch" value={branch.id} />
@@ -155,7 +142,7 @@ export default async function MenuExtrasPage() {
                   <ActionForm action={addPhoto} submitLabel={t("extras.addPhoto")} quiet>
                     <input type="hidden" name="branch" value={branch.id} />
                     <input type="hidden" name="item" value={dish.id} />
-                    <input type="file" name="image" accept="image/jpeg,image/png,image/webp" className="text-sm" />
+                    <input type="file" name="image" accept="image/jpeg,image/png,image/webp" aria-label={t("menu.photoOf", { item: dish.name })} className="text-sm" />
                   </ActionForm>
                 </div>
               </li>

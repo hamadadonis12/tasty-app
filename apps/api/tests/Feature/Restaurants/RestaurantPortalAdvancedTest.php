@@ -8,6 +8,7 @@ use App\Domain\Accounts\Role;
 use App\Domain\Menus\Availability;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
+use App\Models\AuditLog;
 use App\Models\BranchMenuItem;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
@@ -101,6 +102,9 @@ final class RestaurantPortalAdvancedTest extends TestCase
         $this->assertSame(2, $wednesdayTen['orders']);
 
         $this->assertSame(1, collect($report['cancellations'])->sum('count'));
+        // Worded for the restaurant, not the customer's "The restaurant had
+        // to close." sentence (staging report, S17).
+        $this->assertSame('The restaurant had to close', $report['cancellations'][0]['reason']);
 
         $this->assertSame(3, $report['current']['orders_placed']);
         $this->assertSame(2, $report['current']['orders_delivered']);
@@ -115,6 +119,18 @@ final class RestaurantPortalAdvancedTest extends TestCase
 
         $week = collect($report['ratings_trend'])->firstWhere('week_of', '2026-11-30');
         $this->assertSame(2, $week['ratings']);
+    }
+
+    #[Test]
+    public function backwards_or_too_long_report_dates_get_plain_messages_on_the_dates(): void
+    {
+        // Staging report, S10.
+        $this->actingAs($this->owner)->getJson($this->base('/reports?from=2026-12-07&to=2026-12-01'))
+            ->assertStatus(422)
+            ->assertJsonPath('error.details.to.0', 'The end date must be on or after the start date.');
+        $this->actingAs($this->owner)->getJson($this->base('/reports/export?from=2024-01-01&to=2026-12-01'))
+            ->assertStatus(422)
+            ->assertJsonPath('error.details.to.0', 'Choose a period of one year or less.');
     }
 
     #[Test]
@@ -285,6 +301,34 @@ final class RestaurantPortalAdvancedTest extends TestCase
         $this->assertTrue(MenuItem::where('name', 'Lab Double')->where('price_centimes', 1200000)->where('menu_category_id', $this->category->id)->exists());
     }
 
+    #[Test]
+    public function an_import_refuses_dish_names_a_spreadsheet_would_run_as_a_formula(): void
+    {
+        // Staging report, S6.
+        $edited = "id,category,name,price,availability,description\n"
+            .',Burgers,"=HYPERLINK(""http://evil.example"",""Click"")",5000,available,'."\n"
+            .",Burgers,@SUM(A1),5000,available,\n"
+            .",Burgers,Safe dish,5000,available,+cmd|' /C calc'!A0\n";
+
+        $file = UploadedFile::fake()->createWithContent('menu.csv', $edited);
+        $check = $this->actingAs($this->owner)->post($this->base('/menu/import'), ['file' => $file, 'dry_run' => '1'],
+            ['Accept' => 'application/json', 'Idempotency-Key' => 'f-1'])->assertOk();
+        $check->assertJsonPath('data.valid', false)->assertJsonPath('data.summary.problems', 3);
+        $this->assertStringContainsString('formula', (string) $check->json('data.rows.0.errors.0'));
+        $this->assertStringContainsString('formula', (string) $check->json('data.rows.1.errors.0'));
+        $this->assertStringContainsString('formula', (string) $check->json('data.rows.2.errors.0'));
+
+        // A dish already called like that (from before this check) exports
+        // as plain text and comes back unchanged, not refused.
+        $this->dish->forceFill(['name' => '=1+1'])->save();
+        $csv = (string) $this->actingAs($this->owner)->get($this->base('/menu/export'))->assertOk()->getContent();
+        $this->assertStringContainsString(",'=1+1,", $csv);
+        $again = UploadedFile::fake()->createWithContent('menu.csv', $csv);
+        $this->actingAs($this->owner)->post($this->base('/menu/import'), ['file' => $again, 'dry_run' => '1'],
+            ['Accept' => 'application/json', 'Idempotency-Key' => 'f-2'])->assertOk()
+            ->assertJsonPath('data.valid', true)->assertJsonPath('data.summary.unchanged', 1);
+    }
+
     // ----- Dish photos ---------------------------------------------------------
 
     #[Test]
@@ -310,6 +354,29 @@ final class RestaurantPortalAdvancedTest extends TestCase
             ->assertSuccessful();
         Storage::disk('menu_images')->assertMissing($variants['thumb']);
         Storage::disk('menu_images')->assertMissing($variants['medium']);
+    }
+
+    #[Test]
+    public function a_dish_photo_can_be_removed_with_its_copies(): void
+    {
+        // Staging report, S15.
+        Storage::fake('menu_images');
+        $this->actingAs($this->owner)->post($this->base("/menu/items/{$this->dish->public_id}/image"), ['image' => $this->jpeg(1600, 1000)], ['Accept' => 'application/json'])
+            ->assertSuccessful();
+        $dish = $this->dish->fresh();
+        $files = [(string) $dish?->image_path, ...array_values((array) $dish?->getAttribute('image_variants'))];
+
+        $this->actingAs($this->owner)->deleteJson($this->base("/menu/items/{$this->dish->public_id}/image"))
+            ->assertOk()->assertJsonPath('data.image_url', null);
+
+        $this->assertNull($this->dish->fresh()?->image_path);
+        foreach ($files as $file) {
+            Storage::disk('menu_images')->assertMissing($file);
+        }
+        $this->assertSame(1, AuditLog::where('action', 'menu.item_photo_removed')->count());
+
+        // Staff who only mark stock cannot.
+        $this->actingAs($this->staff())->deleteJson($this->base("/menu/items/{$this->dish->public_id}/image"))->assertForbidden();
     }
 
     private function jpeg(int $width, int $height): UploadedFile

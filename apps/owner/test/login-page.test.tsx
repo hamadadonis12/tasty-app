@@ -78,6 +78,15 @@ describe("the sign-in page", () => {
     assert.match(view.text(), /Those details do not match our records\./);
   });
 
+  it("keeps the email after a wrong password, so only the password is typed again (report item 18)", async () => {
+    passwordAnswer = { error: "Those details do not match our records." };
+    view = await render(<LoginPage />);
+
+    await signInWith("didier@example.cd", "nope");
+
+    assert.equal((view.get("#identifier") as HTMLInputElement).value, "didier@example.cd");
+  });
+
   it("asks for the code when two-step sign-in is on, and sends only the code", async () => {
     passwordAnswer = { error: null, needsCode: true };
     view = await render(<LoginPage />);

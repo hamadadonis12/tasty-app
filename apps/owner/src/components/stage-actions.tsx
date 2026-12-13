@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 
 import { advanceOrder } from "@/lib/actions";
 import { useIntentKey } from "@/lib/intent-key";
-import { ErrorPanel } from "@/components/ui";
+import { ErrorPanel, FieldError } from "@/components/ui";
 import { printIfAutoPrinting } from "@/components/print-ticket";
 import { useT } from "@/components/i18n-provider";
 import type { MessageKey } from "@/lib/i18n/translate";
@@ -47,6 +47,10 @@ export function StageActions({
   const intent = useIntentKey();
   const [code, setCode] = useState<(typeof CANCEL_REASONS)[number]>(CANCEL_REASONS[0]);
   const [note, setNote] = useState("");
+  const [noteMissing, setNoteMissing] = useState(false);
+  // "Another reason" asks which, in a few words (staging report, P12); for
+  // the listed reasons the note stays optional.
+  const needsNote = code === "other";
 
   if (stages.length === 0) return null;
 
@@ -116,21 +120,34 @@ export function StageActions({
               </option>
             ))}
           </select>
-          <label htmlFor={`cancel-note-${orderId}`} className="block text-sm">
-            {t("stage.cancelNote")}
+          <label htmlFor={`cancel-note-${orderId}`} className={`block text-sm ${needsNote ? "font-medium" : ""}`}>
+            {needsNote ? t("stage.cancelOtherNote") : t("stage.cancelNote")}
           </label>
           <input
             id={`cancel-note-${orderId}`}
             value={note}
             maxLength={500}
-            onChange={(event) => setNote(event.target.value)}
+            required={needsNote}
+            aria-invalid={noteMissing && needsNote ? true : undefined}
+            aria-describedby={noteMissing && needsNote ? `cancel-note-${orderId}-error` : undefined}
+            onChange={(event) => {
+              setNote(event.target.value);
+              setNoteMissing(false);
+            }}
             className="min-h-11 w-full rounded-xl border border-black/15 bg-white px-3 text-sm"
           />
+          <FieldError id={`cancel-note-${orderId}-error`} message={noteMissing && needsNote ? t("stage.cancelOtherMissing") : null} />
           <div className="flex gap-2">
             <button
               type="button"
               disabled={pending}
-              onClick={() => move("cancelled", { code, note: note.trim() || undefined })}
+              onClick={() => {
+                if (needsNote && note.trim().length < 3) {
+                  setNoteMissing(true);
+                  return;
+                }
+                move("cancelled", { code, note: note.trim() || undefined });
+              }}
               className="min-h-11 rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-60"
             >
               {t("stage.cancelSubmit")}

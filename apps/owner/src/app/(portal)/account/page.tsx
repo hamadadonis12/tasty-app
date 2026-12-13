@@ -1,3 +1,4 @@
+import { ChangePasswordForm } from "@/components/change-password-form";
 import { TwoFactorSettings } from "@/components/two-factor-settings";
 import { Card, ErrorPanel } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
@@ -33,6 +34,10 @@ export default async function AccountPage() {
           {t("account.signedInAs", { name: me.user.name, email: me.user.email })}
         </p>
       </div>
+
+      <Card title={t("account.changePassword")}>
+        <ChangePasswordForm />
+      </Card>
 
       <Card title={t("account.twoStep")}>
         <TwoFactorSettings enabled={me.user.two_factor_enabled === true} />

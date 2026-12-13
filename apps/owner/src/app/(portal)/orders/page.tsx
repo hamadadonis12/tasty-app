@@ -108,8 +108,11 @@ export default async function OrdersPage({
                             : ""}
                         </p>
                       )}
+                      {/* The customer's name, and the day as well as the time:
+                          these lists span days (staging report, R12). */}
+                      {order.customer_name && <p className="truncate text-sm">{order.customer_name}</p>}
                       <p className="truncate text-sm text-black/60">
-                        {shortTime(order.placed_at, locale)} ·{" "}
+                        {t("orders.placedAt", { time: shortDateTime(order.placed_at, locale) })} ·{" "}
                         {t("common.items", { count: order.item_count })} ·{" "}
                         {money(order.total_centimes, order.currency)}
                         {order.branch ? ` · ${order.branch.name}` : ""}

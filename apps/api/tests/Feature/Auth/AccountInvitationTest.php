@@ -7,11 +7,13 @@ namespace Tests\Feature\Auth;
 use App\Jobs\SendPasswordReset;
 use App\Mail\AccountInvitation;
 use App\Mail\PasswordResetLink;
+use App\Models\AuditLog;
 use App\Models\Restaurant;
 use App\Models\RestaurantUser;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Queue;
@@ -203,6 +205,37 @@ final class AccountInvitationTest extends TestCase
         $this->app['auth']->forgetGuards();
 
         $this->withToken($stolen)->getJson('/api/v1/auth/me')->assertStatus(401);
+    }
+
+    #[Test]
+    public function a_signed_in_person_changes_their_password_and_other_devices_are_signed_out(): void
+    {
+        // Staging report, S16.
+        $owner = User::factory()->owner()->create(['email' => 'owner@burgerlab.test', 'password' => 'Old-password-2026!']);
+        $here = $owner->createToken('owner-portal:this-browser')->plainTextToken;
+        $other = $owner->createToken('owner-portal:other-laptop')->plainTextToken;
+
+        // The current password must be right.
+        $this->withToken($here)->putJson('/api/v1/auth/password', [
+            'current_password' => 'wrong', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
+        ])->assertStatus(422)->assertJsonPath('error.details.current_password.0', 'That is not your current password.');
+
+        // The same password again is not a change.
+        $this->withToken($here)->putJson('/api/v1/auth/password', [
+            'current_password' => 'Old-password-2026!', 'password' => 'Old-password-2026!', 'password_confirmation' => 'Old-password-2026!',
+        ])->assertStatus(422)->assertJsonStructure(['error' => ['details' => ['password']]]);
+
+        $this->withToken($here)->putJson('/api/v1/auth/password', [
+            'current_password' => 'Old-password-2026!', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
+        ])->assertOk()->assertJsonPath('data.signed_out', 1);
+
+        $this->assertTrue(Hash::check(self::PASSWORD, (string) $owner->fresh()?->password));
+        $this->assertSame(1, AuditLog::where('action', 'auth.password.changed')->count());
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($other)->getJson('/api/v1/auth/me')->assertStatus(401);
+        $this->app['auth']->forgetGuards();
+        $this->withToken($here)->getJson('/api/v1/auth/me')->assertOk();
     }
 
     #[Test]

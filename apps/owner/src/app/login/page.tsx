@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useActionState } from "react";
+import { Suspense, useActionState, useState } from "react";
 
 import { answerTwoFactor, signIn } from "@/lib/session";
 import { ErrorPanel } from "@/components/ui";
@@ -29,6 +29,10 @@ function LoginForm() {
   const params = useSearchParams();
   const [state, action, pending] = useActionState(signIn, { error: null });
   const [codeState, answer, answering] = useActionState(answerTwoFactor, { error: null, needsCode: true });
+  // Held here, not left to the browser: React empties a form after its
+  // action runs, and a wrong password also wiped the email (staging report,
+  // item 18). The password box is still emptied, on purpose.
+  const [identifier, setIdentifier] = useState("");
   // Sent here when the session stopped working (audit OP-09 / AP-05).
   const ended = params.get("session") === "expired";
   const challengeExpired = params.get("expired") === "1";
@@ -36,7 +40,7 @@ function LoginForm() {
   // The password was right and two-step login is on (audit OP-10).
   if (state.needsCode) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
+      <main className="mx-auto flex w-full flex-1 max-w-md flex-col justify-center px-6 py-12">
         <h1 className="text-2xl font-semibold">{t("login.codeTitle")}</h1>
         <p className="mt-1 text-sm text-black/65">{t("login.codeHint")}</p>
 
@@ -71,7 +75,7 @@ function LoginForm() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
+    <main className="mx-auto flex w-full flex-1 max-w-md flex-col justify-center px-6 py-12">
       <h1 className="text-2xl font-semibold">TastyLife</h1>
       <p className="mt-1 text-sm text-black/60">{t("login.portal")}</p>
 
@@ -86,6 +90,8 @@ function LoginForm() {
             type="email"
             autoComplete="username"
             required
+            value={identifier}
+            onChange={(event) => setIdentifier(event.target.value)}
             className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
           />
         </div>

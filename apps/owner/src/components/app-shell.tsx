@@ -93,7 +93,7 @@ export function AppShell({
   }[mode];
 
   return (
-    <div className="min-h-screen md:flex">
+    <div className="w-full flex-1 md:flex">
       <aside
         className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-line bg-surface transition-[width] duration-150 md:flex print:hidden ${asideWidth}`}
       >
@@ -102,11 +102,15 @@ export function AppShell({
           <button
             type="button"
             onClick={() => writeMode(narrowNow() ? "wide" : "narrow")}
+            // One name that says what the press does (staging report, S15):
+            // it used to read "Collapse Expand" to a screen reader.
+            aria-label={mode === "narrow" ? t("shell.expand") : t("shell.collapse")}
             className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm text-black/60 hover:bg-muted hover:text-ink"
           >
             <Icon name={mode === "narrow" ? "chevronsRight" : "chevronsLeft"} className={mode === "auto" ? "max-xl:rotate-180" : ""} />
-            <span className={labelClass(mode)}>{t("shell.collapse")}</span>
-            <span className="sr-only">{t("shell.expand")}</span>
+            <span aria-hidden="true" className={labelClass(mode)}>
+              {t("shell.collapse")}
+            </span>
           </button>
         </div>
       </aside>

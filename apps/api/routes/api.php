@@ -278,6 +278,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         ->middleware('throttle:account-actions')->name('auth.two-factor.confirm');
     Route::delete('auth/two-factor', [TwoFactorController::class, 'destroy'])
         ->middleware(['throttle:account-actions', 'throttle:password-check'])->name('auth.two-factor.destroy');
+    // Change the password while signed in (staging report, S16).
+    Route::put('auth/password', [PasswordController::class, 'change'])
+        ->middleware(['throttle:account-actions', 'throttle:password-check'])->name('auth.password.change');
 
     /*
      * The realtime polling fallback.
@@ -605,12 +608,16 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->where($branchScope, $scopePattern)->name('menu.categories.store');
         Route::patch('branches/{branch}/menu/categories/{category}', [OwnerMenuController::class, 'updateCategory'])
             ->where($branchScope, $scopePattern)->whereUuid('category')->name('menu.categories.update');
+        Route::delete('branches/{branch}/menu/categories/{category}', [OwnerMenuController::class, 'destroyCategory'])
+            ->where($branchScope, $scopePattern)->whereUuid('category')->name('menu.categories.destroy');
         Route::post('branches/{branch}/menu/items', [OwnerMenuController::class, 'storeItem'])
             ->where($branchScope, $scopePattern)->name('menu.items.store');
         Route::patch('branches/{branch}/menu/items/{item}', [OwnerMenuController::class, 'updateItem'])
             ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.update');
         Route::post('branches/{branch}/menu/items/{item}/image', [OwnerMenuController::class, 'uploadImage'])
             ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.image');
+        Route::delete('branches/{branch}/menu/items/{item}/image', [OwnerMenuController::class, 'removeImage'])
+            ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.image.destroy');
         Route::patch('branches/{branch}/menu/items/{item}/availability', [OwnerMenuController::class, 'setAvailability'])
             ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.availability');
         Route::patch('branches/{branch}/menu/items/{item}/inventory', [OwnerMenuController::class, 'setInventory'])

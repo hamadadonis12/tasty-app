@@ -207,6 +207,53 @@ final class RestaurantOperationsTest extends TestCase
     }
 
     #[Test]
+    public function busy_started_before_opening_lasts_until_closing_time_not_twelve_hours(): void
+    {
+        // Staging report, item 4: +15 at 07:51 on a branch open 09:00 to
+        // 23:00 ended at 19:51. It must end at 23:00 local (22:00 UTC).
+        $this->week('all', '09:00', '23:00');
+        Carbon::setTestNow(Carbon::parse('2026-12-03 06:51:00', 'UTC'));
+
+        $this->owner()->putJson($this->url('busy'), ['extra_minutes' => 15])->assertOk()
+            ->assertJsonPath('data.busy.until', '2026-12-03T22:00:00+00:00');
+    }
+
+    #[Test]
+    public function busy_on_a_service_past_midnight_ends_at_its_closing_time_tomorrow(): void
+    {
+        $this->week('all', '18:00', '02:00');
+        // 23:30 local on Thursday: the service closes at 02:00 on Friday.
+        Carbon::setTestNow(Carbon::parse('2026-12-03 22:30:00', 'UTC'));
+
+        $this->owner()->putJson($this->url('busy'), ['extra_minutes' => 15])->assertOk()
+            ->assertJsonPath('data.busy.until', '2026-12-04T01:00:00+00:00');
+
+        // Still inside that service at 01:00 local on Friday: same end.
+        Carbon::setTestNow(Carbon::parse('2026-12-04 00:00:00', 'UTC'));
+        $this->owner()->putJson($this->url('busy'), ['extra_minutes' => 30])->assertOk()
+            ->assertJsonPath('data.busy.until', '2026-12-04T01:00:00+00:00');
+    }
+
+    #[Test]
+    public function busy_on_a_closed_day_is_refused_with_a_plain_message(): void
+    {
+        $this->owner()->postJson($this->url('special-days'), ['date' => '2026-12-03', 'closed' => true])->assertCreated();
+
+        $this->owner()->putJson($this->url('busy'), ['extra_minutes' => 15])->assertStatus(422)
+            ->assertJsonPath('error.details.extra_minutes.0', 'The branch has no more opening hours today, so there is no service to mark as busy.');
+        $this->assertNull($this->branch->fresh()->getAttribute('busy_until'));
+    }
+
+    #[Test]
+    public function busy_on_a_branch_open_round_the_clock_stops_a_day_later(): void
+    {
+        $this->week('all', '00:00', '00:00');
+
+        $this->owner()->putJson($this->url('busy'), ['extra_minutes' => 15])->assertOk()
+            ->assertJsonPath('data.busy.until', '2026-12-04T09:00:00+00:00');
+    }
+
+    #[Test]
     public function busy_mode_ends_by_itself_and_the_end_is_on_record(): void
     {
         $this->owner()->putJson($this->url('busy'), ['extra_minutes' => 15, 'for_minutes' => 30])->assertOk();

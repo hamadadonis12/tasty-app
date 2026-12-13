@@ -4818,7 +4818,14 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Remove a section that has no dishes left (staging report, item 17)
+         * @description A section with dishes is refused, with how many: removing it would take
+         *     the dishes with it, and that is a decision to make dish by dish. The
+         *     section is kept in the bin (soft-deleted) like a removed dish, so past
+         *     orders and the audit log still name it; its serving times go with it.
+         */
+        delete: operations["owner.menu.categories.destroy"];
         options?: never;
         head?: never;
         patch: operations["owner.menu.categories.update"];
@@ -4877,7 +4884,8 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["owner.menu.items.image"];
-        delete?: never;
+        /** Take the dish's photo off (staging report, S15) */
+        delete: operations["owner.menu.items.image.destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6356,6 +6364,26 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["auth.password.reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the password while signed in (staging report, S16). Other
+         *     devices are signed out; this one stays signed in
+         */
+        put: operations["auth.password.change"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13248,8 +13276,8 @@ export interface operations {
                 "application/json": {
                     extra_minutes: number;
                     /**
-                     * @description Left out: until the service running now ends (restaurant ops,
-                     *     item 2), or an hour when the branch is closed.
+                     * @description Left out: until today's service ends (restaurant ops, item 2;
+                     *     staging report, item 4). Refused when no service is left today.
                      */
                     for_minutes?: number | null;
                 };
@@ -31583,7 +31611,12 @@ export interface operations {
                                     };
                                     category_id: string;
                                     position: number;
-                                    /** @enum {string} */
+                                    /**
+                                     * @description As customers get it now (staging report, S5): a "sold out until
+                                     *      next opening" whose opening has come is available again, so
+                                     *     the portal no longer shows sold out while the app sells it.
+                                     * @enum {string}
+                                     */
                                     availability: "available" | "out_of_stock_until_open" | "hidden";
                                     /** @enum {string} */
                                     availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
@@ -31728,6 +31761,48 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "owner.menu.categories.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+                category: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "owner.menu.categories.update": {
         parameters: {
             query?: never;
@@ -31841,7 +31916,12 @@ export interface operations {
                             };
                             category_id: string;
                             position: number;
-                            /** @enum {string} */
+                            /**
+                             * @description As customers get it now (staging report, S5): a "sold out until
+                             *      next opening" whose opening has come is available again, so
+                             *     the portal no longer shows sold out while the app sells it.
+                             * @enum {string}
+                             */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
@@ -32008,7 +32088,12 @@ export interface operations {
                             };
                             category_id: string;
                             position: number;
-                            /** @enum {string} */
+                            /**
+                             * @description As customers get it now (staging report, S5): a "sold out until
+                             *      next opening" whose opening has come is available again, so
+                             *     the portal no longer shows sold out while the app sells it.
+                             * @enum {string}
+                             */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
@@ -32131,7 +32216,12 @@ export interface operations {
                             };
                             category_id: string;
                             position: number;
-                            /** @enum {string} */
+                            /**
+                             * @description As customers get it now (staging report, S5): a "sold out until
+                             *      next opening" whose opening has come is available again, so
+                             *     the portal no longer shows sold out while the app sells it.
+                             * @enum {string}
+                             */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
@@ -32205,6 +32295,123 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.menu.items.image.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            description: string | null;
+                            price_centimes: number;
+                            /**
+                             * @description This branch's own price, null when it sells at the menu price,
+                             *     and what customers here pay (restaurant ops, item 4).
+                             */
+                            branch_price_centimes: unknown;
+                            effective_price_centimes: number;
+                            image_url: null;
+                            /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
+                            image_variants: {
+                                thumb: null;
+                                medium: null;
+                            };
+                            category_id: string;
+                            position: number;
+                            /**
+                             * @description As customers get it now (staging report, S5): a "sold out until
+                             *      next opening" whose opening has come is available again, so
+                             *     the portal no longer shows sold out while the app sells it.
+                             * @enum {string}
+                             */
+                            availability: "available" | "out_of_stock_until_open" | "hidden";
+                            /** @enum {string} */
+                            availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
+                            out_of_stock_until: string | null;
+                            is_orderable: boolean;
+                            stock_count: number | null;
+                            low_stock_threshold: number | null;
+                            is_low_stock: boolean;
+                            /** @description Allergens, dietary marks, gallery and serving times (audit G-125). */
+                            allergens: {
+                                code: string;
+                                label: string;
+                            }[];
+                            dietary: {
+                                code: string;
+                                label: string;
+                            }[];
+                            photos: string | string[];
+                            serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            served_now: boolean | string;
+                            own_serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            modifier_groups: {
+                                id: string;
+                                name: string;
+                                required: boolean;
+                                min_select: number;
+                                max_select: number;
+                                modifiers: {
+                                    id: string;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     "owner.menu.items.availability": {
@@ -32315,7 +32522,12 @@ export interface operations {
                             };
                             category_id: string;
                             position: number;
-                            /** @enum {string} */
+                            /**
+                             * @description As customers get it now (staging report, S5): a "sold out until
+                             *      next opening" whose opening has come is available again, so
+                             *     the portal no longer shows sold out while the app sells it.
+                             * @enum {string}
+                             */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
@@ -32428,7 +32640,12 @@ export interface operations {
                             };
                             category_id: string;
                             position: number;
-                            /** @enum {string} */
+                            /**
+                             * @description As customers get it now (staging report, S5): a "sold out until
+                             *      next opening" whose opening has come is available again, so
+                             *     the portal no longer shows sold out while the app sells it.
+                             * @enum {string}
+                             */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
@@ -32540,7 +32757,12 @@ export interface operations {
                             };
                             category_id: string;
                             position: number;
-                            /** @enum {string} */
+                            /**
+                             * @description As customers get it now (staging report, S5): a "sold out until
+                             *      next opening" whose opening has come is available again, so
+                             *     the portal no longer shows sold out while the app sells it.
+                             * @enum {string}
+                             */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
@@ -32652,7 +32874,12 @@ export interface operations {
                             };
                             category_id: string;
                             position: number;
-                            /** @enum {string} */
+                            /**
+                             * @description As customers get it now (staging report, S5): a "sold out until
+                             *      next opening" whose opening has come is available again, so
+                             *     the portal no longer shows sold out while the app sells it.
+                             * @enum {string}
+                             */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
@@ -32771,7 +32998,12 @@ export interface operations {
                             };
                             category_id: string;
                             position: number;
-                            /** @enum {string} */
+                            /**
+                             * @description As customers get it now (staging report, S5): a "sold out until
+                             *      next opening" whose opening has come is available again, so
+                             *     the portal no longer shows sold out while the app sells it.
+                             * @enum {string}
+                             */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
@@ -32884,7 +33116,12 @@ export interface operations {
                             };
                             category_id: string;
                             position: number;
-                            /** @enum {string} */
+                            /**
+                             * @description As customers get it now (staging report, S5): a "sold out until
+                             *      next opening" whose opening has come is available again, so
+                             *     the portal no longer shows sold out while the app sells it.
+                             * @enum {string}
+                             */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
@@ -33003,7 +33240,12 @@ export interface operations {
                             };
                             category_id: string;
                             position: number;
-                            /** @enum {string} */
+                            /**
+                             * @description As customers get it now (staging report, S5): a "sold out until
+                             *      next opening" whose opening has come is available again, so
+                             *     the portal no longer shows sold out while the app sells it.
+                             * @enum {string}
+                             */
                             availability: "available" | "out_of_stock_until_open" | "hidden";
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
@@ -33562,6 +33804,14 @@ export interface operations {
                             name: unknown;
                             description: unknown;
                             price_centimes: number;
+                            /**
+                             * @description The dishes bought one by one, and what the combo saves (S4):
+                             *     at the branch's own prices on a customer menu, else at the menu
+                             *     price. The saving is never below zero.
+                             * @constant
+                             */
+                            separate_price_centimes: 0;
+                            saving_centimes: unknown;
                             active: boolean;
                             position: number;
                             items: string | string[];
@@ -33620,6 +33870,14 @@ export interface operations {
                             name: unknown;
                             description: unknown;
                             price_centimes: number;
+                            /**
+                             * @description The dishes bought one by one, and what the combo saves (S4):
+                             *     at the branch's own prices on a customer menu, else at the menu
+                             *     price. The saving is never below zero.
+                             * @constant
+                             */
+                            separate_price_centimes: 0;
+                            saving_centimes: unknown;
                             active: boolean;
                             position: number;
                             items: string | string[];
@@ -33721,6 +33979,14 @@ export interface operations {
                             name: unknown;
                             description: unknown;
                             price_centimes: number;
+                            /**
+                             * @description The dishes bought one by one, and what the combo saves (S4):
+                             *     at the branch's own prices on a customer menu, else at the menu
+                             *     price. The saving is never below zero.
+                             * @constant
+                             */
+                            separate_price_centimes: 0;
+                            saving_centimes: unknown;
                             active: boolean;
                             position: number;
                             items: string | string[];
@@ -35825,6 +36091,7 @@ export interface operations {
                                     /** @constant */
                                     key: "menu";
                                     done: boolean;
+                                    count: number;
                                 },
                                 {
                                     /** @constant */
@@ -36105,6 +36372,7 @@ export interface operations {
                                     /** @constant */
                                     key: "menu";
                                     done: boolean;
+                                    count: number;
                                 },
                                 {
                                     /** @constant */
@@ -36288,6 +36556,7 @@ export interface operations {
                                     /** @constant */
                                     key: "menu";
                                     done: boolean;
+                                    count: number;
                                 },
                                 {
                                     /** @constant */
@@ -37923,6 +38192,11 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     to_status: "accepted" | "preparing" | "ready" | "delivered" | "cancelled";
+                    /**
+                     * @description With "Another reason" the restaurant says which in a few words
+                     *     (staging report, P12): kept with the order for the restaurant and
+                     *     TastyLife, never shown to the customer.
+                     */
                     reason?: string | null;
                     /**
                      * @description Why, from a fixed list the customer is shown translated
@@ -39865,6 +40139,73 @@ export interface operations {
             };
         };
     };
+    "auth.password.change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    current_password: string;
+                    password: string;
+                    password_confirmation: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            /** @constant */
+                            message: "Votre mot de passe est modifié.";
+                            /** @description How many other devices were signed out. */
+                            signed_out: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "customer.payment-options": {
         parameters: {
             query?: never;
@@ -41472,6 +41813,10 @@ export interface operations {
                             }[];
                             cancellations: {
                                 code: string | null;
+                                /**
+                                 * @description Worded for the restaurant reading its report, not the
+                                 *     customer's "You cancelled this order" (staging report, S17).
+                                 */
                                 reason: string | "Non enregistré";
                                 count: number;
                             }[];
@@ -42267,6 +42612,7 @@ export interface operations {
                                             /** @constant */
                                             key: "menu";
                                             done: boolean;
+                                            count: number;
                                         },
                                         {
                                             /** @constant */

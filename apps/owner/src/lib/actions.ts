@@ -8,14 +8,18 @@ import { getT } from "./i18n/server";
 import { chooseBranch, ownedRestaurants, selectedBranch } from "./session";
 import type { OrderSummary } from "./types";
 
-export type ActionResult = { ok: boolean; message: string | null };
+/**
+ * `fields` carries the API's message for each field it refused, so a form
+ * can show each one beside its own box (staging report, items 13 and 14).
+ */
+export type ActionResult = { ok: boolean; message: string | null; fields?: Record<string, string[]> };
 
 const OK: ActionResult = { ok: true, message: null };
 
 async function failure(error: unknown): Promise<ActionResult> {
   if (error instanceof ApiError) {
     const fields = Object.values(error.fieldErrors).flat();
-    return { ok: false, message: fields[0] ?? error.message };
+    return { ok: false, message: fields[0] ?? error.message, fields: error.fieldErrors };
   }
 
   return { ok: false, message: (await getT())("common.genericFailure") };
@@ -280,6 +284,17 @@ export async function renameCategory(branchId: string, categoryId: string, name:
   }
 }
 
+/** Remove a category with no dishes left (staging report, item 17). */
+export async function deleteCategory(branchId: string, categoryId: string): Promise<ActionResult> {
+  try {
+    await api(`/owner/branches/${branchId}/menu/categories/${categoryId}`, { method: "DELETE" });
+    revalidatePath("/menu");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
 export async function createItem(
   branchId: string,
   values: { category_id: string; name: string; description?: string; price_centimes: number },
@@ -287,6 +302,18 @@ export async function createItem(
   try {
     await api(`/owner/branches/${branchId}/menu/items`, { method: "POST", body: values });
     revalidatePath("/menu");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
+/** Take a dish's photo off (staging report, S15). */
+export async function removeItemPhoto(branchId: string, itemId: string): Promise<ActionResult> {
+  try {
+    await api(`/owner/branches/${branchId}/menu/items/${itemId}/image`, { method: "DELETE" });
+    revalidatePath("/menu");
+    revalidatePath("/menu-table");
     return OK;
   } catch (error) {
     return await failure(error);

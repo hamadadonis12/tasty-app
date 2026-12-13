@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useState, useTransition } from "react";
 
 import { useT } from "@/components/i18n-provider";
 import type { FormResult } from "@/lib/catalogue-actions";
@@ -25,10 +25,26 @@ export function ActionForm({
   className?: string;
 }) {
   const t = useT();
-  const [state, submit, pending] = useActionState(action, null);
+  const [state, setState] = useState<FormResult | null>(null);
+  const [pending, startTransition] = useTransition();
 
   return (
-    <form action={submit} className={className}>
+    <form
+      className={className}
+      // Sent by hand rather than as <form action>: React empties a form
+      // after its action runs, so a refusal wiped everything typed (staging
+      // report, S11). The boxes are emptied only once the change is saved.
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const data = new FormData(form);
+        startTransition(async () => {
+          const result = await action(state, data);
+          setState(result);
+          if (result.ok) form.reset();
+        });
+      }}
+    >
       {children}
       <button
         type="submit"

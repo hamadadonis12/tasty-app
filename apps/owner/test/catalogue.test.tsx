@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, before, beforeEach, describe, it } from "node:test";
 
 import { apiAnswers, apiCalls, apiError, cookieJar, resetNext, revalidated, type ApiCall } from "./support/next.ts";
-import { render, type Rendered } from "./support/dom.tsx";
+import { click, render, settle, submit, type, type Rendered } from "./support/dom.tsx";
 
 /**
  * The listing, menu extras and payments pages and their actions (G-111,
@@ -220,6 +220,62 @@ describe("menu extras (G-125)", () => {
     assert.equal((view.get('input[name="allergens"][value="gluten"]') as HTMLInputElement).checked, true);
     // Monday is ticked for the category.
     assert.equal((view.get('input[name="days"][value="0"]') as HTMLInputElement).checked, true);
+  });
+
+  it("shows the saving, asks before a price that saves nothing, and keeps what was typed when refused (S4, S11)", async () => {
+    const menu = {
+      branch: { id: BRANCH, name: "Gombe", currency: "CDF" },
+      categories: [{ id: "cat-1", name: "Burgers", serving_times: [], items: [
+        { id: DISH, name: "Lab Classic", price_centimes: 850000, allergens: [], dietary: [], photos: [], own_serving_times: [] },
+        { id: FRIES, name: "Fries", price_centimes: 300000, allergens: [], dietary: [], photos: [], own_serving_times: [] },
+      ] }],
+    };
+    let refuse = true;
+    apiAnswers((call: ApiCall) => {
+      if (call.path === "/owner/restaurants") return { body: { data: restaurants } };
+      if (call.method === "POST" && call.path.endsWith("/menu/combos")) {
+        return refuse ? apiError(422, "VALIDATION_FAILED", "Invalid", { name: ["That name is already used."] }) : { body: { data: {} } };
+      }
+      if (call.path.endsWith("/menu/combos")) return { body: { data: [] } };
+      if (call.path.startsWith(`/owner/branches/${BRANCH}/menu`)) return { body: { data: menu } };
+      return { body: { data: null } };
+    });
+
+    view = await render(await ExtrasPage());
+    const name = view.get('input[name="name"]') as HTMLInputElement;
+    const price = view.get('input[name="price"]') as HTMLInputElement;
+    const add = view.byText("Add combo", "button") as HTMLButtonElement;
+
+    await type(name, "Lunch deal");
+    await click(view.get(`input[name="items"][value="${DISH}"]`));
+    await click(view.get(`input[name="items"][value="${FRIES}"]`));
+    await type(price, "10000");
+    assert.match(view.text(), /Bought separately: 11 500 FC\. The customer saves 1 500 FC\./);
+
+    // 12 000 FC is more than the dishes: asked first, Add waits.
+    await type(price, "12000");
+    assert.match(view.text(), /saves the customer nothing/);
+    assert.equal(add.disabled, true);
+    await click(view.byText("Sell it at this price anyway").querySelector("input")!);
+    assert.equal(add.disabled, false);
+
+    await submit(view.get('input[name="price"]').closest("form")!);
+    await settle();
+    await settle();
+    const sent = apiCalls.find((c) => c.method === "POST")!;
+    assert.equal((sent.body as { confirm_no_saving?: boolean }).confirm_no_saving, true);
+    assert.match(view.text(), /That name is already used\./);
+    // Everything typed is still there.
+    assert.equal(name.value, "Lunch deal");
+    assert.equal(price.value, "12000");
+    assert.equal((view.get(`input[name="items"][value="${DISH}"]`) as HTMLInputElement).checked, true);
+
+    refuse = false;
+    await type(name, "Lunch deal 2");
+    await submit(view.get('input[name="price"]').closest("form")!);
+    await settle();
+    await settle();
+    assert.equal(name.value, "", "emptied once saved");
   });
 
   it("refuses a combo with one dish or a price that is not a number before calling the API", async () => {

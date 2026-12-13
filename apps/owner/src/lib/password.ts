@@ -79,3 +79,29 @@ export async function setPassword(
     return { error: t("common.unreachable"), done: null };
   }
 }
+
+export type ChangePasswordResult = { ok: boolean; message: string | null; fields?: Record<string, string[]> };
+
+/**
+ * Change the password while signed in (staging report, S16). The API checks
+ * the current one, signs out every other device and keeps this one; the
+ * session cookie stays as it is.
+ */
+export async function changePassword(current: string, password: string, confirmation: string): Promise<ChangePasswordResult> {
+  const t = await getT();
+
+  try {
+    const result = await api<{ message: string; signed_out: number }>("/auth/password", {
+      method: "PUT",
+      body: { current_password: current, password, password_confirmation: confirmation },
+    });
+
+    return { ok: true, message: `${result.message} ${t("account.otherDevicesOut", { count: result.signed_out })}` };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { ok: false, message: error.message, fields: error.fieldErrors };
+    }
+
+    return { ok: false, message: t("common.unreachable") };
+  }
+}

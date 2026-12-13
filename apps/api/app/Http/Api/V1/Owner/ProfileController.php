@@ -53,6 +53,12 @@ final class ProfileController extends Controller
             'cuisines.*' => ['string', 'distinct', Rule::exists('cuisines', 'code')->where('active', true)],
             'tags' => ['present', 'array', 'max:'.self::MAX_TAGS],
             'tags.*' => ['string', 'distinct', Rule::exists('tags', 'code')->where('active', true)],
+        ], [
+            // Plain sentences (staging report, S14).
+            'cuisines.max' => __('Choose at most :max cuisines.'),
+            'tags.max' => __('Choose at most :max tags.'),
+            'cuisines.*.exists' => __('One of the cuisines chosen is no longer offered. Reload the page and choose again.'),
+            'tags.*.exists' => __('One of the tags chosen is no longer offered. Reload the page and choose again.'),
         ]);
 
         $model = $this->restaurantFor($request, $restaurant);

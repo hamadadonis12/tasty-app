@@ -82,6 +82,8 @@ final class MenuBulkEdits
                 $name = mb_substr(trim((string) $row['name']), 0, 161);
                 if (mb_strlen($name) > 160) {
                     $errors[] = __('A name can be at most 160 characters.');
+                } elseif (($item === null || $name !== $item->name) && self::looksLikeFormula($name)) {
+                    $errors[] = __('A name cannot start with = + - or @, because spreadsheets run such text as a formula. Remove that sign.');
                 } elseif ($item === null || $name !== $item->name) {
                     $changes['name'] = [$item?->name, $name];
                 }
@@ -117,6 +119,8 @@ final class MenuBulkEdits
                 $description = trim((string) $row['description']);
                 if (mb_strlen($description) > 1000) {
                     $errors[] = __('A description can be at most 1000 characters.');
+                } elseif (($item === null || $description !== (string) $item->description) && self::looksLikeFormula($description)) {
+                    $errors[] = __('A description cannot start with = + - or @, because spreadsheets run such text as a formula. Remove that sign.');
                 } elseif ($item === null || $description !== (string) $item->description) {
                     $changes['description'] = [$item?->description, $description === '' ? null : $description];
                 }
@@ -128,7 +132,8 @@ final class MenuBulkEdits
                 if ($wanted === null) {
                     $errors[] = __('Availability must be available, out_of_stock_until_open or hidden.');
                 } else {
-                    $current = $item?->branchSettings->first()->availability ?? Availability::Available;
+                    // As it stands now: a hold whose opening has come is over (S5).
+                    $current = $item?->branchSettings->first()?->effectiveAvailability() ?? Availability::Available;
                     if ($item === null || $wanted !== $current) {
                         $changes['availability'] = [$item === null ? null : $current->value, $wanted->value];
                     }
@@ -281,7 +286,7 @@ final class MenuBulkEdits
                 (string) $item->getRelationValue('category')?->getAttribute('name'),
                 $item->name,
                 number_format((int) $item->price_centimes / 100, 2, '.', ''),
-                ($setting instanceof BranchMenuItem ? $setting->availability : Availability::Available)->value,
+                ($setting instanceof BranchMenuItem ? $setting->effectiveAvailability() : Availability::Available)->value,
                 (string) $item->description,
             ]);
         }
@@ -291,6 +296,19 @@ final class MenuBulkEdits
         fclose($out);
 
         return "\u{FEFF}".$csv;
+    }
+
+    /**
+     * Text a spreadsheet would run as a formula (staging report, S6). The
+     * export already neutralises such cells (App\Support\Csv); an import
+     * refuses new text like it, so "=HYPERLINK(...)" never becomes a dish
+     * that the next person to open some other copy of the list would run.
+     * Names already saved are left alone: re-importing an untouched export
+     * changes nothing.
+     */
+    public static function looksLikeFormula(string $text): bool
+    {
+        return preg_match('/^\s*[=+\-@]/u', $text) === 1;
     }
 
     /**

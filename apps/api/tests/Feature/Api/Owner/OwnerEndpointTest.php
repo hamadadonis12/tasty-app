@@ -314,6 +314,31 @@ final class OwnerEndpointTest extends TestCase
     }
 
     #[Test]
+    public function the_portal_shows_a_sold_out_dish_available_again_once_the_branch_reopens(): void
+    {
+        // Staging report, S5: 20:00 local, sold out until 08:00 tomorrow.
+        Carbon::setTestNow(Carbon::parse('2026-09-21 19:00:00', 'UTC'));
+        $this->asOwner()->patchJson(
+            "/api/v1/owner/branches/{$this->gombe->public_id}/menu/items/{$this->burger->public_id}/availability",
+            ['availability' => Availability::OutOfStockUntilOpen->value],
+        )->assertOk();
+
+        // 09:00 local the next day: open again, and nobody touched it.
+        Carbon::setTestNow(Carbon::parse('2026-09-22 08:00:00', 'UTC'));
+        $item = $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/menu")
+            ->assertOk()->json('data.categories.0.items.0');
+
+        $this->assertTrue($item['is_orderable']);
+        $this->assertSame('available', $item['availability']);
+        $this->assertSame('Available', $item['availability_label']);
+        $this->assertNull($item['out_of_stock_until']);
+
+        // The menu spreadsheet says the same.
+        $csv = (string) $this->asOwner()->get("/api/v1/owner/branches/{$this->gombe->public_id}/menu/export")->assertOk()->getContent();
+        $this->assertStringContainsString(',available,', $csv);
+    }
+
+    #[Test]
     public function availability_is_per_branch(): void
     {
         $this->asOwner()->patchJson(
@@ -388,6 +413,31 @@ final class OwnerEndpointTest extends TestCase
         // The name changed; the ownership did not.
         $this->assertSame('Renamed', $category->fresh()->name);
         $this->assertSame($this->burgerLab->id, $category->fresh()->restaurant_id);
+    }
+
+    #[Test]
+    public function an_empty_category_can_be_removed_but_one_with_dishes_cannot(): void
+    {
+        // Staging report, item 17.
+        $full = MenuCategory::where('restaurant_id', $this->burgerLab->id)->firstOrFail();
+        $empty = MenuCategory::factory()->create(['restaurant_id' => $this->burgerLab->id, 'name' => 'Desserts']);
+        $base = "/api/v1/owner/branches/{$this->gombe->public_id}/menu/categories";
+
+        $this->asOwner()->deleteJson("{$base}/{$full->public_id}")->assertStatus(422)
+            ->assertJsonPath('error.details.category.0', 'This category still has 1 dish. Move or remove it first.');
+        $this->assertNotNull($full->fresh());
+
+        // Another restaurant's owner cannot remove it.
+        $this->actingAs($this->rivalOwner)->deleteJson("/api/v1/owner/branches/{$this->rivalBranch->public_id}/menu/categories/{$empty->public_id}")
+            ->assertNotFound();
+
+        $this->asOwner()->deleteJson("{$base}/{$empty->public_id}")->assertNoContent();
+        $this->assertSoftDeleted($empty);
+        $this->assertSame(1, AuditLog::where('action', 'menu.category_deleted')->count());
+
+        // A dish removed earlier no longer counts.
+        $this->burger->delete();
+        $this->asOwner()->deleteJson("{$base}/{$full->public_id}")->assertNoContent();
     }
 
     // --- Orders and the driver panel ---------------------------------------
@@ -469,6 +519,28 @@ final class OwnerEndpointTest extends TestCase
 
         $this->asOwner()->getJson("/api/v1/owner/orders/{$order->public_id}")
             ->assertOk()->assertJsonPath('data.available_stages', []);
+    }
+
+    #[Test]
+    public function another_reason_needs_a_few_words_which_are_kept_with_the_order(): void
+    {
+        // Staging report, P12.
+        $order = Order::factory()->create(['branch_id' => $this->gombe->id]);
+        $url = "/api/v1/owner/orders/{$order->public_id}/stage";
+
+        $this->asOwner()->withHeader('Idempotency-Key', 'p12-a')->postJson($url, ['to_status' => 'cancelled', 'reason_code' => 'other'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure(['error' => ['details' => ['reason']]]);
+        $this->assertNotSame(OrderStatus::Cancelled, $order->fresh()->status);
+
+        $this->asOwner()->withHeader('Idempotency-Key', 'p12-b')->postJson($url, [
+            'to_status' => 'cancelled', 'reason_code' => 'other', 'reason' => 'Gas bottle ran out',
+        ])->assertOk();
+
+        $order->refresh();
+        $this->assertSame(OrderStatus::Cancelled, $order->status);
+        $this->assertSame('other', $order->getAttribute('cancellation_code'));
+        $this->assertSame('Gas bottle ran out', $order->getAttribute('cancellation_reason'));
     }
 
     #[Test]

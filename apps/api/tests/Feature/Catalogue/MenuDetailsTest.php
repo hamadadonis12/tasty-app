@@ -195,6 +195,38 @@ final class MenuDetailsTest extends TestCase
     }
 
     #[Test]
+    public function a_combo_must_cost_less_than_its_dishes_unless_the_owner_confirms(): void
+    {
+        // Staging report, S4: dish 8 500 FC + two fries at 3 000 FC = 14 500 FC.
+        $items = [['item_id' => $this->dish->public_id], ['item_id' => $this->fries->public_id, 'quantity' => 2]];
+
+        $this->owner('POST', 'combos', ['name' => 'Dear deal', 'price_centimes' => 1450000, 'items' => $items])
+            ->assertStatus(422)
+            ->assertJsonPath('error.details.price_centimes.0', 'The dishes in this combo cost 14 500 FC bought separately. Set a lower price so the combo saves the customer money, or confirm that it saves nothing.')
+            ->assertJsonPath('error.details.separate_price_centimes', 1450000);
+        $this->assertSame(0, MenuCombo::count());
+
+        $id = $this->owner('POST', 'combos', ['name' => 'Deal', 'price_centimes' => 1000000, 'items' => $items])
+            ->assertCreated()
+            ->assertJsonPath('data.separate_price_centimes', 1450000)
+            ->assertJsonPath('data.saving_centimes', 450000)
+            ->json('data.id');
+
+        // Raising the price above the dishes is refused too, then allowed when confirmed.
+        $this->owner('PATCH', "combos/{$id}", ['price_centimes' => 9000000])->assertStatus(422);
+        $this->owner('PATCH', "combos/{$id}", ['price_centimes' => 1450000, 'confirm_no_saving' => true])->assertOk()
+            ->assertJsonPath('data.saving_centimes', 0);
+        $this->owner('PATCH', "combos/{$id}", ['price_centimes' => 1000000])->assertOk();
+
+        // The customer's menu carries the comparison at this branch's prices.
+        BranchMenuItem::create(['branch_id' => $this->branch->id, 'menu_item_id' => $this->fries->id, 'availability' => 'available', 'price_centimes' => 400000]);
+        $this->menu()
+            ->assertJsonPath('data.combos.0.price_centimes', 1000000)
+            ->assertJsonPath('data.combos.0.separate_price_centimes', 1650000)
+            ->assertJsonPath('data.combos.0.saving_centimes', 650000);
+    }
+
+    #[Test]
     public function a_combo_needs_two_dishes_from_this_restaurant(): void
     {
         $this->owner('POST', 'combos', ['name' => 'Solo', 'price_centimes' => 100, 'items' => [['item_id' => $this->dish->public_id]]])

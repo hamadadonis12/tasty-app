@@ -134,6 +134,39 @@ final class MenuController extends Controller
         ]);
     }
 
+    /**
+     * Remove a section that has no dishes left (staging report, item 17).
+     *
+     * A section with dishes is refused, with how many: removing it would take
+     * the dishes with it, and that is a decision to make dish by dish. The
+     * section is kept in the bin (soft-deleted) like a removed dish, so past
+     * orders and the audit log still name it; its serving times go with it.
+     */
+    public function destroyCategory(Request $request, string $branch, string $category): JsonResponse
+    {
+        $model = $this->writableBranchFor($request, $branch);
+        $this->authorizeMenu($request, $model);
+
+        $record = MenuCategory::where('public_id', $category)
+            ->where('restaurant_id', $model->restaurant_id)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        $dishes = $record->items()->count();
+        if ($dishes > 0) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'category' => [trans_choice('This category still has :count dish. Move or remove it first.|This category still has :count dishes. Move or remove them first.', $dishes, ['count' => $dishes])],
+            ]);
+        }
+
+        DB::transaction(function () use ($record): void {
+            $record->windows()->delete();
+            $record->delete();
+        });
+        $this->audited('menu.category_deleted', $record, ['name' => $record->name], null);
+
+        return ApiResponse::noContent();
+    }
+
     public function storeItem(Request $request, string $branch): JsonResponse
     {
         $validated = $request->validate([
@@ -241,6 +274,21 @@ final class MenuController extends Controller
         $before = $record->image_path;
         $path = app(MenuImages::class)->replace($record, $request->file('image'));
         $this->audited('menu.item_photo_changed', $record, ['image_path' => $before], ['image_path' => $path]);
+
+        return ApiResponse::data($this->item($record->fresh(), $model));
+    }
+
+    /** Take the dish's photo off (staging report, S15). */
+    public function removeImage(Request $request, string $branch, string $item): JsonResponse
+    {
+        $model = $this->writableBranchFor($request, $branch);
+        $this->authorizeMenu($request, $model);
+
+        $record = $this->itemFor($model, $item);
+        $before = app(MenuImages::class)->removeCover($record);
+        if ($before !== null) {
+            $this->audited('menu.item_photo_removed', $record, ['image_path' => $before], ['image_path' => null]);
+        }
 
         return ApiResponse::data($this->item($record->fresh(), $model));
     }
@@ -580,9 +628,14 @@ final class MenuController extends Controller
             'category_id' => $item->category?->public_id,
             'position' => $item->position,
 
-            'availability' => $setting?->availability->value ?? Availability::Available->value,
-            'availability_label' => ($setting->availability ?? Availability::Available)->label(),
-            'out_of_stock_until' => $setting?->out_of_stock_until?->toIso8601String(),
+            // As customers get it now (staging report, S5): a "sold out until
+            // next opening" whose opening has come is available again, so
+            // the portal no longer shows sold out while the app sells it.
+            'availability' => ($setting?->effectiveAvailability() ?? Availability::Available)->value,
+            'availability_label' => ($setting?->effectiveAvailability() ?? Availability::Available)->label(),
+            'out_of_stock_until' => $setting?->effectiveAvailability() === Availability::OutOfStockUntilOpen
+                ? $setting->out_of_stock_until?->toIso8601String()
+                : null,
             'is_orderable' => $setting === null ? true : $setting->isOrderable(),
             'stock_count' => $setting?->stock_count,
             'low_stock_threshold' => $setting?->low_stock_threshold,

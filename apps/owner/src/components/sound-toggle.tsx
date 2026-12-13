@@ -21,6 +21,8 @@ export function SoundToggle() {
       type="button"
       onClick={toggle}
       aria-pressed={soundOn}
+      // On a phone only the speaker shows: the button still needs a name (S15).
+      aria-label={soundOn ? t("live.soundOn") : t("live.soundOff")}
       title={soundOn ? t("live.soundOnHint") : t("live.soundOffHint")}
       className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-black/70 hover:bg-muted hover:text-ink aria-pressed:text-ink"
     >
