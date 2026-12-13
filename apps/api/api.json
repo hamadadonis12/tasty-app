@@ -20255,7 +20255,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -20285,7 +20288,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -20315,7 +20321,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -20345,7 +20354,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -20375,7 +20387,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -20405,7 +20420,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -20604,7 +20622,10 @@
                                                                     "type": "string"
                                                                 },
                                                                 "reference": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "expires_on": {
                                                                     "type": [
@@ -20625,7 +20646,10 @@
                                                                     ]
                                                                 },
                                                                 "review_note": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "file_available": {
                                                                     "type": "boolean"
@@ -20857,7 +20881,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -20887,7 +20914,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -20917,7 +20947,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -20947,7 +20980,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -20977,7 +21013,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -21007,7 +21046,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -21331,7 +21373,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -21361,7 +21406,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -21391,7 +21439,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -21421,7 +21472,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -21451,7 +21505,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -21481,7 +21538,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -21652,7 +21712,7 @@
                                                                                 "type": "string"
                                                                             },
                                                                             "given": {
-                                                                                "type": "string"
+                                                                                "type": "boolean"
                                                                             },
                                                                             "version": {
                                                                                 "type": "string"
@@ -21814,7 +21874,7 @@
                                                                                 "type": "string"
                                                                             },
                                                                             "given": {
-                                                                                "type": "string"
+                                                                                "type": "boolean"
                                                                             },
                                                                             "version": {
                                                                                 "type": "string"
@@ -21953,7 +22013,7 @@
                                                                                 "type": "string"
                                                                             },
                                                                             "given": {
-                                                                                "type": "string"
+                                                                                "type": "boolean"
                                                                             },
                                                                             "version": {
                                                                                 "type": "string"
@@ -22115,7 +22175,7 @@
                                                                                 "type": "string"
                                                                             },
                                                                             "given": {
-                                                                                "type": "string"
+                                                                                "type": "boolean"
                                                                             },
                                                                             "version": {
                                                                                 "type": "string"
@@ -22254,7 +22314,7 @@
                                                                                 "type": "string"
                                                                             },
                                                                             "given": {
-                                                                                "type": "string"
+                                                                                "type": "boolean"
                                                                             },
                                                                             "version": {
                                                                                 "type": "string"
@@ -22416,7 +22476,7 @@
                                                                                 "type": "string"
                                                                             },
                                                                             "given": {
-                                                                                "type": "string"
+                                                                                "type": "boolean"
                                                                             },
                                                                             "version": {
                                                                                 "type": "string"
@@ -23760,6 +23820,11 @@
                                                                         "free_drivers": {
                                                                             "type": "integer",
                                                                             "minimum": 0
+                                                                        },
+                                                                        "escalated": {
+                                                                            "type": "integer",
+                                                                            "description": "Handed to operations by the system (report R1, P3, bug 6).",
+                                                                            "minimum": 0
                                                                         }
                                                                     },
                                                                     "required": [
@@ -23767,8 +23832,44 @@
                                                                         "late_orders",
                                                                         "waiting_for_driver",
                                                                         "online_drivers",
-                                                                        "free_drivers"
+                                                                        "free_drivers",
+                                                                        "escalated"
                                                                     ]
+                                                                },
+                                                                "escalated": {
+                                                                    "type": "array",
+                                                                    "description": "The ones waiting longest first, a few by name (deliveries:escalate).",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "delivery_id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "order_reference": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "restaurant": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "reason": {},
+                                                                            "escalated_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "delivery_id",
+                                                                            "order_reference",
+                                                                            "restaurant",
+                                                                            "reason",
+                                                                            "escalated_at"
+                                                                        ]
+                                                                    }
                                                                 },
                                                                 "by_hour": {
                                                                     "type": "object",
@@ -23893,6 +23994,7 @@
                                                                 "today",
                                                                 "same_day_last_week",
                                                                 "live",
+                                                                "escalated",
                                                                 "by_hour",
                                                                 "support",
                                                                 "late_orders",
@@ -24537,6 +24639,21 @@
                                                                     ]
                                                                 },
                                                                 "help_reason": {},
+                                                                "escalated_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Handed to operations by the system: nobody took it, or it\nstopped moving (report R1, P3, bug 6)."
+                                                                },
+                                                                "escalation_reason": {},
+                                                                "can_mark_delivered": {
+                                                                    "type": "boolean",
+                                                                    "description": "\"Mark delivered\" is offered once the food is collected (R5)."
+                                                                },
+                                                                "completed_by_operations": {
+                                                                    "type": "boolean"
+                                                                },
                                                                 "updated_at": {
                                                                     "type": "string"
                                                                 },
@@ -24616,6 +24733,10 @@
                                                                 "cancellation_reason",
                                                                 "help_requested_at",
                                                                 "help_reason",
+                                                                "escalated_at",
+                                                                "escalation_reason",
+                                                                "can_mark_delivered",
+                                                                "completed_by_operations",
                                                                 "updated_at",
                                                                 "group"
                                                             ]
@@ -24861,6 +24982,21 @@
                                                                     ]
                                                                 },
                                                                 "help_reason": {},
+                                                                "escalated_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Handed to operations by the system: nobody took it, or it\nstopped moving (report R1, P3, bug 6)."
+                                                                },
+                                                                "escalation_reason": {},
+                                                                "can_mark_delivered": {
+                                                                    "type": "boolean",
+                                                                    "description": "\"Mark delivered\" is offered once the food is collected (R5)."
+                                                                },
+                                                                "completed_by_operations": {
+                                                                    "type": "boolean"
+                                                                },
                                                                 "updated_at": {
                                                                     "type": "string"
                                                                 },
@@ -24940,6 +25076,10 @@
                                                                 "cancellation_reason",
                                                                 "help_requested_at",
                                                                 "help_reason",
+                                                                "escalated_at",
+                                                                "escalation_reason",
+                                                                "can_mark_delivered",
+                                                                "completed_by_operations",
                                                                 "updated_at",
                                                                 "group"
                                                             ]
@@ -25186,6 +25326,21 @@
                                                                     ]
                                                                 },
                                                                 "help_reason": {},
+                                                                "escalated_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Handed to operations by the system: nobody took it, or it\nstopped moving (report R1, P3, bug 6)."
+                                                                },
+                                                                "escalation_reason": {},
+                                                                "can_mark_delivered": {
+                                                                    "type": "boolean",
+                                                                    "description": "\"Mark delivered\" is offered once the food is collected (R5)."
+                                                                },
+                                                                "completed_by_operations": {
+                                                                    "type": "boolean"
+                                                                },
                                                                 "updated_at": {
                                                                     "type": "string"
                                                                 },
@@ -25265,6 +25420,353 @@
                                                                 "cancellation_reason",
                                                                 "help_requested_at",
                                                                 "help_reason",
+                                                                "escalated_at",
+                                                                "escalation_reason",
+                                                                "can_mark_delivered",
+                                                                "completed_by_operations",
+                                                                "updated_at",
+                                                                "group"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                }
+            }
+        },
+        "/admin/deliveries/{delivery}/mark-delivered": {
+            "post": {
+                "operationId": "admin.deliveries.mark-delivered",
+                "summary": "Mark the delivery delivered (staging report R5): the customer has the\nfood but the handover code could not be confirmed in the app. Only\nonce the driver has collected the food; the reason is required and\ngoes to the audit trail and the delivery's history",
+                "tags": [
+                    "Delivery"
+                ],
+                "parameters": [
+                    {
+                        "name": "delivery",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "reason": {
+                                        "type": "string",
+                                        "minLength": 3,
+                                        "maxLength": 500
+                                    }
+                                },
+                                "required": [
+                                    "reason"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "stage": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "offline",
+                                                                        "idle",
+                                                                        "offerPending",
+                                                                        "assigned",
+                                                                        "toRestaurant",
+                                                                        "atRestaurant",
+                                                                        "pickedUp",
+                                                                        "toCustomer",
+                                                                        "arrived",
+                                                                        "handover",
+                                                                        "delivered",
+                                                                        "cancelled",
+                                                                        "reassigned"
+                                                                    ]
+                                                                },
+                                                                "stage_label": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "Hors ligne",
+                                                                        "En attente d\u2019une commande",
+                                                                        "Nouvelle commande propos\u00e9e",
+                                                                        "Commande attribu\u00e9e",
+                                                                        "En route vers le restaurant",
+                                                                        "Au restaurant",
+                                                                        "Commande r\u00e9cup\u00e9r\u00e9e",
+                                                                        "En route vers le client",
+                                                                        "Chez le client",
+                                                                        "Remise en cours de confirmation",
+                                                                        "Livr\u00e9e",
+                                                                        "Annul\u00e9e",
+                                                                        "R\u00e9attribu\u00e9e"
+                                                                    ]
+                                                                },
+                                                                "order_reference": {
+                                                                    "type": "string"
+                                                                },
+                                                                "restaurant": {
+                                                                    "type": "string"
+                                                                },
+                                                                "branch": {
+                                                                    "type": "string"
+                                                                },
+                                                                "driver": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "vehicle": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ],
+                                                                            "enum": [
+                                                                                "moto",
+                                                                                "bicycle",
+                                                                                "car",
+                                                                                null
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "vehicle"
+                                                                    ]
+                                                                },
+                                                                "branch_h3": {
+                                                                    "type": "string"
+                                                                },
+                                                                "customer_h3": {
+                                                                    "type": "string"
+                                                                },
+                                                                "pickup_eta_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "dropoff_eta_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "payout_centimes": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "payout_currency": {
+                                                                    "type": "string"
+                                                                },
+                                                                "assigned_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "delivered_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "cancellation_reason": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "help_requested_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "help_reason": {},
+                                                                "escalated_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Handed to operations by the system: nobody took it, or it\nstopped moving (report R1, P3, bug 6)."
+                                                                },
+                                                                "escalation_reason": {},
+                                                                "can_mark_delivered": {
+                                                                    "type": "boolean",
+                                                                    "description": "\"Mark delivered\" is offered once the food is collected (R5)."
+                                                                },
+                                                                "completed_by_operations": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "updated_at": {
+                                                                    "type": "string"
+                                                                },
+                                                                "group": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Carried together with other orders by the same driver (G-124).",
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "deliveries": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "id": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "order_reference": {
+                                                                                        "type": [
+                                                                                            "string",
+                                                                                            "null"
+                                                                                        ]
+                                                                                    },
+                                                                                    "stage": {
+                                                                                        "type": "string",
+                                                                                        "enum": [
+                                                                                            "offline",
+                                                                                            "idle",
+                                                                                            "offerPending",
+                                                                                            "assigned",
+                                                                                            "toRestaurant",
+                                                                                            "atRestaurant",
+                                                                                            "pickedUp",
+                                                                                            "toCustomer",
+                                                                                            "arrived",
+                                                                                            "handover",
+                                                                                            "delivered",
+                                                                                            "cancelled",
+                                                                                            "reassigned"
+                                                                                        ]
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "id",
+                                                                                    "order_reference",
+                                                                                    "stage"
+                                                                                ]
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "deliveries"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "stage",
+                                                                "stage_label",
+                                                                "order_reference",
+                                                                "restaurant",
+                                                                "branch",
+                                                                "driver",
+                                                                "branch_h3",
+                                                                "customer_h3",
+                                                                "pickup_eta_at",
+                                                                "dropoff_eta_at",
+                                                                "payout_centimes",
+                                                                "payout_currency",
+                                                                "assigned_at",
+                                                                "delivered_at",
+                                                                "cancellation_reason",
+                                                                "help_requested_at",
+                                                                "help_reason",
+                                                                "escalated_at",
+                                                                "escalation_reason",
+                                                                "can_mark_delivered",
+                                                                "completed_by_operations",
                                                                 "updated_at",
                                                                 "group"
                                                             ]
@@ -31927,7 +32429,8 @@
                                                                                     "type": [
                                                                                         "string",
                                                                                         "null"
-                                                                                    ]
+                                                                                    ],
+                                                                                    "description": "One number for \"Call\" and the order details (report D6)."
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -32049,7 +32552,7 @@
                                                                                 },
                                                                                 "tip_centimes": {
                                                                                     "type": "integer",
-                                                                                    "description": "The customer's tip, all of it the driver's (tracker #54).\nShown once the driver has the job, never on an offer, so\na tip cannot decide which orders get carried. Part of the\ncash above when it is collected at the door."
+                                                                                    "description": "The customer's tip, all of it the driver's (tracker #54).\nAlso on the offer now, so the driver knows the whole pay\nbefore accepting (staging report D5, the owner's call).\nPart of the cash above when it is collected at the door."
                                                                                 },
                                                                                 "currency": {},
                                                                                 "items": {
@@ -32615,7 +33118,8 @@
                                                                             "type": [
                                                                                 "string",
                                                                                 "null"
-                                                                            ]
+                                                                            ],
+                                                                            "description": "One number for \"Call\" and the order details (report D6)."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -32737,7 +33241,7 @@
                                                                         },
                                                                         "tip_centimes": {
                                                                             "type": "integer",
-                                                                            "description": "The customer's tip, all of it the driver's (tracker #54).\nShown once the driver has the job, never on an offer, so\na tip cannot decide which orders get carried. Part of the\ncash above when it is collected at the door."
+                                                                            "description": "The customer's tip, all of it the driver's (tracker #54).\nAlso on the offer now, so the driver knows the whole pay\nbefore accepting (staging report D5, the owner's call).\nPart of the cash above when it is collected at the door."
                                                                         },
                                                                         "currency": {},
                                                                         "items": {
@@ -32935,6 +33439,14 @@
                                     "code": {
                                         "type": "string",
                                         "maxLength": 16
+                                    },
+                                    "cash_collected_centimes": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "description": "The cash the driver confirmed taking at the door, in minor\nunits (report D3). Optional: older apps do not send it.",
+                                        "minimum": 0
                                     }
                                 },
                                 "required": [
@@ -33131,7 +33643,8 @@
                                                                                     "type": [
                                                                                         "string",
                                                                                         "null"
-                                                                                    ]
+                                                                                    ],
+                                                                                    "description": "One number for \"Call\" and the order details (report D6)."
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -33253,7 +33766,7 @@
                                                                                 },
                                                                                 "tip_centimes": {
                                                                                     "type": "integer",
-                                                                                    "description": "The customer's tip, all of it the driver's (tracker #54).\nShown once the driver has the job, never on an offer, so\na tip cannot decide which orders get carried. Part of the\ncash above when it is collected at the door."
+                                                                                    "description": "The customer's tip, all of it the driver's (tracker #54).\nAlso on the offer now, so the driver knows the whole pay\nbefore accepting (staging report D5, the owner's call).\nPart of the cash above when it is collected at the door."
                                                                                 },
                                                                                 "currency": {},
                                                                                 "items": {
@@ -33842,7 +34355,8 @@
                                                                             "type": [
                                                                                 "string",
                                                                                 "null"
-                                                                            ]
+                                                                            ],
+                                                                            "description": "One number for \"Call\" and the order details (report D6)."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -33964,7 +34478,7 @@
                                                                         },
                                                                         "tip_centimes": {
                                                                             "type": "integer",
-                                                                            "description": "The customer's tip, all of it the driver's (tracker #54).\nShown once the driver has the job, never on an offer, so\na tip cannot decide which orders get carried. Part of the\ncash above when it is collected at the door."
+                                                                            "description": "The customer's tip, all of it the driver's (tracker #54).\nAlso on the offer now, so the driver knows the whole pay\nbefore accepting (staging report D5, the owner's call).\nPart of the cash above when it is collected at the door."
                                                                         },
                                                                         "currency": {},
                                                                         "items": {
@@ -34355,7 +34869,8 @@
                                                                                     "type": [
                                                                                         "string",
                                                                                         "null"
-                                                                                    ]
+                                                                                    ],
+                                                                                    "description": "One number for \"Call\" and the order details (report D6)."
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -34477,7 +34992,7 @@
                                                                                 },
                                                                                 "tip_centimes": {
                                                                                     "type": "integer",
-                                                                                    "description": "The customer's tip, all of it the driver's (tracker #54).\nShown once the driver has the job, never on an offer, so\na tip cannot decide which orders get carried. Part of the\ncash above when it is collected at the door."
+                                                                                    "description": "The customer's tip, all of it the driver's (tracker #54).\nAlso on the offer now, so the driver knows the whole pay\nbefore accepting (staging report D5, the owner's call).\nPart of the cash above when it is collected at the door."
                                                                                 },
                                                                                 "currency": {},
                                                                                 "items": {
@@ -36083,6 +36598,13 @@
                                                                         "type": "integer",
                                                                         "description": "The busy-time part of the payout, already included above (tracker G-124)."
                                                                     },
+                                                                    "tip_centimes": {
+                                                                        "type": "integer",
+                                                                        "description": "The customer's tip, all of it the driver's (staging report D5),\nso the driver sees the whole pay before accepting: fee + tip.\nIn the order's currency, which tip_currency names; the app adds\nthe two only when they are in the same money."
+                                                                    },
+                                                                    "tip_currency": {
+                                                                        "type": "string"
+                                                                    },
                                                                     "pickup": {
                                                                         "type": "object",
                                                                         "properties": {
@@ -36101,8 +36623,21 @@
                                                                             "lng": {
                                                                                 "type": "number"
                                                                             },
+                                                                            "food_ready": {
+                                                                                "type": "boolean",
+                                                                                "description": "When the food is ready (staging report D4). Dispatch starts\nat Ready, so this is normally already true, and the offer\nsaid \"Kitchen needs about 20 min\" from the branch's usual\npreparation time. food_ready and ready_at say how it really\nis; preparation_minutes is now the minutes still to wait,\nand null once the food is ready, so an older app shows no\nkitchen line at all rather than a wrong one."
+                                                                            },
+                                                                            "ready_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
                                                                             "preparation_minutes": {
-                                                                                "type": "integer"
+                                                                                "type": [
+                                                                                    "integer",
+                                                                                    "null"
+                                                                                ]
                                                                             }
                                                                         },
                                                                         "required": [
@@ -36111,6 +36646,8 @@
                                                                             "address",
                                                                             "lat",
                                                                             "lng",
+                                                                            "food_ready",
+                                                                            "ready_at",
                                                                             "preparation_minutes"
                                                                         ]
                                                                     },
@@ -36191,6 +36728,8 @@
                                                                     "payout_centimes",
                                                                     "payout_currency",
                                                                     "busy_bonus_centimes",
+                                                                    "tip_centimes",
+                                                                    "tip_currency",
                                                                     "pickup",
                                                                     "dropoff",
                                                                     "order",
@@ -36451,7 +36990,8 @@
                                                                             "type": [
                                                                                 "string",
                                                                                 "null"
-                                                                            ]
+                                                                            ],
+                                                                            "description": "One number for \"Call\" and the order details (report D6)."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -36573,7 +37113,7 @@
                                                                         },
                                                                         "tip_centimes": {
                                                                             "type": "integer",
-                                                                            "description": "The customer's tip, all of it the driver's (tracker #54).\nShown once the driver has the job, never on an offer, so\na tip cannot decide which orders get carried. Part of the\ncash above when it is collected at the door."
+                                                                            "description": "The customer's tip, all of it the driver's (tracker #54).\nAlso on the offer now, so the driver knows the whole pay\nbefore accepting (staging report D5, the owner's call).\nPart of the cash above when it is collected at the door."
                                                                         },
                                                                         "currency": {},
                                                                         "items": {
@@ -37125,7 +37665,10 @@
                                                                             "type": "string"
                                                                         },
                                                                         "network": {
-                                                                            "type": "string"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "label": {
                                                                             "type": "string"
@@ -37170,7 +37713,10 @@
                                                                             "type": "string"
                                                                         },
                                                                         "network": {
-                                                                            "type": "string"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "label": {
                                                                             "type": "string"
@@ -37393,7 +37939,10 @@
                                                                             "type": "string"
                                                                         },
                                                                         "network": {
-                                                                            "type": "string"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "label": {
                                                                             "type": "string"
@@ -37438,7 +37987,10 @@
                                                                             "type": "string"
                                                                         },
                                                                         "network": {
-                                                                            "type": "string"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "label": {
                                                                             "type": "string"
@@ -70994,16 +71546,18 @@
                                                                 },
                                                                 "status_label": {
                                                                     "type": "string",
+                                                                    "description": "The shared status words (report P9, R8).",
                                                                     "enum": [
-                                                                        "Programm\u00e9e",
-                                                                        "Nouvelle",
+                                                                        "Pour plus tard",
+                                                                        "Pass\u00e9e",
                                                                         "Accept\u00e9e",
                                                                         "En pr\u00e9paration",
                                                                         "Pr\u00eate",
                                                                         "Livreur attribu\u00e9",
                                                                         "En route",
                                                                         "Livr\u00e9e",
-                                                                        "Annul\u00e9e"
+                                                                        "Annul\u00e9e",
+                                                                        "Chez le client"
                                                                     ]
                                                                 },
                                                                 "placed_at": {
@@ -71441,16 +71995,18 @@
                                                                 },
                                                                 "status_label": {
                                                                     "type": "string",
+                                                                    "description": "The shared status words (report P9, R8).",
                                                                     "enum": [
-                                                                        "Programm\u00e9e",
-                                                                        "Nouvelle",
+                                                                        "Pour plus tard",
+                                                                        "Pass\u00e9e",
                                                                         "Accept\u00e9e",
                                                                         "En pr\u00e9paration",
                                                                         "Pr\u00eate",
                                                                         "Livreur attribu\u00e9",
                                                                         "En route",
                                                                         "Livr\u00e9e",
-                                                                        "Annul\u00e9e"
+                                                                        "Annul\u00e9e",
+                                                                        "Chez le client"
                                                                     ]
                                                                 },
                                                                 "placed_at": {
@@ -71879,16 +72435,18 @@
                                                                 },
                                                                 "status_label": {
                                                                     "type": "string",
+                                                                    "description": "The shared status words (report P9, R8).",
                                                                     "enum": [
-                                                                        "Programm\u00e9e",
-                                                                        "Nouvelle",
+                                                                        "Pour plus tard",
+                                                                        "Pass\u00e9e",
                                                                         "Accept\u00e9e",
                                                                         "En pr\u00e9paration",
                                                                         "Pr\u00eate",
                                                                         "Livreur attribu\u00e9",
                                                                         "En route",
                                                                         "Livr\u00e9e",
-                                                                        "Annul\u00e9e"
+                                                                        "Annul\u00e9e",
+                                                                        "Chez le client"
                                                                     ]
                                                                 },
                                                                 "placed_at": {
@@ -72448,16 +73006,18 @@
                                                                 },
                                                                 "status_label": {
                                                                     "type": "string",
+                                                                    "description": "The shared status words (report P9, R8).",
                                                                     "enum": [
-                                                                        "Programm\u00e9e",
-                                                                        "Nouvelle",
+                                                                        "Pour plus tard",
+                                                                        "Pass\u00e9e",
                                                                         "Accept\u00e9e",
                                                                         "En pr\u00e9paration",
                                                                         "Pr\u00eate",
                                                                         "Livreur attribu\u00e9",
                                                                         "En route",
                                                                         "Livr\u00e9e",
-                                                                        "Annul\u00e9e"
+                                                                        "Annul\u00e9e",
+                                                                        "Chez le client"
                                                                     ]
                                                                 },
                                                                 "restaurant": {
@@ -83543,7 +84103,10 @@
                                                                     "type": "string"
                                                                 },
                                                                 "reference": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "expires_on": {
                                                                     "type": [
@@ -83564,7 +84127,10 @@
                                                                     ]
                                                                 },
                                                                 "review_note": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "file_available": {
                                                                     "type": "boolean"
@@ -84205,7 +84771,10 @@
                                                                     "type": "string"
                                                                 },
                                                                 "network": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "label": {
                                                                     "type": "string"
@@ -84235,7 +84804,10 @@
                                                                     ]
                                                                 },
                                                                 "rejection_reason": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -84371,7 +84943,10 @@
                                                                     "type": "string"
                                                                 },
                                                                 "network": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "label": {
                                                                     "type": "string"
@@ -84401,7 +84976,10 @@
                                                                     ]
                                                                 },
                                                                 "rejection_reason": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -96590,6 +97168,12 @@
                             "null"
                         ],
                         "format": "date-time"
+                    },
+                    "goodwill_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -96603,7 +97187,8 @@
                     "note",
                     "occurred_at",
                     "created_at",
-                    "updated_at"
+                    "updated_at",
+                    "goodwill_reason"
                 ],
                 "title": "LoyaltyEntry"
             },
@@ -96763,6 +97348,198 @@
                             "integer",
                             "null"
                         ]
+                    },
+                    "small_order_fee_centimes": {
+                        "type": "integer"
+                    },
+                    "tax_centimes": {
+                        "type": "integer"
+                    },
+                    "tax_rate_basis_points": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "tax_inclusive": {
+                        "type": "boolean"
+                    },
+                    "tax_label": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "fulfilment": {
+                        "type": "string"
+                    },
+                    "quote_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "delivery_failed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "adjusted_centimes": {
+                        "type": "integer"
+                    },
+                    "discount_code_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "code_discount_centimes": {
+                        "type": "integer"
+                    },
+                    "risk_hold_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "risk_released_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "risk_released_by": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "payment_method": {
+                        "$ref": "#/components/schemas/OrderPaymentMethod"
+                    },
+                    "payment_due_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "paid_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "busy_fee_centimes": {
+                        "type": "integer"
+                    },
+                    "busy_fee_driver_share_centimes": {
+                        "type": "integer"
+                    },
+                    "busy_fee_rule_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "scheduled_for": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "released_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "scheduled_travel_minutes": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "cash_collected_by": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "tip_centimes": {
+                        "type": "integer"
+                    },
+                    "tip_source": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "tip_added_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "leave_at_door": {
+                        "type": "boolean"
+                    },
+                    "rating_prompt_seen_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "offer_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "offer_discount_centimes": {
+                        "type": "integer"
+                    },
+                    "offer_terms": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {}
+                    },
+                    "auto_accepted_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "preparation_minutes": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "estimated_ready_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "estimated_arrival_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
                     }
                 },
                 "required": [
@@ -96795,7 +97572,43 @@
                     "cancellation_code",
                     "cash_collected_centimes",
                     "cash_collected_at",
-                    "cash_collected_by_driver_id"
+                    "cash_collected_by_driver_id",
+                    "small_order_fee_centimes",
+                    "tax_centimes",
+                    "tax_rate_basis_points",
+                    "tax_inclusive",
+                    "tax_label",
+                    "fulfilment",
+                    "quote_id",
+                    "delivery_failed_at",
+                    "adjusted_centimes",
+                    "discount_code_id",
+                    "code_discount_centimes",
+                    "risk_hold_at",
+                    "risk_released_at",
+                    "risk_released_by",
+                    "payment_method",
+                    "payment_due_at",
+                    "paid_at",
+                    "busy_fee_centimes",
+                    "busy_fee_driver_share_centimes",
+                    "busy_fee_rule_id",
+                    "scheduled_for",
+                    "released_at",
+                    "scheduled_travel_minutes",
+                    "cash_collected_by",
+                    "tip_centimes",
+                    "tip_source",
+                    "tip_added_at",
+                    "leave_at_door",
+                    "rating_prompt_seen_at",
+                    "offer_id",
+                    "offer_discount_centimes",
+                    "offer_terms",
+                    "auto_accepted_at",
+                    "preparation_minutes",
+                    "estimated_ready_at",
+                    "estimated_arrival_at"
                 ],
                 "title": "Order"
             },

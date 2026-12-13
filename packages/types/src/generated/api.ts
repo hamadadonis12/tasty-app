@@ -1941,6 +1941,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/deliveries/{delivery}/mark-delivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark the delivery delivered (staging report R5): the customer has the
+         *     food but the handover code could not be confirmed in the app. Only
+         *     once the driver has collected the food; the reason is required and
+         *     goes to the audit trail and the delivery's history
+         */
+        post: operations["admin.deliveries.mark-delivered"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/dispatch/offers": {
         parameters: {
             query?: never;
@@ -8351,6 +8373,7 @@ export interface components {
             created_at: string | null;
             /** Format: date-time */
             updated_at: string | null;
+            goodwill_reason: string | null;
         };
         /** Order */
         Order: {
@@ -8394,6 +8417,53 @@ export interface components {
             /** Format: date-time */
             cash_collected_at: string | null;
             cash_collected_by_driver_id: number | null;
+            small_order_fee_centimes: number;
+            tax_centimes: number;
+            tax_rate_basis_points: number | null;
+            tax_inclusive: boolean;
+            tax_label: string | null;
+            fulfilment: string;
+            quote_id: string | null;
+            /** Format: date-time */
+            delivery_failed_at: string | null;
+            adjusted_centimes: number;
+            discount_code_id: number | null;
+            code_discount_centimes: number;
+            /** Format: date-time */
+            risk_hold_at: string | null;
+            /** Format: date-time */
+            risk_released_at: string | null;
+            risk_released_by: number | null;
+            payment_method: components["schemas"]["OrderPaymentMethod"];
+            /** Format: date-time */
+            payment_due_at: string | null;
+            /** Format: date-time */
+            paid_at: string | null;
+            busy_fee_centimes: number;
+            busy_fee_driver_share_centimes: number;
+            busy_fee_rule_id: string | null;
+            /** Format: date-time */
+            scheduled_for: string | null;
+            /** Format: date-time */
+            released_at: string | null;
+            scheduled_travel_minutes: number | null;
+            cash_collected_by: string | null;
+            tip_centimes: number;
+            tip_source: string | null;
+            /** Format: date-time */
+            tip_added_at: string | null;
+            leave_at_door: boolean;
+            rating_prompt_seen_at: string | null;
+            offer_id: number | null;
+            offer_discount_centimes: number;
+            offer_terms: unknown[] | null;
+            /** Format: date-time */
+            auto_accepted_at: string | null;
+            preparation_minutes: number | null;
+            /** Format: date-time */
+            estimated_ready_at: string | null;
+            /** Format: date-time */
+            estimated_arrival_at: string | null;
         };
         /**
          * OrderPaymentMethod
@@ -16242,7 +16312,7 @@ export interface operations {
                                 in_use: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16250,12 +16320,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 waiting: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16263,12 +16333,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 rejected: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16276,7 +16346,7 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 networks: {
                                     code: string;
@@ -16354,11 +16424,11 @@ export interface operations {
                             id: string;
                             type: string;
                             status: string;
-                            reference: string;
+                            reference: string | null;
                             expires_on: string | null;
                             uploaded_at: string | null;
                             reviewed_at: string | null;
-                            review_note: string;
+                            review_note: string | null;
                             file_available: boolean;
                         };
                         meta: unknown[];
@@ -16453,7 +16523,7 @@ export interface operations {
                                 in_use: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16461,12 +16531,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 waiting: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16474,12 +16544,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 rejected: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16487,7 +16557,7 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 networks: {
                                     code: string;
@@ -16599,7 +16669,7 @@ export interface operations {
                                 in_use: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16607,12 +16677,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 waiting: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16620,12 +16690,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 rejected: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16633,7 +16703,7 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 networks: {
                                     code: string;
@@ -16714,7 +16784,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -16776,7 +16846,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -16840,7 +16910,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -16902,7 +16972,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -16966,7 +17036,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -17028,7 +17098,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -17623,7 +17693,17 @@ export interface operations {
                                 waiting_for_driver: 0;
                                 online_drivers: number;
                                 free_drivers: number;
+                                /** @description Handed to operations by the system (report R1, P3, bug 6). */
+                                escalated: number;
                             };
+                            /** @description The ones waiting longest first, a few by name (deliveries:escalate). */
+                            escalated: {
+                                delivery_id: string;
+                                order_reference: string | null;
+                                restaurant: string;
+                                reason: unknown;
+                                escalated_at: string | null;
+                            }[];
                             by_hour: {
                                 today: {
                                     hour: number;
@@ -17916,6 +17996,15 @@ export interface operations {
                             cancellation_reason: string | null;
                             help_requested_at: string | null;
                             help_reason: unknown;
+                            /**
+                             * @description Handed to operations by the system: nobody took it, or it
+                             *     stopped moving (report R1, P3, bug 6).
+                             */
+                            escalated_at: string | null;
+                            escalation_reason: unknown;
+                            /** @description "Mark delivered" is offered once the food is collected (R5). */
+                            can_mark_delivered: boolean;
+                            completed_by_operations: boolean;
                             updated_at: string;
                             /** @description Carried together with other orders by the same driver (G-124). */
                             group: {
@@ -18019,6 +18108,15 @@ export interface operations {
                             cancellation_reason: string | null;
                             help_requested_at: string | null;
                             help_reason: unknown;
+                            /**
+                             * @description Handed to operations by the system: nobody took it, or it
+                             *     stopped moving (report R1, P3, bug 6).
+                             */
+                            escalated_at: string | null;
+                            escalation_reason: unknown;
+                            /** @description "Mark delivered" is offered once the food is collected (R5). */
+                            can_mark_delivered: boolean;
+                            completed_by_operations: boolean;
                             updated_at: string;
                             /** @description Carried together with other orders by the same driver (G-124). */
                             group: {
@@ -18122,6 +18220,127 @@ export interface operations {
                             cancellation_reason: string | null;
                             help_requested_at: string | null;
                             help_reason: unknown;
+                            /**
+                             * @description Handed to operations by the system: nobody took it, or it
+                             *     stopped moving (report R1, P3, bug 6).
+                             */
+                            escalated_at: string | null;
+                            escalation_reason: unknown;
+                            /** @description "Mark delivered" is offered once the food is collected (R5). */
+                            can_mark_delivered: boolean;
+                            completed_by_operations: boolean;
+                            updated_at: string;
+                            /** @description Carried together with other orders by the same driver (G-124). */
+                            group: {
+                                id: string;
+                                deliveries: {
+                                    id: string;
+                                    order_reference: string | null;
+                                    /** @enum {string} */
+                                    stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                                }[];
+                            } | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.deliveries.mark-delivered": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            /** @enum {string} */
+                            stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                            /** @enum {string} */
+                            stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
+                            order_reference: string;
+                            restaurant: string;
+                            branch: string;
+                            driver: {
+                                name: string;
+                                /** @enum {string|null} */
+                                vehicle: "moto" | "bicycle" | "car" | null;
+                            } | null;
+                            branch_h3: string;
+                            customer_h3: string;
+                            pickup_eta_at: string | null;
+                            dropoff_eta_at: string | null;
+                            payout_centimes: number;
+                            payout_currency: string;
+                            assigned_at: string | null;
+                            delivered_at: string | null;
+                            cancellation_reason: string | null;
+                            help_requested_at: string | null;
+                            help_reason: unknown;
+                            /**
+                             * @description Handed to operations by the system: nobody took it, or it
+                             *     stopped moving (report R1, P3, bug 6).
+                             */
+                            escalated_at: string | null;
+                            escalation_reason: unknown;
+                            /** @description "Mark delivered" is offered once the food is collected (R5). */
+                            can_mark_delivered: boolean;
+                            completed_by_operations: boolean;
                             updated_at: string;
                             /** @description Carried together with other orders by the same driver (G-124). */
                             group: {
@@ -20836,6 +21055,7 @@ export interface operations {
                                     address: string;
                                     lat: number;
                                     lng: number;
+                                    /** @description One number for "Call" and the order details (report D6). */
                                     phone: string | null;
                                 };
                                 /**
@@ -20880,9 +21100,9 @@ export interface operations {
                                     cash_to_collect_centimes: number;
                                     /**
                                      * @description The customer's tip, all of it the driver's (tracker #54).
-                                     *     Shown once the driver has the job, never on an offer, so
-                                     *     a tip cannot decide which orders get carried. Part of the
-                                     *     cash above when it is collected at the door.
+                                     *     Also on the offer now, so the driver knows the whole pay
+                                     *     before accepting (staging report D5, the owner's call).
+                                     *     Part of the cash above when it is collected at the door.
                                      */
                                     tip_centimes: number;
                                     currency: unknown;
@@ -21058,6 +21278,7 @@ export interface operations {
                                 address: string;
                                 lat: number;
                                 lng: number;
+                                /** @description One number for "Call" and the order details (report D6). */
                                 phone: string | null;
                             };
                             /**
@@ -21102,9 +21323,9 @@ export interface operations {
                                 cash_to_collect_centimes: number;
                                 /**
                                  * @description The customer's tip, all of it the driver's (tracker #54).
-                                 *     Shown once the driver has the job, never on an offer, so
-                                 *     a tip cannot decide which orders get carried. Part of the
-                                 *     cash above when it is collected at the door.
+                                 *     Also on the offer now, so the driver knows the whole pay
+                                 *     before accepting (staging report D5, the owner's call).
+                                 *     Part of the cash above when it is collected at the door.
                                  */
                                 tip_centimes: number;
                                 currency: unknown;
@@ -21195,6 +21416,11 @@ export interface operations {
             content: {
                 "application/json": {
                     code: string;
+                    /**
+                     * @description The cash the driver confirmed taking at the door, in minor
+                     *     units (report D3). Optional: older apps do not send it.
+                     */
+                    cash_collected_centimes?: number | null;
                 };
             };
         };
@@ -21250,6 +21476,7 @@ export interface operations {
                                     address: string;
                                     lat: number;
                                     lng: number;
+                                    /** @description One number for "Call" and the order details (report D6). */
                                     phone: string | null;
                                 };
                                 /**
@@ -21294,9 +21521,9 @@ export interface operations {
                                     cash_to_collect_centimes: number;
                                     /**
                                      * @description The customer's tip, all of it the driver's (tracker #54).
-                                     *     Shown once the driver has the job, never on an offer, so
-                                     *     a tip cannot decide which orders get carried. Part of the
-                                     *     cash above when it is collected at the door.
+                                     *     Also on the offer now, so the driver knows the whole pay
+                                     *     before accepting (staging report D5, the owner's call).
+                                     *     Part of the cash above when it is collected at the door.
                                      */
                                     tip_centimes: number;
                                     currency: unknown;
@@ -21546,6 +21773,7 @@ export interface operations {
                                 address: string;
                                 lat: number;
                                 lng: number;
+                                /** @description One number for "Call" and the order details (report D6). */
                                 phone: string | null;
                             };
                             /**
@@ -21590,9 +21818,9 @@ export interface operations {
                                 cash_to_collect_centimes: number;
                                 /**
                                  * @description The customer's tip, all of it the driver's (tracker #54).
-                                 *     Shown once the driver has the job, never on an offer, so
-                                 *     a tip cannot decide which orders get carried. Part of the
-                                 *     cash above when it is collected at the door.
+                                 *     Also on the offer now, so the driver knows the whole pay
+                                 *     before accepting (staging report D5, the owner's call).
+                                 *     Part of the cash above when it is collected at the door.
                                  */
                                 tip_centimes: number;
                                 currency: unknown;
@@ -21737,6 +21965,7 @@ export interface operations {
                                     address: string;
                                     lat: number;
                                     lng: number;
+                                    /** @description One number for "Call" and the order details (report D6). */
                                     phone: string | null;
                                 };
                                 /**
@@ -21781,9 +22010,9 @@ export interface operations {
                                     cash_to_collect_centimes: number;
                                     /**
                                      * @description The customer's tip, all of it the driver's (tracker #54).
-                                     *     Shown once the driver has the job, never on an offer, so
-                                     *     a tip cannot decide which orders get carried. Part of the
-                                     *     cash above when it is collected at the door.
+                                     *     Also on the offer now, so the driver knows the whole pay
+                                     *     before accepting (staging report D5, the owner's call).
+                                     *     Part of the cash above when it is collected at the door.
                                      */
                                     tip_centimes: number;
                                     currency: unknown;
@@ -22480,13 +22709,32 @@ export interface operations {
                             payout_currency: string;
                             /** @description The busy-time part of the payout, already included above (tracker G-124). */
                             busy_bonus_centimes: number;
+                            /**
+                             * @description The customer's tip, all of it the driver's (staging report D5),
+                             *     so the driver sees the whole pay before accepting: fee + tip.
+                             *     In the order's currency, which tip_currency names; the app adds
+                             *     the two only when they are in the same money.
+                             */
+                            tip_centimes: number;
+                            tip_currency: string;
                             pickup: {
                                 restaurant: string;
                                 branch: string;
                                 address: string;
                                 lat: number;
                                 lng: number;
-                                preparation_minutes: number;
+                                /**
+                                 * @description When the food is ready (staging report D4). Dispatch starts
+                                 *     at Ready, so this is normally already true, and the offer
+                                 *     said "Kitchen needs about 20 min" from the branch's usual
+                                 *     preparation time. food_ready and ready_at say how it really
+                                 *     is; preparation_minutes is now the minutes still to wait,
+                                 *     and null once the food is ready, so an older app shows no
+                                 *     kitchen line at all rather than a wrong one.
+                                 */
+                                food_ready: boolean;
+                                ready_at: string | null;
+                                preparation_minutes: number | null;
                             };
                             /**
                              * @description Approximate until the driver accepts. A pending offer gives the area and the distance so a driver can
@@ -22604,6 +22852,7 @@ export interface operations {
                                 address: string;
                                 lat: number;
                                 lng: number;
+                                /** @description One number for "Call" and the order details (report D6). */
                                 phone: string | null;
                             };
                             /**
@@ -22648,9 +22897,9 @@ export interface operations {
                                 cash_to_collect_centimes: number;
                                 /**
                                  * @description The customer's tip, all of it the driver's (tracker #54).
-                                 *     Shown once the driver has the job, never on an offer, so
-                                 *     a tip cannot decide which orders get carried. Part of the
-                                 *     cash above when it is collected at the door.
+                                 *     Also on the offer now, so the driver knows the whole pay
+                                 *     before accepting (staging report D5, the owner's call).
+                                 *     Part of the cash above when it is collected at the door.
                                  */
                                 tip_centimes: number;
                                 currency: unknown;
@@ -22909,7 +23158,7 @@ export interface operations {
                             in_use: {
                                 id: string;
                                 method: string;
-                                network: string;
+                                network: string | null;
                                 label: string;
                                 state: string;
                                 submitted_at: string;
@@ -22919,7 +23168,7 @@ export interface operations {
                             waiting: {
                                 id: string;
                                 method: string;
-                                network: string;
+                                network: string | null;
                                 label: string;
                                 state: string;
                                 submitted_at: string;
@@ -22995,7 +23244,7 @@ export interface operations {
                             in_use: {
                                 id: string;
                                 method: string;
-                                network: string;
+                                network: string | null;
                                 label: string;
                                 state: string;
                                 submitted_at: string;
@@ -23005,7 +23254,7 @@ export interface operations {
                             waiting: {
                                 id: string;
                                 method: string;
-                                network: string;
+                                network: string | null;
                                 label: string;
                                 state: string;
                                 submitted_at: string;
@@ -37356,8 +37605,11 @@ export interface operations {
                             reference: string;
                             /** @enum {string} */
                             status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
-                            /** @enum {string} */
-                            status_label: "Programmée" | "Nouvelle" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée";
+                            /**
+                             * @description The shared status words (report P9, R8).
+                             * @enum {string}
+                             */
+                            status_label: "Pour plus tard" | "Passée" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée" | "Chez le client";
                             placed_at: string | null;
                             /**
                              * @description When the kitchen took it: the printed ticket shows it, and
@@ -37521,8 +37773,11 @@ export interface operations {
                             reference: string;
                             /** @enum {string} */
                             status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
-                            /** @enum {string} */
-                            status_label: "Programmée" | "Nouvelle" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée";
+                            /**
+                             * @description The shared status words (report P9, R8).
+                             * @enum {string}
+                             */
+                            status_label: "Pour plus tard" | "Passée" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée" | "Chez le client";
                             placed_at: string | null;
                             /**
                              * @description When the kitchen took it: the printed ticket shows it, and
@@ -37686,8 +37941,11 @@ export interface operations {
                             reference: string;
                             /** @enum {string} */
                             status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
-                            /** @enum {string} */
-                            status_label: "Programmée" | "Nouvelle" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée";
+                            /**
+                             * @description The shared status words (report P9, R8).
+                             * @enum {string}
+                             */
+                            status_label: "Pour plus tard" | "Passée" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée" | "Chez le client";
                             placed_at: string | null;
                             /**
                              * @description When the kitchen took it: the printed ticket shows it, and
@@ -37924,8 +38182,11 @@ export interface operations {
                             reference: unknown;
                             /** @enum {string} */
                             status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
-                            /** @enum {string} */
-                            status_label: "Programmée" | "Nouvelle" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée";
+                            /**
+                             * @description The shared status words (report P9, R8).
+                             * @enum {string}
+                             */
+                            status_label: "Pour plus tard" | "Passée" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée" | "Chez le client";
                             restaurant: string | null;
                             branch: string | null;
                             customer_name: string | null;
@@ -42518,11 +42779,11 @@ export interface operations {
                             id: string;
                             type: string;
                             status: string;
-                            reference: string;
+                            reference: string | null;
                             expires_on: string | null;
                             uploaded_at: string | null;
                             reviewed_at: string | null;
-                            review_note: string;
+                            review_note: string | null;
                             file_available: boolean;
                         };
                         meta: unknown[];
@@ -42898,7 +43159,7 @@ export interface operations {
                         data: string | {
                             id: string;
                             method: string;
-                            network: string;
+                            network: string | null;
                             label: string;
                             status: string;
                             state: string;
@@ -42906,7 +43167,7 @@ export interface operations {
                             verified_at: string | null;
                             usable_from: string;
                             rejected_at: string | null;
-                            rejection_reason: string;
+                            rejection_reason: string | null;
                         };
                         meta: unknown[];
                     } | {
@@ -42976,7 +43237,7 @@ export interface operations {
                         data: string | {
                             id: string;
                             method: string;
-                            network: string;
+                            network: string | null;
                             label: string;
                             status: string;
                             state: string;
@@ -42984,7 +43245,7 @@ export interface operations {
                             verified_at: string | null;
                             usable_from: string;
                             rejected_at: string | null;
-                            rejection_reason: string;
+                            rejection_reason: string | null;
                         };
                         meta: unknown[];
                     } | {
