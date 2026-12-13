@@ -93,7 +93,7 @@ export function AppShell({
   }[mode];
 
   return (
-    <div className="min-h-screen md:flex">
+    <div className="w-full flex-1 md:flex">
       <aside
         className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-line bg-surface transition-[width] duration-150 md:flex print:hidden ${asideWidth}`}
       >

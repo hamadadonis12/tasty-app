@@ -22,7 +22,7 @@ export default async function SetPasswordPage({
   const t = await getT();
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
+    <main className="mx-auto flex w-full flex-1 max-w-md flex-col justify-center px-6 py-12">
       <ForgetLinkAddress />
       <h1 className="text-2xl font-semibold">
         {kind === "invite" ? t("setPassword.welcome") : t("setPassword.choose")}

@@ -12,7 +12,7 @@ export default function ForgotPasswordPage() {
   const [state, action, pending] = useActionState(requestReset, { error: null, done: null });
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
+    <main className="mx-auto flex w-full flex-1 max-w-md flex-col justify-center px-6 py-12">
       <h1 className="text-2xl font-semibold">{t("forgot.title")}</h1>
       <p className="mt-1 text-sm text-black/60">
         {t("forgot.intro")}

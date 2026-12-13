@@ -49,18 +49,23 @@ export function BranchSelector({
     startTransition(() => switchBranch(next));
   }
 
+  // On a phone the picker shares the top bar with three buttons. With one
+  // restaurant its name in front of every branch only pushed the branch
+  // name out of sight (staging report, item 18).
+  const oneRestaurant = new Set(branches.map((branch) => branch.restaurant)).size <= 1;
+
   return (
-    <label className="flex min-w-0 items-center gap-2 text-sm">
+    <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
       <span className="sr-only">{t("branch.label")}</span>
       <select
         value={value}
         disabled={pending}
         onChange={(event) => change(event.target.value)}
-        className="min-h-11 w-full min-w-0 max-w-xs rounded-lg border bg-surface px-3 py-2 text-sm font-medium disabled:opacity-60 sm:max-w-xs"
+        className="min-h-11 w-full min-w-0 rounded-lg border bg-surface px-3 py-2 text-sm font-medium disabled:opacity-60 sm:max-w-xs"
       >
         {branches.map((branch) => (
           <option key={branch.id} value={branch.id}>
-            {branch.restaurant} · {branch.name}
+            {oneRestaurant ? branch.name : `${branch.restaurant} · ${branch.name}`}
             {branch.is_open ? "" : t("branch.closedSuffix")}
           </option>
         ))}

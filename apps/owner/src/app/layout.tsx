@@ -16,7 +16,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang={locale}>
-      <body className="min-h-screen bg-paper text-ink antialiased">
+      {/* A column the height of the window: the staging band takes its own
+          height and the page fills what is left, so a short page such as
+          sign-in no longer scrolls by the band's height (staging report,
+          item 18). */}
+      <body className="flex min-h-dvh flex-col bg-paper print:block text-ink antialiased">
         <EnvironmentBanner />
         <I18nProvider locale={locale}>{children}</I18nProvider>
       </body>
