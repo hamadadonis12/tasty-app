@@ -1058,5 +1058,6 @@
     "insurance": "assurance",
     "photo": "photo",
     "Open the document and look at it before accepting it.": "Ouvrez le document et regardez-le avant de l’accepter.",
-    "Open every document before approving. Not opened yet: :documents.": "Ouvrez chaque document avant d’approuver. Pas encore ouverts : :documents."
+    "Open every document before approving. Not opened yet: :documents.": "Ouvrez chaque document avant d’approuver. Pas encore ouverts : :documents.",
+    "Switch this fee rule off before deleting it.": "Désactivez cette règle de frais avant de la supprimer."
 }

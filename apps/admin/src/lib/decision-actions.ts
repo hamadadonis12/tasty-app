@@ -46,6 +46,19 @@ function centimes(form: FormData, name: string): number | null {
   return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : null;
 }
 
+/**
+ * The first amount box holding something that is not an amount of 0 or
+ * more (staging report, S22): "-500" used to become "not set" and then 0,
+ * saved without a word. Null when every box is empty or a usable amount.
+ */
+function badAmount(form: FormData, names: string[]): string | null {
+  for (const name of names) {
+    const raw = text(form, name);
+    if (raw !== "" && centimes(form, name) === null) return raw;
+  }
+  return null;
+}
+
 function whole(form: FormData, name: string): number | null {
   const raw = text(form, name);
   if (raw === "") return null;
@@ -86,6 +99,9 @@ export async function saveFeeRule(_state: OpsResult | null, form: FormData): Pro
     return { ok: false, message: t("pricing.badBand", { line: error instanceof Error ? error.message : "" }) };
   }
 
+  const bad = badAmount(form, ["base_fee", "per_ring", "max_fee", "minimum_order", "small_order_threshold", "small_order_fee"]);
+  if (bad !== null) return { ok: false, message: t("pricing.badAmount", { value: bad }) };
+
   const body: Record<string, unknown> = {
     name: text(form, "name"),
     base_fee_centimes: centimes(form, "base_fee") ?? 0,
@@ -119,6 +135,22 @@ export async function saveFeeRule(_state: OpsResult | null, form: FormData): Pro
 
   revalidatePath("/pricing");
   return { ok: true, message: t("pricing.saved") };
+}
+
+/** Delete a switched-off delivery fee rule (staging report, S22). Audited by the API. */
+export async function deleteFeeRule(_state: OpsResult | null, form: FormData): Promise<OpsResult> {
+  const t = await getT();
+  const id = text(form, "id");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, message: t("ops.failed") };
+
+  try {
+    await api(`/admin/pricing/fee-rules/${id}`, { method: "DELETE" });
+  } catch (error) {
+    return await failure(error);
+  }
+
+  revalidatePath("/pricing");
+  return { ok: true, message: t("pricing.deleted") };
 }
 
 /** Create or change a tax rate (G-115). The rate is typed as a percentage. */
@@ -342,6 +374,8 @@ export async function busyRuleBody(form: FormData): Promise<Record<string, unkno
 export async function saveBusyRule(_state: OpsResult | null, form: FormData): Promise<OpsResult> {
   const t = await getT();
   const id = text(form, "id");
+  const bad = badAmount(form, ["surcharge_amount", "max_surcharge"]);
+  if (bad !== null) return { ok: false, message: t("pricing.badAmount", { value: bad }) };
   const body = await busyRuleBody(form);
 
   if (body.name === "") return { ok: false, message: t("pricing.needName") };

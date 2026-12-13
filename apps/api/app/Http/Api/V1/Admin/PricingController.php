@@ -117,6 +117,33 @@ final class PricingController extends Controller
         return ApiResponse::data(self::rule($updated->fresh(['deliveryZone']) ?? $updated));
     }
 
+    /**
+     * Delete a fee rule that is switched off (staging report, S22). A rule in
+     * use is switched off first, so deleting never changes what customers
+     * pay. Nothing else points at a rule: past orders keep the fee they
+     * were quoted. Audited, with what the rule was.
+     */
+    public function destroyRule(Request $request, string $rule): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminPricingManage);
+
+        $model = DeliveryFeeRule::query()->where('public_id', $rule)->with('deliveryZone')
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        if ((bool) $model->getAttribute('active')) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'rule' => [__('Switch this fee rule off before deleting it.')],
+            ]);
+        }
+
+        DB::transaction(function () use ($model, $request): void {
+            $this->audit->record('pricing.fee_rule.deleted', $model, $request->user(), before: self::rule($model));
+            $model->delete();
+        });
+
+        return ApiResponse::noContent();
+    }
+
     public function storeRate(Request $request): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminPricingManage);

@@ -8,10 +8,12 @@ import { render, type Rendered } from "./support/dom.tsx";
 /** Staging report fixes on the console's pages and downloads. */
 let exportRoute: typeof import("../src/app/exports/[kind]/route.ts");
 let EmailsPage: typeof import("../src/app/(console)/emails/page.tsx").default;
+let decisions: typeof import("../src/lib/decision-actions.ts");
 
 before(async () => {
   exportRoute = await import("../src/app/exports/[kind]/route.ts");
   EmailsPage = (await import("../src/app/(console)/emails/page.tsx")).default;
+  decisions = await import("../src/lib/decision-actions.ts");
 });
 
 let view: Rendered | null = null;
@@ -71,5 +73,32 @@ describe("Emails sent (finding 1)", () => {
     assert.match(text, /Invitation to set a password/);
     assert.match(text, /Not delivered \(no mail service\)/);
     assert.equal(apiCalls[0].path, "/admin/emails?page=1");
+  });
+});
+
+describe("delivery fees (S22)", () => {
+  it("refuses a negative fee with a message instead of saving 0", async () => {
+    cookieJar.set("tastylife_lang", { value: "en" });
+    const form = new FormData();
+    for (const [k, v] of Object.entries({ id: "", name: "QA neg fee", base_fee: "-500", per_ring: "0" })) form.set(k, v);
+
+    const result = await decisions.saveFeeRule(null, form);
+
+    assert.equal(result.ok, false);
+    assert.match(result.message, /“-500” is not an amount/);
+    assert.equal(apiCalls.length, 0);
+  });
+
+  it("deletes a switched-off rule through the API", async () => {
+    cookieJar.set("tastylife_lang", { value: "en" });
+    apiAnswers(() => ({ status: 204 }));
+    const form = new FormData();
+    form.set("id", "11111111-2222-3333-4444-555555555555");
+
+    const result = await decisions.deleteFeeRule(null, form);
+
+    assert.equal(result.ok, true);
+    assert.equal(apiCalls[0].method, "DELETE");
+    assert.equal(apiCalls[0].path, "/admin/pricing/fee-rules/11111111-2222-3333-4444-555555555555");
   });
 });

@@ -2668,5 +2668,8 @@
   "messages.noPhones": "None of them has the app on a phone that registered for notifications. A phone registers when the app has notifications set up and the person allows them; until then they find the message in the app’s notifications.",
   "messages.zeroPhonesShort": "No phone could show it as a notification; it is in the app’s notifications.",
   "customers.emailShared": "{count} other customer account gives this same email. Emails are contact details only and are not checked, so do not use it to decide who the account belongs to; an email sent here reaches the same inbox.|{count} other customer accounts give this same email. Emails are contact details only and are not checked, so do not use it to decide who the account belongs to; an email sent here reaches the same inbox.",
-  "growth.codesMoved": "Discount codes are made and switched on or off in one place now:"
+  "growth.codesMoved": "Discount codes are made and switched on or off in one place now:",
+  "pricing.badAmount": "“{value}” is not an amount a fee can be. Use numbers, 0 or more.",
+  "pricing.delete": "Delete this rule",
+  "pricing.deleted": "Rule deleted."
 }

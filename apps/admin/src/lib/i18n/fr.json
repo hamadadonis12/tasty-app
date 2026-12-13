@@ -2668,5 +2668,8 @@
   "messages.noPhones": "Aucune de ces personnes n’a l’application sur un téléphone inscrit aux notifications. Un téléphone s’inscrit quand l’application a les notifications configurées et que la personne les autorise ; en attendant, le message est dans les notifications de l’application.",
   "messages.zeroPhonesShort": "Aucun téléphone n’a pu l’afficher en notification ; il est dans les notifications de l’application.",
   "customers.emailShared": "{count} autre compte client donne la même adresse e-mail. Les e-mails ne sont que des coordonnées et ne sont pas vérifiés : ne vous en servez pas pour décider à qui appartient le compte ; un e-mail envoyé ici arrive dans la même boîte.|{count} autres comptes clients donnent la même adresse e-mail. Les e-mails ne sont que des coordonnées et ne sont pas vérifiés : ne vous en servez pas pour décider à qui appartient le compte ; un e-mail envoyé ici arrive dans la même boîte.",
-  "growth.codesMoved": "Les codes de réduction se créent et s’activent maintenant à un seul endroit :"
+  "growth.codesMoved": "Les codes de réduction se créent et s’activent maintenant à un seul endroit :",
+  "pricing.badAmount": "« {value} » n’est pas un montant possible pour des frais. Utilisez des chiffres, 0 ou plus.",
+  "pricing.delete": "Supprimer cette règle",
+  "pricing.deleted": "Règle supprimée."
 }
