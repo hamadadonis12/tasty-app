@@ -2290,4 +2290,8 @@ const frenchStrings = <String, String>{
       'Votre position est enregistrée pour cette adresse.',
   'Tap "Use my location" while you are at this address. The map is not available yet.':
       'Touchez « Utiliser ma position » lorsque vous êtes à cette adresse. La carte n\'est pas encore disponible.',
+  'Save {amount}':
+      'Économisez {amount}',
+  'Separately {amount}':
+      'Séparément : {amount}',
 };

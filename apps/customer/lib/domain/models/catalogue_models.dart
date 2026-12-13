@@ -260,22 +260,39 @@ class ServingTime {
 /// A meal deal sold at one bundle price (audit G-125).
 @immutable
 class ComboDto {
-  const ComboDto({required this.id, required this.name, required this.priceCentimes, required this.items, this.description});
+  const ComboDto({
+    required this.id,
+    required this.name,
+    required this.priceCentimes,
+    required this.items,
+    this.description,
+    this.parts = const [],
+    this.separatePriceCentimes,
+  });
 
-  factory ComboDto.fromJson(Map<String, dynamic> json) => ComboDto(
-        id: json['id'] as String? ?? '',
-        name: json['name'] as String? ?? '',
-        description: json['description'] as String?,
-        priceCentimes: (json['price_centimes'] as num?)?.toInt() ?? 0,
-        items: ((json['items'] as List?) ?? const [])
-            .whereType<Map>()
-            .map((e) {
-              final quantity = (e['quantity'] as num?)?.toInt() ?? 1;
-              final name = e['name'] as String? ?? '';
-              return quantity > 1 ? '$quantity × $name' : name;
-            })
-            .toList(growable: false),
-      );
+  factory ComboDto.fromJson(Map<String, dynamic> json) {
+    final rows = ((json['items'] as List?) ?? const []).whereType<Map>().toList(growable: false);
+    return ComboDto(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      description: json['description'] as String?,
+      priceCentimes: (json['price_centimes'] as num?)?.toInt() ?? 0,
+      items: rows
+          .map((e) {
+            final quantity = (e['quantity'] as num?)?.toInt() ?? 1;
+            final name = e['name'] as String? ?? '';
+            return quantity > 1 ? '$quantity × $name' : name;
+          })
+          .toList(growable: false),
+      parts: [
+        for (final e in rows)
+          if (e['item_id'] is String) (e['item_id'] as String, (e['quantity'] as num?)?.toInt() ?? 1),
+      ],
+      // Sent by a server that works the saving out (staging QA S4); absent
+      // from an older one, when the app adds up the menu itself.
+      separatePriceCentimes: (json['separate_price_centimes'] as num?)?.toInt(),
+    );
+  }
 
   final String id;
   final String name;
@@ -284,6 +301,28 @@ class ComboDto {
 
   /// What is in it, ready to show ("2 × Fries").
   final List<String> items;
+
+  /// (menu item id, how many), to price the dishes bought one by one.
+  final List<(String, int)> parts;
+
+  /// What the dishes cost bought one by one, when the server said.
+  final int? separatePriceCentimes;
+
+  /// What the dishes cost one by one (staging QA S4): the server's figure,
+  /// or the menu's prices added up ([priceOf] gives a dish's price, or
+  /// null when it is not on the menu). Null when it cannot be known.
+  int? separateTotal(int? Function(String itemId) priceOf) {
+    final told = separatePriceCentimes;
+    if (told != null && told > 0) return told;
+    if (parts.isEmpty) return null;
+    var total = 0;
+    for (final (id, quantity) in parts) {
+      final price = priceOf(id);
+      if (price == null) return null;
+      total += price * (quantity < 1 ? 1 : quantity);
+    }
+    return total;
+  }
 }
 
 @immutable
