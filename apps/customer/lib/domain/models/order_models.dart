@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'after_order_models.dart';
 import 'checkout_models.dart';
 
 /// One line the app wants priced or ordered.
@@ -313,6 +314,7 @@ class CustomerOrder {
     this.cancellationReason,
     this.fulfilment = 'delivery',
     this.adjustments = const [],
+    this.refunds = const [],
     this.deliveryFailureMessage,
     this.scheduledFor,
     this.scheduledLocalDate,
@@ -409,6 +411,11 @@ class CustomerOrder {
           .whereType<Map>()
           .map((e) => OrderAdjustment.fromJson(e.cast<String, dynamic>()))
           .toList(growable: false),
+      // Money agreed back on a problem they reported (QA D8).
+      refunds: ((json['refunds'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => DisputeRefund.fromJson(e.cast<String, dynamic>()))
+          .toList(growable: false),
       deliveryFailureMessage: failure?['message'] as String?,
       id: json['id'] as String? ?? '',
       reference: json['reference'] as String? ?? '',
@@ -467,6 +474,10 @@ class CustomerOrder {
 
   /// Items the restaurant took off after the order was placed (audit G-131).
   final List<OrderAdjustment> adjustments;
+
+  /// Money agreed back on problems the customer reported, shown as refund
+  /// lines under the total (QA D8).
+  final List<DisputeRefund> refunds;
 
   /// Why the driver could not hand it over, in the reader's language, while
   /// that is being dealt with (audit G-131).

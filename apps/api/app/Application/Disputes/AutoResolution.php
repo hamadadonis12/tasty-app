@@ -32,9 +32,11 @@ use Illuminate\Support\Facades\DB;
  *
  * The checks, in order:
  * - the switch is on, and the rule for this kind of problem is on;
+ * - it is the customer's first report on this order;
  * - the order was delivered, in francs, and the problem reported within
  *   the allowed hours;
- * - the lines chosen are worth something and no more than the rule's limit;
+ * - the lines chosen are worth something and no more than the rule's limit
+ *   or what is left of the order after earlier refunds;
  * - a photo was sent when the rule asks for one;
  * - the customer has enough delivered orders behind them;
  * - no open risk flag on the customer (Risk module);
@@ -114,6 +116,13 @@ final class AutoResolution
             }
             $pass('rule_on');
 
+            // A second complaint on one order is for a person to look at,
+            // with the first one beside it (QA D7).
+            if (Dispute::query()->where('order_id', $order->id)->where('opened_by_party', 'customer')->whereKeyNot($dispute->getKey())->exists()) {
+                return $fail('repeat_on_order');
+            }
+            $pass('first_on_order');
+
             $deliveredAt = $order->getAttribute('delivered_at');
             if ($order->status !== OrderStatus::Delivered || ! $deliveredAt instanceof \DateTimeInterface) {
                 return $fail('not_delivered');
@@ -129,7 +138,8 @@ final class AutoResolution
             if ($amount <= 0) {
                 return $fail('no_amount');
             }
-            if ($amount > (int) ($rule['max_centimes'] ?? 0) || $amount > (int) $order->total_centimes) {
+            // What was already given back on this order counts (QA D1).
+            if ($amount > (int) ($rule['max_centimes'] ?? 0) || $amount > Disputes::refundableLeft($order)) {
                 return $fail('over_the_limit');
             }
             $pass('within_the_limit');
@@ -195,7 +205,8 @@ final class AutoResolution
                 $refundable ? 'refund_customer' : 'credit_customer_points',
                 $amount,
                 (bool) ($rule['charge_restaurant'] ?? false),
-                ['outcome' => $outcome, 'amount_minor' => $amount, 'points' => $points, 'checks' => $checks],
+                // Whether the restaurant pays it, kept for the order pages (QA D10).
+                ['outcome' => $outcome, 'amount_minor' => $amount, 'points' => $points, 'charge_restaurant' => (bool) ($rule['charge_restaurant'] ?? false), 'checks' => $checks],
             );
 
             return ['outcome' => $outcome, 'amount_minor' => $amount, 'points' => $points, 'reason' => null];

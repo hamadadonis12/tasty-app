@@ -11522,6 +11522,14 @@
                                                                                 ]
                                                                             },
                                                                             "total_centimes": {},
+                                                                            "tip_centimes": {
+                                                                                "type": "integer",
+                                                                                "description": "The driver's tip and what the customer paid in all, as the\norder page shows it (QA Q3): 24 585 FC of food and fees and\na 1 000 FC tip is 25 585 FC paid."
+                                                                            },
+                                                                            "amount_due_centimes": {
+                                                                                "type": "integer",
+                                                                                "description": "A checkout tip is paid with the order (OrderTips::amountDue;\nCustomers may not call Ordering, so the same rule here)."
+                                                                            },
                                                                             "currency": {},
                                                                             "items": {
                                                                                 "type": "string"
@@ -11533,6 +11541,8 @@
                                                                             "restaurant",
                                                                             "placed_at",
                                                                             "total_centimes",
+                                                                            "tip_centimes",
+                                                                            "amount_due_centimes",
                                                                             "currency",
                                                                             "items"
                                                                         ]
@@ -23970,6 +23980,11 @@
                                                                             "type": "integer",
                                                                             "minimum": 0
                                                                         },
+                                                                        "restaurants_without_commission": {
+                                                                            "type": "integer",
+                                                                            "description": "Live restaurants earning TastyLife nothing: no commission\nrule in force (QA S2).",
+                                                                            "minimum": 0
+                                                                        },
                                                                         "drivers_over_cash_limit": {
                                                                             "type": "integer",
                                                                             "description": "Drivers holding more cash than their city allows (B2)."
@@ -23983,6 +23998,7 @@
                                                                         "offers_to_review",
                                                                         "reported_reviews",
                                                                         "network_requests",
+                                                                        "restaurants_without_commission",
                                                                         "drivers_over_cash_limit"
                                                                     ]
                                                                 }
@@ -28359,6 +28375,78 @@
                                                                         ]
                                                                     }
                                                                 },
+                                                                "other_disputes": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {},
+                                                                            "opened_by_party": {},
+                                                                            "reason_code": {},
+                                                                            "reason": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "description": {},
+                                                                            "status": {},
+                                                                            "resolution_code": {},
+                                                                            "resolution_amount_minor": {},
+                                                                            "settled_automatically": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "created_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "resolved_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "opened_by_party",
+                                                                            "reason_code",
+                                                                            "reason",
+                                                                            "description",
+                                                                            "status",
+                                                                            "resolution_code",
+                                                                            "resolution_amount_minor",
+                                                                            "settled_automatically",
+                                                                            "created_at",
+                                                                            "resolved_at"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "repeat_complaint": {
+                                                                    "type": "boolean",
+                                                                    "description": "The same party complained about this order before (QA D7)."
+                                                                },
+                                                                "given_back_minor": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "refundable_minor": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "payment_method": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "enum": [
+                                                                        "cash",
+                                                                        "mpesa",
+                                                                        "orange_money",
+                                                                        "airtel_money",
+                                                                        null
+                                                                    ]
+                                                                },
                                                                 "case": {
                                                                     "type": [
                                                                         "object",
@@ -28424,6 +28512,11 @@
                                                                 "auto_decision",
                                                                 "photos",
                                                                 "events",
+                                                                "other_disputes",
+                                                                "repeat_complaint",
+                                                                "given_back_minor",
+                                                                "refundable_minor",
+                                                                "payment_method",
                                                                 "case"
                                                             ]
                                                         }
@@ -28799,6 +28892,78 @@
                                                                         ]
                                                                     }
                                                                 },
+                                                                "other_disputes": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {},
+                                                                            "opened_by_party": {},
+                                                                            "reason_code": {},
+                                                                            "reason": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "description": {},
+                                                                            "status": {},
+                                                                            "resolution_code": {},
+                                                                            "resolution_amount_minor": {},
+                                                                            "settled_automatically": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "created_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "resolved_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "opened_by_party",
+                                                                            "reason_code",
+                                                                            "reason",
+                                                                            "description",
+                                                                            "status",
+                                                                            "resolution_code",
+                                                                            "resolution_amount_minor",
+                                                                            "settled_automatically",
+                                                                            "created_at",
+                                                                            "resolved_at"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "repeat_complaint": {
+                                                                    "type": "boolean",
+                                                                    "description": "The same party complained about this order before (QA D7)."
+                                                                },
+                                                                "given_back_minor": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "refundable_minor": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "payment_method": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "enum": [
+                                                                        "cash",
+                                                                        "mpesa",
+                                                                        "orange_money",
+                                                                        "airtel_money",
+                                                                        null
+                                                                    ]
+                                                                },
                                                                 "case": {
                                                                     "type": [
                                                                         "object",
@@ -28864,6 +29029,11 @@
                                                                 "auto_decision",
                                                                 "photos",
                                                                 "events",
+                                                                "other_disputes",
+                                                                "repeat_complaint",
+                                                                "given_back_minor",
+                                                                "refundable_minor",
+                                                                "payment_method",
                                                                 "case"
                                                             ]
                                                         }
@@ -41036,10 +41206,9 @@
                                                 ]
                                             },
                                             "description": {
-                                                "type": [
-                                                    "string",
-                                                    "null"
-                                                ],
+                                                "type": "string",
+                                                "description": "What happened, in words, on every report (QA D7, D11).",
+                                                "minLength": 3,
                                                 "maxLength": 2000
                                             },
                                             "items": {
@@ -41082,7 +41251,8 @@
                                             }
                                         },
                                         "required": [
-                                            "reason_code"
+                                            "reason_code",
+                                            "description"
                                         ]
                                     }
                                 ]
@@ -41364,6 +41534,57 @@
                                                                         ]
                                                                     }
                                                                 },
+                                                                "refund": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Money agreed back: how much, how it reaches them, by when (QA D8).",
+                                                                    "properties": {
+                                                                        "amount_minor": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "currency": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "route": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "points": {
+                                                                            "type": [
+                                                                                "integer",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "agreed_at": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "expected_by": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "paid_back_at": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "amount_minor",
+                                                                        "currency",
+                                                                        "route",
+                                                                        "points",
+                                                                        "agreed_at",
+                                                                        "expected_by",
+                                                                        "paid_back_at"
+                                                                    ]
+                                                                },
                                                                 "created_at": {
                                                                     "type": [
                                                                         "string",
@@ -41381,6 +41602,7 @@
                                                                 "case_reference",
                                                                 "reply_by",
                                                                 "photos",
+                                                                "refund",
                                                                 "created_at"
                                                             ]
                                                         }
@@ -42937,6 +43159,36 @@
                                                                 "payout_destination": {
                                                                     "description": "Where a driver's pay goes, masked (\"M-Pesa \u2022\u2022\u2022 4521\"); null for\na restaurant, or a driver with no verified account (G-121)."
                                                                 },
+                                                                "earlier": {
+                                                                    "description": "Orders (a driver's trips) on this statement from before its\nperiod: not settled before, so settled now (QA S1). Null when\neverything is from the period. The screens say \"includes 412\norders from before this period, from 5 Nov\".",
+                                                                    "anyOf": [
+                                                                        {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                                "line_count": {
+                                                                                    "type": "integer"
+                                                                                },
+                                                                                "gross_minor": {
+                                                                                    "type": "integer"
+                                                                                },
+                                                                                "earliest_at": {
+                                                                                    "type": "string"
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "line_count",
+                                                                                "gross_minor",
+                                                                                "earliest_at"
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "type": "null"
+                                                                        },
+                                                                        {
+                                                                            "type": "string"
+                                                                        }
+                                                                    ]
+                                                                },
                                                                 "created_at": {
                                                                     "type": [
                                                                         "string",
@@ -42949,6 +43201,10 @@
                                                                         "type": "object",
                                                                         "properties": {
                                                                             "kind": {},
+                                                                            "before_period": {
+                                                                                "type": "boolean",
+                                                                                "description": "Trade from before the statement's period (QA S1)."
+                                                                            },
                                                                             "reference": {},
                                                                             "occurred_at": {
                                                                                 "type": [
@@ -42977,6 +43233,7 @@
                                                                         },
                                                                         "required": [
                                                                             "kind",
+                                                                            "before_period",
                                                                             "reference",
                                                                             "occurred_at",
                                                                             "gross_minor",
@@ -43010,6 +43267,7 @@
                                                                 "paid_at",
                                                                 "payment_reference",
                                                                 "payout_destination",
+                                                                "earlier",
                                                                 "created_at",
                                                                 "lines"
                                                             ]
@@ -43627,15 +43885,15 @@
                                         ]
                                     },
                                     "description": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ],
+                                        "type": "string",
+                                        "description": "What happened, in words, on every report (QA D7, D11).",
+                                        "minLength": 3,
                                         "maxLength": 2000
                                     }
                                 },
                                 "required": [
-                                    "reason_code"
+                                    "reason_code",
+                                    "description"
                                 ]
                             }
                         }
@@ -44807,6 +45065,36 @@
                                                                 "payout_destination": {
                                                                     "description": "Where a driver's pay goes, masked (\"M-Pesa \u2022\u2022\u2022 4521\"); null for\na restaurant, or a driver with no verified account (G-121)."
                                                                 },
+                                                                "earlier": {
+                                                                    "description": "Orders (a driver's trips) on this statement from before its\nperiod: not settled before, so settled now (QA S1). Null when\neverything is from the period. The screens say \"includes 412\norders from before this period, from 5 Nov\".",
+                                                                    "anyOf": [
+                                                                        {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                                "line_count": {
+                                                                                    "type": "integer"
+                                                                                },
+                                                                                "gross_minor": {
+                                                                                    "type": "integer"
+                                                                                },
+                                                                                "earliest_at": {
+                                                                                    "type": "string"
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "line_count",
+                                                                                "gross_minor",
+                                                                                "earliest_at"
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "type": "null"
+                                                                        },
+                                                                        {
+                                                                            "type": "string"
+                                                                        }
+                                                                    ]
+                                                                },
                                                                 "created_at": {
                                                                     "type": [
                                                                         "string",
@@ -44819,6 +45107,10 @@
                                                                         "type": "object",
                                                                         "properties": {
                                                                             "kind": {},
+                                                                            "before_period": {
+                                                                                "type": "boolean",
+                                                                                "description": "Trade from before the statement's period (QA S1)."
+                                                                            },
                                                                             "reference": {},
                                                                             "occurred_at": {
                                                                                 "type": [
@@ -44847,6 +45139,7 @@
                                                                         },
                                                                         "required": [
                                                                             "kind",
+                                                                            "before_period",
                                                                             "reference",
                                                                             "occurred_at",
                                                                             "gross_minor",
@@ -44880,6 +45173,7 @@
                                                                 "paid_at",
                                                                 "payment_reference",
                                                                 "payout_destination",
+                                                                "earlier",
                                                                 "created_at",
                                                                 "lines"
                                                             ]
@@ -45136,6 +45430,36 @@
                                                                 "payout_destination": {
                                                                     "description": "Where a driver's pay goes, masked (\"M-Pesa \u2022\u2022\u2022 4521\"); null for\na restaurant, or a driver with no verified account (G-121)."
                                                                 },
+                                                                "earlier": {
+                                                                    "description": "Orders (a driver's trips) on this statement from before its\nperiod: not settled before, so settled now (QA S1). Null when\neverything is from the period. The screens say \"includes 412\norders from before this period, from 5 Nov\".",
+                                                                    "anyOf": [
+                                                                        {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                                "line_count": {
+                                                                                    "type": "integer"
+                                                                                },
+                                                                                "gross_minor": {
+                                                                                    "type": "integer"
+                                                                                },
+                                                                                "earliest_at": {
+                                                                                    "type": "string"
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "line_count",
+                                                                                "gross_minor",
+                                                                                "earliest_at"
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "type": "null"
+                                                                        },
+                                                                        {
+                                                                            "type": "string"
+                                                                        }
+                                                                    ]
+                                                                },
                                                                 "created_at": {
                                                                     "type": [
                                                                         "string",
@@ -45148,6 +45472,10 @@
                                                                         "type": "object",
                                                                         "properties": {
                                                                             "kind": {},
+                                                                            "before_period": {
+                                                                                "type": "boolean",
+                                                                                "description": "Trade from before the statement's period (QA S1)."
+                                                                            },
                                                                             "reference": {},
                                                                             "occurred_at": {
                                                                                 "type": [
@@ -45176,6 +45504,7 @@
                                                                         },
                                                                         "required": [
                                                                             "kind",
+                                                                            "before_period",
                                                                             "reference",
                                                                             "occurred_at",
                                                                             "gross_minor",
@@ -45209,6 +45538,7 @@
                                                                 "paid_at",
                                                                 "payment_reference",
                                                                 "payout_destination",
+                                                                "earlier",
                                                                 "created_at",
                                                                 "lines"
                                                             ]
@@ -73192,6 +73522,93 @@
                                                                         ]
                                                                     }
                                                                 },
+                                                                "refunds": {
+                                                                    "type": "array",
+                                                                    "description": "Refunds and points given back on its reported problems (QA D1, D8).",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "dispute_id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "resolution_code": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "amount_centimes": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "currency": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "route": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ],
+                                                                                "description": "points, mobile_money or support_pays; null for a credit to the restaurant.",
+                                                                                "enum": [
+                                                                                    "points",
+                                                                                    "mobile_money",
+                                                                                    "support_pays",
+                                                                                    null
+                                                                                ]
+                                                                            },
+                                                                            "charged_to_restaurant": {
+                                                                                "type": [
+                                                                                    "boolean",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "agreed_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "expected_by": {
+                                                                                "type": "null"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "dispute_id",
+                                                                            "resolution_code",
+                                                                            "amount_centimes",
+                                                                            "currency",
+                                                                            "route",
+                                                                            "charged_to_restaurant",
+                                                                            "agreed_at",
+                                                                            "expected_by"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "discount": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "total_centimes": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "offer_centimes": {},
+                                                                        "code_centimes": {},
+                                                                        "points_centimes": {},
+                                                                        "restaurant_pays_centimes": {
+                                                                            "type": [
+                                                                                "number",
+                                                                                "array"
+                                                                            ]
+                                                                        },
+                                                                        "tastylife_pays_centimes": {
+                                                                            "type": "number"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "total_centimes",
+                                                                        "offer_centimes",
+                                                                        "code_centimes",
+                                                                        "points_centimes",
+                                                                        "restaurant_pays_centimes",
+                                                                        "tastylife_pays_centimes"
+                                                                    ]
+                                                                },
                                                                 "delivery_failures": {
                                                                     "type": "array",
                                                                     "items": {
@@ -73597,6 +74014,19 @@
                                                                                     "photo_expires_at",
                                                                                     "removed_at"
                                                                                 ]
+                                                                            },
+                                                                            "code_confirmed_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ],
+                                                                                "description": "When the driver entered the customer's handover code and it\nmatched: the answer to \"it never arrived\" (QA D7)."
+                                                                            },
+                                                                            "delivered_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
                                                                             }
                                                                         },
                                                                         "required": [
@@ -73604,7 +74034,9 @@
                                                                             "stage",
                                                                             "stage_label",
                                                                             "driver",
-                                                                            "proof"
+                                                                            "proof",
+                                                                            "code_confirmed_at",
+                                                                            "delivered_at"
                                                                         ]
                                                                     }
                                                                 }
@@ -73637,6 +74069,8 @@
                                                                 "tax",
                                                                 "fulfilment",
                                                                 "adjustments",
+                                                                "refunds",
+                                                                "discount",
                                                                 "delivery_failures",
                                                                 "on_risk_hold",
                                                                 "risk_flags",
@@ -81784,6 +82218,16 @@
                             "minimum": 1,
                             "maximum": 100
                         }
+                    },
+                    {
+                        "name": "missing_commission",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
                     }
                 ],
                 "responses": {
@@ -81906,6 +82350,7 @@
         "/admin/restaurants/{restaurant}/status": {
             "post": {
                 "operationId": "admin.restaurants.status",
+                "description": "Going live (or back live) needs a commission rule in force (QA S2):\nfinance's rule, or the one an accepted contract made. Without it every\norder earns TastyLife nothing.",
                 "summary": "Approve, suspend or close, with a reason",
                 "tags": [
                     "Restaurant"
@@ -97026,7 +97471,7 @@
             },
             "AutoResolution": {
                 "type": "object",
-                "description": "Automatic resolution of a problem reported on an order (package \"After\n * ordering\", item 2; docs/ops/order-help.md).\n\nA small, clear problem from a customer with a clean record is settled at\nonce - points added to their account, or a refund of a mobile-money\npayment - instead of waiting for support. The rules are the\nadministrators' (console > Support > Automatic resolution, stored under\n\"auto_resolution\"; defaults in config/support.php). Every check is run\nand its answer kept on the dispute (auto_decision), whatever the outcome,\nand the decision is on the audit trail. Anything a check stops stays a\ncase for a person, with the reason, and the customer is told when to\nexpect an answer.\n\nThe checks, in order:\n- the switch is on, and the rule for this kind of problem is on;\n- the order was delivered, in francs, and the problem reported within\n  the allowed hours;\n- the lines chosen are worth something and no more than the rule's limit;\n- a photo was sent when the rule asks for one;\n- the customer has enough delivered orders behind them;\n- no open risk flag on the customer (Risk module);\n- not too many problems in 30 days - over that the customer is flagged\n  for the risk team (RepeatedClaimsSeen);\n- no more than the daily number and amount settled automatically.",
+                "description": "Automatic resolution of a problem reported on an order (package \"After\n * ordering\", item 2; docs/ops/order-help.md).\n\nA small, clear problem from a customer with a clean record is settled at\nonce - points added to their account, or a refund of a mobile-money\npayment - instead of waiting for support. The rules are the\nadministrators' (console > Support > Automatic resolution, stored under\n\"auto_resolution\"; defaults in config/support.php). Every check is run\nand its answer kept on the dispute (auto_decision), whatever the outcome,\nand the decision is on the audit trail. Anything a check stops stays a\ncase for a person, with the reason, and the customer is told when to\nexpect an answer.\n\nThe checks, in order:\n- the switch is on, and the rule for this kind of problem is on;\n- it is the customer's first report on this order;\n- the order was delivered, in francs, and the problem reported within\n  the allowed hours;\n- the lines chosen are worth something and no more than the rule's limit\n  or what is left of the order after earlier refunds;\n- a photo was sent when the rule asks for one;\n- the customer has enough delivered orders behind them;\n- no open risk flag on the customer (Risk module);\n- not too many problems in 30 days - over that the customer is flagged\n  for the risk team (RepeatedClaimsSeen);\n- no more than the daily number and amount settled automatically.",
                 "title": "AutoResolution"
             },
             "DeviceRegistry": {

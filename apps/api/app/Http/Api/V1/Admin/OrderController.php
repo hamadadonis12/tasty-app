@@ -93,7 +93,7 @@ final class OrderController extends Controller
 
         /** @var Order $model */
         $model = $this->inAdminCities(Order::where('public_id', $order), 'branch.city_id')
-            ->with(['branch.restaurant', 'customer', 'items.modifiers', 'events', 'deliveries.driver.user'])
+            ->with(['branch.restaurant', 'customer', 'items.modifiers', 'events', 'deliveries.driver.user', 'deliveries.handoverCode'])
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
         /** @var iterable<OrderEvent> $events */
@@ -161,6 +161,10 @@ final class OrderController extends Controller
                 // The hand-over photo (feature #41): whether there is one; the
                 // console opens it through the audited proof-photo route.
                 'proof' => DeliveryProofPresenter::make($d, signedLink: false),
+                // When the driver entered the customer's handover code and it
+                // matched: the answer to "it never arrived" (QA D7).
+                'code_confirmed_at' => self::iso($d->getRelationValue('handoverCode')?->getAttribute('verified_at')),
+                'delivered_at' => self::iso($d->getAttribute('delivered_at')),
             ];
         }
 
@@ -192,6 +196,9 @@ final class OrderController extends Controller
             'fulfilment' => $model->getAttribute('fulfilment') ?? 'delivery',
             // Items taken off after ordering, and refunds they owe (G-131).
             'adjustments' => OrderMoney::adjustments($model),
+            // Refunds and points given back on its reported problems (QA D1, D8).
+            'refunds' => OrderMoney::refunds($model, forRestaurant: true),
+            'discount' => OrderMoney::discount($model),
             'delivery_failures' => DeliveryFailure::query()->where('order_id', $model->getKey())
                 ->with(['order.branch.restaurant', 'order.customer', 'driver.user', 'resolver'])->orderBy('id')->get()
                 ->map(fn (DeliveryFailure $f): array => DeliveryFailureController::present($f))->values()->all(),

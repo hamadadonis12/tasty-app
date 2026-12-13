@@ -165,6 +165,29 @@ final class PriceIntegrityTest extends TestCase
     }
 
     #[Test]
+    public function each_line_keeps_the_price_it_had_when_ordered(): void
+    {
+        // QA item 5: an order's lines are what the customer paid for, at
+        // that moment; a later menu change does not touch them.
+        $quote = $this->quote()->json('data');
+        $this->place([
+            'quote_id' => $quote['quote']['id'],
+            'client_total_centimes' => $quote['total_centimes'],
+            'client_payable_centimes' => $quote['payable_total_centimes'],
+        ])->assertCreated();
+
+        $this->burger->forceFill(['price_centimes' => 1200000])->save();
+        $this->cheese->forceFill(['price_delta_centimes' => 300000])->save();
+
+        $order = Order::query()->sole();
+        $line = $order->items()->sole();
+        $this->assertSame(850000 + 150000, (int) $line->unit_price_centimes);
+        $this->assertSame(2 * (850000 + 150000), (int) $line->line_total_centimes);
+        $this->assertSame(150000, (int) $line->modifiers()->sole()->price_delta_centimes);
+        $this->assertSame((int) $order->items()->sum('line_total_centimes'), (int) $order->subtotal_centimes);
+    }
+
+    #[Test]
     public function a_tampered_total_without_a_quote_is_refused_and_nothing_is_ordered(): void
     {
         $quote = $this->quote()->json('data');

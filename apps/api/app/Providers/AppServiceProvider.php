@@ -34,6 +34,7 @@ use App\Application\Reporting\DriverPayoutDestinations;
 use App\Application\Reporting\SupportChatCustomers;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Application\Restaurants\StorefrontFees;
+use App\Application\Settlements\CommissionCoverage;
 use App\Application\Settlements\DriverAdjustmentLedger;
 use App\Application\Settlements\DriverCashLedger;
 use App\Application\Settlements\DriverPayoutCalendar;
@@ -63,6 +64,7 @@ use App\Domain\Providers\RealtimeTransport;
 use App\Domain\Providers\RouteEstimator;
 use App\Domain\Providers\SmsSender;
 use App\Domain\Ratings\ReviewerNames;
+use App\Domain\Restaurants\CommissionInForce;
 use App\Infrastructure\Dispatch\FfiH3Index;
 use App\Infrastructure\Dispatch\H3GridRouteEstimator;
 use App\Infrastructure\Dispatch\UnavailableH3Index;
@@ -233,6 +235,9 @@ class AppServiceProvider extends ServiceProvider
          */
         $this->app->bind(PaymentMethodAvailability::class, PaymentOptions::class);
         $this->app->bind(DriverAdjustments::class, DriverAdjustmentLedger::class);
+        // A restaurant goes live only with a commission rule (QA S2):
+        // Catalogue asks, Payments answers.
+        $this->app->bind(CommissionInForce::class, CommissionCoverage::class);
         // A menu's "Popular" dishes are ranked from the orders (plan R4), and
         // "Your driver is close" needs the order's drop-off point (plan D1):
         // Catalogue and Fulfilment ask, Ordering answers.

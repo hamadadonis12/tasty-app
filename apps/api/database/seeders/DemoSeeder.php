@@ -691,9 +691,7 @@ final class DemoSeeder extends Seeder
                 'customer_id' => $address->customer_id,
                 'customer_address_id' => $address->id,
                 'status' => $status,
-                'subtotal_centimes' => 1150000,
                 'delivery_fee_centimes' => 250000,
-                'total_centimes' => 1400000,
                 'allowed_vehicle_types' => ['moto', 'car'],
                 'placed_at' => now()->subMinutes(25),
                 'accepted_at' => now()->subMinutes(22),
@@ -726,7 +724,24 @@ final class DemoSeeder extends Seeder
             ]);
         }
 
-        return $order->fresh();
+        return $this->priceFromLines($order);
+    }
+
+    /**
+     * The totals come from the lines, as checkout prices an order (QA item
+     * 5): TL-DEMO02 listed 62 100 FC of dishes under an 11 500 FC subtotal.
+     * Written again on every run, so an older demo database is corrected
+     * too, even where the rest of the scenario is already there.
+     */
+    private function priceFromLines(Order $order): Order
+    {
+        $subtotal = (int) $order->items()->sum('line_total_centimes');
+        $order->forceFill([
+            'subtotal_centimes' => $subtotal,
+            'total_centimes' => $subtotal + (int) $order->delivery_fee_centimes,
+        ])->save();
+
+        return $order->fresh() ?? $order;
     }
 
     /**
@@ -895,6 +910,8 @@ final class DemoSeeder extends Seeder
     private function activeDelivery(Branch $branch, Driver $driver): void
     {
         if (Delivery::whereHas('order', fn ($q) => $q->where('reference', 'TL-DEMO02'))->exists()) {
+            $this->priceFromLines(Order::where('reference', 'TL-DEMO02')->firstOrFail());
+
             return;
         }
 
@@ -923,6 +940,8 @@ final class DemoSeeder extends Seeder
     private function completedDelivery(Branch $branch, Driver $driver): void
     {
         if (Delivery::whereHas('order', fn ($q) => $q->where('reference', 'TL-DEMO03'))->exists()) {
+            $this->priceFromLines(Order::where('reference', 'TL-DEMO03')->firstOrFail());
+
             return;
         }
 

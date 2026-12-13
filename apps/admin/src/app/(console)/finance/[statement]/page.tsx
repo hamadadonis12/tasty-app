@@ -37,6 +37,16 @@ export default async function StatementPage({ params }: { params: Promise<{ stat
         description={
           <>
             {s.party_name} · {shortDate(s.period_start, locale)} — {shortDate(s.period_end, locale)} · {s.currency}
+            {/* Everything not settled before is settled here, so say what is older (QA S1). */}
+            {s.earlier && (
+              <span className="block font-medium" data-testid="statement-earlier">
+                {t("ops.statementEarlier", {
+                  count: s.earlier.line_count,
+                  date: shortDate(s.earlier.earliest_at, locale),
+                  amount: money(s.earlier.gross_minor, s.currency),
+                })}
+              </span>
+            )}
             {/* Where the driver's pay goes, masked (tracker G-121). */}
             {s.party_type === "driver" && (
               <span className="block">{s.payout_destination ? t("payout.statementTo", { label: s.payout_destination }) : t("payout.statementNoAccount")}</span>
@@ -87,6 +97,7 @@ export default async function StatementPage({ params }: { params: Promise<{ stat
                     : l.kind === "cash"
                       ? t("ops.cashLine")
                       : l.reference}
+                {l.before_period && <span className="text-xs text-black/60"> · {t("ops.beforePeriod")}</span>}
                 {l.kind === "order" && (l.cash_held_minor ?? 0) > 0 && (
                   <span className="text-xs text-black/60"> · {t("ops.cashHeld")} {money(l.cash_held_minor ?? 0, s.currency)}</span>
                 )}

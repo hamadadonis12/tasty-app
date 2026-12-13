@@ -142,7 +142,8 @@ final class EngagementController extends Controller
         $maxPhotos = DisputePhotos::maxPerReport();
         $validated = $request->validate([
             'reason_code' => ['required', Rule::in(DisputeReason::forParty('customer'))],
-            'description' => ['nullable', 'string', 'max:2000'],
+            // What happened, in words, on every report (QA D7, D11).
+            'description' => ['required', 'string', 'min:'.Disputes::DESCRIPTION_MIN, 'max:2000'],
             'items' => ['nullable', 'array', 'max:50'],
             'items.*.line_id' => ['required', 'uuid'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:999'],
@@ -155,7 +156,7 @@ final class EngagementController extends Controller
         $model = $this->ownOrder($request, $order);
         $items = array_map(fn (array $i): array => ['line_id' => (string) $i['line_id'], 'quantity' => (int) $i['quantity']], array_values($validated['items'] ?? []));
 
-        $dispute = $disputes->open($model, 'customer', $request->user(), $validated['reason_code'], $validated['description'] ?? null, $items);
+        $dispute = $disputes->open($model, 'customer', $request->user(), $validated['reason_code'], (string) $validated['description'], $items);
 
         $files = array_values(array_filter((array) $request->file('photos', []), fn ($f): bool => $f instanceof UploadedFile));
         foreach ($files as $i => $file) {

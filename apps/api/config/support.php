@@ -83,4 +83,17 @@ return [
             'USD' => (int) env('SUPPORT_REFUND_LIMIT_USD', 2_000),
         ],
     ],
+
+    /*
+     * What a customer is promised once a refund is agreed on a problem they
+     * reported (QA D8), shown under My cases and on the order: how many days
+     * until the money is back. A mobile-money payer is refunded to the same
+     * account by finance; a cash payer has no account on file, so support
+     * calls them and sends it by mobile money (docs/ops/order-help.md).
+     * The owner sets the promise they can keep.
+     */
+    'refunds' => [
+        'mobile_money_days' => (int) env('SUPPORT_REFUND_MOBILE_MONEY_DAYS', 3),
+        'cash_days' => (int) env('SUPPORT_REFUND_CASH_DAYS', 2),
+    ],
 ];

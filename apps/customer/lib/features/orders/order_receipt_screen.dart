@@ -9,6 +9,7 @@ import '../../services/receipt_pdf.dart';
 import '../../widgets/help_sheet.dart';
 import '../../widgets/order_timeline.dart';
 import '../rewards/points_earned_line.dart';
+import '../support/refund_words.dart';
 import '../session/customer_services.dart';
 import 'order_rating_card.dart';
 import 'order_words.dart';
@@ -303,6 +304,22 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                       // A tip given after delivery was paid on its own.
                       if (order.tipCentimes > 0 && order.amountDue <= order.totalCentimes)
                         _row(context, tr('Tip for your driver'), formatMoney(order.tipCentimes, order.currency)),
+                      // Money agreed back on a problem they reported: how
+                      // much, how and by when (QA D8). The total above is
+                      // what was paid; this is what comes back.
+                      for (final (i, refund) in order.refunds.indexed) ...[
+                        const SizedBox(height: TastySpacing.stackSm),
+                        _row(
+                          context,
+                          refund.route == 'points' ? tr('Given back in points') : tr('Refund agreed'),
+                          '−${formatMoney(refund.amountMinor, refund.currency)}',
+                        ),
+                        Text(
+                          disputeRefundSentence(refund),
+                          key: Key('receipt-refund-$i'),
+                          style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ],
                       if (order.totals!.deliveryFeeIsPlaceholder) ...[
                         const SizedBox(height: TastySpacing.stackSm),
                         Text(

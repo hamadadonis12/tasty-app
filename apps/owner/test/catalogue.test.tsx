@@ -300,7 +300,35 @@ describe("payments (G-110, G-123)", () => {
     assert.ok(apiCalls[0].headers["Idempotency-Key"] ?? apiCalls[0].headers["idempotency-key"]);
 
     apiAnswers(() => apiError(409, "DISPUTE_NOT_ALLOWED", "There is already an open dispute on this order."));
-    const refused = await actions.openDispute(null, form({ order, reason_code: "other" }));
+    const refused = await actions.openDispute(null, form({ order, reason_code: "other", description: "More details" }));
     assert.deepEqual(refused, { ok: false, message: "There is already an open dispute on this order." });
+  });
+
+  it("asks what happened before sending a dispute (QA D11)", async () => {
+    const order = "55555555-5555-5555-5555-555555555555";
+    const result = await actions.openDispute(null, form({ order, reason_code: "other", description: " " }));
+    assert.equal(result.ok, false);
+    assert.equal(apiCalls.length, 0);
+  });
+
+  it("says a refund is taken off the next statement, and marks older orders on a statement (QA D10, S1)", async () => {
+    answer({
+      [`/owner/restaurants/${RESTAURANT}/statements`]: [{
+        id: "s-3", number: "SR-20261129-OLD001", currency: "CDF", period_start: "2026-11-28T23:00:00+00:00",
+        period_end: "2026-12-05T23:00:00+00:00", line_count: 505, gross_minor: 3000000, commission_minor: 0,
+        adjustments_minor: 0, net_minor: 3000000, status: "issued", paid_at: null, payment_reference: null,
+        earlier: { line_count: 412, gross_minor: 2000000, earliest_at: "2026-11-05T10:00:00+00:00" },
+      }],
+      [`/owner/restaurants/${RESTAURANT}/commission`]: { current: null, history: [] },
+      [`/owner/restaurants/${RESTAURANT}/disputes`]: [{
+        id: "d-1", order_id: "o-1", order_reference: "TL-ZKOW5F", opened_by_party: "customer", reason: "Items missing", description: "1 × Fanta",
+        status: "resolved", resolution_code: "refund_customer", resolution_amount_minor: 500000, currency: "CDF", created_at: "2026-12-05T10:00:00+00:00",
+      }],
+    });
+
+    view = await render(await MoneyPage());
+
+    assert.match(view.text(), /5[\s\u202f\u00a0]000 FC will be taken off your next statement/);
+    assert.match(view.get('[data-testid="statement-earlier"]').textContent ?? "", /412 orders from before this period/);
   });
 });

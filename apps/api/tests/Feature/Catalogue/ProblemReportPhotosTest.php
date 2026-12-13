@@ -219,7 +219,7 @@ final class ProblemReportPhotosTest extends TestCase
         $stranger = $this->customerUser(Customer::factory()->create(['phone' => '+243850000098']));
         $closed = $this->report($stranger);
         $this->upload($closed['id'], user: $stranger)->assertCreated();
-        $this->actingAs($this->admin)->postJson("/api/v1/admin/disputes/{$closed['id']}/status", ['status' => 'rejected'],
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/disputes/{$closed['id']}/status", ['status' => 'rejected', 'note' => 'Delivered as ordered'],
             ['Idempotency-Key' => 'r-2'])->assertOk();
 
         $this->travel(91)->days();

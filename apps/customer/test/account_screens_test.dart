@@ -54,6 +54,17 @@ void main() {
       expect(all, isNot(contains('{')));
     });
 
+    test('each order shows what was paid, the checkout tip included (QA Q3)', () {
+      final paid = DataExportSummary.fromJson(const {
+        'profile': {'name': 'Grace Mbuyi'},
+        'orders': [
+          {'reference': 'TL-ZKOW5F', 'total_centimes': 2458500, 'tip_centimes': 100000, 'amount_due_centimes': 2558500, 'currency': 'CDF'},
+        ],
+      });
+      expect(paid.orders.single, contains('25 585 FC'));
+      expect(paid.orders.single, isNot(contains('24 585')));
+    });
+
     testWidgets('shown on its own screen with a way to share or save it', (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 1400));
       addTearDown(() => tester.binding.setSurfaceSize(null));

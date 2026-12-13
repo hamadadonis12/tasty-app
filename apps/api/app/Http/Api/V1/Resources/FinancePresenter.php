@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Application\Settlements\StatementCoverage;
 use App\Domain\Disputes\DisputeReason;
 use App\Models\CommissionRule;
 use App\Models\Dispute;
@@ -18,8 +19,11 @@ use App\Models\SettlementStatement;
  */
 final class FinancePresenter
 {
-    /** @return array<string, mixed> */
-    public static function statement(SettlementStatement $s, bool $withLines = false): array
+    /**
+     * @param  array<int, array{line_count: int, gross_minor: int, earliest_at: string}>|null  $earlier  StatementCoverage::earlier() for a page of statements; looked up when null
+     * @return array<string, mixed>
+     */
+    public static function statement(SettlementStatement $s, bool $withLines = false, ?array $earlier = null): array
     {
         $party = $s->getAttribute('party_type') === 'restaurant'
             ? $s->getRelationValue('restaurant')?->getAttribute('name')
@@ -58,6 +62,13 @@ final class FinancePresenter
             // Where a driver's pay goes, masked ("M-Pesa ••• 4521"); null for
             // a restaurant, or a driver with no verified account (G-121).
             'payout_destination' => $s->getAttribute('payout_destination'),
+            /*
+             * Orders (a driver's trips) on this statement from before its
+             * period: not settled before, so settled now (QA S1). Null when
+             * everything is from the period. The screens say "includes 412
+             * orders from before this period, from 5 Nov".
+             */
+            'earlier' => $earlier === null ? StatementCoverage::earlierFor($s) : ($earlier[(int) $s->getKey()] ?? null),
             'created_at' => $s->getAttribute('created_at')?->toIso8601String(),
         ];
 
@@ -65,6 +76,10 @@ final class FinancePresenter
             $out['lines'] = SettlementLine::where('settlement_statement_id', $s->getKey())->orderBy('occurred_at')->orderBy('id')->get()
                 ->map(fn (SettlementLine $l): array => [
                     'kind' => $l->getAttribute('kind'),
+                    // Trade from before the statement's period (QA S1).
+                    'before_period' => in_array($l->getAttribute('kind'), StatementCoverage::TRADE, true)
+                        && $l->getAttribute('occurred_at') !== null && $s->getAttribute('period_start') !== null
+                        && $l->getAttribute('occurred_at')->lt($s->getAttribute('period_start')),
                     'reference' => $l->getAttribute('reference'),
                     'occurred_at' => $l->getAttribute('occurred_at')?->toIso8601String(),
                     'gross_minor' => (int) $l->getAttribute('gross_minor'),

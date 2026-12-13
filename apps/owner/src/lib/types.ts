@@ -133,6 +133,50 @@ export type OrderDetail = OrderSummary & {
   item_lines?: { id: string; name: string; quantity: number }[];
   /** The driver could not hand it over; operations are dealing with it. */
   delivery_failed?: boolean;
+  /** The discount and who pays it (QA R3). */
+  discount?: OrderDiscount;
+  /** Refunds and credits settled on this order's disputes (QA D10). */
+  refunds?: OrderRefund[];
+  /** Disputes on this order, so notes go on an open one (QA D11). */
+  disputes?: OrderDispute[];
+};
+
+/** The parts of an order's discount and who pays them (QA R3). */
+export type OrderDiscount = {
+  total_centimes: number;
+  /** The restaurant's own offer: the restaurant pays it. */
+  offer_centimes: number;
+  code_centimes: number;
+  /** Points the customer spent: TastyLife pays them. */
+  points_centimes: number;
+  restaurant_pays_centimes: number;
+  tastylife_pays_centimes: number;
+};
+
+/** Money settled on a dispute about the order (QA D10). */
+export type OrderRefund = {
+  dispute_id: string;
+  /** refund_customer or credit_customer_points: to the customer; credit_restaurant: to you. */
+  resolution_code: string;
+  amount_centimes: number;
+  currency: string;
+  route: "points" | "mobile_money" | "support_pays" | null;
+  /** Taken off your next statement; null when not known (an older automatic one). */
+  charged_to_restaurant: boolean | null;
+  agreed_at: string | null;
+  expected_by: string | null;
+};
+
+export type OrderDispute = {
+  id: string;
+  opened_by_party: "customer" | "restaurant";
+  reason_code: string;
+  reason: string | null;
+  description: string | null;
+  status: "open" | "investigating" | "resolved" | "rejected";
+  resolution_code: string | null;
+  resolution_amount_minor: number | null;
+  created_at: string | null;
 };
 
 export type OrderTax = {

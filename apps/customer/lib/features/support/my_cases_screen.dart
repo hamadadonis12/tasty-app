@@ -10,6 +10,7 @@ import '../auth/auth_gate.dart';
 import '../auth/sign_in_invitation.dart';
 import '../session/customer_services.dart';
 import 'dispute_form.dart';
+import 'refund_words.dart';
 import 'support_screens.dart';
 
 /// Where a reported problem is, in words.
@@ -21,11 +22,18 @@ String disputeStatusLabel(String status) => switch (status) {
     };
 
 /// How a reported problem ended, in words; null while it is still open.
-String? disputeResolutionLabel(OrderDispute dispute) => switch (dispute.resolutionCode) {
-      'refund_customer' => tr('A refund was agreed.'),
-      'no_action' || 'credit_restaurant' => tr('Closed with no refund.'),
-      _ => dispute.status == 'rejected' ? tr('Closed with no refund.') : null,
-    };
+/// With money agreed back, how much, how it reaches them and by when (QA D8).
+String? disputeResolutionLabel(OrderDispute dispute) {
+  final refund = dispute.refund;
+  if (refund != null) return disputeRefundSentence(refund);
+
+  return switch (dispute.resolutionCode) {
+    'refund_customer' => tr('A refund was agreed.'),
+    'credit_customer_points' => tr('Points were added to your account.'),
+    'no_action' || 'credit_restaurant' => tr('Closed with no refund.'),
+    _ => dispute.status == 'rejected' ? tr('Closed with no refund.') : null,
+  };
+}
 
 String _date(DateTime at) => '${at.day.toString().padLeft(2, '0')}/${at.month.toString().padLeft(2, '0')}';
 

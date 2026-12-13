@@ -95,6 +95,8 @@ export type Statement = {
   status: "issued" | "paid" | "carried_forward";
   paid_at: string | null;
   payment_reference: string | null;
+  /** Orders on this statement from before its period, not on any earlier statement (QA S1). */
+  earlier?: { line_count: number; gross_minor: number; earliest_at: string } | null;
 };
 
 export type CommissionRule = {

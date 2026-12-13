@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { ActionForm } from "@/components/action-form";
-import { openDispute } from "@/lib/catalogue-actions";
+import { commentOnDispute, openDispute } from "@/lib/catalogue-actions";
 import { RESTAURANT_DISPUTE_REASONS } from "@/lib/catalogue-types";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import { Card, ErrorPanel, Pill } from "@/components/ui";
@@ -133,6 +133,25 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
                 <dd className="tabular-nums">{money(order.tax.tax_centimes, order.currency)}</dd>
               </div>
             )}
+            {/* The discount and who pays it (QA R3): without it the sum looked wrong. */}
+            {(order.discount?.total_centimes ?? 0) > 0 && order.discount && (
+              <div className="flex justify-between" data-testid="order-discount">
+                <dt>
+                  {t("order.discount")}
+                  <span className="block text-xs text-black/65">
+                    {order.discount.restaurant_pays_centimes === 0
+                      ? t("order.discountTastyLifePays")
+                      : order.discount.tastylife_pays_centimes === 0
+                        ? t("order.discountYouPay")
+                        : t("order.discountShared", {
+                            you: money(order.discount.restaurant_pays_centimes, order.currency),
+                            tastylife: money(order.discount.tastylife_pays_centimes, order.currency),
+                          })}
+                  </span>
+                </dt>
+                <dd className="tabular-nums">−{money(order.discount.total_centimes, order.currency)}</dd>
+              </div>
+            )}
             {(order.adjustments ?? []).map((a) => (
               <div key={a.id} className="flex justify-between text-black/70">
                 <dt>
@@ -147,6 +166,32 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
               <dd className="tabular-nums">{money(order.total_centimes, order.currency)}</dd>
             </div>
           </dl>
+
+          {/* Refunds and credits settled on this order's disputes (QA D10). */}
+          {(order.refunds ?? []).length > 0 && (
+            <ul className="mt-3 space-y-1 border-t border-black/10 pt-3 text-sm" data-testid="order-refunds">
+              {(order.refunds ?? []).map((r) => (
+                <li key={r.dispute_id} className="flex justify-between gap-3">
+                  <span>
+                    {r.resolution_code === "credit_restaurant" ? t("order.creditToYou") : t("order.refundToCustomer")}
+                    <span className="block text-xs text-black/65">
+                      {r.resolution_code === "credit_restaurant"
+                        ? t("order.addedToStatement")
+                        : r.charged_to_restaurant === true
+                          ? t("order.takenOffStatement")
+                          : r.charged_to_restaurant === false
+                            ? t("order.paidByTastyLife")
+                            : null}
+                    </span>
+                  </span>
+                  <span className="tabular-nums">
+                    {r.resolution_code === "credit_restaurant" ? "+" : "−"}
+                    {money(r.amount_centimes, r.currency)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
 
           {(order.driver_tip_centimes ?? 0) > 0 && (
             // The driver's money, shown apart from the total (tracker #54).
@@ -241,7 +286,34 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
           </p>
         </Card>
 
-        {(order.status === "delivered" || order.status === "cancelled") && (
+        {/* Disputes on this order: details go on the open one (QA D11). */}
+        {(order.disputes ?? []).length > 0 && (
+          <Card title={t("money.disputes")}>
+            <ul className="space-y-3 text-sm" data-testid="order-disputes">
+              {(order.disputes ?? []).map((d) => (
+                <li key={d.id} className="rounded-xl border border-black/10 p-3">
+                  <p>
+                    {d.reason ?? d.reason_code} · {t(`money.disputeStatus.${d.status}`)} ·{" "}
+                    <span className="text-black/60">{t(d.opened_by_party === "customer" ? "money.byCustomer" : "money.byYou")}</span>
+                  </p>
+                  {d.description && <p className="mt-1 text-black/70">{d.description}</p>}
+                  {(d.status === "open" || d.status === "investigating") && d.opened_by_party === "restaurant" && (
+                    <div className="mt-2">
+                      <ActionForm action={commentOnDispute} submitLabel={t("money.addNote")} quiet>
+                        <input type="hidden" name="dispute" value={d.id} />
+                        <input type="hidden" name="order" value={order.id} />
+                        <input name="note" required maxLength={2000} placeholder={t("money.addDetails")} className="min-h-11 min-w-64 rounded-xl border border-black/15 bg-white px-3" />
+                      </ActionForm>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+
+        {(order.status === "delivered" || order.status === "cancelled") &&
+          !(order.disputes ?? []).some((d) => d.opened_by_party === "restaurant" && (d.status === "open" || d.status === "investigating")) && (
           <Card title={t("money.reportProblem")}>
             {/* A dispute TastyLife staff look into (audit G-123). */}
             <ActionForm action={openDispute} submitLabel={t("money.openDispute")} quiet>
@@ -256,7 +328,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
                   ))}
                 </select>
               </label>
-              <input name="description" maxLength={2000} placeholder={t("money.notePlaceholder")} className="min-h-11 min-w-64 rounded-xl border border-black/15 bg-white px-3" />
+              <input name="description" required minLength={3} maxLength={2000} placeholder={t("money.notePlaceholder")} className="min-h-11 min-w-64 rounded-xl border border-black/15 bg-white px-3" />
             </ActionForm>
           </Card>
         )}

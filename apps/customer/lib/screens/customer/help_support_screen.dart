@@ -367,12 +367,17 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                           Text(
                             lastOrder == null
                                 ? tr('Place an order first to get help with it.')
-                                : tr('{count} items · {total}', {
-                                    'count': lastOrder.itemCount,
-                                    'total': formatFc(
-                                      lastOrder.totalCentimes ~/ 100,
-                                    ),
-                                  }),
+                                // What was paid, a checkout tip included, as
+                                // the Orders tab shows it; "1 item", not
+                                // "1 items" (QA Q3).
+                                : (lastOrder.itemCount == 1
+                                    ? tr('1 item · {total}', {
+                                        'total': formatMoney(lastOrder.amountDue, lastOrder.currency),
+                                      })
+                                    : tr('{count} items · {total}', {
+                                        'count': lastOrder.itemCount,
+                                        'total': formatMoney(lastOrder.amountDue, lastOrder.currency),
+                                      })),
                             style: text.bodySmall,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

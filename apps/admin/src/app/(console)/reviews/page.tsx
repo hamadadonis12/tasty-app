@@ -70,7 +70,9 @@ export default async function ReportedReviewsPage({ searchParams }: { searchPara
                         {review.order_reference} · {shortDateTime(review.created_at, locale)}
                       </span>
                     </p>
-                    <p className="mt-1 text-sm" aria-label={t("reviews.score", { score: review.restaurant_score })}>
+                    {/* The restaurant's own stars, named, with the driver's apart (QA D9). */}
+                    <p className="mt-1 text-sm" aria-label={t("reviews.score", { score: review.restaurant_score })} data-testid="restaurant-stars">
+                      <span className="mr-1 text-black/65">{t("reviews.forRestaurant")}</span>
                       <span aria-hidden="true" className="text-amber-500">
                         {"★".repeat(review.restaurant_score)}
                       </span>
@@ -78,6 +80,11 @@ export default async function ReportedReviewsPage({ searchParams }: { searchPara
                         {"★".repeat(Math.max(0, 5 - review.restaurant_score))}
                       </span>
                     </p>
+                    {review.driver_score !== null && (
+                      <p className="text-xs text-black/60" data-testid="driver-stars">
+                        {t("reviews.driverScore", { score: review.driver_score })}
+                      </p>
+                    )}
                   </div>
                   <Pill tone="warn">
                     {t("reviews.reportedOn", { when: shortDateTime(review.reported_at, locale) })}

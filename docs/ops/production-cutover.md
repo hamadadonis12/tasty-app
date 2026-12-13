@@ -43,6 +43,19 @@ decision.
       a production release until it is set, or set to `0.0.0.0/0 ::/0` on purpose).
       Then the admin VPN and who gets a device on it ([admin-vpn.md](admin-vpn.md)).
 - [ ] **Alerts**: where alerts go (`ALERT_*`), and a `METRICS_TOKEN`.
+- [ ] **Commission**: the rate for every restaurant, set in the admin console
+      (Finance > Commission, or through an accepted contract). A restaurant
+      can no longer be set live without one, and the overview lists live
+      restaurants that have none (QA S2: on staging every restaurant earned
+      TastyLife 0 FC).
+- [ ] **Refund promises**: how many days customers are told a refund takes,
+      `SUPPORT_REFUND_MOBILE_MONEY_DAYS` (default 3) and
+      `SUPPORT_REFUND_CASH_DAYS` (default 2), and who calls cash payers
+      ([order-help.md](order-help.md#how-the-customer-gets-a-refund)).
+- [ ] **First statements**: a statement settles every delivered order not
+      settled before, so the first one per restaurant holds everything since
+      it started and says so ("includes 412 orders from before this period").
+      Generate statements weekly from the first week to keep them to a week.
 - [ ] **Addresses**: keep `*.2-25-17-109.sslip.io`, or move to a real domain
       first (then change `API_HOST`, `ADMIN_HOST`, `RESTAURANT_HOST` and
       rebuild the phone apps).

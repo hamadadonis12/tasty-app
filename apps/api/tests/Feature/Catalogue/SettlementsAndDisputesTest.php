@@ -21,6 +21,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Catalogue\Concerns\BuildsAShop;
 use Tests\TestCase;
@@ -102,6 +103,63 @@ final class SettlementsAndDisputesTest extends TestCase
     }
 
     #[Test]
+    public function a_statement_says_which_of_its_orders_are_from_before_its_period(): void
+    {
+        // QA S1: a 29 Nov - 6 Dec statement held 505 orders, 412 of them
+        // from November. They are settled now because no statement had them
+        // (nothing is lost), and every screen and document says so.
+        $this->lastWeekOrder(1000000);
+        $early = $this->lastWeekOrder(400000, '2026-11-05 12:00:00');
+        $this->lastWeekOrder(600000, '2026-11-10 12:00:00');
+
+        $this->generate();
+        $statement = SettlementStatement::where('party_type', 'restaurant')->firstOrFail();
+        $this->assertSame(3, $statement->line_count);
+
+        $shown = $this->actingAs($this->owner)->getJson("/api/v1/owner/restaurants/{$this->restaurant->public_id}/statements")->assertOk()->json('data.0.earlier');
+        $this->assertSame(2, $shown['line_count']);
+        $this->assertSame(1000000, $shown['gross_minor']);
+        // Delivered five minutes before the time the order was made.
+        $this->assertSame(Carbon::parse('2026-11-05 11:55:00', 'UTC')->toIso8601String(), $shown['earliest_at']);
+
+        $lines = $this->actingAs($this->admin)->getJson("/api/v1/admin/statements/{$statement->public_id}")->assertOk()->json('data.lines');
+        $flags = array_column($lines, 'before_period', 'reference');
+        $this->assertTrue($flags[$early->reference]);
+        $this->assertSame(1, count(array_filter($flags, fn (bool $f): bool => ! $f)));
+
+        $csv = (string) $this->actingAs($this->admin)->get("/api/v1/admin/statements/{$statement->public_id}/download?format=csv")->assertOk()->getContent();
+        $this->assertStringContainsString('before_period', $csv);
+        $this->assertStringContainsString($early->reference.',', $csv);
+        $this->assertSame(2, substr_count($csv, ',yes'));
+    }
+
+    #[Test]
+    public function a_restaurant_goes_live_only_with_a_commission_and_the_console_warns_of_those_without(): void
+    {
+        // QA S2: "0 FC on 52 438 750 FC of food" - no restaurant had a rule.
+        $this->restaurant->forceFill(['status' => 'active'])->save();
+
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/dashboard/summary')->assertOk()
+            ->assertJsonPath('data.queues.restaurants_without_commission', 1);
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/restaurants?missing_commission=1')->assertOk()
+            ->assertJsonPath('data.0.id', $this->restaurant->public_id)
+            ->assertJsonPath('data.0.has_commission', false);
+
+        $this->restaurant->forceFill(['status' => 'suspended'])->save();
+        $back = fn () => $this->actingAs($this->admin)->postJson("/api/v1/admin/restaurants/{$this->restaurant->public_id}/status", ['status' => 'active'], ['Idempotency-Key' => (string) Str::uuid()]);
+        $back()->assertStatus(422)->assertJsonPath('error.details.missing', ['commission']);
+        $this->assertSame('suspended', $this->restaurant->fresh()?->status->value);
+
+        app(Commission::class)->addRule($this->restaurant, 1500, 0, 'CDF', CarbonImmutable::parse('2026-11-01'), $this->admin);
+        $back()->assertOk()->assertJsonPath('data.status', 'active');
+
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/dashboard/summary')->assertOk()
+            ->assertJsonPath('data.queues.restaurants_without_commission', 0);
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/restaurants?missing_commission=1')->assertOk()
+            ->assertJsonCount(0, 'data');
+    }
+
+    #[Test]
     public function an_order_in_dollars_gets_its_own_statement(): void
     {
         $this->lastWeekOrder();
@@ -139,7 +197,9 @@ final class SettlementsAndDisputesTest extends TestCase
         $statement = SettlementStatement::where('party_type', 'restaurant')->firstOrFail();
 
         $this->actingAs($this->owner)->getJson("/api/v1/owner/restaurants/{$this->restaurant->public_id}/statements")
-            ->assertOk()->assertJsonPath('data.0.net_minor', 1000000)->assertJsonPath('data.0.currency', 'CDF');
+            ->assertOk()->assertJsonPath('data.0.net_minor', 1000000)->assertJsonPath('data.0.currency', 'CDF')
+            // Everything is from the period (QA S1).
+            ->assertJsonPath('data.0.earlier', null);
 
         $pdf = $this->actingAs($this->owner)->get("/api/v1/owner/statements/{$statement->public_id}/download?format=pdf");
         $pdf->assertOk()->assertHeader('Content-Type', 'application/pdf');
@@ -199,7 +259,7 @@ final class SettlementsAndDisputesTest extends TestCase
         ], ['Idempotency-Key' => 'd-1'])->assertCreated()->json('data.id');
 
         // One open dispute per order and party.
-        $this->actingAs($user)->postJson("/api/v1/customer/orders/{$order->public_id}/disputes", ['reason_code' => 'quality'], ['Idempotency-Key' => 'd-2'])
+        $this->actingAs($user)->postJson("/api/v1/customer/orders/{$order->public_id}/disputes", ['reason_code' => 'quality', 'description' => 'Cold'], ['Idempotency-Key' => 'd-2'])
             ->assertStatus(409);
         // A support case was opened for it.
         $this->assertSame(1, SupportCase::where('source', 'dispute')->count());
@@ -256,11 +316,11 @@ final class SettlementsAndDisputesTest extends TestCase
     public function a_dispute_needs_a_finished_order_and_a_sensible_amount(): void
     {
         $live = Order::factory()->create(['branch_id' => $this->branch->id, 'customer_id' => $this->customer->id]);
-        $this->actingAs($this->customerUser())->postJson("/api/v1/customer/orders/{$live->public_id}/disputes", ['reason_code' => 'quality'], ['Idempotency-Key' => 'x'])
+        $this->actingAs($this->customerUser())->postJson("/api/v1/customer/orders/{$live->public_id}/disputes", ['reason_code' => 'quality', 'description' => 'Cold'], ['Idempotency-Key' => 'x'])
             ->assertStatus(409);
 
         $order = $this->deliveredOrder();
-        $id = $this->actingAs($this->owner)->postJson("/api/v1/owner/orders/{$order->public_id}/disputes", ['reason_code' => 'commission_incorrect'], ['Idempotency-Key' => 'o-1'])
+        $id = $this->actingAs($this->owner)->postJson("/api/v1/owner/orders/{$order->public_id}/disputes", ['reason_code' => 'commission_incorrect', 'description' => 'Charged 20% instead of 15%'], ['Idempotency-Key' => 'o-1'])
             ->assertCreated()->json('data.id');
         $this->actingAs($this->admin)->postJson("/api/v1/admin/disputes/{$id}/status", [
             'status' => 'resolved', 'resolution_code' => 'credit_restaurant', 'resolution_amount_minor' => $order->total_centimes + 1,

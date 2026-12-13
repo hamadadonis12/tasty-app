@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Owner;
 
 use App\Application\Disputes\Disputes;
 use App\Application\Settlements\Commission;
+use App\Application\Settlements\StatementCoverage;
 use App\Application\Settlements\StatementDocuments;
 use App\Domain\Accounts\Permission;
 use App\Domain\Disputes\DisputeReason;
@@ -43,7 +44,8 @@ final class FinanceController extends Controller
             ->with('restaurant')
             ->orderByDesc('period_start')->orderBy('currency')
             ->paginate(25);
-        $statements->setCollection($statements->getCollection()->map(fn (SettlementStatement $s): array => FinancePresenter::statement($s)));
+        $earlier = StatementCoverage::earlier($statements->getCollection());
+        $statements->setCollection($statements->getCollection()->map(fn (SettlementStatement $s): array => FinancePresenter::statement($s, earlier: $earlier)));
 
         return ApiResponse::paginated($statements);
     }
@@ -100,7 +102,8 @@ final class FinanceController extends Controller
     {
         $validated = $request->validate([
             'reason_code' => ['required', Rule::in(DisputeReason::forParty('restaurant'))],
-            'description' => ['nullable', 'string', 'max:2000'],
+            // What happened, in words, on every report (QA D7, D11).
+            'description' => ['required', 'string', 'min:'.Disputes::DESCRIPTION_MIN, 'max:2000'],
         ]);
 
         $model = Order::where('public_id', $order)->first();
@@ -110,7 +113,7 @@ final class FinanceController extends Controller
         }
         $this->financeRestaurant($request, (string) $restaurant->getAttribute('public_id'));
 
-        $dispute = $disputes->open($model, 'restaurant', $request->user(), $validated['reason_code'], $validated['description'] ?? null);
+        $dispute = $disputes->open($model, 'restaurant', $request->user(), $validated['reason_code'], (string) $validated['description']);
 
         return ApiResponse::data(FinancePresenter::dispute($dispute->load('order'), forRestaurant: true), status: 201);
     }
