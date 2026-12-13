@@ -31,7 +31,8 @@ class LanguageSettingsScreen extends StatelessWidget {
             children: [
               Text(tr('Choose your language'), style: text.titleSmall),
               const SizedBox(height: TastySpacing.stackSm),
-              for (final lang in AppLanguage.values)
+              // Lingala is hidden until its translation is complete (R6).
+              for (final lang in AppLanguageX.offered)
                 _LanguageOption(
                   lang: lang,
                   selected: current == lang,

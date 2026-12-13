@@ -60,7 +60,12 @@ void main() {
       AppState.languageFromPhone(const [Locale('de'), Locale('en', 'US')]),
       AppLanguage.english,
     );
-    expect(AppState.languageFromPhone(const [Locale('ln')]), AppLanguage.lingala);
+    // Lingala is hidden until its file is complete (staging QA R6): a phone
+    // in Lingala gets French, which is what it mostly showed anyway.
+    expect(
+      AppState.languageFromPhone(const [Locale('ln')]),
+      AppLanguageX.lingalaReady ? AppLanguage.lingala : AppLanguage.francais,
+    );
     expect(AppState.languageFromPhone(const [Locale('de')]), isNull);
   });
 
