@@ -27,6 +27,7 @@ test('notifications in, one result per phone out, bad messages set aside', { ski
     partitions: 1,
     replicationFactor: 1,
     healthPort: 0,
+    statusIntervalSeconds: 60,
     fcmCredentialsPath: '',
     hms: { appId: '', clientId: '', clientSecret: '' },
     apns: { keyPath: '', keyId: '', teamId: '', bundleId: 'com.hagobsarkissian.tastylife', production: true },

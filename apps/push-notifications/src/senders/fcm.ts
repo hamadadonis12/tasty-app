@@ -32,6 +32,11 @@ export class FcmSender implements Sender {
     this.now = now;
   }
 
+  /** The Firebase project this service sends for (not a secret): shown on the Push health page. */
+  get projectId(): string {
+    return this.account.project_id;
+  }
+
   static isServiceAccount(value: unknown): value is ServiceAccount {
     const v = value as Record<string, unknown> | null;
     return !!v && typeof v.project_id === 'string' && typeof v.client_email === 'string' && typeof v.private_key === 'string';
@@ -76,6 +81,16 @@ export class FcmSender implements Sender {
     // F9), so it is a failure to fix in the configuration, not a dead token.
     if (fcmCode === 'SENDER_ID_MISMATCH') {
       return { status: 'failed', error: `sender_id_mismatch: check FCM_CREDENTIALS (${error})` };
+    }
+    // Apple refused Firebase: the Apple key (.p8) is missing or wrong in
+    // Firebase > Project settings > Cloud Messaging for this iPhone app. FCM
+    // answers HTTP 401 for it, which used to be read as our own Google
+    // sign-in expiring: the access token was thrown away and the send tried
+    // three times, then reported as a bare "HTTP 401". Nothing we retry can
+    // fix it, and the token is fine, so it is a plain failure with a reason
+    // the Push health page can explain.
+    if (fcmCode === 'THIRD_PARTY_AUTH_ERROR') {
+      return { status: 'failed', error: `apns_auth_error: Apple refused Firebase; upload the Apple key (.p8) in Firebase Cloud Messaging for this iPhone app (${error})` };
     }
     // The token is gone. FCM v1 says so with the UNREGISTERED error code
     // (on an HTTP 404). A bare 404 without it is not about the token - a

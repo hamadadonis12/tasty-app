@@ -18,6 +18,8 @@ export interface Config {
   partitions: number;
   replicationFactor: number;
   healthPort: number;
+  /** How often the service tells the API it is running (a status message on the results topic), in seconds. */
+  statusIntervalSeconds: number;
   /** Pushes per second per provider (Firebase, Huawei); 0 for no limit. */
   maxPerSecond: number;
   fcmCredentialsPath: string;
@@ -57,6 +59,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     partitions: Number(env.KAFKA_PARTITIONS || 3),
     replicationFactor: Number(env.KAFKA_REPLICATION_FACTOR || 1),
     healthPort: Number(env.HEALTH_PORT || 8090),
+    statusIntervalSeconds: Math.max(10, Number(env.PUSH_STATUS_INTERVAL_SECONDS || 60) || 60),
     maxPerSecond: Math.max(0, Number(env.PUSH_MAX_PER_SECOND ?? 300) || 0),
     fcmCredentialsPath: env.FCM_CREDENTIALS?.trim() || '',
     hms: {
@@ -111,7 +114,7 @@ export function buildSenders(config: Config, log: Logger): Record<PushService, S
     if (!FcmSender.isServiceAccount(account)) throw new Error('FCM_CREDENTIALS is not a Firebase service-account file.');
     fcm = new FcmSender(account as ServiceAccount);
   } else {
-    log.warn('FCM_CREDENTIALS not set: iPhone and Android notifications are logged, not sent.');
+    log.error('FCM_CREDENTIALS not set: iPhone and Android notifications are NOT sent; each is reported failed (not_configured) and shows on the admin Push health page.');
   }
 
   let hms: Sender = new LogSender('hms', log);
@@ -119,7 +122,7 @@ export function buildSenders(config: Config, log: Logger): Record<PushService, S
   if (appId && clientId && clientSecret) {
     hms = new HmsSender({ appId, clientId, clientSecret });
   } else {
-    log.warn('HMS_APP_ID / HMS_CLIENT_ID / HMS_CLIENT_SECRET not set: Huawei notifications are logged, not sent.');
+    log.warn('HMS_APP_ID / HMS_CLIENT_ID / HMS_CLIENT_SECRET not set: Huawei notifications are not sent; each is reported failed (not_configured).');
   }
 
   let apns: Sender = new LogSender('apns', log);
@@ -127,7 +130,7 @@ export function buildSenders(config: Config, log: Logger): Record<PushService, S
   if (a.keyPath && a.keyId && a.teamId) {
     apns = new ApnsSender({ privateKey: readFileSync(a.keyPath, 'utf8'), keyId: a.keyId, teamId: a.teamId, bundleId: a.bundleId, production: a.production });
   } else {
-    log.warn('APNS_KEY_PATH / APNS_KEY_ID / APNS_TEAM_ID not set: iPhone Live Activity updates are logged, not sent.');
+    log.warn('APNS_KEY_PATH / APNS_KEY_ID / APNS_TEAM_ID not set: iPhone Live Activity updates are not sent; each is reported failed (not_configured).');
   }
 
   let apnsVoip: Sender = new LogSender('apns_voip', log);

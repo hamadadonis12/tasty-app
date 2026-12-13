@@ -85,6 +85,7 @@ The wire format between the API and `apps/push-notifications`.
 |---|---|---|---|
 | `push.notifications` | API (`SendPushNotification`, `SendLiveActivityUpdate`, `SendCallPush`) → service | `push.notification.v1.schema.json` | `user:<id>` |
 | `push.results` | service → API (`php artisan push:results`) | `push.result.v1.schema.json` | device id |
+| `push.results` (`"kind": "status"`) | service → API, at start, every minute and at stop: running or not, which providers have keys (admin Push health page) | `push.status.v1.schema.json` | `status:<instance>` |
 | `push.notifications.dead` | service | the unreadable message as received | as received |
 
 These use `"schema": 1` (a number), the format they shipped with.

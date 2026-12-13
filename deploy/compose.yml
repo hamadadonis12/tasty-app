@@ -433,7 +433,8 @@ services:
 
   # The Push Notification Service (apps/push-notifications): reads
   # push.notifications and sends through Firebase (iPhone, Android) and Huawei
-  # Push Kit. Without keys it logs instead of sending.
+  # Push Kit. Without keys it sends nothing and reports each push failed
+  # ("not_configured"), shown on the admin Push health page.
   push-notifications:
     logging: *logging
     build:

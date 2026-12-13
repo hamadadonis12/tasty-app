@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.tastylife.cd/events/push.status.v1.schema.json",
+  "title": "Push service status, version 1",
+  "description": "Topic push.results, beside the results: written by apps/push-notifications at start-up, every minute and when it stops; read by `php artisan push:results`, which keeps the latest for the admin Push health page. Tells whether the service is reading and which providers have keys. Never carries a secret. Keyed status:<instance>; told apart from a result by kind = status.",
+  "type": "object",
+  "properties": {
+    "schema": { "const": 1 },
+    "kind": { "const": "status" },
+    "instance": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "started_at": { "type": "string", "format": "date-time" },
+    "at": { "type": "string", "format": "date-time" },
+    "reading": { "type": "boolean" },
+    "providers": {
+      "type": "object",
+      "properties": {
+        "fcm": {
+          "type": "object",
+          "properties": {
+            "configured": { "type": "boolean" },
+            "project_id": { "type": ["string", "null"] }
+          },
+          "required": ["configured", "project_id"],
+          "additionalProperties": false
+        },
+        "hms": {
+          "type": "object",
+          "properties": { "configured": { "type": "boolean" } },
+          "required": ["configured"],
+          "additionalProperties": false
+        },
+        "apns": {
+          "type": "object",
+          "properties": {
+            "configured": { "type": "boolean" },
+            "environment": { "type": "string", "enum": ["production", "sandbox"] }
+          },
+          "required": ["configured", "environment"],
+          "additionalProperties": false
+        },
+        "apns_voip": {
+          "type": "object",
+          "properties": { "configured": { "type": "boolean" } },
+          "required": ["configured"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["fcm", "hms", "apns", "apns_voip"],
+      "additionalProperties": false
+    },
+    "counts": {
+      "type": "object",
+      "properties": {
+        "notifications": { "type": "integer", "minimum": 0 },
+        "delivered": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "unregistered": { "type": "integer", "minimum": 0 },
+        "expired": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["notifications", "delivered", "failed", "unregistered", "expired"],
+      "additionalProperties": false
+    },
+    "last_notification_at": { "type": ["string", "null"], "format": "date-time" },
+    "last_failure": {
+      "type": ["object", "null"],
+      "properties": {
+        "at": { "type": "string", "format": "date-time" },
+        "service": { "type": "string", "enum": ["fcm", "hms", "apns", "apns_voip"] },
+        "error": { "type": "string", "maxLength": 300 }
+      },
+      "required": ["at", "service", "error"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["schema", "kind", "instance", "started_at", "at", "reading", "providers", "counts", "last_notification_at", "last_failure"],
+  "additionalProperties": false
+}

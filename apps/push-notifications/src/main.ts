@@ -4,6 +4,7 @@ import { jsonLogger } from './log.ts';
 import { limitAll } from './rate-limit.ts';
 import { noReporter, sentryReporter, type ErrorReporter } from './sentry.ts';
 import { startService } from './service.ts';
+import { providersOf, StatusBoard } from './status.ts';
 
 const log = jsonLogger();
 let reporter: ErrorReporter = noReporter;
@@ -14,8 +15,10 @@ try {
   if (reporter.enabled) log.info('error reports go to Sentry', { release: config.sentry.release });
   process.on('unhandledRejection', (e) => void reporter.capture(e));
 
-  const service = await startService({ config, senders: limitAll(buildSenders(config, log), config.maxPerSecond), log, reporter });
-  const health = startHealthServer(config.healthPort, service.healthy);
+  const built = buildSenders(config, log);
+  const status = new StatusBoard(providersOf(config, built));
+  const service = await startService({ config, senders: limitAll(built, config.maxPerSecond), log, reporter, status });
+  const health = startHealthServer(config.healthPort, service.healthy, () => status.snapshot(service.healthy()));
 
   const shutdown = async (signal: string) => {
     log.info('stopping', { signal });
