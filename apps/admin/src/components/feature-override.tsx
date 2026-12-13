@@ -4,6 +4,7 @@ import { useActionState } from "react";
 
 import { setFeatureOverride } from "@/lib/actions";
 import { useT } from "@/components/i18n-provider";
+import { useKeptForm } from "@/components/action-form";
 
 /**
  * On for everyone, off for everyone, or back to the gradual rollout. With a
@@ -13,9 +14,10 @@ import { useT } from "@/components/i18n-provider";
 export function FeatureOverride({ feature, current, city }: { feature: string; current: "on" | "off" | null; city?: string }) {
   const t = useT();
   const [state, submit, pending] = useActionState(setFeatureOverride, null);
+  const kept = useKeptForm(submit, state);
 
   return (
-    <form action={submit} className="space-y-2 text-sm">
+    <form ref={kept.ref} onSubmit={kept.onSubmit} className="space-y-2 text-sm">
       <input type="hidden" name="feature" value={feature} />
       {city !== undefined && <input type="hidden" name="city" value={city} />}
       <label className="block">

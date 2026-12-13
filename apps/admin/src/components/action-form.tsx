@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState, useEffect, useRef } from "react";
 
 import { useT } from "@/components/i18n-provider";
 import type { OperationResult } from "@/lib/operations-actions";
@@ -29,6 +29,12 @@ export function ActionForm({
 }) {
   const t = useT();
   const [state, submit, pending] = useActionState(action, null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Cleared only after it worked (staging report, R4): see keepValuesOnError.
+  useEffect(() => {
+    if (state?.ok) formRef.current?.reset();
+  }, [state]);
   const button = {
     primary: "bg-primary text-on-primary",
     danger: "bg-red-700 text-white",
@@ -36,7 +42,7 @@ export function ActionForm({
   }[tone];
 
   return (
-    <form action={submit} className={className}>
+    <form ref={formRef} onSubmit={keepValuesOnError(submit)} className={className}>
       {children}
       <button type="submit" disabled={pending} className={`rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60 ${button}`}>
         {pending ? t("common.saving") : submitLabel}
@@ -109,4 +115,41 @@ export function Choice({
       </select>
     </label>
   );
+}
+
+/**
+ * Submit a form to a server action without the browser clearing it.
+ *
+ * A form whose `action` is a server action is reset by React as soon as the
+ * action finishes, whatever it answered - so after a refusal ("150% is too
+ * much") every field was empty and the retry failed with "The code field is
+ * required" (staging report, R4). Submitting through onSubmit keeps what was
+ * typed; the form clears itself only when the answer says it worked.
+ */
+export function keepValuesOnError(dispatch: (form: FormData) => void): (event: React.FormEvent<HTMLFormElement>) => void {
+  return (event) => {
+    event.preventDefault();
+    const submitter = (event.nativeEvent as SubmitEvent).submitter ?? null;
+    let data: FormData;
+    try {
+      data = new FormData(event.currentTarget, submitter);
+    } catch {
+      data = new FormData(event.currentTarget);
+    }
+    startTransition(() => dispatch(data));
+  };
+}
+
+/**
+ * keepValuesOnError for a form with its own useActionState: what was typed
+ * stays after a refusal, and the form clears once the answer says it worked.
+ */
+export function useKeptForm(dispatch: (form: FormData) => void, state: { ok: boolean } | null) {
+  const ref = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (state?.ok) ref.current?.reset();
+  }, [state]);
+
+  return { ref, onSubmit: keepValuesOnError(dispatch) };
 }

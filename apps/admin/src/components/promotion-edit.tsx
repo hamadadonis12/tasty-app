@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { updatePromotion } from "@/lib/actions";
 import { toKinshasaInput } from "@/lib/kinshasa-time";
 import { useT } from "@/components/i18n-provider";
+import { useKeptForm } from "@/components/action-form";
 
 /**
  * Change a running or scheduled promotion's priority and dates (audit AP-13).
@@ -25,13 +26,14 @@ export function PromotionEdit({
 }) {
   const t = useT();
   const [state, submit, pending] = useActionState(updatePromotion, null);
+  const kept = useKeptForm(submit, state);
 
   if (finished) return null;
 
   return (
     <details className="text-xs">
       <summary className="cursor-pointer py-1 font-medium underline">{t("promotions.edit")}</summary>
-      <form action={submit} className="mt-2 space-y-2">
+      <form ref={kept.ref} onSubmit={kept.onSubmit} className="mt-2 space-y-2">
         <input type="hidden" name="promotion" value={promotionId} />
         {/* What the boxes started with: an untouched time is not sent (G-164). */}
         <input type="hidden" name="original_starts_at" value={startsAt ?? ""} />

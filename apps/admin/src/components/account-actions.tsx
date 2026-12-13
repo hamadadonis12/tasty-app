@@ -7,6 +7,7 @@ import { ConfirmSubmit } from "@/components/confirm-submit";
 import { ErrorPanel } from "./ui";
 import { useT } from "@/components/i18n-provider";
 import type { MessageKey } from "@/lib/i18n/translate";
+import { useKeptForm } from "@/components/action-form";
 
 const ACTIONS = ["suspend", "reinstate", "signout", "reset2fa"] as const;
 
@@ -14,10 +15,11 @@ const ACTIONS = ["suspend", "reinstate", "signout", "reset2fa"] as const;
 export function AccountActions({ userId, suspended }: { userId: string; suspended: boolean }) {
   const t = useT();
   const [state, submit, pending] = useActionState(accountAction, null);
+  const kept = useKeptForm(submit, state);
   const [action, setAction] = useState<(typeof ACTIONS)[number]>(suspended ? "reinstate" : "signout");
 
   return (
-    <form action={submit} className="mt-2 flex flex-wrap items-end gap-2 text-sm">
+    <form ref={kept.ref} onSubmit={kept.onSubmit} className="mt-2 flex flex-wrap items-end gap-2 text-sm">
       <input type="hidden" name="user" value={userId} />
       <select
         name="action"
