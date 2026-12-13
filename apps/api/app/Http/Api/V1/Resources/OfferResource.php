@@ -6,8 +6,8 @@ namespace App\Http\Api\V1\Resources;
 
 use App\Models\Delivery;
 use App\Models\DispatchOffer;
-use App\Models\Order;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Model;
 
 final class OfferResource
 {
@@ -97,20 +97,20 @@ final class OfferResource
         ];
     }
 
-    private static function foodReady(Order $order): bool
+    private static function foodReady(Model $order): bool
     {
         return $order->getAttribute('ready_at') !== null;
     }
 
     /** When it was ready, or when the kitchen says it will be. */
-    private static function readyAt(Order $order): ?CarbonInterface
+    private static function readyAt(Model $order): ?CarbonInterface
     {
         $at = $order->getAttribute('ready_at') ?? $order->getAttribute('estimated_ready_at');
 
         return $at instanceof CarbonInterface ? $at : null;
     }
 
-    private static function minutesUntilReady(Order $order): ?int
+    private static function minutesUntilReady(Model $order): ?int
     {
         if (self::foodReady($order)) {
             return null;
