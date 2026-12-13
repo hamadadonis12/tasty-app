@@ -9,6 +9,7 @@ use App\Application\Payments\PaymentService;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -28,7 +29,7 @@ use Illuminate\Http\Request;
  */
 final class SupportRefundController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __construct(
         private readonly PaymentService $payments,
@@ -43,7 +44,9 @@ final class SupportRefundController extends Controller
             'chat_id' => ['nullable', 'uuid'],
         ]);
 
-        $model = Order::query()->where('public_id', $order)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        // An order elsewhere is "not found" to an administrator limited to
+        // cities (tracker B1; security review).
+        $model = $this->inAdminCities(Order::query(), 'branch.city_id')->where('public_id', $order)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
         $paid = Payment::query()->where('order_id', $model->id)->where('purpose', Payment::FOR_ORDER)->where('status', 'succeeded')->first();
         $amount = (int) $paid?->getAttribute('amount_centimes');
         $currency = (string) ($paid?->getAttribute('currency') ?? 'CDF');

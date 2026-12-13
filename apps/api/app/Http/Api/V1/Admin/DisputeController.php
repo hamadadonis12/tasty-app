@@ -11,6 +11,7 @@ use App\Domain\Accounts\Permission;
 use App\Domain\Accounts\Role;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Resources\FinancePresenter;
 use App\Http\Api\V1\Support\ApiResponse;
@@ -27,14 +28,16 @@ use Illuminate\Validation\Rule;
  */
 final class DisputeController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function index(Request $request): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminDisputeManage);
         $validated = $request->validate(['status' => ['nullable', Rule::in(['open', 'investigating', 'resolved', 'rejected'])]]);
 
-        $disputes = Dispute::query()
+        // Problems with orders in the administrator's cities only (tracker
+        // B1; security review).
+        $disputes = $this->inAdminCities(Dispute::query(), 'order.branch.city_id')
             ->when(isset($validated['status']), fn ($q) => $q->where('status', $validated['status']))
             ->with(['order', 'assignee'])
             ->orderByRaw("case when status in ('open', 'investigating') then 0 else 1 end")
@@ -184,7 +187,7 @@ final class DisputeController extends Controller
 
     private function find(string $publicId): Dispute
     {
-        return Dispute::where('public_id', $publicId)->with(['order', 'assignee'])
+        return $this->inAdminCities(Dispute::query(), 'order.branch.city_id')->where('public_id', $publicId)->with(['order', 'assignee'])
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
 }

@@ -11,6 +11,7 @@ use App\Models\CallSession;
 use App\Models\City;
 use App\Models\Delivery;
 use App\Models\DeliveryChatMessage;
+use App\Models\Dispute;
 use App\Models\Driver;
 use App\Models\DriverPayoutAccount;
 use App\Models\Order;
@@ -20,6 +21,7 @@ use App\Models\RestaurantPayoutAccount;
 use App\Models\SupportCase;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -256,5 +258,27 @@ final class AdminCityScopeTest extends TestCase
         $this->assertCount(2, $this->as($this->everywhere)->getJson('/api/v1/admin/drivers/payout-accounts')->assertOk()->json('data'));
         $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/drivers/'.$this->in['kinshasa']['driver']->public_id.'/payout-accounts')->assertNotFound();
         $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/drivers/'.$this->in['lubumbashi']['driver']->public_id.'/payout-accounts')->assertOk();
+    }
+
+    #[Test]
+    public function problem_reports_and_support_refunds_stay_in_the_city(): void
+    {
+        // Security review: a support agent limited to a city read and
+        // settled other cities' problem reports and could refund their orders.
+        $agent = User::factory()->adminWith(AdminRole::SupportAgent)->create();
+        app(AdminCityScope::class)->limit($agent, [(int) $this->lubumbashi->id], null);
+        $dispute = [];
+        foreach (['kinshasa', 'lubumbashi'] as $name) {
+            $dispute[$name] = Dispute::factory()->create(['order_id' => $this->in[$name]['order']->id]);
+        }
+
+        $ids = collect($this->as($agent)->getJson('/api/v1/admin/disputes')->assertOk()->json('data'))->pluck('id');
+        $this->assertSame([$dispute['lubumbashi']->public_id], $ids->all());
+        $this->as($agent)->getJson('/api/v1/admin/disputes/'.$dispute['kinshasa']->public_id)->assertNotFound();
+        $this->as($agent)->getJson('/api/v1/admin/disputes/'.$dispute['lubumbashi']->public_id)->assertOk();
+
+        $this->as($agent)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson('/api/v1/admin/orders/'.$this->in['kinshasa']['order']->public_id.'/support-refund', ['reason' => 'Cold food again'])
+            ->assertNotFound();
     }
 }
