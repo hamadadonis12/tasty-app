@@ -3,17 +3,16 @@ import 'package:flutter/material.dart';
 
 import '../../domain/models/branch_status.dart';
 import '../../l10n/tr.dart';
+import 'city_clock.dart';
 
 /// The words for a branch's state (customer app audit, P0 item 1), the same
 /// on Home cards, the restaurant page and dish pages.
 class BranchStateText {
   const BranchStateText._();
 
-  /// "18:00", in the phone's time.
-  static String hhmm(DateTime at) {
-    final local = at.toLocal();
-    return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-  }
+  /// "18:00", on the restaurant city's clock, as the portal shows it
+  /// (staging QA P10).
+  static String hhmm(DateTime at) => CityClock.hhmm(at);
 
   static bool _isTomorrow(DateTime at, DateTime now) =>
       BranchStatus.isSameDay(at, now.toLocal().add(const Duration(days: 1)));

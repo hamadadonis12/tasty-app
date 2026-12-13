@@ -7,6 +7,7 @@ import '../../widgets/tasty_brand_logos.dart';
 import '../checkout/menu_bridge.dart';
 import '../session/customer_services.dart';
 import '../tracking/tracking_controller.dart';
+import '../catalogue/city_clock.dart';
 
 /// The orders on their way, floating above the tab bar (HungerStation pass).
 ///
@@ -132,10 +133,8 @@ class ActiveOrderCard extends StatelessWidget {
         _ => 0,
       };
 
-  static String _time(DateTime at) {
-    final local = at.toLocal();
-    return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-  }
+  /// On the city's clock, as the restaurant and admin see it (P10).
+  static String _time(DateTime at) => CityClock.hhmm(at);
 
   /// "11:45 – 12:00", or null without a window from the server.
   static String? window(CustomerOrder order) {

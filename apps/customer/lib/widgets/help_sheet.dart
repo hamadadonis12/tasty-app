@@ -12,6 +12,7 @@ import '../features/support/dispute_form.dart';
 import '../features/support/my_cases_screen.dart';
 import '../features/support/support_screens.dart';
 import '../l10n/tr.dart';
+import '../features/catalogue/city_clock.dart';
 
 /// What the customer can ask for on one order.
 enum HelpChoice {
@@ -336,8 +337,9 @@ class _LateReportDialogState extends State<_LateReportDialog> {
     if (_case != null) HapticFeedback.mediumImpact();
   }
 
-  static String _time(DateTime at) =>
-      '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+  /// "12:35", or "11:35 Kinshasa time" when the phone keeps another clock,
+  /// so it agrees with what support sees (staging QA D15).
+  static String _time(DateTime at) => CityClock.labelled(at);
 
   @override
   Widget build(BuildContext context) {

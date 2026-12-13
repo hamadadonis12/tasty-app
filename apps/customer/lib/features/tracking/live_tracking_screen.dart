@@ -26,6 +26,7 @@ import 'customer_map.dart';
 import '../location/address_map_preview.dart';
 import 'tracking_controller.dart';
 import '../../l10n/tr.dart';
+import '../catalogue/city_clock.dart';
 
 /// Following a real order.
 ///
@@ -556,8 +557,8 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                     if (at != null)
                       Text(
                         order.isPickup
-                            ? tr('Collected at {time}', {'time': _time(at.toLocal())})
-                            : tr('Delivered at {time}', {'time': _time(at.toLocal())}),
+                            ? tr('Collected at {time}', {'time': _time(CityClock.wall(at))})
+                            : tr('Delivered at {time}', {'time': _time(CityClock.wall(at))}),
                         key: const Key('tracking-delivered-at'),
                         style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                       ),
@@ -738,7 +739,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           Text(
             due == null
                 ? tr('The restaurant gets your order once it is paid.')
-                : tr('The restaurant gets your order once it is paid. Pay before {time}.', {'time': _time(due.toLocal())}),
+                : tr('The restaurant gets your order once it is paid. Pay before {time}.', {'time': _time(CityClock.wall(due))}),
             style: text.bodyMedium?.copyWith(color: scheme.onPrimaryContainer),
           ),
           const SizedBox(height: TastySpacing.stackSm),
@@ -998,16 +999,24 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             Text(
               late
                   ? tr('Running a little late. New time {from} – {to}', {
-                      'from': _time(arrival.from.toLocal()),
-                      'to': _time(arrival.to.toLocal()),
+                      'from': _time(CityClock.wall(arrival.from)),
+                      'to': _time(CityClock.wall(arrival.to)),
                     })
                   : tr('Arriving between {from} and {to}', {
-                      'from': _time(arrival.from.toLocal()),
-                      'to': _time(arrival.to.toLocal()),
+                      'from': _time(CityClock.wall(arrival.from)),
+                      'to': _time(CityClock.wall(arrival.to)),
                     }),
               key: const Key('tracking-window'),
               style: text.titleSmall,
             ),
+            // Said once when the phone keeps another clock, so nobody reads
+            // the restaurant's time as their own (staging QA P10, R10).
+            if (CityClock.phoneDiffers(arrival.from))
+              Text(
+                tr('Times are {city} time.', {'city': CityClock.cityOf(null)}),
+                key: const Key('tracking-city-time'),
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
             if (arrival.isOnTime && !late) ...[
               const SizedBox(height: 4),
               _chip(context, const Key('tracking-on-time'), tr('On time'), scheme.primaryContainer, scheme.onPrimaryContainer),
@@ -1019,7 +1028,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             const SizedBox(height: TastySpacing.stackSm),
             Text(
               // Only when the backend gave one. No local arithmetic.
-              tr('Arriving around {arrivingAt}', {'arrivingAt': _time(_tracking.arrivingAt!)}),
+              tr('Arriving around {arrivingAt}', {'arrivingAt': _time(CityClock.wall(_tracking.arrivingAt!))}),
               style: text.bodyMedium,
             ),
           ],
@@ -1551,7 +1560,8 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             if (totals != null) ...[
               const Divider(height: TastySpacing.stackMd * 1.5),
               _row(context, tr('Subtotal'), _money(totals.subtotalCentimes)),
-              _row(context, tr('Delivery'), _money(totals.deliveryFeeCentimes)),
+              // A pick-up has no delivery (staging QA R10).
+              if (!order.isPickup) _row(context, tr('Delivery'), _money(totals.deliveryFeeCentimes)),
               if (totals.discountCentimes > 0)
                 _row(context, tr('Points discount'), '−${_money(totals.discountCentimes)}'),
               // The tip chosen at checkout, and the amount to hand over or
@@ -1560,7 +1570,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                 _row(context, tr('Tip for your driver'), _money(order.amountDue - order.totalCentimes)),
               const SizedBox(height: TastySpacing.stackSm),
               _row(context, tr('Total'), _money(order.amountDue), emphasis: true),
-              if (totals.deliveryFeeIsPlaceholder) ...[
+              if (totals.deliveryFeeIsPlaceholder && !order.isPickup) ...[
                 const SizedBox(height: TastySpacing.stackSm),
                 Text(
                   // Said where somebody reads the number, not only in the

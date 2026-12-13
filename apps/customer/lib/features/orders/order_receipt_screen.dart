@@ -17,6 +17,7 @@ import 'reorder.dart';
 import 'tip_payment.dart';
 import '../../l10n/tr.dart';
 import '../../state/app_state.dart';
+import '../catalogue/city_clock.dart';
 
 /// "UTC+01:00", the zone a time on a receipt is in (QA TL-041), from the
 /// phone's own clock at that moment.
@@ -27,6 +28,20 @@ String timeZoneLabel(DateTime local) {
   final hours = (minutes ~/ 60).toString().padLeft(2, '0');
   final rest = (minutes % 60).toString().padLeft(2, '0');
   return 'UTC$sign$hours:$rest';
+}
+
+/// When an order happened, on the city's clock as the restaurant and admin
+/// see it, with the city named: "11 Dec 2026 09:25 (Kinshasa time)"
+/// (staging QA P10, R10). It used to be the phone's clock with "UTC+02:00",
+/// while the booking beside it was in Kinshasa time. A zone the app does not
+/// know keeps the phone's clock and its UTC offset (QA TL-041).
+String orderTimeLabel(MaterialLocalizations l, DateTime at, {String? timezone}) {
+  final known = CityClock.knows(timezone);
+  final wall = CityClock.wall(at, timezone: timezone);
+  final when = '${l.formatMediumDate(wall)} ${l.formatTimeOfDay(TimeOfDay.fromDateTime(wall))}';
+  return known
+      ? '$when (${tr('{city} time', {'city': CityClock.cityOf(timezone)})})'
+      : '$when (${timeZoneLabel(at.toLocal())})';
 }
 
 /// One order, as the server recorded it.
@@ -303,7 +318,8 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                       // A tip given after delivery was paid on its own.
                       if (order.tipCentimes > 0 && order.amountDue <= order.totalCentimes)
                         _row(context, tr('Tip for your driver'), formatMoney(order.tipCentimes, order.currency)),
-                      if (order.totals!.deliveryFeeIsPlaceholder) ...[
+                      // Not on a pick-up: there is no delivery (staging QA R10).
+                      if (order.totals!.deliveryFeeIsPlaceholder && !order.isPickup) ...[
                         const SizedBox(height: TastySpacing.stackSm),
                         Text(
                           tr('The delivery fee depends on how far you are from the restaurant.'),
@@ -441,11 +457,7 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
   static String _dateLabel(BuildContext context, CustomerOrder order) {
     final at = order.deliveredAt ?? order.placedAt;
     if (at == null) return '';
-    final local = at.toLocal();
-    final l = MaterialLocalizations.of(context);
-    // With its time zone, so a receipt read elsewhere is not an hour out
-    // (QA TL-041).
-    return '${l.formatMediumDate(local)} ${l.formatTimeOfDay(TimeOfDay.fromDateTime(local))} (${timeZoneLabel(local)})';
+    return orderTimeLabel(MaterialLocalizations.of(context), at, timezone: order.scheduledTimezone);
   }
 
   static String _statusLabel(String status) => switch (status) {

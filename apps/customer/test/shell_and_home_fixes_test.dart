@@ -18,7 +18,11 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('the city\'s clock (P11, P10)', () {
-    tearDown(() => CityClock.clock = DateTime.now);
+    setUp(() => CityClock.followPhone = false);
+    tearDown(() {
+      CityClock.clock = DateTime.now;
+      CityClock.followPhone = true;
+    });
 
     test('reads Kinshasa time whatever the phone keeps', () {
       // 08:25 UTC is 09:25 in Kinshasa (UTC+1, no summer time).

@@ -38,7 +38,17 @@ class CityClock {
   /// Used by [now]; tests set it.
   static DateTime Function() clock = DateTime.now;
 
-  static int? _offsetOf(String? z) => offsets[z ?? zone];
+  /// Read every time on the phone's own clock, as before. Only for tests
+  /// written before the city's clock was used, which build their times on
+  /// the machine's clock (test/flutter_test_config.dart turns it on; the
+  /// city-clock tests turn it off).
+  static bool followPhone = false;
+
+  static int? _offsetOf(String? z) => followPhone ? null : offsets[z ?? zone];
+
+  /// Whether times for [z] (the city's zone by default) are read on the
+  /// city's clock rather than the phone's.
+  static bool knows(String? z) => _offsetOf(z) != null;
 
   /// "Kinshasa", from "Africa/Kinshasa".
   static String cityOf(String? z) => (z ?? zone).split('/').last.replaceAll('_', ' ');
