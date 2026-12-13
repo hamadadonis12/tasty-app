@@ -9,6 +9,7 @@ use App\Application\Restaurants\RestaurantImages;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -25,7 +26,7 @@ use Illuminate\Http\Request;
  */
 final class RestaurantImageController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __construct(private readonly RestaurantImages $images) {}
 
@@ -97,11 +98,13 @@ final class RestaurantImageController extends Controller
 
     private function restaurant(string $publicId): Restaurant
     {
-        return Restaurant::where('public_id', $publicId)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        // A restaurant elsewhere is "not found" to an administrator limited
+        // to cities (tracker B1; security review).
+        return $this->inAdminCities(Restaurant::query(), 'city_id')->where('public_id', $publicId)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
 
     private function branch(string $publicId): Branch
     {
-        return Branch::where('public_id', $publicId)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        return $this->inAdminCities(Branch::query(), 'city_id')->where('public_id', $publicId)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
 }

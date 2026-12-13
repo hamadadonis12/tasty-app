@@ -10,6 +10,7 @@ use App\Application\Restaurants\RestaurantPayoutAccounts;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -37,7 +38,7 @@ use Illuminate\Validation\Rule;
  */
 final class RestaurantKycController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __construct(
         private readonly RestaurantKyc $kyc,
@@ -62,7 +63,8 @@ final class RestaurantKycController extends Controller
         ]);
         $status = $validated['status'] ?? 'pending';
 
-        $page = RestaurantDocument::query()
+        // In the administrator's cities only (tracker B1; security review).
+        $page = $this->inAdminCities(RestaurantDocument::query(), 'restaurant.city_id')
             ->with('restaurant')
             ->when($status === 'expiring', fn ($q) => $q->where('status', 'approved')
                 ->whereNotNull('expires_on')
@@ -110,7 +112,7 @@ final class RestaurantKycController extends Controller
     {
         $this->requirePermission($request, Permission::AdminRestaurantStatus);
 
-        $model = Restaurant::query()->where('public_id', $restaurant)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        $model = $this->inAdminCities(Restaurant::query(), 'city_id')->where('public_id', $restaurant)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
         $inUse = $this->payouts->inUse($model);
 
         return ApiResponse::data($this->kyc->overview($model) + [
@@ -193,7 +195,7 @@ final class RestaurantKycController extends Controller
         ]);
         $status = $validated['status'] ?? 'pending';
 
-        $page = RestaurantPayoutAccount::query()
+        $page = $this->inAdminCities(RestaurantPayoutAccount::query(), 'restaurant.city_id')
             ->with('restaurant')
             ->when($status !== 'all', fn ($q) => $q->where('status', $status))
             ->orderBy($status === 'pending' ? 'submitted_at' : 'id', $status === 'pending' ? 'asc' : 'desc')
@@ -240,11 +242,13 @@ final class RestaurantKycController extends Controller
 
     private function documentOr404(string $document): RestaurantDocument
     {
-        return RestaurantDocument::query()->where('public_id', $document)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        // Papers of a restaurant elsewhere are "not found" to an
+        // administrator limited to cities (tracker B1; security review).
+        return $this->inAdminCities(RestaurantDocument::query(), 'restaurant.city_id')->where('public_id', $document)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
 
     private function accountOr404(string $account): RestaurantPayoutAccount
     {
-        return RestaurantPayoutAccount::query()->where('public_id', $account)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        return $this->inAdminCities(RestaurantPayoutAccount::query(), 'restaurant.city_id')->where('public_id', $account)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
 }

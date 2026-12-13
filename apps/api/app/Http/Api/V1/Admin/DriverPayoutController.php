@@ -8,6 +8,7 @@ use App\Application\Drivers\PayoutAccounts;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -26,7 +27,7 @@ use Illuminate\Validation\Rule;
  */
 final class DriverPayoutController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function __construct(private readonly PayoutAccounts $accounts) {}
 
@@ -41,7 +42,8 @@ final class DriverPayoutController extends Controller
         ]);
         $status = $validated['status'] ?? 'pending';
 
-        $page = DriverPayoutAccount::query()
+        // In the administrator's cities only (tracker B1; security review).
+        $page = $this->inAdminCities(DriverPayoutAccount::query(), 'driver.city_id')
             ->with('driver.user')
             ->when($status !== 'all', fn ($q) => $q->where('status', $status))
             ->orderBy($status === 'pending' ? 'submitted_at' : 'id', $status === 'pending' ? 'asc' : 'desc')
@@ -121,11 +123,11 @@ final class DriverPayoutController extends Controller
 
     private function driverOr404(string $driver): Driver
     {
-        return Driver::query()->where('public_id', $driver)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        return $this->inAdminCities(Driver::query(), 'city_id')->where('public_id', $driver)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
 
     private function accountOr404(string $account): DriverPayoutAccount
     {
-        return DriverPayoutAccount::query()->where('public_id', $account)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        return $this->inAdminCities(DriverPayoutAccount::query(), 'driver.city_id')->where('public_id', $account)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
     }
 }

@@ -12,8 +12,11 @@ use App\Models\City;
 use App\Models\Delivery;
 use App\Models\DeliveryChatMessage;
 use App\Models\Driver;
+use App\Models\DriverPayoutAccount;
 use App\Models\Order;
 use App\Models\Restaurant;
+use App\Models\RestaurantDocument;
+use App\Models\RestaurantPayoutAccount;
 use App\Models\SupportCase;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -213,5 +216,45 @@ final class AdminCityScopeTest extends TestCase
 
         $this->assertCount(1, $this->as($this->everywhere)
             ->getJson('/api/v1/admin/orders/'.$this->in['kinshasa']['order']->public_id.'/chat')->assertOk()->json('data.messages'));
+    }
+
+    #[Test]
+    public function restaurant_papers_payout_accounts_and_photos_stay_in_the_city(): void
+    {
+        // Security review: a city manager listed, opened and approved other
+        // cities' restaurant papers, and changed their photos.
+        $doc = [];
+        foreach (['kinshasa', 'lubumbashi'] as $name) {
+            $doc[$name] = RestaurantDocument::factory()->create(['restaurant_id' => $this->in[$name]['restaurant']->id]);
+            RestaurantPayoutAccount::factory()->create(['restaurant_id' => $this->in[$name]['restaurant']->id]);
+        }
+
+        $ids = collect($this->as($this->lubumbashiManager)->getJson('/api/v1/admin/restaurant-kyc/documents')->assertOk()->json('data'))->pluck('id');
+        $this->assertSame([$doc['lubumbashi']->public_id], $ids->all());
+        $this->assertCount(1, $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/restaurant-kyc/payout-accounts')->assertOk()->json('data'));
+        $this->assertCount(2, $this->as($this->everywhere)->getJson('/api/v1/admin/restaurant-kyc/payout-accounts')->assertOk()->json('data'));
+
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/restaurant-kyc/documents/'.$doc['kinshasa']->public_id.'/file')->assertNotFound();
+        $this->as($this->lubumbashiManager)->postJson('/api/v1/admin/restaurant-kyc/documents/'.$doc['kinshasa']->public_id.'/review', ['decision' => 'rejected', 'reason' => 'No'])->assertNotFound();
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/restaurant-kyc/restaurants/'.$this->in['kinshasa']['restaurant']->public_id)->assertNotFound();
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/restaurant-kyc/restaurants/'.$this->in['lubumbashi']['restaurant']->public_id)->assertOk();
+        $this->assertSame('pending', $doc['kinshasa']->fresh()->status);
+
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/restaurants/'.$this->in['kinshasa']['restaurant']->public_id.'/images')->assertNotFound();
+        $this->as($this->lubumbashiManager)->deleteJson('/api/v1/admin/branches/'.$this->in['kinshasa']['branch']->public_id.'/cover')->assertNotFound();
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/restaurants/'.$this->in['lubumbashi']['restaurant']->public_id.'/images')->assertOk();
+    }
+
+    #[Test]
+    public function drivers_payout_accounts_stay_in_the_city(): void
+    {
+        foreach (['kinshasa', 'lubumbashi'] as $name) {
+            DriverPayoutAccount::factory()->create(['driver_id' => $this->in[$name]['driver']->id]);
+        }
+
+        $this->assertCount(1, $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/drivers/payout-accounts')->assertOk()->json('data'));
+        $this->assertCount(2, $this->as($this->everywhere)->getJson('/api/v1/admin/drivers/payout-accounts')->assertOk()->json('data'));
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/drivers/'.$this->in['kinshasa']['driver']->public_id.'/payout-accounts')->assertNotFound();
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/drivers/'.$this->in['lubumbashi']['driver']->public_id.'/payout-accounts')->assertOk();
     }
 }
