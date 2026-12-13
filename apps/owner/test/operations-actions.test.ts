@@ -52,7 +52,11 @@ describe("adjustments", () => {
 
     const result = await actions.adjustOrder("o-1", "l-1", 2, "item_unavailable", "");
 
-    assert.deepEqual(result, { ok: false, message: "This would remove everything. Cancel the order instead." });
+    assert.deepEqual(result, {
+      ok: false,
+      message: "This would remove everything. Cancel the order instead.",
+      fields: { quantity: ["This would remove everything. Cancel the order instead."] },
+    });
   });
 });
 
