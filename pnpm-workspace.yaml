@@ -5,41 +5,74 @@ allowBuilds:
   "@confluentinc/kafka-javascript": true
   unrs-resolver: true
   esbuild: true
-# node-tar 7.x advisories, reachable only through the Kafka client's install
-# step (@mapbox/node-pre-gyp unpacking Confluent's own prebuilt library,
-# downloaded over HTTPS from its GitHub release). Nothing extracts archives
-# at run time. Remove once @confluentinc/kafka-javascript moves to tar 8.
+# Advisories accepted on purpose, each with its reason (also listed in
+# docs/ops/security-scanning.md, "Accepted risks"). Checked 13 Dec 2026.
+#
+# All 22 are in node-tar 7.x and are about UNPACKING an archive someone else
+# made (links escaping the folder, headers read two ways, memory blow-ups).
+# Where tar comes from: @confluentinc/kafka-javascript (the push service's
+# Kafka client) lists it, and its install step (@mapbox/node-pre-gyp) uses it
+# once, while the image is built, to unpack Confluent's own prebuilt library
+# downloaded over HTTPS from Confluent's GitHub release. Nothing loads tar
+# when the service runs: the client's runtime code (librdkafka.js, lib/)
+# requires only "bindings" and Node's own modules, and no TastyLife code
+# unpacks archives. Someone able to swap that download could ship native code
+# that runs inside the push service anyway, so the tar flaws add nothing.
+# Every fix is in tar 8, whose extract() returns a promise instead of a
+# stream; node-pre-gyp 2.0.3 pipes the download into it, so forcing tar 8
+# breaks the install (tried 13 Dec 2026). Remove these once
+# @confluentinc/kafka-javascript and @mapbox/node-pre-gyp move to tar 8.
 auditConfig:
   ignoreGhsas:
+    # UnpackSync never completes sync-stream extraction after any failing entry ...
     - GHSA-25mm-r35j-6hgm
-    - GHSA-3wwj-8j6r-q339
-    - GHSA-4pf9-5fpx-xmr6
-    - GHSA-6wwr-g865-f46r
-    - GHSA-72fp-85cc-g945
-    - GHSA-7c32-79xj-j3jp
-    - GHSA-98v3-7xjr-fg83
-    - GHSA-9hmx-4f52-v64x
-    - GHSA-ffhw-4r4q-5cwv
-    - GHSA-gvrf-jx37-rjv5
-    - GHSA-hqgx-p3r3-2cfg
-    - GHSA-jmj2-9c5q-vw73
+    # Symlink containment bypass via nested symlink + '..' (lexical linkpath check)
     - GHSA-mhqm-9wj8-w7r4
-    - GHSA-mpg7-vg3p-wc3m
-    - GHSA-qv2w-fc3h-pm27
-    - GHSA-rgjp-p5j7-w36x
+    # Symlink linkpath containment bypass via entry paths ending in '/.'
+    - GHSA-jmj2-9c5q-vw73
+    # SymbolicLink extraction escapes the extraction directory on non-Windows hosts via a ...
+    - GHSA-hqgx-p3r3-2cfg
+    # Symlink linkpath escape check is lexical: '..' after an in-archive symlink creates ...
+    - GHSA-gvrf-jx37-rjv5
+    # Nested symlink target can escape extraction root
+    - GHSA-6wwr-g865-f46r
+    # Symlink target escapes the extraction directory through an in-archive symlink chain
+    - GHSA-4pf9-5fpx-xmr6
+    # Symlink containment bypass via chained symlinks lets tar.x() create links that ...
+    - GHSA-3wwj-8j6r-q339
+    # Async extraction deadlocks permanently when an entry's linkpath is a hierarchical ...
+    - GHSA-98v3-7xjr-fg83
+    # Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name ...
     - GHSA-wpwg-r92p-fjjh
-    - GHSA-xm6h-2993-3ch9
+    # Parses PAX extended headers by newline-splitting instead of length-delimiting ...
+    - GHSA-rgjp-p5j7-w36x
+    # Archive framing differential from PAX size still being applied to GNU/PAX meta ...
+    - GHSA-qv2w-fc3h-pm27
+    # ReadEntry pending PAX size reapplication permits metadata-body file smuggling 
     - GHSA-p96f-8xj2-g85p
+    # Newline injection in PAX extended-header records enables entry-attribute forgery ...
+    - GHSA-mpg7-vg3p-wc3m
+    # Global PAX extended header injects attacker-controlled linkpath into tar.Parser ...
+    - GHSA-ffhw-4r4q-5cwv
+    # A small archive exhausts memory or CPU through path-reservation bookkeeping
+    - GHSA-7c32-79xj-j3jp
+    # Crashes the process with an uncaught exception on a 4-byte zstd magic header when ...
+    - GHSA-72fp-85cc-g945
+    # PathReservations.getDirs() quadratic memory amplification via unbounded symlink ...
+    - GHSA-xm6h-2993-3ch9
+    # Decompression within the ratio limit is buffered in memory without backpressure ...
+    - GHSA-9hmx-4f52-v64x
+    # Denial of service via unbounded memory allocation bypassing maxDecompressionRatio
     - GHSA-9239-v992-p74f
+    # Async extract: deep symlink linkpath reaches quadratic getDirs, causing uncatchable ...
     - GHSA-5qxq-cgm8-6j7r
+    # Uncapped linkpath drives quadratic getDirs in async path reservation causing ...
     - GHSA-343g-5v7x-x325
-    # minimatch 10 inside eslint-plugin-import (lint only, never shipped or run
-    # on user input); its fix is minimatch 11, a major the plugin does not take.
-    - GHSA-g3hv-75wg-m249
-    - GHSA-c859-jr93-m5j4
-# Security advisories in packages we pull in indirectly (zod through the
-# React hooks lint plugin, minimatch 11 through eslint). Patch releases in
-# the same major, so nothing that uses them changes.
+# Security advisories in packages we pull in indirectly, raised to a fixed
+# release: zod through the React hooks lint plugin (a patch release), and
+# minimatch through the lint tools (eslint, and typescript-eslint, which asked
+# for minimatch 10: its fixes are only in 11, which has the same minimatch()
+# function; both portals' lint passes with it). Lint and build tools only.
 overrides:
   "zod@>=4.0.0 <4.6.6": "4.6.7"
-  "minimatch@>=11.0.0 <11.0.10": "11.0.10"
+  "minimatch@>=10.0.0 <11.0.10": "11.0.10"

@@ -1,8 +1,123 @@
 # Known vulnerabilities accepted on purpose in the pull-request dependency
 # review (.github/workflows/security.yml), each with its reason and an expiry.
-# Empty: every known vulnerability in a changed lock file fails the review.
+# Anything not listed fails the review.
 #
 # [[IgnoredVulns]]
 # id = "GHSA-xxxx-xxxx-xxxx"
 # ignoreUntil = 2027-01-31
 # reason = "Why it does not apply, and what will remove it."
+
+# node-tar 7.x, inside the push service's Kafka client: used only while the
+# image is built, to unpack Confluent's own prebuilt library; never loaded at
+# run time. The same list, with each advisory's title and the whole reason,
+# is in pnpm-workspace.yaml (auditConfig) and docs/ops/security-scanning.md.
+
+[[IgnoredVulns]]
+id = "GHSA-25mm-r35j-6hgm"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-mhqm-9wj8-w7r4"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-jmj2-9c5q-vw73"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-hqgx-p3r3-2cfg"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-gvrf-jx37-rjv5"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-6wwr-g865-f46r"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-4pf9-5fpx-xmr6"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-3wwj-8j6r-q339"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-98v3-7xjr-fg83"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-wpwg-r92p-fjjh"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-rgjp-p5j7-w36x"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-qv2w-fc3h-pm27"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-p96f-8xj2-g85p"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-mpg7-vg3p-wc3m"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-ffhw-4r4q-5cwv"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-7c32-79xj-j3jp"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-72fp-85cc-g945"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-xm6h-2993-3ch9"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-9hmx-4f52-v64x"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-9239-v992-p74f"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-5qxq-cgm8-6j7r"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."
+
+[[IgnoredVulns]]
+id = "GHSA-343g-5v7x-x325"
+ignoreUntil = 2027-03-31
+reason = "node-tar 7 unpacking flaw; tar runs only at image build time inside the Kafka client's install step (pnpm-workspace.yaml). Fixed in tar 8, which the client's installer cannot use yet."

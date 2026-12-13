@@ -27,4 +27,8 @@ RUN chmod 755 /usr/local/bin/vpn-entrypoint /usr/local/bin/vpn-reload
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
     CMD wg show wg0 >/dev/null 2>&1 || exit 1
 
+# Runs as root, on purpose (security review 13 Dec 2026; .trivyignore.yaml):
+# it creates the WireGuard interface and the firewall rules, which need
+# root with NET_ADMIN (compose gives only that capability).
+# nosemgrep (missing-user-entrypoint: see above)
 ENTRYPOINT ["/usr/local/bin/vpn-entrypoint"]
