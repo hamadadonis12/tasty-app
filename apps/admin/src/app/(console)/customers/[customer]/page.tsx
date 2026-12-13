@@ -98,7 +98,13 @@ export default async function CustomerPage({
                     </div>
                     <div>
                       <dt className="text-black/60">{t("customers.email")}</dt>
-                      <dd>{customer.email ?? "—"}</dd>
+                      <dd>
+                        {customer.email ?? "—"}
+                        {/* Emails are not unique on purpose; warn instead (S20). */}
+                        {(customer.email_shared_with ?? 0) > 0 && (
+                          <span className="mt-1 block text-xs font-medium text-amber-800">{t("customers.emailShared", { count: customer.email_shared_with ?? 0 })}</span>
+                        )}
+                      </dd>
                     </div>
                     <div>
                       <dt className="text-black/60">{t("customers.joined")}</dt>

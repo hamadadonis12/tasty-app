@@ -47,6 +47,13 @@ Every protected field, its key and how keys are changed are listed in
   is ready), names (searched by part), the map point, commune and
   neighbourhood of addresses (dispatch and delivery zones compute with them
   in the database).
+- **Customer emails are not unique, on purpose** (staging report S20).
+  Customers sign in by phone; the email is contact details only and is never
+  checked. Refusing an address already used would tell anyone whose it is
+  (review L8). Several accounts can therefore give the same email; the admin
+  console's customer page warns when it does, so staff do not treat the
+  email as proof of who owns an account. Staff, owners and drivers sign in
+  by email, and theirs are unique.
 - **Files**: identity documents and delivery photos are encrypted before
   they are stored.
 - **Backups**: encrypted to public keys; the private keys are not on the

@@ -87,6 +87,15 @@ final class CustomerProfile
         ]) + [
             'first_name' => $customer->getAttribute('first_name'),
             'last_name' => $customer->getAttribute('last_name'),
+            /**
+             * How many other customer accounts give the same email (staging
+             * report, S20). Emails are contact details only and not unique
+             * on purpose (review L8: "already taken" told anyone whose an
+             * address was; customers sign in by phone), so staff are warned
+             * here instead: an email sent to this address reaches all of
+             * them, and it says nothing about who the account belongs to.
+             */
+            'email_shared_with' => self::sameEmailCount($customer),
             'phone_verified' => $customer->getAttribute('phone_verified_at') !== null,
             'account' => $user instanceof User ? [
                 // The login, for suspending or reinstating it through the
@@ -233,5 +242,17 @@ final class CustomerProfile
         }
 
         return $user->isSuspended() ? 'suspended' : 'active';
+    }
+
+    /** Other customers with the same email, by lower-case comparison. */
+    private static function sameEmailCount(Customer $customer): int
+    {
+        $email = trim((string) $customer->getAttribute('email'));
+
+        if ($email === '') {
+            return 0;
+        }
+
+        return Customer::query()->whereRaw('lower(email) = ?', [mb_strtolower($email)])->whereKeyNot($customer->getKey())->count();
     }
 }

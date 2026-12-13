@@ -22,6 +22,8 @@ export type CustomerRow = {
 export type CustomerProfile = CustomerRow & {
   first_name: string | null;
   last_name: string | null;
+  /** Other customer accounts with the same email (staging report, S20). */
+  email_shared_with?: number;
   phone_verified: boolean;
   account: {
     id: string;
