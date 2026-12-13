@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Application\Devices\PushMonitor;
 use App\Application\Notifications\LiveActivities;
 use App\Domain\Providers\PushGateway;
 use App\Models\LiveActivityToken;
@@ -14,6 +15,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Sends an order's current state to its iPhone Live Activities.
@@ -90,5 +92,15 @@ final class SendLiveActivityUpdate implements ShouldQueue
         if ($ended) {
             LiveActivityToken::where('order_id', $this->orderId)->delete();
         }
+    }
+
+    /**
+     * Every try failed: nothing was handed over, so no phone gets it. Said
+     * loudly (log, Push health page, alert) instead of only landing among
+     * the failed jobs.
+     */
+    public function failed(Throwable $e): void
+    {
+        app(PushMonitor::class)->handoverFailed('live activity', $e, null);
     }
 }

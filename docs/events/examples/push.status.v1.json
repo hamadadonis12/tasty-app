@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "kind": "status",
+  "instance": "push-notifications-1",
+  "started_at": "2026-12-13T08:00:00.000Z",
+  "at": "2026-12-13T09:15:00.000Z",
+  "reading": true,
+  "providers": {
+    "fcm": { "configured": true, "project_id": "tastylife-staging" },
+    "hms": { "configured": false },
+    "apns": { "configured": false, "environment": "production" },
+    "apns_voip": { "configured": false }
+  },
+  "counts": { "notifications": 42, "delivered": 40, "failed": 2, "unregistered": 1, "expired": 0 },
+  "last_notification_at": "2026-12-13T09:14:12.000Z",
+  "last_failure": {
+    "at": "2026-12-13T09:10:03.000Z",
+    "service": "fcm",
+    "error": "apns_auth_error: Apple refused Firebase; upload the Apple key (.p8) in Firebase Cloud Messaging for this iPhone app (HTTP 401 THIRD_PARTY_AUTH_ERROR)"
+  }
+}

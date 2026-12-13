@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Application\Devices\PushMonitor;
 use App\Application\Notifications\Broadcasts;
 use App\Domain\Providers\PushGateway;
 use App\Models\Broadcast;
@@ -112,6 +113,11 @@ final class SendBroadcastBatch implements ShouldQueue
 
     public function failed(?Throwable $e): void
     {
+        // Shown on the admin Push health page and alerted, not only here.
+        if ($e !== null) {
+            app(PushMonitor::class)->handoverFailed('message to many', $e);
+        }
+
         $broadcast = Broadcast::query()->find($this->broadcastId);
 
         if ($broadcast !== null) {

@@ -1095,5 +1095,10 @@
   "photo": "photo",
   "Open the document and look at it before accepting it.": "Ouvrez le document et regardez-le avant de l’accepter.",
   "Open every document before approving. Not opened yet: :documents.": "Ouvrez chaque document avant d’approuver. Pas encore ouverts : :documents.",
-  "Switch this fee rule off before deleting it.": "Désactivez cette règle de frais avant de la supprimer."
+  "Switch this fee rule off before deleting it.": "Désactivez cette règle de frais avant de la supprimer.",
+  "No account has this phone number or email.": "Aucun compte n’a ce numéro de téléphone ou cet e-mail.",
+  "This person has the app but no phone with a push token. On the phone, allow notifications for the app and open it again.": "Cette personne a l’application mais aucun téléphone avec un jeton de notification. Sur le téléphone, autorisez les notifications pour l’application puis rouvrez-la.",
+  "This person has no phone signed in to this app.": "Cette personne n’a aucun téléphone connecté à cette application.",
+  "Test notification": "Notification de test",
+  "This is a test from TastyLife. If you can read it, notifications work on this phone.": "Ceci est un test de TastyLife. Si vous pouvez le lire, les notifications fonctionnent sur ce téléphone."
 }

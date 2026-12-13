@@ -6,6 +6,7 @@ use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
 use App\Http\Api\V1\Admin\FinanceOverviewController as AdminFinanceOverviewController;
 use App\Http\Api\V1\Admin\LiveOperationsController as AdminLiveOperationsController;
 use App\Http\Api\V1\Admin\MarketingController as AdminMarketingController;
+use App\Http\Api\V1\Admin\PushHealthController as AdminPushHealthController;
 use App\Http\Api\V1\Admin\SupportChatController as AdminSupportChatController;
 use App\Http\Api\V1\Admin\SupportRefundController as AdminSupportRefundController;
 use App\Http\Api\V1\Admin\VoucherController as AdminVoucherController;
@@ -63,6 +64,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             Route::post('batches/{batch}/close', [AdminVoucherController::class, 'closeBatch'])->whereUuid('batch')->name('batches.close');
         });
 
+        // Push health: is the push service running and set up, phones with a token, last results, a test.
+        Route::get('push-health', [AdminPushHealthController::class, 'show'])->name('push-health.show');
+        Route::post('push-health/test', [AdminPushHealthController::class, 'test'])->middleware('throttle:account-actions')->name('push-health.test');
+        Route::get('push-health/test/{notification}', [AdminPushHealthController::class, 'testResults'])->whereUuid('notification')->name('push-health.test.results');
+
         // Marketing: segments and campaigns.
         Route::prefix('marketing')->name('marketing.')->group(function (): void {
             Route::get('segments', [AdminMarketingController::class, 'segments'])->name('segments.index');
@@ -82,6 +88,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
                 ->middleware(['throttle:account-actions', 'idempotency'])->name('campaigns.act');
             Route::post('campaigns/{campaign}/test', [AdminMarketingController::class, 'test'])
                 ->whereUuid('campaign')->middleware('throttle:account-actions')->name('campaigns.test');
+
+            // Ready-made campaigns (cart left, first order, gone quiet, birthday, lunchtime), added as drafts.
+            Route::get('templates', [AdminMarketingController::class, 'templates'])->name('templates.index');
+            Route::post('templates/{template}', [AdminMarketingController::class, 'addTemplate'])
+                ->where('template', '[a-z_]+')->middleware('idempotency')->name('templates.store');
 
             Route::get('test-recipients', [AdminMarketingController::class, 'testRecipients'])->name('test-recipients.index');
             Route::post('test-recipients', [AdminMarketingController::class, 'addTestRecipient'])->name('test-recipients.store');

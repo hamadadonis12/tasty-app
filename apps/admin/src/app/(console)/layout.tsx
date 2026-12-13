@@ -95,6 +95,8 @@ const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey;
       { href: "/app-settings", label: "nav.appSettings", icon: "settings", needs: "admin.feature.manage" },
       // Its own permission, so operations can post an incident (staging report, finding 3).
       { href: "/status-page", label: "nav.statusPage", icon: "alert", needs: "admin.status_page.manage" },
+      // Is the push service running and set up, phones with a token, last results, a test (owner request, 13 Dec 2026).
+      { href: "/push-health", label: "nav.pushHealth", icon: "bell", needs: "admin.feature.manage" },
       // Partner API keys and webhooks (tracker G-126).
       { href: "/partners", label: "nav.partners", icon: "plug", needs: "admin.partner.manage" },
       // POS integrations (docs/integrations/pos-api.md).

@@ -8,6 +8,7 @@ import { noReporter, type ErrorReporter } from './sentry.ts';
 import { childSpan, readTrace, traceHeaders } from './trace.ts';
 import type { PushService } from './contract.ts';
 import type { Sender } from './senders/types.ts';
+import type { StatusBoard } from './status.ts';
 
 const { Kafka } = kafkaPackage.KafkaJS;
 
@@ -24,6 +25,12 @@ export interface ServiceOptions {
   retryDelaysMs?: number[];
   /** Sentry, when SENTRY_DSN is set. */
   reporter?: ErrorReporter;
+  /**
+   * What the service says about itself. Written to the results topic at
+   * start and every config.statusIntervalSeconds, so the API's Push health
+   * page knows it is running and which providers have keys.
+   */
+  status?: StatusBoard;
 }
 
 /**
@@ -35,7 +42,7 @@ export interface ServiceOptions {
  * losing it. A message that cannot be read at all goes to the dead-letter
  * topic with the reason, and reading carries on.
  */
-export async function startService({ config, senders, log, retryDelaysMs, reporter = noReporter }: ServiceOptions): Promise<RunningService> {
+export async function startService({ config, senders, log, retryDelaysMs, reporter = noReporter, status }: ServiceOptions): Promise<RunningService> {
   const kafka = new Kafka({ kafkaJS: { clientId: config.clientId, brokers: config.brokers, logLevel: kafkaPackage.KafkaJS.logLevel.WARN } });
 
   await ensureTopics(kafka, config, log);
@@ -82,6 +89,7 @@ export async function startService({ config, senders, log, retryDelaysMs, report
       }
 
       const results = await deliver(notification, { senders, log: withContext(mlog, { notification_id: notification.id }), retryDelaysMs });
+      status?.record(results);
 
       if (results.length > 0) {
         await producer.send({
@@ -119,10 +127,28 @@ export async function startService({ config, senders, log, retryDelaysMs, report
 
   log.info('push notification service started', { brokers: config.brokers, topic: config.notificationsTopic, group: config.groupId });
 
+  // Tell the API we are here, and again every minute. A status that cannot
+  // be written is logged and tried at the next tick; it never stops sending.
+  const announce = async () => {
+    if (!status) return;
+    const message = status.snapshot(running && !crashed);
+    try {
+      await producer.send({ topic: config.resultsTopic, messages: [{ key: `status:${message.instance}`, value: JSON.stringify(message) }] });
+    } catch (e) {
+      log.warn('status not written', { error: e instanceof Error ? e.message : String(e) });
+    }
+  };
+  await announce();
+  const ticker = status ? setInterval(() => void announce(), config.statusIntervalSeconds * 1000) : null;
+  ticker?.unref();
+
   return {
     healthy: () => running && !crashed,
     async stop() {
+      if (ticker) clearInterval(ticker);
       running = false;
+      // The last word: no longer reading.
+      await announce();
       await consumer.disconnect().catch(() => {});
       await producer.disconnect().catch(() => {});
     },

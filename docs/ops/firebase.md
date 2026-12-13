@@ -107,9 +107,11 @@ and Analytics in the driver app too.
 2. **Server key for sending pushes (secret, never in git or chat).** Firebase >
    Project settings > Service accounts > Firebase Admin SDK > "Generate new
    private key" (one for production, one for staging). On the server, save it
-   as `deploy/secrets/firebase-service-account.json` (or the path set in
-   `FIREBASE_CREDENTIALS` for the push service), readable only by the push
-   service, encrypted with SOPS like the other secrets. Never commit it.
+   as `deploy/secrets/firebase.json` and set
+   `FCM_CREDENTIALS=/run/secrets/tastylife/firebase.json` in `deploy/.env`
+   (the push service reads `FCM_CREDENTIALS`; there is no
+   `FIREBASE_CREDENTIALS`). Readable only by root and the push service; never
+   commit it. Step by step, with checks: [push-checklist.md](push-checklist.md).
 3. **Limit the keys (recommended).** Google Cloud console > APIs & Services >
    Credentials: for the Android key add the two package names and the release
    SHA-256 fingerprint; for the iOS key add the two bundle IDs.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Application\Devices\PushMonitor;
 use App\Application\Notifications\CampaignDelivery;
 use App\Models\MarketingRun;
 use DateTimeInterface;
@@ -76,6 +77,11 @@ final class SendCampaignBatch implements ShouldQueue
 
     public function failed(?Throwable $e): void
     {
+        // Shown on the admin Push health page and alerted, not only here.
+        if ($e !== null) {
+            app(PushMonitor::class)->handoverFailed('campaign batch', $e);
+        }
+
         MarketingRun::query()->whereKey($this->runId)
             ->where('generation', $this->generation)
             ->whereIn('status', ['queued', 'sending'])

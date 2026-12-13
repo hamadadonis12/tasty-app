@@ -8,6 +8,7 @@ use App\Application\Audit\AuditLogger;
 use App\Application\Notifications\CampaignAttribution;
 use App\Application\Notifications\CampaignAudience;
 use App\Application\Notifications\Campaigns;
+use App\Application\Notifications\CampaignTemplates;
 use App\Application\Notifications\SegmentRules;
 use App\Domain\Accounts\Permission;
 use App\Domain\Providers\PushSender;
@@ -41,6 +42,7 @@ final class MarketingController extends Controller
         private readonly CampaignAudience $audience,
         private readonly CampaignAttribution $attribution,
         private readonly AuditLogger $audit,
+        private readonly CampaignTemplates $templates,
     ) {}
 
     // --- Segments --------------------------------------------------------
@@ -245,6 +247,40 @@ final class MarketingController extends Controller
     }
 
     /** A staff member's customer account, by its phone number. */
+    // --- Ready-made campaigns ---------------------------------------------
+
+    /**
+     * The ready-made automatic campaigns (cart left, first order, gone
+     * quiet, birthday, daily lunchtime offer), in English and French, and
+     * the campaign made from each if it was added.
+     */
+    public function templates(Request $request): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminMarketingManage);
+
+        return ApiResponse::data($this->templates->list());
+    }
+
+    /**
+     * Add a ready-made campaign as a draft: off until someone launches it
+     * from its page. Adding it twice returns the one already added.
+     */
+    public function addTemplate(Request $request, string $template): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminMarketingManage);
+        if (! array_key_exists($template, CampaignTemplates::all())) {
+            throw DomainException::of(ErrorCode::NotFound);
+        }
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $added = $this->templates->add($template, $actor);
+
+        return ApiResponse::data($this->campaign($added['campaign']->load('segment')) + [
+            'variants' => $added['campaign']->variants()->get()->map(fn (MarketingVariant $v): array => $this->variant($v))->values()->all(),
+        ], status: $added['created'] ? 201 : 200);
+    }
+
     public function addTestRecipient(Request $request): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminMarketingManage);

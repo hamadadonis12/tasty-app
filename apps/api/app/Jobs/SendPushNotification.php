@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Application\Devices\PushMonitor;
 use App\Domain\Providers\PushGateway;
 use App\Models\DeviceToken;
 use Illuminate\Bus\Queueable;
@@ -13,6 +14,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * One notification to every phone a person has with a push token.
@@ -107,5 +109,15 @@ final class SendPushNotification implements ShouldQueue
         }
 
         return $device->getAttribute('platform') === 'huawei' ? 'hms' : 'fcm';
+    }
+
+    /**
+     * Every try failed: nothing was handed over, so no phone gets it. Said
+     * loudly (log, Push health page, alert) instead of only landing among
+     * the failed jobs.
+     */
+    public function failed(Throwable $e): void
+    {
+        app(PushMonitor::class)->handoverFailed('notification', $e, $this->userId);
     }
 }

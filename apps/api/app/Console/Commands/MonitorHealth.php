@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Application\Devices\PushHealth;
 use App\Application\Monitoring\HealthSignals;
 use App\Jobs\WorkerHeartbeat;
 use Illuminate\Console\Command;
@@ -34,7 +35,24 @@ final class MonitorHealth extends Command
         'default' => 'Background work is late.',
     ];
 
-    public function handle(HealthSignals $health): int
+    /**
+     * Push problems worth waking someone for (Push health page, owner
+     * request 13 Dec 2026). "No phone has a token yet" and "Kafka is not
+     * set up" are shown on the page only: both are normal before launch.
+     */
+    private const PUSH_ALERTS = [
+        'switched_off' => 'The push-notifications switch (admin console, Switches) is off (or on for only some people): order and offer pushes are not sent.',
+        'api_fcm_missing' => 'Push notifications are not sent: Kafka is not set up and FCM_CREDENTIALS is not set on the API.',
+        'service_never_heard' => 'The push service has never reported. Is the push-notifications container running, and the push-results reader?',
+        'service_silent' => 'No word from the push service for over five minutes: phones are probably not getting notifications. Check the push-notifications and push-results containers.',
+        'service_not_reading' => 'The push service is running but not reading notifications from Kafka.',
+        'fcm_missing' => 'The push service has no Firebase key (FCM_CREDENTIALS): iPhone and Android notifications are not sent.',
+        'apple_key_missing' => 'Apple refused Firebase for iPhone notifications: upload the Apple key (.p8) in Firebase > Project settings > Cloud Messaging.',
+        'handover_failing' => 'Push notifications could not be handed over to Kafka in the last hour and were not sent.',
+        'outbox_backlog' => 'Campaign push notifications have been waiting over five minutes to reach Kafka. Is the outbox-relay container running?',
+    ];
+
+    public function handle(HealthSignals $health, PushHealth $push): int
     {
         $signals = $health->read();
         $limits = config('monitoring.alerts');
@@ -103,6 +121,14 @@ final class MonitorHealth extends Command
                 $alerts["queue:{$queue}"] = sprintf('%d job(s) waiting on the %s queue; the oldest has waited %d seconds (limit %d). %s',
                     $figures['waiting'], $queue, $figures['oldest_wait_seconds'], $maxWait,
                     self::WHAT_WAITS[$queue] ?? 'Its jobs are late.');
+            }
+        }
+
+        // A development machine without Kafka or Firebase is not an outage.
+        $pushProblems = config('services.kafka.brokers') !== [] || app()->isProduction() ? $push->problems() : [];
+        foreach ($pushProblems as $problem) {
+            if (isset(self::PUSH_ALERTS[$problem])) {
+                $alerts["push:{$problem}"] = self::PUSH_ALERTS[$problem].' See Push health in the admin console.';
             }
         }
 

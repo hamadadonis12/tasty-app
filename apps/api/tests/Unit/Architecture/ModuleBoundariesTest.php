@@ -120,6 +120,7 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/BroadcastController.php' => 'Notifications',
         // Customer segments and marketing campaigns (close-out).
         'Api/V1/Admin/MarketingController.php' => 'Notifications',
+        'Api/V1/Admin/PushHealthController.php' => 'Notifications',
         // An order's in-app calls, for support (docs/ops/in-app-calls.md).
         'Api/V1/Admin/CallLogController.php' => 'Fulfilment',
         // An order's chat between customer and driver, for support (docs/ops/order-chat.md).

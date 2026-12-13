@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Application\Devices\PushMonitor;
 use App\Domain\Providers\PushGateway;
 use App\Models\DeviceToken;
 use Illuminate\Bus\Queueable;
@@ -12,6 +13,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Makes a phone ring for an in-app call, or stop ringing
@@ -113,5 +115,15 @@ final class SendCallPush implements ShouldQueue
             'data' => array_map('strval', ['type' => $this->type] + $this->data),
             'deliveries' => $deliveries,
         ]);
+    }
+
+    /**
+     * Every try failed: nothing was handed over, so no phone gets it. Said
+     * loudly (log, Push health page, alert) instead of only landing among
+     * the failed jobs.
+     */
+    public function failed(Throwable $e): void
+    {
+        app(PushMonitor::class)->handoverFailed('call', $e, $this->userId);
     }
 }
