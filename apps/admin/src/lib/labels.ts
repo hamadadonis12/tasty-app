@@ -26,3 +26,16 @@ export function humanise(code: string): string {
   const text = words.join(" · ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
+
+/**
+ * A reason that may be a code the system wrote ("auto_accepted") or words a
+ * person typed (staging report, P12): a known code in words, anything else
+ * as it was written. Unlike codeLabel, an unknown value is never reshaped -
+ * it is somebody's sentence.
+ */
+export function reasonLabel(t: Translator, kind: string, reason: string | null | undefined): string {
+  if (reason === null || reason === undefined || reason === "") return "—";
+
+  const key = `${kind}.${reason}`;
+  return key in en ? t(key as MessageKey) : reason;
+}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { codeLabel } from "@/lib/labels";
+import { codeLabel, reasonLabel } from "@/lib/labels";
 
 import { DeliveryControls } from "@/components/delivery-controls";
 import { DeliveryProof } from "@/components/delivery-proof";
@@ -163,7 +163,7 @@ export default async function DeliveryPage({
                             {codeLabel(t, "stage", event.from)} → <span className="font-medium">{codeLabel(t, "stage", event.to)}</span>
                           </td>
                           <td className="py-2 pr-3">{codeLabel(t, "actor", event.actor_type)}</td>
-                          <td className="py-2 pr-3 text-black/70">{event.reason ?? "—"}</td>
+                          <td className="py-2 pr-3 text-black/70">{reasonLabel(t, "historyReason", event.reason)}</td>
                         </tr>
                       ))}
                     </Table>

@@ -68,8 +68,13 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
       <PageHeader
         title={t("offers.title")}
         description={t("offers.description")}
-        badges={settings.require_approval ? <Pill tone="info">{t("offers.approvalOn")}</Pill> : <Pill>{t("offers.approvalOff")}</Pill>}
+        badges={settings.require_approval ? <Pill tone="info">{t("offers.approvalOn")}</Pill> : <Pill tone="warn">{t("offers.approvalOff")}</Pill>}
       />
+
+      {/* Said plainly when offers skip the check (staging report, S23). */}
+      {!settings.require_approval && (
+        <div role="note" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t("offers.liveWithoutCheck")}</div>
+      )}
 
       <Card title={t("offers.settingTitle")} description={settings.require_approval ? t("offers.settingOnHint") : t("offers.settingOffHint")}>
         <ActionForm

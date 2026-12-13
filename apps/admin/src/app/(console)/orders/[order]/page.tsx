@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { codeLabel } from "@/lib/labels";
+import { codeLabel, reasonLabel } from "@/lib/labels";
 
 import { Card, Pill, Table } from "@/components/ui";
 import { DecisionForm } from "@/components/decision-form";
@@ -226,8 +226,9 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
                         {e.from ? `${codeLabel(t, "orderStatus", e.from)} → ` : ""}
                         {codeLabel(t, "orderStatus", e.to)}
                       </td>
-                      <td className="py-2 pr-3">{e.by_name ?? (e.by ? t(`actor.${e.by}` as Parameters<typeof t>[0]) : "—")}</td>
-                      <td className="py-2 pr-3">{e.reason ?? "—"}</td>
+                      <td className="py-2 pr-3">{e.by_name ?? codeLabel(t, "actor", e.by)}</td>
+                      {/* Codes the system writes in words (staging report, P12). */}
+                      <td className="py-2 pr-3">{reasonLabel(t, "historyReason", e.reason)}</td>
                     </tr>
                   ))}
                 </Table>
