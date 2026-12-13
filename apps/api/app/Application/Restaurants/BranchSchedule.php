@@ -95,25 +95,39 @@ final class BranchSchedule
     }
 
     /**
-     * When the service running now ends, or null when the branch is closed.
-     * "Pause for the rest of the day" pauses until the last service that
-     * started today ends (restaurant ops, item 2).
+     * When today's service ends, or null when no service is left today.
+     * "Pause for the rest of the day" and busy mode last until the last
+     * service that starts today ends (restaurant ops, item 2), even past
+     * midnight; inside a service that began yesterday, until that one ends.
      */
     public function endOfTodaysTrading(Branch $branch, ?CarbonImmutable $at = null): ?CarbonImmutable
     {
         $at ??= CarbonImmutable::now('UTC');
-        $tomorrow = $at->setTimezone($this->timezone($branch))->startOfDay()->addDay()->utc();
+        $today = $at->setTimezone($this->timezone($branch))->startOfDay();
+        $tomorrow = $today->addDay()->utc();
         $end = null;
 
         // Windows from the weekly hours and special days, closures ignored:
         // the pause is itself the closure.
-        foreach ($this->tradingWindows($branch, $at, null) as [$start, $stop]) {
+        $windows = $this->tradingWindows($branch, $at, null);
+
+        // At 01:00 inside last night's service (18:00 to 02:00), "today's
+        // service" is that one: it ends at 02:00, not after tonight's.
+        foreach ($windows as [$start, $stop]) {
+            if ($start->lt($today->utc()) && $start->lte($at) && $stop->gt($at)) {
+                return $stop->min($at->addDay());
+            }
+        }
+
+        foreach ($windows as [$start, $stop]) {
             if ($stop->gt($at) && $start->lt($tomorrow)) {
                 $end = $end === null ? $stop : $end->max($stop);
             }
         }
 
-        return $end;
+        // Days open round the clock join into one long window; stop a day
+        // later at the most so nothing "for today" runs on for weeks.
+        return $end?->min($at->addDay());
     }
 
     /**

@@ -1040,5 +1040,6 @@
     "You work in some cities only, so you can only give the cities you work in.": "Vous ne travaillez que dans certaines villes : vous ne pouvez donner que ces villes.",
     "This administrator works in cities you do not. Ask someone who works in all of them.": "Cet administrateur travaille dans des villes qui ne sont pas les vôtres. Demandez à quelqu’un qui travaille dans toutes.",
     "Ready-made roles cannot be changed. Make your own role instead.": "Les rôles prêts à l’emploi ne peuvent pas être modifiés. Créez plutôt votre propre rôle.",
-    "A role with this name already exists.": "Un rôle porte déjà ce nom."
+    "A role with this name already exists.": "Un rôle porte déjà ce nom.",
+    "The branch has no more opening hours today, so there is no service to mark as busy.": "L'établissement n'a plus d'heures d'ouverture aujourd'hui : il n'y a pas de service à signaler comme chargé."
 }
