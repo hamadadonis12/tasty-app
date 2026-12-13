@@ -245,9 +245,6 @@ final class AuthController extends Controller
 
         $user = $request->user();
         $token = $user?->currentAccessToken();
-        // The inbox, push devices, help requests and ratings, each from the
-        // module that keeps them (Privacy\PersonalData).
-        $kept = app(PersonalData::class)->export((int) $customer->getAttribute('user_id'), (int) $customer->getKey());
 
         if (! $user instanceof User || ! $token instanceof PersonalAccessToken) {
             throw DomainException::of(ErrorCode::Forbidden, message: __('Only an app sign-in can be refreshed.'));
@@ -285,6 +282,9 @@ final class AuthController extends Controller
         $loyalty = LoyaltyEntry::where('customer_id', $customer->id)->orderBy('id')->get();
         $user = $request->user();
         $token = $user?->currentAccessToken();
+        // The inbox, push devices, help requests and ratings, each from the
+        // module that keeps them (Privacy\PersonalData).
+        $kept = app(PersonalData::class)->export((int) $customer->getAttribute('user_id'), (int) $customer->getKey());
 
         app(AuditLogger::class)->record('customer.data_exported', subject: $customer, actor: $request->user());
 
