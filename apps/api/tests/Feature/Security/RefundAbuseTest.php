@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Security;
 
+use App\Application\Payments\PaymentService;
 use App\Domain\Accounts\AdminRole;
 use App\Domain\Payments\PaymentStatus;
+use App\Domain\Shared\Exceptions\DomainException;
 use App\Jobs\RefundPayment;
 use App\Models\Dispute;
 use App\Models\LoyaltyEntry;
@@ -135,6 +137,24 @@ final class RefundAbuseTest extends TestCase
             ->assertJsonPath('error.details.given_back_minor', 300000);
         $this->assertNull($payment->fresh()?->refund_required_at);
         Queue::assertNotPushed(RefundPayment::class);
+    }
+
+    #[Test]
+    public function the_payment_service_refuses_it_too_on_the_locked_order(): void
+    {
+        // The check that holds when the chat's own check raced a settlement.
+        Queue::fake();
+        $payment = $this->paid();
+        $this->reportMissingFries()->assertCreated()->assertJsonPath('data.result.outcome', 'points');
+
+        try {
+            app(PaymentService::class)->refundForSupport($this->order, User::factory()->admin()->create()->id, 'Order arrived cold');
+            $this->fail('A full refund on top of points was taken.');
+        } catch (DomainException $e) {
+            $this->assertSame(300000, $e->details['given_back_minor']);
+        }
+
+        $this->assertNull($payment->fresh()?->refund_required_at);
     }
 
     #[Test]

@@ -82,6 +82,13 @@ final class AutoResolution
             // together cannot both slip under the daily limit.
             DB::select('select pg_advisory_xact_lock(hashtext(?))', ['auto-resolution:customer:'.$order->customer_id]);
 
+            // The report, then its order, in the order a decision by support
+            // takes them (Disputes::transition): a refund from a support chat
+            // locks the order too, so it cannot land between the check of
+            // what was already given back and the points (security review).
+            Dispute::query()->whereKey($dispute->getKey())->lockForUpdate()->first(['id']);
+            $order = Order::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
+
             $rules = $this->rules();
             $reason = (string) $dispute->getAttribute('reason_code');
             $rule = is_array($rules['reasons'][$reason] ?? null) ? $rules['reasons'][$reason] : null;
