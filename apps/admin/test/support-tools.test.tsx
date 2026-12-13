@@ -125,7 +125,7 @@ describe("a customer's page (G-129)", () => {
       ["", "late_order", "missing_item", "wrong_item", "quality", "other"],
     );
     // No discount code from here without the right to manage codes (plan A2).
-    assert.equal(view.container.querySelector('a[href^="/growth?customer="]'), null);
+    assert.equal(view.container.querySelector('a[href^="/vouchers?customer="]'), null);
     assert.ok(view.get('input[name="user"][value="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"]'));
   });
 
@@ -133,7 +133,7 @@ describe("a customer's page (G-129)", () => {
     apiAnswers(customerApi(["admin.order.view", "admin.growth.manage"]));
     view = await render(await CustomerPage({ params: Promise.resolve({ customer: CUSTOMER }), searchParams: Promise.resolve({}) }));
 
-    assert.ok(view.get(`a[href="/growth?customer=${CUSTOMER}#new-code"]`));
+    assert.ok(view.get(`a[href="/vouchers?customer=${CUSTOMER}#new-code"]`));
     assert.match(view.text(), /Give this customer a discount code/);
   });
 
