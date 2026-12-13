@@ -359,16 +359,35 @@ final class Disputes
      */
     public static function givenBack(Order $order): int
     {
+        return self::givenBackOn((int) $order->getKey());
+    }
+
+    /** givenBack() for an order known by its id (MoneyGivenBack). */
+    public static function givenBackOn(int $orderId): int
+    {
         $disputes = (int) Dispute::query()
-            ->where('order_id', $order->getKey())
+            ->where('order_id', $orderId)
             ->where('status', 'resolved')
             ->whereIn('resolution_code', self::GIVEN_BACK)
             ->sum('resolution_amount_minor');
 
+        /*
+         * A payment counts from the moment it is flagged to go back, not
+         * only once the provider has been asked (security review). Between
+         * a support refund or a cancellation and the refund being sent - a
+         * queue that has not run yet, a provider error being retried, no
+         * provider connected - the payment used to count as nothing, so the
+         * automatic rules added points on top of a full refund and support
+         * could agree a second refund past what the order cost. A flagged
+         * payment goes back whole: the providers take no partial refunds.
+         * A late success (paid for a payment already given up on) is not
+         * money for this order and is left out.
+         */
         $payments = (int) Payment::query()
-            ->where('order_id', $order->getKey())
+            ->where('order_id', $orderId)
             ->where('purpose', Payment::FOR_ORDER)
-            ->where(fn ($q) => $q->whereNotNull('refund_requested_at')->orWhereNotNull('refunded_at')->orWhere('status', PaymentStatus::Refunded->value))
+            ->where(fn ($q) => $q->whereNotNull('refund_requested_at')->orWhereNotNull('refunded_at')->orWhere('status', PaymentStatus::Refunded->value)
+                ->orWhere(fn ($flagged) => $flagged->whereNotNull('refund_required_at')->whereNull('late_succeeded_at')))
             ->sum('amount_centimes');
 
         return max($disputes, $payments);

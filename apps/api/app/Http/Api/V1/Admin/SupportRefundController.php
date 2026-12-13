@@ -7,6 +7,7 @@ namespace App\Http\Api\V1\Admin;
 use App\Application\Audit\AuditLogger;
 use App\Application\Payments\PaymentService;
 use App\Domain\Accounts\Permission;
+use App\Domain\Disputes\MoneyGivenBack;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
@@ -57,6 +58,26 @@ final class SupportRefundController extends Controller
             throw DomainException::of(ErrorCode::ValidationFailed, [
                 'order' => [__('This payment is above your limit. Ask finance to give it back.')],
                 'limit_minor' => $limit,
+                'currency' => $currency,
+            ]);
+        }
+
+        /*
+         * The whole payment goes back, so nothing may have been given back
+         * on this order already (security review): a report settled in
+         * points, or a refund agreed on a report, plus the full payment
+         * came to more than the customer paid. The report's own amount is
+         * then what support adjusts, not the payment.
+         */
+        $already = app(MoneyGivenBack::class)->onOrder((int) $model->getKey());
+        if ($already > 0) {
+            $this->audit->record('order.support_refund_refused', $model, $request->user(), trim($validated['reason']), null, [
+                'amount_minor' => $amount, 'currency' => $currency, 'given_back_minor' => $already,
+            ]);
+
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'order' => [__('Part of this order was already made good on a reported problem. Settle the rest on that report, not with a full refund.')],
+                'given_back_minor' => $already,
                 'currency' => $currency,
             ]);
         }

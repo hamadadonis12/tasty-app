@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Audit\AuditLogger;
 use App\Application\Disputes\AutoResolution;
 use App\Application\Disputes\DisputePhotos;
 use App\Application\Disputes\Disputes;
@@ -81,7 +82,10 @@ final class DisputeController extends Controller
             'note' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $updated = $disputes->transition($this->find($dispute), $validated['status'], $request->user(),
+        $model = $this->find($dispute);
+        $this->withinRefundLimit($request, $model, $validated);
+
+        $updated = $disputes->transition($model, $validated['status'], $request->user(),
             $validated['resolution_code'] ?? null,
             isset($validated['resolution_amount_minor']) ? (int) $validated['resolution_amount_minor'] : null,
             $validated['note'] ?? null);
@@ -180,6 +184,42 @@ final class DisputeController extends Controller
         }
 
         return $out;
+    }
+
+    /**
+     * Money given on a report is held to the same limit as a refund from a
+     * support chat (security review): up to support.chat.refund_limit_minor
+     * with the dispute permission, above it the finance permission too.
+     * Without this a support agent could give back any amount, or credit a
+     * restaurant any amount, simply by resolving a report.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function withinRefundLimit(Request $request, Dispute $dispute, array $validated): void
+    {
+        $amount = (int) ($validated['resolution_amount_minor'] ?? 0);
+
+        if ($validated['status'] !== 'resolved' || ($validated['resolution_code'] ?? null) === 'no_action' || $amount <= 0) {
+            return;
+        }
+
+        $currency = (string) ($dispute->getAttribute('currency') ?? 'CDF');
+        $limit = (int) (config('support.chat.refund_limit_minor')[$currency] ?? 0);
+
+        if ($amount <= $limit || $request->user()->hasPermissionTo(Permission::AdminFinanceManage->value)) {
+            return;
+        }
+
+        app(AuditLogger::class)->record('dispute.resolution_refused', $dispute, $request->user(), $validated['note'] ?? null, null, [
+            'resolution_code' => $validated['resolution_code'] ?? null,
+            'amount_minor' => $amount, 'currency' => $currency, 'limit_minor' => $limit,
+        ]);
+
+        throw DomainException::of(ErrorCode::ValidationFailed, [
+            'resolution_amount_minor' => [__('This amount is above your limit. Ask finance to settle it.')],
+            'limit_minor' => $limit,
+            'currency' => $currency,
+        ]);
     }
 
     private function find(string $publicId): Dispute
