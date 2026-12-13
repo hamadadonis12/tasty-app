@@ -245,6 +245,9 @@ final class AuthController extends Controller
 
         $user = $request->user();
         $token = $user?->currentAccessToken();
+        // The inbox, push devices, help requests and ratings, each from the
+        // module that keeps them (Privacy\PersonalData).
+        $kept = app(PersonalData::class)->export((int) $customer->getAttribute('user_id'), (int) $customer->getKey());
 
         if (! $user instanceof User || ! $token instanceof PersonalAccessToken) {
             throw DomainException::of(ErrorCode::Forbidden, message: __('Only an app sign-in can be refreshed.'));
@@ -348,10 +351,15 @@ final class AuthController extends Controller
                 'code' => ReferralCode::where('customer_id', $customer->id)->value('code'),
                 'friends_invited' => Referral::where('referrer_customer_id', $customer->id)->count(),
             ],
-        ]
-            // The inbox, push devices, help requests and ratings, each from
-            // the module that keeps them.
-            + app(PersonalData::class)->export((int) $customer->getAttribute('user_id'), (int) $customer->getKey()));
+            /** @var list<array{type: string, title: string, body: string, read: bool, at: string}> */
+            'notifications' => $kept['notifications'] ?? [],
+            /** @var list<array{platform: string, app: string, language: string, added_at: string|null, last_seen_at: string|null, removed_at: string|null}> */
+            'push_devices' => $kept['push_devices'] ?? [],
+            /** @var list<array{reference: string, topic: string, message: string|null, status: string, opened_at: string}> */
+            'support_cases' => $kept['support_cases'] ?? [],
+            /** @var list<array{restaurant: string|null, restaurant_score: int, driver_score: int|null, comment: string|null, at: string|null}> */
+            'ratings' => $kept['ratings'] ?? [],
+        ]);
     }
 
     /**
