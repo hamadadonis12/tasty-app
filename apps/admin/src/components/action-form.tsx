@@ -151,5 +151,5 @@ export function useKeptForm(dispatch: (form: FormData) => void, state: { ok: boo
     if (state?.ok) ref.current?.reset();
   }, [state]);
 
-  return { ref, onSubmit: keepValuesOnError(dispatch) };
+  return [ref, keepValuesOnError(dispatch)] as const;
 }

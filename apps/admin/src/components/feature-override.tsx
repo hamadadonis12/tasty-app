@@ -14,10 +14,10 @@ import { useKeptForm } from "@/components/action-form";
 export function FeatureOverride({ feature, current, city }: { feature: string; current: "on" | "off" | null; city?: string }) {
   const t = useT();
   const [state, submit, pending] = useActionState(setFeatureOverride, null);
-  const kept = useKeptForm(submit, state);
+  const [keptRef, keptSubmit] = useKeptForm(submit, state);
 
   return (
-    <form ref={kept.ref} onSubmit={kept.onSubmit} className="space-y-2 text-sm">
+    <form ref={keptRef} onSubmit={keptSubmit} className="space-y-2 text-sm">
       <input type="hidden" name="feature" value={feature} />
       {city !== undefined && <input type="hidden" name="city" value={city} />}
       <label className="block">

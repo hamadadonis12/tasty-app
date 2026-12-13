@@ -15,7 +15,7 @@ import { useKeptForm } from "@/components/action-form";
 export function ChatReplyBox({ chatId, language, canned }: { chatId: string; language: string; canned: CannedReply[] }) {
   const t = useT();
   const [state, submit, pending] = useActionState(replyToChat, null);
-  const kept = useKeptForm(submit, state);
+  const [keptRef, keptSubmit] = useKeptForm(submit, state);
   const [cannedId, setCannedId] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
 
@@ -27,7 +27,7 @@ export function ChatReplyBox({ chatId, language, canned }: { chatId: string; lan
 
   return (
     // React empties the box once the answer is sent.
-    <form ref={kept.ref} onSubmit={kept.onSubmit} className="space-y-2 text-sm">
+    <form ref={keptRef} onSubmit={keptSubmit} className="space-y-2 text-sm">
       <input type="hidden" name="chat" value={chatId} />
       <input type="hidden" name="canned_reply_id" value={cannedId} />
       {canned.length > 0 && (

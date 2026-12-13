@@ -36,7 +36,7 @@ export function KycDecision({
 }) {
   const t = useT();
   const [state, submit, pending] = useActionState(decideKyc, null);
-  const kept = useKeptForm(submit, state);
+  const [keptRef, keptSubmit] = useKeptForm(submit, state);
   // Nothing is chosen in advance: one click used to approve a driver nobody
   // had checked (audit AP-02).
   const [decision, setDecision] = useState("");
@@ -49,7 +49,7 @@ export function KycDecision({
         {t("src_c_kyc_decision.currently")} <span className="font-medium">{current}</span>.
       </p>
 
-      <form ref={kept.ref} onSubmit={kept.onSubmit} className="mt-3 space-y-3">
+      <form ref={keptRef} onSubmit={keptSubmit} className="mt-3 space-y-3">
         <input type="hidden" name="driver" value={driverId} />
 
         <div>

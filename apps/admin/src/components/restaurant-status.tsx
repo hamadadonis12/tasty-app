@@ -28,14 +28,14 @@ export function RestaurantStatusForm({
 }) {
   const t = useT();
   const [state, submit, pending] = useActionState(changeRestaurantStatus, null);
-  const kept = useKeptForm(submit, state);
+  const [keptRef, keptSubmit] = useKeptForm(submit, state);
   const [status, setStatus] = useState(current);
   // The current status and the moves the API allows, nothing else.
   const offered = (value: string) => allowed === undefined || value === current || allowed.includes(value);
 
   return (
     <Card title={t("src_c_restaurant_status.status")}>
-      <form ref={kept.ref} onSubmit={kept.onSubmit} className="space-y-3">
+      <form ref={keptRef} onSubmit={keptSubmit} className="space-y-3">
         <input type="hidden" name="restaurant" value={restaurantId} />
 
         <div>

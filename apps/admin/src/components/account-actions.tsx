@@ -15,11 +15,11 @@ const ACTIONS = ["suspend", "reinstate", "signout", "reset2fa"] as const;
 export function AccountActions({ userId, suspended }: { userId: string; suspended: boolean }) {
   const t = useT();
   const [state, submit, pending] = useActionState(accountAction, null);
-  const kept = useKeptForm(submit, state);
+  const [keptRef, keptSubmit] = useKeptForm(submit, state);
   const [action, setAction] = useState<(typeof ACTIONS)[number]>(suspended ? "reinstate" : "signout");
 
   return (
-    <form ref={kept.ref} onSubmit={kept.onSubmit} className="mt-2 flex flex-wrap items-end gap-2 text-sm">
+    <form ref={keptRef} onSubmit={keptSubmit} className="mt-2 flex flex-wrap items-end gap-2 text-sm">
       <input type="hidden" name="user" value={userId} />
       <select
         name="action"

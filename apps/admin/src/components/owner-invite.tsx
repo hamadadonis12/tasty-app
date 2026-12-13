@@ -24,7 +24,7 @@ export function OwnerInvite({
 }) {
   const t = useT();
   const [state, submit, pending] = useActionState(createOwner, null);
-  const kept = useKeptForm(submit, state);
+  const [keptRef, keptSubmit] = useKeptForm(submit, state);
 
   return (
     <Card title={t("src_c_owner_invite.add_an_owner")}>
@@ -32,7 +32,7 @@ export function OwnerInvite({
         {t("manual.ownerInviteIntro", { restaurant: restaurantName })}
       </p>
 
-      <form ref={kept.ref} onSubmit={kept.onSubmit} className="mt-3 space-y-3">
+      <form ref={keptRef} onSubmit={keptSubmit} className="mt-3 space-y-3">
         <input type="hidden" name="restaurant_id" value={restaurantId} />
 
         <div>

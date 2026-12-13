@@ -62,7 +62,7 @@ export function DecisionForm({
   }`;
 
   return (
-    <form ref={formRef} onSubmit={keepValuesOnError(send)} className={className}>
+    <form ref={formRef} onSubmit={(event) => keepValuesOnError(send)(event)} className={className}>
       {children}
 
       {confirm ? (

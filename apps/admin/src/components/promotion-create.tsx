@@ -17,7 +17,7 @@ const PLACEMENTS = [
 export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] }) {
   const t = useT();
   const [state, submit, pending] = useActionState(createPromotion, null);
-  const kept = useKeptForm(submit, state);
+  const [keptRef, keptSubmit] = useKeptForm(submit, state);
 
   if (restaurants.length === 0) {
     return (
@@ -31,7 +31,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
 
   return (
     <Card title={t("src_c_promotion_create.promote_a_restaurant")}>
-      <form ref={kept.ref} onSubmit={kept.onSubmit} className="grid gap-3 sm:grid-cols-2">
+      <form ref={keptRef} onSubmit={keptSubmit} className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label htmlFor="restaurant_id" className="block text-sm font-medium">
             {t("src_c_promotion_create.restaurant")}

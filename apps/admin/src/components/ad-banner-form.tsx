@@ -27,7 +27,7 @@ const input = "rounded-lg border border-black/20 px-2 py-1 text-sm";
 export function AdBannerForm({ choices, banner }: { choices: AdFormChoices; banner?: AdBanner }) {
   const t = useT();
   const [state, submit, pending] = useActionState<AdResult | null, FormData>(banner ? updateBanner : createBanner, null);
-  const kept = useKeptForm(submit, state);
+  const [keptRef, keptSubmit] = useKeptForm(submit, state);
   const [placement, setPlacement] = useState<string>(banner?.placement ?? "home_carousel");
   const [targetType, setTargetType] = useState<TargetType>(banner?.target.type ?? "restaurant");
   const [restaurant, setRestaurant] = useState<string>(banner?.target.restaurant_id ?? "");
@@ -49,7 +49,7 @@ export function AdBannerForm({ choices, banner }: { choices: AdFormChoices; bann
   }, [type, restaurant]);
 
   return (
-    <form ref={kept.ref} onSubmit={kept.onSubmit} className="grid gap-3 text-sm sm:grid-cols-2">
+    <form ref={keptRef} onSubmit={keptSubmit} className="grid gap-3 text-sm sm:grid-cols-2">
       <FormIdInput />
       {banner && (
         <>

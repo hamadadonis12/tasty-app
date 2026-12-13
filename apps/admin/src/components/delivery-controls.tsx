@@ -67,13 +67,13 @@ function Intervention({
 }) {
   const t = useT();
   const [state, submit, pending] = useActionState(action, null);
-  const kept = useKeptForm(submit, state);
+  const [keptRef, keptSubmit] = useKeptForm(submit, state);
 
   return (
     <Card title={title}>
       <p className="text-sm text-black/60">{explanation}</p>
 
-      <form ref={kept.ref} onSubmit={kept.onSubmit} className="mt-3 space-y-3">
+      <form ref={keptRef} onSubmit={keptSubmit} className="mt-3 space-y-3">
         <input type="hidden" name="delivery" value={deliveryId} />
 
         <div>
