@@ -31,14 +31,32 @@ export function money(centimes: number, currency: string = "CDF"): string {
   return `${digits} FC`;
 }
 
+/**
+ * The city named after a time, so nobody mistakes it for their own clock
+ * (staging report, findings 10, P10, D15): "07:35 Kinshasa". The header
+ * clock showed the viewer's time and every record Kinshasa time with no
+ * label, so an application sent at 08:35 in Beirut read 07:35.
+ */
+export function zoneLabel(timeZone: string = BUSINESS_TIME_ZONE): string {
+  return (timeZone.split("/").pop() ?? timeZone).replace(/_/g, " ");
+}
+
+/** "07:35 Kinshasa": a time in a city's zone, with the city named. */
+export function cityTime(date: Date, locale: Locale = "fr", timeZone: string = BUSINESS_TIME_ZONE, seconds = false): string {
+  const time = date.toLocaleTimeString(INTL[locale], {
+    hour: "2-digit",
+    minute: "2-digit",
+    ...(seconds ? { second: "2-digit" as const } : {}),
+    timeZone,
+  });
+
+  return `${time} ${zoneLabel(timeZone)}`;
+}
+
 export function shortTime(iso: string | null | undefined, locale: Locale = "fr"): string {
   if (!iso) return "—";
 
-  return new Date(iso).toLocaleTimeString(INTL[locale], {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: BUSINESS_TIME_ZONE,
-  });
+  return cityTime(new Date(iso), locale);
 }
 
 export function shortDateTime(iso: string | null | undefined, locale: Locale = "fr"): string {

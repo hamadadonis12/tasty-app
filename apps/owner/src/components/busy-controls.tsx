@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { endBusy, setBusy } from "@/lib/actions";
 import { ErrorPanel, Pill } from "@/components/ui";
 import type { Busy } from "@/lib/types";
+import { zoneLabel } from "@/lib/format";
 import { useT } from "@/components/i18n-provider";
 
 const EXTRA = [10, 20, 30, 45];
@@ -44,7 +45,7 @@ export function BusyControls({
   }
 
   const until = busy?.until
-    ? new Date(busy.until).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kinshasa" })
+    ? `${new Date(busy.until).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kinshasa" })} ${zoneLabel("Africa/Kinshasa")}`
     : null;
 
   return (

@@ -7,6 +7,7 @@ import { goBusy, pauseBranch, resumeBranch } from "@/lib/ops-actions";
 import { endBusy } from "@/lib/actions";
 import { clock, secondsLeft } from "@/lib/countdown";
 import { useIntentKey } from "@/lib/intent-key";
+import { zoneLabel } from "@/lib/format";
 import type { BusyState, PauseState } from "@/lib/ops-types";
 import { ErrorPanel, Pill } from "@/components/ui";
 import { useT } from "@/components/i18n-provider";
@@ -68,7 +69,7 @@ export function OpsControls({
   }
 
   const time = (iso: string | null) =>
-    iso ? new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", timeZone: timezone }) : "";
+    iso ? `${new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", timeZone: timezone })} ${zoneLabel(timezone)}` : "";
 
   const button =
     "min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm font-semibold disabled:opacity-50";
