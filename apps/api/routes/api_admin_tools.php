@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Route;
  * Console tools added after the staging test report (13 Dec 2026). Kept in
  * their own file, loaded from api.php.
  */
-Route::middleware(['auth:sanctum', 'active'])->prefix('admin')->name('admin.')
-    ->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
+Route::middleware(['auth:sanctum', 'active', 'admin-network', 'admin-two-factor'])
+    ->prefix('admin')->name('admin.')->group(function (): void {
         // What the platform emailed and whether it went (finding 1).
         Route::get('emails', [AdminEmailLogController::class, 'index'])->name('emails.index');
 

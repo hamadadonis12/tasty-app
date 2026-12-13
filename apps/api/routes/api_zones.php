@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Route;
  * The zone drawing tool (enterprise gaps A4): draw, preview, save and switch
  * on delivery zones per city. Kept in its own file, loaded from api.php.
  */
-Route::middleware(['auth:sanctum', 'active'])->prefix('admin')->name('admin.')
-    ->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
+Route::middleware(['auth:sanctum', 'active', 'admin-network', 'admin-two-factor'])
+    ->prefix('admin')->name('admin.')->group(function (): void {
         Route::get('zones', [AdminZoneController::class, 'index'])->name('zones.index');
         Route::get('zones/export', [AdminZoneController::class, 'export'])->name('zones.export');
         Route::post('zones/preview', [AdminZonePreviewController::class, 'preview'])->name('zones.preview');

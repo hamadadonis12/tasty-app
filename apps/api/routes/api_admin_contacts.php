@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Route;
  * for holders of admin.contact.reveal, each look audited. The pages show
  * them masked. Kept in its own file, loaded from api.php.
  */
-Route::middleware(['auth:sanctum', 'active'])->prefix('admin')->name('admin.')
-    ->middleware(['admin-network', 'admin-two-factor', 'throttle:account-actions'])->group(function (): void {
+Route::middleware(['auth:sanctum', 'active', 'admin-network', 'admin-two-factor', 'throttle:account-actions'])
+    ->prefix('admin')->name('admin.')->group(function (): void {
         Route::post('orders/{order}/customer-phone', [AdminContactRevealController::class, 'orderCustomer'])
             ->whereUuid('order')->name('orders.customer-phone');
         Route::post('customers/{customer}/phone', [AdminContactRevealController::class, 'customer'])

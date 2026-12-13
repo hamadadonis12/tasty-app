@@ -30,8 +30,8 @@ Route::get('system/status', [StatusController::class, 'show'])
 Route::post('admin/status-alerts', [StatusController::class, 'alerts'])
     ->withoutMiddleware('throttle:api')->name('admin.status-alerts');
 
-Route::middleware(['auth:sanctum', 'active'])->prefix('admin')->name('admin.')
-    ->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
+Route::middleware(['auth:sanctum', 'active', 'admin-network', 'admin-two-factor'])
+    ->prefix('admin')->name('admin.')->group(function (): void {
         Route::get('app-settings', [AdminAppSettingsController::class, 'show'])->name('app-settings.show');
         Route::get('status-page', [AdminStatusPageController::class, 'show'])->name('status-page.show');
 

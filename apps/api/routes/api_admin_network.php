@@ -25,8 +25,8 @@ Route::prefix('admin-gate')->name('admin-gate.')->withoutMiddleware('throttle:ap
 });
 
 // The console's Network access page.
-Route::middleware(['auth:sanctum', 'active'])->prefix('admin')->name('admin.')
-    ->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
+Route::middleware(['auth:sanctum', 'active', 'admin-network', 'admin-two-factor'])
+    ->prefix('admin')->name('admin.')->group(function (): void {
         Route::get('network', [AdminNetworkAccessController::class, 'index'])->name('network.index');
         Route::get('network/waiting', [AdminNetworkAccessController::class, 'waiting'])->name('network.waiting');
         Route::middleware('throttle:account-actions')->group(function (): void {

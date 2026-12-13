@@ -42,8 +42,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
  * resolution rules. The photos' own routes (the customer's signed link and
  * the console's audited view) are with the other dispute routes.
  */
-Route::middleware(['auth:sanctum', 'active'])->prefix('admin')->name('admin.')
-    ->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
+Route::middleware(['auth:sanctum', 'active', 'admin-network', 'admin-two-factor'])
+    ->prefix('admin')->name('admin.')->group(function (): void {
         Route::get('support/auto-resolution', [AdminDisputeController::class, 'autoResolution'])->name('support.auto-resolution.show');
         Route::put('support/auto-resolution', [AdminDisputeController::class, 'updateAutoResolution'])->name('support.auto-resolution.update');
     });

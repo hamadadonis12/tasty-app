@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Route;
  * Inviting an administrator is POST admin/administrators; stopping one is
  * the accounts suspend endpoint.
  */
-Route::middleware(['auth:sanctum', 'active'])->prefix('admin')->name('admin.')
-    ->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
+Route::middleware(['auth:sanctum', 'active', 'admin-network', 'admin-two-factor'])
+    ->prefix('admin')->name('admin.')->group(function (): void {
         Route::get('team', [AdminTeamController::class, 'members'])->name('team.members');
         Route::get('team/roles', [AdminTeamController::class, 'roles'])->name('team.roles');
         Route::middleware('throttle:account-actions')->group(function (): void {
