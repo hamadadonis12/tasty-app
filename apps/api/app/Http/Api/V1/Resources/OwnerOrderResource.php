@@ -35,7 +35,8 @@ final class OwnerOrderResource
             'id' => $order->public_id,
             'reference' => $order->reference,
             'status' => $order->status->value,
-            'status_label' => $order->status->label(),
+            // The shared status words (report P9, R8).
+            'status_label' => $order->status->labelWith($order->delivery?->stage),
             'placed_at' => $order->placed_at?->toIso8601String(),
             // When the kitchen took it: the printed ticket shows it, and
             // automatic printing prints only orders accepted after it was

@@ -2211,4 +2211,12 @@ const frenchStrings = <String, String>{
       'Déconnecter tous les autres appareils',
   'Sign out':
       'Déconnecter',
+  'Driver assigned':
+      'Livreur attribué',
+  '{restaurant} has accepted your order':
+      '{restaurant} a accepté votre commande',
+  'The restaurant has accepted your order':
+      'Le restaurant a accepté votre commande',
+  'For later':
+      'Pour plus tard',
 };

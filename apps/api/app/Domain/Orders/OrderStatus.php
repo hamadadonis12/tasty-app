@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Orders;
 
+use App\Domain\Deliveries\DeliveryStage;
+
 /**
  * The order lifecycle.
  *
@@ -89,18 +91,45 @@ enum OrderStatus: string
         return $this === self::Ready;
     }
 
+    /**
+     * The one list of status words (staging report P9, R8).
+     *
+     * The owner portal, the admin console and the customer app's progress
+     * line all use these words, in this order (docs/product/status-words.md):
+     * For later, Placed, Accepted, Being prepared, Ready, Driver assigned,
+     * On the way (At the customer once the driver is at the door),
+     * Delivered, Cancelled. The app used to say "Being prepared" for an
+     * order the portal still called "Accepted", and admin said "At the
+     * customer" while the portal said "On the way".
+     */
     public function label(): string
     {
         return match ($this) {
-            self::Scheduled => __('Scheduled'),
-            self::Placed => __('New'),
+            self::Scheduled => __('For later'),
+            self::Placed => __('Placed'),
             self::Accepted => __('Accepted'),
-            self::Preparing => __('Preparing'),
+            self::Preparing => __('Being prepared'),
             self::Ready => __('Ready'),
             self::Dispatched => __('Driver assigned'),
             self::PickedUp => __('On the way'),
             self::Delivered => __('Delivered'),
             self::Cancelled => __('Cancelled'),
         };
+    }
+
+    /**
+     * The same word, a step finer once the driver is at the customer's door:
+     * "At the customer", as the admin console's delivery page says it.
+     */
+    public function labelWith(?DeliveryStage $stage): string
+    {
+        if ($this === self::PickedUp && in_array($stage, [
+            DeliveryStage::Arrived,
+            DeliveryStage::Handover,
+        ], true)) {
+            return __('At the customer');
+        }
+
+        return $this->label();
     }
 }

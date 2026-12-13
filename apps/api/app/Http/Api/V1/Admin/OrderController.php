@@ -70,7 +70,7 @@ final class OrderController extends Controller
 
         // Shared with the orders download (G-129): the file holds what the page shows.
         // Only the administrator's cities (tracker B1).
-        $query = $this->inAdminCities(app(AdminOrderSearch::class)->query($filters), 'branch.city_id')->with(['branch.restaurant', 'customer'])->withCount('items');
+        $query = $this->inAdminCities(app(AdminOrderSearch::class)->query($filters), 'branch.city_id')->with(['branch.restaurant', 'customer', 'delivery'])->withCount('items');
 
         $orders = $query->orderByDesc('id')->paginate(min((int) $request->integer('per_page', 25), 100));
 
@@ -237,7 +237,8 @@ final class OrderController extends Controller
             'id' => $order->getAttribute('public_id'),
             'reference' => $order->getAttribute('reference'),
             'status' => $order->status->value,
-            'status_label' => $order->status->label(),
+            // The shared status words (report P9, R8).
+            'status_label' => $order->status->labelWith($order->relationLoaded('delivery') ? $order->getRelationValue('delivery')?->getAttribute('stage') : null),
             'restaurant' => $restaurant instanceof Model ? $restaurant->getAttribute('name') : null,
             'branch' => $branch instanceof Model ? $branch->getAttribute('name') : null,
             'customer_name' => $customer instanceof Model ? $customer->getAttribute('name') : null,

@@ -254,8 +254,12 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
       'scheduled' => tr('Scheduled'),
       'placed' when named => tr('Waiting for {restaurant} to accept your order', {'restaurant': restaurant}),
       'placed' => tr('Sent to the restaurant'),
-      'accepted' || 'preparing' when named => tr('{restaurant} is preparing your order', {'restaurant': restaurant}),
-      'accepted' || 'preparing' => tr('The restaurant is preparing your order'),
+      // Accepted is not yet "preparing": the restaurant portal still says
+      // "Accepted" then (staging report P9).
+      'accepted' when named => tr('{restaurant} has accepted your order', {'restaurant': restaurant}),
+      'accepted' => tr('The restaurant has accepted your order'),
+      'preparing' when named => tr('{restaurant} is preparing your order', {'restaurant': restaurant}),
+      'preparing' => tr('The restaurant is preparing your order'),
       'ready' when pickup && named => tr('Your order is ready to collect at {restaurant}', {'restaurant': restaurant}),
       'ready' when pickup => tr('Ready to collect'),
       'ready' => tr('Your order is ready for its driver'),

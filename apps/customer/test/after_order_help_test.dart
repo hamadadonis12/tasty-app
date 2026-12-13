@@ -155,18 +155,33 @@ void main() {
   });
 
   group('the order timeline', () {
-    test('four steps, the current one marked, a pickup says "Ready to collect"', () {
+    test('the shared status words, the current one marked, a pickup says "Ready to collect"', () {
+      // Staging report P9, R8: the same steps as the restaurant portal,
+      // with "Accepted" apart from "Being prepared" and a "Ready" step.
       final steps = OrderTimeline.stepsFor(order(status: 'preparing', active: true));
-      expect(steps.map((s) => s.id), ['received', 'preparing', 'on-the-way', 'delivered']);
+      expect(steps.map((s) => s.id), ['received', 'accepted', 'preparing', 'ready', 'on-the-way', 'delivered']);
+      expect(steps.map((s) => s.label), ['Order received', 'Accepted', 'Being prepared', 'Ready', 'On the way', 'Delivered']);
       expect(steps.map((s) => s.state), [
+        TimelineStepState.done,
         TimelineStepState.done,
         TimelineStepState.current,
         TimelineStepState.upcoming,
         TimelineStepState.upcoming,
+        TimelineStepState.upcoming,
       ]);
+
+      // Just accepted (automatic acceptance): "Accepted", not yet "Being prepared".
+      final accepted = OrderTimeline.stepsFor(order(status: 'accepted', active: true));
+      expect(accepted.firstWhere((s) => s.id == 'accepted').state, TimelineStepState.current);
+      expect(accepted.firstWhere((s) => s.id == 'preparing').state, TimelineStepState.upcoming);
+
+      // Ready, a driver on the way to the restaurant: still the "Ready" step.
+      final waiting = OrderTimeline.stepsFor(order(status: 'dispatched', active: true));
+      expect(waiting.firstWhere((s) => s.id == 'ready').state, TimelineStepState.current);
 
       final pickup = OrderTimeline.stepsFor(order(status: 'ready', active: true, fulfilment: 'pickup'));
       expect(pickup.map((s) => s.label), contains('Ready to collect'));
+      expect(pickup.map((s) => s.id), isNot(contains('on-the-way')));
       expect(pickup.firstWhere((s) => s.id == 'ready').state, TimelineStepState.current);
     });
 
@@ -191,7 +206,7 @@ void main() {
           OrderStatusChange(status: 'cancelled', at: now),
         ],
       ));
-      expect(steps.map((s) => s.id), ['received', 'preparing', 'cancelled']);
+      expect(steps.map((s) => s.id), ['received', 'accepted', 'cancelled']);
       expect(steps.last.state, TimelineStepState.stopped);
     });
 

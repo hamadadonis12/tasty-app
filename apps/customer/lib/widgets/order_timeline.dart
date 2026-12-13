@@ -24,11 +24,14 @@ class TimelineStep {
   final DateTime? at;
 }
 
-/// The order's steps, top to bottom (plan T2): received, preparing, on the
-/// way (for a pickup: ready to collect), delivered. An order for later starts
-/// with "Booked for 12:30". The step the order is on pulses slowly, unless
-/// the phone asks for less motion; a cancelled order stops at a "Cancelled"
-/// step instead of showing steps it will never reach.
+/// The order's steps, top to bottom: placed, accepted, being prepared,
+/// ready, on the way, delivered - the same words, in the same order, as the
+/// restaurant portal and the admin console (staging report P9, R8;
+/// docs/product/status-words.md). A pickup has "Ready to collect" and
+/// "Collected" and no "On the way". An order for later starts with "Booked
+/// for 12:30". The step the order is on pulses slowly, unless the phone asks
+/// for less motion; a cancelled order stops at a "Cancelled" step instead of
+/// showing steps it will never reach.
 ///
 /// The same block on tracking and on the receipt. Every step comes from the
 /// order's status (and the delivery's stage, which can be a little ahead);
@@ -44,15 +47,20 @@ class OrderTimeline extends StatelessWidget {
 
   static const _onTheWayStages = ['pickedUp', 'toCustomer', 'arrived', 'handover'];
 
-  /// How far an order in [status] has come: 0 booked, 1 received,
-  /// 2 preparing, 3 on the way (or ready to collect), 4 delivered.
+  /// The last step: delivered (or collected).
+  static const _last = 6;
+
+  /// How far an order in [status] has come: 0 booked, 1 placed, 2 accepted,
+  /// 3 being prepared, 4 ready (a driver may be on the way to the
+  /// restaurant), 5 on the way, 6 delivered.
   static int rankOf(String status, {required bool pickup}) => switch (status) {
         'scheduled' => 0,
         'placed' => 1,
-        'accepted' || 'preparing' => 2,
-        'ready' => pickup ? 3 : 2,
-        'dispatched' || 'picked_up' => 3,
-        'delivered' => 4,
+        'accepted' => 2,
+        'preparing' => 3,
+        'ready' || 'dispatched' => 4,
+        'picked_up' => pickup ? 4 : 5,
+        'delivered' => _last,
         _ => 1,
       };
 
@@ -63,7 +71,7 @@ class OrderTimeline extends StatelessWidget {
     final scheduled = order.scheduledFor != null || order.isScheduled;
 
     var rank = rankOf(order.status, pickup: pickup);
-    if (!cancelled && stage != null && _onTheWayStages.contains(stage) && rank < 3) rank = 3;
+    if (!cancelled && !pickup && stage != null && _onTheWayStages.contains(stage) && rank < 5) rank = 5;
 
     // A cancelled order went as far as its history shows, and no further.
     if (cancelled) {
@@ -98,25 +106,42 @@ class OrderTimeline extends StatelessWidget {
       (
         2,
         (s) => TimelineStep(
-              id: 'preparing',
-              label: tr('Being prepared'),
+              id: 'accepted',
+              label: tr('Accepted'),
               state: s,
-              at: order.reachedAt('accepted') ?? order.reachedAt('preparing'),
+              at: order.reachedAt('accepted'),
             ),
       ),
       (
         3,
-        (s) => pickup
-            ? TimelineStep(id: 'ready', label: tr('Ready to collect'), state: s, at: order.reachedAt('ready'))
-            : TimelineStep(
-                id: 'on-the-way',
-                label: tr('Driver on the way'),
-                state: s,
-                at: order.reachedAt('picked_up') ?? order.reachedAt('dispatched'),
-              ),
+        (s) => TimelineStep(
+              id: 'preparing',
+              label: tr('Being prepared'),
+              state: s,
+              at: order.reachedAt('preparing'),
+            ),
       ),
       (
         4,
+        (s) => TimelineStep(
+              id: 'ready',
+              label: pickup ? tr('Ready to collect') : tr('Ready'),
+              state: s,
+              at: order.reachedAt('ready'),
+            ),
+      ),
+      if (!pickup)
+        (
+          5,
+          (s) => TimelineStep(
+                id: 'on-the-way',
+                label: tr('On the way'),
+                state: s,
+                at: order.reachedAt('picked_up'),
+              ),
+        ),
+      (
+        _last,
         (s) => TimelineStep(
               id: 'delivered',
               label: pickup ? tr('Collected') : tr('Delivered'),
@@ -142,7 +167,7 @@ class OrderTimeline extends StatelessWidget {
     return [
       for (final (r, make) in all)
         make(
-          r < rank || rank == 4
+          r < rank || rank == _last
               ? TimelineStepState.done
               : r == rank
                   ? TimelineStepState.current

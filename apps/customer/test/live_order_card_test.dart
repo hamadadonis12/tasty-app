@@ -70,7 +70,8 @@ void main() {
       expect(content.etaFrom, isNull);
       expect(content.driverName, isEmpty);
       expect(content.onTime, isNull);
-      expect(content.sentence, 'Burger Palace is preparing your order');
+      // Accepted, not yet being prepared (staging report P9).
+      expect(content.sentence, 'Burger Palace has accepted your order');
     });
 
     test('late only once the arrival window has passed, as the server says', () {

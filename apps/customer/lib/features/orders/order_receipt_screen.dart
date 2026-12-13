@@ -449,12 +449,12 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
   }
 
   static String _statusLabel(String status) => switch (status) {
-        'scheduled' => tr('Scheduled'),
+        'scheduled' => tr('For later'),
         'placed' => tr('Sent to the restaurant'),
         'accepted' => tr('Accepted'),
         'preparing' => tr('Being prepared'),
         'ready' => tr('Ready'),
-        'dispatched' => tr('With a driver'),
+        'dispatched' => tr('Driver assigned'),
         'picked_up' => tr('On the way'),
         'delivered' => tr('Delivered'),
         'cancelled' => tr('Cancelled'),
