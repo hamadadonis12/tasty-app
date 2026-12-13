@@ -78423,6 +78423,53 @@
                         "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
+            },
+            "delete": {
+                "operationId": "admin.pricing.fee-rules.destroy",
+                "summary": "Delete a fee rule that is switched off (staging report, S22). A rule in\nuse is switched off first, so deleting never changes what customers\npay. Nothing else points at a rule: past orders keep the fee they\nwere quoted. Audited, with what the rule was",
+                "tags": [
+                    "Pricing"
+                ],
+                "parameters": [
+                    {
+                        "name": "rule",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
             }
         },
         "/admin/pricing/tax-rates": {
@@ -92891,6 +92938,16 @@
                                         "type": "integer",
                                         "minimum": 1,
                                         "maximum": 100
+                                    },
+                                    "advertised": {
+                                        "type": "boolean"
+                                    },
+                                    "customer_id": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "uuid"
                                     }
                                 },
                                 "required": [
@@ -92985,6 +93042,32 @@
                                                                 },
                                                                 "active": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "advertised": {
+                                                                    "type": "boolean",
+                                                                    "description": "Shown to every customer in the app (S21)."
+                                                                },
+                                                                "customer": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Given to this one customer only (S21).",
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "name": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "name"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -93011,7 +93094,9 @@
                                                                 "restaurant_share_bps",
                                                                 "restaurant",
                                                                 "city",
-                                                                "active"
+                                                                "active",
+                                                                "advertised",
+                                                                "customer"
                                                             ]
                                                         }
                                                     ]
@@ -93370,6 +93455,32 @@
                                                                         },
                                                                         "active": {
                                                                             "type": "boolean"
+                                                                        },
+                                                                        "advertised": {
+                                                                            "type": "boolean",
+                                                                            "description": "Shown to every customer in the app (S21)."
+                                                                        },
+                                                                        "customer": {
+                                                                            "type": [
+                                                                                "object",
+                                                                                "null"
+                                                                            ],
+                                                                            "description": "Given to this one customer only (S21).",
+                                                                            "properties": {
+                                                                                "id": {
+                                                                                    "type": "string"
+                                                                                },
+                                                                                "name": {
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "id",
+                                                                                "name"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -93396,7 +93507,9 @@
                                                                         "restaurant_share_bps",
                                                                         "restaurant",
                                                                         "city",
-                                                                        "active"
+                                                                        "active",
+                                                                        "advertised",
+                                                                        "customer"
                                                                     ]
                                                                 },
                                                                 "performance": {

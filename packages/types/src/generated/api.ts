@@ -6509,7 +6509,13 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a fee rule that is switched off (staging report, S22). A rule in
+         *     use is switched off first, so deleting never changes what customers
+         *     pay. Nothing else points at a rule: past orders keep the fee they
+         *     were quoted. Audited, with what the rule was
+         */
+        delete: operations["admin.pricing.fee-rules.destroy"];
         options?: never;
         head?: never;
         patch: operations["admin.pricing.fee-rules.update"];
@@ -40163,6 +40169,45 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.pricing.fee-rules.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "admin.pricing.fee-rules.update": {
         parameters: {
             query?: never;
@@ -47078,6 +47123,9 @@ export interface operations {
                     code: string;
                     max_uses_total?: number | null;
                     max_uses_per_customer: number;
+                    advertised?: boolean;
+                    /** Format: uuid */
+                    customer_id?: string | null;
                 };
             };
         };
@@ -47113,6 +47161,13 @@ export interface operations {
                             restaurant: string | null;
                             city: string | null;
                             active: boolean;
+                            /** @description Shown to every customer in the app (S21). */
+                            advertised: boolean;
+                            /** @description Given to this one customer only (S21). */
+                            customer: {
+                                id: string;
+                                name: string | null;
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -47266,6 +47321,13 @@ export interface operations {
                                 restaurant: string | null;
                                 city: string | null;
                                 active: boolean;
+                                /** @description Shown to every customer in the app (S21). */
+                                advertised: boolean;
+                                /** @description Given to this one customer only (S21). */
+                                customer: {
+                                    id: string;
+                                    name: string | null;
+                                } | null;
                             } | null;
                             performance: {
                                 codes: number;
