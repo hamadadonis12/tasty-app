@@ -35,6 +35,18 @@ final class DriverDocuments
 
     public const TYPES = ['id_card', 'licence', 'insurance', 'photo'];
 
+    /** A document type in a sentence, in the reader's language. */
+    public static function typeName(string $type): string
+    {
+        return match ($type) {
+            'id_card' => __('identity card'),
+            'licence' => __('driving licence'),
+            'insurance' => __('insurance'),
+            'photo' => __('photo'),
+            default => $type,
+        };
+    }
+
     public function __construct(private readonly AuditLogger $audit) {}
 
     public function upload(Driver $driver, string $type, UploadedFile $file, ?string $expiresOn = null): DriverDocument
@@ -154,6 +166,14 @@ final class DriverDocuments
                 ]);
             }
 
+            // Nobody accepts a paper they have not looked at (staging
+            // report, S7).
+            if ($decision === 'approved' && $document->status === 'pending' && $document->getAttribute('opened_at') === null) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'decision' => [__('Open the document and look at it before accepting it.')],
+                ]);
+            }
+
             if ($decision === 'approved') {
                 // The one it renews steps aside.
                 DriverDocument::query()
@@ -266,6 +286,13 @@ final class DriverDocuments
         // every file a set time after the decision (G-71).
         if ($path === null || $stored === null) {
             throw DomainException::of(ErrorCode::NotFound, message: __('This document was replaced and its file removed.'));
+        }
+
+        // The first time someone sees the file is what lets the document be
+        // accepted (staging report, S7).
+        if ($document->getAttribute('opened_at') === null) {
+            DriverDocument::query()->whereKey($document->getKey())->whereNull('opened_at')
+                ->update(['opened_at' => now(), 'opened_by' => $reviewer->id, 'updated_at' => now()]);
         }
         $encrypted = str_ends_with($path, '.enc');
         $extension = pathinfo((string) preg_replace('/\.enc$/', '', $path), PATHINFO_EXTENSION);

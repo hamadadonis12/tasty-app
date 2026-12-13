@@ -2659,5 +2659,6 @@
   "caseEvent.escalated_urgent": "Missed its answer target while already urgent",
   "vch.usesCount": "{count} use|{count} uses",
   "vch.byCustomers": "by {count} customer|by {count} customers",
-  "vch.givenBack": "{count} given back by a cancelled order|{count} given back by cancelled orders"
+  "vch.givenBack": "{count} given back by a cancelled order|{count} given back by cancelled orders",
+  "documents.notOpened": "Not opened yet. Open it and look at it before accepting it or approving the driver."
 }

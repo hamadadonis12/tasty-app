@@ -146,6 +146,9 @@ final class AdminDriverResource
                 'type' => $d->type,
                 'status' => $d->status,
                 'reviewed_at' => $d->reviewed_at?->toIso8601String(),
+                // When a reviewer first opened it; null: nobody has, and it
+                // cannot be accepted yet (staging report, S7).
+                'opened_at' => $d->getAttribute('opened_at')?->toIso8601String(),
                 // When it runs out (audit G-121).
                 'expires_on' => $d->getAttribute('expires_on')?->format('Y-m-d'),
                 // The file is deleted a set time after the decision (G-71);

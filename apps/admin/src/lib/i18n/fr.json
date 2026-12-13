@@ -2659,5 +2659,6 @@
   "caseEvent.escalated_urgent": "Délai de réponse dépassé alors que le dossier est déjà urgent",
   "vch.usesCount": "{count} utilisation|{count} utilisations",
   "vch.byCustomers": "par {count} client|par {count} clients",
-  "vch.givenBack": "{count} rendue par une commande annulée|{count} rendues par des commandes annulées"
+  "vch.givenBack": "{count} rendue par une commande annulée|{count} rendues par des commandes annulées",
+  "documents.notOpened": "Pas encore ouvert. Ouvrez-le et regardez-le avant de l’accepter ou d’approuver le livreur."
 }

@@ -57,6 +57,8 @@ final class DocumentExpiryTest extends TestCase
             'status' => $status,
             'expires_on' => $expiresOn,
             'reviewed_at' => $status === 'approved' ? now() : null,
+            // Looked at by a reviewer (staging report S7).
+            'opened_at' => now(),
         ]);
     }
 
@@ -140,6 +142,8 @@ final class DocumentExpiryTest extends TestCase
             ->assertJsonPath('data.0.renewal_pending', true);
 
         $renewal = $upload->json('data.id');
+        // A reviewer looks at it first (staging report S7).
+        DriverDocument::query()->where('public_id', $renewal)->update(['opened_at' => now()]);
 
         $this->actingAs($admin)->withHeader('Idempotency-Key', (string) Str::uuid())
             ->postJson("/api/v1/admin/drivers/{$this->driver->public_id}/documents/{$renewal}/review", ['decision' => 'approved'])
@@ -166,5 +170,21 @@ final class DocumentExpiryTest extends TestCase
                 'decision' => 'approved',
                 'expires_on' => '2027-06-30',
             ])->assertOk();
+    }
+
+    #[Test]
+    public function a_document_nobody_opened_cannot_be_accepted(): void
+    {
+        // Staging report S7.
+        $pending = $this->document('insurance', null, 'pending');
+        $pending->forceFill(['opened_at' => null])->save();
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/admin/drivers/{$this->driver->public_id}/documents/{$pending->public_id}/review", [
+                'decision' => 'approved', 'expires_on' => '2027-06-30',
+            ])->assertStatus(422)->assertJsonPath('error.details.decision.0', 'Open the document and look at it before accepting it.');
+
+        $this->assertSame('pending', $pending->fresh()?->status);
     }
 }

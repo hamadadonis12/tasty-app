@@ -24,6 +24,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -184,9 +185,20 @@ final class AdminEndpointTest extends TestCase
             'decision' => 'approved',
         ])->assertStatus(422);
 
+        Storage::fake('documents');
+        Storage::disk('documents')->put('kyc/x.jpg', 'picture');
         $document = DriverDocument::create([
             'driver_id' => $pending->id, 'type' => 'id_card', 'file_path' => 'kyc/x.jpg',
         ]);
+
+        // Staging report S7: not before somebody has opened it.
+        $this->asAdmin()->postJson("/api/v1/admin/drivers/{$pending->public_id}/kyc", [
+            'decision' => 'approved',
+        ])->assertStatus(422)->assertJsonPath('error.details.decision.0', fn (string $m): bool => str_contains($m, 'identity card'));
+        $this->assertSame('pending', $document->fresh()->status);
+
+        $this->asAdmin()->get("/api/v1/admin/drivers/{$pending->public_id}/documents/{$document->public_id}")->assertOk();
+        $this->assertNotNull($document->fresh()->opened_at);
 
         $this->asAdmin()->postJson("/api/v1/admin/drivers/{$pending->public_id}/kyc", [
             'decision' => 'approved',

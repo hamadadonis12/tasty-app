@@ -26,6 +26,8 @@ final class KycRulesTest extends TestCase
         DriverDocument::create([
             'driver_id' => $driver->id, 'type' => 'id_card', 'status' => $status,
             'file_path' => 'kyc/'.uniqid().'.jpg',
+            // Looked at by a reviewer (staging report S7).
+            'opened_at' => now(),
         ]);
     }
 

@@ -157,6 +157,10 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
                           >
                             {t("kyc.open")}
                           </a>
+                          {/* Accepting needs it opened first (staging report, S7). */}
+                          {doc.status === "pending" && !doc.opened_at && (
+                            <span className="basis-full text-xs font-medium text-amber-800">{t("documents.notOpened")}</span>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -498,6 +502,10 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
                           >
                             {t("kyc.open")}
                           </a>
+                          {/* Accepting needs it opened first (staging report, S7). */}
+                          {doc.status === "pending" && !doc.opened_at && (
+                            <span className="basis-full text-xs font-medium text-amber-800">{t("documents.notOpened")}</span>
+                          )}
                         </li>
                       ))}
                     </ul>

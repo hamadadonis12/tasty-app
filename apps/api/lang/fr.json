@@ -1052,5 +1052,11 @@
     "at least one dish": "au moins un plat",
     "approved papers, the accepted contract and a checked payout account": "des documents approuvés, le contrat accepté et un compte de paiement vérifié",
     "This restaurant has not finished its setup yet. Still missing: :steps.": "Ce restaurant n’a pas encore terminé sa configuration. Il manque encore : :steps.",
-    "That restaurant is not live, so nobody could use this code there. Choose a live restaurant.": "Ce restaurant n’est pas en ligne : personne ne pourrait y utiliser ce code. Choisissez un restaurant en ligne."
+    "That restaurant is not live, so nobody could use this code there. Choose a live restaurant.": "Ce restaurant n’est pas en ligne : personne ne pourrait y utiliser ce code. Choisissez un restaurant en ligne.",
+    "identity card": "carte d’identité",
+    "driving licence": "permis de conduire",
+    "insurance": "assurance",
+    "photo": "photo",
+    "Open the document and look at it before accepting it.": "Ouvrez le document et regardez-le avant de l’accepter.",
+    "Open every document before approving. Not opened yet: :documents.": "Ouvrez chaque document avant d’approuver. Pas encore ouverts : :documents."
 }

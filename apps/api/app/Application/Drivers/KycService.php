@@ -85,6 +85,23 @@ final class KycService
                 ]);
             }
 
+            /*
+             * Approving accepts every waiting document, so each must have been
+             * opened by someone first (staging report, S7): a driver was
+             * approved without anyone looking at their ID.
+             */
+            if ($to === KycStatus::Approved) {
+                $unopened = (clone $waiting)->whereNull('opened_at')->pluck('type')->unique()->values()->all();
+
+                if ($unopened !== []) {
+                    throw DomainException::of(ErrorCode::ValidationFailed, [
+                        'decision' => [__('Open every document before approving. Not opened yet: :documents.', [
+                            'documents' => implode(', ', array_map(fn (string $type): string => DriverDocuments::typeName($type), $unopened)),
+                        ])],
+                    ]);
+                }
+            }
+
             if (in_array($to, [KycStatus::Approved, KycStatus::Rejected], true)) {
                 (clone $waiting)->update([
                     'status' => $to === KycStatus::Approved ? 'approved' : 'rejected',
