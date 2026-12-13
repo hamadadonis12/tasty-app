@@ -7,6 +7,7 @@ namespace App\Http\Api\V1\Admin;
 use App\Application\Deliveries\DeliveryCalls;
 use App\Application\Deliveries\DeliveryChat;
 use App\Domain\Accounts\Permission;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -24,14 +25,17 @@ use Illuminate\Http\Request;
  */
 final class ChatLogController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function forOrder(Request $request, string $order, DeliveryChat $chat): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminOrderView);
         $validated = $request->validate(['reason' => ['nullable', 'string', 'max:255']]);
 
-        $delivery = Delivery::query()->whereHas('order', fn ($q) => $q->where('public_id', $order))
+        // Only an order in the administrator's cities (tracker B1; security
+        // review): one elsewhere reads as an order with no chat.
+        $delivery = $this->inAdminCities(Delivery::query(), 'order.branch.city_id')
+            ->whereHas('order', fn ($q) => $q->where('public_id', $order))
             ->with('order')->orderByDesc('id')->first();
         $model = $delivery?->getRelationValue('order');
 

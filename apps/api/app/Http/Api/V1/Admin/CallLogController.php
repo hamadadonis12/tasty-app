@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Admin;
 
 use App\Application\Deliveries\DeliveryCalls;
 use App\Domain\Accounts\Permission;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -22,13 +23,15 @@ use Illuminate\Http\Request;
  */
 final class CallLogController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     public function forOrder(Request $request, string $order): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminOrderView);
 
-        $calls = CallSession::query()
+        // Only an order in the administrator's cities (tracker B1; security
+        // review): one elsewhere reads as an order with no calls.
+        $calls = $this->inAdminCities(CallSession::query(), 'delivery.order.branch.city_id')
             ->whereHas('delivery.order', fn (Builder $q) => $q->where('public_id', $order))
             ->with(['delivery.order.customer', 'delivery.driver.user'])
             ->orderBy('id')

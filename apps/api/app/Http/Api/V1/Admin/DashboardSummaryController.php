@@ -14,6 +14,7 @@ use App\Domain\Restaurants\CommissionInForce;
 use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\LimitsToAdminCities;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -57,7 +58,7 @@ use Illuminate\Http\Request;
  */
 final class DashboardSummaryController extends Controller
 {
-    use RequiresPermission;
+    use LimitsToAdminCities, RequiresPermission;
 
     /** At most this many late orders listed by name; the rest are counted. */
     private const LATE_LISTED = 5;
@@ -74,8 +75,18 @@ final class DashboardSummaryController extends Controller
 
         $request->validate(['city_id' => ['nullable', 'uuid']]);
         $city = $request->filled('city_id')
-            ? City::where('public_id', (string) $request->query('city_id'))->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound))
+            ? $this->inAdminCities(City::query(), 'id')->where('public_id', (string) $request->query('city_id'))->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound))
             : null;
+        /*
+         * An administrator limited to cities sees one of theirs, never the
+         * whole platform, as on GET /admin/dashboard (tracker B1; security
+         * review): their first city unless they chose. Without this a city
+         * manager read every city's figures, late orders and escalations.
+         */
+        $mine = $this->adminCityIds();
+        if ($city === null && $mine !== null) {
+            $city = City::query()->whereKey($mine[0] ?? 0)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+        }
         $cityId = $city?->getKey();
         $currency = app(CityDirectory::class)->currency($cityId);
         $tz = app(CityDirectory::class)->timezone($cityId);
@@ -89,7 +100,7 @@ final class DashboardSummaryController extends Controller
         $orders = fn (): Builder => Order::query()
             ->when($cityId !== null, fn ($q) => $q->whereHas('branch', fn ($b) => $b->where('city_id', $cityId)));
 
-        $board = $this->board->snapshot(['city' => $city?->getAttribute('public_id')], false);
+        $board = $this->board->snapshot(['city' => $city?->getAttribute('public_id')], false, $this->adminCityIds());
         $late = array_values(array_filter($board['orders'], fn (array $o): bool => (bool) $o['late']));
 
         return ApiResponse::data([
@@ -127,7 +138,8 @@ final class DashboardSummaryController extends Controller
             ],
 
             'support' => [
-                'open_cases' => SupportCase::query()->where('status', '!=', 'resolved')->count(),
+                'open_cases' => SupportCase::query()->where('status', '!=', 'resolved')
+                    ->when($cityId !== null, fn ($q) => $q->where('city_id', $cityId))->count(),
                 'waiting_chats' => SupportChat::query()->where('status', 'waiting')->count(),
             ],
 

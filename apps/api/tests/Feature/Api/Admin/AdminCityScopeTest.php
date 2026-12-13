@@ -7,8 +7,10 @@ namespace Tests\Feature\Api\Admin;
 use App\Application\Cities\AdminCityScope;
 use App\Domain\Accounts\AdminRole;
 use App\Models\Branch;
+use App\Models\CallSession;
 use App\Models\City;
 use App\Models\Delivery;
+use App\Models\DeliveryChatMessage;
 use App\Models\Driver;
 use App\Models\Order;
 use App\Models\Restaurant;
@@ -175,5 +177,41 @@ final class AdminCityScopeTest extends TestCase
             ->assertJsonPath('data.deliveries.unassigned', 1);
 
         $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/dashboard?city_id='.$this->kinshasa->public_id)->assertNotFound();
+    }
+
+    #[Test]
+    public function the_overview_page_shows_the_managers_city_and_no_other(): void
+    {
+        // Security review: GET /admin/dashboard/summary added every city's
+        // figures, late orders and escalations for a city manager.
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/dashboard/summary')->assertOk()
+            ->assertJsonPath('data.live.active_orders', 1);
+        $this->as($this->everywhere)->getJson('/api/v1/admin/dashboard/summary')->assertOk()
+            ->assertJsonPath('data.live.active_orders', 2);
+
+        $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/dashboard/summary?city_id='.$this->kinshasa->public_id)->assertNotFound();
+    }
+
+    #[Test]
+    public function an_orders_chat_and_calls_stay_in_the_city(): void
+    {
+        foreach (['kinshasa', 'lubumbashi'] as $name) {
+            $delivery = $this->in[$name]['delivery'];
+            DeliveryChatMessage::factory()->create(['delivery_id' => $delivery->id, 'sender_user_id' => $this->everywhere->id, 'body' => "Hello from {$name}"]);
+            CallSession::factory()->create(['delivery_id' => $delivery->id, 'driver_id' => $this->in[$name]['driver']->id]);
+        }
+
+        $chat = fn (string $name) => $this->as($this->lubumbashiManager)
+            ->getJson('/api/v1/admin/orders/'.$this->in[$name]['order']->public_id.'/chat')->assertOk()->json('data.messages');
+        $calls = fn (string $name) => $this->as($this->lubumbashiManager)
+            ->getJson('/api/v1/admin/orders/'.$this->in[$name]['order']->public_id.'/calls')->assertOk()->json('data');
+
+        $this->assertCount(1, $chat('lubumbashi'));
+        $this->assertSame([], $chat('kinshasa'));
+        $this->assertCount(1, $calls('lubumbashi'));
+        $this->assertSame([], $calls('kinshasa'));
+
+        $this->assertCount(1, $this->as($this->everywhere)
+            ->getJson('/api/v1/admin/orders/'.$this->in['kinshasa']['order']->public_id.'/chat')->assertOk()->json('data.messages'));
     }
 }
