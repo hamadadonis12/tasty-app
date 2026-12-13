@@ -2211,4 +2211,9 @@ const frenchStrings = <String, String>{
       'Déconnecter tous les autres appareils',
   'Sign out':
       'Déconnecter',
+  // Staging QA fixes, customer app (13 Dec 2026).
+  'Contains {allergens}':
+      'Contient : {allergens}',
+  'This dish contains {allergens}, which you told us you avoid.':
+      'Ce plat contient : {allergens}. Vous nous avez dit l\'éviter.',
 };

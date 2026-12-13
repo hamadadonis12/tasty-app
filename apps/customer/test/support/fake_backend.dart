@@ -935,8 +935,9 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
     required String query,
     required double lat,
     required double lng,
+    Set<String> avoid = const {},
   }) async {
-    backend.calls.add('search:$query');
+    backend.calls.add(avoid.isEmpty ? 'search:$query' : 'search:$query avoid:${(avoid.toList()..sort()).join(',')}');
     return Success(backend.searchResults);
   }
 

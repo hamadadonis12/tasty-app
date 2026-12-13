@@ -9,6 +9,7 @@ import '../models/restaurant.dart';
 import '../state/app_state.dart';
 import '../state/cart_controller.dart';
 import 'basket_guard.dart';
+import 'dish_marks.dart';
 import 'tasty_food_image.dart';
 
 /// What a customer needs to know about a dish beyond its name and price
@@ -34,6 +35,9 @@ class DishDetails extends StatelessWidget {
       key: const Key('dish-details'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // First, before anything else: it contains what the customer said
+        // they avoid (QA Q1, food safety).
+        DishAllergyWarning(item: item),
         if (note != null) ...[
           const SizedBox(height: TastySpacing.stackMd),
           Row(

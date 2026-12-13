@@ -128,6 +128,21 @@ class MenuItem {
   /// (TL-005).
   final List<String> markCodes;
 
+  /// The words for those of its allergens found in [avoid] (allergen codes),
+  /// for a "Contains Milk" warning (QA Q1).
+  ///
+  /// [markCodes] starts with the allergen codes in the order of [allergens]
+  /// (both read from the same list, see MenuItemDto.fromJson), so the two
+  /// line up; a code past the end of [allergens] is a dietary mark.
+  List<String> allergensIn(Set<String> avoid) {
+    if (avoid.isEmpty) return const [];
+    final out = <String>[];
+    for (var i = 0; i < allergens.length && i < markCodes.length; i++) {
+      if (avoid.contains(markCodes[i])) out.add(allergens[i]);
+    }
+    return out;
+  }
+
   /// Photos of the dish beyond the cover.
   final List<String> gallery;
 

@@ -561,8 +561,15 @@ class ApiDiscoveryRepository with _Envelope implements DiscoveryRepository {
     required String query,
     required double lat,
     required double lng,
+    Set<String> avoid = const {},
   }) async {
-    final result = await _client.get('/customer/search', query: {..._point(lat, lng), 'q': query});
+    // avoid[0]=milk&avoid[1]=gluten: the server reads it as a list.
+    final codes = avoid.toList()..sort();
+    final result = await _client.get('/customer/search', query: {
+      ..._point(lat, lng),
+      'q': query,
+      for (var i = 0; i < codes.length; i++) 'avoid[$i]': codes[i],
+    });
     return map(result, (data) {
       return ((data['dishes'] as List?) ?? const [])
           .whereType<Map>()

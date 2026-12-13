@@ -16,7 +16,9 @@ use App\Application\Ratings\RestaurantReviews;
 use App\Application\Restaurants\BranchState;
 use App\Application\Restaurants\RestaurantImages;
 use App\Application\Restaurants\StorefrontFees;
+use App\Domain\Menus\Allergen;
 use App\Domain\Menus\Availability;
+use App\Domain\Menus\DietaryMark;
 use App\Domain\Menus\PopularDishes;
 use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
@@ -40,6 +42,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\Rule;
 
 /**
  * Browsing, for guests and signed-in customers alike.
@@ -170,7 +173,13 @@ final class DiscoveryController extends Controller
         $validated = $this->coordinates($request) + $request->validate([
             'q' => ['required_without:item', 'nullable', 'string', 'min:2', 'max:60'],
             'item' => ['sometimes', 'nullable', 'uuid'],
+            // The customer's allergies (QA Q1): a dish that contains any of
+            // them is left out here, not just hidden by the app, so the
+            // twenty dishes sent are twenty the customer can eat.
+            'avoid' => ['sometimes', 'array', 'max:14'],
+            'avoid.*' => ['string', Rule::in(Allergen::codes())],
         ]);
+        $avoid = array_values(array_unique(array_map('strval', (array) ($validated['avoid'] ?? []))));
 
         $item = isset($validated['item']) ? (string) $validated['item'] : null;
         // Accents, apostrophes, plurals and spaces forgiven (QA TL-045).
@@ -244,9 +253,15 @@ final class DiscoveryController extends Controller
                         $q->whereRaw("{$text} like ?", ['%'.$word.'%']);
                     }
                 }))
+                // Codes checked against the allergen list above, passed as a
+                // bound Postgres array.
+                ->when($avoid !== [], fn ($q) => $q->whereRaw(
+                    "not jsonb_exists_any(coalesce(menu_items.allergens, '[]'::jsonb), ?::text[])",
+                    ['{'.implode(',', $avoid).'}'],
+                ))
                 ->orderBy('menu_items.name')
                 ->limit(40)
-                ->get(['menu_items.id', 'menu_items.public_id', 'menu_items.name', 'menu_items.price_centimes', 'menu_categories.restaurant_id']);
+                ->get(['menu_items.id', 'menu_items.public_id', 'menu_items.name', 'menu_items.price_centimes', 'menu_items.allergens', 'menu_items.dietary', 'menu_categories.restaurant_id']);
 
             // Not where the branch has hidden it, and at the branch's own
             // price where it has one - one query for all of them.
@@ -269,6 +284,11 @@ final class DiscoveryController extends Controller
                     'restaurant_id' => $r['restaurant'],
                     'branch_id' => $r['branch'],
                     'restaurant' => $r['name'],
+                    // What is in it and its marks, as on the menu (QA Q1):
+                    // the app warns about, and filters out, a dish that does
+                    // not fit the customer's allergies or diet.
+                    'allergens' => Allergen::describe($item->getAttribute('allergens')),
+                    'dietary' => DietaryMark::describe($item->getAttribute('dietary')),
                 ];
             }
         }

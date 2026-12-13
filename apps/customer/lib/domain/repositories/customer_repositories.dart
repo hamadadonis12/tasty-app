@@ -266,11 +266,13 @@ abstract class DiscoveryRepository {
   });
 
   /// Dishes matching [query] in every branch that reaches this point
-  /// (audit CA-32).
+  /// (audit CA-32). A dish containing any allergen in [avoid] is left out
+  /// by the server (QA Q1).
   Future<Result<List<SearchDish>>> search({
     required String query,
     required double lat,
     required double lng,
+    Set<String> avoid = const {},
   });
 
   /// A restaurant's average, rating count and newest written comments, for

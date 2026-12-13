@@ -644,6 +644,9 @@ class SearchDish {
     required this.name,
     required this.priceCentimes,
     required this.branchId,
+    this.allergens = const [],
+    this.dietary = const [],
+    this.markCodes = const [],
   });
 
   factory SearchDish.fromJson(Map<String, dynamic> json) => SearchDish(
@@ -651,12 +654,24 @@ class SearchDish {
         name: json['name'] as String? ?? '',
         priceCentimes: json['price_centimes'] as int? ?? 0,
         branchId: json['branch_id'] as String? ?? '',
+        allergens: MenuItemDto._labels(json['allergens']),
+        dietary: MenuItemDto._labels(json['dietary']),
+        markCodes: [...MenuItemDto._codes(json['allergens']), ...MenuItemDto._codes(json['dietary'])],
       );
 
   final String id;
   final String name;
   final int priceCentimes;
   final String branchId;
+
+  /// Allergens and dietary marks in the customer's language, as on the menu
+  /// (QA Q1). A dish found only by the server used to come without them, so
+  /// "Fits my diet" let a Cheese Burger through a Milk allergy.
+  final List<String> allergens;
+  final List<String> dietary;
+
+  /// The same as codes, for [DietaryPreferences.fits].
+  final List<String> markCodes;
 }
 
 
