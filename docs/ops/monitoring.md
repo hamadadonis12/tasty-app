@@ -34,6 +34,23 @@ alert when, over the last five minutes:
 Each alert says what the people waiting see - for example "Customers and
 drivers are not getting their sign-in codes" for the `sms` queue.
 
+Per order (staging report R1, P3, bug 6), `php artisan deliveries:escalate`
+runs every minute and hands to operations, once per delivery:
+
+- a ready order no driver has taken for 5 minutes
+  (`DISPATCH_NO_DRIVER_ALERT_MINUTES`),
+- a delivery with no step for 30 minutes (`DISPATCH_STUCK_ALERT_MINUTES`).
+  If the driver has not collected the food and their app has gone silent,
+  the order goes back to dispatch by itself instead; with the food in a bag
+  only a person decides (call the driver, "Mark delivered", or cancel).
+
+Each shows in the admin console (overview "Handed to operations",
+Deliveries > "Needs help") and goes to the alerts channel below.
+`drivers:offline-when-silent` (every minute) sets a silent driver offline
+after 10 minutes, or after an hour when they hold a delivery
+(`DISPATCH_OFFLINE_AFTER_SILENT_WITH_DELIVERY_MINUTES`). On staging no
+alert reached anyone: set `LOG_SLACK_WEBHOOK_URL` there too.
+
 Alerts go to the `alerts` log channel — `storage/logs/alerts-*.log` always,
 and Slack when `LOG_SLACK_WEBHOOK_URL` is set — and to Sentry when it is
 configured. The same alert is repeated at most every 15 minutes while the
