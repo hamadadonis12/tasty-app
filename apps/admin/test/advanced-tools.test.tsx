@@ -168,6 +168,15 @@ describe("live support chat", () => {
     assert.ok(view.get('select option[value="r1"]'));
   });
 
+  it("gives points from a chat with the reason code the API needs (QA S3)", async () => {
+    apiAnswers(() => ({ body: { data: {} } }));
+    assert.equal((await actions.chatCredit(null, form({ customer: CUSTOMER, chat: CHAT, points: "30", reason: "Cold food" }))).ok, false);
+    assert.equal(apiCalls.length, 0);
+
+    assert.equal((await actions.chatCredit(null, form({ customer: CUSTOMER, chat: CHAT, points: "30", reason_code: "late_order", reason: "Cold food" }))).ok, true);
+    assert.deepEqual(apiCalls.find((c) => c.path === `/admin/customers/${CUSTOMER}/goodwill`)?.body, { points: 30, reason: "Cold food", reason_code: "late_order" });
+  });
+
   it("sends a refund with a reason and a duplicate-protection key, and closes with an outcome", async () => {
     apiAnswers(() => ({ body: { data: {} } }));
     assert.equal((await actions.chatRefund(null, form({ order: ORDER, chat: CHAT, reason: "Cold food" }))).ok, true);

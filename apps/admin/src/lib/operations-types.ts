@@ -110,9 +110,17 @@ export type Statement = {
   payment_reference: string | null;
   /** Where a driver's pay goes, masked ("M-Pesa ••• 4521"); null for a restaurant (G-121). */
   payout_destination?: string | null;
+  /**
+   * Orders (a driver's trips) on this statement from before its period,
+   * settled now because no earlier statement had them (QA S1); null when
+   * everything is from the period.
+   */
+  earlier?: { line_count: number; gross_minor: MoneyMinor; earliest_at: string } | null;
   created_at: string;
   lines?: {
-    kind: "order" | "delivery" | "adjustment" | "cash";
+    kind: "order" | "delivery" | "tip" | "adjustment" | "cash";
+    /** From before the statement's period (QA S1). */
+    before_period?: boolean;
     reference: string;
     occurred_at: string;
     gross_minor: MoneyMinor;
@@ -250,6 +258,27 @@ export type Dispute = {
   } | null;
   /** The customer's photos (plan S2); each view goes through the console and is audited. */
   photos?: DisputePhoto[];
+  /** Every other report on the same order and how it ended (QA D1, D7). */
+  other_disputes?: {
+    id: string;
+    opened_by_party: "customer" | "restaurant";
+    reason_code: string;
+    reason: string | null;
+    description: string | null;
+    status: "open" | "investigating" | "resolved" | "rejected";
+    resolution_code: string | null;
+    resolution_amount_minor: MoneyMinor | null;
+    settled_automatically: boolean;
+    created_at: string | null;
+    resolved_at: string | null;
+  }[];
+  /** The same party complained about this order before (QA D7). */
+  repeat_complaint?: boolean;
+  /** Money already given back on the order, and what can still be (QA D1). */
+  given_back_minor?: MoneyMinor;
+  refundable_minor?: MoneyMinor;
+  /** cash, mpesa, orange_money or airtel_money: a cash payer is paid back by support. */
+  payment_method?: string | null;
 };
 
 export type DisputePhoto = {

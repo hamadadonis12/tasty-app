@@ -70,6 +70,16 @@ export default async function MoneyPage() {
                   <span className="text-black/60">
                     {shortDate(s.period_start, locale)} — {shortDate(s.period_end, locale)} · {t("money.orders", { count: s.line_count })}
                   </span>
+                  {/* Older orders no earlier statement had are paid here too (QA S1). */}
+                  {s.earlier && (
+                    <span className="block text-xs text-black/65" data-testid="statement-earlier">
+                      {t("money.earlierOrders", {
+                        count: s.earlier.line_count,
+                        date: shortDate(s.earlier.earliest_at, locale),
+                        amount: money(s.earlier.gross_minor, s.currency),
+                      })}
+                    </span>
+                  )}
                   <span className="block tabular-nums">
                     {(s.cash_held_minor ?? 0) > 0
                       ? t("money.breakdownWithCash", {
@@ -123,8 +133,15 @@ export default async function MoneyPage() {
                   <span className="text-black/60">{t(d.opened_by_party === "customer" ? "money.byCustomer" : "money.byYou")}</span>
                 </p>
                 {d.description && <p className="mt-1 text-black/70">{d.description}</p>}
-                {d.resolution_amount_minor !== null && (
-                  <p className="mt-1">{t("money.resolvedWith", { amount: money(d.resolution_amount_minor, d.currency) })}</p>
+                {/* Says which way the money goes (QA D10). */}
+                {d.resolution_amount_minor !== null && d.resolution_amount_minor > 0 && (
+                  <p className="mt-1">
+                    {d.resolution_code === "credit_restaurant"
+                      ? t("money.creditedOnStatement", { amount: money(d.resolution_amount_minor, d.currency) })
+                      : d.resolution_code === "refund_customer"
+                        ? t("money.takenOffStatement", { amount: money(d.resolution_amount_minor, d.currency) })
+                        : t("money.givenToCustomer", { amount: money(d.resolution_amount_minor, d.currency) })}
+                  </p>
                 )}
                 {(d.status === "open" || d.status === "investigating") && (
                   <div className="mt-2">

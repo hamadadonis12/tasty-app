@@ -234,6 +234,8 @@ export async function moveDispute(_s: OperationResult | null, form: FormData): P
   if (!uuid(id)) return refuse("ops.failed");
   const status = text(form, "status");
   const resolution = optional(form, "resolution_code");
+  // The restaurant or customer is owed a reason (QA D12); the API refuses it too.
+  if (status === "rejected" && text(form, "note").length === 0) return refuse("ops.rejectNeedsNote");
 
   return send(`/admin/disputes/${id}/status`, "POST", {
     status,

@@ -139,6 +139,18 @@ describe("the operations home", () => {
     assert.ok(!dispatcher.some((p) => p.id === "network"));
   });
 
+  it("puts live restaurants without a commission among the worst problems, for finance (QA S2)", () => {
+    const base = summary();
+    const withGap = { ...base, queues: { ...base.queues, restaurants_without_commission: 3 } };
+    const list = overview.problems(withGap, dashboard.attention, 0, null, ["admin.finance.manage"]);
+    const gap = list.find((p) => p.id === "noCommission");
+    assert.equal(gap?.count, 3);
+    assert.equal(gap?.tone, "bad");
+    assert.equal(gap?.href, "/finance#commission");
+    assert.equal(list[0]?.id, "noCommission");
+    assert.ok(!overview.problems(withGap, dashboard.attention, 0, null, ["admin.delivery.view"]).some((p) => p.id === "noCommission"));
+  });
+
   it("counts a production till connection as failing when deliveries were given up on", () => {
     const base = { environment: "production", status: "active", health: { dead: 0, address_switched_off: false } };
     assert.equal(overview.posFailing(base as never), false);

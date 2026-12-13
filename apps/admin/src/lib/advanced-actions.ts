@@ -9,6 +9,7 @@ import { getT } from "./i18n/server";
 import type { MessageKey } from "./i18n/messages";
 import type { AudienceCount, SegmentRules } from "./advanced-types";
 import type { OperationResult } from "./operations-actions";
+import { isGoodwillReason } from "./support-types";
 
 /**
  * Changes for marketing, the live operations map, live support chat,
@@ -244,10 +245,21 @@ export async function chatCredit(_s: OperationResult | null, form: FormData): Pr
   const customer = text(form, "customer");
   const points = whole(form, "points");
   const reason = text(form, "reason");
+  const reasonCode = text(form, "reason_code");
   if (!uuid(customer) || points === null || points < 1) return refuse("chat.pointsNeeded");
+  // The API needs the reason code the customer sees, not only the words:
+  // without it every gift from a chat was refused (QA S3).
+  if (!isGoodwillReason(reasonCode)) return refuse("customers.goodwillReasonCodeMissing");
   if (reason.length < 5) return refuse("chat.reasonNeeded");
 
-  return send(`/admin/customers/${customer}/goodwill`, "POST", { points, reason }, "chat.creditGiven", [`/support/chats/${text(form, "chat")}`], true);
+  return send(
+    `/admin/customers/${customer}/goodwill`,
+    "POST",
+    { points, reason, reason_code: reasonCode },
+    "chat.creditGiven",
+    [`/support/chats/${text(form, "chat")}`],
+    true,
+  );
 }
 
 /** Give an order's payment back, within the support limit. */

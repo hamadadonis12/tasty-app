@@ -131,6 +131,38 @@ describe("the kitchen ticket", () => {
   });
 });
 
+describe("the order's money and disputes (QA R3, D10, D11)", () => {
+  it("shows the voucher and who paid it, refunds taken off the statement, and a note box on the open dispute", async () => {
+    apiAnswers(() => ({
+      body: {
+        data: order({
+          status: "delivered",
+          fulfilment: "delivery",
+          subtotal_centimes: 2565000,
+          delivery_fee_centimes: 150000,
+          total_centimes: 2458500,
+          discount: { total_centimes: 256500, offer_centimes: 0, code_centimes: 256500, points_centimes: 0, restaurant_pays_centimes: 0, tastylife_pays_centimes: 256500 },
+          refunds: [{ dispute_id: "d-1", resolution_code: "refund_customer", amount_centimes: 500000, currency: "CDF", route: "support_pays", charged_to_restaurant: true, agreed_at: null, expected_by: null }],
+          disputes: [
+            { id: "d-1", opened_by_party: "customer", reason_code: "missing_items", reason: "Items missing", description: "1 × Fanta", status: "resolved", resolution_code: "refund_customer", resolution_amount_minor: 500000, created_at: null },
+            { id: "66666666-6666-6666-6666-666666666666", opened_by_party: "restaurant", reason_code: "customer_claim_unfair", reason: "Customer claim is unfair", description: "Handed over with the code", status: "open", resolution_code: null, resolution_amount_minor: null, created_at: null },
+          ],
+        }),
+      },
+    }));
+    view = await render(await OrderPage({ params: Promise.resolve({ order: ORDER }) }));
+
+    const discount = view.get('[data-testid="order-discount"]').textContent ?? "";
+    assert.match(discount, /Discount/);
+    assert.match(discount, /Paid by TastyLife/);
+    assert.match(discount, /2[\s\u202f\u00a0]565/);
+    assert.match(view.get('[data-testid="order-refunds"]').textContent ?? "", /Taken off your next statement/);
+    assert.ok(view.get('[data-testid="order-disputes"] input[name="note"]'), "a note can be added to the open dispute");
+    // With one already open, no second dispute is offered.
+    assert.equal(view.container.querySelector('select[name="reason_code"]'), null);
+  });
+});
+
 describe("printing accepted orders by themselves", () => {
   it("only prints orders accepted after it was switched on, and each only once", async () => {
     tickets.writeAutoPrint(true, "b-gombe", new Date("2026-12-08T09:00:00Z"));

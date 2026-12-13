@@ -40,21 +40,33 @@ export default async function DisputePage({ params }: { params: Promise<{ disput
    * to orders simply does not see it.
    */
   let proofs: { id: string; proof: DeliveryProofData | null | undefined }[] = [];
+  // When the driver entered the customer's handover code (QA D7).
+  let codeConfirmedAt: string | null = null;
   if (d.order_id) {
     try {
       const order = await api<AdminOrderDetail>(`/admin/orders/${encodeURIComponent(d.order_id)}`);
       proofs = order.deliveries.filter((x) => x.proof).map((x) => ({ id: x.id, proof: x.proof }));
+      codeConfirmedAt = order.deliveries.find((x) => x.code_confirmed_at)?.code_confirmed_at ?? null;
     } catch {
       proofs = [];
     }
   }
+
+  const others = d.other_disputes ?? [];
+  const cashPayer = d.payment_method === "cash";
 
   return (
     <>
       <PageHeader
         title={t("ops.disputeOn", { reference: d.order_reference ?? "" })}
         breadcrumbs={[{ label: t("ops.disputes"), href: "/disputes" }]}
-        badges={<Pill tone={TONE[d.status]}>{t(`ops.disputeStatus.${d.status}`)}</Pill>}
+        badges={
+          <>
+            <Pill tone={TONE[d.status]}>{t(`ops.disputeStatus.${d.status}`)}</Pill>
+            {/* The same party complained about this order before (QA D7). */}
+            {d.repeat_complaint && <Pill tone="bad">{t("ops.repeatComplaint")}</Pill>}
+          </>
+        }
         description={<>{d.restaurant} · {t(d.opened_by_party === "customer" ? "ops.customer" : "ops.restaurant")} · {d.reason}</>}
         actions={d.order_id ? <ActionLink href={`/orders/${d.order_id}`}>{t("ops.openOrder")}</ActionLink> : undefined}
       />
@@ -113,13 +125,50 @@ export default async function DisputePage({ params }: { params: Promise<{ disput
         </Card>
       )}
 
-      {proofs.length > 0 && (
+      {(proofs.length > 0 || codeConfirmedAt) && (
         <Card title={t("proof.title")}>
+          {codeConfirmedAt && (
+            <p className="mb-2 text-sm font-medium" data-testid="handover-code">
+              {t("ops.handoverCodeConfirmed", { when: shortDateTime(codeConfirmedAt, locale) })}
+            </p>
+          )}
           {proofs.map((p) => (
             <DeliveryProof key={p.id} deliveryId={p.id} proof={p.proof} t={t} locale={locale} />
           ))}
         </Card>
       )}
+
+      {/* Everything else reported on this order, and the money already given back (QA D1, D7). */}
+      <Card title={t("ops.onThisOrder")}>
+        {d.given_back_minor !== undefined && (
+          <p className="text-sm" data-testid="given-back">
+            {t("ops.givenBack", {
+              given: money(d.given_back_minor, d.currency),
+              total: money(d.order_total_minor ?? 0, d.currency),
+              left: money(d.refundable_minor ?? 0, d.currency),
+            })}
+          </p>
+        )}
+        {others.length === 0 ? (
+          <p className="mt-1 text-sm text-black/65">{t("ops.noOtherDisputes")}</p>
+        ) : (
+          <ul className="mt-2 space-y-1 text-sm" data-testid="other-disputes">
+            {others.map((o) => (
+              <li key={o.id}>
+                <a className="underline" href={`/disputes/${o.id}`}>{o.reason ?? o.reason_code}</a>
+                {" · "}
+                {t(o.opened_by_party === "customer" ? "ops.customer" : "ops.restaurant")}
+                {o.created_at ? ` · ${shortDateTime(o.created_at, locale)}` : ""}
+                {" · "}
+                {t(`ops.disputeStatus.${o.status}`)}
+                {o.resolution_amount_minor !== null && o.resolution_amount_minor > 0 && ` · ${money(o.resolution_amount_minor, d.currency)}`}
+                {o.settled_automatically && ` (${t("ops.settledAutomatically")})`}
+                {o.description && <span className="block text-xs text-black/65">{o.description}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       {d.resolution_code && (
         <Card title={t("ops.resolution")}>
@@ -177,6 +226,12 @@ export default async function DisputePage({ params }: { params: Promise<{ disput
             <Field label={t("ops.note")} name="note" />
           </ActionForm>
           <p className="mt-2 text-xs text-black/65">{t("ops.resolveNote")}</p>
+          {d.refundable_minor !== undefined && (
+            <p className="mt-1 text-xs text-black/65">{t("ops.refundAtMost", { amount: money(d.refundable_minor, d.currency) })}</p>
+          )}
+          <p className="mt-1 text-xs text-black/65">{t("ops.rejectNote")}</p>
+          {/* A cash payer has no account to refund: support sends it (QA D8). */}
+          {cashPayer && <p className="mt-1 text-xs font-medium">{t("ops.cashRefundNote")}</p>}
           <div className="mt-4">
             <ActionForm action={commentOnDispute} submitLabel={t("ops.addNote")} tone="quiet">
               <input type="hidden" name="dispute" value={d.id} />

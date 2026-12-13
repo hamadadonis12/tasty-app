@@ -34,6 +34,8 @@ export type DashboardSummary = {
     reported_reviews: number;
     network_requests: number;
     drivers_over_cash_limit?: number;
+    /** Live restaurants with no commission rule in force: they earn TastyLife nothing (QA S2). */
+    restaurants_without_commission?: number;
   };
 };
 
@@ -108,6 +110,13 @@ export function problems(
       ? []
       : [{ id: "pos", count: posConnections.filter(posFailing).length, href: "/integrations", needs: "admin.partner.manage", tone: "bad" as const }]),
     { id: "failed", count: attention?.failed_deliveries ?? 0, href: "/delivery-failures", needs: "admin.delivery.view", tone: "warn" },
+    {
+      id: "noCommission",
+      count: q.restaurants_without_commission ?? 0,
+      href: "/finance#commission",
+      needs: "admin.finance.manage",
+      tone: "bad",
+    },
     { id: "cashLimit", count: q.drivers_over_cash_limit ?? 0, href: "/finance", needs: "admin.finance.manage", tone: "warn" },
     { id: "chats", count: summary.support.waiting_chats, href: "/support/chats", needs: "admin.support.manage", tone: "warn" },
     { id: "held", count: attention?.orders_on_hold ?? 0, href: "/risk", needs: "admin.risk.manage", tone: "warn" },

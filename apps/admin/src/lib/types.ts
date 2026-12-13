@@ -540,7 +540,16 @@ export type AdminOrderDetail = {
     modifiers: { name: string; price_delta_centimes: number }[];
   }[];
   events: { from: string | null; to: string; by: string | null; by_name: string | null; reason: string | null; occurred_at: string }[];
-  deliveries: { id: string; stage: string; stage_label: string; driver: string | null; proof?: DeliveryProof | null }[];
+  deliveries: {
+    id: string;
+    stage: string;
+    stage_label: string;
+    driver: string | null;
+    proof?: DeliveryProof | null;
+    /** When the driver entered the customer's handover code and it matched (QA D7). */
+    code_confirmed_at?: string | null;
+    delivered_at?: string | null;
+  }[];
   /** Ordered for later (G-124): the time chosen, and when it reached the kitchen. */
   scheduled_for?: string | null;
   released_at?: string | null;
@@ -550,6 +559,26 @@ export type AdminOrderDetail = {
   tip_added_at?: string | null;
   /** The customer asked for it to be left at the door (#41). */
   leave_at_door?: boolean;
+  /** Refunds, points and credits settled on its reported problems (QA D1, D8). */
+  refunds?: {
+    dispute_id: string;
+    resolution_code: string;
+    amount_centimes: number;
+    currency: string;
+    route: "points" | "mobile_money" | "support_pays" | null;
+    charged_to_restaurant: boolean | null;
+    agreed_at: string | null;
+    expected_by: string | null;
+  }[];
+  /** The discount and who pays it (QA R3). */
+  discount?: {
+    total_centimes: number;
+    offer_centimes: number;
+    code_centimes: number;
+    points_centimes: number;
+    restaurant_pays_centimes: number;
+    tastylife_pays_centimes: number;
+  };
 };
 
 /** A feature switch, with its per-city switches (tracker G-124). */

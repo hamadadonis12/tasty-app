@@ -290,6 +290,45 @@ describe("disputes (G-123)", () => {
     assert.equal((apiCalls[1].body as { resolution_amount_minor: number | null }).resolution_amount_minor, null);
   });
 
+  it("shows earlier reports, the money already given back and the handover code beside a repeat complaint (QA D1, D7)", async () => {
+    apiAnswers((call) => {
+      if (call.path.startsWith("/admin/orders/")) {
+        return { body: { data: { deliveries: [{ id: "d-1", stage: "delivered", stage_label: "Delivered", driver: "Joe", proof: null, code_confirmed_at: "2026-12-02T09:30:00+00:00" }] } } };
+      }
+      return {
+        body: {
+          data: {
+            ...dispute,
+            reason_code: "not_delivered",
+            reason: "Never delivered",
+            repeat_complaint: true,
+            given_back_minor: 500000,
+            refundable_minor: 700000,
+            payment_method: "cash",
+            other_disputes: [{
+              id: "44444444-4444-4444-4444-444444444444", opened_by_party: "customer", reason_code: "missing_items", reason: "Items missing",
+              description: "No drink", status: "resolved", resolution_code: "refund_customer", resolution_amount_minor: 500000,
+              settled_automatically: false, created_at: "2026-12-02T09:40:00+00:00", resolved_at: "2026-12-02T09:50:00+00:00",
+            }],
+          },
+        },
+      };
+    });
+    view = await render(await DisputePage({ params: Promise.resolve({ dispute: dispute.id }) }));
+
+    assert.match(view.text(), /Repeat complaint/);
+    assert.match(view.get('[data-testid="given-back"]').textContent ?? "", /5[\s\u202f\u00a0]000 FC/);
+    assert.ok(view.get('[data-testid="other-disputes"] a[href="/disputes/44444444-4444-4444-4444-444444444444"]'));
+    assert.match(view.get('[data-testid="handover-code"]').textContent ?? "", /handover code/i);
+    assert.match(view.text(), /paid in cash/i);
+  });
+
+  it("refuses to reject without a reason (QA D12)", async () => {
+    const result = await actions.moveDispute(null, form({ dispute: dispute.id, status: "rejected", note: "" }));
+    assert.equal(result.ok, false);
+    assert.equal(apiCalls.length, 0);
+  });
+
   it("keeps a note internal unless the restaurant may read it (review L5)", async () => {
     await actions.commentOnDispute(null, form({ dispute: dispute.id, note: "Flagged for refund abuse" }));
     assert.deepEqual(apiCalls[0].body, { note: "Flagged for refund abuse", internal: true });

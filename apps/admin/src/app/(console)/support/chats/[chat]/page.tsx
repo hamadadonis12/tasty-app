@@ -6,6 +6,7 @@ import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { chatCredit, chatRefund, closeChat, takeChat } from "@/lib/advanced-actions";
 import type { CannedReply, ChatDetail } from "@/lib/advanced-types";
+import { GOODWILL_REASONS } from "@/lib/support-types";
 import { ApiError, ago, api, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { currentUser } from "@/lib/session";
@@ -138,7 +139,7 @@ export default async function SupportChatPage({ params }: { params: Promise<{ ch
                           <ActionForm action={chatRefund} submitLabel={t("chat.giveBack")} tone="danger" className="mt-2 flex flex-col gap-2 text-sm">
                             <input type="hidden" name="order" value={o.id} />
                             <input type="hidden" name="chat" value={chat.id} />
-                            <Field label={t("chat.reason")} name="reason" required />
+                            <Field label={t("chat.giveReason")} name="reason" required />
                             <span className="text-xs text-black/55">{t("chat.refundExplain")}</span>
                           </ActionForm>
                         </details>
@@ -157,7 +158,13 @@ export default async function SupportChatPage({ params }: { params: Promise<{ ch
                 <input type="hidden" name="customer" value={chat.customer.customer_id} />
                 <input type="hidden" name="chat" value={chat.id} />
                 <Field label={t("chat.points")} name="points" type="number" required />
-                <Field label={t("chat.reason")} name="reason" required />
+                {/* The reason the customer sees, from the list the API takes (QA S3). */}
+                <Choice
+                  label={t("customers.goodwillReasonCode")}
+                  name="reason_code"
+                  options={GOODWILL_REASONS.map((code) => ({ value: code, label: t(`customers.goodwillReasonCode.${code}`) }))}
+                />
+                <Field label={t("chat.giveReason")} name="reason" required />
                 <span className="text-xs text-black/55">{t("chat.creditExplain")}</span>
               </ActionForm>
             </Card>

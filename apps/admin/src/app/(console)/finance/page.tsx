@@ -56,6 +56,15 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     overLimit = null;
   }
 
+  // Live restaurants with no commission rule in force earn TastyLife
+  // nothing (QA S2). Read on its own, like the cash limits.
+  let noCommission: { id: string; name: string }[] | null = null;
+  try {
+    noCommission = (await apiPage<{ id: string; name: string }>("/admin/restaurants?missing_commission=1&per_page=100")).items;
+  } catch {
+    noCommission = null;
+  }
+
   const cityOptions = cities.map((c) => ({ value: c.id, label: c.name }));
   const currencies = [...new Set(cities.map((c) => c.currency)).add("CDF").add("USD")].map((c) => ({ value: c, label: c }));
 
@@ -134,7 +143,15 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               <tr key={s.id}>
                 <td className="py-2 pr-3"><Link className="underline" href={`/finance/${s.id}`}>{s.number}</Link></td>
                 <td className="py-2 pr-3">{s.party_name} <span className="text-xs text-black/55">{t(s.party_type === "restaurant" ? "ops.restaurant" : "ops.driver")}</span></td>
-                <td className="py-2 pr-3">{shortDate(s.period_start, locale)} — {shortDate(s.period_end, locale)}</td>
+                <td className="py-2 pr-3">
+                  {shortDate(s.period_start, locale)} — {shortDate(s.period_end, locale)}
+                  {/* Older orders settled here too (QA S1). */}
+                  {s.earlier && (
+                    <span className="block text-xs text-black/65">
+                      {t("ops.statementEarlierShort", { count: s.earlier.line_count, date: shortDate(s.earlier.earliest_at, locale) })}
+                    </span>
+                  )}
+                </td>
                 <td className="py-2 pr-3 tabular-nums">
                   {s.net_minor < 0 ? `${t("ops.owedToTastyLife")} ${money(-s.net_minor, s.currency)}` : money(s.net_minor, s.currency)}
                 </td>
@@ -187,8 +204,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         </Card>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2" id="commission">
         <Card title={t("ops.commission")}>
+          {noCommission !== null && noCommission.length > 0 && (
+            <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900" role="alert" data-testid="no-commission">
+              <p className="font-medium">{t("finance.noCommission", { count: noCommission.length })}</p>
+              <p className="text-xs">{noCommission.map((r) => r.name).join(", ")}</p>
+            </div>
+          )}
           <p className="mb-2 text-xs text-black/65">{t("ops.commissionNote")}</p>
           <ActionForm action={addCommissionRule} submitLabel={t("ops.add")}>
             <Choice label={t("ops.restaurant")} name="restaurant" options={restaurants.map((r) => ({ value: r.id, label: r.name }))} />

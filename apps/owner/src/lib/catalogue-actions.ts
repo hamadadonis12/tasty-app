@@ -219,10 +219,12 @@ export async function setComboActive(_s: FormResult | null, form: FormData): Pro
 export async function openDispute(_s: FormResult | null, form: FormData): Promise<FormResult> {
   const order = text(form, "order");
   if (!uuid(order)) return refuse("common.genericFailure");
+  // TastyLife needs to know what happened (QA D11); the API refuses it too.
+  if (text(form, "description").length < 3) return refuse("money.describeProblem");
 
   return send(`/owner/orders/${order}/disputes`, "POST", {
     reason_code: text(form, "reason_code"),
-    description: text(form, "description") || null,
+    description: text(form, "description"),
   }, ["/money", `/orders/${order}`], text(form, "key") || randomUUID());
 }
 
@@ -231,5 +233,7 @@ export async function commentOnDispute(_s: FormResult | null, form: FormData): P
   if (!uuid(dispute)) return refuse("common.genericFailure");
   if (text(form, "note") === "") return refuse("extras.writeSomething");
 
-  return send(`/owner/disputes/${dispute}/comments`, "POST", { note: text(form, "note") }, ["/money"]);
+  // Added from the money page or the order's own page (QA D11).
+  const order = text(form, "order");
+  return send(`/owner/disputes/${dispute}/comments`, "POST", { note: text(form, "note") }, uuid(order) ? ["/money", `/orders/${order}`] : ["/money"]);
 }
