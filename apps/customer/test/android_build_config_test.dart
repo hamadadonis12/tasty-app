@@ -23,6 +23,12 @@ void main() {
     expect(gradle, contains('which does not exist'));
   });
 
+  test('a release build stops without the Firebase settings of its environment (staging QA P13)', () {
+    expect(gradle, contains('val firebaseProblem: String?'));
+    expect(gradle, contains('"staging" to "tastylife-staging", "production" to "tastylife-prod"'));
+    expect(gradle, contains('-PallowNoFirebase'));
+  });
+
   test('Firebase can come from google-services.json, which is never committed (TL-023)', () {
     expect(gradle, contains('project.file("google-services.json")'));
     expect(gradle, contains('"google_app_id" to it'));
