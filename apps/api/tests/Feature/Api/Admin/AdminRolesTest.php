@@ -302,4 +302,45 @@ final class AdminRolesTest extends TestCase
         $this->assertTrue($agent->fresh()->hasRole(AdminRole::SupportAgent->roleName()));
         $this->assertSame(count(AdminRole::cases()), AdministratorRole::query()->where('is_system', true)->count());
     }
+
+    #[Test]
+    public function managing_administrators_through_a_custom_role_does_not_reach_a_super_admin(): void
+    {
+        // Security review: holding "manage administrators" through a custom
+        // role was refused when changing a Super admin's roles, but could
+        // still stop them, sign them out, reset their two-factor or take the
+        // administrator role away through the accounts endpoints.
+        $id = $this->as($this->super)->postJson('/api/v1/admin/team/roles', [
+            'name' => 'Team desk', 'permissions' => [Permission::AdminAdministratorManage->value, Permission::AdminOrderView->value],
+        ])->assertCreated()->json('data.id');
+        $desk = User::factory()->adminWith()->create();
+        $this->as($this->super)->putJson("/api/v1/admin/team/members/{$desk->public_id}/access", ['roles' => [$id], 'cities' => []])->assertNoContent();
+        // A second Super admin, so "the last one" is not why it is refused.
+        $other = User::factory()->admin()->create();
+
+        $this->as($desk)->postJson("/api/v1/admin/accounts/{$other->public_id}/suspend", ['reason' => 'Taking over'])->assertForbidden();
+        $this->as($desk)->postJson("/api/v1/admin/accounts/{$other->public_id}/two-factor/reset", ['reason' => 'Taking over'])->assertForbidden();
+        $this->as($desk)->postJson("/api/v1/admin/accounts/{$other->public_id}/sign-out-everywhere", ['reason' => 'Taking over'])->assertForbidden();
+        $this->as($desk)->deleteJson("/api/v1/admin/administrators/{$other->public_id}", ['reason' => 'Taking over'])->assertForbidden();
+        $this->assertTrue($other->fresh()->hasRole(AdminRole::SuperAdmin->roleName()));
+        $this->assertNull($other->fresh()->suspended_at);
+
+        // Someone who holds no more than they do is still theirs to manage.
+        $agent = User::factory()->adminWith()->create();
+        $this->as($desk)->postJson("/api/v1/admin/accounts/{$agent->public_id}/sign-out-everywhere", ['reason' => 'Lost laptop'])->assertNoContent();
+        // And a Super admin still manages everyone.
+        $this->as($this->super)->postJson("/api/v1/admin/accounts/{$desk->public_id}/sign-out-everywhere", ['reason' => 'Lost laptop'])->assertNoContent();
+    }
+
+    #[Test]
+    public function an_administrator_limited_to_cities_cannot_stop_one_who_works_everywhere(): void
+    {
+        $lub = City::factory()->create();
+        $manager = User::factory()->admin()->create();
+        app(AdminCityScope::class)->limit($manager, [(int) $lub->id], null);
+        $everywhere = User::factory()->adminWith(AdminRole::SupportAgent)->create();
+
+        $this->as($manager)->postJson("/api/v1/admin/accounts/{$everywhere->public_id}/suspend", ['reason' => 'Not mine'])->assertForbidden();
+        $this->assertNull($everywhere->fresh()->suspended_at);
+    }
 }

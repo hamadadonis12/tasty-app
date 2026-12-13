@@ -288,6 +288,37 @@ final class AdminRoles
         }
     }
 
+    /**
+     * Refuse when the actor reaches less far than the administrator they act
+     * on (security review): stopping them, signing them out, resetting their
+     * two-factor or taking the administrator role away. The same rule as
+     * changing their roles and cities in setAccess() - an administrator who
+     * holds "manage administrators" through a custom role could otherwise
+     * strip or stop a Super admin through these other doors.
+     */
+    public function assertMayActOn(User $actor, User $target): void
+    {
+        $theirs = $target->getAllPermissions()->pluck('name')
+            ->map(fn ($n): string => (string) $n)
+            ->filter(fn (string $n): bool => PermissionEnum::tryFrom($n)?->isAdministrative() ?? false)
+            ->values()->all();
+
+        $missing = array_values(array_filter($theirs, fn (string $n): bool => ! $actor->hasPermissionTo($n)));
+        if ($missing !== []) {
+            throw DomainException::of(
+                ErrorCode::Forbidden,
+                ['missing_permissions' => $missing],
+                __('This administrator holds permissions you do not. Ask someone who holds all of them.'),
+            );
+        }
+
+        $mine = $this->cities->cityIds($actor);
+        $current = $this->cities->cityIds($target);
+        if ($mine !== null && ($current === null || array_diff($current, $mine) !== [])) {
+            throw DomainException::of(ErrorCode::Forbidden, message: __('This administrator works in cities you do not. Ask someone who works in all of them.'));
+        }
+    }
+
     public function isSuperAdmin(User $user): bool
     {
         return $user->hasRole(AdminRole::SuperAdmin->roleName());

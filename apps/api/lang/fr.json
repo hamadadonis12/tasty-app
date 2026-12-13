@@ -1038,6 +1038,7 @@
   "You can only give permissions you hold yourself.": "Vous ne pouvez donner que les permissions que vous avez vous-même.",
   "You can only give or take away the role \":role\" if you hold every permission in it yourself.": "Vous ne pouvez donner ou retirer le rôle « :role » que si vous avez vous-même toutes ses permissions.",
   "You work in some cities only, so you can only give the cities you work in.": "Vous ne travaillez que dans certaines villes : vous ne pouvez donner que ces villes.",
+  "This administrator holds permissions you do not. Ask someone who holds all of them.": "Cet administrateur a des autorisations que vous n’avez pas. Demandez à quelqu’un qui les a toutes.",
   "This administrator works in cities you do not. Ask someone who works in all of them.": "Cet administrateur travaille dans des villes qui ne sont pas les vôtres. Demandez à quelqu’un qui travaille dans toutes.",
   "Ready-made roles cannot be changed. Make your own role instead.": "Les rôles prêts à l’emploi ne peuvent pas être modifiés. Créez plutôt votre propre rôle.",
   "A role with this name already exists.": "Un rôle porte déjà ce nom.",

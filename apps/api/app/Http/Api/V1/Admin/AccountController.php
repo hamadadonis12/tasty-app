@@ -308,6 +308,14 @@ final class AccountController extends Controller
             throw DomainException::of(ErrorCode::Forbidden, message: __('You cannot do this to your own account.'));
         }
 
+        // Nobody acts on an administrator who holds more than they do, or
+        // works in cities they do not (security review).
+        if ($target->isAdmin()) {
+            /** @var User $actor */
+            $actor = $request->user();
+            app(AdminRoles::class)->assertMayActOn($actor, $target);
+        }
+
         // Its owner deleted it: nothing more is done to it (NF-166). It is
         // already suspended, signed out and anonymised.
         if ($target->isDeleted()) {
