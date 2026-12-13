@@ -35,7 +35,9 @@ class DataExportSummary {
     }).toList(growable: false);
     final orders = ((json['orders'] as List?) ?? const []).whereType<Map>().map((o) {
       final placed = DateTime.tryParse(o['placed_at'] as String? ?? '')?.toLocal();
-      final total = (o['total_centimes'] as num?)?.toInt() ?? 0;
+      // What was paid, the tip chosen at checkout included (QA Q3); an older
+      // API sends only the total.
+      final total = (o['amount_due_centimes'] as num?)?.toInt() ?? (o['total_centimes'] as num?)?.toInt() ?? 0;
       final currency = o['currency'] as String? ?? 'CDF';
       return [
         o['reference'] as String? ?? '',

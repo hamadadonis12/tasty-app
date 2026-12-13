@@ -82,6 +82,50 @@ void main() {
       expect(bare.reachedAt('accepted'), isNull);
     });
 
+    test('a settled report says how much comes back, how and by when (QA D8)', () {
+      final cash = OrderDispute.fromJson(const {
+        'id': 'd-2',
+        'reason_code': 'not_delivered',
+        'status': 'resolved',
+        'resolution_code': 'refund_customer',
+        'refund': {'amount_minor': 500000, 'currency': 'CDF', 'route': 'support_pays', 'expected_by': '2026-12-15T10:00:00Z'},
+      });
+      final label = disputeResolutionLabel(cash)!;
+      expect(label, contains('You paid in cash'));
+      expect(label, contains('5 000 FC'));
+      expect(label, contains('15/12'));
+
+      final online = OrderDispute.fromJson(const {
+        'id': 'd-3',
+        'reason_code': 'missing_items',
+        'status': 'resolved',
+        'resolution_code': 'refund_customer',
+        'refund': {'amount_minor': 300000, 'currency': 'CDF', 'route': 'mobile_money', 'expected_by': '2026-12-16T10:00:00Z'},
+      });
+      expect(disputeResolutionLabel(online), contains('mobile money account you paid with by 16/12'));
+
+      final points = OrderDispute.fromJson(const {
+        'id': 'd-4',
+        'reason_code': 'missing_items',
+        'status': 'resolved',
+        'resolution_code': 'credit_customer_points',
+        'refund': {'amount_minor': 300000, 'currency': 'CDF', 'route': 'points', 'points': 30},
+      });
+      expect(disputeResolutionLabel(points), '30 points (3 000 FC) were added to your account.');
+
+      // The order carries the same refunds, for a line under its total.
+      final withRefund = CustomerOrder.fromJson(const {
+        'id': 'o-7',
+        'reference': 'TL-ZKOW5F',
+        'status': 'delivered',
+        'refunds': [
+          {'dispute_id': 'd-2', 'resolution_code': 'refund_customer', 'amount_centimes': 500000, 'currency': 'CDF', 'route': 'support_pays'},
+        ],
+      });
+      expect(withRefund.refunds.single.amountMinor, 500000);
+      expect(withRefund.refunds.single.route, 'support_pays');
+    });
+
     test('the tier bar is drawn only from the thresholds the API sent', () {
       final halfway = TierProgress.fromJson(const {
         'tier': {'code': 'bronze', 'name': 'Bronze', 'min_points': 0},
@@ -335,6 +379,24 @@ void main() {
       expect(find.byKey(const Key('dispute-sent')), findsOneWidget);
       // The reference the server gave the report's order.
       expect(find.textContaining('TL-o-1'), findsWidgets);
+    });
+
+    testWidgets('"Never arrived" needs a few words before it is sent (QA D7)', (tester) async {
+      await CustomerServices.instance.session.bootstrap();
+      await open(tester, DisputeFormScreen(order: order(items: lines), reasonCode: 'not_delivered'));
+
+      await tester.ensureVisible(find.byKey(const Key('dispute-send')));
+      await tester.tap(find.byKey(const Key('dispute-send')));
+      await tester.pumpAndSettle();
+      expect(cases.opened, isEmpty);
+      // The box asks for words, not "optional".
+      expect(find.text('What happened?'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('dispute-comment')), 'The driver never came to the door.');
+      await tester.ensureVisible(find.byKey(const Key('dispute-send')));
+      await tester.tap(find.byKey(const Key('dispute-send')));
+      await tester.pumpAndSettle();
+      expect(cases.opened.single.description, 'The driver never came to the door.');
     });
 
     testWidgets('a second report on the same order points to the one already open', (tester) async {

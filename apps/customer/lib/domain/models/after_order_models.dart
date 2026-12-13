@@ -22,6 +22,7 @@ class OrderDispute {
     this.caseReference,
     this.replyBy,
     this.photos = const [],
+    this.refund,
   });
 
   factory OrderDispute.fromJson(Map<String, dynamic> json) => OrderDispute(
@@ -38,6 +39,7 @@ class OrderDispute {
             .whereType<Map>()
             .map((e) => DisputePhotoLink.fromJson(e.cast<String, dynamic>()))
             .toList(growable: false),
+        refund: json['refund'] is Map ? DisputeRefund.fromJson((json['refund'] as Map).cast<String, dynamic>()) : null,
       );
 
   final String id;
@@ -66,7 +68,56 @@ class OrderDispute {
   /// The photos sent with the report; their links last a few minutes.
   final List<DisputePhotoLink> photos;
 
+  /// The money agreed back once settled, and how it reaches the customer
+  /// (QA D8); null while open or when nothing is given back.
+  final DisputeRefund? refund;
+
   bool get isClosed => status == 'resolved' || status == 'rejected';
+}
+
+/// Money agreed back on a reported problem (QA D8), as the API's `refund`
+/// on a report and each of an order's `refunds` describe it.
+@immutable
+class DisputeRefund {
+  const DisputeRefund({
+    required this.amountMinor,
+    required this.currency,
+    required this.route,
+    this.points,
+    this.agreedAt,
+    this.expectedBy,
+    this.paidBackAt,
+  });
+
+  /// From a report's `refund` (amount_minor) or an order's `refunds` entry
+  /// (amount_centimes).
+  factory DisputeRefund.fromJson(Map<String, dynamic> json) => DisputeRefund(
+        amountMinor: (json['amount_minor'] as num?)?.toInt() ?? (json['amount_centimes'] as num?)?.toInt() ?? 0,
+        currency: json['currency'] as String? ?? 'CDF',
+        route: json['route'] as String? ?? '',
+        points: (json['points'] as num?)?.toInt(),
+        agreedAt: DateTime.tryParse(json['agreed_at'] as String? ?? '')?.toLocal(),
+        expectedBy: DateTime.tryParse(json['expected_by'] as String? ?? '')?.toLocal(),
+        paidBackAt: DateTime.tryParse(json['paid_back_at'] as String? ?? '')?.toLocal(),
+      );
+
+  final int amountMinor;
+  final String currency;
+
+  /// points (already in their account), mobile_money (back to the account
+  /// they paid with) or support_pays (they paid cash: support calls them
+  /// and sends it by mobile money).
+  final String route;
+
+  /// Points added, when the automatic rules made it good in points.
+  final int? points;
+  final DateTime? agreedAt;
+
+  /// By when the money should be with them; null for points.
+  final DateTime? expectedBy;
+
+  /// When the provider finished giving it back.
+  final DateTime? paidBackAt;
 }
 
 /// A photo sent with a reported problem (plan S2). The link is short-lived

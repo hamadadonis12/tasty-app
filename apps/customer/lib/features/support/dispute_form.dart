@@ -94,8 +94,10 @@ class _DisputeFormScreenState extends State<DisputeFormScreen> {
 
   bool get _byLine => widget.reasonCode == 'missing_items' || widget.reasonCode == 'wrong_items';
 
-  /// Words are needed where there is nothing to tick.
-  bool get _needsWords => widget.reasonCode == 'quality' || widget.reasonCode == 'overcharged';
+  /// Words are needed wherever there is nothing to tick (QA D7): "Never
+  /// arrived" or "Late" with no words gave support nothing to check. For a
+  /// missing or wrong item the ticked lines are the words.
+  bool get _needsWords => !_byLine;
 
   @override
   void initState() {
