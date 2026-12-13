@@ -121,6 +121,18 @@ final class RestaurantPortalAdvancedTest extends TestCase
     }
 
     #[Test]
+    public function backwards_or_too_long_report_dates_get_plain_messages_on_the_dates(): void
+    {
+        // Staging report, S10.
+        $this->actingAs($this->owner)->getJson($this->base('/reports?from=2026-12-07&to=2026-12-01'))
+            ->assertStatus(422)
+            ->assertJsonPath('error.details.to.0', 'The end date must be on or after the start date.');
+        $this->actingAs($this->owner)->getJson($this->base('/reports/export?from=2024-01-01&to=2026-12-01'))
+            ->assertStatus(422)
+            ->assertJsonPath('error.details.to.0', 'Choose a period of one year or less.');
+    }
+
+    #[Test]
     public function the_report_downloads_as_a_spreadsheet_with_amounts_in_francs(): void
     {
         $order = $this->deliveredOrder(['placed_at' => Carbon::parse('2026-12-02 09:10:00', 'UTC'), 'total_centimes' => 1250000]);

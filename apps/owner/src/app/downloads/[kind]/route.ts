@@ -47,6 +47,18 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     signal: AbortSignal.timeout(30_000),
   }).catch(() => null);
 
+  // Dates the API refuses (backwards, more than a year): back to the
+  // reports page, which says why beside the dates, instead of a bare
+  // "not found" (staging report, S10).
+  if (upstream !== null && upstream.status === 422 && kind === "report") {
+    const back = new URL("/reports", request.nextUrl);
+    for (const key of ["from", "to"]) {
+      const value = query.get(key);
+      if (value && DAY.test(value)) back.searchParams.set(key, value);
+    }
+    return NextResponse.redirect(back, 303);
+  }
+
   if (upstream === null || !upstream.ok || upstream.body === null) {
     return new NextResponse(null, { status: upstream?.status === 403 ? 403 : 404 });
   }

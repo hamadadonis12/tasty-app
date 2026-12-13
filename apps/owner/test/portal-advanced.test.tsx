@@ -311,4 +311,21 @@ describe("the sales report", () => {
     const link = view.byText("Download (CSV)", "a") as HTMLAnchorElement;
     assert.equal(link.getAttribute("href"), `/downloads/report?branch=${BRANCH}&from=2026-12-01&to=2026-12-07`);
   });
+
+  it("keeps the dates form, with the reason beside the dates, when the period is backwards (S10)", async () => {
+    apiAnswers((call: ApiCall) => {
+      if (call.path === "/owner/restaurants") return { body: { data: restaurants } };
+      if (call.path.includes("/reports")) {
+        return apiError(422, "VALIDATION_FAILED", "Please check the highlighted fields.", { to: ["The end date must be on or after the start date."] });
+      }
+      return { body: { data: null } };
+    });
+
+    view = await render(await ReportsPage({ searchParams: Promise.resolve({ from: "2026-12-07", to: "2026-12-01" }) }));
+
+    assert.equal((view.get("#report-from") as HTMLInputElement).value, "2026-12-07");
+    assert.equal((view.get("#report-to") as HTMLInputElement).value, "2026-12-01");
+    assert.match(view.get("#report-to-error").textContent ?? "", /on or after the start date/);
+    assert.equal(view.container.querySelector('a[href^="/downloads/report"]'), null, "no download for a refused period");
+  });
 });

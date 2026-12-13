@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { before, beforeEach, describe, it } from "node:test";
 
-import { apiAnswers, apiCalls, cookieJar, resetNext, revalidated } from "./support/next.ts";
+import { apiAnswers, apiCalls, apiError, cookieJar, resetNext, revalidated } from "./support/next.ts";
 
 /**
  * The advanced pages' writes and downloads, as requests to the API (no
@@ -63,6 +63,16 @@ describe("spreadsheet downloads", () => {
     assert.equal(call.path, `/owner/branches/${BRANCH}/reports/export?from=2026-12-01`);
     assert.equal(call.headers.authorization, "Bearer tok-1");
     assert.equal(call.headers["accept-language"], "fr");
+  });
+
+  it("sends a refused date range back to the reports page, which says why (S10)", async () => {
+    apiAnswers(() => apiError(422, "VALIDATION_FAILED", "Check.", { to: ["The end date must be on or after the start date."] }));
+    const { NextRequest } = await import("next/server");
+    const back = await download.GET(new NextRequest(`http://portal/downloads/report?branch=${BRANCH}&from=2026-12-07&to=2026-12-01`), {
+      params: Promise.resolve({ kind: "report" }),
+    });
+    assert.equal(back.status, 303);
+    assert.equal(back.headers.get("location"), "http://portal/reports?from=2026-12-07&to=2026-12-01");
   });
 
   it("refuses the menu for all branches, unknown kinds and no session", async () => {

@@ -3,7 +3,7 @@ import { dayLabel, shortDate } from "@/lib/format";
 import { RankedBars } from "@/components/charts";
 import { BusyHeatmap, CompareStats, RatingsTrend } from "@/components/report-extras";
 import type { FullReport } from "@/lib/portal-types";
-import { Card, Empty, ErrorPanel, Stat } from "@/components/ui";
+import { Card, Empty, ErrorPanel, FieldError, Stat } from "@/components/ui";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 import { getLocale, getT } from "@/lib/i18n/server";
 
@@ -27,12 +27,63 @@ export default async function ReportsPage({
 
   let report: FullReport;
 
+  // The dates form, kept on screen whatever the answer (staging report, S10).
+  const rangeForm = (values: { from?: string; to?: string }, errors: { from?: string | null; to?: string | null }, after?: React.ReactNode) => (
+    <form method="get" className="flex flex-wrap items-start gap-2 text-sm">
+      <div className="flex flex-col">
+        <label htmlFor="report-from" className="text-black/65">{t("reports.from")}</label>
+        <input
+          id="report-from"
+          type="date"
+          name="from"
+          defaultValue={values.from}
+          aria-invalid={errors.from ? true : undefined}
+          aria-describedby={errors.from ? "report-from-error" : undefined}
+          className="min-h-11 rounded-xl border border-black/15 bg-white px-3"
+        />
+        <FieldError id="report-from-error" message={errors.from} />
+      </div>
+      <div className="flex flex-col">
+        <label htmlFor="report-to" className="text-black/65">{t("reports.to")}</label>
+        <input
+          id="report-to"
+          type="date"
+          name="to"
+          defaultValue={values.to}
+          aria-invalid={errors.to ? true : undefined}
+          aria-describedby={errors.to ? "report-to-error" : undefined}
+          className="min-h-11 rounded-xl border border-black/15 bg-white px-3"
+        />
+        <FieldError id="report-to-error" message={errors.to} />
+      </div>
+      <button type="submit" className="mt-5 min-h-11 rounded-xl bg-primary px-4 font-semibold text-on-primary">
+        {t("reports.show")}
+      </button>
+      {after}
+    </form>
+  );
+
   try {
     const query = new URLSearchParams();
     if (from) query.set("from", from);
     if (to) query.set("to", to);
     report = await api<FullReport>(`/owner/branches/${branch.id}/reports${query.size > 0 ? `?${query}` : ""}`);
   } catch (error) {
+    // Dates the API refuses (backwards, or more than a year): the form
+    // stays, with the reason beside the dates, instead of a page with no
+    // way to put them right.
+    if (error instanceof ApiError && error.code === "VALIDATION_FAILED") {
+      const fields = error.fieldErrors;
+      const besideDates = fields.from?.[0] ?? null;
+      const besideTo = fields.to?.[0] ?? (besideDates === null && Object.keys(fields).length === 0 ? error.message : null);
+      return (
+        <>
+          <h1 className="text-xl font-semibold">{t("reports.title", { branch: branch.name })}</h1>
+          {rangeForm({ from, to }, { from: besideDates, to: besideTo })}
+        </>
+      );
+    }
+
     return (
       <ErrorPanel
         title={t("reports.loadFailed")}
@@ -46,28 +97,21 @@ export default async function ReportsPage({
   return (
     <>
       <h1 className="text-xl font-semibold">{t("reports.title", { branch: branch.name })}</h1>
-      <form method="get" className="flex flex-wrap items-end gap-2 text-sm">
-        <label className="flex flex-col">
-          <span className="text-black/65">{t("reports.from")}</span>
-          <input type="date" name="from" defaultValue={report.from.slice(0, 10)} className="min-h-11 rounded-xl border border-black/15 bg-white px-3" />
-        </label>
-        <label className="flex flex-col">
-          <span className="text-black/65">{t("reports.to")}</span>
-          <input type="date" name="to" defaultValue={report.to.slice(0, 10)} className="min-h-11 rounded-xl border border-black/15 bg-white px-3" />
-        </label>
-        <button type="submit" className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-on-primary">
-          {t("reports.show")}
-        </button>
-        <span className="pb-3 text-black/60">
-          {shortDate(report.from, locale)} — {shortDate(report.to, locale)}
-        </span>
-        <a
-          href={`/downloads/report?${new URLSearchParams({ branch: branch.id, from: report.from.slice(0, 10), to: report.to.slice(0, 10) })}`}
-          className="ml-auto min-h-11 rounded-xl border border-black/15 bg-white px-4 py-2.5 font-semibold"
-        >
-          {t("reports.download")}
-        </a>
-      </form>
+      {rangeForm(
+        { from: report.from.slice(0, 10), to: report.to.slice(0, 10) },
+        {},
+        <>
+          <span className="mt-5 pb-3 text-black/60">
+            {shortDate(report.from, locale)} — {shortDate(report.to, locale)}
+          </span>
+          <a
+            href={`/downloads/report?${new URLSearchParams({ branch: branch.id, from: report.from.slice(0, 10), to: report.to.slice(0, 10) })}`}
+            className="mt-5 ml-auto min-h-11 rounded-xl border border-black/15 bg-white px-4 py-2.5 font-semibold"
+          >
+            {t("reports.download")}
+          </a>
+        </>,
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={t("reports.placed")} value={String(report.orders_placed)} />
