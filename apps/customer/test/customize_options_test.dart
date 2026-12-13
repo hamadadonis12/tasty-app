@@ -75,25 +75,27 @@ void main() {
     await tester.tap(find.byKey(const Key('customize-add')));
     await tester.pump();
     expect(CartController.instance.items, isEmpty);
-    expect(find.text('Please choose Size'), findsOneWidget);
-    expect(find.text('Please choose Sauces'), findsOneWidget);
+    // Worded so a question as a group name still reads well (R13).
+    expect(find.byKey(const Key('group-missing-0')), findsOneWidget);
+    expect(find.text('Choose one to continue'), findsOneWidget);
+    expect(find.text('Choose at least 2 to continue'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
 
     await tester.tap(find.text('Regular'));
     await tester.pump();
-    expect(find.text('Please choose Size'), findsNothing);
+    expect(find.text('Choose one to continue'), findsNothing);
 
     // A required multiple choice still needs its two.
     await tester.tap(find.byKey(const Key('customize-add')));
     await tester.pump();
     expect(CartController.instance.items, isEmpty);
-    expect(find.text('Please choose Sauces'), findsOneWidget);
+    expect(find.text('Choose at least 2 to continue'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
 
     await tester.tap(find.text('BBQ'));
     await tester.tap(find.text('Mayo'));
     await tester.pump();
-    expect(find.text('Please choose Sauces'), findsNothing);
+    expect(find.text('Choose at least 2 to continue'), findsNothing);
 
     await tester.tap(find.byKey(const Key('customize-add')));
     await tester.pump();

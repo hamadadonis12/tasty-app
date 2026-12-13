@@ -92,6 +92,8 @@ class _DragToCloseState extends State<_DragToClose> {
   Widget build(BuildContext context) {
     return NotificationListener<DraggableScrollableNotification>(
       onNotification: (n) {
+        // Dragged back up after "Keep choosing": it may close again later.
+        if (n.extent >= 0.6) _closing = false;
         if (!_closing && n.extent < 0.6) {
           _closing = true;
           Navigator.of(context).maybePop();
@@ -229,6 +231,58 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
     _groupKeys = List.generate(_item.modifiers.length, (_) => GlobalKey());
     _quantity = widget.editLine?.quantity ?? 1;
     _notes = TextEditingController(text: widget.editLine?.noteText ?? '');
+    _initialSelections = [for (final s in _selections) {...s}];
+    _initialQuantity = _quantity;
+    _initialNote = _notes.text;
+  }
+
+  /// What the sheet opened with, to tell whether the customer changed
+  /// anything before closing it (staging QA R13).
+  late final List<Set<int>> _initialSelections;
+  late final int _initialQuantity;
+  late final String _initialNote;
+
+  /// The customer chose, counted or wrote something since the sheet opened.
+  bool get _changed {
+    if (_quantity != _initialQuantity || _notes.text.trim() != _initialNote.trim()) return true;
+    for (var g = 0; g < _selections.length; g++) {
+      final a = _selections[g];
+      final b = _initialSelections[g];
+      if (a.length != b.length || !a.containsAll(b)) return true;
+    }
+    return false;
+  }
+
+  /// Back, the close button or a drag down (staging QA R13): choices made
+  /// are not thrown away without asking.
+  Future<void> _requestClose() async {
+    final navigator = Navigator.of(context);
+    if (!navigator.canPop()) return;
+    if (!_changed) {
+      navigator.pop();
+      return;
+    }
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const Key('options-discard-dialog'),
+        title: Text(tr('Discard your choices?')),
+        content: Text(tr('The options you picked for {dish} will not be added to your bag.', {'dish': _item.name})),
+        actions: [
+          TextButton(
+            key: const Key('options-keep-choosing'),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Keep choosing')),
+          ),
+          FilledButton(
+            key: const Key('options-discard'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Discard')),
+          ),
+        ],
+      ),
+    );
+    if (discard == true && mounted) navigator.pop();
   }
 
   /// "Anything the kitchen should know?" (plan O5): sent as the line's notes.
@@ -363,7 +417,10 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
     } else {
       CartController.instance.add(line);
     }
-    Navigator.of(context).maybePop();
+    // Added: nothing to discard, so straight out (pop, not maybePop, which
+    // would ask). Not when this screen is the only page there is.
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) navigator.pop();
   }
 
   /// Builds one modifier group: a header + hint + either radio rows
@@ -431,7 +488,12 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
               child: Semantics(
                 liveRegion: true,
                 child: Text(
-                  tr('Please choose {group}', {'group': grp.name}),
+                  // Under the group's own heading, which is often a
+                  // question ("How would you like it cooked?"): "Please
+                  // choose How would you like it cooked?" read oddly (R13).
+                  minimumOf(grp) > 1
+                      ? tr('Choose at least {min} to continue', {'min': minimumOf(grp)})
+                      : tr('Choose one to continue'),
                   key: Key('group-missing-$g'),
                   style: text.labelMedium?.copyWith(color: scheme.error, fontWeight: FontWeight.w700),
                 ),
@@ -730,6 +792,18 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Never popped by the system on its own: back asks first when choices
+    // were made (staging QA R13). Adding pops directly.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _requestClose();
+      },
+      child: _body(context),
+    );
+  }
+
+  Widget _body(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final total = _unitPrice * _quantity;

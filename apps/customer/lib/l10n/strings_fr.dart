@@ -2262,4 +2262,16 @@ const frenchStrings = <String, String>{
       'Trop de codes erronés. Réessayez dans 1 minute.',
   'Too many wrong codes. Try again in {minutes} minutes.':
       'Trop de codes erronés. Réessayez dans {minutes} minutes.',
+  'Discard your choices?':
+      'Abandonner vos choix ?',
+  'The options you picked for {dish} will not be added to your bag.':
+      'Les options choisies pour {dish} ne seront pas ajoutées à votre panier.',
+  'Keep choosing':
+      'Continuer à choisir',
+  'Discard':
+      'Abandonner',
+  'Choose one to continue':
+      'Choisissez une option pour continuer',
+  'Choose at least {min} to continue':
+      'Choisissez-en au moins {min} pour continuer',
 };

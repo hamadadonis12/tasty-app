@@ -95,11 +95,12 @@ void main() {
       expect(find.byKey(const Key('help-choice-missingItems')), findsOneWidget);
     });
 
-    testWidgets('a cancelled order: no "Order again", and help is about the refund, never "late"', (tester) async {
+    testWidgets('a cancelled order: "Order again", and help is about the refund, never "late"', (tester) async {
       backend.orders.add(order('o-2', status: 'cancelled', placedAt: DateTime.now().subtract(const Duration(hours: 3))));
       await open(tester, const OrderReceiptScreen(orderId: 'o-2'));
 
-      expect(find.byKey(const Key('receipt-order-again')), findsNothing);
+      // The same food can be ordered again (staging QA R13).
+      expect(find.byKey(const Key('receipt-order-again')), findsOneWidget);
       await tester.ensureVisible(find.byKey(const Key('receipt-get-help')));
       await tester.tap(find.byKey(const Key('receipt-get-help')));
       await tester.pumpAndSettle();
@@ -131,7 +132,8 @@ void main() {
 
       expect(find.byKey(const Key('history-order-again-o-1')), findsOneWidget);
       expect(find.byKey(const Key('history-help-o-1')), findsOneWidget);
-      expect(find.byKey(const Key('history-order-again-o-2')), findsNothing);
+      // A cancelled order can be ordered again too (staging QA R13).
+      expect(find.byKey(const Key('history-order-again-o-2')), findsOneWidget);
       expect(find.byKey(const Key('history-help-o-2')), findsOneWidget);
       // On its way: the sentence and the window, no "Order again".
       expect(find.byKey(const Key('history-live-o-3')), findsOneWidget);

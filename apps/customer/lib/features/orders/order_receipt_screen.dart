@@ -142,7 +142,8 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                     if (order.status == 'delivered') PointsEarnedLine(order: order),
                     // The same dishes again, from today's menu (plan RO2,
                     // QA TL-041).
-                    if (order.status == 'delivered') ...[
+                    // Cancelled ones too (staging QA R13).
+                    if (canOrderAgain(order)) ...[
                       const SizedBox(height: TastySpacing.stackSm),
                       Align(
                         alignment: AlignmentDirectional.centerStart,

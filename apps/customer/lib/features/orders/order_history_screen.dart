@@ -357,7 +357,7 @@ class _OrderCard extends StatelessWidget {
                   Wrap(
                     spacing: 8,
                     children: [
-                      if (order.status == 'delivered')
+                      if (canOrderAgain(order))
                         TextButton.icon(
                           key: Key('history-order-again-${order.id}'),
                           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
