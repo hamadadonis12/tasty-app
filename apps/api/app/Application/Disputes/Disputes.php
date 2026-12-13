@@ -304,6 +304,20 @@ final class Disputes
                 // A refund counts what was already given back on this order
                 // (QA D1): 5 000 FC on one complaint and 21 000 FC on a
                 // second gave 26 000 FC back on a 24 585 FC order.
+                /*
+                 * A cancelled order has nothing left to give back (security
+                 * review): a payment made online goes back whole with the
+                 * cancellation, and a cash order was never paid. Support
+                 * agreeing a refund on one paid the customer for an order
+                 * they never paid for, or paid them twice.
+                 */
+                if ($resolution === 'refund_customer' && $order->status === OrderStatus::Cancelled) {
+                    throw DomainException::of(ErrorCode::ValidationFailed, [
+                        'resolution_code' => [__('This order was cancelled: anything paid online goes back in full with the cancellation, and a cash order was never paid.')],
+                        'refundable_minor' => 0,
+                    ]);
+                }
+
                 $left = self::refundableLeft($order);
                 if ($resolution === 'refund_customer' && (int) $amount > $left) {
                     throw DomainException::of(ErrorCode::ValidationFailed, [

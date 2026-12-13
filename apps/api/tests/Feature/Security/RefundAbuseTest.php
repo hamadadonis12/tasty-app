@@ -189,6 +189,26 @@ final class RefundAbuseTest extends TestCase
     }
 
     #[Test]
+    public function a_cancelled_order_has_nothing_left_to_refund_on_a_report(): void
+    {
+        // A cash order cancelled before anyone paid: a report on it used to
+        // be settled as a refund support then sent by mobile money.
+        $order = $this->deliveredOrder(['status' => 'cancelled', 'cancelled_at' => now()->subMinutes(10), 'delivered_at' => null]);
+        $this->forgetAuthenticatedUser();
+        $dispute = (string) $this->actingAs($this->customerLogin)->postJson("/api/v1/customer/orders/{$order->public_id}/disputes", [
+            'reason_code' => 'not_delivered', 'description' => 'It was cancelled and I want my money',
+        ])->assertCreated()->json('data.id');
+
+        $this->forgetAuthenticatedUser();
+        $this->actingAs(User::factory()->admin()->create())->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/admin/disputes/{$dispute}/status", [
+                'status' => 'resolved', 'resolution_code' => 'refund_customer', 'resolution_amount_minor' => 100_000, 'note' => 'Agreed',
+            ])->assertStatus(422)->assertJsonPath('error.details.refundable_minor', 0);
+        $this->assertSame(0, SettlementAdjustment::query()->count());
+        $this->assertSame('open', Dispute::query()->where('public_id', $dispute)->value('status'));
+    }
+
+    #[Test]
     public function within_the_limit_a_support_agent_still_settles_a_report(): void
     {
         config(['support.chat.refund_limit_minor' => ['CDF' => 400_000, 'USD' => 1_000]]);
