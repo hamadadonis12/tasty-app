@@ -10,8 +10,9 @@ git tag driver-v1.2.0   && git push origin driver-v1.2.0
 `.github/workflows/mobile-release.yml` then builds, for that app:
 
 - a **signed APK** (direct installs, Huawei AppGallery) and a **signed App
-  Bundle** (Google Play), version name from the tag, build number = 1000 +
-  the workflow's run number (always higher than the last upload);
+  Bundle** (Google Play), version name from the tag, build number = minutes
+  since 1 January 2026 (UTC), the same rule as `scripts/mobile/build-android.sh`,
+  so a store build and a tester build always install over older ones;
 - checks the APK is signed with the upload key, not the debug key;
 - keeps both, with their SHA-256 checksums, as a run artifact (90 days) and
   attaches them to the GitHub release of the tag.
@@ -21,6 +22,43 @@ app and a version.
 
 Without the signing secrets it stops with a notice; it never produces a
 debug-signed "release".
+
+## Any build for testers: the script (staging report P1, P7, P8)
+
+Builds 11 and 15 were both signed with a debug key - each Mac has its own,
+so 15 would not install over 11 until the app was removed - both said
+"1.1.0", and the driver APK had an x86_64 folder without Flutter's own
+libraries. Build every APK that leaves a laptop with:
+
+```bash
+scripts/mobile/build-android.sh customer            # or driver
+scripts/mobile/build-android.sh driver --version 1.2.0 --config apps/driver/config/staging.json
+```
+
+- **One upload key for both apps**, from `apps/<app>/android/key.properties`
+  (below) or, with no such file, from these settings in the environment (a
+  password manager's shell integration, or the CI secrets):
+
+  | Setting | What |
+  |---|---|
+  | `TASTYLIFE_ANDROID_KEYSTORE` | Path to `tastylife-upload.jks` |
+  | `TASTYLIFE_ANDROID_KEYSTORE_PASSWORD` | Its store password |
+  | `TASTYLIFE_ANDROID_KEY_ALIAS` | `upload` |
+  | `TASTYLIFE_ANDROID_KEY_PASSWORD` | Its key password (the store password when empty) |
+
+  Without the key the script stops, and so does Gradle for any release
+  build; nothing is ever signed with a debug key on the way out.
+- **A higher build number every time**: minutes since 1 January 2026 (UTC).
+- **A new version name every time** unless `--version` is given: the major
+  and minor of `pubspec.yaml`, then the number of commits (e.g. `1.0.2841`).
+  The name is also passed as `APP_VERSION`, which the driver app reports.
+- **Checked before it is handed out**: refused if signed with a debug key,
+  or if any CPU folder lacks `libflutter.so` or `libapp.so`. Both apps'
+  Gradle files pack native code only for the CPUs Flutter built for
+  (x86_64 included by default).
+
+The first build signed with the upload key cannot be installed over an
+older debug-signed one: testers remove the old app once.
 
 ## A customer build for testers, step by step (Mac developer)
 

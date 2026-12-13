@@ -152,47 +152,64 @@ android {
     }
 
     /*
-     * Store builds are signed with the TastyLife upload key (audits CA-12,
-     * DA-02), read from android/key.properties - which is never committed.
-     * Without that file a release build falls back to the debug key so
-     * `flutter run --release` still works on a laptop, and says so.
+     * One TastyLife upload key signs every release build of both apps
+     * (staging report P7: builds 11 and 15 were each signed with a debug
+     * key, so build 15 would not install over build 11). The key comes from
+     * android/key.properties or, when there is none, from the environment:
+     * TASTYLIFE_ANDROID_KEYSTORE (the .jks path), TASTYLIFE_ANDROID_KEYSTORE_PASSWORD,
+     * TASTYLIFE_ANDROID_KEY_ALIAS and TASTYLIFE_ANDROID_KEY_PASSWORD. Neither
+     * is ever committed. A release build without it stops (below), rather
+     * than quietly signing with the public debug key. docs/ops/mobile-release.md.
      */
     // `java` inside android {} is the Java extension, not the package.
     val keyProperties = Properties()
     val keyFile = rootProject.file("key.properties")
     if (keyFile.exists()) {
         keyFile.inputStream().use { keyProperties.load(it) }
+    }
+    val signing: Map<String, String?> = mapOf(
+        "storeFile" to (keyProperties.getProperty("storeFile") ?: System.getenv("TASTYLIFE_ANDROID_KEYSTORE")),
+        "storePassword" to (keyProperties.getProperty("storePassword") ?: System.getenv("TASTYLIFE_ANDROID_KEYSTORE_PASSWORD")),
+        "keyAlias" to (keyProperties.getProperty("keyAlias") ?: System.getenv("TASTYLIFE_ANDROID_KEY_ALIAS")),
+        "keyPassword" to (
+            keyProperties.getProperty("keyPassword")
+                ?: System.getenv("TASTYLIFE_ANDROID_KEY_PASSWORD")
+                ?: System.getenv("TASTYLIFE_ANDROID_KEYSTORE_PASSWORD")
+            ),
+    )
+    val releaseKeyGiven = keyFile.exists() || !System.getenv("TASTYLIFE_ANDROID_KEYSTORE").isNullOrBlank()
 
-        // A key.properties with a value missing, or pointing at no file,
-        // says so plainly (QA TL-022) instead of an obscure signing error.
-        val missing = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
-            .filter { keyProperties.getProperty(it).isNullOrBlank() }
+    if (releaseKeyGiven) {
+        // A value missing, or a path to no file, says so plainly (QA TL-022)
+        // instead of an obscure signing error.
+        val from = if (keyFile.exists()) "android/key.properties" else "the TASTYLIFE_ANDROID_* settings"
+        val missing = signing.filterValues { it.isNullOrBlank() }.keys
         if (missing.isNotEmpty()) {
-            throw GradleException("android/key.properties is missing ${missing.joinToString()}. See docs/ops/mobile-release.md.")
+            throw GradleException("$from is missing ${missing.joinToString()}. See docs/ops/mobile-release.md.")
         }
-        val store = file(keyProperties.getProperty("storeFile"))
+        val store = file(signing.getValue("storeFile")!!)
         if (!store.exists()) {
-            throw GradleException("android/key.properties points at ${store.path}, which does not exist. See docs/ops/mobile-release.md.")
+            throw GradleException("$from points at ${store.path}, which does not exist. See docs/ops/mobile-release.md.")
         }
     }
 
     signingConfigs {
-        if (keyFile.exists()) {
+        if (releaseKeyGiven) {
             create("release") {
-                keyAlias = keyProperties.getProperty("keyAlias")
-                keyPassword = keyProperties.getProperty("keyPassword")
-                storeFile = file(keyProperties.getProperty("storeFile"))
-                storePassword = keyProperties.getProperty("storePassword")
+                keyAlias = signing.getValue("keyAlias")
+                keyPassword = signing.getValue("keyPassword")
+                storeFile = file(signing.getValue("storeFile")!!)
+                storePassword = signing.getValue("storePassword")
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (keyFile.exists()) {
+            signingConfig = if (releaseKeyGiven) {
                 signingConfigs.getByName("release")
             } else {
-                logger.warn("android/key.properties is missing: this release build is signed with the DEBUG key and cannot go to the store.")
+                logger.warn("No upload key (android/key.properties or TASTYLIFE_ANDROID_KEYSTORE): this release build is signed with the DEBUG key and cannot go to the store.")
                 signingConfigs.getByName("debug")
             }
         }
@@ -222,7 +239,8 @@ dependencies {
 // an "update" to phones that installed it (security review L2). Building one
 // on purpose, for a local test only: flutter build apk --release
 // -PallowDebugSigning (Gradle property). Debug builds are unaffected.
-val releaseKeyMissing = !rootProject.file("key.properties").exists()
+val releaseKeyMissing = !rootProject.file("key.properties").exists() &&
+    System.getenv("TASTYLIFE_ANDROID_KEYSTORE").isNullOrBlank()
 val debugSigningAllowed = project.hasProperty("allowDebugSigning")
 // -PrequireGoogleMaps: a release that must have maps stops without a key
 // (QA TL-016; docs/demo/google-maps-setup.md).
@@ -231,7 +249,7 @@ tasks.configureEach {
     if ((name == "packageRelease" || name == "signReleaseBundle") && releaseKeyMissing && !debugSigningAllowed) {
         doFirst {
             throw GradleException(
-                "android/key.properties is missing: a release build would be signed with the public debug key. " +
+                "No upload key (android/key.properties or TASTYLIFE_ANDROID_KEYSTORE): a release build would be signed with the public debug key. " +
                     "Add the upload key (docs/ops/mobile-release.md) or pass -PallowDebugSigning for a local test build.",
             )
         }

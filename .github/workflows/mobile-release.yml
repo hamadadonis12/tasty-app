@@ -61,7 +61,10 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "build=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+          # Minutes since 2026-01-01 UTC, the same rule as
+          # scripts/mobile/build-android.sh (staging report P8), so a store
+          # build and a tester build always install over older ones.
+          echo "build=$(( ($(date -u +%s) - 1767225600) / 60 ))" >> "$GITHUB_OUTPUT"
           if [ "$HAS_KEYSTORE" != "true" ]; then
             echo "::notice::No Android signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD): release build skipped. See docs/ops/mobile-release.md."
             echo "sign=false" >> "$GITHUB_OUTPUT"

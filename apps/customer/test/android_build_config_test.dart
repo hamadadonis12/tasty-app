@@ -16,11 +16,13 @@ void main() {
     expect(gradle, contains('if (!splitPerAbi)'));
   });
 
-  test('a release is signed with the upload key or stops with a plain reason (TL-022)', () {
+  test('a release is signed with the upload key or stops with a plain reason (TL-022, staging P7)', () {
     expect(gradle, contains('signingConfigs.getByName("release")'));
-    expect(gradle, contains('android/key.properties is missing: a release build would be signed with the public debug key'));
-    expect(gradle, contains('android/key.properties is missing \${missing.joinToString()}'));
+    expect(gradle, contains('a release build would be signed with the public debug key'));
+    expect(gradle, contains('is missing \${missing.joinToString()}'));
     expect(gradle, contains('which does not exist'));
+    // The same key from the settings when there is no key.properties (P7).
+    expect(gradle, contains('System.getenv("TASTYLIFE_ANDROID_KEYSTORE")'));
   });
 
   test('Firebase can come from google-services.json, which is never committed (TL-023)', () {
