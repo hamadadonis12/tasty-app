@@ -693,7 +693,7 @@
   "applications.setupProgress": "Configuration : {done} étapes sur {total}",
   "applications.needReason": "Indiquez pourquoi la demande est refusée.",
   "applications.rejected": "Refusée.",
-  "applications.approved": "Acceptée. Le propriétaire a été invité.",
+  "applications.approved": "Approuvée. Le propriétaire a été invité. Ensuite, il prépare le restaurant (succursale, horaires, plats, documents) et demande la mise en ligne ; vous l’activez alors depuis la page du restaurant.",
   "applications.approvedNotEmailed": "Acceptée, mais l'e-mail d'invitation n'a pas pu être envoyé. Le propriétaire peut utiliser « Mot de passe oublié ».",
   "setup.title": "Liste de configuration",
   "setup.done": "Fait",
@@ -2635,5 +2635,11 @@
   "invite.expired": "L’invitation envoyée le {when} a expiré",
   "invite.resend": "Renvoyer l’invitation",
   "invite.resent": "Une nouvelle invitation a été envoyée à {name}. L’ancien lien ne fonctionne plus.",
-  "invite.resendNotSent": "L’invitation à {name} n’a pas pu être envoyée. Voir « E-mails envoyés » pour la raison."
+  "invite.resendNotSent": "L’invitation à {name} n’a pas pu être envoyée. Voir « E-mails envoyés » pour la raison.",
+  "applications.sentAgain": "Renvoyée {count} fois, la dernière le {when}. Cliquez pour voir ce qu’elle disait.|Renvoyée {count} fois, la dernière le {when}. Cliquez pour voir ce que chacune disait.",
+  "applications.whatApprovalDoes": "Approuver crée le restaurant (pas encore en ligne) et envoie au propriétaire un lien pour choisir un mot de passe. Le propriétaire ajoute ensuite la succursale de cette demande, ses horaires, ses plats et ses documents, puis demande la mise en ligne. Vous l’activez depuis la page du restaurant.",
+  "restaurant.pendingTitle": "Pas encore en ligne : c’est la deuxième étape d’approbation",
+  "restaurant.pendingNoBranch": "Le propriétaire n’a pas encore ajouté de succursale. À sa connexion, la Configuration du portail restaurant commence la succursale avec l’adresse de la demande ; il la place sur la carte, puis ajoute les horaires, les plats et les documents, et demande la mise en ligne. Les clients ne voient pas le restaurant tant que vous ne le passez pas en Actif ici.",
+  "restaurant.pendingSetup": "Le propriétaire termine encore la Configuration (voir l’onglet Configuration). Quand toutes les étapes sont faites, il demande la mise en ligne et vous passez le restaurant en Actif ici.",
+  "restaurant.pendingAsked": "Le propriétaire a terminé la Configuration et demande la mise en ligne. Vérifiez l’onglet Configuration, puis passez le restaurant en Actif ci-dessous."
 }

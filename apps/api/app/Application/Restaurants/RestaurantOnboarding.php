@@ -48,14 +48,16 @@ final class RestaurantOnboarding
         $email = mb_strtolower(trim((string) $details['email']));
 
         // One open application per email: a second submission is the same
-        // application, not a second row for an administrator to read.
+        // application, not a second row for an administrator to read. What
+        // it said is kept on that application, so the reviewer sees it
+        // (staging report, finding 8); it used to be thrown away.
         $open = RestaurantApplication::query()
             ->where('email', $email)
             ->where('status', 'submitted')
             ->first();
 
         if ($open !== null) {
-            return $open;
+            return $this->addResubmission($open, $details);
         }
 
         return RestaurantApplication::create([
@@ -71,6 +73,33 @@ final class RestaurantOnboarding
             'status' => 'submitted',
             'ip_address' => $ip,
         ]);
+    }
+
+    /** At most this many later forms are kept on one application. */
+    private const MAX_RESUBMISSIONS = 10;
+
+    /**
+     * @param  array<string, mixed>  $details
+     */
+    private function addResubmission(RestaurantApplication $open, array $details): RestaurantApplication
+    {
+        $entry = [
+            'at' => now()->toIso8601String(),
+            'restaurant_name' => trim((string) ($details['restaurant_name'] ?? '')),
+            'contact_name' => trim((string) ($details['contact_name'] ?? '')),
+            'phone' => trim((string) ($details['phone'] ?? '')),
+            'city' => trim((string) ($details['city'] ?? '')),
+            'address' => trim((string) ($details['address'] ?? '')),
+            'cuisine' => isset($details['cuisine']) ? trim((string) $details['cuisine']) : null,
+            'branch_count' => (int) ($details['branch_count'] ?? 1),
+            'message' => $details['message'] ?? null,
+        ];
+
+        $kept = array_slice([...($open->resubmissions ?? []), $entry], -self::MAX_RESUBMISSIONS);
+
+        $open->forceFill(['resubmissions' => $kept, 'resubmitted_at' => now()])->save();
+
+        return $open;
     }
 
     /**
@@ -196,6 +225,42 @@ final class RestaurantOnboarding
             'ready' => collect($steps)->every(fn (array $step): bool => $step['done']),
             'submitted_at' => $restaurant->getAttribute('setup_submitted_at')?->toIso8601String(),
             'steps' => $steps,
+        ];
+    }
+
+    /**
+     * The first branch as the application described it, until the owner
+     * adds one (staging report, finding 9).
+     *
+     * Approving does not create the branch itself: the application has an
+     * address but no position on a map, and a branch placed at the city
+     * centre would send drivers to the wrong place (the problem found in
+     * report items P6 and R2). The owner adds it in Setup, with these details
+     * already filled in, and places it on the map.
+     *
+     * @return array{name: string, address: string, city: string, branch_count: int}|null
+     */
+    public function firstBranchFromApplication(Restaurant $restaurant): ?array
+    {
+        if (Branch::query()->where('restaurant_id', $restaurant->id)->exists()) {
+            return null;
+        }
+
+        $application = RestaurantApplication::query()
+            ->where('restaurant_id', $restaurant->id)
+            ->where('status', 'approved')
+            ->latest('decided_at')
+            ->first();
+
+        if ($application === null) {
+            return null;
+        }
+
+        return [
+            'name' => $application->city !== '' ? $application->city : $application->restaurant_name,
+            'address' => $application->address,
+            'city' => $application->city,
+            'branch_count' => $application->branch_count,
         ];
     }
 

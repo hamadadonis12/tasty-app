@@ -26,7 +26,17 @@ export function SetupForms({ setup }: { setup: Setup }) {
   const [message, setMessage] = useState<string | null>(null);
   const [description, setDescription] = useState(setup.description ?? "");
   const [cuisine, setCuisine] = useState(setup.cuisine ?? "");
-  const [branch, setBranch] = useState({ name: "", address: "", city: "Kinshasa", lat: "", lng: "", phone: "", prep: "20" });
+  // Started with what the application said (staging report, finding 9).
+  const fromApplication = setup.from_application ?? null;
+  const [branch, setBranch] = useState({
+    name: fromApplication?.name ?? "",
+    address: fromApplication?.address ?? "",
+    city: fromApplication?.city || "Kinshasa",
+    lat: "",
+    lng: "",
+    phone: "",
+    prep: "20",
+  });
   const adding = useIntentKey();
 
   function run(action: () => Promise<{ ok: boolean; message: string | null }>, success: string) {
@@ -91,6 +101,9 @@ export function SetupForms({ setup }: { setup: Setup }) {
       <section className="space-y-3">
         <h2 className="font-semibold">{t("setup.addBranch")}</h2>
         <p className="text-sm text-black/65">{t("setup.branchHelp")}</p>
+        {fromApplication && (
+          <p className="text-sm text-black/65">{t("setup.fromApplication", { count: fromApplication.branch_count })}</p>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           {(
             [

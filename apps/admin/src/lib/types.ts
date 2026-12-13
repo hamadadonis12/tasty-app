@@ -483,6 +483,19 @@ export type RestaurantApplication = {
   decided_by: string | null;
   decided_at: string | null;
   submitted_at: string | null;
+  /** The same email sent the form again while this was open (staging report, finding 8). */
+  resubmissions?: {
+    at: string;
+    restaurant_name: string;
+    contact_name: string;
+    phone: string;
+    city: string;
+    address: string;
+    cuisine: string | null;
+    branch_count: number;
+    message: string | null;
+  }[];
+  resubmitted_at?: string | null;
   restaurant: { id: string; name: string; status: string; setup: SetupChecklist } | null;
 };
 

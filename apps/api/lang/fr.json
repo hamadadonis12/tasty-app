@@ -260,7 +260,6 @@
     "Thank you. You do not need to return the food. You are free for the next order.": "Merci. Vous n'avez pas à rapporter la nourriture. Vous êtes libre pour la prochaine commande.",
     "Thank you. Take the food back to the restaurant. You are free for the next order.": "Merci. Rapportez la nourriture au restaurant. Vous êtes libre pour la prochaine commande.",
     "A required document has expired. Upload the renewed one; you can go online again once it is approved.": "Un document obligatoire a expiré. Envoyez le document renouvelé ; vous pourrez vous remettre en ligne dès qu'il sera approuvé.",
-    "Thank you. Our team will review your application and contact you by email.": "Merci. Notre équipe va étudier votre demande et vous contactera par e-mail.",
     "Ready to collect": "Prête à être retirée",
     "Order :reference is ready at :restaurant. Show the reference at the counter.": "La commande :reference est prête chez :restaurant. Montrez la référence au comptoir.",
     "Collected": "Retirée",
@@ -1047,5 +1046,6 @@
     "This person has already signed in. If they forgot their password, they can use \"Forgot password\" on the sign-in page.": "Cette personne s’est déjà connectée. Si elle a oublié son mot de passe, elle peut utiliser « Mot de passe oublié » sur la page de connexion.",
     "This invitation was sent again several times in the last hour. Wait :minutes minutes before trying again.": "Cette invitation a déjà été renvoyée plusieurs fois dans l’heure. Attendez :minutes minutes avant de réessayer.",
     "Too many requests. Wait :seconds second, then try again.|Too many requests. Wait :seconds seconds, then try again.": "Trop de demandes. Attendez :seconds seconde, puis réessayez.|Trop de demandes. Attendez :seconds secondes, puis réessayez.",
-    "Post incidents on the public status page": "Publier des incidents sur la page d’état publique"
+    "Post incidents on the public status page": "Publier des incidents sur la page d’état publique",
+    "Thank you. Our team will review your application and contact you by email. If this email address has already applied, we have added these details to that application.": "Merci. Notre équipe va étudier votre demande et vous contactera par e-mail. Si cette adresse e-mail a déjà fait une demande, nous avons ajouté ces informations à cette demande."
 }

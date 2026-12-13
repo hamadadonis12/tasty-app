@@ -693,7 +693,7 @@
   "applications.setupProgress": "Setup: {done} of {total} steps done",
   "applications.needReason": "Say why the application is rejected.",
   "applications.rejected": "Rejected.",
-  "applications.approved": "Approved. The owner has been invited.",
+  "applications.approved": "Approved. The owner has been invited. Next, the owner sets up the restaurant (branch, hours, dishes, papers) and asks to go live; you then switch it on from the restaurant page.",
   "applications.approvedNotEmailed": "Approved, but the invitation email could not be sent. The owner can use \"Forgot password\".",
   "setup.title": "Setup checklist",
   "setup.done": "Done",
@@ -2635,5 +2635,11 @@
   "invite.expired": "Invitation sent {when} has run out",
   "invite.resend": "Resend invitation",
   "invite.resent": "A new invitation was sent to {name}. The old link no longer works.",
-  "invite.resendNotSent": "The invitation to {name} could not be sent. See “Emails sent” for the reason."
+  "invite.resendNotSent": "The invitation to {name} could not be sent. See “Emails sent” for the reason.",
+  "applications.sentAgain": "Sent again {count} time, last on {when}. Click to see what it said.|Sent again {count} times, last on {when}. Click to see what each said.",
+  "applications.whatApprovalDoes": "Approving creates the restaurant (not live yet) and emails the owner a link to set a password. The owner then adds the branch from this application, its opening hours, dishes and papers, and asks to go live. You switch it on from the restaurant page.",
+  "restaurant.pendingTitle": "Not live yet: this is the second approval step",
+  "restaurant.pendingNoBranch": "The owner has not added a branch yet. When they sign in, Setup in the restaurant portal starts the branch with the address from the application; they place it on the map, then add opening hours, dishes and papers, and ask to go live. Customers do not see the restaurant until you set it to Active here.",
+  "restaurant.pendingSetup": "The owner is still working through Setup (see the Setup tab). When every step is done they ask to go live, and you set the restaurant to Active here.",
+  "restaurant.pendingAsked": "The owner has finished Setup and asks to go live. Check the Setup tab, then set the restaurant to Active below."
 }

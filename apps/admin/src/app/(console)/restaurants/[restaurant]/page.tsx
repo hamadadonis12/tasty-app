@@ -61,6 +61,20 @@ export default async function RestaurantPage({
         badges={<Pill tone={restaurant.status === "active" ? "good" : restaurant.status === "pending" ? "warn" : "bad"}>{codeLabel(t, "restaurantStatusName", restaurant.status)}</Pill>}
       />
 
+      {/* The second step after an approved application (staging report, finding 9). */}
+      {restaurant.status === "pending" && (
+        <div role="note" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="font-medium">{t("restaurant.pendingTitle")}</p>
+          <p className="mt-1">
+            {restaurant.setup?.submitted_at
+              ? t("restaurant.pendingAsked")
+              : restaurant.branches.length === 0
+                ? t("restaurant.pendingNoBranch")
+                : t("restaurant.pendingSetup")}
+          </p>
+        </div>
+      )}
+
       <SummaryCard
         items={[
           { label: t("restaurant.orderable"), value: restaurant.is_orderable ? t("src_restaurants_page.yes") : t("src_restaurants_page.no") },

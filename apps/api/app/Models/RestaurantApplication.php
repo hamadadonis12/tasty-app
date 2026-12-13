@@ -30,6 +30,8 @@ use Illuminate\Support\Str;
  * @property ?Carbon $decided_at
  * @property ?int $restaurant_id
  * @property ?Carbon $created_at
+ * @property list<array<string, mixed>>|null $resubmissions
+ * @property ?Carbon $resubmitted_at
  */
 class RestaurantApplication extends Model
 {
@@ -44,7 +46,7 @@ class RestaurantApplication extends Model
 
     protected function casts(): array
     {
-        return ['decided_at' => 'datetime', 'branch_count' => 'integer'];
+        return ['decided_at' => 'datetime', 'branch_count' => 'integer', 'resubmissions' => 'array', 'resubmitted_at' => 'datetime'];
     }
 
     /** @return BelongsTo<Restaurant, $this> */

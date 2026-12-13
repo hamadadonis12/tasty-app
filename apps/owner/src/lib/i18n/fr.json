@@ -974,5 +974,6 @@
   "menus.delete": "Supprimer",
   "menus.confirmDelete": "Supprimer la carte « {name} » ?",
   "menus.newName": "Nom de la nouvelle carte (ex. Petit-déjeuner)",
-  "menus.create": "Créer la carte"
+  "menus.create": "Créer la carte",
+  "setup.fromApplication": "Nous avons commencé avec l’adresse de votre demande ({count} succursale). Vérifiez-la, placez la succursale sur la carte (latitude et longitude), puis ajoutez-la.|Nous avons commencé avec l’adresse de votre demande ({count} succursales). Vérifiez-la, placez la première succursale sur la carte (latitude et longitude), puis ajoutez-la ; ajoutez les autres de la même façon."
 }

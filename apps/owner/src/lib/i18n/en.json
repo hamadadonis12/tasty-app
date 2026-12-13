@@ -974,5 +974,6 @@
   "menus.delete": "Delete",
   "menus.confirmDelete": "Delete the menu \"{name}\"?",
   "menus.newName": "New menu name (e.g. Breakfast)",
-  "menus.create": "Create menu"
+  "menus.create": "Create menu",
+  "setup.fromApplication": "We started this with the address from your application ({count} branch). Check it, place the branch on the map (latitude and longitude), then add it.|We started this with the address from your application ({count} branches). Check it, place the first branch on the map (latitude and longitude), then add it; add the others the same way."
 }
