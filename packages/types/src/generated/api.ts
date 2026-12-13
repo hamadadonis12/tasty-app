@@ -6789,7 +6789,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve, suspend or close, with a reason */
+        /**
+         * Approve, suspend or close, with a reason
+         * @description Going live (or back live) needs a commission rule in force (QA S2):
+         *     finance's rule, or the one an accepted contract made. Without it every
+         *     order earns TastyLife nothing.
+         */
         post: operations["admin.restaurants.status"];
         delete?: never;
         options?: never;
@@ -8294,9 +8299,11 @@ export interface components {
          *
          *     The checks, in order:
          *     - the switch is on, and the rule for this kind of problem is on;
+         *     - it is the customer's first report on this order;
          *     - the order was delivered, in francs, and the problem reported within
          *       the allowed hours;
-         *     - the lines chosen are worth something and no more than the rule's limit;
+         *     - the lines chosen are worth something and no more than the rule's limit
+         *       or what is left of the order after earlier refunds;
          *     - a photo was sent when the rule asks for one;
          *     - the customer has enough delivered orders behind them;
          *     - no open risk flag on the customer (Risk module);
@@ -8351,6 +8358,7 @@ export interface components {
             created_at: string | null;
             /** Format: date-time */
             updated_at: string | null;
+            goodwill_reason: string | null;
         };
         /** Order */
         Order: {
@@ -8394,6 +8402,53 @@ export interface components {
             /** Format: date-time */
             cash_collected_at: string | null;
             cash_collected_by_driver_id: number | null;
+            small_order_fee_centimes: number;
+            tax_centimes: number;
+            tax_rate_basis_points: number | null;
+            tax_inclusive: boolean;
+            tax_label: string | null;
+            fulfilment: string;
+            quote_id: string | null;
+            /** Format: date-time */
+            delivery_failed_at: string | null;
+            adjusted_centimes: number;
+            discount_code_id: number | null;
+            code_discount_centimes: number;
+            /** Format: date-time */
+            risk_hold_at: string | null;
+            /** Format: date-time */
+            risk_released_at: string | null;
+            risk_released_by: number | null;
+            payment_method: components["schemas"]["OrderPaymentMethod"];
+            /** Format: date-time */
+            payment_due_at: string | null;
+            /** Format: date-time */
+            paid_at: string | null;
+            busy_fee_centimes: number;
+            busy_fee_driver_share_centimes: number;
+            busy_fee_rule_id: string | null;
+            /** Format: date-time */
+            scheduled_for: string | null;
+            /** Format: date-time */
+            released_at: string | null;
+            scheduled_travel_minutes: number | null;
+            cash_collected_by: string | null;
+            tip_centimes: number;
+            tip_source: string | null;
+            /** Format: date-time */
+            tip_added_at: string | null;
+            leave_at_door: boolean;
+            rating_prompt_seen_at: string | null;
+            offer_id: number | null;
+            offer_discount_centimes: number;
+            offer_terms: unknown[] | null;
+            /** Format: date-time */
+            auto_accepted_at: string | null;
+            preparation_minutes: number | null;
+            /** Format: date-time */
+            estimated_ready_at: string | null;
+            /** Format: date-time */
+            estimated_arrival_at: string | null;
         };
         /**
          * OrderPaymentMethod
@@ -12554,6 +12609,17 @@ export interface operations {
                                 restaurant: string | null;
                                 placed_at: string | null;
                                 total_centimes: unknown;
+                                /**
+                                 * @description The driver's tip and what the customer paid in all, as the
+                                 *     order page shows it (QA Q3): 24 585 FC of food and fees and
+                                 *     a 1 000 FC tip is 25 585 FC paid.
+                                 */
+                                tip_centimes: number;
+                                /**
+                                 * @description A checkout tip is paid with the order (OrderTips::amountDue;
+                                 *     Customers may not call Ordering, so the same rule here).
+                                 */
+                                amount_due_centimes: number;
                                 currency: unknown;
                                 items: string;
                             }[];
@@ -16242,7 +16308,7 @@ export interface operations {
                                 in_use: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16250,12 +16316,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 waiting: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16263,12 +16329,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 rejected: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16276,7 +16342,7 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 networks: {
                                     code: string;
@@ -16354,11 +16420,11 @@ export interface operations {
                             id: string;
                             type: string;
                             status: string;
-                            reference: string;
+                            reference: string | null;
                             expires_on: string | null;
                             uploaded_at: string | null;
                             reviewed_at: string | null;
-                            review_note: string;
+                            review_note: string | null;
                             file_available: boolean;
                         };
                         meta: unknown[];
@@ -16453,7 +16519,7 @@ export interface operations {
                                 in_use: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16461,12 +16527,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 waiting: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16474,12 +16540,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 rejected: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16487,7 +16553,7 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 networks: {
                                     code: string;
@@ -16599,7 +16665,7 @@ export interface operations {
                                 in_use: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16607,12 +16673,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 waiting: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16620,12 +16686,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 rejected: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16633,7 +16699,7 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 networks: {
                                     code: string;
@@ -16714,7 +16780,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -16776,7 +16842,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -16840,7 +16906,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -16902,7 +16968,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -16966,7 +17032,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -17028,7 +17094,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -17649,6 +17715,11 @@ export interface operations {
                                 offers_to_review: number;
                                 reported_reviews: number;
                                 network_requests: number;
+                                /**
+                                 * @description Live restaurants earning TastyLife nothing: no commission
+                                 *     rule in force (QA S2).
+                                 */
+                                restaurants_without_commission: number;
                                 /** @description Drivers holding more cash than their city allows (B2). */
                                 drivers_over_cash_limit: number;
                             };
@@ -19280,6 +19351,25 @@ export interface operations {
                                 internal: boolean;
                                 occurred_at: string | null;
                             }[];
+                            other_disputes: {
+                                id: unknown;
+                                opened_by_party: unknown;
+                                reason_code: unknown;
+                                reason: string | null;
+                                description: unknown;
+                                status: unknown;
+                                resolution_code: unknown;
+                                resolution_amount_minor: unknown;
+                                settled_automatically: boolean;
+                                created_at: string | null;
+                                resolved_at: string | null;
+                            }[];
+                            /** @description The same party complained about this order before (QA D7). */
+                            repeat_complaint: boolean;
+                            given_back_minor: number;
+                            refundable_minor: number;
+                            /** @enum {string|null} */
+                            payment_method: "cash" | "mpesa" | "orange_money" | "airtel_money" | null;
                             case: {
                                 id: unknown;
                                 reference: unknown;
@@ -19445,6 +19535,25 @@ export interface operations {
                                 internal: boolean;
                                 occurred_at: string | null;
                             }[];
+                            other_disputes: {
+                                id: unknown;
+                                opened_by_party: unknown;
+                                reason_code: unknown;
+                                reason: string | null;
+                                description: unknown;
+                                status: unknown;
+                                resolution_code: unknown;
+                                resolution_amount_minor: unknown;
+                                settled_automatically: boolean;
+                                created_at: string | null;
+                                resolved_at: string | null;
+                            }[];
+                            /** @description The same party complained about this order before (QA D7). */
+                            repeat_complaint: boolean;
+                            given_back_minor: number;
+                            refundable_minor: number;
+                            /** @enum {string|null} */
+                            payment_method: "cash" | "mpesa" | "orange_money" | "airtel_money" | null;
                             case: {
                                 id: unknown;
                                 reference: unknown;
@@ -22909,7 +23018,7 @@ export interface operations {
                             in_use: {
                                 id: string;
                                 method: string;
-                                network: string;
+                                network: string | null;
                                 label: string;
                                 state: string;
                                 submitted_at: string;
@@ -22919,7 +23028,7 @@ export interface operations {
                             waiting: {
                                 id: string;
                                 method: string;
-                                network: string;
+                                network: string | null;
                                 label: string;
                                 state: string;
                                 submitted_at: string;
@@ -22995,7 +23104,7 @@ export interface operations {
                             in_use: {
                                 id: string;
                                 method: string;
-                                network: string;
+                                network: string | null;
                                 label: string;
                                 state: string;
                                 submitted_at: string;
@@ -23005,7 +23114,7 @@ export interface operations {
                             waiting: {
                                 id: string;
                                 method: string;
-                                network: string;
+                                network: string | null;
                                 label: string;
                                 state: string;
                                 submitted_at: string;
@@ -24460,7 +24569,8 @@ export interface operations {
                 "multipart/form-data": components["schemas"]["AutoResolution"] & {
                     /** @enum {string} */
                     reason_code: "missing_items" | "wrong_items" | "quality" | "late_delivery" | "not_delivered" | "overcharged" | "other";
-                    description?: string | null;
+                    /** @description What happened, in words, on every report (QA D7, D11). */
+                    description: string;
                     items?: {
                         /** Format: uuid */
                         line_id: string;
@@ -24618,6 +24728,16 @@ export interface operations {
                                 expires_at: null;
                                 removed: boolean;
                             }[];
+                            /** @description Money agreed back: how much, how it reaches them, by when (QA D8). */
+                            refund: {
+                                amount_minor: number;
+                                currency: string;
+                                route: string;
+                                points: number | null;
+                                agreed_at: string | null;
+                                expected_by: string | null;
+                                paid_back_at: string | null;
+                            } | null;
                             created_at: string | null;
                         };
                         meta: unknown[];
@@ -25449,9 +25569,22 @@ export interface operations {
                              *     a restaurant, or a driver with no verified account (G-121).
                              */
                             payout_destination: unknown;
+                            /**
+                             * @description Orders (a driver's trips) on this statement from before its
+                             *     period: not settled before, so settled now (QA S1). Null when
+                             *     everything is from the period. The screens say "includes 412
+                             *     orders from before this period, from 5 Nov".
+                             */
+                            earlier: {
+                                line_count: number;
+                                gross_minor: number;
+                                earliest_at: string;
+                            } | null | string;
                             created_at: string | null;
                             lines: {
                                 kind: unknown;
+                                /** @description Trade from before the statement's period (QA S1). */
+                                before_period: boolean;
                                 reference: unknown;
                                 occurred_at: string | null;
                                 gross_minor: number;
@@ -25765,7 +25898,8 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     reason_code: "commission_incorrect" | "order_not_settled" | "customer_claim_unfair" | "missing_items" | "other";
-                    description?: string | null;
+                    /** @description What happened, in words, on every report (QA D7, D11). */
+                    description: string;
                 };
             };
         };
@@ -26273,9 +26407,22 @@ export interface operations {
                              *     a restaurant, or a driver with no verified account (G-121).
                              */
                             payout_destination: unknown;
+                            /**
+                             * @description Orders (a driver's trips) on this statement from before its
+                             *     period: not settled before, so settled now (QA S1). Null when
+                             *     everything is from the period. The screens say "includes 412
+                             *     orders from before this period, from 5 Nov".
+                             */
+                            earlier: {
+                                line_count: number;
+                                gross_minor: number;
+                                earliest_at: string;
+                            } | null | string;
                             created_at: string | null;
                             lines: {
                                 kind: unknown;
+                                /** @description Trade from before the statement's period (QA S1). */
+                                before_period: boolean;
                                 reference: unknown;
                                 occurred_at: string | null;
                                 gross_minor: number;
@@ -26426,9 +26573,22 @@ export interface operations {
                              *     a restaurant, or a driver with no verified account (G-121).
                              */
                             payout_destination: unknown;
+                            /**
+                             * @description Orders (a driver's trips) on this statement from before its
+                             *     period: not settled before, so settled now (QA S1). Null when
+                             *     everything is from the period. The screens say "includes 412
+                             *     orders from before this period, from 5 Nov".
+                             */
+                            earlier: {
+                                line_count: number;
+                                gross_minor: number;
+                                earliest_at: string;
+                            } | null | string;
                             created_at: string | null;
                             lines: {
                                 kind: unknown;
+                                /** @description Trade from before the statement's period (QA S1). */
+                                before_period: boolean;
                                 reference: unknown;
                                 occurred_at: string | null;
                                 gross_minor: number;
@@ -37983,6 +38143,29 @@ export interface operations {
                                 refund_centimes: number;
                                 created_at: string | null;
                             }[];
+                            /** @description Refunds and points given back on its reported problems (QA D1, D8). */
+                            refunds: {
+                                dispute_id: string;
+                                resolution_code: string;
+                                amount_centimes: number;
+                                currency: string;
+                                /**
+                                 * @description points, mobile_money or support_pays; null for a credit to the restaurant.
+                                 * @enum {string|null}
+                                 */
+                                route: "points" | "mobile_money" | "support_pays" | null;
+                                charged_to_restaurant: boolean | null;
+                                agreed_at: string | null;
+                                expected_by: null;
+                            }[];
+                            discount: {
+                                total_centimes: number;
+                                offer_centimes: unknown;
+                                code_centimes: unknown;
+                                points_centimes: unknown;
+                                restaurant_pays_centimes: number | unknown[];
+                                tastylife_pays_centimes: number;
+                            };
                             delivery_failures: {
                                 id: string;
                                 reason: string;
@@ -38075,6 +38258,12 @@ export interface operations {
                                     photo_expires_at: string | null;
                                     removed_at: string | null;
                                 } | null;
+                                /**
+                                 * @description When the driver entered the customer's handover code and it
+                                 *     matched: the answer to "it never arrived" (QA D7).
+                                 */
+                                code_confirmed_at: string | null;
+                                delivered_at: string | null;
                             }[];
                         };
                         meta: unknown[];
@@ -41276,6 +41465,7 @@ export interface operations {
                 status?: "pending" | "active" | "suspended" | "closed" | null;
                 search?: string | null;
                 per_page?: number | null;
+                missing_commission?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -42518,11 +42708,11 @@ export interface operations {
                             id: string;
                             type: string;
                             status: string;
-                            reference: string;
+                            reference: string | null;
                             expires_on: string | null;
                             uploaded_at: string | null;
                             reviewed_at: string | null;
-                            review_note: string;
+                            review_note: string | null;
                             file_available: boolean;
                         };
                         meta: unknown[];
@@ -42898,7 +43088,7 @@ export interface operations {
                         data: string | {
                             id: string;
                             method: string;
-                            network: string;
+                            network: string | null;
                             label: string;
                             status: string;
                             state: string;
@@ -42906,7 +43096,7 @@ export interface operations {
                             verified_at: string | null;
                             usable_from: string;
                             rejected_at: string | null;
-                            rejection_reason: string;
+                            rejection_reason: string | null;
                         };
                         meta: unknown[];
                     } | {
@@ -42976,7 +43166,7 @@ export interface operations {
                         data: string | {
                             id: string;
                             method: string;
-                            network: string;
+                            network: string | null;
                             label: string;
                             status: string;
                             state: string;
@@ -42984,7 +43174,7 @@ export interface operations {
                             verified_at: string | null;
                             usable_from: string;
                             rejected_at: string | null;
-                            rejection_reason: string;
+                            rejection_reason: string | null;
                         };
                         meta: unknown[];
                     } | {
