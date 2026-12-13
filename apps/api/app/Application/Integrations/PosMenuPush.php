@@ -537,9 +537,24 @@ final class PosMenuPush
                 'allow_redirects' => false,
                 'proxy' => '',
                 'curl' => [CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:".(str_contains($target['ip'], ':') ? "[{$target['ip']}]" : $target['ip'])]],
+                /*
+                 * Read as it arrives, and no more than the limit (security
+                 * review, December 2026). The whole answer used to be held
+                 * in memory before its size was checked: an address that
+                 * sent gigabytes for ten seconds took the worker down.
+                 */
+                'stream' => true,
             ])->timeout(10)->connectTimeout(5)->withUserAgent('TastyLife-Menu/1')->get($url);
 
-            $body = $response->body();
+            $body = '';
+            if ($response->successful()) {
+                $stream = $response->toPsrResponse()->getBody();
+                while (! $stream->eof() && strlen($body) <= $max) {
+                    $body .= $stream->read(min(65536, $max + 1 - strlen($body)));
+                }
+                $stream->close();
+            }
+
             if (! $response->successful() || $body === '' || strlen($body) > $max) {
                 throw new \RuntimeException($response->successful() ? 'too large or empty' : 'HTTP '.$response->status());
             }
