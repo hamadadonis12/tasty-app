@@ -5419,6 +5419,125 @@
                 }
             }
         },
+        "/admin/accounts/{user}/resend-invitation": {
+            "post": {
+                "operationId": "admin.accounts.resend-invitation",
+                "summary": "Send an owner's, a staff member's or an administrator's invitation\nagain (staging report, finding 2). The old link stops working",
+                "tags": [
+                    "Account"
+                ],
+                "parameters": [
+                    {
+                        "name": "user",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "invitation_sent": {
+                                                                    "type": "string"
+                                                                },
+                                                                "mail_delivers": {
+                                                                    "type": "boolean",
+                                                                    "description": "False when the server has no mail service (finding 1)."
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "invitation_sent",
+                                                                "mail_delivers"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
         "/customer/ads": {
             "get": {
                 "operationId": "customer.ads.index",
@@ -20255,7 +20374,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -20285,7 +20407,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -20315,7 +20440,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -20345,7 +20473,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -20375,7 +20506,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -20405,7 +20539,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -20604,7 +20741,10 @@
                                                                     "type": "string"
                                                                 },
                                                                 "reference": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "expires_on": {
                                                                     "type": [
@@ -20625,7 +20765,10 @@
                                                                     ]
                                                                 },
                                                                 "review_note": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "file_available": {
                                                                     "type": "boolean"
@@ -20857,7 +21000,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -20887,7 +21033,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -20917,7 +21066,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -20947,7 +21099,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -20977,7 +21132,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -21007,7 +21165,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -21331,7 +21492,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -21361,7 +21525,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -21391,7 +21558,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -21421,7 +21591,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -21451,7 +21624,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "network": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "label": {
                                                                                     "type": "string"
@@ -21481,7 +21657,10 @@
                                                                                     ]
                                                                                 },
                                                                                 "rejection_reason": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -21652,7 +21831,7 @@
                                                                                 "type": "string"
                                                                             },
                                                                             "given": {
-                                                                                "type": "string"
+                                                                                "type": "boolean"
                                                                             },
                                                                             "version": {
                                                                                 "type": "string"
@@ -21814,7 +21993,7 @@
                                                                                 "type": "string"
                                                                             },
                                                                             "given": {
-                                                                                "type": "string"
+                                                                                "type": "boolean"
                                                                             },
                                                                             "version": {
                                                                                 "type": "string"
@@ -21953,7 +22132,7 @@
                                                                                 "type": "string"
                                                                             },
                                                                             "given": {
-                                                                                "type": "string"
+                                                                                "type": "boolean"
                                                                             },
                                                                             "version": {
                                                                                 "type": "string"
@@ -22115,7 +22294,7 @@
                                                                                 "type": "string"
                                                                             },
                                                                             "given": {
-                                                                                "type": "string"
+                                                                                "type": "boolean"
                                                                             },
                                                                             "version": {
                                                                                 "type": "string"
@@ -22254,7 +22433,7 @@
                                                                                 "type": "string"
                                                                             },
                                                                             "given": {
-                                                                                "type": "string"
+                                                                                "type": "boolean"
                                                                             },
                                                                             "version": {
                                                                                 "type": "string"
@@ -22416,7 +22595,7 @@
                                                                                 "type": "string"
                                                                             },
                                                                             "given": {
-                                                                                "type": "string"
+                                                                                "type": "boolean"
                                                                             },
                                                                             "version": {
                                                                                 "type": "string"
@@ -29812,6 +29991,13 @@
                                                                                     "null"
                                                                                 ]
                                                                             },
+                                                                            "opened_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ],
+                                                                                "description": "When a reviewer first opened it; null: nobody has, and it\ncannot be accepted yet (staging report, S7)."
+                                                                            },
                                                                             "expires_on": {
                                                                                 "type": [
                                                                                     "string",
@@ -29836,6 +30022,7 @@
                                                                             "type",
                                                                             "status",
                                                                             "reviewed_at",
+                                                                            "opened_at",
                                                                             "expires_on",
                                                                             "file_removed_at",
                                                                             "reference"
@@ -30718,6 +30905,13 @@
                                                                                     "null"
                                                                                 ]
                                                                             },
+                                                                            "opened_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ],
+                                                                                "description": "When a reviewer first opened it; null: nobody has, and it\ncannot be accepted yet (staging report, S7)."
+                                                                            },
                                                                             "expires_on": {
                                                                                 "type": [
                                                                                     "string",
@@ -30742,6 +30936,7 @@
                                                                             "type",
                                                                             "status",
                                                                             "reviewed_at",
+                                                                            "opened_at",
                                                                             "expires_on",
                                                                             "file_removed_at",
                                                                             "reference"
@@ -37125,7 +37320,10 @@
                                                                             "type": "string"
                                                                         },
                                                                         "network": {
-                                                                            "type": "string"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "label": {
                                                                             "type": "string"
@@ -37170,7 +37368,10 @@
                                                                             "type": "string"
                                                                         },
                                                                         "network": {
-                                                                            "type": "string"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "label": {
                                                                             "type": "string"
@@ -37393,7 +37594,10 @@
                                                                             "type": "string"
                                                                         },
                                                                         "network": {
-                                                                            "type": "string"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "label": {
                                                                             "type": "string"
@@ -37438,7 +37642,10 @@
                                                                             "type": "string"
                                                                         },
                                                                         "network": {
-                                                                            "type": "string"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "label": {
                                                                             "type": "string"
@@ -39328,6 +39535,92 @@
                                     },
                                     "required": [
                                         "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
+        "/admin/emails": {
+            "get": {
+                "operationId": "admin.emails.index",
+                "tags": [
+                    "EmailLog"
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "sent",
+                                "not_delivered",
+                                "not_sent",
+                                "failed",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "email",
+                        "in": "query",
+                        "description": "A full address: matched by its fingerprint, never stored.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "email",
+                            "maxLength": 190
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 1000
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "array",
+                                            "items": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
                                     ]
                                 }
                             }
@@ -53660,25 +53953,9 @@
                                             "type": "object",
                                             "properties": {
                                                 "data": {
-                                                    "anyOf": [
-                                                        {
-                                                            "type": "string"
-                                                        },
-                                                        {
-                                                            "type": "object",
-                                                            "properties": {
-                                                                "people": {
-                                                                    "type": "integer"
-                                                                },
-                                                                "with_app": {
-                                                                    "type": "integer"
-                                                                }
-                                                            },
-                                                            "required": [
-                                                                "people",
-                                                                "with_app"
-                                                            ]
-                                                        }
+                                                    "type": [
+                                                        "string",
+                                                        "array"
                                                     ]
                                                 },
                                                 "meta": {
@@ -65903,6 +66180,33 @@
                                                                     ],
                                                                     "minItems": 5,
                                                                     "maxItems": 5
+                                                                },
+                                                                "from_application": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "What the application said about the first branch, to start the\n\"Add a branch\" form with (staging report, finding 9). Null once\nthe restaurant has a branch, or when it did not apply online.",
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "address": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "city": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "branch_count": {
+                                                                            "type": "integer"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "address",
+                                                                        "city",
+                                                                        "branch_count"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -65913,7 +66217,8 @@
                                                                 "cuisine",
                                                                 "ready",
                                                                 "submitted_at",
-                                                                "steps"
+                                                                "steps",
+                                                                "from_application"
                                                             ]
                                                         }
                                                     ]
@@ -66134,6 +66439,33 @@
                                                                     ],
                                                                     "minItems": 5,
                                                                     "maxItems": 5
+                                                                },
+                                                                "from_application": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "What the application said about the first branch, to start the\n\"Add a branch\" form with (staging report, finding 9). Null once\nthe restaurant has a branch, or when it did not apply online.",
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "address": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "city": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "branch_count": {
+                                                                            "type": "integer"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "address",
+                                                                        "city",
+                                                                        "branch_count"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -66144,7 +66476,8 @@
                                                                 "cuisine",
                                                                 "ready",
                                                                 "submitted_at",
-                                                                "steps"
+                                                                "steps",
+                                                                "from_application"
                                                             ]
                                                         }
                                                     ]
@@ -67075,6 +67408,33 @@
                                                                     ],
                                                                     "minItems": 5,
                                                                     "maxItems": 5
+                                                                },
+                                                                "from_application": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "What the application said about the first branch, to start the\n\"Add a branch\" form with (staging report, finding 9). Null once\nthe restaurant has a branch, or when it did not apply online.",
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "address": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "city": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "branch_count": {
+                                                                            "type": "integer"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "address",
+                                                                        "city",
+                                                                        "branch_count"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -67085,7 +67445,8 @@
                                                                 "cuisine",
                                                                 "ready",
                                                                 "submitted_at",
-                                                                "steps"
+                                                                "steps",
+                                                                "from_application"
                                                             ]
                                                         }
                                                     ]
@@ -81536,11 +81897,16 @@
                                                                 },
                                                                 "invitation_sent": {
                                                                     "type": "string"
+                                                                },
+                                                                "mail_delivers": {
+                                                                    "type": "boolean",
+                                                                    "description": "False when the server has no mail service: the email was only\nwritten to the log (staging report, finding 1)."
                                                                 }
                                                             },
                                                             "required": [
                                                                 "id",
-                                                                "invitation_sent"
+                                                                "invitation_sent",
+                                                                "mail_delivers"
                                                             ]
                                                         }
                                                     ]
@@ -81837,7 +82203,8 @@
                                                                 },
                                                                 "message": {
                                                                     "type": "string",
-                                                                    "const": "Merci. Notre \u00e9quipe va \u00e9tudier votre demande et vous contactera par e-mail."
+                                                                    "description": "The same answer for a first and a second application, so the\nform cannot tell anyone who has applied; it does say that a\nsecond one is added to the first (staging report, finding 8).",
+                                                                    "const": "Merci. Notre \u00e9quipe va \u00e9tudier votre demande et vous contactera par e-mail. Si cette adresse e-mail a d\u00e9j\u00e0 fait une demande, nous avons ajout\u00e9 ces informations \u00e0 cette demande."
                                                                 }
                                                             },
                                                             "required": [
@@ -82214,6 +82581,65 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "resubmissions": {
+                                                                    "type": "array",
+                                                                    "description": "The same email sent the form again while this one was open\n(staging report, finding 8): when, and what each said.",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "at": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "restaurant_name": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "contact_name": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "phone": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "city": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "address": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "cuisine": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "branch_count": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "message": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "at",
+                                                                            "restaurant_name",
+                                                                            "contact_name",
+                                                                            "phone",
+                                                                            "city",
+                                                                            "address",
+                                                                            "cuisine",
+                                                                            "branch_count",
+                                                                            "message"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "resubmitted_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
                                                                 "restaurant": {
                                                                     "type": [
                                                                         "object",
@@ -82360,6 +82786,8 @@
                                                                 "decided_by",
                                                                 "decided_at",
                                                                 "submitted_at",
+                                                                "resubmissions",
+                                                                "resubmitted_at",
                                                                 "restaurant"
                                                             ]
                                                         }
@@ -83543,7 +83971,10 @@
                                                                     "type": "string"
                                                                 },
                                                                 "reference": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "expires_on": {
                                                                     "type": [
@@ -83564,7 +83995,10 @@
                                                                     ]
                                                                 },
                                                                 "review_note": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "file_available": {
                                                                     "type": "boolean"
@@ -84205,7 +84639,10 @@
                                                                     "type": "string"
                                                                 },
                                                                 "network": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "label": {
                                                                     "type": "string"
@@ -84235,7 +84672,10 @@
                                                                     ]
                                                                 },
                                                                 "rejection_reason": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -84371,7 +84811,10 @@
                                                                     "type": "string"
                                                                 },
                                                                 "network": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "label": {
                                                                     "type": "string"
@@ -84401,7 +84844,10 @@
                                                                     ]
                                                                 },
                                                                 "rejection_reason": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -96590,6 +97036,12 @@
                             "null"
                         ],
                         "format": "date-time"
+                    },
+                    "goodwill_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -96603,7 +97055,8 @@
                     "note",
                     "occurred_at",
                     "created_at",
-                    "updated_at"
+                    "updated_at",
+                    "goodwill_reason"
                 ],
                 "title": "LoyaltyEntry"
             },
@@ -96763,6 +97216,198 @@
                             "integer",
                             "null"
                         ]
+                    },
+                    "small_order_fee_centimes": {
+                        "type": "integer"
+                    },
+                    "tax_centimes": {
+                        "type": "integer"
+                    },
+                    "tax_rate_basis_points": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "tax_inclusive": {
+                        "type": "boolean"
+                    },
+                    "tax_label": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "fulfilment": {
+                        "type": "string"
+                    },
+                    "quote_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "delivery_failed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "adjusted_centimes": {
+                        "type": "integer"
+                    },
+                    "discount_code_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "code_discount_centimes": {
+                        "type": "integer"
+                    },
+                    "risk_hold_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "risk_released_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "risk_released_by": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "payment_method": {
+                        "$ref": "#/components/schemas/OrderPaymentMethod"
+                    },
+                    "payment_due_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "paid_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "busy_fee_centimes": {
+                        "type": "integer"
+                    },
+                    "busy_fee_driver_share_centimes": {
+                        "type": "integer"
+                    },
+                    "busy_fee_rule_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "scheduled_for": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "released_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "scheduled_travel_minutes": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "cash_collected_by": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "tip_centimes": {
+                        "type": "integer"
+                    },
+                    "tip_source": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "tip_added_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "leave_at_door": {
+                        "type": "boolean"
+                    },
+                    "rating_prompt_seen_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "offer_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "offer_discount_centimes": {
+                        "type": "integer"
+                    },
+                    "offer_terms": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {}
+                    },
+                    "auto_accepted_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "preparation_minutes": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "estimated_ready_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "estimated_arrival_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
                     }
                 },
                 "required": [
@@ -96795,7 +97440,43 @@
                     "cancellation_code",
                     "cash_collected_centimes",
                     "cash_collected_at",
-                    "cash_collected_by_driver_id"
+                    "cash_collected_by_driver_id",
+                    "small_order_fee_centimes",
+                    "tax_centimes",
+                    "tax_rate_basis_points",
+                    "tax_inclusive",
+                    "tax_label",
+                    "fulfilment",
+                    "quote_id",
+                    "delivery_failed_at",
+                    "adjusted_centimes",
+                    "discount_code_id",
+                    "code_discount_centimes",
+                    "risk_hold_at",
+                    "risk_released_at",
+                    "risk_released_by",
+                    "payment_method",
+                    "payment_due_at",
+                    "paid_at",
+                    "busy_fee_centimes",
+                    "busy_fee_driver_share_centimes",
+                    "busy_fee_rule_id",
+                    "scheduled_for",
+                    "released_at",
+                    "scheduled_travel_minutes",
+                    "cash_collected_by",
+                    "tip_centimes",
+                    "tip_source",
+                    "tip_added_at",
+                    "leave_at_door",
+                    "rating_prompt_seen_at",
+                    "offer_id",
+                    "offer_discount_centimes",
+                    "offer_terms",
+                    "auto_accepted_at",
+                    "preparation_minutes",
+                    "estimated_ready_at",
+                    "estimated_arrival_at"
                 ],
                 "title": "Order"
             },

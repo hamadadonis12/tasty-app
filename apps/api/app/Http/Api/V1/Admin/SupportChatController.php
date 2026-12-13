@@ -103,6 +103,12 @@ final class SupportChatController extends Controller
                 'at' => $m->getAttribute('created_at')?->toIso8601String(),
             ])->values()->all(),
             'customer' => $this->customers->profile($userId),
+            /**
+             * Whether a reply also reaches the customer's phone as a
+             * notification (staging report, S19). False: they see it only
+             * when they open the app.
+             */
+            'customer_gets_push' => $this->customers->canReceivePush($userId),
             'outcomes' => SupportChats::OUTCOMES,
         ]);
     }

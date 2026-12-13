@@ -388,6 +388,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/accounts/{user}/resend-invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an owner's, a staff member's or an administrator's invitation
+         *     again (staging report, finding 2). The old link stops working
+         */
+        post: operations["admin.accounts.resend-invitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/ads": {
         parameters: {
             query?: never;
@@ -3112,6 +3132,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["driver.signup.verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.emails.index"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8351,6 +8387,7 @@ export interface components {
             created_at: string | null;
             /** Format: date-time */
             updated_at: string | null;
+            goodwill_reason: string | null;
         };
         /** Order */
         Order: {
@@ -8394,6 +8431,53 @@ export interface components {
             /** Format: date-time */
             cash_collected_at: string | null;
             cash_collected_by_driver_id: number | null;
+            small_order_fee_centimes: number;
+            tax_centimes: number;
+            tax_rate_basis_points: number | null;
+            tax_inclusive: boolean;
+            tax_label: string | null;
+            fulfilment: string;
+            quote_id: string | null;
+            /** Format: date-time */
+            delivery_failed_at: string | null;
+            adjusted_centimes: number;
+            discount_code_id: number | null;
+            code_discount_centimes: number;
+            /** Format: date-time */
+            risk_hold_at: string | null;
+            /** Format: date-time */
+            risk_released_at: string | null;
+            risk_released_by: number | null;
+            payment_method: components["schemas"]["OrderPaymentMethod"];
+            /** Format: date-time */
+            payment_due_at: string | null;
+            /** Format: date-time */
+            paid_at: string | null;
+            busy_fee_centimes: number;
+            busy_fee_driver_share_centimes: number;
+            busy_fee_rule_id: string | null;
+            /** Format: date-time */
+            scheduled_for: string | null;
+            /** Format: date-time */
+            released_at: string | null;
+            scheduled_travel_minutes: number | null;
+            cash_collected_by: string | null;
+            tip_centimes: number;
+            tip_source: string | null;
+            /** Format: date-time */
+            tip_added_at: string | null;
+            leave_at_door: boolean;
+            rating_prompt_seen_at: string | null;
+            offer_id: number | null;
+            offer_discount_centimes: number;
+            offer_terms: unknown[] | null;
+            /** Format: date-time */
+            auto_accepted_at: string | null;
+            preparation_minutes: number | null;
+            /** Format: date-time */
+            estimated_ready_at: string | null;
+            /** Format: date-time */
+            estimated_arrival_at: string | null;
         };
         /**
          * OrderPaymentMethod
@@ -10288,6 +10372,59 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.accounts.resend-invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string | null;
+                            invitation_sent: string;
+                            /** @description False when the server has no mail service (finding 1). */
+                            mail_delivers: boolean;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Too many requests */
             429: {
                 headers: {
@@ -16242,7 +16379,7 @@ export interface operations {
                                 in_use: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16250,12 +16387,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 waiting: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16263,12 +16400,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 rejected: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16276,7 +16413,7 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 networks: {
                                     code: string;
@@ -16354,11 +16491,11 @@ export interface operations {
                             id: string;
                             type: string;
                             status: string;
-                            reference: string;
+                            reference: string | null;
                             expires_on: string | null;
                             uploaded_at: string | null;
                             reviewed_at: string | null;
-                            review_note: string;
+                            review_note: string | null;
                             file_available: boolean;
                         };
                         meta: unknown[];
@@ -16453,7 +16590,7 @@ export interface operations {
                                 in_use: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16461,12 +16598,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 waiting: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16474,12 +16611,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 rejected: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16487,7 +16624,7 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 networks: {
                                     code: string;
@@ -16599,7 +16736,7 @@ export interface operations {
                                 in_use: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16607,12 +16744,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 waiting: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16620,12 +16757,12 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 rejected: {
                                     id: string;
                                     method: string;
-                                    network: string;
+                                    network: string | null;
                                     label: string;
                                     status: string;
                                     state: string;
@@ -16633,7 +16770,7 @@ export interface operations {
                                     verified_at: string | null;
                                     usable_from: string;
                                     rejected_at: string | null;
-                                    rejection_reason: string;
+                                    rejection_reason: string | null;
                                 } | null;
                                 networks: {
                                     code: string;
@@ -16714,7 +16851,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -16776,7 +16913,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -16840,7 +16977,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -16902,7 +17039,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -16966,7 +17103,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -17028,7 +17165,7 @@ export interface operations {
                             consents: unknown[];
                             history: {
                                 purpose: string;
-                                given: string;
+                                given: boolean;
                                 version: string;
                                 source: string;
                                 as: string;
@@ -20010,6 +20147,11 @@ export interface operations {
                                 type: string;
                                 status: string;
                                 reviewed_at: string | null;
+                                /**
+                                 * @description When a reviewer first opened it; null: nobody has, and it
+                                 *     cannot be accepted yet (staging report, S7).
+                                 */
+                                opened_at: string | null;
                                 /** @description When it runs out (audit G-121). */
                                 expires_on: string | null;
                                 /**
@@ -20334,6 +20476,11 @@ export interface operations {
                                 type: string;
                                 status: string;
                                 reviewed_at: string | null;
+                                /**
+                                 * @description When a reviewer first opened it; null: nobody has, and it
+                                 *     cannot be accepted yet (staging report, S7).
+                                 */
+                                opened_at: string | null;
                                 /** @description When it runs out (audit G-121). */
                                 expires_on: string | null;
                                 /**
@@ -22909,7 +23056,7 @@ export interface operations {
                             in_use: {
                                 id: string;
                                 method: string;
-                                network: string;
+                                network: string | null;
                                 label: string;
                                 state: string;
                                 submitted_at: string;
@@ -22919,7 +23066,7 @@ export interface operations {
                             waiting: {
                                 id: string;
                                 method: string;
-                                network: string;
+                                network: string | null;
                                 label: string;
                                 state: string;
                                 submitted_at: string;
@@ -22995,7 +23142,7 @@ export interface operations {
                             in_use: {
                                 id: string;
                                 method: string;
-                                network: string;
+                                network: string | null;
                                 label: string;
                                 state: string;
                                 submitted_at: string;
@@ -23005,7 +23152,7 @@ export interface operations {
                             waiting: {
                                 id: string;
                                 method: string;
-                                network: string;
+                                network: string | null;
                                 label: string;
                                 state: string;
                                 submitted_at: string;
@@ -23856,6 +24003,36 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    "admin.emails.index": {
+        parameters: {
+            query?: {
+                status?: "sent" | "not_delivered" | "not_sent" | "failed" | null;
+                /** @description A full address: matched by its fingerprint, never stored. */
+                email?: string | null;
+                page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
         };
     };
     "customer.orders.rating.show": {
@@ -30479,10 +30656,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | {
-                            people: number;
-                            with_app: number;
-                        };
+                        data: string | unknown[];
                         meta: unknown[];
                     } | {
                         data: {
@@ -35413,6 +35587,17 @@ export interface operations {
                                     done: string;
                                 }
                             ];
+                            /**
+                             * @description What the application said about the first branch, to start the
+                             *     "Add a branch" form with (staging report, finding 9). Null once
+                             *     the restaurant has a branch, or when it did not apply online.
+                             */
+                            from_application: {
+                                name: string;
+                                address: string;
+                                city: string;
+                                branch_count: number;
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -35693,6 +35878,17 @@ export interface operations {
                                     done: string;
                                 }
                             ];
+                            /**
+                             * @description What the application said about the first branch, to start the
+                             *     "Add a branch" form with (staging report, finding 9). Null once
+                             *     the restaurant has a branch, or when it did not apply online.
+                             */
+                            from_application: {
+                                name: string;
+                                address: string;
+                                city: string;
+                                branch_count: number;
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -35876,6 +36072,17 @@ export interface operations {
                                     done: string;
                                 }
                             ];
+                            /**
+                             * @description What the application said about the first branch, to start the
+                             *     "Add a branch" form with (staging report, finding 9). Null once
+                             *     the restaurant has a branch, or when it did not apply online.
+                             */
+                            from_application: {
+                                name: string;
+                                address: string;
+                                city: string;
+                                branch_count: number;
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -41463,6 +41670,11 @@ export interface operations {
                         data: string | {
                             id: number;
                             invitation_sent: string;
+                            /**
+                             * @description False when the server has no mail service: the email was only
+                             *     written to the log (staging report, finding 1).
+                             */
+                            mail_delivers: boolean;
                         };
                         meta: unknown[];
                     } | {
@@ -41594,8 +41806,13 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             received: boolean;
-                            /** @constant */
-                            message: "Merci. Notre équipe va étudier votre demande et vous contactera par e-mail.";
+                            /**
+                             * @description The same answer for a first and a second application, so the
+                             *     form cannot tell anyone who has applied; it does say that a
+                             *     second one is added to the first (staging report, finding 8).
+                             * @constant
+                             */
+                            message: "Merci. Notre équipe va étudier votre demande et vous contactera par e-mail. Si cette adresse e-mail a déjà fait une demande, nous avons ajouté ces informations à cette demande.";
                         };
                         meta: unknown[];
                     } | {
@@ -41772,6 +41989,22 @@ export interface operations {
                             decided_by: unknown;
                             decided_at: string | null;
                             submitted_at: string | null;
+                            /**
+                             * @description The same email sent the form again while this one was open
+                             *     (staging report, finding 8): when, and what each said.
+                             */
+                            resubmissions: {
+                                at: string;
+                                restaurant_name: string;
+                                contact_name: string;
+                                phone: string;
+                                city: string;
+                                address: string;
+                                cuisine: string | null;
+                                branch_count: number;
+                                message: string | null;
+                            }[];
+                            resubmitted_at: string | null;
                             restaurant: {
                                 id: string;
                                 name: string;
@@ -42518,11 +42751,11 @@ export interface operations {
                             id: string;
                             type: string;
                             status: string;
-                            reference: string;
+                            reference: string | null;
                             expires_on: string | null;
                             uploaded_at: string | null;
                             reviewed_at: string | null;
-                            review_note: string;
+                            review_note: string | null;
                             file_available: boolean;
                         };
                         meta: unknown[];
@@ -42898,7 +43131,7 @@ export interface operations {
                         data: string | {
                             id: string;
                             method: string;
-                            network: string;
+                            network: string | null;
                             label: string;
                             status: string;
                             state: string;
@@ -42906,7 +43139,7 @@ export interface operations {
                             verified_at: string | null;
                             usable_from: string;
                             rejected_at: string | null;
-                            rejection_reason: string;
+                            rejection_reason: string | null;
                         };
                         meta: unknown[];
                     } | {
@@ -42976,7 +43209,7 @@ export interface operations {
                         data: string | {
                             id: string;
                             method: string;
-                            network: string;
+                            network: string | null;
                             label: string;
                             status: string;
                             state: string;
@@ -42984,7 +43217,7 @@ export interface operations {
                             verified_at: string | null;
                             usable_from: string;
                             rejected_at: string | null;
-                            rejection_reason: string;
+                            rejection_reason: string | null;
                         };
                         meta: unknown[];
                     } | {

@@ -2157,7 +2157,7 @@
   "chat.noReadyAnswer": "Aucune : j’écris moi-même",
   "chat.yourAnswer": "Votre réponse",
   "chat.send": "Envoyer",
-  "chat.sent": "Envoyé. Le client reçoit une notification.",
+  "chat.sent": "Envoyé. Le client le voit dans l’application, et son téléphone affiche une notification.",
   "chat.writeSomething": "Écrivez d’abord une réponse.",
   "chat.taken": "La discussion est à vous.",
   "chat.closedTitle": "Comment elle s’est terminée",
@@ -2660,5 +2660,11 @@
   "vch.usesCount": "{count} utilisation|{count} utilisations",
   "vch.byCustomers": "par {count} client|par {count} clients",
   "vch.givenBack": "{count} rendue par une commande annulée|{count} rendues par des commandes annulées",
-  "documents.notOpened": "Pas encore ouvert. Ouvrez-le et regardez-le avant de l’accepter ou d’approuver le livreur."
+  "documents.notOpened": "Pas encore ouvert. Ouvrez-le et regardez-le avant de l’accepter ou d’approuver le livreur.",
+  "supportChat.title": "Chat avec le support",
+  "chat.sentNoPush": "Envoyé. Le client le verra à sa prochaine ouverture de l’application ; son téléphone ne peut pas afficher de notification.",
+  "chat.noPushNote": "Le téléphone de ce client ne peut pas recevoir de notifications (pas de notifications configurées, ou l’application ne s’y est jamais inscrite) : il ne verra votre réponse qu’en ouvrant l’application.",
+  "messages.pushNotSetUp": "Les notifications vers les téléphones ne sont pas encore configurées sur ce serveur : aucun téléphone ne peut les recevoir ; le message reste visible dans les notifications de l’application.",
+  "messages.noPhones": "Aucune de ces personnes n’a l’application sur un téléphone inscrit aux notifications. Un téléphone s’inscrit quand l’application a les notifications configurées et que la personne les autorise ; en attendant, le message est dans les notifications de l’application.",
+  "messages.zeroPhonesShort": "Aucun téléphone n’a pu l’afficher en notification ; il est dans les notifications de l’application."
 }

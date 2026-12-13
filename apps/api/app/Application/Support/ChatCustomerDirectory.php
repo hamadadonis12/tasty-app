@@ -45,4 +45,11 @@ interface ChatCustomerDirectory
      * @return array<int, string>
      */
     public function names(array $userIds): array;
+
+    /**
+     * Whether a notification can reach this person now: the server has a
+     * push service set up, and they have the customer app on a phone that
+     * registered for notifications (staging report, S19).
+     */
+    public function canReceivePush(int $userId): bool;
 }

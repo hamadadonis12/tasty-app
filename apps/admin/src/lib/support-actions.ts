@@ -101,7 +101,9 @@ export async function previewBroadcast(_state: PreviewResult | null, form: FormD
 
   try {
     const preview = await api<BroadcastPreview>(`/admin/broadcasts/preview?${query}`);
-    return { ok: true, message: t("messages.previewCount", { count: preview.people, app: preview.with_app }), preview };
+    // "0 phones" explained in plain words (staging report, S8).
+    const why = preview.push_configured === false ? ` ${t("messages.pushNotSetUp")}` : preview.with_app === 0 && preview.people > 0 ? ` ${t("messages.noPhones")}` : "";
+    return { ok: true, message: t("messages.previewCount", { count: preview.people, app: preview.with_app }) + why, preview };
   } catch (error) {
     return failure(error, t("messages.failed"));
   }

@@ -230,7 +230,28 @@ export async function replyToChat(_s: OperationResult | null, form: FormData): P
   if (body === "") return refuse("chat.writeSomething");
   const canned = text(form, "canned_reply_id");
 
-  return send(`/admin/support/chats/${id}/messages`, "POST", { body, canned_reply_id: uuid(canned) ? canned : null }, "chat.sent", [`/support/chats/${id}`]);
+  // Says whether the customer's phone is told, as the API reports it
+  // (staging report, S19): it used to promise a notification that push,
+  // not set up, could never send.
+  const t = await getT();
+  let reached: boolean | undefined;
+  try {
+    const chat = await api<{ customer_gets_push?: boolean }>(`/admin/support/chats/${id}/messages`, {
+      method: "POST",
+      body: { body, canned_reply_id: uuid(canned) ? canned : null },
+    });
+    reached = chat?.customer_gets_push;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      const fields = Object.values(error.fieldErrors).flat();
+      return { ok: false, message: fields.length > 0 ? fields.join(" ") : error.message };
+    }
+    return { ok: false, message: t("ops.failed") };
+  }
+
+  revalidatePath(`/support/chats/${id}`);
+
+  return { ok: true, message: t(reached === true ? "chat.sent" : "chat.sentNoPush") };
 }
 
 export async function closeChat(_s: OperationResult | null, form: FormData): Promise<OperationResult> {

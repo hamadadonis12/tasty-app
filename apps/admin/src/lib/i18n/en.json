@@ -2157,7 +2157,7 @@
   "chat.noReadyAnswer": "None: write my own",
   "chat.yourAnswer": "Your answer",
   "chat.send": "Send",
-  "chat.sent": "Sent. The customer gets a notification.",
+  "chat.sent": "Sent. The customer sees it in the app, and their phone shows a notification.",
   "chat.writeSomething": "Write an answer first.",
   "chat.taken": "The chat is yours.",
   "chat.closedTitle": "How it ended",
@@ -2660,5 +2660,11 @@
   "vch.usesCount": "{count} use|{count} uses",
   "vch.byCustomers": "by {count} customer|by {count} customers",
   "vch.givenBack": "{count} given back by a cancelled order|{count} given back by cancelled orders",
-  "documents.notOpened": "Not opened yet. Open it and look at it before accepting it or approving the driver."
+  "documents.notOpened": "Not opened yet. Open it and look at it before accepting it or approving the driver.",
+  "supportChat.title": "Live support chat",
+  "chat.sentNoPush": "Sent. The customer sees it the next time they open the app; their phone cannot show a notification.",
+  "chat.noPushNote": "This customer’s phone cannot receive notifications (no push set up, or the app never registered for them), so they see your reply only when they open the app.",
+  "messages.pushNotSetUp": "Notifications to phones are not set up on this server yet, so no phone can receive them; people still find the message in the app’s notifications.",
+  "messages.noPhones": "None of them has the app on a phone that registered for notifications. A phone registers when the app has notifications set up and the person allows them; until then they find the message in the app’s notifications.",
+  "messages.zeroPhonesShort": "No phone could show it as a notification; it is in the app’s notifications."
 }

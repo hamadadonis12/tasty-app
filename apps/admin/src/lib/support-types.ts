@@ -137,6 +137,6 @@ export type BroadcastRow = {
   stalled: boolean;
 };
 
-export type BroadcastPreview = { people: number; with_app: number; kind: "offers" | "service" };
+export type BroadcastPreview = { people: number; with_app: number; kind: "offers" | "service"; push_configured?: boolean };
 
 export type CityOption = { id: string; name: string };
