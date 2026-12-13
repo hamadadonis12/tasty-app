@@ -10,7 +10,6 @@ use App\Support\Security\ContactMask;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Throwable;
 
@@ -65,7 +64,7 @@ final class SentEmails
 
         foreach ($recipients as $address) {
             $this->record(
-                $address instanceof Address ? $address->getAddress() : (string) $address,
+                $address->getAddress(),
                 $kind,
                 $subject,
                 $local ? self::NOT_DELIVERED : self::SENT,

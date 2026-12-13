@@ -108,7 +108,7 @@ final class RestaurantApplicationController extends Controller
              *
              * @var list<array{at: string, restaurant_name: string, contact_name: string, phone: string, city: string, address: string, cuisine: string|null, branch_count: int, message: string|null}>
              */
-            'resubmissions' => array_values($application->resubmissions ?? []),
+            'resubmissions' => $application->resubmissions ?? [],
             'resubmitted_at' => $application->resubmitted_at?->toIso8601String(),
             'restaurant' => $restaurant === null ? null : [
                 'id' => $restaurant->public_id,

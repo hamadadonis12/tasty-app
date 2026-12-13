@@ -35,9 +35,11 @@ trait LogsFailedSend
     public function subjectForLog(): string
     {
         try {
-            return (string) ($this->envelope()->subject ?? $this->subject ?? '');
+            $subject = $this->envelope()->subject;
         } catch (Throwable) {
-            return (string) ($this->subject ?? '');
+            $subject = null;
         }
+
+        return (string) ($subject ?? $this->subject);
     }
 }
