@@ -2274,4 +2274,20 @@ const frenchStrings = <String, String>{
       'Choisissez une option pour continuer',
   'Choose at least {min} to continue':
       'Choisissez-en au moins {min} pour continuer',
+  'Use your location or put a pin on the map, so the driver can find this address.':
+      'Utilisez votre position ou placez une épingle sur la carte, pour que le livreur trouve cette adresse.',
+  'Move the map to put the pin on this address, or use your location, so the driver can find it.':
+      'Déplacez la carte pour placer l\'épingle sur cette adresse, ou utilisez votre position, pour que le livreur la trouve.',
+  'Tap "Use my location" while you are at this address, so the driver can find it. The map is not available yet.':
+      'Touchez « Utiliser ma position » lorsque vous êtes à cette adresse, pour que le livreur la trouve. La carte n\'est pas encore disponible.',
+  'Save at the test location?':
+      'Enregistrer à la position de test ?',
+  '"{line}" would be saved at the test location in Gombe, not where you are. A driver would go to Gombe.':
+      '« {line} » serait enregistrée à la position de test à Gombe, pas là où vous êtes. Un livreur irait à Gombe.',
+  'Save in Gombe':
+      'Enregistrer à Gombe',
+  'Your location is set for this address.':
+      'Votre position est enregistrée pour cette adresse.',
+  'Tap "Use my location" while you are at this address. The map is not available yet.':
+      'Touchez « Utiliser ma position » lorsque vous êtes à cette adresse. La carte n\'est pas encore disponible.',
 };

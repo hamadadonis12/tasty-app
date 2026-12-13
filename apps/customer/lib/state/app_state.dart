@@ -345,9 +345,13 @@ class AppState extends ChangeNotifier {
     final session = _session;
     if (session == null || !session.isAuthenticated) return false;
 
+    // Without coordinates given, only a position the customer chose (the
+    // phone's location or a pin) stands in; never the test location or a
+    // point the app picked (staging QA R2, P6).
     final point = session.deliveryPoint;
-    final latitude = lat ?? point?.lat;
-    final longitude = lng ?? point?.lng;
+    final usable = point != null && point.isLocatedOrPinned;
+    final latitude = lat ?? (usable ? point.lat : null);
+    final longitude = lng ?? (usable ? point.lng : null);
 
     if (latitude == null || longitude == null) return false;
 

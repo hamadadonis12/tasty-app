@@ -331,7 +331,10 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
             // Registered with the address only when we know where it is.
             // Coordinates decide coverage, dispatch and tracking; a street
             // line on its own finds nobody.
-            address: point == null || _addressLine.text.trim().isEmpty
+            // Not at the test location or a point the app picked: that is
+            // not where they live (staging QA R2, P6). They add it later
+            // with their location or a pin.
+            address: point == null || !point.isLocatedOrPinned || _addressLine.text.trim().isEmpty
                 ? null
                 : AddressDraft(
                     address: _addressLine.text.trim(),
@@ -404,6 +407,12 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
 
         if (point == null) {
           setState(() => _error = tr('Choose your location first so we know where to deliver.'));
+          return;
+        }
+        // Only where the customer really is or pinned, never the test
+        // location or a city's centre (staging QA R2, P6).
+        if (!point.isLocatedOrPinned) {
+          setState(() => _error = tr('Use your location or put a pin on the map, so the driver can find this address.'));
           return;
         }
 

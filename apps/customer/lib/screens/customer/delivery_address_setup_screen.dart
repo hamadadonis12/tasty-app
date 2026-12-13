@@ -6,6 +6,7 @@ import '../../domain/models/customer_models.dart';
 import '../../features/location/pin_map.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/session/customer_session.dart';
+import '../../services/location_provider.dart' show SimulatedLocationProvider;
 import '../../state/app_state.dart';
 import '../../widgets/tasty_density.dart';
 import '../../l10n/tr.dart';
@@ -46,7 +47,45 @@ class DeliveryAddressSetupScreen extends StatefulWidget {
   State<DeliveryAddressSetupScreen> createState() => _DeliveryAddressSetupScreenState();
 }
 
+/// Where the point under the pin came from (staging QA R2, P6).
+enum _PointSource {
+  /// Nothing yet.
+  none,
+
+  /// The saved address being edited.
+  saved,
+
+  /// Carried over from what the app was using: another address, the test
+  /// location, a city. Not where this new address is.
+  inherited,
+
+  /// The phone's own location.
+  located,
+
+  /// The test build's stand-in for the phone (Gombe).
+  test,
+
+  /// A pin the customer moved on the map.
+  pinned,
+}
+
 class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen> {
+  /// Where [_point] came from: only the phone's location, a pin, or the
+  /// address itself may be saved as an address's position.
+  _PointSource _source = _PointSource.none;
+
+  /// The map can be moved. Without a Maps key it is a plain box, so a point
+  /// carried over cannot even be seen, let alone checked (staging QA R2).
+  bool get _mapAvailable => widget.mapBuilder != null || CustomerServices.instance.config.googleMapsConfigured;
+
+  /// Within about 30 m of the test location or a city's centre: a position
+  /// the app chose, not one the customer did. "barsa" was saved like that.
+  static bool _isStandIn(double lat, double lng) {
+    bool near(MapPoint p) => (p.lat - lat).abs() < 0.0003 && (p.lng - lng).abs() < 0.0003;
+    return near(MapPoint(SimulatedLocationProvider.gombe.lat, SimulatedLocationProvider.gombe.lng)) ||
+        ServiceCity.all.any((c) => near(c.centre));
+  }
+
   CustomerSession get _session => CustomerServices.instance.session;
 
   static const _labels = ['Home', 'Work', 'Other'];
@@ -77,8 +116,18 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
 
     if (chosen != null) {
       _point = MapPoint(chosen.lat, chosen.lng);
+      // A saved address sitting on the test spot or a city centre was never
+      // really placed: it has to be placed now (staging QA P6).
+      _source = _isStandIn(chosen.lat, chosen.lng) ? _PointSource.inherited : _PointSource.saved;
     } else if (current != null) {
       _point = MapPoint(current.lat, current.lng);
+      _source = current.isTestLocation
+          ? _PointSource.test
+          : current.isLocatedOrPinned
+          ? (current.rawLabel == DeliveryPoint.pinnedLocation ? _PointSource.pinned : _PointSource.located)
+          : (current.isSaved && !widget.addNew && !_isStandIn(current.lat, current.lng))
+          ? _PointSource.saved
+          : _PointSource.inherited;
     }
     _camera = _point ??
         (_session.addresses.isEmpty
@@ -111,7 +160,10 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
   }
 
   void _pinned(MapPoint point) {
-    setState(() => _point = point);
+    setState(() {
+      _point = point;
+      _source = _PointSource.pinned;
+    });
   }
 
   void _jumpTo(MapPoint point) {
@@ -137,6 +189,7 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
     setState(() {
       _point = MapPoint(fix.lat, fix.lng);
       _camera = _point!;
+      _source = fix.isSimulated ? _PointSource.test : _PointSource.located;
     });
   }
 
@@ -150,6 +203,7 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
       _notes.text = a.instructions ?? '';
       _point = MapPoint(a.lat, a.lng);
       _camera = _point!;
+      _source = _isStandIn(a.lat, a.lng) ? _PointSource.inherited : _PointSource.saved;
     });
   }
 
@@ -161,6 +215,15 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
       _label = 'Home';
       _line.clear();
       _notes.clear();
+      // The pin still stands where the last address was. On a map the
+      // customer sees it and moves it; without one it would be saved there
+      // unseen (staging QA R2), so it is dropped.
+      if (!_mapAvailable) {
+        _point = null;
+        _source = _PointSource.none;
+      } else if (_point != null) {
+        _source = _PointSource.inherited;
+      }
     });
   }
 
@@ -242,6 +305,22 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
       return;
     }
 
+    // Saved with the account, a position is what the driver is sent to: it
+    // must be where the customer is or pinned, never a point carried over
+    // from something else and never quietly the test location (staging QA
+    // R2, P6). Until there is a Maps key, that means "Use my location".
+    if (_source == _PointSource.inherited || _source == _PointSource.none) {
+      _say(
+        messenger,
+        _mapAvailable
+            ? tr('Move the map to put the pin on this address, or use your location, so the driver can find it.')
+            : tr('Tap "Use my location" while you are at this address, so the driver can find it. The map is not available yet.'),
+      );
+      return;
+    }
+    if (_source == _PointSource.test && !await _confirmTestLocation(line)) return;
+    if (!mounted) return;
+
     setState(() => _busy = true);
     final bool ok;
     if (editing != null) {
@@ -278,6 +357,28 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
     _done();
   }
 
+  /// The test location is a stand-in for a phone, not a place (staging QA
+  /// P6): saving an address there is said out loud and confirmed.
+  Future<bool> _confirmTestLocation(String line) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const Key('address-test-location-dialog'),
+        title: Text(tr('Save at the test location?')),
+        content: Text(tr('"{line}" would be saved at the test location in Gombe, not where you are. A driver would go to Gombe.', {'line': line})),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+          FilledButton(
+            key: const Key('address-test-location-save'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Save in Gombe')),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -311,7 +412,11 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
             ),
             children: [
               Text(
-                _point == null
+                !_mapAvailable
+                    ? (_source == _PointSource.located || _source == _PointSource.saved
+                        ? tr('Your location is set for this address.')
+                        : tr('Tap "Use my location" while you are at this address. The map is not available yet.'))
+                    : _point == null
                     ? tr('Move the map to put the pin on your door.')
                     : tr('The pin marks where the driver will come. Move the map to adjust it.'),
                 key: const Key('address-pin-hint'),
@@ -332,6 +437,9 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
                     label: Text(tr('Use my location')),
                     onPressed: _session.isLocating ? null : _useMyLocation,
                   ),
+                  // Only with a map to look at: without one, jumping to a city
+                  // moved nothing anyone could see (staging QA R2).
+                  if (_mapAvailable)
                   for (final city in ServiceCity.all)
                     ActionChip(
                       key: Key('address-city-${city.name}'),
