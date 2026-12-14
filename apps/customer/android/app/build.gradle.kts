@@ -280,7 +280,7 @@ val firebaseProblem: String? = run {
         (project.findProperty("dart-defines") as String?)
             ?.split(",")
             ?.mapNotNull { entry ->
-                runCatching { String(java.util.Base64.getDecoder().decode(entry), Charsets.UTF_8) }.getOrNull()
+                runCatching { String(Base64.getDecoder().decode(entry), Charsets.UTF_8) }.getOrNull()
             }
             ?.mapNotNull { pair -> pair.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }
             ?.toMap()
