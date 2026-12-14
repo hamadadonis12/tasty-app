@@ -72,6 +72,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Your details'), findsOneWidget);
+      expect(find.textContaining('"'), findsNothing);
+      // The share button ends the list: every stored category comes first (QA Q2).
+      await tester.scrollUntilVisible(find.byKey(const Key('data-export-share')), 300);
       expect(find.byKey(const Key('data-export-share')), findsOneWidget);
       expect(find.textContaining('"'), findsNothing);
     });

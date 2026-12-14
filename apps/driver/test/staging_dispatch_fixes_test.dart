@@ -80,7 +80,7 @@ void main() {
       final session = buildSession(repository);
       await session.restore();
 
-      await mount(tester, Material(child: HandoverSheet(session: session)), session: session);
+      await mount(tester, Scaffold(body: HandoverSheet(session: session)), session: session);
       await tester.pumpAndSettle();
 
       expect(find.text('I collected 25 585 FC in cash'), findsOneWidget);
