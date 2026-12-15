@@ -50,7 +50,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-xl font-semibold">{order.reference}</h1>
+          <h1 className="tl-title">{order.reference}</h1>
           <Pill
             tone={
               order.status === "delivered" ? "good" : order.status === "cancelled" ? "bad" : "info"

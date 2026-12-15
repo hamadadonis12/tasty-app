@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 
 import { applyToJoin } from "@/lib/actions";
 import { ErrorPanel, FieldError } from "@/components/ui";
+import { AUTH_BUTTON, AuthFrame, authAside } from "@/components/auth-frame";
 import { useT } from "@/components/i18n-provider";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { messageLeftOver } from "@/lib/form-errors";
@@ -35,24 +36,19 @@ export default function ApplyPage() {
 
   if (sent) {
     return (
-      <main className="mx-auto flex w-full flex-1 max-w-md flex-col justify-center px-6 py-12">
-        <h1 className="text-2xl font-semibold">{t("apply.thanksTitle")}</h1>
-        <p className="mt-2 text-sm text-black/65">{t("apply.thanks")}</p>
-        <Link href="/login" className="mt-6 text-sm underline">
+      <AuthFrame title={t("apply.thanksTitle")} intro={t("apply.thanks")} aside={authAside(t)}>
+        <Link href="/login" className="inline-flex min-h-10 items-center text-sm font-medium underline-offset-2 hover:underline">
           {t("apply.backToSignIn")}
         </Link>
-      </main>
+      </AuthFrame>
     );
   }
 
   return (
-    <main className="mx-auto flex w-full flex-1 max-w-md flex-col justify-center px-6 py-12">
-      <h1 className="text-2xl font-semibold">{t("apply.title")}</h1>
-      <p className="mt-1 text-sm text-black/65">{t("apply.intro")}</p>
-
+    <AuthFrame title={t("apply.title")} intro={t("apply.intro")} aside={authAside(t)}>
       <form
         noValidate
-        className="mt-8 space-y-4"
+        className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
           setError(null);
@@ -97,7 +93,7 @@ export default function ApplyPage() {
               aria-invalid={fieldErrors[name] ? true : undefined}
               aria-describedby={fieldErrors[name] ? `${name}-error` : undefined}
               onChange={(event) => setValues({ ...values, [name]: event.target.value })}
-              className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
+              className="mt-1.5 min-h-11 w-full rounded-control border px-3 text-base"
             />
             <FieldError id={`${name}-error`} message={fieldErrors[name]} />
           </div>
@@ -114,30 +110,26 @@ export default function ApplyPage() {
             aria-invalid={fieldErrors.message ? true : undefined}
             aria-describedby={fieldErrors.message ? "message-error" : undefined}
             onChange={(event) => setMessage(event.target.value)}
-            className="mt-1 min-h-24 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-base"
+            className="mt-1.5 min-h-24 w-full rounded-control border px-3 py-2 text-base"
           />
           <FieldError id="message-error" message={fieldErrors.message} />
         </div>
 
         {Object.keys(fieldErrors).length > 0 && (
-          <p role="alert" className="text-sm font-medium text-red-800">
+          <p role="alert" className="text-sm font-medium text-danger">
             {t("apply.checkFields", { count: Object.keys(fieldErrors).length })}
           </p>
         )}
         {error && <ErrorPanel title={t("apply.failed")} detail={error} />}
 
-        <button
-          type="submit"
-          disabled={pending}
-          className="w-full rounded-xl bg-primary px-4 py-3 font-semibold text-on-primary disabled:opacity-60"
-        >
+        <button type="submit" disabled={pending} className={AUTH_BUTTON}>
           {pending ? t("common.working") : t("apply.submit")}
         </button>
       </form>
 
-      <Link href="/login" className="mt-6 text-sm underline">
+      <Link href="/login" className="mt-6 inline-flex min-h-10 items-center text-sm font-medium underline-offset-2 hover:underline">
         {t("apply.backToSignIn")}
       </Link>
-    </main>
+    </AuthFrame>
   );
 }

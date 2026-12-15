@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { ApiError, apiPage } from "@/lib/api";
 import { shortDate } from "@/lib/format";
-import { Card, Empty, ErrorPanel, Pill, ReadOnlyNotice, Stat } from "@/components/ui";
+import { Card, Empty, ErrorPanel, PageHeader, Pill, ReadOnlyNotice, Stat } from "@/components/ui";
 import { ReviewActions } from "@/components/reviews";
 import { myPermissions, ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { Review, ReviewsMeta } from "@/lib/portal-types";
@@ -66,31 +66,33 @@ export default async function ReviewsPage({
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("reviews.title", { branch: branch.name })}</h1>
+      <PageHeader title={t("nav.reviews")} detail={branch.name} />
       {branch.isAll && <ReadOnlyNotice text={t("common.readOnlyNotice")} />}
 
-      <div className="grid gap-3 sm:grid-cols-[repeat(2,minmax(0,12rem))_1fr]">
+      <section aria-label={t("reviews.summary")} className="grid gap-x-8 gap-y-4 rounded-panel border border-line bg-surface p-4 sm:grid-cols-[auto_auto_minmax(0,1fr)] sm:p-5">
         <Stat label={t("reviews.average")} value={summary.average === null ? "—" : `${summary.average.toFixed(1)} ★`} hint={t("reviews.count", { count: summary.count })} />
         <Stat label={t("reviews.unanswered")} value={String(summary.unanswered)} hint={t("reviews.unansweredHint")} />
-        <div className="rounded-2xl border border-black/10 bg-white p-4">
-          <ol className="space-y-1">
-            {[5, 4, 3, 2, 1].map((s) => {
-              const n = summary.by_score?.[String(s)] ?? 0;
-              return (
-                <li key={s}>
-                  <Link href={link({ score: score === String(s) ? undefined : String(s), page: undefined })} className="flex items-center gap-2 text-xs">
-                    <span className="w-6 tabular-nums">{s} ★</span>
-                    <span className="h-2 flex-1 rounded-full bg-black/5">
-                      <span className={`block h-2 rounded-full ${score === String(s) ? "bg-ink" : "bg-brand"}`} style={{ width: `${(n / maxCount) * 100}%` }} />
-                    </span>
-                    <span className="w-8 text-right tabular-nums">{n}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-      </div>
+        <ol className="space-y-1 sm:border-l sm:border-line sm:pl-8">
+          {[5, 4, 3, 2, 1].map((s) => {
+            const n = summary.by_score?.[String(s)] ?? 0;
+            return (
+              <li key={s}>
+                <Link
+                  href={link({ score: score === String(s) ? undefined : String(s), page: undefined })}
+                  aria-current={score === String(s) ? "true" : undefined}
+                  className="flex min-h-7 items-center gap-3 rounded-sm text-sm hover:text-ink"
+                >
+                  <span className="w-8 tabular-nums text-ink-muted">{s} ★</span>
+                  <span className="h-2 flex-1 rounded-full bg-muted">
+                    <span className={`block h-2 rounded-full ${score === String(s) ? "bg-ink" : "bg-brand"}`} style={{ width: `${(n / maxCount) * 100}%` }} />
+                  </span>
+                  <span className="w-10 text-right tabular-nums text-ink-muted">{n}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
 
       <nav className="flex flex-wrap gap-2" aria-label={t("reviews.filters")}>
         {FILTERS.map((f) => (
@@ -98,13 +100,13 @@ export default async function ReviewsPage({
             key={f}
             href={link({ filter: f, page: undefined })}
             aria-current={filter === f ? "page" : undefined}
-            className={`min-h-11 rounded-xl px-3 py-2 text-sm font-medium ${filter === f ? "bg-ink text-white" : "border border-black/15 bg-white"}`}
+            className={`inline-flex min-h-10 items-center rounded-full border px-3.5 text-sm font-medium ${filter === f ? "border-ink bg-ink text-surface" : "border-line-strong bg-surface text-ink hover:bg-muted"}`}
           >
             {t(`reviews.filter.${f}` as MessageKey)}
           </Link>
         ))}
         {score && (
-          <Link href={link({ score: undefined, page: undefined })} className="min-h-11 rounded-xl border border-black/15 bg-white px-3 py-2 text-sm">
+          <Link href={link({ score: undefined, page: undefined })} className="inline-flex min-h-10 items-center rounded-full border border-line-strong bg-surface px-3.5 text-sm hover:bg-muted">
             {t("reviews.clearScore", { score })}
           </Link>
         )}
@@ -116,22 +118,20 @@ export default async function ReviewsPage({
         ) : (
           <ul className="divide-y divide-black/10">
             {reviews.map((review) => (
-              <li key={review.id} className="space-y-2 py-4">
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="text-amber-600" aria-label={t("reviews.stars", { count: review.score })}>
+              <li key={review.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <span className={review.score <= 2 ? "text-danger" : "text-brand-text"} aria-label={t("reviews.stars", { count: review.score })}>
                     {stars(review.score)}
                   </span>
-                  <span className="text-black/65">
-                    {shortDate(review.created_at, locale)}
-                    {review.order_reference && ` · ${review.order_reference}`}
-                    {branch.isAll && review.branch && ` · ${review.branch}`}
-                  </span>
+                  <span className="text-ink-subtle">{shortDate(review.created_at, locale)}</span>
+                  {review.order_reference && <span className="text-ink-subtle">{review.order_reference}</span>}
+                  {branch.isAll && review.branch && <span className="text-ink-subtle">{review.branch}</span>}
                   {review.reported && <Pill tone="warn">{t("reviews.reportedPill")}</Pill>}
                 </div>
-                {review.comment ? <p className="text-sm">{review.comment}</p> : <p className="text-sm italic text-black/65">{t("reviews.noComment")}</p>}
+                {review.comment ? <p className="text-[0.9375rem] text-ink">{review.comment}</p> : <p className="text-sm text-ink-subtle">{t("reviews.noComment")}</p>}
                 {review.reply && (
-                  <div className="ml-4 rounded-xl border-l-4 border-brand bg-black/[0.03] p-3 text-sm">
-                    <p className="text-xs font-semibold text-black/65">{t("reviews.yourReply")}</p>
+                  <div className="ml-4 border-l-2 border-line-strong pl-3 text-sm">
+                    <p className="text-[0.8125rem] font-medium text-ink-subtle">{t("reviews.yourReply")}</p>
                     <p>{review.reply}</p>
                   </div>
                 )}

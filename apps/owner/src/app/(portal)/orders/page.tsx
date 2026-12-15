@@ -1,17 +1,26 @@
 import Link from "next/link";
 
-import { ApiError, apiPage, money, shortDateTime, shortTime } from "@/lib/api";
-import { Card, Empty, ErrorPanel, Pill } from "@/components/ui";
+import { ApiError, api, apiPage, money, shortDateTime, shortTime } from "@/lib/api";
+import { Empty, ErrorPanel, PageHeader, Pill } from "@/components/ui";
 import { OrderBoard } from "@/components/order-board";
 import { AutoPrintTickets, AutoPrintToggle } from "@/components/print-ticket";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
-import type { OrderSummary } from "@/lib/types";
+import { groupForBoard } from "@/lib/order-board";
+import type { Hours, OrderDetail, OrderLine, OrderSummary } from "@/lib/types";
 import { ORDER_TABS, orderFilter } from "@/lib/order-tabs";
 import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
 const TABS = ORDER_TABS;
+
+/**
+ * Tickets that show their dishes: the New and Cooking lanes, where the cook
+ * reads them. Each one's dishes come from the order's own answer (the same as
+ * its page and its printed ticket); a ticket whose dishes could not be read
+ * shows the item count, as before.
+ */
+const TICKETS_WITH_DISHES = 16;
 
 export default async function OrdersPage({
   searchParams,
@@ -48,107 +57,132 @@ export default async function OrdersPage({
     );
   }
 
+  const live = status === "live";
+  const oneBranch = !(branch.isAll || branch.id === "");
+  let lines: Record<string, OrderLine[]> = {};
+  let prepMinutes = 15;
+
+  if (live && orders.length > 0) {
+    const { columns } = groupForBoard(orders);
+    const cooking = [...columns.new, ...columns.preparing].slice(0, TICKETS_WITH_DISHES);
+    const [details, hours] = await Promise.all([
+      Promise.all(cooking.map((o) => api<OrderDetail>(`/owner/orders/${o.id}`).catch(() => null))),
+      oneBranch ? api<Hours>(`/owner/branches/${branch.id}/hours`).catch(() => null) : Promise.resolve(null),
+    ]);
+    lines = Object.fromEntries(details.filter((d): d is OrderDetail => d !== null && Array.isArray(d.items)).map((d) => [d.id, d.items]));
+    prepMinutes = hours?.preparation_minutes ?? prepMinutes;
+  }
+
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">{t("orders.title", { branch: branch.name })}</h1>
+      <PageHeader
+        title={t("nav.orders")}
+        detail={branch.name}
+        actions={
+          <nav aria-label={t("orders.tabs")} className="flex max-w-full gap-1 overflow-x-auto rounded-control border border-line bg-surface p-1">
+            {TABS.map((tab) => (
+              <Link
+                key={tab}
+                href={`/orders?status=${tab}`}
+                aria-current={status === tab ? "page" : undefined}
+                className={`inline-flex min-h-9 items-center whitespace-nowrap rounded-[4px] px-3 text-sm font-medium ${
+                  status === tab ? "bg-ink text-surface" : "text-ink-muted hover:bg-muted hover:text-ink"
+                }`}
+              >
+                {t(`orders.tab.${tab}`)}
+              </Link>
+            ))}
+          </nav>
+        }
+      />
 
-      <nav className="inline-flex max-w-full gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1 shadow-sm">
-        {TABS.map((tab) => (
-          <Link
-            key={tab}
-            href={`/orders?status=${tab}`}
-            aria-current={status === tab ? "page" : undefined}
-            className={`inline-flex min-h-10 items-center whitespace-nowrap rounded-lg px-4 text-sm font-medium ${
-              status === tab ? "bg-brand-soft text-brand-text" : "text-black/65 hover:bg-muted hover:text-ink"
-            }`}
-          >
-            {t(`orders.tab.${tab}`)}
-          </Link>
-        ))}
-      </nav>
-
-      {status === "live" && (
-        <>
-          {/* Kitchen tickets for orders accepted from now on, when switched on. */}
-          {/* One branch's printer: never under "All branches" (review of PR #51). */}
-          <AutoPrintToggle branchId={branch.isAll || branch.id === "" ? null : branch.id} />
-          <AutoPrintTickets
-            branchId={branch.isAll || branch.id === "" ? null : branch.id}
-            orders={orders.map((o) => ({ id: o.id, status: o.status, accepted_at: o.accepted_at ?? null }))}
-          />
-        </>
+      {live && (
+        // Kitchen tickets for orders accepted from now on, when switched on.
+        // One branch's printer: never under "All branches" (review of PR #51).
+        <AutoPrintTickets
+          branchId={oneBranch ? branch.id : null}
+          orders={orders.map((o) => ({ id: o.id, status: o.status, accepted_at: o.accepted_at ?? null }))}
+        />
       )}
 
-      {status === "live" && orders.length > 0 ? (
-        // The kitchen's board (New / Preparing / Ready / Out for delivery),
-        // with each order's own buttons on its card.
-        <OrderBoard orders={orders} locale={locale} />
-      ) : (
-        <Card>
-          {orders.length === 0 ? (
-            <Empty
-              title={t(
-                status === "delivered" || status === "cancelled" || status === "scheduled"
-                  ? `orders.empty.${status}`
-                  : "orders.empty.live",
-              )}
-            />
-          ) : (
-            <ul className="divide-y divide-black/10">
-              {orders.map((order) => (
-                <li key={order.id} className="py-3">
-                  <Link href={`/orders/${order.id}`} className="flex items-center gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium underline">{order.reference}</p>
-                      {order.scheduled_for && order.status === "scheduled" && (
-                        <p className="text-sm font-medium">
-                          {t("orders.scheduledFor", { time: shortDateTime(order.scheduled_for, locale) })}
-                          {order.releases_at
-                            ? ` · ${t("orders.kitchenAt", { time: shortTime(order.releases_at, locale) })}`
-                            : ""}
-                        </p>
-                      )}
-                      {/* The customer's name, and the day as well as the time:
-                          these lists span days (staging report, R12). */}
-                      {order.customer_name && <p className="truncate text-sm">{order.customer_name}</p>}
-                      <p className="truncate text-sm text-black/60">
-                        {t("orders.placedAt", { time: shortDateTime(order.placed_at, locale) })} ·{" "}
-                        {t("common.items", { count: order.item_count })} ·{" "}
-                        {money(order.total_centimes, order.currency)}
-                        {order.branch ? ` · ${order.branch.name}` : ""}
-                      </p>
-                    </div>
-                    <Pill
-                      tone={
-                        order.status === "delivered"
-                          ? "good"
-                          : order.status === "cancelled"
-                            ? "bad"
-                            : "info"
-                      }
-                    >
-                      {order.status_label}
-                    </Pill>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+      {live && orders.length > 0 ? (
+        // The pass (New / Cooking / Ready / With driver), with each order's own buttons on its ticket.
+        <OrderBoard orders={orders} locale={locale} lines={lines} prepMinutes={prepMinutes} />
+      ) : orders.length === 0 ? (
+        <Empty
+          title={t(
+            status === "delivered" || status === "cancelled" || status === "scheduled" ? `orders.empty.${status}` : "orders.empty.live",
           )}
-        </Card>
+          detail={live ? t("orders.empty.liveDetail") : undefined}
+        />
+      ) : (
+        <div className="tl-table-wrap">
+          <table className="tl-table">
+            <thead>
+              <tr>
+                <th scope="col">{t("orders.col.order")}</th>
+                <th scope="col">{t("orders.col.customer")}</th>
+                <th scope="col">{status === "scheduled" ? t("orders.col.for") : t("orders.col.placed")}</th>
+                <th scope="col" className="num">{t("orders.col.items")}</th>
+                <th scope="col" className="num">{t("orders.col.total")}</th>
+                <th scope="col">{t("orders.col.status")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orders.map((order) => (
+                <tr key={order.id}>
+                  <td>
+                    <Link href={`/orders/${order.id}`} className="tl-display font-semibold text-ink underline-offset-2 hover:underline">
+                      {order.reference}
+                    </Link>
+                    {order.branch && <span className="block text-[0.8125rem] text-ink-subtle">{order.branch.name}</span>}
+                  </td>
+                  {/* The customer's name, and the day as well as the time: these lists span days (staging report, R12). */}
+                  <td className="max-w-[14rem] truncate">{order.customer_name ?? "—"}</td>
+                  <td className="whitespace-nowrap">
+                    {order.scheduled_for && order.status === "scheduled" ? (
+                      <>
+                        {t("orders.scheduledFor", { time: shortDateTime(order.scheduled_for, locale) })}
+                        {order.releases_at && (
+                          <span className="block text-[0.8125rem] text-ink-subtle">
+                            {t("orders.kitchenAtLine", { time: shortTime(order.releases_at, locale) })}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      shortDateTime(order.placed_at, locale)
+                    )}
+                  </td>
+                  <td className="num">{order.item_count}</td>
+                  <td className="num">{money(order.total_centimes, order.currency)}</td>
+                  <td>
+                    <Pill tone={order.status === "delivered" ? "good" : order.status === "cancelled" ? "bad" : "info"}>{order.status_label}</Pill>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {live && (
+        <div className="border-t border-line pt-4">
+          <AutoPrintToggle branchId={oneBranch ? branch.id : null} />
+        </div>
       )}
 
       {(page > 1 || (total !== null && page * perPage < total)) && (
         <nav className="flex items-center justify-between text-sm" aria-label={t("orders.pages")}>
           {page > 1 ? (
-            <Link href={`/orders?status=${status}&page=${page - 1}`} className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 font-medium hover:bg-muted">
+            <Link href={`/orders?status=${status}&page=${page - 1}`} className="inline-flex min-h-10 items-center rounded-control border border-line-strong bg-surface px-3 font-medium hover:bg-muted">
               {t("orders.newer")}
             </Link>
           ) : (
             <span />
           )}
-          <span className="text-black/60">{t("orders.pageOf", { page, pages: total === null ? page : Math.max(1, Math.ceil(total / perPage)) })}</span>
+          <span className="text-ink-muted">{t("orders.pageOf", { page, pages: total === null ? page : Math.max(1, Math.ceil(total / perPage)) })}</span>
           {total !== null && page * perPage < total ? (
-            <Link href={`/orders?status=${status}&page=${page + 1}`} className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 font-medium hover:bg-muted">
+            <Link href={`/orders?status=${status}&page=${page + 1}`} className="inline-flex min-h-10 items-center rounded-control border border-line-strong bg-surface px-3 font-medium hover:bg-muted">
               {t("orders.older")}
             </Link>
           ) : (

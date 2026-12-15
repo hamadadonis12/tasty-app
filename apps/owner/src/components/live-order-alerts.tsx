@@ -274,8 +274,8 @@ export function LiveOrderAlerts() {
 
   if (failing) {
     return (
-      <div role="alert" className="border-t border-red-300 bg-red-50">
-        <p className="px-4 py-2.5 text-sm font-semibold text-red-900 sm:px-6">{t("live.checkFailing")}</p>
+      <div role="alert" className="border-t border-red-200 bg-danger-soft">
+        <p className="px-4 py-2.5 text-sm font-semibold text-danger lg:px-6">{t("live.checkFailing")}</p>
       </div>
     );
   }
@@ -285,7 +285,7 @@ export function LiveOrderAlerts() {
       <button
         type="button"
         onClick={() => void unlockSound().then(chime)}
-        className="block w-full border-t border-amber-300 bg-amber-100 px-4 py-2.5 text-center text-sm font-semibold text-amber-950 hover:bg-amber-200"
+        className="flex min-h-10 w-full items-center justify-center gap-2 border-t border-amber-200 bg-warning-soft px-4 py-2 text-center text-sm font-semibold text-ink hover:bg-amber-200"
       >
         {t("live.tapForSound")}
       </button>
@@ -293,8 +293,8 @@ export function LiveOrderAlerts() {
 
   const posLine =
     pos?.connected && !pos.healthy ? (
-      <div role="alert" className="border-t border-red-300 bg-red-50">
-        <p className="mx-auto max-w-6xl px-4 py-2.5 text-sm font-semibold text-red-900">
+      <div role="alert" className="border-t border-red-200 bg-danger-soft">
+        <p className="px-4 py-2.5 text-sm font-semibold text-danger lg:px-6">
           {t("live.posDown", { provider: pos.provider ?? "POS" })}
         </p>
       </div>
@@ -314,36 +314,33 @@ export function LiveOrderAlerts() {
     <>
     {soundBar}
     {posLine}
-    <div className="border-t border-brand/40 bg-brand-soft">
+    <div className="border-t border-brand/50 bg-brand-soft">
       <div
         role="status"
         aria-live="polite"
-        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:px-4 lg:px-6"
       >
-        <span className="relative flex h-2.5 w-2.5">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand opacity-75 motion-reduce:animate-none" />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-brand" />
-        </span>
-        <span className="text-sm font-semibold">{t("live.waiting", { count: pending.length })}</span>
-        {pos?.connected && pos.healthy && needed.size > 0 && <span className="text-sm text-red-900">{t("live.posNotTaken")}</span>}
-        <ul className="flex flex-wrap gap-2">
+        <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-brand" />
+        <Link href="/orders" className="text-sm font-semibold text-ink underline-offset-2 hover:underline">
+          {t("live.waiting", { count: pending.length })}
+        </Link>
+        {pos?.connected && pos.healthy && needed.size > 0 && <span className="text-sm font-medium text-danger">{t("live.posNotTaken")}</span>}
+        <ul className="hidden flex-wrap gap-2 md:flex">
           {pending.slice(0, 4).map((order) => (
             <li key={order.id}>
               <Link
                 href={`/orders/${order.id}`}
-                className={`inline-flex min-h-9 items-center gap-2 rounded-lg bg-surface px-2.5 py-1 text-sm shadow-sm ring-1 ring-line hover:ring-black/30 ${
-                  fresh.has(order.id) ? "ring-2 ring-brand" : ""
+                className={`inline-flex min-h-10 items-center gap-3 rounded-control border bg-surface px-3 text-sm hover:border-ink-subtle ${
+                  fresh.has(order.id) ? "tl-arrive border-brand" : "border-line"
                 }`}
               >
-                <span className="font-semibold tabular-nums">{order.reference}</span>
-                <span className="text-black/60">
-                  {t("common.items", { count: order.item_count })} ·{" "}
-                  {money(order.total_centimes, order.currency)}
-                </span>
+                <span className="font-display font-semibold tabular-nums">{order.reference}</span>
+                <span className="text-ink-muted">{t("common.items", { count: order.item_count })}</span>
+                <span className="tabular-nums text-ink-muted">{money(order.total_centimes, order.currency)}</span>
                 {pos?.connected && pos.healthy && !needed.has(order.id) && (
-                  <span className="text-xs text-black/60">{t("live.sentToPos")}</span>
+                  <span className="text-xs text-ink-subtle">{t("live.sentToPos")}</span>
                 )}
-                <span className="font-medium underline">{t("live.open")}</span>
+                <span className="font-semibold text-brand-text">{t("live.open")}</span>
               </Link>
             </li>
           ))}

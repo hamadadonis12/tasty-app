@@ -11,60 +11,89 @@
 @import "tailwindcss";
 
 /*
- * The portal look (docs/product/portal-design.md).
+ * "The pass" (docs/product/portal-design-2026.md).
  *
- * The owner said the portals looked like a desert: a sand page, sand cards,
- * black buttons. Now: a cool light-grey page, white cards with a thin border,
- * near-black text, and the TastyLife orange kept for the one thing on a
- * screen we want pressed (the main button) and for "you are here" in the
- * menu. Green, amber, red and blue only ever mean good, careful, wrong and
- * for information.
+ * The look comes from a kitchen pass: a steel counter (the page), paper
+ * tickets and panels, cast-iron text, saffron for the one thing to press and
+ * for "you are here", basil for good, tomato for late or wrong. Nothing else
+ * gets colour. Borders do the work; only things that float have a shadow.
  *
- * The same block is in apps/owner and apps/admin: keep the two in step.
- * The values are plain CSS variables first so a dark version can be added
- * later by changing them in one place.
+ * Light by default, dark when the device is in dark mode. The values are
+ * written once here; every class below reads them.
  */
 :root {
-  --tl-page: #f7f8fa;
+  color-scheme: light dark;
+
+  --tl-page: #eef1ef;
   --tl-surface: #ffffff;
-  --tl-surface-muted: #f2f4f7;
-  --tl-border: #e4e7ec;
-  --tl-border-strong: #d0d5dd;
+  --tl-surface-muted: #f5f7f6;
+  --tl-border: #dde2df;
+  --tl-border-strong: #c5ccc8;
 
-  --tl-text: #101828;
-  --tl-text-muted: #475467;
-  --tl-text-subtle: #667085;
+  --tl-text: #17201b;
+  --tl-text-muted: #4a5550;
+  --tl-text-subtle: #6b7671;
 
-  /* The logo orange, as in the apps (packages/design-tokens). Paired with
-     near-black text, like the logo: white on this orange is too faint to read. */
   --tl-brand: #ff9930;
   --tl-brand-hover: #f2861a;
-  --tl-brand-soft: #fff4e8;
-  --tl-brand-text: #9a4a00;
-  --tl-on-brand: #0a0a0a;
+  --tl-brand-soft: #fff1df;
+  --tl-brand-text: #8a4300;
+  --tl-on-brand: #17201b;
 
-  --tl-success: #067647;
-  --tl-success-soft: #ecfdf3;
-  --tl-warning: #b54708;
-  --tl-warning-soft: #fffaeb;
-  --tl-danger: #d92d20;
-  --tl-danger-soft: #fef3f2;
-  --tl-info: #175cd3;
-  --tl-info-soft: #eff8ff;
+  --tl-success: #1e7b4f;
+  --tl-success-soft: #e7f4ec;
+  --tl-warning: #a85b00;
+  --tl-warning-soft: #fff4e0;
+  --tl-danger: #cc3a1f;
+  --tl-danger-soft: #fdece8;
+  --tl-info: #2f5da8;
+  --tl-info-soft: #eaf0fa;
 
-  --tl-sidebar-width: 15rem;
-  --tl-sidebar-collapsed: 4.5rem;
-  --tl-topbar-height: 3.5rem;
+  /* The rail (wide on a laptop, words under icons on a tablet). */
+  --tl-rail-wide: 14.5rem;
+  --tl-rail-compact: 5.5rem;
+  --tl-topbar-height: 3.75rem;
+  --tl-bottombar-height: 4rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tl-page: #101512;
+    --tl-surface: #18201b;
+    --tl-surface-muted: #1f2823;
+    --tl-border: #2a352f;
+    --tl-border-strong: #3a4740;
+
+    --tl-text: #ecf1ee;
+    --tl-text-muted: #aeb9b3;
+    --tl-text-subtle: #8a958f;
+
+    --tl-brand: #ff9930;
+    --tl-brand-hover: #ffa94d;
+    --tl-brand-soft: #3a2810;
+    --tl-brand-text: #ffb866;
+    --tl-on-brand: #17201b;
+
+    --tl-success: #4cc38a;
+    --tl-success-soft: #173326;
+    --tl-warning: #f0a43a;
+    --tl-warning-soft: #3a2a12;
+    --tl-danger: #ff6b4f;
+    --tl-danger-soft: #3d1d16;
+    --tl-info: #7fa6f0;
+    --tl-info-soft: #1a2640;
+  }
 }
 
 /*
- * In Tailwind 4 a `--color-*` entry *is* the theme: defining `--color-paper`
- * is what makes `bg-paper` exist. `inline` makes each class use the variable
- * itself, so the values above stay the only place a colour is written.
+ * In Tailwind 4 a `--color-*` entry *is* the theme. `inline` makes each class
+ * use the variable itself, so the values above stay the only place a colour
+ * is written.
  *
- * Black is the near-black text colour rather than pure black, so the many
- * `text-black/60` and `border-black/10` across the pages turn into cool greys
- * instead of warm ones without touching each page.
+ * The pages written before this pass use Tailwind's own reds, greens, ambers
+ * and blues, and black or white at an opacity. Each of those is pointed at the
+ * token that means the same thing, so a red is always tomato, a green always
+ * basil, and every page follows the device into dark mode without a rewrite.
  */
 @theme inline {
   --color-paper: var(--tl-page);
@@ -73,48 +102,141 @@
   --color-line: var(--tl-border);
   --color-line-strong: var(--tl-border-strong);
   --color-ink: var(--tl-text);
+  --color-ink-muted: var(--tl-text-muted);
+  --color-ink-subtle: var(--tl-text-subtle);
   --color-black: var(--tl-text);
+  --color-white: var(--tl-surface);
   --color-brand: var(--tl-brand);
+  --color-brand-hover: var(--tl-brand-hover);
   --color-brand-soft: var(--tl-brand-soft);
   --color-brand-text: var(--tl-brand-text);
   --color-primary: var(--tl-brand);
   --color-primary-hover: var(--tl-brand-hover);
   --color-on-primary: var(--tl-on-brand);
   --color-success: var(--tl-success);
+  --color-success-soft: var(--tl-success-soft);
   --color-warning: var(--tl-warning);
+  --color-warning-soft: var(--tl-warning-soft);
   --color-danger: var(--tl-danger);
+  --color-danger-soft: var(--tl-danger-soft);
   --color-info: var(--tl-info);
+  --color-info-soft: var(--tl-info-soft);
+
+  --color-red-50: var(--tl-danger-soft);
+  --color-red-100: var(--tl-danger-soft);
+  --color-red-200: color-mix(in oklab, var(--tl-danger) 30%, var(--tl-surface));
+  --color-red-300: color-mix(in oklab, var(--tl-danger) 45%, var(--tl-surface));
+  --color-red-500: var(--tl-danger);
+  --color-red-600: var(--tl-danger);
+  --color-red-700: var(--tl-danger);
+  --color-red-800: var(--tl-danger);
+  --color-red-900: var(--tl-danger);
+
+  --color-emerald-50: var(--tl-success-soft);
+  --color-emerald-100: var(--tl-success-soft);
+  --color-emerald-200: color-mix(in oklab, var(--tl-success) 30%, var(--tl-surface));
+  --color-emerald-500: var(--tl-success);
+  --color-emerald-600: var(--tl-success);
+  --color-emerald-700: var(--tl-success);
+  --color-emerald-800: var(--tl-success);
+  --color-emerald-900: var(--tl-success);
+  --color-green-50: var(--tl-success-soft);
+  --color-green-600: var(--tl-success);
+  --color-green-700: var(--tl-success);
+  --color-green-800: var(--tl-success);
+
+  --color-amber-50: var(--tl-warning-soft);
+  --color-amber-100: var(--tl-warning-soft);
+  --color-amber-200: color-mix(in oklab, var(--tl-warning) 30%, var(--tl-surface));
+  --color-amber-300: color-mix(in oklab, var(--tl-warning) 40%, var(--tl-surface));
+  --color-amber-500: var(--tl-warning);
+  --color-amber-600: var(--tl-warning);
+  --color-amber-700: var(--tl-warning);
+  --color-amber-800: var(--tl-warning);
+  --color-amber-900: var(--tl-warning);
+  --color-amber-950: var(--tl-warning);
+  --color-yellow-50: var(--tl-warning-soft);
+  --color-yellow-800: var(--tl-warning);
+
+  --color-sky-50: var(--tl-info-soft);
+  --color-sky-100: var(--tl-info-soft);
+  --color-sky-500: var(--tl-info);
+  --color-sky-700: var(--tl-info);
+  --color-sky-800: var(--tl-info);
+  --color-blue-50: var(--tl-info-soft);
+  --color-blue-700: var(--tl-info);
+  --color-blue-800: var(--tl-info);
+  --color-violet-500: var(--tl-info);
+
+  --font-sans: "Instrument Sans Variable", "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", "Instrument Sans Variable", system-ui, sans-serif;
+  /* No monospace anywhere: figures line up with tabular numbers instead. */
+  --font-mono: var(--font-sans);
 }
 
 @theme {
-  /* Corners: 8 px for controls, 10 px for panels inside cards, 12 px for cards. */
-  --radius-lg: 0.5rem;
-  --radius-xl: 0.625rem;
-  --radius-2xl: 0.75rem;
+  /*
+   * Corners have a hierarchy: 6 px controls and chips, 10 px panels and
+   * tables, 14 px side sheets and dialogs, 3 px tickets. The older class
+   * names (`rounded-lg`, `rounded-xl` on controls, `rounded-2xl` on cards)
+   * land on the same steps.
+   */
+  --radius-sm: 3px;
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --radius-xl: 6px;
+  --radius-2xl: 10px;
+  --radius-3xl: 14px;
+  --radius-ticket: 3px;
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --radius-sheet: 14px;
 
-  /* One quiet shadow; borders do most of the work. */
-  --shadow-sm: 0 1px 2px 0 rgb(16 24 40 / 0.05);
-  --shadow-md: 0 4px 8px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.04);
-  --shadow-lg: 0 12px 16px -4px rgb(16 24 40 / 0.08), 0 4px 6px -2px rgb(16 24 40 / 0.03);
+  /* Nothing at rest has a shadow. These are for what floats. */
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 8px 24px -8px rgb(23 32 27 / 0.22), 0 2px 6px -2px rgb(23 32 27 / 0.12);
+  --shadow-lg: 0 18px 48px -12px rgb(23 32 27 / 0.32), 0 4px 12px -4px rgb(23 32 27 / 0.14);
+  --shadow-float: 0 18px 48px -12px rgb(23 32 27 / 0.32), 0 4px 12px -4px rgb(23 32 27 / 0.14);
 
-  /* No webfont: a portal used in a kitchen should not wait on a download, and
-     every platform this runs on has a good interface face already. */
-  --font-sans:
-    "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --text-title: 1.5rem;
+  --text-title--line-height: 1.2;
+
+  --animate-ping: none;
 }
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
     background: var(--tl-page);
     color: var(--tl-text);
     font-family: var(--font-sans);
-    font-size: 0.875rem;
+    /* 15 px: read at arm's length on a kitchen tablet. */
+    font-size: 0.9375rem;
     line-height: 1.5;
-    font-feature-settings: "cv11", "ss01";
+    font-weight: 400;
   }
 
+  h1,
+  h2,
+  h3 {
+    font-weight: 600;
+    text-wrap: balance;
+  }
+
+  /* Page titles carry the personality; nothing else in Bricolage but order numbers and the few big numbers. */
   h1 {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 1.2;
     letter-spacing: -0.01em;
+  }
+
+  strong,
+  b {
+    font-weight: 600;
   }
 
   /* Tailwind 4 dropped the hand cursor on buttons; a portal wants it back. */
@@ -125,16 +247,14 @@
     cursor: pointer;
   }
 
-  /* Form fields: white, a visible grey edge, and an orange ring when in use. */
+  /* Form fields: paper, a visible edge, a saffron edge when in use. */
   input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"])),
   select,
   textarea {
     background-color: var(--tl-surface);
     border-color: var(--tl-border-strong);
     color: var(--tl-text);
-    transition:
-      border-color 120ms ease,
-      box-shadow 120ms ease;
+    border-radius: 6px;
   }
 
   input::placeholder,
@@ -145,26 +265,41 @@
   input:where(:not([type="checkbox"], [type="radio"])):focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: none;
+    outline: 2px solid var(--tl-brand);
+    outline-offset: 0;
     border-color: var(--tl-brand);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--tl-brand) 25%, transparent);
+  }
+
+  input[aria-invalid="true"],
+  select[aria-invalid="true"],
+  textarea[aria-invalid="true"] {
+    border-color: var(--tl-danger);
   }
 
   input[type="checkbox"],
   input[type="radio"] {
     accent-color: var(--tl-brand);
+    width: 1.125rem;
+    height: 1.125rem;
   }
 
-  /* Everything else that can be reached by keyboard shows where it is. */
-  :where(a, button, summary, [tabindex]):focus-visible {
+  /* Everything that can be reached by keyboard shows where it is. */
+  :where(a, button, summary, [tabindex], [role="switch"]):focus-visible {
     outline: 2px solid var(--tl-brand);
     outline-offset: 2px;
   }
 
-  /* Tables: small grey headings, rows separated by a hairline. */
+  /* Tables: headings in sentence case, never shouting; numbers line up. */
   th {
     font-weight: 500;
     color: var(--tl-text-subtle);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  td,
+  th {
+    font-variant-numeric: tabular-nums;
   }
 
   ::selection {
@@ -178,32 +313,174 @@
 }
 
 @layer components {
-  /* A loading block that shimmers (still, when motion is turned down). */
+  /* A page title, and the quiet line under it. */
+  .tl-title {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 1.2;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .tl-display {
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  .tl-num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /*
+   * A table in a panel: the header row stays in view while the rows scroll
+   * under it, numbers are right-aligned by the `.num` cells.
+   */
+  .tl-table-wrap {
+    overflow: auto;
+    max-height: min(70vh, 48rem);
+    border: 1px solid var(--tl-border);
+    border-radius: 10px;
+    background: var(--tl-surface);
+  }
+
+  .tl-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.875rem;
+  }
+
+  .tl-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--tl-surface-muted);
+    border-bottom: 1px solid var(--tl-border);
+    padding: 0.625rem 0.875rem;
+    text-align: left;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
+  .tl-table tbody td {
+    padding: 0.75rem 0.875rem;
+    border-bottom: 1px solid var(--tl-border);
+    vertical-align: middle;
+  }
+
+  .tl-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .tl-table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .tl-table tbody tr[data-href] {
+    cursor: pointer;
+  }
+
+  .tl-table tbody tr[data-href]:hover td,
+  .tl-table tbody tr[data-selected="true"] td {
+    background: var(--tl-surface-muted);
+  }
+
+  /* A loading block, still. Nothing moves on page load. */
   .tl-skeleton {
-    background: linear-gradient(
-      90deg,
-      var(--tl-surface-muted) 25%,
-      color-mix(in oklab, var(--tl-surface-muted) 40%, white) 50%,
-      var(--tl-surface-muted) 75%
-    );
-    background-size: 200% 100%;
-    animation: tl-shimmer 1.4s ease-in-out infinite;
-    border-radius: 0.5rem;
+    background: var(--tl-surface-muted);
+    border-radius: 6px;
+  }
+
+  /*
+   * The ticket's perforated top edge: half-circles cut out of the paper, the
+   * way a ticket torn off a printer roll looks on the rail.
+   */
+  .tl-ticket {
+    --perf: 5px;
+    position: relative;
+    background: var(--tl-surface);
+    border-radius: 3px;
+    -webkit-mask:
+      radial-gradient(circle var(--perf) at 50% 0, #0000 98%, #000) 50% 0 / calc(var(--perf) * 3) 51% repeat-x,
+      linear-gradient(#000 0 0) 0 100% / 100% 50% no-repeat;
+    mask:
+      radial-gradient(circle var(--perf) at 50% 0, #0000 98%, #000) 50% 0 / calc(var(--perf) * 3) 51% repeat-x,
+      linear-gradient(#000 0 0) 0 100% / 100% 50% no-repeat;
+  }
+
+  /* A new order: one saffron pulse along its edge, once. */
+  .tl-arrive {
+    border-radius: 3px;
+    animation: tl-arrive 1.6s ease-out 1;
+  }
+
+  /* A saved row flashes basil once. */
+  .tl-saved {
+    animation: tl-saved 1.2s ease-out 1;
+  }
+
+  .tl-sheet-in {
+    animation: tl-sheet-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) 1;
+  }
+
+  .tl-fade-in {
+    animation: tl-fade-in 160ms ease-out 1;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .tl-skeleton {
+    .tl-arrive,
+    .tl-saved,
+    .tl-sheet-in,
+    .tl-fade-in {
       animation: none;
     }
   }
 }
 
-@keyframes tl-shimmer {
+@keyframes tl-arrive {
+  0% {
+    outline: 3px solid var(--tl-brand);
+    outline-offset: 0;
+  }
+  40% {
+    outline: 3px solid var(--tl-brand);
+    outline-offset: 4px;
+  }
+  100% {
+    outline: 3px solid transparent;
+    outline-offset: 6px;
+  }
+}
+
+@keyframes tl-saved {
+  0% {
+    background-color: var(--tl-success-soft);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes tl-sheet-in {
   from {
-    background-position: 200% 0;
+    transform: translateX(24px);
+    opacity: 0;
   }
   to {
-    background-position: -200% 0;
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes tl-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
@@ -218,12 +495,18 @@
 }
 
 @media print {
+  :root {
+    color-scheme: light;
+  }
+
   body {
     background: #fff;
+    color: #000;
   }
 
   .kitchen-ticket {
     page: ticket;
     width: 74mm;
+    color: #000;
   }
 }

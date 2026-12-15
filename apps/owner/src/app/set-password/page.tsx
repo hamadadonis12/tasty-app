@@ -1,5 +1,6 @@
 import { ForgetLinkAddress, SetPasswordForm } from "@/components/set-password-form";
 import { getT } from "@/lib/i18n/server";
+import { AuthFrame, authAside } from "@/components/auth-frame";
 
 /**
  * Where an invitation or a reset email lands.
@@ -22,22 +23,20 @@ export default async function SetPasswordPage({
   const t = await getT();
 
   return (
-    <main className="mx-auto flex w-full flex-1 max-w-md flex-col justify-center px-6 py-12">
+    <AuthFrame
+      title={kind === "invite" ? t("setPassword.welcome") : t("setPassword.choose")}
+      intro={kind === "invite" ? t("setPassword.introInvite") : t("setPassword.introReset")}
+      aside={authAside(t)}
+    >
       <ForgetLinkAddress />
-      <h1 className="text-2xl font-semibold">
-        {kind === "invite" ? t("setPassword.welcome") : t("setPassword.choose")}
-      </h1>
-      <p className="mt-1 text-sm text-black/60">
-        {kind === "invite" ? t("setPassword.introInvite") : t("setPassword.introReset")}
-      </p>
 
       {token === "" || email === "" ? (
-        <p className="mt-8 text-sm text-red-800">
+        <p className="text-sm font-medium text-danger">
           {t("setPassword.incomplete")}
         </p>
       ) : (
         <SetPasswordForm token={token} email={email} />
       )}
-    </main>
+    </AuthFrame>
   );
 }

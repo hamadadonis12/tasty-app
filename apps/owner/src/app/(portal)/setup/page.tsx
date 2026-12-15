@@ -34,7 +34,7 @@ export default async function SetupPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("setup.title")}</h1>
+      <h1 className="tl-title">{t("setup.title")}</h1>
       <p className="text-sm text-black/65">
         {t("setup.intro")}{" "}
         <Link href="/hours" className="underline">

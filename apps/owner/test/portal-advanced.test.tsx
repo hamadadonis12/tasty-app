@@ -133,7 +133,7 @@ describe("the offers page", () => {
 
     view = await render(await OffersPage());
     const text = view.text();
-    assert.match(text, /Offers · Gombe/);
+    assert.match(text, /Offers at Gombe/);
     assert.match(text, /15% off Burgers/);
     assert.match(text, /Used 7 of 100 times/);
     assert.match(text, /Every branch/);
@@ -240,7 +240,7 @@ describe("the menu table", () => {
   it("renders every dish in one table, and staff see prices they cannot change", async () => {
     answer({ [`/owner/branches/${BRANCH}/menu`]: { data: menu } }, ["owner.inventory.manage"]);
     view = await render(await MenuTablePage());
-    assert.match(view.text(), /Menu table · Gombe/);
+    assert.match(view.text(), /Edit many at once/);
     assert.match(view.text(), /You can change availability here/);
     const price = view.get(`input[aria-label="Price of Lab Classic"]`) as HTMLInputElement;
     assert.equal(price.value, "8500");

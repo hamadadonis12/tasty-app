@@ -15,7 +15,7 @@ export function ConfirmButton({
   confirmLabel,
   onConfirm,
   disabled = false,
-  className = "min-h-11 px-2 text-sm underline disabled:opacity-40",
+  className = "inline-flex min-h-10 items-center rounded-control px-3 text-sm font-medium text-danger hover:bg-danger-soft disabled:opacity-40",
 }: {
   label: string;
   confirmLabel: string;
@@ -43,11 +43,11 @@ export function ConfirmButton({
           setAsking(false);
           onConfirm();
         }}
-        className="min-h-11 rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-40"
+        className="min-h-10 rounded-control bg-danger px-4 text-sm font-semibold text-surface disabled:opacity-40"
       >
         {confirmLabel}
       </button>
-      <button type="button" onClick={() => setAsking(false)} className="min-h-11 px-2 text-sm underline">
+      <button type="button" onClick={() => setAsking(false)} className="min-h-10 rounded-control px-3 text-sm font-medium text-ink-muted hover:bg-muted">
         {t("common.cancel")}
       </button>
     </span>

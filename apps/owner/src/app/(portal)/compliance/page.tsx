@@ -1,5 +1,5 @@
 import { ActionForm } from "@/components/action-form";
-import { Card, Empty, ErrorPanel, Pill } from "@/components/ui";
+import { Card, Empty, ErrorPanel, Pill, PageHeader } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { shortDate, shortDateTime } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -43,8 +43,7 @@ export default async function CompliancePage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("compliance.title")}</h1>
-      <p className="text-sm text-black/65">{t("compliance.intro")}</p>
+      <PageHeader title={t("compliance.title")} detail={t("compliance.intro")} />
 
       {results.map((c) => {
         if ("failed" in c) {

@@ -1,5 +1,5 @@
 import { ApiError, api, shortDateTime } from "@/lib/api";
-import { Card, Empty, ErrorPanel, Pill, ReadOnlyNotice } from "@/components/ui";
+import { Card, Empty, ErrorPanel, Pill, ReadOnlyNotice, PageHeader } from "@/components/ui";
 import { ChannelHours } from "@/components/channel-hours";
 import { ClosureControls } from "@/components/closure-controls";
 import { BusyControls } from "@/components/busy-controls";
@@ -25,7 +25,7 @@ export default async function HoursPage() {
   if (branch.isAll) {
     return (
       <>
-        <h1 className="text-xl font-semibold">{t("hours.title")}</h1>
+        <PageHeader title={t("hours.title")} />
         <ReadOnlyNotice text={t("common.readOnlyNotice")} />
         <Empty title={t("common.chooseBranch")} detail={t("hours.allBranchesDetail")} />
       </>
@@ -50,29 +50,28 @@ export default async function HoursPage() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold">{t("hours.titleFor", { branch: branch.name })}</h1>
-        <Pill tone={hours.is_open ? "good" : "warn"}>
-          {hours.is_open ? t("hours.openNow") : t("hours.closedNow")}
-        </Pill>
-        {hours.open_for && (
-          <span className="text-sm text-black/65">
-            {t("ops.openFor", {
-              delivery: hours.open_for.delivery ? t("ops.yes") : t("ops.no"),
-              pickup: hours.open_for.pickup ? t("ops.yes") : t("ops.no"),
-            })}
-          </span>
-        )}
-        <span className="text-sm text-black/65">{hours.timezone}</span>
-      </div>
+      <PageHeader
+        title={t("hours.title")}
+        detail={
+          <>
+            {branch.name}, {hours.timezone}
+            {hours.open_for && (
+              <span className="block">
+                {t("ops.openFor", {
+                  delivery: hours.open_for.delivery ? t("ops.yes") : t("ops.no"),
+                  pickup: hours.open_for.pickup ? t("ops.yes") : t("ops.no"),
+                })}
+              </span>
+            )}
+            {!hours.is_open && hours.next_opening_at && (
+              <span className="block">{t("hours.opensAgain", { when: shortDateTime(hours.next_opening_at, locale) })}</span>
+            )}
+          </>
+        }
+        actions={<Pill tone={hours.is_open ? "good" : "warn"}>{hours.is_open ? t("hours.openNow") : t("hours.closedNow")}</Pill>}
+      />
 
-      {!hours.is_open && hours.next_opening_at && (
-        <p className="text-sm text-black/60">
-          {t("hours.opensAgain", { when: shortDateTime(hours.next_opening_at, locale) })}
-        </p>
-      )}
-
-      <Card title={t("ops.title")}>
+      <Card title={t("ops.title")} detail={t("ops.topBarHint")}>
         <OpsControls
           key={`ops-${branch.id}`}
           branchId={branch.id}
@@ -83,8 +82,8 @@ export default async function HoursPage() {
           timezone={timezone}
           locale={locale}
         />
-        <details className="mt-4">
-          <summary className="cursor-pointer text-sm font-medium">{t("ops.moreBusy")}</summary>
+        <details className="mt-5 border-t border-line pt-3">
+          <summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium">{t("ops.moreBusy")}</summary>
           <div className="mt-3">
             <BusyControls
               key={`busy-${branch.id}`}

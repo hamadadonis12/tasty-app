@@ -1,6 +1,6 @@
 import { ChangePasswordForm } from "@/components/change-password-form";
 import { TwoFactorSettings } from "@/components/two-factor-settings";
-import { Card, ErrorPanel } from "@/components/ui";
+import { Card, ErrorPanel, PageHeader } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { getT } from "@/lib/i18n/server";
 
@@ -28,12 +28,7 @@ export default async function AccountPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">{t("account.title")}</h1>
-        <p className="mt-1 text-sm text-black/65">
-          {t("account.signedInAs", { name: me.user.name, email: me.user.email })}
-        </p>
-      </div>
+      <PageHeader title={t("account.title")} detail={t("account.signedInAs", { name: me.user.name, email: me.user.email })} />
 
       <Card title={t("account.changePassword")}>
         <ChangePasswordForm />

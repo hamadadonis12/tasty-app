@@ -1,5 +1,6 @@
+import { MenuTabs } from "@/components/menu-tabs";
 import { ApiError, api } from "@/lib/api";
-import { Card, Empty, ErrorPanel, ReadOnlyNotice } from "@/components/ui";
+import { Card, Empty, ErrorPanel, ReadOnlyNotice, PageHeader } from "@/components/ui";
 import { MenuImport, MenuTable } from "@/components/menu-table";
 import { rowsFrom, type SourceDish } from "@/lib/menu-table";
 import { myPermissions, ownedRestaurants, selectedBranch } from "@/lib/session";
@@ -21,7 +22,9 @@ export default async function MenuTablePage() {
   if (branch.isAll) {
     return (
       <>
-        <h1 className="text-xl font-semibold">{t("menuTable.title")}</h1>
+        <PageHeader title={t("menu.title")}>
+          <MenuTabs current="/menu-table" />
+        </PageHeader>
         <ReadOnlyNotice text={t("common.readOnlyNotice")} />
         <Empty title={t("common.chooseBranch")} detail={t("menu.allBranchesDetail")} />
       </>
@@ -42,8 +45,9 @@ export default async function MenuTablePage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("menuTable.titleFor", { branch: branch.name })}</h1>
-      <p className="text-sm text-black/65">{canEditMenu ? t("menuTable.intro") : t("menuTable.introStaff")}</p>
+      <PageHeader title={t("menu.title")} detail={`${branch.name}. ${canEditMenu ? t("menuTable.intro") : t("menuTable.introStaff")}`}>
+        <MenuTabs current="/menu-table" />
+      </PageHeader>
 
       {rows.length === 0 ? (
         <Empty title={t("menu.noCategories")} />

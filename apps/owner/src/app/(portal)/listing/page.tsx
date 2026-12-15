@@ -1,7 +1,7 @@
 import { ActionForm } from "@/components/action-form";
 import { LimitedChoices } from "@/components/limited-choices";
 import type { FormResult } from "@/lib/catalogue-actions";
-import { Card, Empty, ErrorPanel, Stat } from "@/components/ui";
+import { Card, Empty, ErrorPanel, Stat, PageHeader } from "@/components/ui";
 import { ApiError, api, apiPage } from "@/lib/api";
 import {
   removeBranchCover,
@@ -47,7 +47,7 @@ export default async function ListingPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("listing.title", { restaurant: restaurant.name })}</h1>
+      <PageHeader title={t("nav.listing")} detail={t("listing.title", { restaurant: restaurant.name })} />
 
       <Card title={t("pictures.title")}>
         <p className="mb-3 text-sm text-black/70">
