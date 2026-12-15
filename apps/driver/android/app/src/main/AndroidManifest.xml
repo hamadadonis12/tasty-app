@@ -43,6 +43,13 @@
              none, in which case the app shows its own drawn map rather than
              the grey watermarked rectangle a keyless map produces.
              See docs/map-first.md. -->
+        <!-- Push: the app registers with Firebase's register()/onRegistered
+             (Firebase installation id), which Firebase only turns on with this
+             flag. Without it the phone never reports a push id to the server
+             (Push health showed "0 of 9 phones"). docs/ops/push-checklist.md -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true"/>
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${googleMapsApiKey}"/>

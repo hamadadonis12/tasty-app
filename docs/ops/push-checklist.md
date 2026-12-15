@@ -199,3 +199,18 @@ order by count(*) desc;
 `unregistered_at` set means Firebase said the token is dead; the API forgets
 it at the next check (`push:settle-results`, every five minutes) unless the
 whole window looked like a broken key (then every token is kept).
+
+## The app side: Firebase installation ids
+
+The push package (`packages/tastylife_push`) registers with Firebase's newer
+`register()` / `onRegistered` calls (firebase_messaging 17), which give a
+Firebase installation id instead of the old registration token. Firebase only
+turns this on with a flag in each app:
+
+- Android: `firebase_messaging_installation_id_enabled` = `true` in `android/app/src/main/AndroidManifest.xml`.
+- iPhone: `FirebaseMessagingInstallationIdEnabled` = `YES` in `ios/Runner/Info.plist` (not in `GoogleService-Info.plist`).
+
+Both apps carry these flags from 15 Dec 2026, checked by `test/android_manifest_test.dart`.
+Builds made before that never reported a push id ("0 of N phones" on Push
+health even after "Allow"), so phones need a build made after this change.
+The server sends with the `token` field, which accepts both kinds of id.

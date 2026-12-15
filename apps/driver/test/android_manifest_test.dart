@@ -51,4 +51,19 @@ void main() {
 
     expect(manifest, contains('android:allowBackup="false"'));
   });
+
+  test('push registration is switched on for Firebase installation ids', () {
+    // The push package calls register()/onRegistered (firebase_messaging 17).
+    // Firebase only reports an id that way when this flag is on.
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    expect(
+      RegExp(r'firebase_messaging_installation_id_enabled"\s*android:value="true"').hasMatch(manifest),
+      isTrue,
+    );
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    expect(
+      RegExp(r'<key>FirebaseMessagingInstallationIdEnabled</key>\s*<true/>').hasMatch(plist),
+      isTrue,
+    );
+  });
 }

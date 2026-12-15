@@ -25,4 +25,18 @@ void main() {
   test('the app stays upright: its screens are not built for landscape', () {
     expect(manifest, contains('android:screenOrientation="portrait"'));
   });
+
+  test('push registration is switched on for Firebase installation ids', () {
+    // The push package calls register()/onRegistered (firebase_messaging 17).
+    // Firebase only reports an id that way when this flag is on.
+    expect(
+      RegExp(r'firebase_messaging_installation_id_enabled"\s*android:value="true"').hasMatch(manifest),
+      isTrue,
+    );
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    expect(
+      RegExp(r'<key>FirebaseMessagingInstallationIdEnabled</key>\s*<true/>').hasMatch(plist),
+      isTrue,
+    );
+  });
 }

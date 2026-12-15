@@ -40,6 +40,13 @@
              renders its honest "map unavailable" fallback rather than the grey
              watermarked rectangle a keyless Maps view produces.
              See docs/demo/google-maps-setup.md. -->
+        <!-- Push: the app registers with Firebase's register()/onRegistered
+             (Firebase installation id), which Firebase only turns on with this
+             flag. Without it the phone never reports a push id to the server
+             (Push health showed "0 of 9 phones"). docs/ops/push-checklist.md -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true"/>
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${googleMapsApiKey}"/>
