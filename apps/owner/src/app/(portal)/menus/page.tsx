@@ -1,5 +1,6 @@
+import { MenuTabs } from "@/components/menu-tabs";
 import { ApiError, api } from "@/lib/api";
-import { Empty, ErrorPanel, ReadOnlyNotice } from "@/components/ui";
+import { Empty, ErrorPanel, ReadOnlyNotice, PageHeader } from "@/components/ui";
 import { MenusManager } from "@/components/menus-manager";
 import { myPermissions, ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { MenusPayload } from "@/lib/ops-types";
@@ -20,7 +21,9 @@ export default async function MenusPage() {
   if (branch.isAll) {
     return (
       <>
-        <h1 className="text-xl font-semibold">{t("menus.title")}</h1>
+        <PageHeader title={t("menu.title")}>
+          <MenuTabs current="/menus" />
+        </PageHeader>
         <ReadOnlyNotice text={t("common.readOnlyNotice")} />
         <Empty title={t("common.chooseBranch")} detail={t("menus.allBranchesDetail")} />
       </>
@@ -45,8 +48,9 @@ export default async function MenusPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("menus.titleFor", { branch: branch.name })}</h1>
-      <p className="text-sm text-black/65">{t("menus.intro")}</p>
+      <PageHeader title={t("menu.title")} detail={`${branch.name}. ${t("menus.intro")}`}>
+        <MenuTabs current="/menus" />
+      </PageHeader>
       <MenusManager key={branch.id} branchId={branch.id} data={data} canEdit={canEdit} />
     </>
   );

@@ -1,6 +1,6 @@
 import { ApiError, api, apiPage, money } from "@/lib/api";
 import { shortDateTime } from "@/lib/format";
-import { Card, Empty, ErrorPanel, Pill, ReadOnlyNotice } from "@/components/ui";
+import { Card, Empty, ErrorPanel, Pill, ReadOnlyNotice, PageHeader } from "@/components/ui";
 import { OfferChange, OfferEditor, OfferStateButtons } from "@/components/offers";
 import { myPermissions, ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { Menu } from "@/lib/types";
@@ -28,7 +28,7 @@ export default async function OffersPage() {
   if (branch.isAll) {
     return (
       <>
-        <h1 className="text-xl font-semibold">{t("offers.title")}</h1>
+        <h1 className="tl-title">{t("offers.title")}</h1>
         <ReadOnlyNotice text={t("common.readOnlyNotice")} />
         <Empty title={t("common.chooseBranch")} detail={t("offers.allBranchesDetail")} />
       </>
@@ -66,8 +66,7 @@ export default async function OffersPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("offers.titleFor", { branch: branch.name })}</h1>
-      <p className="text-sm text-black/65">{t("offers.intro")}</p>
+      <PageHeader title={t("offers.titleFor", { branch: branch.name })} detail={t("offers.intro")} />
 
       <Card title={t("offers.new")}>
         <OfferEditor {...editor} />

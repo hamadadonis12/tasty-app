@@ -36,7 +36,7 @@ export default async function StaffPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("staff.title")}</h1>
+      <h1 className="tl-title">{t("staff.title")}</h1>
       <p className="text-sm text-black/65">{t("staff.intro")}</p>
 
       {sections.map(({ restaurant, members, error }) => (

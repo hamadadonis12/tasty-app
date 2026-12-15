@@ -1,5 +1,5 @@
 import { ApiError, api } from "@/lib/api";
-import { Card, Empty, ErrorPanel, ReadOnlyNotice } from "@/components/ui";
+import { Card, Empty, ErrorPanel, ReadOnlyNotice, PageHeader } from "@/components/ui";
 import { IntegrationPanel } from "@/components/integration-panel";
 import type { PosIntegration } from "@/lib/integration-types";
 import { myPermissions, ownedRestaurants, selectedBranch } from "@/lib/session";
@@ -29,7 +29,7 @@ export default async function IntegrationsPage() {
   if (branch.isAll || branch.id === "") {
     return (
       <>
-        <h1 className="text-xl font-semibold">{t("integrations.title")}</h1>
+        <h1 className="tl-title">{t("integrations.title")}</h1>
         {branch.isAll && <ReadOnlyNotice text={t("common.readOnlyNotice")} />}
         <Empty title={t("common.chooseBranch")} detail={t("integrations.chooseBranch")} />
       </>
@@ -46,8 +46,7 @@ export default async function IntegrationsPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("integrations.title")}</h1>
-      <p className="text-sm text-black/65">{t("integrations.intro")}</p>
+      <PageHeader title={t("integrations.title")} detail={t("integrations.intro")} />
       {data.connection === null ? (
         <Card title={t("integrations.pos")}>
           <Empty title={t("integrations.none")} detail={t("integrations.noneDetail")} />

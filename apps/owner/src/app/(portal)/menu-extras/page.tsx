@@ -1,5 +1,6 @@
+import { MenuTabs } from "@/components/menu-tabs";
 import { ActionForm } from "@/components/action-form";
-import { Card, Empty, ErrorPanel, Pill, ReadOnlyNotice } from "@/components/ui";
+import { Card, Empty, ErrorPanel, Pill, ReadOnlyNotice, PageHeader } from "@/components/ui";
 import { ApiError, api, money } from "@/lib/api";
 import { addPhoto, removePhoto, saveMarks, saveServingTimes, setComboActive } from "@/lib/catalogue-actions";
 import { ComboForm } from "@/components/combo-form";
@@ -26,7 +27,9 @@ export default async function MenuExtrasPage() {
   if (branch.isAll || branch.id === "") {
     return (
       <>
-        <h1 className="text-xl font-semibold">{t("extras.title")}</h1>
+        <PageHeader title={t("menu.title")}>
+          <MenuTabs current="/menu-extras" />
+        </PageHeader>
         <ReadOnlyNotice text={t("common.readOnlyNotice")} />
         <Empty title={t("common.chooseBranch")} />
       </>
@@ -53,8 +56,9 @@ export default async function MenuExtrasPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("extras.title")}</h1>
-      <p className="text-sm text-black/70">{t("extras.intro")}</p>
+      <PageHeader title={t("menu.title")} detail={t("extras.intro")}>
+        <MenuTabs current="/menu-extras" />
+      </PageHeader>
 
       <Card title={t("extras.combos")}>
         {combos.length === 0 && <Empty title={t("extras.noCombos")} />}

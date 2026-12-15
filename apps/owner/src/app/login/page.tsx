@@ -6,6 +6,7 @@ import { Suspense, useActionState, useState } from "react";
 
 import { answerTwoFactor, signIn } from "@/lib/session";
 import { ErrorPanel } from "@/components/ui";
+import { AUTH_BUTTON, AUTH_INPUT, AuthFrame, authAside } from "@/components/auth-frame";
 import { useT } from "@/components/i18n-provider";
 
 /**
@@ -40,11 +41,8 @@ function LoginForm() {
   // The password was right and two-step login is on (audit OP-10).
   if (state.needsCode) {
     return (
-      <main className="mx-auto flex w-full flex-1 max-w-md flex-col justify-center px-6 py-12">
-        <h1 className="text-2xl font-semibold">{t("login.codeTitle")}</h1>
-        <p className="mt-1 text-sm text-black/65">{t("login.codeHint")}</p>
-
-        <form action={answer} className="mt-8 space-y-4">
+      <AuthFrame title={t("login.codeTitle")} intro={t("login.codeHint")} aside={authAside(t)}>
+        <form action={answer} className="space-y-5">
           <div>
             <label htmlFor="code" className="block text-sm font-medium">
               {t("login.code")}
@@ -56,30 +54,23 @@ function LoginForm() {
               autoComplete="one-time-code"
               autoFocus
               required
-              className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base tracking-widest"
+              className={`mt-1.5 ${AUTH_INPUT} tabular-nums`}
             />
           </div>
 
           {codeState.error && <ErrorPanel title={t("login.failed")} detail={codeState.error} />}
 
-          <button
-            type="submit"
-            disabled={answering}
-            className="w-full rounded-xl bg-primary px-4 py-3 text-base font-semibold text-on-primary disabled:opacity-60"
-          >
+          <button type="submit" disabled={answering} className={AUTH_BUTTON}>
             {answering ? t("login.pending") : t("login.verify")}
           </button>
         </form>
-      </main>
+      </AuthFrame>
     );
   }
 
   return (
-    <main className="mx-auto flex w-full flex-1 max-w-md flex-col justify-center px-6 py-12">
-      <h1 className="text-2xl font-semibold">TastyLife</h1>
-      <p className="mt-1 text-sm text-black/60">{t("login.portal")}</p>
-
-      <form action={action} className="mt-8 space-y-4">
+    <AuthFrame title={t("login.title")} intro={t("login.intro")} aside={authAside(t)}>
+      <form action={action} className="space-y-5">
         <div>
           <label htmlFor="identifier" className="block text-sm font-medium">
             {t("login.email")}
@@ -92,7 +83,7 @@ function LoginForm() {
             required
             value={identifier}
             onChange={(event) => setIdentifier(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
+            className={`mt-1.5 ${AUTH_INPUT}`}
           />
         </div>
 
@@ -106,38 +97,36 @@ function LoginForm() {
             type="password"
             autoComplete="current-password"
             required
-            className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
+            className={`mt-1.5 ${AUTH_INPUT}`}
           />
         </div>
 
         {challengeExpired && !state.error && (
-          <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p role="status" className="rounded-control bg-warning-soft px-3 py-2 text-sm text-ink">
             {t("login.challengeExpired")}
           </p>
         )}
         {ended && !state.error && (
-          <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p role="status" className="rounded-control bg-warning-soft px-3 py-2 text-sm text-ink">
             {t("login.sessionEnded")}
           </p>
         )}
         {state.error && <ErrorPanel title={t("login.failed")} detail={state.error} />}
 
-        <button
-          type="submit"
-          disabled={pending}
-          className="w-full rounded-xl bg-primary px-4 py-3 text-base font-semibold text-on-primary disabled:opacity-60"
-        >
+        <button type="submit" disabled={pending} className={AUTH_BUTTON}>
           {pending ? t("login.pending") : t("login.submit")}
         </button>
       </form>
 
-      <Link href="/forgot-password" className="mt-4 text-sm underline">
-        {t("login.forgot")}
-      </Link>
-      {/* A restaurant not yet on TastyLife applies here (audit G-120). */}
-      <Link href="/apply" className="mt-2 text-sm underline">
-        {t("login.apply")}
-      </Link>
-    </main>
+      <div className="mt-6 flex flex-col items-start gap-1 border-t border-line pt-5 text-sm">
+        <Link href="/forgot-password" className="inline-flex min-h-10 items-center font-medium text-ink underline-offset-2 hover:underline">
+          {t("login.forgot")}
+        </Link>
+        {/* A restaurant not yet on TastyLife applies here (audit G-120). */}
+        <Link href="/apply" className="inline-flex min-h-10 items-center font-medium text-brand-text underline-offset-2 hover:underline">
+          {t("login.apply")}
+        </Link>
+      </div>
+    </AuthFrame>
   );
 }

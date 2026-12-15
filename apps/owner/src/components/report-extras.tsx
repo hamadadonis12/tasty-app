@@ -46,25 +46,33 @@ export function CompareStats({
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-      {rows.map((row) => {
-        const moved = change(row.now, row.before);
-        const good = moved && moved.tone !== "flat" && (moved.tone === "up") !== (row.worseWhenUp ?? false);
-        return (
-          <div key={row.label} className="rounded-2xl border border-black/10 bg-white p-4">
-            <p className="text-xs uppercase tracking-wide text-black/65">{t(row.label)}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{row.show(row.now)}</p>
-            <p className="mt-1 text-xs text-black/65">
-              {moved && (
-                <span className={`mr-1 font-semibold ${moved.tone === "flat" ? "" : good ? "text-emerald-800" : "text-red-800"}`}>
-                  {moved.text === "new" ? t("reports.new") : moved.text}
-                </span>
-              )}
-              {t("reports.before", { value: row.show(row.before) })}
-            </p>
-          </div>
-        );
-      })}
+    <div className="overflow-x-auto">
+      <table className="tl-table">
+        <thead>
+          <tr>
+            <th scope="col">{t("reports.measure")}</th>
+            <th scope="col" className="num">{t("reports.thisPeriod")}</th>
+            <th scope="col" className="num">{t("reports.previousPeriod")}</th>
+            <th scope="col" className="num">{t("reports.change")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const moved = change(row.now, row.before);
+            const good = moved && moved.tone !== "flat" && (moved.tone === "up") !== (row.worseWhenUp ?? false);
+            return (
+              <tr key={row.label}>
+                <th scope="row" className="text-left font-medium text-ink">{t(row.label)}</th>
+                <td className="num font-semibold text-ink">{row.show(row.now)}</td>
+                <td className="num text-ink-muted">{t("reports.before", { value: row.show(row.before) })}</td>
+                <td className={`num font-medium ${!moved || moved.tone === "flat" ? "text-ink-muted" : good ? "text-success" : "text-danger"}`}>
+                  {moved ? (moved.text === "new" ? t("reports.new") : moved.text) : "—"}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

@@ -27,8 +27,8 @@ describe("the French dictionary", () => {
 
 describe("translating", () => {
   it("fills placeholders", () => {
-    assert.equal(translate("fr", "orders.title", { branch: "Gombe" }), "Commandes · Gombe");
-    assert.equal(translate("en", "orders.title", { branch: "Gombe" }), "Orders · Gombe");
+    assert.equal(translate("fr", "orders.title", { branch: "Gombe" }), "Commandes à Gombe");
+    assert.equal(translate("en", "orders.title", { branch: "Gombe" }), "Orders at Gombe");
   });
 
   it("uses each language's own plural rule", () => {

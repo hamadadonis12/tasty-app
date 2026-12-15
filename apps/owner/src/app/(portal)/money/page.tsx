@@ -1,5 +1,6 @@
 import { ActionForm } from "@/components/action-form";
-import { Card, Empty, ErrorPanel, Pill } from "@/components/ui";
+import { Card, Empty, ErrorPanel, PageHeader, Pill } from "@/components/ui";
+import { StatementsTable, type StatementRow } from "@/components/statements-table";
 import { ApiError, api, apiPage, money } from "@/lib/api";
 import { commentOnDispute } from "@/lib/catalogue-actions";
 import type { CommissionRule, Dispute, Statement } from "@/lib/catalogue-types";
@@ -39,98 +40,64 @@ export default async function MoneyPage() {
   }
 
   const rule = commission.current;
+  const rows: StatementRow[] = statements.map((s) => ({
+    id: s.id,
+    number: s.number,
+    period: `${shortDate(s.period_start, locale)} – ${shortDate(s.period_end, locale)}`,
+    orders: s.line_count,
+    gross: money(s.gross_minor, s.currency),
+    commission: money(s.commission_minor, s.currency),
+    adjustments: money(s.adjustments_minor, s.currency),
+    cash: (s.cash_held_minor ?? 0) > 0 ? money(s.cash_held_minor ?? 0, s.currency) : null,
+    // Cash pickups: the restaurant already has the money and owes TastyLife its commission (review F1).
+    net: s.net_minor < 0 ? t("money.owed", { amount: money(-s.net_minor, s.currency) }) : t("money.net", { amount: money(s.net_minor, s.currency) }),
+    owed: s.net_minor < 0,
+    status:
+      s.status === "paid"
+        ? { tone: "good" as const, label: t("money.paidOn", { date: shortDate(s.paid_at, locale), reference: s.payment_reference ?? "—" }) }
+        : s.status === "carried_forward"
+          ? { tone: "neutral" as const, label: t("money.carriedForward") }
+          : { tone: "warn" as const, label: t(s.net_minor < 0 ? "money.awaitingYourPayment" : "money.awaitingPayment") },
+    earlier: s.earlier
+      ? t("money.earlierOrders", { count: s.earlier.line_count, date: shortDate(s.earlier.earliest_at, locale), amount: money(s.earlier.gross_minor, s.currency) })
+      : null,
+  }));
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("money.title", { restaurant: restaurant.name })}</h1>
+      <PageHeader
+        title={t("nav.money")}
+        detail={
+          rule === null
+            ? t("money.noCommission")
+            : t("money.commissionRule", {
+                percent: (rule.percent_bps / 100).toLocaleString(locale === "fr" ? "fr-FR" : "en-GB"),
+                fixed: money(rule.fixed_minor, rule.currency),
+                since: shortDate(rule.effective_from, locale),
+              })
+        }
+      />
 
-      <Card title={t("money.commission")}>
-        {rule === null ? (
-          <p className="text-sm">{t("money.noCommission")}</p>
-        ) : (
-          <p className="text-sm">
-            {t("money.commissionRule", {
-              percent: (rule.percent_bps / 100).toLocaleString(locale === "fr" ? "fr-FR" : "en-GB"),
-              fixed: money(rule.fixed_minor, rule.currency),
-              since: shortDate(rule.effective_from, locale),
-            })}
-          </p>
-        )}
-      </Card>
+      <section aria-labelledby="statements" className="space-y-3">
+        <div>
+          <h2 id="statements" className="text-[1.0625rem] font-semibold">{t("money.statements")}</h2>
+          <p className="text-sm text-ink-muted">{t("money.statementsNote")}</p>
+        </div>
+        {statements.length === 0 ? <Empty title={t("money.noStatements")} /> : <StatementsTable rows={rows} />}
+      </section>
 
-      <Card title={t("money.statements")}>
-        {statements.length === 0 ? (
-          <Empty title={t("money.noStatements")} detail={t("money.statementsNote")} />
-        ) : (
-          <ul className="divide-y divide-black/5 text-sm">
-            {statements.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <span>
-                  <span className="font-semibold">{s.number}</span>{" "}
-                  <span className="text-black/60">
-                    {shortDate(s.period_start, locale)} — {shortDate(s.period_end, locale)} · {t("money.orders", { count: s.line_count })}
-                  </span>
-                  {/* Older orders no earlier statement had are paid here too (QA S1). */}
-                  {s.earlier && (
-                    <span className="block text-xs text-black/65" data-testid="statement-earlier">
-                      {t("money.earlierOrders", {
-                        count: s.earlier.line_count,
-                        date: shortDate(s.earlier.earliest_at, locale),
-                        amount: money(s.earlier.gross_minor, s.currency),
-                      })}
-                    </span>
-                  )}
-                  <span className="block tabular-nums">
-                    {(s.cash_held_minor ?? 0) > 0
-                      ? t("money.breakdownWithCash", {
-                          gross: money(s.gross_minor, s.currency),
-                          commission: money(s.commission_minor, s.currency),
-                          adjustments: money(s.adjustments_minor, s.currency),
-                          cash: money(s.cash_held_minor ?? 0, s.currency),
-                        })
-                      : t("money.breakdown", {
-                          gross: money(s.gross_minor, s.currency),
-                          commission: money(s.commission_minor, s.currency),
-                          adjustments: money(s.adjustments_minor, s.currency),
-                        })}{" "}
-                    {/* Cash pickups: the restaurant already has the money and
-                        owes TastyLife its commission (review F1). */}
-                    <strong>
-                      {s.net_minor < 0
-                        ? t("money.owed", { amount: money(-s.net_minor, s.currency) })
-                        : t("money.net", { amount: money(s.net_minor, s.currency) })}
-                    </strong>
-                  </span>
-                </span>
-                <span className="flex items-center gap-3">
-                  {s.status === "paid" ? (
-                    <Pill tone="good">{t("money.paidOn", { date: shortDate(s.paid_at, locale), reference: s.payment_reference ?? "—" })}</Pill>
-                  ) : s.status === "carried_forward" ? (
-                    <Pill tone="neutral">{t("money.carriedForward")}</Pill>
-                  ) : (
-                    <Pill tone="warn">{t(s.net_minor < 0 ? "money.awaitingYourPayment" : "money.awaitingPayment")}</Pill>
-                  )}
-                  <a className="underline" href={`/statements/${s.id}/pdf`}>PDF</a>
-                  <a className="underline" href={`/statements/${s.id}/csv`}>CSV</a>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-
-      <Card title={t("money.disputes")}>
-        <p className="mb-3 text-sm text-black/70">{t("money.disputesNote")}</p>
+      <Card title={t("money.disputes")} detail={t("money.disputesNote")}>
         {disputes.length === 0 ? (
           <Empty title={t("money.noDisputes")} />
         ) : (
-          <ul className="space-y-3 text-sm">
+          <ul className="divide-y divide-line text-sm">
             {disputes.map((d) => (
-              <li key={d.id} className="rounded-xl border border-black/10 p-3">
-                <p>
-                  <span className="font-semibold">{d.order_reference}</span> · {d.reason} ·{" "}
-                  <Pill tone={DISPUTE_TONE[d.status]}>{t(`money.disputeStatus.${d.status}`)}</Pill>{" "}
-                  <span className="text-black/60">{t(d.opened_by_party === "customer" ? "money.byCustomer" : "money.byYou")}</span>
+              <li key={d.id} className="py-3 first:pt-0 last:pb-0">
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="font-semibold">{d.order_reference}</span>
+                  <span>{d.reason}</span>
+                  <Pill tone={DISPUTE_TONE[d.status]}>{t(`money.disputeStatus.${d.status}`)}</Pill>
+                  <span className="text-ink-subtle">{t(d.opened_by_party === "customer" ? "money.byCustomer" : "money.byYou")}</span>
                 </p>
                 {d.description && <p className="mt-1 text-black/70">{d.description}</p>}
                 {/* Says which way the money goes (QA D10). */}
@@ -147,7 +114,7 @@ export default async function MoneyPage() {
                   <div className="mt-2">
                     <ActionForm action={commentOnDispute} submitLabel={t("money.addNote")} quiet>
                       <input type="hidden" name="dispute" value={d.id} />
-                      <input name="note" required maxLength={2000} placeholder={t("money.notePlaceholder")} className="min-h-11 min-w-64 rounded-xl border border-black/15 bg-white px-3" />
+                      <input name="note" required maxLength={2000} placeholder={t("money.notePlaceholder")} className="min-h-10 w-full max-w-md rounded-control border px-3" />
                     </ActionForm>
                   </div>
                 )}

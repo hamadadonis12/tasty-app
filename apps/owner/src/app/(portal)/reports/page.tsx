@@ -3,7 +3,7 @@ import { dayLabel, shortDate } from "@/lib/format";
 import { RankedBars } from "@/components/charts";
 import { BusyHeatmap, CompareStats, RatingsTrend } from "@/components/report-extras";
 import type { FullReport } from "@/lib/portal-types";
-import { Card, Empty, ErrorPanel, FieldError, Stat } from "@/components/ui";
+import { Card, Empty, ErrorPanel, FieldError, Stat, PageHeader } from "@/components/ui";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 import { getLocale, getT } from "@/lib/i18n/server";
 
@@ -78,7 +78,7 @@ export default async function ReportsPage({
       const besideTo = fields.to?.[0] ?? (besideDates === null && Object.keys(fields).length === 0 ? error.message : null);
       return (
         <>
-          <h1 className="text-xl font-semibold">{t("reports.title", { branch: branch.name })}</h1>
+          <PageHeader title={t("nav.reports")} detail={branch.name} />
           {rangeForm({ from, to }, { from: besideDates, to: besideTo })}
         </>
       );
@@ -96,24 +96,25 @@ export default async function ReportsPage({
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{t("reports.title", { branch: branch.name })}</h1>
+      <PageHeader title={t("nav.reports")} detail={branch.name} />
       {rangeForm(
         { from: report.from.slice(0, 10), to: report.to.slice(0, 10) },
         {},
         <>
-          <span className="mt-5 pb-3 text-black/60">
-            {shortDate(report.from, locale)} — {shortDate(report.to, locale)}
+          <span className="mt-5 pb-3 text-ink-muted">
+            {shortDate(report.from, locale)} – {shortDate(report.to, locale)}
           </span>
           <a
             href={`/downloads/report?${new URLSearchParams({ branch: branch.id, from: report.from.slice(0, 10), to: report.to.slice(0, 10) })}`}
-            className="mt-5 ml-auto min-h-11 rounded-xl border border-black/15 bg-white px-4 py-2.5 font-semibold"
+            className="mt-5 ml-auto inline-flex min-h-10 items-center rounded-control border border-line-strong bg-surface px-4 font-medium hover:bg-muted"
           >
             {t("reports.download")}
           </a>
         </>,
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* One strip of the period's figures, not a row of cards. */}
+      <div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-panel border border-line bg-surface p-4 sm:p-5 lg:grid-cols-4 lg:divide-x lg:divide-line [&>*]:lg:pl-6 [&>*:first-child]:lg:pl-0">
         <Stat label={t("reports.placed")} value={String(report.orders_placed)} />
         <Stat label={t("reports.delivered")} value={String(report.orders_delivered)} />
         <Stat label={t("reports.cancelled")} value={String(report.orders_cancelled)} />
@@ -122,7 +123,7 @@ export default async function ReportsPage({
 
       {report.current && report.previous && (
         <Card title={t("reports.compare")}>
-          <p className="mb-3 text-xs text-black/65">
+          <p className="mb-3 text-sm text-ink-muted">
             {t("reports.compareHint", { from: shortDate(report.previous.from, locale), to: shortDate(report.previous.to, locale) })}
           </p>
           <CompareStats current={report.current} previous={report.previous} money={(c) => money(c, cur)} t={t} />
@@ -154,20 +155,20 @@ export default async function ReportsPage({
         {report.by_branch.length === 0 ? (
           <Empty title={t("reports.nothing")} />
         ) : (
-          <table className="w-full text-sm">
+          <table className="tl-table">
             <thead>
-              <tr className="text-left text-black/65">
-                <th className="py-2">{t("reports.branch")}</th>
-                <th className="py-2 text-right">{t("reports.orders")}</th>
-                <th className="py-2 text-right">{t("reports.revenue")}</th>
+              <tr>
+                <th scope="col">{t("reports.branch")}</th>
+                <th scope="col" className="num">{t("reports.orders")}</th>
+                <th scope="col" className="num">{t("reports.revenue")}</th>
               </tr>
             </thead>
             <tbody>
               {report.by_branch.map((row) => (
-                <tr key={row.branch} className="border-t border-black/10">
-                  <td className="py-2">{row.branch}</td>
-                  <td className="py-2 text-right tabular-nums">{row.orders}</td>
-                  <td className="py-2 text-right tabular-nums">{money(row.revenue_centimes)}</td>
+                <tr key={row.branch}>
+                  <td>{row.branch}</td>
+                  <td className="num">{row.orders}</td>
+                  <td className="num">{money(row.revenue_centimes)}</td>
                 </tr>
               ))}
             </tbody>
@@ -179,12 +180,12 @@ export default async function ReportsPage({
         {report.cancellations.length === 0 ? (
           <Empty title={t("reports.noCancellations")} />
         ) : (
-          <table className="w-full text-sm">
+          <table className="tl-table">
             <tbody>
               {report.cancellations.map((row) => (
-                <tr key={row.reason} className="border-t border-black/10 first:border-0">
-                  <td className="py-2">{row.reason}</td>
-                  <td className="py-2 text-right tabular-nums">{row.count}</td>
+                <tr key={row.reason}>
+                  <td>{row.reason}</td>
+                  <td className="num">{row.count}</td>
                 </tr>
               ))}
             </tbody>

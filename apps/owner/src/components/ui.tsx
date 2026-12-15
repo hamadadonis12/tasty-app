@@ -95,11 +95,11 @@ export function Stat({ label, value, hint }: { label: string; value: string; hin
 
 const TONES = {
   neutral: "bg-muted text-ink-muted border-line",
-  good: "bg-success-soft text-success border-transparent",
-  warn: "bg-warning-soft text-warning border-transparent",
-  bad: "bg-danger-soft text-danger border-transparent",
-  info: "bg-info-soft text-info border-transparent",
-  brand: "bg-brand-soft text-brand-text border-transparent",
+  good: "bg-success-soft text-success border-success/25",
+  warn: "bg-warning-soft text-warning border-warning/25",
+  bad: "bg-danger-soft text-danger border-danger/25",
+  info: "bg-info-soft text-info border-info/25",
+  brand: "bg-brand-soft text-brand-text border-brand/40",
 } as const;
 
 export type Tone = keyof typeof TONES;

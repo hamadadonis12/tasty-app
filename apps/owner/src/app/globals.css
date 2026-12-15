@@ -384,7 +384,7 @@
   }
 
   .tl-table tbody tr[data-href]:hover td,
-  .tl-table tbody tr[aria-selected="true"] td {
+  .tl-table tbody tr[data-selected="true"] td {
     background: var(--tl-surface-muted);
   }
 

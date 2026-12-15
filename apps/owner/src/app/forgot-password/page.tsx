@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import { ErrorPanel } from "@/components/ui";
+import { AUTH_BUTTON, AUTH_INPUT, AuthFrame, authAside } from "@/components/auth-frame";
 import { requestReset } from "@/lib/password";
 import { useT } from "@/components/i18n-provider";
 
@@ -12,18 +13,14 @@ export default function ForgotPasswordPage() {
   const [state, action, pending] = useActionState(requestReset, { error: null, done: null });
 
   return (
-    <main className="mx-auto flex w-full flex-1 max-w-md flex-col justify-center px-6 py-12">
-      <h1 className="text-2xl font-semibold">{t("forgot.title")}</h1>
-      <p className="mt-1 text-sm text-black/60">
-        {t("forgot.intro")}
-      </p>
+    <AuthFrame title={t("forgot.title")} intro={t("forgot.intro")} aside={authAside(t)}>
 
       {state.done ? (
-        <p role="status" className="mt-8 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+        <p role="status" className="rounded-control border border-emerald-200 bg-success-soft p-3 text-sm text-ink">
           {state.done}
         </p>
       ) : (
-        <form action={action} className="mt-8 space-y-4">
+        <form action={action} className="space-y-5">
           <div>
             <label htmlFor="email" className="block text-sm font-medium">
               {t("login.email")}
@@ -34,25 +31,21 @@ export default function ForgotPasswordPage() {
               type="email"
               autoComplete="username"
               required
-              className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
+              className={`mt-1.5 ${AUTH_INPUT}`}
             />
           </div>
 
           {state.error && <ErrorPanel title={t("forgot.failed")} detail={state.error} />}
 
-          <button
-            type="submit"
-            disabled={pending}
-            className="w-full rounded-xl bg-primary px-4 py-3 text-base font-semibold text-on-primary disabled:opacity-60"
-          >
+          <button type="submit" disabled={pending} className={AUTH_BUTTON}>
             {pending ? t("forgot.pending") : t("forgot.submit")}
           </button>
         </form>
       )}
 
-      <Link href="/login" className="mt-6 text-sm underline">
+      <Link href="/login" className="mt-6 inline-flex min-h-10 items-center text-sm font-medium underline-offset-2 hover:underline">
         {t("forgot.back")}
       </Link>
-    </main>
+    </AuthFrame>
   );
 }

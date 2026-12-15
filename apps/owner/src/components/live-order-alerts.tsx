@@ -321,9 +321,11 @@ export function LiveOrderAlerts() {
         className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:px-4 lg:px-6"
       >
         <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-brand" />
-        <span className="text-sm font-semibold text-ink">{t("live.waiting", { count: pending.length })}</span>
+        <Link href="/orders" className="text-sm font-semibold text-ink underline-offset-2 hover:underline">
+          {t("live.waiting", { count: pending.length })}
+        </Link>
         {pos?.connected && pos.healthy && needed.size > 0 && <span className="text-sm font-medium text-danger">{t("live.posNotTaken")}</span>}
-        <ul className="flex flex-wrap gap-2">
+        <ul className="hidden flex-wrap gap-2 md:flex">
           {pending.slice(0, 4).map((order) => (
             <li key={order.id}>
               <Link
