@@ -50,6 +50,12 @@ export async function advanceOrder(
   toStatus: string,
   cancel?: { code: string; note?: string },
   key: string = randomUUID(),
+  /**
+   * "Accept, ready in 25 minutes": the API has always taken it on this call
+   * (close-out) and moves the customer's arrival window with it. Sent only
+   * when the kitchen chose it, on the ticket's stepper.
+   */
+  preparationMinutes?: number,
 ): Promise<ActionResult> {
   try {
     await api(`/owner/orders/${orderId}/stage`, {
@@ -58,7 +64,7 @@ export async function advanceOrder(
       // shown translated; the note stays with the restaurant (audit NF-026).
       body:
         cancel === undefined
-          ? { to_status: toStatus }
+          ? { to_status: toStatus, ...(preparationMinutes ? { preparation_minutes: preparationMinutes } : {}) }
           : { to_status: toStatus, reason_code: cancel.code, ...(cancel.note ? { reason: cancel.note } : {}) },
       // Made in the browser, once per tap, so a retried or doubled request is
       // recognised as the same one (audit NF-123).

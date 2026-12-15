@@ -50,7 +50,7 @@ describe("order lists that span days", () => {
     answerWith({ status: "cancelled", status_label: "Cancelled", placed_at: "2026-12-05T11:40:00Z" });
     view = await render(await OrdersPage({ searchParams: Promise.resolve({ status: "cancelled" }) }));
 
-    assert.match(view.text(), /Placed 05 Dec 12:40/);
+    assert.match(view.text(), /05 Dec 12:40/);
     assert.match(view.text(), /Aimée K\./);
   });
 

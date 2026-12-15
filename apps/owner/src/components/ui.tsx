@@ -1,63 +1,134 @@
 /**
- * The portal's small vocabulary of surfaces.
+ * The portal's small vocabulary of surfaces (docs/product/portal-design-2026.md).
  *
- * Kept deliberately plain. A restaurant portal is read in a kitchen, often on
- * a propped-up tablet with flour on the screen, so the things that matter are
- * contrast and target size rather than decoration.
+ * A restaurant portal is read in a kitchen, often on a propped-up tablet with
+ * flour on the screen, so what matters is contrast and target size. Panels
+ * are paper on the steel page with a hairline edge and no shadow; colour is
+ * kept for meaning.
  */
+
+/** Button looks, as class names, for the few places that are links or labels rather than <button>. */
+export const BUTTON = {
+  primary:
+    "inline-flex min-h-10 items-center justify-center gap-2 rounded-control bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50",
+  secondary:
+    "inline-flex min-h-10 items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-sm font-medium text-ink hover:bg-muted disabled:opacity-50",
+  quiet:
+    "inline-flex min-h-10 items-center justify-center gap-2 rounded-control px-3 text-sm font-medium text-ink-muted hover:bg-muted hover:text-ink disabled:opacity-50",
+  danger:
+    "inline-flex min-h-10 items-center justify-center gap-2 rounded-control border border-red-300 bg-surface px-4 text-sm font-medium text-danger hover:bg-danger-soft disabled:opacity-50",
+} as const;
+
+/** A text field's look, for the forms that are not yet built from <Field>. */
+export const INPUT = "min-h-10 w-full rounded-control border border-line-strong bg-surface px-3 text-[0.9375rem]";
+
+/**
+ * The top of a page: its title, a quiet line under it when needed, and the
+ * page's own actions on the right. No word above the title.
+ */
+export function PageHeader({
+  title,
+  detail,
+  actions,
+  children,
+}: {
+  title: React.ReactNode;
+  detail?: React.ReactNode;
+  actions?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <header className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="tl-title">{title}</h1>
+          {detail && <p className="mt-1 text-sm text-ink-muted">{detail}</p>}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      </div>
+      {children}
+    </header>
+  );
+}
 
 export function Card({
   title,
   children,
   action,
+  detail,
+  flush = false,
 }: {
   title?: string;
   children: React.ReactNode;
   action?: React.ReactNode;
+  /** One quiet line under the title. */
+  detail?: React.ReactNode;
+  /** No inner padding, for a table or a list that runs to the edges. */
+  flush?: boolean;
 }) {
   return (
-    <section className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6">
+    <section className="rounded-panel border border-line bg-surface">
       {(title || action) && (
-        <header className="mb-4 flex items-center justify-between gap-3">
-          {title && <h2 className="text-base font-semibold text-ink">{title}</h2>}
+        <header className={`flex flex-wrap items-start justify-between gap-3 ${flush ? "border-b border-line px-4 py-3 sm:px-5" : "px-4 pt-4 sm:px-5"}`}>
+          <div className="min-w-0">
+            {title && <h2 className="text-[1.0625rem] font-semibold leading-snug text-ink">{title}</h2>}
+            {detail && <p className="mt-0.5 text-sm text-ink-muted">{detail}</p>}
+          </div>
           {action}
         </header>
       )}
-      {children}
+      <div className={flush ? "" : title || action ? "px-4 pb-4 pt-3 sm:px-5 sm:pb-5" : "p-4 sm:p-5"}>{children}</div>
     </section>
   );
 }
 
+/** One figure with its name, in a sentence-case line. Kept quiet: no card, no capitals. */
 export function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
-      <p className="text-sm font-medium text-black/60">{label}</p>
-      <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-ink">{value}</p>
-      {hint && <p className="mt-1 text-xs text-black/60">{hint}</p>}
+    <div className="min-w-0">
+      <p className="text-sm text-ink-muted">{label}</p>
+      <p className="tl-display mt-0.5 text-2xl font-semibold text-ink">{value}</p>
+      {hint && <p className="mt-0.5 text-xs text-ink-subtle">{hint}</p>}
     </div>
   );
 }
 
 const TONES = {
-  neutral: "bg-muted text-black/70 ring-black/10",
-  good: "bg-emerald-50 text-emerald-800 ring-emerald-600/20",
-  warn: "bg-amber-50 text-amber-800 ring-amber-600/25",
-  bad: "bg-red-50 text-red-800 ring-red-600/20",
-  info: "bg-sky-50 text-sky-800 ring-sky-600/20",
+  neutral: "bg-muted text-ink-muted border-line",
+  good: "bg-success-soft text-success border-transparent",
+  warn: "bg-warning-soft text-warning border-transparent",
+  bad: "bg-danger-soft text-danger border-transparent",
+  info: "bg-info-soft text-info border-transparent",
+  brand: "bg-brand-soft text-brand-text border-transparent",
 } as const;
+
+export type Tone = keyof typeof TONES;
 
 export function Pill({
   children,
   tone = "neutral",
 }: {
   children: React.ReactNode;
-  tone?: keyof typeof TONES;
+  tone?: Tone;
 }) {
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${TONES[tone]}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-control border px-2 py-0.5 text-[0.8125rem] font-medium leading-5 ${TONES[tone]}`}>
       {children}
     </span>
   );
+}
+
+/** A small round mark before a word: basil for open, tomato for paused, and so on. */
+export function Dot({ tone = "neutral" }: { tone?: Tone }) {
+  const colour = {
+    neutral: "bg-ink-subtle",
+    good: "bg-success",
+    warn: "bg-warning",
+    bad: "bg-danger",
+    info: "bg-info",
+    brand: "bg-brand",
+  }[tone];
+  return <span aria-hidden="true" className={`inline-block h-2 w-2 shrink-0 rounded-full ${colour}`} />;
 }
 
 /**
@@ -69,9 +140,9 @@ export function Pill({
  */
 export function ErrorPanel({ title, detail }: { title: string; detail?: string }) {
   return (
-    <div role="alert" className="rounded-xl border border-red-200 border-l-4 border-l-red-600 bg-red-50 p-3 text-sm">
-      <p className="font-semibold text-red-900">{title}</p>
-      {detail && <p className="mt-1 text-red-800">{detail}</p>}
+    <div role="alert" className="rounded-control border border-red-200 bg-danger-soft px-3 py-2.5 text-sm">
+      <p className="font-semibold text-danger">{title}</p>
+      {detail && <p className="mt-0.5 text-ink">{detail}</p>}
     </div>
   );
 }
@@ -84,23 +155,47 @@ export function ErrorPanel({ title, detail }: { title: string; detail?: string }
 export function FieldError({ id, message }: { id: string; message: string | null | undefined }) {
   if (!message) return null;
   return (
-    <p id={id} className="basis-full text-xs font-medium text-red-800">
+    <p id={id} className="mt-1 basis-full text-[0.8125rem] font-medium text-danger">
       {message}
     </p>
   );
 }
 
-export function Empty({ title, detail }: { title: string; detail?: string }) {
+/** A label above its field, help under it, the error under that. */
+export function Field({
+  label,
+  htmlFor,
+  help,
+  error,
+  errorId,
+  children,
+}: {
+  label: React.ReactNode;
+  htmlFor: string;
+  help?: React.ReactNode;
+  error?: string | null;
+  errorId?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-line-strong bg-muted/40 px-6 py-10 text-center">
-      <span aria-hidden="true" className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-full bg-surface text-black/50 ring-1 ring-line">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M22 12h-6l-2 3h-4l-2-3H2" />
-          <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
-        </svg>
-      </span>
+    <div className="space-y-1.5">
+      <label htmlFor={htmlFor} className="block text-sm font-medium text-ink">
+        {label}
+      </label>
+      {children}
+      {help && <p className="text-[0.8125rem] text-ink-subtle">{help}</p>}
+      <FieldError id={errorId ?? `${htmlFor}-error`} message={error} />
+    </div>
+  );
+}
+
+/** An empty list says what to do next, in a line or two. No illustration. */
+export function Empty({ title, detail, action }: { title: string; detail?: string; action?: React.ReactNode }) {
+  return (
+    <div className="rounded-panel border border-dashed border-line-strong px-5 py-8 text-center">
       <p className="font-medium text-ink">{title}</p>
-      {detail && <p className="mt-1 max-w-sm text-sm text-black/60">{detail}</p>}
+      {detail && <p className="mx-auto mt-1 max-w-md text-sm text-ink-muted">{detail}</p>}
+      {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
   );
 }
@@ -113,7 +208,7 @@ export function Empty({ title, detail }: { title: string; detail?: string }) {
  */
 export function ReadOnlyNotice({ text }: { text: string }) {
   return (
-    <div className="rounded-xl border border-amber-200 border-l-4 border-l-amber-500 bg-amber-50 p-3 text-sm text-amber-900">
+    <div className="rounded-control border border-amber-200 bg-warning-soft px-3 py-2.5 text-sm text-ink">
       {text}
     </div>
   );

@@ -6,6 +6,7 @@ import { advanceOrder } from "@/lib/actions";
 import { useIntentKey } from "@/lib/intent-key";
 import { ErrorPanel, FieldError } from "@/components/ui";
 import { printIfAutoPrinting } from "@/components/print-ticket";
+import { Popover } from "@/components/menus";
 import { useT } from "@/components/i18n-provider";
 import type { MessageKey } from "@/lib/i18n/translate";
 
@@ -21,6 +22,18 @@ const LABELS: Record<string, MessageKey> = {
   cancelled: "stage.cancelled",
 };
 
+/** The ticket's shorter words for the same steps. */
+const TICKET_LABELS: Record<string, MessageKey> = {
+  preparing: "pass.startCooking",
+  ready: "pass.markReady",
+  delivered: "pass.collected",
+};
+
+/** The prep-time stepper's range and step on a New ticket. */
+const PREP_MIN = 5;
+const PREP_MAX = 120;
+const PREP_STEP = 5;
+
 /**
  * The stages this order may move to.
  *
@@ -28,16 +41,26 @@ const LABELS: Record<string, MessageKey> = {
  * transitions exist or which belong to the kitchen - a portal that decided for
  * itself could let a branch mark food delivered that never left the counter.
  * An order with no allowed stages renders nothing at all.
+ *
+ * Two layouts. On the order's own page every stage is a button. On a ticket
+ * on the pass (`layout="ticket"`) the next step is one full-width button, the
+ * other stages (and cancelling) are under "More", and a New ticket has a
+ * stepper for the preparation time it is accepted with.
  */
 export function StageActions({
   orderId,
   stages,
   branchId = null,
+  layout = "page",
+  preparationMinutes = 15,
 }: {
   orderId: string;
   stages: string[];
   /** The order's branch: accepting prints its ticket when automatic printing is on for it here. */
   branchId?: string | null;
+  layout?: "page" | "ticket";
+  /** Where the ticket's stepper starts: the branch's usual preparation time. */
+  preparationMinutes?: number;
 }) {
   const t = useT();
   const [pending, startTransition] = useTransition();
@@ -48,6 +71,7 @@ export function StageActions({
   const [code, setCode] = useState<(typeof CANCEL_REASONS)[number]>(CANCEL_REASONS[0]);
   const [note, setNote] = useState("");
   const [noteMissing, setNoteMissing] = useState(false);
+  const [prep, setPrep] = useState(() => clampPrep(preparationMinutes));
   // "Another reason" asks which, in a few words (staging report, P12); for
   // the listed reasons the note stays optional.
   const needsNote = code === "other";
@@ -55,6 +79,8 @@ export function StageActions({
   if (stages.length === 0) return null;
 
   const label = (stage: string) => (LABELS[stage] ? t(LABELS[stage]) : stage);
+  const ticketLabel = (stage: string) =>
+    stage === "accepted" ? t("pass.accept", { minutes: prep }) : TICKET_LABELS[stage] ? t(TICKET_LABELS[stage]) : label(stage);
 
   function move(stage: string, cancel?: { code: string; note?: string }) {
     if (stage === "cancelled" && cancel === undefined) {
@@ -66,9 +92,10 @@ export function StageActions({
     setError(null);
     setDone(null);
     setCancelling(false);
+    const minutes = layout === "ticket" && stage === "accepted" ? prep : undefined;
 
     startTransition(async () => {
-      const result = await advanceOrder(orderId, stage, cancel, intent.key(JSON.stringify([stage, cancel ?? null])));
+      const result = await advanceOrder(orderId, stage, cancel, intent.key(JSON.stringify([stage, cancel ?? null, minutes ?? null])), minutes);
 
       if (result.ok) {
         intent.done();
@@ -83,6 +110,167 @@ export function StageActions({
     });
   }
 
+  const forward = stages.filter((stage) => stage !== "cancelled");
+  const canCancel = stages.includes("cancelled");
+
+  const cancelForm = cancelling && (
+    <div className="space-y-2 rounded-control border border-red-200 bg-danger-soft/40 p-3">
+      <label htmlFor={`cancel-${orderId}`} className="block text-sm font-medium">
+        {t("stage.cancelWhy")}
+      </label>
+      <select
+        id={`cancel-${orderId}`}
+        value={code}
+        onChange={(event) => setCode(event.target.value as (typeof CANCEL_REASONS)[number])}
+        className="min-h-10 w-full rounded-control border px-3 text-sm"
+      >
+        {CANCEL_REASONS.map((reason) => (
+          <option key={reason} value={reason}>
+            {t(`cancelReason.${reason}` as MessageKey)}
+          </option>
+        ))}
+      </select>
+      <label htmlFor={`cancel-note-${orderId}`} className={`block text-sm ${needsNote ? "font-medium" : ""}`}>
+        {needsNote ? t("stage.cancelOtherNote") : t("stage.cancelNote")}
+      </label>
+      <input
+        id={`cancel-note-${orderId}`}
+        value={note}
+        maxLength={500}
+        required={needsNote}
+        aria-invalid={noteMissing && needsNote ? true : undefined}
+        aria-describedby={noteMissing && needsNote ? `cancel-note-${orderId}-error` : undefined}
+        onChange={(event) => {
+          setNote(event.target.value);
+          setNoteMissing(false);
+        }}
+        className="min-h-10 w-full rounded-control border px-3 text-sm"
+      />
+      <FieldError id={`cancel-note-${orderId}-error`} message={noteMissing && needsNote ? t("stage.cancelOtherMissing") : null} />
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => {
+            if (needsNote && note.trim().length < 3) {
+              setNoteMissing(true);
+              return;
+            }
+            move("cancelled", { code, note: note.trim() || undefined });
+          }}
+          className="min-h-10 rounded-control bg-danger px-4 text-sm font-semibold text-surface disabled:opacity-60"
+        >
+          {t("stage.cancelSubmit")}
+        </button>
+        <button
+          type="button"
+          onClick={() => setCancelling(false)}
+          className="min-h-10 rounded-control border border-line-strong bg-surface px-4 text-sm"
+        >
+          {t("stage.cancelBack")}
+        </button>
+      </div>
+    </div>
+  );
+
+  const feedback = (
+    <>
+      {done && (
+        <p role="status" className="tl-saved rounded-control px-1 text-sm font-medium text-success">
+          {t("stage.saved", { action: done })}
+        </p>
+      )}
+      {error && <ErrorPanel title={t("stage.failed")} detail={error} />}
+    </>
+  );
+
+  if (layout === "ticket") {
+    const [next, ...others] = forward;
+    const more = [...others, ...(canCancel ? ["cancelled"] : [])];
+
+    return (
+      <div className="space-y-2">
+        {next === "accepted" && (
+          <div className="flex items-center justify-between gap-2">
+            <span id={`prep-${orderId}`} className="text-sm text-ink-muted">
+              {t("pass.readyIn")}
+            </span>
+            <div role="group" aria-labelledby={`prep-${orderId}`} className="inline-flex items-center rounded-control border border-line-strong">
+              <button
+                type="button"
+                aria-label={t("pass.lessTime")}
+                disabled={pending || prep <= PREP_MIN}
+                onClick={() => setPrep((m) => clampPrep(m - PREP_STEP))}
+                className="inline-flex h-10 w-10 items-center justify-center text-lg font-medium text-ink hover:bg-muted disabled:opacity-40"
+              >
+                −
+              </button>
+              <output aria-live="polite" className="min-w-[4.5rem] border-x border-line-strong px-2 text-center text-[0.9375rem] font-semibold tabular-nums leading-10">
+                {t("pass.minutes", { minutes: prep })}
+              </output>
+              <button
+                type="button"
+                aria-label={t("pass.moreTime")}
+                disabled={pending || prep >= PREP_MAX}
+                onClick={() => setPrep((m) => clampPrep(m + PREP_STEP))}
+                className="inline-flex h-10 w-10 items-center justify-center text-lg font-medium text-ink hover:bg-muted disabled:opacity-40"
+              >
+                +
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="flex gap-2">
+          {next ? (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => move(next)}
+              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-control bg-primary px-4 text-[0.9375rem] font-semibold text-on-primary disabled:opacity-60"
+            >
+              {pending ? t("common.working") : ticketLabel(next)}
+            </button>
+          ) : (
+            <span className="flex-1" />
+          )}
+          {more.length > 0 && (
+            <Popover
+              label={t("pass.moreActions")}
+              width="w-64"
+              buttonClassName="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control border border-line-strong bg-surface px-3 text-sm font-medium text-ink hover:bg-muted"
+              button={next ? <span aria-hidden="true" className="text-lg leading-none">⋯</span> : <span>{t("pass.moreActions")}</span>}
+            >
+              {(close) => (
+                <ul className="space-y-0.5">
+                  {more.map((stage) => (
+                    <li key={stage}>
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => {
+                          close();
+                          move(stage);
+                        }}
+                        className={`flex min-h-10 w-full items-center rounded-control px-2 text-left text-sm font-medium hover:bg-muted ${
+                          stage === "cancelled" ? "text-danger" : "text-ink"
+                        }`}
+                      >
+                        {label(stage)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Popover>
+          )}
+        </div>
+        {cancelForm}
+        {feedback}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
@@ -92,84 +280,21 @@ export function StageActions({
             type="button"
             disabled={pending}
             onClick={() => move(stage)}
-            className={`min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-60 ${
-              stage === "cancelled"
-                ? "border border-red-300 bg-white text-red-700"
-                : "bg-primary text-on-primary"
+            className={`min-h-10 rounded-control px-4 text-sm font-semibold disabled:opacity-60 ${
+              stage === "cancelled" ? "border border-red-300 bg-surface text-danger hover:bg-danger-soft" : "bg-primary text-on-primary"
             }`}
           >
             {pending ? t("common.working") : label(stage)}
           </button>
         ))}
       </div>
-
-      {cancelling && (
-        <div className="space-y-2 rounded-xl border border-red-200 p-3">
-          <label htmlFor={`cancel-${orderId}`} className="block text-sm font-medium">
-            {t("stage.cancelWhy")}
-          </label>
-          <select
-            id={`cancel-${orderId}`}
-            value={code}
-            onChange={(event) => setCode(event.target.value as (typeof CANCEL_REASONS)[number])}
-            className="min-h-11 w-full rounded-xl border border-black/15 bg-white px-3 text-sm"
-          >
-            {CANCEL_REASONS.map((reason) => (
-              <option key={reason} value={reason}>
-                {t(`cancelReason.${reason}` as MessageKey)}
-              </option>
-            ))}
-          </select>
-          <label htmlFor={`cancel-note-${orderId}`} className={`block text-sm ${needsNote ? "font-medium" : ""}`}>
-            {needsNote ? t("stage.cancelOtherNote") : t("stage.cancelNote")}
-          </label>
-          <input
-            id={`cancel-note-${orderId}`}
-            value={note}
-            maxLength={500}
-            required={needsNote}
-            aria-invalid={noteMissing && needsNote ? true : undefined}
-            aria-describedby={noteMissing && needsNote ? `cancel-note-${orderId}-error` : undefined}
-            onChange={(event) => {
-              setNote(event.target.value);
-              setNoteMissing(false);
-            }}
-            className="min-h-11 w-full rounded-xl border border-black/15 bg-white px-3 text-sm"
-          />
-          <FieldError id={`cancel-note-${orderId}-error`} message={noteMissing && needsNote ? t("stage.cancelOtherMissing") : null} />
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => {
-                if (needsNote && note.trim().length < 3) {
-                  setNoteMissing(true);
-                  return;
-                }
-                move("cancelled", { code, note: note.trim() || undefined });
-              }}
-              className="min-h-11 rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-60"
-            >
-              {t("stage.cancelSubmit")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setCancelling(false)}
-              className="min-h-11 rounded-xl border border-black/15 px-4 text-sm"
-            >
-              {t("stage.cancelBack")}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {done && (
-        <p role="status" className="text-sm text-emerald-800">
-          {t("stage.saved", { action: done })}
-        </p>
-      )}
-
-      {error && <ErrorPanel title={t("stage.failed")} detail={error} />}
+      {cancelForm}
+      {feedback}
     </div>
   );
+}
+
+function clampPrep(minutes: number): number {
+  const rounded = Math.round(minutes / PREP_STEP) * PREP_STEP;
+  return Math.min(PREP_MAX, Math.max(PREP_MIN, rounded || 15));
 }

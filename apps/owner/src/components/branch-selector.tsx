@@ -55,13 +55,14 @@ export function BranchSelector({
   const oneRestaurant = new Set(branches.map((branch) => branch.restaurant)).size <= 1;
 
   return (
-    <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+    <label className="relative flex min-w-0 shrink items-center text-sm">
       <span className="sr-only">{t("branch.label")}</span>
       <select
         value={value}
         disabled={pending}
         onChange={(event) => change(event.target.value)}
-        className="min-h-11 w-full min-w-0 rounded-lg border bg-surface px-3 py-2 text-sm font-medium disabled:opacity-60 sm:max-w-xs"
+        // A quiet select: the branch name and a chevron, no box until hovered.
+        className="min-h-10 w-full min-w-0 max-w-[11rem] [field-sizing:content] appearance-none truncate rounded-control border border-transparent bg-transparent py-2 pl-2 pr-8 text-[0.9375rem] font-medium text-ink hover:border-line-strong disabled:opacity-60 sm:max-w-[16rem]"
       >
         {branches.map((branch) => (
           <option key={branch.id} value={branch.id}>
@@ -71,7 +72,10 @@ export function BranchSelector({
         ))}
         {branches.length > 1 && <option value="all">{t("branch.all")}</option>}
       </select>
-      {pending && <span className="text-xs text-black/65">{t("branch.switching")}</span>}
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute right-2 text-ink-subtle">
+        <path d="M6 9l6 6 6-6" />
+      </svg>
+      {pending && <span className="ml-2 whitespace-nowrap text-xs text-ink-subtle">{t("branch.switching")}</span>}
     </label>
   );
 }

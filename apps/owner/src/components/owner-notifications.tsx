@@ -18,10 +18,11 @@ export function OwnerNotifications() {
       notices={pending.slice(0, 8).map((order) => ({
         href: `/orders/${order.id}`,
         tone: "attention" as const,
-        text: `${order.reference} · ${t("common.items", { count: order.item_count })} · ${money(order.total_centimes, order.currency)}`,
+        text: order.reference,
+        detail: t("shell.noticeDetail", { items: t("common.items", { count: order.item_count }), total: money(order.total_centimes, order.currency) }),
       }))}
       footer={
-        <Link href="/orders?status=live" className="flex min-h-11 items-center rounded-lg px-2 text-sm font-medium hover:bg-muted">
+        <Link href="/orders?status=live" className="flex min-h-10 items-center rounded-control px-2 text-sm font-medium hover:bg-muted">
           {pending.length > 0 ? t("shell.newOrders", { count: pending.length }) : t("shell.seeAllOrders")}
         </Link>
       }

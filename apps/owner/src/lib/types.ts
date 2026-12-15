@@ -86,6 +86,10 @@ export type OrderSummary = {
   released_at?: string | null;
   /** The customer's tip for the driver (#54). Never the restaurant's money. */
   driver_tip_centimes?: number;
+  /** The preparation time the kitchen accepted it with (restaurant ops, item 3). */
+  preparation_minutes?: number | null;
+  /** Collected by the customer, or delivered by a driver (G-131). */
+  fulfilment?: "delivery" | "pickup";
 };
 
 export type OrderLine = {

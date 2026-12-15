@@ -19,7 +19,7 @@ export function SignOutButton() {
           void signOut();
         });
       }}
-      className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60"
+      className="flex min-h-10 w-full items-center gap-3 rounded-control px-2 text-left text-sm font-medium text-danger hover:bg-danger-soft disabled:opacity-60"
     >
       {pending ? t("signOut.pending") : t("signOut.button")}
     </button>

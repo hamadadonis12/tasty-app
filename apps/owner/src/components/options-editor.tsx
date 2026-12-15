@@ -22,9 +22,9 @@ import { useT } from "@/components/i18n-provider";
 
 type Result = { ok: boolean; message: string | null };
 
-const INPUT = "min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm";
-const BUTTON = "min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-40";
-const LINK = "min-h-11 px-2 text-sm underline disabled:opacity-40";
+const INPUT = "min-h-10 rounded-control border px-3 text-sm";
+const BUTTON = "min-h-10 rounded-control bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-40";
+const LINK = "min-h-10 rounded-control px-2 text-sm font-medium text-ink-muted hover:bg-muted hover:text-ink disabled:opacity-40";
 
 function useRun() {
   const [pending, startTransition] = useTransition();
@@ -147,12 +147,12 @@ function GroupBlock({ branchId, group, canEdit }: { branchId: string; group: Mod
     : t("menu.choose", { min: group.min_select, max: group.max_select });
 
   return (
-    <li className="space-y-2 rounded-xl border border-black/10 p-3">
+    <li className="space-y-2 rounded-control border border-line p-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="min-w-0 flex-1 font-medium">
-          {group.name}{" "}
-          <span className="font-normal text-black/65">
-            {group.required ? t("menu.required") : t("menu.optional")} · {rule}
+          {group.name}
+          <span className="block text-[0.8125rem] font-normal text-ink-subtle">
+            {group.required ? t("menu.required") : t("menu.optional")}, {rule}
           </span>
         </p>
         {canEdit && (
@@ -190,7 +190,7 @@ function AddGroup({ branchId, itemId }: { branchId: string; itemId: string }) {
 
   return (
     <form
-      className="space-y-2 rounded-xl bg-black/[0.03] p-3"
+      className="space-y-3 rounded-control border border-dashed border-line-strong p-3"
       onSubmit={(event) => {
         event.preventDefault();
         if (name.trim() === "" || !Number.isInteger(maxNumber)) return;
@@ -214,8 +214,8 @@ function AddGroup({ branchId, itemId }: { branchId: string; itemId: string }) {
           onChange={(event) => setName(event.target.value)}
           className={`${INPUT} min-w-0 flex-1`}
         />
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={required} onChange={(event) => setRequired(event.target.checked)} className="h-5 w-5" />
+        <label className="flex min-h-10 items-center gap-2 text-sm">
+          <input type="checkbox" checked={required} onChange={(event) => setRequired(event.target.checked)} />
           {t("options.mustChoose")}
         </label>
         <label className="flex items-center gap-2 text-sm">
@@ -237,58 +237,79 @@ function AddGroup({ branchId, itemId }: { branchId: string; itemId: string }) {
   );
 }
 
-export function OptionsEditor({ branchId, item, canEdit }: { branchId: string; item: MenuItem; canEdit: boolean }) {
+export function OptionsEditor({
+  branchId,
+  item,
+  canEdit,
+  withRemove = true,
+}: {
+  branchId: string;
+  item: MenuItem;
+  canEdit: boolean;
+  /** The dish's side sheet shows "Remove this dish" at its own foot instead. */
+  withRemove?: boolean;
+}) {
   const t = useT();
-  const { pending, error, run } = useRun();
-  const [confirmRemove, setConfirmRemove] = useState(false);
+  const { error } = useRun();
 
   if (!canEdit && item.modifier_groups.length === 0) return null;
 
   return (
-    <details className="text-sm">
-      <summary className="min-h-11 cursor-pointer py-2 text-black/65">
-        {item.modifier_groups.length > 0
-          ? t("menu.optionGroups", { count: item.modifier_groups.length })
-          : t("options.manage")}
-      </summary>
-      <div className="mt-2 space-y-3">
-        {item.modifier_groups.length > 0 && (
-          <ul className="space-y-2">
-            {item.modifier_groups.map((group) => (
-              <GroupBlock key={group.id} branchId={branchId} group={group} canEdit={canEdit} />
-            ))}
-          </ul>
+    <div className="space-y-3 text-sm">
+      {item.modifier_groups.length > 0 ? (
+        <ul className="space-y-2">
+          {item.modifier_groups.map((group) => (
+            <GroupBlock key={group.id} branchId={branchId} group={group} canEdit={canEdit} />
+          ))}
+        </ul>
+      ) : (
+        <p className="text-ink-muted">{t("options.none")}</p>
+      )}
+
+      {canEdit && <AddGroup branchId={branchId} itemId={item.id} />}
+
+      {canEdit && withRemove && <RemoveDish branchId={branchId} item={item} />}
+
+      {error && <ErrorPanel title={t("options.failed")} detail={error} />}
+    </div>
+  );
+}
+
+/** Taking a dish off the menu of every branch, asked on the page first. */
+export function RemoveDish({ branchId, item }: { branchId: string; item: MenuItem }) {
+  const t = useT();
+  const { pending, error, run } = useRun();
+  const [confirmRemove, setConfirmRemove] = useState(false);
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {confirmRemove ? (
+          <>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => run(() => deleteItem(branchId, item.id))}
+              className="min-h-10 rounded-control bg-danger px-4 text-sm font-semibold text-surface disabled:opacity-40"
+            >
+              {t("options.removeDishConfirm", { item: item.name })}
+            </button>
+            <button type="button" onClick={() => setConfirmRemove(false)} className={LINK}>
+              {t("common.cancel")}
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmRemove(true)}
+            className="min-h-10 rounded-control border border-red-300 bg-surface px-3 text-sm font-medium text-danger hover:bg-danger-soft"
+          >
+            {t("options.removeDish")}
+          </button>
         )}
-
-        {canEdit && <AddGroup branchId={branchId} itemId={item.id} />}
-
-        {canEdit && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-black/10 pt-3">
-            {confirmRemove ? (
-              <>
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => run(() => deleteItem(branchId, item.id))}
-                  className="min-h-11 rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-40"
-                >
-                  {t("options.removeDishConfirm", { item: item.name })}
-                </button>
-                <button type="button" onClick={() => setConfirmRemove(false)} className={LINK}>
-                  {t("common.cancel")}
-                </button>
-              </>
-            ) : (
-              <button type="button" onClick={() => setConfirmRemove(true)} className={LINK}>
-                {t("options.removeDish")}
-              </button>
-            )}
-            <span className="text-xs text-black/65">{t("options.removeDishHint")}</span>
-          </div>
-        )}
-
-        {error && <ErrorPanel title={t("options.failed")} detail={error} />}
       </div>
-    </details>
+      <p className="text-[0.8125rem] text-ink-subtle">{t("options.removeDishHint")}</p>
+      {error && <ErrorPanel title={t("options.failed")} detail={error} />}
+    </div>
   );
 }

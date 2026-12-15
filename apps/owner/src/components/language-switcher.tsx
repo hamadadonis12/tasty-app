@@ -21,7 +21,7 @@ export function LanguageSwitcher() {
           const next = event.target.value;
           startTransition(() => chooseLocale(next));
         }}
-        className="min-h-11 w-full rounded-lg border px-2 text-sm disabled:opacity-60"
+        className="min-h-10 w-full rounded-control border px-2 text-sm disabled:opacity-60"
       >
         <option value="fr">Français</option>
         <option value="en">English</option>

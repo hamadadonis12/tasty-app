@@ -3,195 +3,270 @@
 import { useState, useTransition } from "react";
 
 import { saveItem, setAvailability, setInventory } from "@/lib/actions";
-import { ErrorPanel, FieldError, Pill } from "@/components/ui";
+import { ErrorPanel, FieldError } from "@/components/ui";
 import type { MenuItem } from "@/lib/types";
 import { PRICE_PROBLEM_KEYS, formatFrancs, priceProblem, toCentimes } from "@/lib/price-input";
 import { firstFor, messageLeftOver } from "@/lib/form-errors";
 import { useT } from "@/components/i18n-provider";
-import { OptionsEditor } from "@/components/options-editor";
 
-const AVAILABILITY = [
-  { value: "available", label: "menu.available" },
-  { value: "out_of_stock_until_open", label: "menu.soldOutUntilOpen" },
-  { value: "hidden", label: "menu.hidden" },
+export const AVAILABILITY = [
+  { value: "available", label: "menu.available", hint: "menu.availableHint" },
+  { value: "out_of_stock_until_open", label: "menu.soldOutUntilOpen", hint: "menu.soldOutHint" },
+  { value: "hidden", label: "menu.hidden", hint: "menu.hiddenHint" },
 ] as const;
 
+const FIELD = "min-h-10 w-full rounded-control border px-3 text-[0.9375rem]";
+
 /**
- * One dish, as this branch sells it.
+ * A dish's details: name, description and price, in the dish's side sheet.
  *
- * Two different kinds of edit live here on purpose. Availability applies the
- * moment it is chosen, because running out is the one change that cannot wait
- * - every minute it takes is another order for food that is gone. The name and
- * the price sit behind Save, because they are deliberate edits and a
- * half-finished keypress must not reach a customer's screen.
+ * These are deliberate edits, so they sit behind Save: a half-finished
+ * keypress must not reach a customer's screen. Availability is apart
+ * ({@link DishAvailability}) because running out cannot wait for a Save.
  */
-export function MenuItemRow({ branchId, item, canEdit = false }: { branchId: string; item: MenuItem; canEdit?: boolean }) {
+export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuItem; canEdit?: boolean }) {
   const t = useT();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
   const [name, setName] = useState(item.name);
+  const [description, setDescription] = useState(item.description ?? "");
   // Francs with their cents: a whole-franc box cut the cents off every price
   // on the next save, even a save that only renamed the dish (audit NF-121).
   const [francs, setFrancs] = useState(formatFrancs(item.price_centimes));
-  const [stock, setStock] = useState(item.stock_count === null ? "" : String(item.stock_count));
-  // The count this row last knew the server to hold.
-  const [knownStock, setKnownStock] = useState<number | null>(item.stock_count);
-
   const [fields, setFields] = useState<Record<string, string[]>>({});
 
   const typedCentimes = toCentimes(francs);
   const priceIssue = priceProblem(francs);
   const priceChanged = typedCentimes !== null && typedCentimes !== item.price_centimes;
   const nameChanged = name.trim() !== item.name;
-  // Said beside the box at once (staging report, item 13), and Save waits
+  const descriptionChanged = description.trim() !== (item.description ?? "").trim();
+  // Said under the box at once (staging report, item 13), and Save waits
   // until it is put right.
   const nameMessage = name.trim() === "" ? t("field.nameRequired") : firstFor(fields, "name");
   const priceMessage = priceIssue !== null ? t(PRICE_PROBLEM_KEYS[priceIssue]) : firstFor(fields, "price_centimes");
   const invalid = name.trim() === "" || priceIssue !== null;
-  const dirty = priceChanged || nameChanged || (invalid && francs !== formatFrancs(item.price_centimes));
-  const nameId = `item-${item.id}-name-error`;
-  const priceId = `item-${item.id}-price-error`;
+  const dirty = priceChanged || nameChanged || descriptionChanged || (invalid && francs !== formatFrancs(item.price_centimes));
+  const id = `item-${item.id}`;
 
-  function run(work: () => Promise<{ ok: boolean; message: string | null; fields?: Record<string, string[]> }>) {
+  function save() {
     setError(null);
     setFields({});
     setSaved(false);
 
     startTransition(async () => {
-      const result = await work();
+      // Only what changed is sent.
+      const result = await saveItem(branchId, item.id, {
+        ...(nameChanged ? { name: name.trim() } : {}),
+        ...(descriptionChanged ? { description: description.trim() } : {}),
+        ...(priceChanged && typedCentimes !== null ? { price_centimes: typedCentimes } : {}),
+      });
 
       if (result.ok) setSaved(true);
       else {
-        setError(messageLeftOver(result.message, result.fields, ["name", "price_centimes"]));
+        setError(messageLeftOver(result.message, result.fields, ["name", "price_centimes", "description"]));
         setFields(result.fields ?? {});
       }
     });
   }
 
   return (
-    // The selector reads this to warn before switching branch.
-    <div data-unsaved={dirty ? "true" : "false"} className="space-y-2">
-      <div className="flex flex-wrap items-start gap-2">
-        <div className="min-w-0 flex-1">
+    // The branch switcher and the sheet read this to warn before losing it.
+    <form
+      data-unsaved={dirty ? "true" : "false"}
+      noValidate
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (dirty && !invalid && !pending) save();
+      }}
+    >
+      <div className="space-y-1.5">
+        <label htmlFor={`${id}-name`} className="block text-sm font-medium">
+          {t("menu.itemName")}
+        </label>
+        <input
+          id={`${id}-name`}
+          aria-label={t("menu.nameOf", { item: item.name })}
+          value={name}
+          maxLength={160}
+          aria-invalid={nameMessage ? true : undefined}
+          aria-describedby={nameMessage ? `${id}-name-error` : undefined}
+          onChange={(event) => {
+            setName(event.target.value);
+            setSaved(false);
+          }}
+          className={FIELD}
+        />
+        <FieldError id={`${id}-name-error`} message={nameMessage} />
+      </div>
+
+      <div className="space-y-1.5">
+        <label htmlFor={`${id}-description`} className="block text-sm font-medium">
+          {t("menu.itemDescription")}
+        </label>
+        <textarea
+          id={`${id}-description`}
+          value={description}
+          maxLength={1000}
+          rows={3}
+          aria-invalid={firstFor(fields, "description") ? true : undefined}
+          aria-describedby={`${id}-description-help`}
+          onChange={(event) => {
+            setDescription(event.target.value);
+            setSaved(false);
+          }}
+          className={`${FIELD} py-2`}
+        />
+        <p id={`${id}-description-help`} className="text-[0.8125rem] text-ink-subtle">
+          {t("menu.descriptionHelp")}
+        </p>
+        <FieldError id={`${id}-description-error`} message={firstFor(fields, "description")} />
+      </div>
+
+      <div className="space-y-1.5">
+        <label htmlFor={`${id}-price`} className="block text-sm font-medium">
+          {t("menu.itemPrice")}
+        </label>
+        <div className="flex items-center gap-2">
           <input
-            aria-label={t("menu.nameOf", { item: item.name })}
-            value={name}
-            maxLength={160}
-            aria-invalid={nameMessage ? true : undefined}
-            aria-describedby={nameMessage ? nameId : undefined}
-            onChange={(event) => setName(event.target.value)}
-            className="min-h-11 w-full rounded-xl border border-black/15 bg-white px-3 text-sm"
+            id={`${id}-price`}
+            inputMode="decimal"
+            aria-label={t("menu.priceOf", { item: item.name })}
+            value={francs}
+            aria-invalid={priceMessage ? true : undefined}
+            aria-describedby={priceMessage ? `${id}-price-error` : undefined}
+            onChange={(event) => {
+              setFrancs(event.target.value);
+              setSaved(false);
+            }}
+            className={`${FIELD} max-w-[10rem] text-right tabular-nums`}
           />
-          <FieldError id={nameId} message={nameMessage} />
+          <span className="text-ink-muted">FC</span>
         </div>
+        <FieldError id={`${id}-price-error`} message={priceMessage} />
+      </div>
 
-        <div>
-          <label className="flex items-center gap-1 text-sm">
-            <span className="sr-only">{t("menu.priceOf", { item: item.name })}</span>
-            <input
-              inputMode="decimal"
-              value={francs}
-              aria-invalid={priceMessage ? true : undefined}
-              aria-describedby={priceMessage ? priceId : undefined}
-              onChange={(event) => setFrancs(event.target.value)}
-              className="min-h-11 w-28 rounded-xl border border-black/15 bg-white px-3 text-right text-sm tabular-nums"
-            />
-            <span className="text-black/60">FC</span>
-          </label>
-          <FieldError id={priceId} message={priceMessage} />
-        </div>
+      {error && <ErrorPanel title={t("menu.saveFailed", { item: item.name })} detail={error} />}
 
+      <div className="flex items-center justify-end gap-3">
+        {saved && !dirty && (
+          <p role="status" className="tl-saved rounded-control px-2 py-1 text-sm font-medium text-success">
+            {t("common.saved")}
+          </p>
+        )}
         <button
-          type="button"
+          type="submit"
           disabled={!dirty || invalid || pending}
-          onClick={() =>
-            run(() =>
-              // Only what changed is sent.
-              saveItem(branchId, item.id, {
-                ...(nameChanged ? { name: name.trim() } : {}),
-                ...(priceChanged && typedCentimes !== null ? { price_centimes: typedCentimes } : {}),
-              }),
-            )
-          }
-          className="min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-40"
+          className="inline-flex min-h-10 items-center rounded-control bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-40"
         >
           {pending ? t("common.saving") : t("common.save")}
         </button>
       </div>
+    </form>
+  );
+}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="text-sm">
-          <span className="sr-only">{t("menu.availabilityOf", { item: item.name })}</span>
-          <select
-            value={item.availability}
-            disabled={pending}
-            onChange={(event) =>
-              run(() => setAvailability(branchId, item.id, event.target.value))
-            }
-            className="min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm disabled:opacity-60"
-          >
-            {AVAILABILITY.map((option) => (
-              <option key={option.value} value={option.value}>
-                {t(option.label)}
-              </option>
-            ))}
-          </select>
+/**
+ * Whether the dish can be ordered here, and how many are left.
+ *
+ * Availability applies the moment it is chosen: running out is the one change
+ * that cannot wait. The stock count is saved when the box is left, and only
+ * if it changed - clicking through it is not an edit (audit NF-122).
+ */
+export function DishAvailability({ branchId, item }: { branchId: string; item: MenuItem }) {
+  const t = useT();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [stock, setStock] = useState(item.stock_count === null ? "" : String(item.stock_count));
+  // The count this sheet last knew the server to hold.
+  const [knownStock, setKnownStock] = useState<number | null>(item.stock_count);
+  const id = `item-${item.id}`;
+
+  function choose(value: string) {
+    setError(null);
+    setSaved(false);
+    startTransition(async () => {
+      const result = await setAvailability(branchId, item.id, value);
+      if (result.ok) setSaved(true);
+      else setError(result.message);
+    });
+  }
+
+  return (
+    <div className="space-y-4">
+      <fieldset>
+        <legend className="sr-only">{t("menu.availabilityOf", { item: item.name })}</legend>
+        <div className="divide-y divide-line overflow-hidden rounded-control border border-line">
+          {AVAILABILITY.map((option) => (
+            <label key={option.value} className="flex min-h-12 cursor-pointer items-start gap-3 px-3 py-2.5 has-[:checked]:bg-muted">
+              <input
+                type="radio"
+                name={`${id}-availability`}
+                value={option.value}
+                checked={item.availability === option.value}
+                disabled={pending}
+                onChange={() => choose(option.value)}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="block text-sm font-medium text-ink">{t(option.label)}</span>
+                <span className="block text-[0.8125rem] text-ink-subtle">{t(option.hint)}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="space-y-1.5">
+        <label htmlFor={`${id}-stock`} className="block text-sm font-medium">
+          {t("menu.stock")}
         </label>
+        <input
+          id={`${id}-stock`}
+          inputMode="numeric"
+          placeholder={t("menu.notCounted")}
+          value={stock}
+          aria-describedby={`${id}-stock-help`}
+          onChange={(event) => setStock(event.target.value.replace(/[^\d]/g, ""))}
+          onBlur={() => {
+            const next = stock === "" ? null : Number(stock);
 
-        <label className="flex items-center gap-1 text-sm">
-          <span className="text-black/60">{t("menu.stock")}</span>
-          <input
-            inputMode="numeric"
-            placeholder={t("menu.notCounted")}
-            value={stock}
-            onChange={(event) => setStock(event.target.value.replace(/[^\d]/g, ""))}
-            onBlur={() => {
-              const next = stock === "" ? null : Number(stock);
+            // Clicking through the box is not an edit (audit NF-122): saving
+            // the number shown at page load would undo sales since.
+            if (next === knownStock) return;
 
-              // Clicking through the box is not an edit (audit NF-122): saving
-              // the number shown at page load would undo sales since.
-              if (next === knownStock) return;
+            setError(null);
+            setSaved(false);
+            startTransition(async () => {
+              const result = await setInventory(branchId, item.id, next, item.low_stock_threshold, knownStock);
 
-              setError(null);
-              setSaved(false);
-              startTransition(async () => {
-                const result = await setInventory(branchId, item.id, next, item.low_stock_threshold, knownStock);
-
-                if (result.ok) {
-                  setKnownStock(next);
-                  setSaved(true);
-                } else {
-                  if (result.currentStockCount !== undefined) {
-                    setKnownStock(result.currentStockCount);
-                    setStock(result.currentStockCount === null ? "" : String(result.currentStockCount));
-                  }
-                  setError(result.message);
+              if (result.ok) {
+                setKnownStock(next);
+                setSaved(true);
+              } else {
+                if (result.currentStockCount !== undefined) {
+                  setKnownStock(result.currentStockCount);
+                  setStock(result.currentStockCount === null ? "" : String(result.currentStockCount));
                 }
-              });
-            }}
-            className="min-h-11 w-28 rounded-xl border border-black/15 bg-white px-3 text-sm tabular-nums"
-          />
-        </label>
-
-        {item.is_low_stock && <Pill tone="warn">{t("menu.lowStock")}</Pill>}
-        {!item.is_orderable && <Pill tone="bad">{t("menu.notOrderable")}</Pill>}
-        {item.modifier_groups.length > 0 && (
-          <Pill>
-            {t("menu.optionGroups", { count: item.modifier_groups.length })}
-          </Pill>
-        )}
+                setError(result.message);
+              }
+            });
+          }}
+          className={`${FIELD} max-w-[10rem] tabular-nums`}
+        />
+        <p id={`${id}-stock-help`} className="text-[0.8125rem] text-ink-subtle">
+          {t("menu.stockHelp")}
+        </p>
       </div>
 
-      <OptionsEditor branchId={branchId} item={item} canEdit={canEdit} />
-
       {saved && (
-        <p role="status" className="text-sm text-emerald-800">
+        <p role="status" className="tl-saved rounded-control px-2 py-1 text-sm font-medium text-success">
           {t("common.saved")}
         </p>
       )}
-
       {error && <ErrorPanel title={t("menu.saveFailed", { item: item.name })} detail={error} />}
     </div>
   );

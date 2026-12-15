@@ -8,6 +8,7 @@ import { ErrorPanel, FieldError } from "@/components/ui";
 import { PRICE_PROBLEM_KEYS, priceProblem, toCentimes } from "@/lib/price-input";
 import { messageLeftOver } from "@/lib/form-errors";
 import { useT } from "@/components/i18n-provider";
+import { SideSheet } from "@/components/side-sheet";
 
 /**
  * Restaurants build their own menu (audit NF-126).
@@ -39,28 +40,38 @@ function useRun() {
   return { pending, error, fields, run };
 }
 
-const INPUT = "min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm";
-const BUTTON = "min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-40";
+const INPUT = "min-h-10 rounded-control border px-3 text-[0.9375rem]";
+const BUTTON = "min-h-10 rounded-control bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-40";
 
-export function AddCategoryForm({ branchId, menuId }: { branchId: string; menuId?: string }) {
+export function AddCategoryForm({
+  branchId,
+  menuId,
+  stacked = false,
+  inputId = "new-category",
+}: {
+  branchId: string;
+  menuId?: string;
+  stacked?: boolean;
+  inputId?: string;
+}) {
   const t = useT();
   const { pending, error, run } = useRun();
   const [name, setName] = useState("");
 
   return (
     <form
-      className="flex flex-wrap items-center gap-2"
+      className={stacked ? "flex flex-col gap-2" : "flex flex-wrap items-center gap-2"}
       onSubmit={(event) => {
         event.preventDefault();
         if (name.trim() === "") return;
         run(() => (menuId ? createCategory(branchId, name.trim(), menuId) : createCategory(branchId, name.trim())), () => setName(""));
       }}
     >
-      <label className="sr-only" htmlFor="new-category">
+      <label className="sr-only" htmlFor={inputId}>
         {t("menu.newCategory")}
       </label>
       <input
-        id="new-category"
+        id={inputId}
         value={name}
         maxLength={120}
         placeholder={t("menu.newCategory")}
@@ -104,7 +115,7 @@ export function RemoveCategoryButton({ branchId, categoryId, categoryName }: { b
   );
 }
 
-export function AddItemForm({ branchId, categoryId }: { branchId: string; categoryId: string }) {
+export function AddItemForm({ branchId, categoryId, categoryName }: { branchId: string; categoryId: string; categoryName?: string }) {
   const t = useT();
   const { pending, error, fields, run } = useRun();
   const [open, setOpen] = useState(false);
@@ -124,90 +135,105 @@ export function AddItemForm({ branchId, categoryId }: { branchId: string; catego
   const otherError = messageLeftOver(error, fields, ["name", "price_centimes"]);
   const id = `new-item-${categoryId}`;
 
-  if (!open) {
-    return (
-      <button type="button" onClick={() => setOpen(true)} className="min-h-11 text-sm font-semibold underline">
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-control px-2 text-sm font-semibold text-brand-text hover:bg-brand-soft"
+      >
+        <span aria-hidden="true" className="text-base leading-none">+</span>
         {t("menu.addItem")}
       </button>
-    );
-  }
-
-  return (
-    <form
-      noValidate
-      className="space-y-2 rounded-xl bg-black/[0.03] p-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        setTried(true);
-        if (name.trim() === "" || priceIssue !== null || centimes === null) return;
-        run(
-          () =>
-            createItem(branchId, {
-              category_id: categoryId,
-              name: name.trim(),
-              ...(description.trim() !== "" ? { description: description.trim() } : {}),
-              price_centimes: centimes,
-            }),
-          () => {
-            setName("");
-            setDescription("");
-            setFrancs("");
-            setTried(false);
-            setOpen(false);
-          },
-        );
-      }}
-    >
-      <div className="flex flex-wrap items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <input
-            aria-label={t("menu.itemName")}
-            placeholder={t("menu.itemName")}
-            value={name}
-            maxLength={160}
-            aria-invalid={nameMessage ? true : undefined}
-            aria-describedby={nameMessage ? `${id}-name-error` : undefined}
-            onChange={(event) => setName(event.target.value)}
-            className={`${INPUT} w-full`}
-          />
-          <FieldError id={`${id}-name-error`} message={nameMessage} />
-        </div>
-        <div>
-          <label className="flex items-center gap-1 text-sm">
-            <span className="sr-only">{t("menu.itemPrice")}</span>
+      <SideSheet open={open} title={t("menu.newDish")} detail={categoryName} onClose={() => setOpen(false)}>
+        <form
+          noValidate
+          className="space-y-4"
+          data-unsaved={name.trim() !== "" || francs.trim() !== "" || description.trim() !== "" ? "true" : "false"}
+          onSubmit={(event) => {
+            event.preventDefault();
+            setTried(true);
+            if (name.trim() === "" || priceIssue !== null || centimes === null) return;
+            run(
+              () =>
+                createItem(branchId, {
+                  category_id: categoryId,
+                  name: name.trim(),
+                  ...(description.trim() !== "" ? { description: description.trim() } : {}),
+                  price_centimes: centimes,
+                }),
+              () => {
+                setName("");
+                setDescription("");
+                setFrancs("");
+                setTried(false);
+                setOpen(false);
+              },
+            );
+          }}
+        >
+          <div className="space-y-1.5">
+            <label htmlFor={`${id}-name`} className="block text-sm font-medium">
+              {t("menu.itemName")}
+            </label>
             <input
-              inputMode="decimal"
-              placeholder="0"
-              value={francs}
-              aria-invalid={priceMessage ? true : undefined}
-              aria-describedby={priceMessage ? `${id}-price-error` : undefined}
-              onChange={(event) => setFrancs(event.target.value)}
-              className={`${INPUT} w-28 text-right tabular-nums`}
+              id={`${id}-name`}
+              aria-label={t("menu.itemName")}
+              value={name}
+              maxLength={160}
+              aria-invalid={nameMessage ? true : undefined}
+              aria-describedby={nameMessage ? `${id}-name-error` : undefined}
+              onChange={(event) => setName(event.target.value)}
+              className={`${INPUT} w-full`}
             />
-            <span className="text-black/65">FC</span>
-          </label>
-          <FieldError id={`${id}-price-error`} message={priceMessage} />
-        </div>
-      </div>
-      <textarea
-        aria-label={t("menu.itemDescription")}
-        placeholder={t("menu.itemDescription")}
-        value={description}
-        maxLength={1000}
-        rows={2}
-        onChange={(event) => setDescription(event.target.value)}
-        className={`${INPUT} w-full py-2`}
-      />
-      {otherError && <ErrorPanel title={t("menu.addFailed")} detail={otherError} />}
-      <div className="flex gap-2">
-        <button type="submit" disabled={pending} className={BUTTON}>
-          {pending ? t("common.saving") : t("menu.addItem")}
-        </button>
-        <button type="button" onClick={() => setOpen(false)} className="min-h-11 px-3 text-sm underline">
-          {t("common.cancel")}
-        </button>
-      </div>
-    </form>
+            <FieldError id={`${id}-name-error`} message={nameMessage} />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor={`${id}-description`} className="block text-sm font-medium">
+              {t("menu.itemDescription")}
+            </label>
+            <textarea
+              id={`${id}-description`}
+              value={description}
+              maxLength={1000}
+              rows={3}
+              onChange={(event) => setDescription(event.target.value)}
+              className={`${INPUT} w-full py-2`}
+            />
+            <p className="text-[0.8125rem] text-ink-subtle">{t("menu.descriptionHelp")}</p>
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor={`${id}-price`} className="block text-sm font-medium">
+              {t("menu.itemPrice")}
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                id={`${id}-price`}
+                inputMode="decimal"
+                placeholder="0"
+                value={francs}
+                aria-invalid={priceMessage ? true : undefined}
+                aria-describedby={priceMessage ? `${id}-price-error` : undefined}
+                onChange={(event) => setFrancs(event.target.value)}
+                className={`${INPUT} w-40 text-right tabular-nums`}
+              />
+              <span className="text-ink-muted">FC</span>
+            </div>
+            <FieldError id={`${id}-price-error`} message={priceMessage} />
+          </div>
+          <p className="text-[0.8125rem] text-ink-subtle">{t("menu.newDishAfter")}</p>
+          {otherError && <ErrorPanel title={t("menu.addFailed")} detail={otherError} />}
+          <div className="flex justify-end gap-2 border-t border-line pt-4">
+            <button type="button" onClick={() => setOpen(false)} className="min-h-10 rounded-control px-3 text-sm font-medium text-ink-muted hover:bg-muted">
+              {t("common.cancel")}
+            </button>
+            <button type="submit" disabled={pending} className={BUTTON}>
+              {pending ? t("common.saving") : t("menu.addItem")}
+            </button>
+          </div>
+        </form>
+      </SideSheet>
+    </>
   );
 }
 
@@ -217,14 +243,16 @@ export function PhotoUpload({ branchId, itemId, itemName, imageUrl }: { branchId
   const form = useRef<HTMLFormElement>(null);
 
   return (
-    <form ref={form} className="flex flex-wrap items-center gap-2 text-sm">
+    <form ref={form} className="flex flex-wrap items-center gap-4 text-sm">
       {imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- served from the storage disk, any host
-        <img src={imageUrl} alt={t("menu.photoAlt", { item: itemName })} className="h-12 w-12 rounded-lg object-cover" />
+        <img src={imageUrl} alt={t("menu.photoAlt", { item: itemName })} className="h-24 w-24 rounded-control border border-line object-cover" />
       ) : (
-        <span className="text-black/65">{t("menu.noPhoto")}</span>
+        <span className="inline-flex h-24 w-24 items-center justify-center rounded-control border border-dashed border-line-strong px-2 text-center text-[0.8125rem] text-ink-subtle">
+          {t("menu.noPhoto")}
+        </span>
       )}
-      <label className="min-h-11 cursor-pointer rounded-xl border border-black/15 bg-white px-3 py-2.5 font-semibold">
+      <label className="inline-flex min-h-10 cursor-pointer items-center rounded-control border border-line-strong bg-surface px-3 font-medium hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand">
         {pending ? t("common.saving") : imageUrl ? t("menu.changePhoto") : t("menu.addPhoto")}
         <input
           type="file"
@@ -247,6 +275,7 @@ export function PhotoUpload({ branchId, itemId, itemName, imageUrl }: { branchId
           confirmLabel={t("menu.removePhotoConfirm", { item: itemName })}
           disabled={pending}
           onConfirm={() => run(() => removeItemPhoto(branchId, itemId))}
+          className="inline-flex min-h-10 items-center rounded-control px-3 text-sm font-medium text-danger hover:bg-danger-soft disabled:opacity-40"
         />
       )}
       {error && (

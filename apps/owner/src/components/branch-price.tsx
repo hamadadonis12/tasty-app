@@ -50,38 +50,43 @@ export function BranchPriceField({
   }
 
   return (
-    <div data-unsaved={dirty ? "true" : "false"} className="flex flex-wrap items-center gap-2 text-sm">
-      <label className="flex items-center gap-1">
-        <span>{t("branchPrice.label", { branch: branchName })}</span>
+    <div data-unsaved={dirty ? "true" : "false"} className="space-y-1.5 text-sm">
+      <label htmlFor={`branch-price-${itemId}`} className="block font-medium text-ink">
+        {t("branchPrice.label", { branch: branchName })}
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
         <input
+          id={`branch-price-${itemId}`}
           inputMode="decimal"
           aria-label={t("branchPrice.of", { item: itemName, branch: branchName })}
           placeholder={formatFrancs(menuPrice)}
           value={francs}
           aria-invalid={issue ? true : undefined}
-          aria-describedby={issue ? errorId : undefined}
+          aria-describedby={`${errorId} branch-price-${itemId}-help`}
           onChange={(event) => {
             setFrancs(event.target.value);
             setSaved(false);
           }}
-          className="min-h-11 w-28 rounded-xl border border-black/15 bg-white px-3 text-right tabular-nums"
+          className="min-h-10 w-40 rounded-control border px-3 text-right text-[0.9375rem] tabular-nums"
         />
-        <span className="text-black/60">FC</span>
-      </label>
-      <button
-        type="button"
-        disabled={!dirty || pending}
-        onClick={save}
-        className="min-h-11 rounded-xl border border-black/15 bg-white px-3 font-medium disabled:opacity-40"
-      >
-        {pending ? t("common.saving") : t("branchPrice.save")}
-      </button>
-      <span className="text-xs text-black/60">{t("branchPrice.hint")}</span>
+        <span className="text-ink-muted">FC</span>
+        <button
+          type="button"
+          disabled={!dirty || pending}
+          onClick={save}
+          className="ml-auto min-h-10 rounded-control border border-line-strong bg-surface px-3 font-medium hover:bg-muted disabled:opacity-40"
+        >
+          {pending ? t("common.saving") : t("branchPrice.save")}
+        </button>
+      </div>
+      <p id={`branch-price-${itemId}-help`} className="text-[0.8125rem] text-ink-subtle">
+        {t("branchPrice.hint")}
+      </p>
       <FieldError id={errorId} message={issue ? t(PRICE_PROBLEM_KEYS[issue]) : null} />
       {saved && (
-        <span role="status" className="text-emerald-800">
+        <p role="status" className="tl-saved rounded-control px-2 py-1 font-medium text-success">
           {t("branchPrice.saved")}
-        </span>
+        </p>
       )}
       {error && <ErrorPanel title={t("branchPrice.failed")} detail={error} />}
     </div>

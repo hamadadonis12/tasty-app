@@ -24,10 +24,10 @@ export function SoundToggle() {
       // On a phone only the speaker shows: the button still needs a name (S15).
       aria-label={soundOn ? t("live.soundOn") : t("live.soundOff")}
       title={soundOn ? t("live.soundOnHint") : t("live.soundOffHint")}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-black/70 hover:bg-muted hover:text-ink aria-pressed:text-ink"
+      className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-control px-2 text-sm font-medium text-ink-muted hover:bg-muted hover:text-ink aria-pressed:text-ink"
     >
       <BellIcon muted={!soundOn} />
-      <span className="hidden md:inline">{soundOn ? t("live.soundOn") : t("live.soundOff")}</span>
+      <span className="hidden 2xl:inline">{soundOn ? t("live.soundOn") : t("live.soundOff")}</span>
     </button>
   );
 }

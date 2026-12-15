@@ -4,6 +4,9 @@ import { EnvironmentBanner } from "@/components/environment-banner";
 import { I18nProvider } from "@/components/i18n-provider";
 import { getLocale } from "@/lib/i18n/server";
 
+import "@fontsource-variable/instrument-sans";
+import "@fontsource-variable/bricolage-grotesque";
+
 import "./globals.css";
 
 export const metadata: Metadata = {
