@@ -928,3 +928,5 @@ require __DIR__.'/api_driver_ops.php';
 require __DIR__.'/api_admin_team.php';
 // Console tools from the staging test report: emails sent, resend invitation.
 require __DIR__.'/api_admin_tools.php';
+// Fleet partners: the fleet portal and the console's fleet pages (docs/fleet/README.md).
+require __DIR__.'/api_fleet.php';

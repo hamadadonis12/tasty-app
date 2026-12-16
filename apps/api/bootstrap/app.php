@@ -20,6 +20,7 @@ use App\Http\Middleware\RequireAllowedAdminNetwork;
 use App\Http\Middleware\RequireFeature;
 use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\ResolvesDriver;
+use App\Http\Middleware\ResolvesFleet;
 use App\Http\Middleware\ResolvesOptionalCustomer;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\UseReadReplica;
@@ -127,6 +128,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active' => EnsureAccountIsActive::class,
             'driver' => ResolvesDriver::class,
+            'fleet' => ResolvesFleet::class,
             'admin-two-factor' => RequireTwoFactorForAdmins::class,
             // The admin API only from an address allowed into the admin
             // console (docs/ops/admin-vpn.md).

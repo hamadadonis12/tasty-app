@@ -1,0 +1,327 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Drivers;
+
+use App\Application\Accounts\PasswordSetup;
+use App\Application\Audit\AuditLogger;
+use App\Domain\Accounts\Role;
+use App\Domain\Customers\PhoneNumber;
+use App\Domain\Drivers\FleetRoster;
+use App\Domain\Drivers\KycStatus;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\City;
+use App\Models\Driver;
+use App\Models\FleetMember;
+use App\Models\FleetPartner;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Fleet partners: courier companies whose own drivers deliver TastyLife
+ * orders (docs/fleet/README.md).
+ *
+ * TastyLife creates a fleet and its first login in the admin console, and
+ * decides which approved drivers work for it. The fleet's people run their
+ * drivers in the fleet portal: they may bring in drivers who signed up in
+ * the driver app and are still waiting for approval, pause and resume their
+ * own drivers, and let a driver go. A fleet never takes an approved
+ * TastyLife driver by itself, and never decides a driver's KYC.
+ *
+ * Every change is audited. A suspended fleet's drivers get no orders
+ * (Driver::worksForDispatch) and its people cannot use the portal.
+ */
+final class Fleets implements FleetRoster
+{
+    /** A driver who left a fleet: no orders until TastyLife decides. */
+    public const UNASSIGNED = 'unassigned';
+
+    public function __construct(private readonly AuditLogger $audit) {}
+
+    /** @param  array{name: string, city_id: string, contact_name?: ?string, contact_phone?: ?string, contact_email?: ?string, require_shift?: bool}  $data */
+    public function create(array $data, User $actor): FleetPartner
+    {
+        $city = City::query()->where('public_id', $data['city_id'])->firstOr(fn () => throw DomainException::of(ErrorCode::ValidationFailed, [
+            'city_id' => [__('Choose a city.')],
+        ]));
+
+        $this->refuseDuplicateName((int) $city->id, $data['name']);
+
+        return DB::transaction(function () use ($data, $city, $actor): FleetPartner {
+            $fleet = FleetPartner::create([
+                'name' => trim($data['name']),
+                'city_id' => $city->id,
+                'contact_name' => $data['contact_name'] ?? null,
+                'contact_phone' => $data['contact_phone'] ?? null,
+                'contact_email' => isset($data['contact_email']) ? mb_strtolower($data['contact_email']) : null,
+                'require_shift' => (bool) ($data['require_shift'] ?? false),
+                'created_by' => $actor->id,
+            ]);
+
+            $this->audit->record('fleet.created', $fleet, $actor, after: ['name' => $fleet->name, 'city' => $city->name]);
+
+            return $fleet;
+        });
+    }
+
+    /** @param  array{name?: string, contact_name?: ?string, contact_phone?: ?string, contact_email?: ?string, require_shift?: bool}  $data */
+    public function update(FleetPartner $fleet, array $data, User $actor): FleetPartner
+    {
+        if (isset($data['name'])) {
+            $this->refuseDuplicateName((int) $fleet->city_id, $data['name'], (int) $fleet->id);
+            $data['name'] = trim($data['name']);
+        }
+        if (array_key_exists('contact_email', $data) && $data['contact_email'] !== null) {
+            $data['contact_email'] = mb_strtolower($data['contact_email']);
+        }
+
+        $before = $fleet->only(array_keys($data));
+        $fleet->fill($data)->save();
+        $this->audit->record('fleet.updated', $fleet, $actor, before: $before, after: $fleet->only(array_keys($data)));
+
+        return $fleet;
+    }
+
+    public function suspend(FleetPartner $fleet, string $reason, User $actor): FleetPartner
+    {
+        $fleet->forceFill(['status' => 'suspended', 'suspended_reason' => $reason, 'suspended_at' => now()])->save();
+        $this->audit->record('fleet.suspended', $fleet, $actor, $reason);
+
+        return $fleet;
+    }
+
+    public function reactivate(FleetPartner $fleet, string $reason, User $actor): FleetPartner
+    {
+        $fleet->forceFill(['status' => 'active', 'suspended_reason' => null, 'suspended_at' => null])->save();
+        $this->audit->record('fleet.reactivated', $fleet, $actor, $reason);
+
+        return $fleet;
+    }
+
+    /**
+     * Give someone a fleet portal login (an owner or a dispatcher). A new
+     * account gets an email to set its password; an existing login may join
+     * only if it is a fleet manager without a fleet.
+     *
+     * @return array{member: FleetMember, invitation_sent: bool}
+     */
+    public function addMember(FleetPartner $fleet, string $name, string $email, string $role, User $actor): array
+    {
+        $email = mb_strtolower(trim($email));
+
+        $member = DB::transaction(function () use ($fleet, $name, $email, $role, $actor): FleetMember {
+            $user = User::query()->where('email', $email)->first();
+
+            if ($user !== null && (! $user->hasRole(Role::FleetManager->value) || FleetMember::query()->where('user_id', $user->id)->exists())) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'email' => [__('This email already has a TastyLife account. Use another email.')],
+                ]);
+            }
+
+            if ($user === null) {
+                $user = User::create([
+                    'name' => trim($name),
+                    'email' => $email,
+                    // Unusable until the invitation is accepted.
+                    'password' => Str::random(48),
+                ]);
+                $user->assignRole(Role::FleetManager->value);
+            }
+
+            $member = FleetMember::create([
+                'fleet_partner_id' => $fleet->id,
+                'user_id' => $user->id,
+                'role' => $role,
+            ]);
+
+            $this->audit->record('fleet.member.added', $member, $actor, after: ['email' => $email, 'role' => $role, 'fleet' => $fleet->name]);
+
+            return $member;
+        });
+
+        // After the commit: a failed email never undoes the login.
+        $sent = app(PasswordSetup::class)->invite($member->user, $actor);
+
+        return ['member' => $member, 'invitation_sent' => $sent];
+    }
+
+    /**
+     * Take a login off the fleet. Its sessions end at once. The fleet's last
+     * owner stays, so there is always someone who can manage the team.
+     */
+    public function removeMember(FleetMember $member, User $actor): void
+    {
+        if ($member->isOwner() && FleetMember::query()->where('fleet_partner_id', $member->fleet_partner_id)->where('role', FleetMember::OWNER)->count() === 1) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'member' => [__('A fleet always keeps one owner. Add another owner first.')],
+            ]);
+        }
+
+        DB::transaction(function () use ($member, $actor): void {
+            $user = $member->user;
+            $member->delete();
+            $user?->tokens()->delete();
+            $this->audit->record('fleet.member.removed', $member, $actor, before: ['email' => $user?->email, 'role' => $member->role]);
+        });
+    }
+
+    /**
+     * TastyLife moves a driver to a fleet, or (null) back to TastyLife's own
+     * drivers. Not while the driver is carrying an order.
+     */
+    public function assignDriver(Driver $driver, ?FleetPartner $fleet, string $reason, User $actor): Driver
+    {
+        if ($fleet !== null && (int) $fleet->city_id !== (int) $driver->getAttribute('city_id')) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'fleet_id' => [__('The driver works in another city than this fleet.')],
+            ]);
+        }
+
+        $this->refuseWhileDelivering($driver);
+        $before = ['managed_by' => $driver->managed_by, 'fleet_partner_id' => $driver->getAttribute('fleet_partner_id')];
+
+        $driver->forceFill([
+            'managed_by' => $fleet === null ? 'tastylife' : 'fleet',
+            'fleet_partner_id' => $fleet?->id,
+            'fleet_paused_at' => null,
+            'fleet_paused_reason' => null,
+        ])->save();
+
+        $this->audit->record('fleet.driver.assigned', $driver, $actor, $reason, $before, [
+            'managed_by' => $driver->managed_by,
+            'fleet' => $fleet?->name,
+        ]);
+
+        return $driver;
+    }
+
+    /**
+     * The fleet brings in a driver it recruited: someone who signed up in
+     * the driver app and is still waiting for TastyLife's approval, and who
+     * works for nobody yet. TastyLife still checks their papers.
+     */
+    public function claimNewDriver(FleetPartner $fleet, string $phone, User $actor): Driver
+    {
+        $number = PhoneNumber::tryParse($phone);
+        $user = $number === null ? null : User::wherePhone($number->e164)->first();
+        $driver = $user === null ? null : Driver::query()->where('user_id', $user->id)->first();
+
+        if ($driver === null) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'phone' => [__('No driver signed up with this number. Ask them to sign up in the TastyLife Driver app first.')],
+            ]);
+        }
+
+        if ($driver->getAttribute('fleet_partner_id') !== null) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'phone' => [(int) $driver->getAttribute('fleet_partner_id') === (int) $fleet->id
+                    ? __('This driver is already in your fleet.')
+                    : __('This driver works for another fleet.')],
+            ]);
+        }
+
+        if ($driver->kyc_status !== KycStatus::Pending || (int) $driver->getAttribute('city_id') !== (int) $fleet->city_id) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'phone' => [__('Only new drivers waiting for approval in your city can be added here. Ask TastyLife to move an approved driver to your fleet.')],
+            ]);
+        }
+
+        $driver->forceFill(['managed_by' => 'fleet', 'fleet_partner_id' => $fleet->id])->save();
+        $this->audit->record('fleet.driver.claimed', $driver, $actor, after: ['fleet' => $fleet->name]);
+
+        return $driver;
+    }
+
+    /** The fleet stops sending one of its drivers orders, for now. */
+    public function pause(Driver $driver, string $reason, User $actor): Driver
+    {
+        $driver->forceFill(['fleet_paused_at' => now(), 'fleet_paused_reason' => $reason])->save();
+        $this->audit->record('fleet.driver.paused', $driver, $actor, $reason);
+
+        return $driver;
+    }
+
+    public function resume(Driver $driver, User $actor): Driver
+    {
+        $driver->forceFill(['fleet_paused_at' => null, 'fleet_paused_reason' => null])->save();
+        $this->audit->record('fleet.driver.resumed', $driver, $actor);
+
+        return $driver;
+    }
+
+    /**
+     * The driver no longer works for the fleet. They get no orders until
+     * TastyLife moves them to its own drivers or to another fleet.
+     */
+    public function release(Driver $driver, string $reason, User $actor): Driver
+    {
+        $this->refuseWhileDelivering($driver);
+        $fleetId = $driver->getAttribute('fleet_partner_id');
+
+        $driver->forceFill([
+            'managed_by' => self::UNASSIGNED,
+            'fleet_partner_id' => null,
+            'fleet_paused_at' => null,
+            'fleet_paused_reason' => null,
+            'availability' => 'offline',
+        ])->save();
+
+        $this->audit->record('fleet.driver.released', $driver, $actor, $reason, ['fleet_partner_id' => $fleetId]);
+
+        return $driver;
+    }
+
+    /** The fleet a portal login runs, with its role, or null. */
+    public function membershipOf(User $user): ?FleetMember
+    {
+        return FleetMember::query()->where('user_id', $user->id)->with('fleet.city')->first();
+    }
+
+    /** One of the fleet's own drivers, or not found. */
+    public function driverOf(int $fleetId, string $driverPublicId): Driver
+    {
+        return Driver::query()->where('fleet_partner_id', $fleetId)->where('public_id', $driverPublicId)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+    }
+
+    public function driverIdIn(int $fleetId, string $driverPublicId): ?int
+    {
+        $id = Driver::query()->where('fleet_partner_id', $fleetId)->where('public_id', $driverPublicId)->value('id');
+
+        return $id === null ? null : (int) $id;
+    }
+
+    public function fleetIdOf(string $fleetPublicId): ?int
+    {
+        $id = FleetPartner::query()->where('public_id', $fleetPublicId)->value('id');
+
+        return $id === null ? null : (int) $id;
+    }
+
+    public function fleetIdOfDriver(int $driverId): ?int
+    {
+        $id = Driver::query()->whereKey($driverId)->value('fleet_partner_id');
+
+        return $id === null ? null : (int) $id;
+    }
+
+    private function refuseWhileDelivering(Driver $driver): void
+    {
+        if ($driver->hasActiveDelivery()) {
+            throw DomainException::of(ErrorCode::DriverHasActiveDelivery, [], __('The driver is carrying an order. Try again when it is delivered.'));
+        }
+    }
+
+    private function refuseDuplicateName(int $cityId, string $name, ?int $except = null): void
+    {
+        $taken = FleetPartner::query()->where('city_id', $cityId)->whereRaw('lower(name) = ?', [mb_strtolower(trim($name))])
+            ->when($except !== null, fn ($q) => $q->whereKeyNot($except))->exists();
+
+        if ($taken) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['name' => [__('A fleet with this name already works in this city.')]]);
+        }
+    }
+}

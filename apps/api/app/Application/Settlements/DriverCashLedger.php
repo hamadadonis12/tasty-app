@@ -133,6 +133,41 @@ final class DriverCashLedger implements DriverCash
     }
 
     /**
+     * The driver gave cash to their fleet partner (docs/fleet/README.md).
+     * Their balance goes down exactly as for a hand-in to TastyLife; the
+     * fleet now holds it (FleetCash). Never more than the driver holds.
+     * Called inside FleetCash's transaction.
+     */
+    public function handedToFleet(int $driverId, int $fleetId, int $amountMinor, string $currency, User $actor, ?string $note): DriverCashEntry
+    {
+        if ($amountMinor <= 0) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['amount_minor' => [__('Enter the amount handed in.')]]);
+        }
+
+        $this->lock($driverId);
+        $held = $this->heldIn($driverId, $currency);
+
+        if ($amountMinor > $held) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'amount_minor' => [__('The driver holds only :amount in this currency.', ['amount' => number_format(intdiv(max(0, $held), 100), 0, ',', ' ')])],
+                'held_minor' => $held,
+            ]);
+        }
+
+        return DriverCashEntry::create([
+            'driver_id' => $driverId,
+            'kind' => 'handed_to_fleet',
+            'fleet_partner_id' => $fleetId,
+            'amount_minor' => -$amountMinor,
+            'currency' => $currency,
+            'actor_id' => $actor->getKey(),
+            'note' => $note,
+            'occurred_at' => now(),
+            'created_at' => now(),
+        ]);
+    }
+
+    /**
      * Take what the driver holds off a statement's payout, up to the payout.
      * Called inside the statement's transaction.
      *

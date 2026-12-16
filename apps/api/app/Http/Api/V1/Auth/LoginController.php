@@ -256,15 +256,15 @@ final class LoginController extends Controller
      *
      * Decided by the account's role first, not only by the name the client
      * sends (review L1): an administrator who sent device_name "x" got a
-     * 30-day token. Administrators always get 4 hours, restaurant owners and
-     * staff 12, whatever the device is called.
+     * 30-day token. Administrators always get 4 hours, restaurant owners,
+     * staff and fleet managers 12, whatever the device is called.
      */
     private static function expiryFor(User $user, string $deviceName): ?\DateTimeInterface
     {
         return match (true) {
             $user->isAdmin(), str_starts_with($deviceName, 'admin-console') => now()->addHours(4),
-            $user->hasAnyRole([Role::RestaurantOwner->value, Role::RestaurantStaff->value]),
-            str_starts_with($deviceName, 'owner-portal') => now()->addHours(12),
+            $user->hasAnyRole([Role::RestaurantOwner->value, Role::RestaurantStaff->value, Role::FleetManager->value]),
+            str_starts_with($deviceName, 'owner-portal'), str_starts_with($deviceName, 'fleet-portal') => now()->addHours(12),
             default => null,
         };
     }

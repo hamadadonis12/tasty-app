@@ -101,7 +101,7 @@ final class PasswordSetup
      */
     public function resendInvitation(User $user, User $by): bool
     {
-        if (! $user->hasAnyRole([Role::TastyLifeAdmin->value, Role::RestaurantOwner->value, Role::RestaurantStaff->value])) {
+        if (! $user->hasAnyRole([Role::TastyLifeAdmin->value, Role::RestaurantOwner->value, Role::RestaurantStaff->value, Role::FleetManager->value])) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
                 'user' => [__('Only restaurant owners, restaurant staff and administrators are invited by email.')],
             ]);
@@ -305,9 +305,12 @@ final class PasswordSetup
      */
     private function link(User $user, string $token, string $kind): string
     {
-        $base = $user->isAdmin()
-            ? config('services.portals.admin_url')
-            : config('services.portals.owner_url');
+        $base = match (true) {
+            $user->isAdmin() => config('services.portals.admin_url'),
+            // Fleet partners set their password on the fleet portal (docs/fleet/README.md).
+            $user->hasRole(Role::FleetManager->value) => config('services.portals.fleet_url'),
+            default => config('services.portals.owner_url'),
+        };
 
         return $base.'/set-password?'.http_build_query([
             'token' => $token,

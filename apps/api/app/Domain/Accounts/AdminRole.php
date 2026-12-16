@@ -159,6 +159,8 @@ enum AdminRole: string
                 Permission::AdminReportView,
                 Permission::AdminEarningsView,
                 Permission::AdminContactReveal,
+                // Courier companies working in the city (docs/fleet/README.md).
+                Permission::AdminFleetManage,
             ],
 
             self::RestaurantOnboarding => [

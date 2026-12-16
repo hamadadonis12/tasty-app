@@ -14,6 +14,7 @@ use App\Application\Devices\PushDevicesPersonalData;
 use App\Application\Devices\PushResultHandler;
 use App\Application\Disputes\DisputeMoneyGivenBack;
 use App\Application\Drivers\CustomerFacingDrivers;
+use App\Application\Drivers\Fleets;
 use App\Application\Growth\LiveRestaurantCodes;
 use App\Application\Integrations\CurrentStoreControls;
 use App\Application\Integrations\PosEndpointRules;
@@ -56,6 +57,7 @@ use App\Domain\Deliveries\DriverPayouts;
 use App\Domain\Deliveries\DropoffPoints;
 use App\Domain\Disputes\MoneyGivenBack;
 use App\Domain\Drivers\DriverCards;
+use App\Domain\Drivers\FleetRoster;
 use App\Domain\Menus\PopularDishes;
 use App\Domain\Notifications\OrderUpdatePreferences;
 use App\Domain\Orders\DeliveryEstimates;
@@ -282,6 +284,9 @@ class AppServiceProvider extends ServiceProvider
         // The cash a driver holds: Fulfilment records and shows it, Payments
         // keeps the ledger (review F4).
         $this->app->bind(DriverCash::class, DriverCashLedger::class);
+        // Which drivers work for a fleet partner, for Payments when a fleet
+        // takes cash from its drivers: Drivers answers (docs/fleet/README.md).
+        $this->app->bind(FleetRoster::class, Fleets::class);
         // Until when the customer may call the driver, on the customer's
         // order and tracking: Ordering asks, Fulfilment answers with the rule
         // its call endpoint applies (docs/ops/in-app-calls.md).
@@ -883,7 +888,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         return $user instanceof User
-            && $user->hasAnyRole([Role::TastyLifeAdmin->value, Role::RestaurantOwner->value, Role::RestaurantStaff->value]);
+            && $user->hasAnyRole([Role::TastyLifeAdmin->value, Role::RestaurantOwner->value, Role::RestaurantStaff->value, Role::FleetManager->value]);
     }
 
     /** The public prefix of a partner key, from either header the partner API accepts. */

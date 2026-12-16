@@ -62,6 +62,8 @@ final class CrossModuleForeignKeysTest extends TestCase
         'driver_kyc_events.actor_id -> users',
         'drivers.kyc_decided_by -> users',
         'drivers.user_id -> users',
+        // A fleet portal login goes with its account (docs/fleet/README.md).
+        'fleet_members.user_id -> users',
         // Fulfilment -> Drivers
         'deliveries.driver_id -> drivers',
         'delivery_failures.driver_id -> drivers',
