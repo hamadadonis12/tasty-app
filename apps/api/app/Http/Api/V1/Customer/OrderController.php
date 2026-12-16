@@ -307,6 +307,10 @@ final class OrderController extends Controller
             'tip_centimes' => ['nullable', 'integer', 'min:0', 'max:100000000'],
             // Leave it at the door (feature #41); only for an order paid online.
             'leave_at_door' => ['nullable', 'boolean'],
+            // Paid from the wallet, in the order's minor unit (docs/ops/
+            // wallet.md): up to what there is to pay; the rest by the
+            // payment_method. Refused when the wallet is off or short.
+            'wallet_centimes' => ['nullable', 'integer', 'min:0', 'max:100000000000'],
         ] + $this->lineRules());
 
         $customer = $this->customer($request);
@@ -344,6 +348,7 @@ final class OrderController extends Controller
             scheduledFor: isset($validated['scheduled_for']) ? CarbonImmutable::parse((string) $validated['scheduled_for']) : null,
             tipCentimes: (int) ($validated['tip_centimes'] ?? 0),
             leaveAtDoor: (bool) ($validated['leave_at_door'] ?? false),
+            walletCentimes: (int) ($validated['wallet_centimes'] ?? 0),
         );
 
         return ApiResponse::data(CustomerOrderResource::make($order), status: 201);

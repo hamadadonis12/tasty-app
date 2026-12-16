@@ -341,6 +341,8 @@ class CustomerOrder {
     this.canCancel,
     this.tipCentimes = 0,
     this.amountDueCentimes,
+    this.walletPaidCentimes = 0,
+    this.leftToPayCentimes,
     this.tipCanAddUntil,
     this.tipOptions,
     this.leaveAtDoor = false,
@@ -406,6 +408,9 @@ class CustomerOrder {
       // The driver's tip and what is paid in all (tracker #54).
       tipCentimes: json['tip_centimes'] as int? ?? 0,
       amountDueCentimes: json['amount_due_centimes'] as int?,
+      // Paid from the wallet at checkout, and what is left (docs/ops/wallet.md).
+      walletPaidCentimes: json['wallet_paid_centimes'] as int? ?? 0,
+      leftToPayCentimes: json['left_to_pay_centimes'] as int?,
       tipCanAddUntil: _parseDate(tip?['can_add_until']),
       tipOptions: tip?['options'] is Map
           ? TipOptions.fromJson((tip!['options'] as Map).cast<String, dynamic>())
@@ -538,6 +543,13 @@ class CustomerOrder {
   /// What the customer pays in all: the total and a tip chosen at checkout.
   final int? amountDueCentimes;
 
+  /// The part paid from the wallet at checkout (docs/ops/wallet.md).
+  final int walletPaidCentimes;
+
+  /// What is left to pay by cash or mobile money once the wallet part is
+  /// taken off; null from an API that does not send it.
+  final int? leftToPayCentimes;
+
   /// Until when a tip may still be added after delivery; null when it may not.
   final DateTime? tipCanAddUntil;
 
@@ -622,7 +634,7 @@ class CustomerOrder {
       value is String && value.startsWith('https://') ? value : null;
 
   /// Waiting for a payment that can still be made now.
-  bool get canPayNow => awaitingPayment && status != 'cancelled' && amountDue > 0;
+  bool get canPayNow => awaitingPayment && status != 'cancelled' && leftToPay > 0;
 
   bool get isPickup => fulfilment == 'pickup';
 
@@ -631,6 +643,10 @@ class CustomerOrder {
   /// What is paid for the order: [amountDueCentimes], or the total from an
   /// API that does not send it.
   int get amountDue => amountDueCentimes ?? totalCentimes;
+
+  /// What is charged by mobile money or collected in cash: [amountDue] less
+  /// the part paid from the wallet.
+  int get leftToPay => leftToPayCentimes ?? (amountDue - walletPaidCentimes);
 
   /// Whether the customer can tip the driver now, after delivery.
   bool canTipAt(DateTime now) =>

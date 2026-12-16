@@ -134,3 +134,34 @@ test('everything else is still a notification Firebase displays', async () => {
   assert.equal(sent.android.ttl, undefined);
   assert.equal(sent.apns.payload.aps['interruption-level'], undefined);
 });
+
+test('live updates: a silent order card update shows nothing and wakes the app quietly', async () => {
+  const { fetch, calls } = fakeFetch([signedIn, () => json(200, { name: 'm' })]);
+  await new FcmSender(serviceAccount(), fetch).send({
+    delivery: notification().deliveries[0]!,
+    data: { type: 'order.card', order_id: 'o-1', status: 'picked_up', eta_at: '2026-12-16T10:00:00Z' },
+  });
+
+  const body = JSON.parse(String(calls[1]!.init.body)).message;
+  assert.equal(body.notification, undefined, 'nothing is shown');
+  assert.equal(body.android.priority, 'high');
+  assert.equal(body.apns.headers['apns-push-type'], 'background');
+  assert.equal(body.apns.payload.aps['content-available'], 1);
+  assert.equal(body.data.type, 'order.card');
+});
+
+test('live updates: an order\'s new status also wakes a closed iPhone app for its widget', async () => {
+  const { fetch, calls } = fakeFetch([signedIn, () => json(200, { name: 'm' }), signedIn, () => json(200, { name: 'm' })]);
+  const sender = new FcmSender(serviceAccount(), fetch);
+  await sender.send({ delivery: notification().deliveries[0]!, data: { type: 'order.changed', order_id: 'o-1', status: 'preparing' } });
+
+  const body = JSON.parse(String(calls[1]!.init.body)).message;
+  assert.deepEqual(body.notification, { title: 'On its way', body: 'Your driver left' });
+  assert.equal(body.apns.payload.aps['content-available'], 1);
+  assert.equal(body.apns.payload.aps.sound, 'default');
+
+  // Anything else is not woken for.
+  await sender.send(message());
+  const other = JSON.parse(String(calls[calls.length - 1]!.init.body)).message;
+  assert.equal(other.apns.payload.aps['content-available'], undefined);
+});

@@ -1,5 +1,5 @@
 import { createSign } from 'node:crypto';
-import { isCallEnded, isDeliveryOffer, isIncomingCall, notificationImage, safeFetch, secondsLeft, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
+import { isCallEnded, isDeliveryOffer, isIncomingCall, isOrderCard, isOrderChanged, notificationImage, safeFetch, secondsLeft, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
 
 /**
  * Firebase Cloud Messaging, HTTP v1. Sends to iPhones (through Apple's
@@ -133,7 +133,7 @@ export class FcmSender implements Sender {
      * An in-app call stopped ringing (docs/ops/in-app-calls.md): silent, so
      * the app, woken, takes its incoming call screen down. Never shown.
      */
-    if (isCallEnded(data)) {
+    if (isCallEnded(data) || isOrderCard(data)) {
       const ttl = secondsLeft(expiresAt, this.now());
       return {
         token: delivery.token,
@@ -151,14 +151,18 @@ export class FcmSender implements Sender {
       // A campaign's picture: FCM shows it on Android, and on iPhones through
       // a notification service extension (mutable-content).
       const image = notificationImage(data);
+      // An order's new status also wakes a closed iPhone app for a moment,
+      // so the home screen widget follows (AppDelegate.swift,
+      // docs/ops/live-updates.md).
+      const wake = isOrderChanged(data) ? { 'content-available': 1 } : {};
       return {
         token: delivery.token,
         notification: { title: delivery.title, body: delivery.body, ...(image ? { image } : {}) },
         data,
         android: { priority: 'high', notification: { sound: 'default' } },
         apns: image
-          ? { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default', 'mutable-content': 1 } }, fcm_options: { image } }
-          : { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default' } } },
+          ? { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default', 'mutable-content': 1, ...wake } }, fcm_options: { image } }
+          : { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default', ...wake } } },
       };
     }
 

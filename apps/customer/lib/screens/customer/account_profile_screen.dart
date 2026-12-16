@@ -14,6 +14,7 @@ import '../../features/auth/auth_gate.dart';
 import '../../features/auth/sign_in_invitation.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/trust/signed_in_devices_screen.dart';
+import '../../features/wallet/wallet_screen.dart';
 import '../../state/app_state.dart';
 import 'appearance_settings_screen.dart';
 import 'edit_profile_screen.dart';
@@ -313,8 +314,11 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                       value: signedIn && AppState.instance.addresses.isNotEmpty ? '${AppState.instance.addresses.length}' : null,
                       onTap: () => _push(context, const SavedAddressesScreen()),
                     ),
-                    // No "Payment methods" entry: there are no saved payment
-                    // methods. The network is chosen at checkout.
+                    // The wallet (docs/ops/wallet.md): only for a signed-in
+                    // customer, and only while it is switched on.
+                    if (signedIn) const _WalletTile(),
+                    // Saved cards live in the wallet; the mobile-money
+                    // network is chosen at checkout.
                     if (signedIn) ...[
                       // What the customer agrees to (close-out A6).
                       _Tile(
@@ -513,6 +517,29 @@ class _Group extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The Wallet row, with the balance; hidden while the wallet is off.
+class _WalletTile extends StatelessWidget {
+  const _WalletTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final wallet = CustomerServices.instance.wallet;
+    if (wallet == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: wallet,
+      builder: (context, _) => !wallet.isVisible
+          ? const SizedBox.shrink()
+          : _Tile(
+              key: const Key('account-wallet'),
+              icon: Icons.account_balance_wallet_outlined,
+              title: tr('Wallet'),
+              value: formatMoney(wallet.balance, wallet.summary?.currency ?? 'CDF'),
+              onTap: () => _push(context, const WalletScreen()),
+            ),
     );
   }
 }

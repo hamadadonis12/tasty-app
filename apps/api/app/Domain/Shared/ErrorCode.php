@@ -85,6 +85,11 @@ enum ErrorCode: string
     case CallNotAllowed = 'CALL_NOT_ALLOWED';
     // Chat between customer and driver (docs/ops/order-chat.md): details.reason says why.
     case ChatNotAllowed = 'CHAT_NOT_ALLOWED';
+    // The customer wallet (docs/ops/wallet.md): switched off, not enough
+    // money, or over a limit (details.limit says which).
+    case WalletUnavailable = 'WALLET_UNAVAILABLE';
+    case WalletInsufficientFunds = 'WALLET_INSUFFICIENT_FUNDS';
+    case WalletLimitReached = 'WALLET_LIMIT_REACHED';
 
     // --- Transport-level refusals that used to surface as 500 ---------------
     case CsrfTokenMismatch = 'CSRF_TOKEN_MISMATCH';
@@ -139,6 +144,9 @@ enum ErrorCode: string
             self::ProofPhotoRequired,
             self::CallNotAllowed,
             self::ChatNotAllowed,
+            self::WalletUnavailable,
+            self::WalletInsufficientFunds,
+            self::WalletLimitReached,
             self::AccountDeleted => 409,
             self::HandoverLocked => 423,
             self::RateLimited => 429,
@@ -212,6 +220,9 @@ enum ErrorCode: string
             self::ProofPhotoRequired => __('Take a photo of the delivery before finishing it.'),
             self::CallNotAllowed => __('This call cannot be made right now.'),
             self::ChatNotAllowed => __('Messages cannot be sent right now.'),
+            self::WalletUnavailable => __('The wallet is not available right now.'),
+            self::WalletInsufficientFunds => __('There is not enough money in your wallet.'),
+            self::WalletLimitReached => __('This goes over a wallet limit.'),
             self::CsrfTokenMismatch => __('This page has expired. Reload it and try again.'),
             self::PayloadTooLarge => __('That file is too large.'),
             self::Maintenance => __('TastyLife is being updated. Please try again in a few minutes.'),

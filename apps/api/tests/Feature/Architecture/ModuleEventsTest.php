@@ -10,6 +10,7 @@ use App\Application\Growth\PlusBenefits;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Payments\PaymentsFollowOrder;
 use App\Application\Risk\PromoLimits;
+use App\Application\Wallet\WalletFollowsOrder;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
 use App\Events\ModuleEvent;
@@ -77,6 +78,7 @@ final class ModuleEventsTest extends TestCase
         $this->assertSame([
             [DeliveriesFollowOrder::class, 'close'],
             [PaymentsFollowOrder::class, 'orderCancelled'],
+            [WalletFollowsOrder::class, 'orderCancelled'],
             [PromoLimits::class, 'orderCancelled'],
             // Its TastyLife Plus free delivery and points voucher come back.
             [PlusBenefits::class, 'onOrderCancelled'],

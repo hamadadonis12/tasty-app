@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
 /**
  * @property int|null $order_id null for a TastyLife Plus payment (purpose "plus")
  * @property PaymentStatus $status
+ * @property int|null $order_id null for a wallet top-up
  * @property Carbon|null $refund_required_at
  * @property Carbon|null $refund_requested_at
  * @property Carbon|null $refunded_at
@@ -35,6 +36,8 @@ final class Payment extends Model
 
     /** A TastyLife Plus membership: no order (docs/ops/tastylife-plus.md). */
     public const FOR_PLUS = 'plus';
+    /** Money added to the customer's wallet; no order (docs/ops/wallet.md). */
+    public const FOR_WALLET_TOPUP = 'wallet_topup';
 
     protected static function booted(): void
     {

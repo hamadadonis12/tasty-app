@@ -18,6 +18,7 @@ use App\Application\Risk\PromoLimits;
 use App\Application\Risk\RiskRules;
 use App\Application\Risk\TrustSignals;
 use App\Application\Settlements\Commission;
+use App\Application\Wallet\WalletFollowsOrder;
 use App\Events\CallRinging;
 use App\Events\CallStopped;
 use App\Events\CompensationGranted;
@@ -47,6 +48,7 @@ use App\Events\RepeatedClaimsSeen;
 use App\Events\RestaurantContractAccepted;
 use App\Events\SupportCaseChanged;
 use App\Events\TipConfirmed;
+use App\Events\WalletPaymentRequested;
 use App\Listeners\QueueDispatchForReadyOrder;
 use App\Listeners\RecordTipForDriver;
 use Illuminate\Support\Facades\Event;
@@ -75,11 +77,17 @@ final class ModuleListeners
         OrderCancelled::class => [
             [DeliveriesFollowOrder::class, 'close'],
             [PaymentsFollowOrder::class, 'orderCancelled'],
+            // The part paid from the wallet goes back to it (docs/ops/wallet.md).
+            [WalletFollowsOrder::class, 'orderCancelled'],
             // Its promotions are given back to the phone limits (B4).
             [PromoLimits::class, 'orderCancelled'],
             // Its Plus free delivery and points voucher are given back.
             [PlusBenefits::class, 'onOrderCancelled'],
         ],
+
+        // Ordering -> Payments: part of an order paid from the wallet, taken
+        // in the placement's transaction (docs/ops/wallet.md).
+        WalletPaymentRequested::class => [[WalletFollowsOrder::class, 'paymentRequested']],
 
         // Fulfilment -> Ordering (and, through it, Customers' loyalty).
         DeliveryAssigned::class => [[OrderFollowsDelivery::class, 'assigned']],

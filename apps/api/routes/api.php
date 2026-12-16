@@ -931,3 +931,5 @@ require __DIR__.'/api_admin_tools.php';
 
 // TastyLife Plus, the points rules and meal deals (docs/ops/tastylife-plus.md).
 require __DIR__.'/api_plus.php';
+// The customer wallet: balance, top-ups, cards, transfers (docs/ops/wallet.md).
+require __DIR__.'/api_wallet.php';

@@ -325,6 +325,12 @@ void main() {
       expect(OrderPushUpdate.isOrderPush({'type': 'offers', 'order_id': 'x', 'status': 'y'}), isFalse);
       expect(OrderPushUpdate.contentFrom({'type': 'order.changed'}, now: now), isNull);
     });
+
+    test('the silent card update (a new window, running late, a new driver) is an order push too', () {
+      final card = {'type': 'order.card', 'order_id': 'order-1', 'status': 'picked_up', 'restaurant': 'Burger Lab', 'eta_at': '2026-12-10T12:50:00Z'};
+      expect(OrderPushUpdate.isOrderPush(card), isTrue);
+      expect(OrderPushUpdate.contentFrom(card, now: now), isNotNull);
+    });
   });
 
   group('links from the cards and widgets', () {

@@ -346,7 +346,55 @@ class CheckoutController extends ChangeNotifier {
 
   /// Placed with mobile money and something to pay: the restaurant sees the
   /// order once it is paid (tracker RM-21), which OrderPayment does.
-  bool get needsPayment => _order != null && paysUpFront && _order!.amountDue > 0;
+  /// Only what the wallet did not cover is paid this way (docs/ops/wallet.md).
+  bool get needsPayment => _order != null && paysUpFront && _order!.leftToPay > 0;
+
+  // --- Paying from the wallet (docs/ops/wallet.md) ---------------------------
+
+  bool _walletOffered = false;
+  int _walletBalance = 0;
+  bool _useWallet = false;
+
+  /// The wallet's state, given by the checkout screen from
+  /// CustomerServices.wallet: switched on for paying, and its balance.
+  void setWallet({required bool offered, required int balanceCentimes}) {
+    final usable = offered && balanceCentimes > 0;
+    if (usable == _walletOffered && balanceCentimes == _walletBalance) return;
+    _walletOffered = usable;
+    _walletBalance = balanceCentimes < 0 ? 0 : balanceCentimes;
+    if (!usable) _useWallet = false;
+    notifyListeners();
+  }
+
+  /// Whether the "Use wallet balance" switch is shown.
+  bool get walletOffered => _walletOffered;
+
+  int get walletBalance => _walletBalance;
+
+  bool get useWallet => _useWallet && _walletOffered;
+
+  void toggleWallet(bool value) {
+    if (_stage == CheckoutStage.placing || _order != null || !_walletOffered) return;
+    if (value == _useWallet) return;
+    _useWallet = value;
+    notifyListeners();
+  }
+
+  /// The part paid from the wallet: up to what there is to pay.
+  int get walletCentimes {
+    if (!useWallet) return 0;
+    final payable = payableCentimes ?? 0;
+    return payable < _walletBalance ? payable : _walletBalance;
+  }
+
+  /// What is left to pay by cash or mobile money.
+  int? get leftToPayCentimes {
+    final payable = payableCentimes;
+    return payable == null ? null : payable - walletCentimes;
+  }
+
+  /// The wallet covers everything: no other way to pay is needed.
+  bool get walletCoversAll => useWallet && (leftToPayCentimes ?? 1) <= 0;
 
   /// Exposed for the test that proves a retry reuses it.
   @visibleForTesting
@@ -731,6 +779,9 @@ class CheckoutController extends ChangeNotifier {
       scheduledFor: _scheduledFor,
       tipCentimes: isPickup ? 0 : (quote?.tipCentimes ?? 0),
       leaveAtDoor: leaveAtDoor,
+      // The part paid from the wallet; the server takes it with the order
+      // or refuses the whole order (docs/ops/wallet.md).
+      walletCentimes: walletCentimes,
     );
 
     return result.fold(
@@ -999,6 +1050,8 @@ class CheckoutController extends ChangeNotifier {
       _scheduledFor ?? 'now',
       _tipCentimes.toString(),
       leaveAtDoor ? 'door' : 'hand',
+      // Using the wallet, or more of it, is another order.
+      walletCentimes.toString(),
     ].join('~');
   }
 

@@ -5,6 +5,7 @@ import 'package:customer/services/customer_live_updates.dart';
 import 'package:customer/services/live_order_card.dart';
 import 'package:customer/services/live_socket.dart';
 import 'package:customer/state/cart_controller.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_backend.dart';
@@ -138,5 +139,35 @@ void main() {
 
     expect(connection.closed, isTrue);
     expect(live.socket.state, LiveSocketState.off);
+  });
+
+  test('back in the foreground: the orders and the card are read again at once (live updates)', () async {
+    await joined();
+    live.didChangeAppLifecycleState(AppLifecycleState.paused);
+    await settle();
+    backend.calls.clear();
+    surface.updates.clear();
+
+    live.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await settle();
+
+    // Events sent while away are not waited for: read now.
+    expect(backend.calls, contains('activeOrders'));
+    expect(backend.calls, contains('tracking'));
+    expect(surface.updates, isNotEmpty);
+  });
+
+  test('a wallet event reads the wallet again, and is not mistaken for an order', () async {
+    final connection = await joined();
+    var walletReads = 0;
+    CustomerLiveUpdates.onWalletEvent = () => walletReads++;
+    addTearDown(() => CustomerLiveUpdates.onWalletEvent = null);
+    backend.calls.clear();
+
+    connection.says('wallet.changed', {'kind': 'transfer_received', 'balance_centimes': 250000, 'event_id': 'e-9'}, 'private-customer.7');
+    await settle();
+
+    expect(walletReads, 1);
+    expect(backend.calls, isNot(contains('activeOrders')));
   });
 }

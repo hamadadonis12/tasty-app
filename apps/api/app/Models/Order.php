@@ -248,7 +248,10 @@ class Order extends Model
         }
 
         if ($latest === null) {
-            return $this->paymentMethod()->isPrepaid() && $this->getAttribute('paid_at') !== null ? 'paid' : 'cash_on_delivery';
+            // Paid in full from the wallet, whatever the way to pay said.
+            $paid = $this->getAttribute('paid_at') !== null && ($this->paymentMethod()->isPrepaid() || $this->walletPaid() > 0);
+
+            return $paid ? 'paid' : 'cash_on_delivery';
         }
 
         // Given back through the provider (tracker RM-21).
@@ -279,7 +282,15 @@ class Order extends Model
      */
     public function cashToCollect(): int
     {
-        return $this->paysInCash() ? (int) $this->getAttribute('total_centimes') : 0;
+        // The part paid from the wallet at checkout is not collected again
+        // (docs/ops/wallet.md).
+        return $this->paysInCash() ? max(0, (int) $this->getAttribute('total_centimes') - $this->walletPaid()) : 0;
+    }
+
+    /** What the customer paid from their wallet at checkout (docs/ops/wallet.md). */
+    public function walletPaid(): int
+    {
+        return (int) ($this->getAttribute('wallet_paid_centimes') ?? 0);
     }
 
     /**

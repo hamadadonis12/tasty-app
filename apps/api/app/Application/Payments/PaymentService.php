@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Payments;
 
+use App\Application\Wallet\WalletTopUps;
 use App\Application\Audit\AuditLogger;
 use App\Application\Events\DomainEvents;
 use App\Application\Orders\OrderPayments;
@@ -213,6 +214,37 @@ final class PaymentService
         if (! $created) {
             return $payment;
         }
+
+        return $this->ask($payment, $payer);
+    }
+
+    /**
+     * Money added to the customer's wallet by mobile money (docs/ops/
+     * wallet.md). A payment of its own, with no order: the wallet is
+     * credited when the provider's signed callback confirms it, never
+     * before. The caller (WalletTopUps) checks the switches and limits.
+     */
+    public function startTopUp(Customer $customer, PaymentMethod $method, string $payerPhone, int $amount, string $currency): Payment
+    {
+        $payer = PhoneNumber::parse($payerPhone);
+
+        $payment = DB::transaction(function () use ($customer, $method, $payer, $amount, $currency): Payment {
+            $payment = Payment::create([
+                'order_id' => null,
+                'customer_id' => $customer->id,
+                'provider' => $this->gateway->name(),
+                'method' => $method,
+                'payer_last4' => substr($payer->e164, -4),
+                'amount_centimes' => $amount,
+                'currency' => $currency,
+                'status' => PaymentStatus::Pending,
+                'purpose' => Payment::FOR_WALLET_TOPUP,
+            ]);
+
+            $this->record($payment, null, PaymentStatus::Pending, 'customer', ['purpose' => Payment::FOR_WALLET_TOPUP]);
+
+            return $payment;
+        });
 
         return $this->ask($payment, $payer);
     }
@@ -441,7 +473,10 @@ final class PaymentService
             // (tracker RM-21), in the same transaction as the payment. A tip
             // paid after delivery goes on the order, for the driver (#54).
             // A membership starts or renews (TastyLife Plus).
-            if ($payment->getAttribute('purpose') === Payment::FOR_PLUS) {
+            if ($to === PaymentStatus::Succeeded && $payment->getAttribute('purpose') === Payment::FOR_WALLET_TOPUP) {
+                // Money added to the wallet (docs/ops/wallet.md), once.
+                app(WalletTopUps::class)->paid($payment);
+            } elseif ($payment->getAttribute('purpose') === Payment::FOR_PLUS) {
                 event($to === PaymentStatus::Succeeded
                     ? new PlusPaymentSucceeded((int) $payment->getAttribute('plus_subscription_id'), (int) $payment->amount_centimes, (string) $payment->currency)
                     : new PlusPaymentFailed((int) $payment->getAttribute('plus_subscription_id'), $callback['reason']));
@@ -835,7 +870,9 @@ final class PaymentService
 
             $this->events->publish('payment.changed', [
                 'payment_id' => $payment->public_id,
+                // A wallet top-up or a Plus payment has no order.
                 'order_id' => $payment->order?->public_id,
+                'purpose' => (string) ($payment->getAttribute('purpose') ?? Payment::FOR_ORDER),
                 'status' => $to->value,
             ], [['customer', $payment->customer_id]]);
 
@@ -858,7 +895,8 @@ final class PaymentService
 
         // Every status a payment takes, for other systems (audit G-87). Only
         // real moves: a duplicate callback that changes nothing is not one.
-        // A membership payment has no order, and the event is keyed by one.
+        // A membership payment or a wallet top-up has no order, and the
+        // published event is keyed by one (top-ups are told by the ledger).
         if ($from !== $to && $payment->order_id !== null) {
             $this->domainEvents->paymentStatusChanged($payment, $from?->value, $to->value);
         }

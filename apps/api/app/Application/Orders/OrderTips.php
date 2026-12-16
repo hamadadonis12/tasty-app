@@ -130,6 +130,15 @@ final class OrderTips
     }
 
     /**
+     * What is left to pay by mobile money or cash: the amount due less the
+     * part paid from the wallet at checkout (docs/ops/wallet.md).
+     */
+    public static function leftToPay(Order $order): int
+    {
+        return max(0, self::amountDue($order) - (int) ($order->getAttribute('wallet_paid_centimes') ?? 0));
+    }
+
+    /**
      * The provider confirmed a tip paid after delivery. Written once: a
      * second confirmation finds the tip already there and changes nothing.
      */

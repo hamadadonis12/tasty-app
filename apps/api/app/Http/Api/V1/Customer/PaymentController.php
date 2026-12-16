@@ -115,6 +115,7 @@ final class PaymentController extends Controller
         return [
             'id' => $payment->public_id,
             // Null for a TastyLife Plus payment, which has no order.
+            // Null for money added to the wallet (docs/ops/wallet.md).
             'order_id' => $payment->order?->public_id,
             'status' => $payment->status->value,
             // "order", "tip" for a tip paid after delivery (tracker #54), or

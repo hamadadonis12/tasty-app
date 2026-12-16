@@ -84,6 +84,10 @@ final class CustomerOrderResource
             // all: the order total and a tip chosen at checkout.
             'tip_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),
             'amount_due_centimes' => OrderTips::amountDue($order),
+            // Paid from the wallet at checkout, and what is left to pay by
+            // mobile money or cash (docs/ops/wallet.md).
+            'wallet_paid_centimes' => (int) ($order->getAttribute('wallet_paid_centimes') ?? 0),
+            'left_to_pay_centimes' => OrderTips::leftToPay($order),
             // Collected at the counter, or delivered (audit G-131).
             'fulfilment' => $order->getAttribute('fulfilment') ?? 'delivery',
             // How it is paid (tracker CA-14). A mobile-money order waits for

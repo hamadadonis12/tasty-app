@@ -2469,4 +2469,127 @@ const frenchStrings = <String, String>{
       '{price} pour {period}',
   '{times}× the points on every order':
       '{times}× les points à chaque commande',
+  // The customer wallet (docs/ops/wallet.md).
+  'Sent @wallet': 'Envoyés',
+  'Order @wallet': 'Commande',
+  'Sent to {name} @wallet':
+      'Envoyé à {name}',
+  'Approve the payment on your phone. Your wallet updates as soon as your network confirms.':
+      'Validez le paiement sur votre téléphone. Votre portefeuille se met à jour dès que votre réseau confirme.',
+  'Available: {amount}':
+      'Disponible : {amount}',
+  'Balance':
+      'Solde',
+  'Card removed.':
+      'Carte retirée.',
+  'Change the details':
+      'Modifier les informations',
+  'Check the name. Money sent to the wrong person can only be returned by TastyLife support.':
+      'Vérifiez le nom. Un envoi à la mauvaise personne ne peut être récupéré que par le service client TastyLife.',
+  'Choose or type an amount.':
+      'Choisissez ou saisissez un montant.',
+  'Correction by TastyLife':
+      'Correction par TastyLife',
+  'Enter an amount.':
+      'Saisissez un montant.',
+  'Enter the code we sent you.':
+      'Saisissez le code que nous vous avons envoyé.',
+  'Enter the phone number of the person you are sending to.':
+      'Saisissez le numéro de la personne à qui vous envoyez.',
+  'Expires {date}':
+      'Expire le {date}',
+  'History':
+      'Historique',
+  'How much?':
+      'Combien ?',
+  'Money received':
+      'Argent reçu',
+  'Money sent':
+      'Argent envoyé',
+  'No answer yet from your network. If you approved it, your wallet will update by itself.':
+      'Pas encore de réponse de votre réseau. Si vous avez validé, votre portefeuille se mettra à jour tout seul.',
+  'Note (optional)':
+      'Note (facultatif)',
+  'Nothing here yet.':
+      'Rien pour l\'instant.',
+  'Order at {restaurant}':
+      'Commande chez {restaurant}',
+  'Other amount (FC)':
+      'Autre montant (FC)',
+  'Pay with':
+      'Payer avec',
+  'Please wait…':
+      'Veuillez patienter…',
+  'Received from {name}':
+      'Reçu de {name}',
+  'Refund':
+      'Remboursement',
+  'Refunds':
+      'Remboursements',
+  'Remove this card?':
+      'Retirer cette carte ?',
+  'Saved cards':
+      'Cartes enregistrées',
+  'Send money':
+      'Envoyer de l\'argent',
+  'Send {amount} to {name}?':
+      'Envoyer {amount} à {name} ?',
+  'Sending money is not available right now.':
+      'L\'envoi d\'argent n\'est pas disponible pour le moment.',
+  'Test build: no real money moves.':
+      'Version de test : aucun argent réel ne circule.',
+  'The payment was not approved. Nothing was added.':
+      'Le paiement n\'a pas été validé. Rien n\'a été ajouté.',
+  'The payment was refused. Check the number and your balance, then try again.':
+      'Le paiement a été refusé. Vérifiez le numéro et votre solde, puis réessayez.',
+  'The recipient\'s wallet cannot hold this much.':
+      'Le portefeuille du destinataire ne peut pas contenir autant.',
+  'The wallet is not available right now.':
+      'Le portefeuille n\'est pas disponible pour le moment.',
+  'Their phone number':
+      'Son numéro de téléphone',
+  'There is not enough money in your wallet.':
+      'Il n\'y a pas assez d\'argent dans votre portefeuille.',
+  'They have been told.':
+      'La personne a été prévenue.',
+  'This is above the largest amount you can send at once.':
+      'C\'est plus que le montant maximum par envoi.',
+  'This is below the smallest amount you can send.':
+      'C\'est moins que le plus petit montant possible.',
+  'Top up':
+      'Recharger',
+  'Top up between {min} and {max}.':
+      'Rechargez entre {min} et {max}.',
+  'Top-up':
+      'Recharge',
+  'Top-ups':
+      'Recharges',
+  'Transfer reversed by TastyLife':
+      'Transfert annulé par TastyLife',
+  'Use wallet balance':
+      'Utiliser le solde du portefeuille',
+  'We could not load your wallet':
+      'Nous n\'avons pas pu charger votre portefeuille',
+  'We sent a code to {phone}. Type it to send the money.':
+      'Nous avons envoyé un code au {phone}. Saisissez-le pour envoyer l\'argent.',
+  'You can send {amount} more this month.':
+      'Vous pouvez encore envoyer {amount} ce mois-ci.',
+  'You can send {amount} more today.':
+      'Vous pouvez encore envoyer {amount} aujourd\'hui.',
+  'You have reached a limit for sending money. Try again later.':
+      'Vous avez atteint une limite d\'envoi. Réessayez plus tard.',
+  'Your account is too new to send money. Try again tomorrow.':
+      'Votre compte est trop récent pour envoyer de l\'argent. Réessayez demain.',
+  'this TastyLife customer':
+      'ce client TastyLife',
+  '{amount} added to your wallet.':
+      '{amount} ajouté à votre portefeuille.',
+  '{amount} from your wallet, {rest} to pay below.':
+      '{amount} de votre portefeuille, {rest} à payer ci-dessous.',
+  '{amount} from your wallet. Nothing else to pay.':
+      '{amount} de votre portefeuille. Rien d\'autre à payer.',
+  '{amount} sent to {name}':
+      '{amount} envoyé à {name}',
+  '{brand} ending in {last4}':
+      '{brand} se terminant par {last4}',
 };

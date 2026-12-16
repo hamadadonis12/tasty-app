@@ -1,5 +1,8 @@
 # iPhone: the order on the lock screen, the Dynamic Island and the home screen
 
+How every live surface stays current while the app is closed, and the
+server settings each needs, is in [live-updates.md](live-updates.md).
+
 What the customer sees while an order is on its way:
 
 - **Live Activity** (iOS 16.1 and later): the order card on the lock screen

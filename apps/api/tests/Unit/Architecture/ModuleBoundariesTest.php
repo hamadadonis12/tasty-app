@@ -60,6 +60,8 @@ final class ModuleBoundariesTest extends TestCase
         'Growth' => 'Customers',
         'Ratings' => 'Catalogue',
         'Settlements' => 'Payments',
+        // The customer wallet: its ledger, top-ups, cards, transfers (docs/ops/wallet.md).
+        'Wallet' => 'Payments',
         'Support' => 'Support',
         'Disputes' => 'Support',
         // Delivery fees, minimum orders and tax: how an order is priced (G-115).
@@ -149,6 +151,10 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/ExportController.php' => 'Reporting',
         'Api/V1/Admin/FeatureController.php' => 'Platform',
         'Api/V1/Admin/FinanceController.php' => 'Payments',
+        // The customer wallet (docs/ops/wallet.md).
+        'Api/V1/Admin/WalletController.php' => 'Payments',
+        'Api/V1/Customer/WalletController.php' => 'Payments',
+        'Api/V1/Payments/CardWebhookController.php' => 'Payments',
         // The finance overview (close-out).
         'Api/V1/Admin/FinanceOverviewController.php' => 'Payments',
         'Api/V1/Admin/GrowthController.php' => 'Customers',
@@ -326,8 +332,11 @@ final class ModuleBoundariesTest extends TestCase
         // Risk: promotion limits per phone on codes and referrals (B4).
         'Customers' => ['Identity', 'Risk'],
         'Ordering' => ['Customers', 'Catalogue', 'Risk'],
-        // Risk: promotion limits per mobile-money number (B4).
-        'Payments' => ['Ordering', 'Risk'],
+        // Risk: promotion limits per mobile-money number (B4), and blocks
+        // on wallet transfers. Identity: the code that confirms a wallet
+        // transfer. Customers: finding a transfer's recipient by phone, and
+        // their short name (docs/ops/wallet.md).
+        'Payments' => ['Ordering', 'Risk', 'Identity', 'Customers'],
         'Fulfilment' => ['Drivers', 'Catalogue', 'Risk'],
         'Drivers' => ['Identity'],
         'Notifications' => [],
@@ -463,8 +472,6 @@ final class ModuleBoundariesTest extends TestCase
         'Http/Api/V1/Admin/FinanceController.php => App\Models\Restaurant',
         'Http/Api/V1/Owner/FinanceController.php => App\Models\Branch',
         'Http/Api/V1/Owner/FinanceController.php => App\Models\Restaurant',
-        // Payments -> Customers
-        'Application/Payments/PaymentService.php => App\Models\Customer',
         // Payments -> Drivers
         'Application/Settlements/SettlementGenerator.php => table drivers',
         'Http/Api/V1/Admin/FinanceController.php => App\Models\Driver',

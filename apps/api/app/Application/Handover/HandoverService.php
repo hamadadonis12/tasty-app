@@ -335,7 +335,10 @@ final class HandoverService
 
         $tip = $order->getAttribute('tip_source') === 'checkout' ? (int) $order->getAttribute('tip_centimes') : 0;
 
-        return $order->cashToCollect() + $tip;
+        // A wallet part larger than the food also covered some of the tip.
+        $walletOverFood = max(0, $order->walletPaid() - (int) $order->getAttribute('total_centimes'));
+
+        return $order->cashToCollect() + max(0, $tip - $walletOverFood);
     }
 
     /**

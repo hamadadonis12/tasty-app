@@ -140,7 +140,7 @@ class _PaymentWaitingScreenState extends State<PaymentWaitingScreen> {
               builder: (context, _) => PayStep(
                 payment: _payment,
                 phoneController: _phone,
-                amount: formatMoney(order.amountDue, order.currency),
+                amount: formatMoney(order.leftToPay, order.currency),
                 onPay: _pay,
                 onCancel: _cancel,
                 onPayAnotherWay: widget.pending.basket == null ? null : _payAnotherWay,

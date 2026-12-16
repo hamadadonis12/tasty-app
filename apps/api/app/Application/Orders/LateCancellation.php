@@ -112,7 +112,8 @@ final class LateCancellation
             'support_instead' => $late && $pickedUp,
             // What comes back: everything paid up front. A cash order has
             // been paid nothing yet.
-            'refund_centimes' => $order->getAttribute('paid_at') !== null ? OrderTips::amountDue($order) : 0,
+            // The wallet part goes back to the wallet with the rest.
+            'refund_centimes' => $order->getAttribute('paid_at') !== null ? OrderTips::amountDue($order) : $order->walletPaid(),
         ];
     }
 

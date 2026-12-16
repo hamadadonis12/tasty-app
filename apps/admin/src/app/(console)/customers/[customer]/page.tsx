@@ -13,7 +13,7 @@ import { mayRevealPhone } from "@/lib/contact";
 import { currentUser } from "@/lib/session";
 import { statusTone, type CustomerProfile, type LedgerEntry } from "@/lib/support-types";
 import type { AdminOrderRow } from "@/lib/types";
-import { PageHeader } from "@/components/page";
+import { ActionLink, PageHeader } from "@/components/page";
 import { Tabs } from "@/components/tabs";
 
 export const dynamic = "force-dynamic";
@@ -69,6 +69,8 @@ export default async function CustomerPage({
         title={customer.name}
         breadcrumbs={[{ label: t("customers.title"), href: "/customers" }]}
         badges={<Pill tone={statusTone(customer.status)}>{t(`customers.status.${customer.status}`)}</Pill>}
+        // Their wallet: balance, lines, transfers, adjustments (docs/ops/wallet.md).
+        actions={may("admin.finance.manage") ? <ActionLink href={`/wallet/customers/${customer.id}`}>{t("wallet.customer.open")}</ActionLink> : undefined}
       />
 
       <StatRow>
