@@ -184,13 +184,34 @@ return new class extends Migration
                 for each row execute function wallet_ledger_is_written_once();
             SQL);
 
-        // Top-ups are payments without an order.
+        /*
+         * Top-ups are payments without an order. order_id may already be
+         * nullable (the Plus membership migration, 2026_12_16_120000, does
+         * the same); dropping NOT NULL twice is harmless. The full list of
+         * purposes is written out, Plus included, so whichever runs last
+         * keeps every purpose allowed.
+         */
         DB::statement('alter table payments alter column order_id drop not null');
         DB::statement('alter table payments drop constraint if exists payments_purpose_known');
-        DB::statement("alter table payments add constraint payments_purpose_known check (purpose in ('order', 'tip', 'wallet_topup')) not valid");
+        DB::statement("alter table payments add constraint payments_purpose_known check (purpose in ('order', 'tip', 'plus', 'wallet_topup')) not valid");
         DB::statement('alter table payments validate constraint payments_purpose_known');
-        DB::statement("alter table payments add constraint payments_order_unless_topup check ((purpose = 'wallet_topup') = (order_id is null)) not valid");
-        DB::statement('alter table payments validate constraint payments_order_unless_topup');
+        // An order's payment and a tip always have their order; a wallet
+        // top-up never has one.
+        DB::statement("alter table payments add constraint payments_wallet_topup_has_no_order check (purpose <> 'wallet_topup' or order_id is null) not valid");
+        DB::statement('alter table payments validate constraint payments_wallet_topup_has_no_order');
+        DB::statement("alter table payments add constraint payments_order_purposes_have_order check (purpose not in ('order', 'tip') or order_id is not null) not valid");
+        DB::statement('alter table payments validate constraint payments_order_purposes_have_order');
+
+        /*
+         * With Plus memberships merged in, payments_has_subject (Plus
+         * migration) requires an order for every purpose but 'plus': a
+         * wallet top-up is allowed too, without one.
+         */
+        if (Schema::hasColumn('payments', 'plus_subscription_id')) {
+            DB::statement('alter table payments drop constraint if exists payments_has_subject');
+            DB::statement("alter table payments add constraint payments_has_subject check ((purpose = 'plus' and plus_subscription_id is not null) or (purpose = 'wallet_topup' and order_id is null) or (purpose in ('order', 'tip') and order_id is not null)) not valid");
+            DB::statement('alter table payments validate constraint payments_has_subject');
+        }
 
         // The part of an order paid from the wallet at checkout.
         DB::statement('alter table orders add column if not exists wallet_paid_centimes bigint not null default 0');
@@ -210,10 +231,15 @@ return new class extends Migration
 
         DB::statement('alter table orders drop constraint if exists orders_wallet_paid_not_negative');
         DB::statement('alter table orders drop column if exists wallet_paid_centimes');
-        DB::statement('alter table payments drop constraint if exists payments_order_unless_topup');
+        DB::statement('alter table payments drop constraint if exists payments_order_purposes_have_order');
+        if (Schema::hasColumn('payments', 'plus_subscription_id')) {
+            DB::statement('alter table payments drop constraint if exists payments_has_subject');
+            DB::statement("alter table payments add constraint payments_has_subject check ((purpose = 'plus' and plus_subscription_id is not null) or (purpose <> 'plus' and order_id is not null))");
+        }
+        DB::statement('alter table payments drop constraint if exists payments_wallet_topup_has_no_order');
         DB::statement('alter table payments drop constraint if exists payments_purpose_known');
-        DB::statement("alter table payments add constraint payments_purpose_known check (purpose in ('order', 'tip'))");
-        DB::statement('alter table payments alter column order_id set not null');
+        // order_id stays nullable: Plus payments have no order either.
+        DB::statement("alter table payments add constraint payments_purpose_known check (purpose in ('order', 'tip', 'plus'))");
 
         DB::statement('alter table wallet_transactions drop constraint if exists wallet_transactions_transfer_fk');
         Schema::dropIfExists('wallet_cards');
