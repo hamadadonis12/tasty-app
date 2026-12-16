@@ -22,6 +22,7 @@ use App\Models\PlusSubscription;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Throwable;
 
@@ -62,8 +63,13 @@ final class PlusController extends Controller
     public function updatePlan(Request $request, string $plan): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminGrowthManage);
+        // The rules name the plan by its public id, so checking them needs no
+        // query (and an id that is not one is refused before any).
+        if (! Str::isUuid($plan)) {
+            throw DomainException::of(ErrorCode::NotFound);
+        }
+        $validated = $request->validate($this->planRules(creating: false, except: $plan));
         $record = PlusPlan::query()->where('public_id', $plan)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
-        $validated = $request->validate($this->planRules(creating: false, except: (int) $record->id));
 
         return ApiResponse::data($this->plans->forAdmin($this->plans->update($record, $validated, $request->user())));
     }
@@ -229,12 +235,12 @@ final class PlusController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function planRules(bool $creating, ?int $except = null): array
+    private function planRules(bool $creating, ?string $except = null): array
     {
         $required = $creating ? 'required' : 'sometimes';
 
         return [
-            'code' => [$required, 'string', 'min:2', 'max:40', 'regex:/^[a-z0-9_-]+$/', Rule::unique('plus_plans', 'code')->ignore($except)],
+            'code' => [$required, 'string', 'min:2', 'max:40', 'regex:/^[a-z0-9_-]+$/', Rule::unique('plus_plans', 'code')->ignore($except, 'public_id')],
             'name_en' => [$required, 'string', 'min:2', 'max:80'],
             'name_fr' => [$required, 'string', 'min:2', 'max:80'],
             'description_en' => ['sometimes', 'nullable', 'string', 'max:500'],
