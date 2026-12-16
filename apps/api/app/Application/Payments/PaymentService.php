@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Application\Payments;
 
-use App\Application\Wallet\WalletTopUps;
 use App\Application\Audit\AuditLogger;
 use App\Application\Events\DomainEvents;
 use App\Application\Orders\OrderPayments;
 use App\Application\Orders\OrderTips;
 use App\Application\Realtime\EventBus;
 use App\Application\Risk\PromoLimits;
+use App\Application\Wallet\WalletTopUps;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Disputes\MoneyGivenBack;
 use App\Domain\Orders\OrderStatus;

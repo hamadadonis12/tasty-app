@@ -36,6 +36,7 @@ final class Payment extends Model
 
     /** A TastyLife Plus membership: no order (docs/ops/tastylife-plus.md). */
     public const FOR_PLUS = 'plus';
+
     /** Money added to the customer's wallet; no order (docs/ops/wallet.md). */
     public const FOR_WALLET_TOPUP = 'wallet_topup';
 
