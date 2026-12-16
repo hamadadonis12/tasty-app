@@ -116,7 +116,7 @@ class _PayNowSheetState extends State<_PayNowSheet> {
             key: const Key('pay-now-sheet'),
             payment: _payment,
             phoneController: _phone,
-            amount: formatMoney(widget.order.amountDue, widget.order.currency),
+            amount: formatMoney(widget.order.leftToPay, widget.order.currency),
             onPay: _pay,
             onCancel: _cancel,
           ),

@@ -123,6 +123,13 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     // Which ways to pay exist, and whether payments are simulated, are the
     // API's to say (tracker CA-14).
     _checkout.loadPaymentOptions();
+    // The wallet's balance, for "Use wallet balance" (docs/ops/wallet.md).
+    final wallet = CustomerServices.instance.wallet;
+    if (wallet != null) {
+      wallet.addListener(_walletChanged);
+      _walletChanged();
+      wallet.refresh();
+    }
     // The times for later, when the API offers any (tracker G-124).
     _checkout.loadSlots().then((_) {
       if (mounted && widget.scheduleFirst && _checkout.slots.offered) _pickSlot();
@@ -279,6 +286,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
 
   @override
   void dispose() {
+    CustomerServices.instance.wallet?.removeListener(_walletChanged);
     _stopWaitClock();
     _instructionsCtrl.dispose();
     _discountCtrl.dispose();
@@ -286,6 +294,16 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     _orderPayment?.dispose();
     _checkout.dispose();
     super.dispose();
+  }
+
+  /// The wallet's state, handed to checkout (docs/ops/wallet.md).
+  void _walletChanged() {
+    final wallet = CustomerServices.instance.wallet;
+    if (wallet == null || !mounted) return;
+    _checkout.setWallet(
+      offered: wallet.isVisible && (wallet.summary?.canPay ?? false),
+      balanceCentimes: wallet.balance,
+    );
   }
 
   /// The server's view of this cart: what it costs, and whether it can be
@@ -531,6 +549,8 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
 
     // There is an order now: the note went with it.
     _instructionsDraft = '';
+    // Part of it may have come from the wallet: show the new balance.
+    if (_checkout.walletCentimes > 0) unawaited(CustomerServices.instance.wallet?.refresh());
 
     // Mobile money: the order waits for its payment, which is asked for
     // right here (tracker RM-21). The bottom bar becomes the payment step.
@@ -966,6 +986,36 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
 
           _SectionHeader(icon: Icons.credit_card, label: tr('Payment Method')),
           const SizedBox(height: TastySpacing.stackSm),
+          // Pay all or part from the wallet (docs/ops/wallet.md); the rest
+          // by the way chosen below.
+          ListenableBuilder(
+            listenable: _checkout,
+            builder: (context, _) {
+              if (!_checkout.walletOffered) return const SizedBox.shrink();
+              final locked = _checkout.order != null || _placing;
+              final left = _checkout.leftToPayCentimes;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  child: SwitchListTile(
+                    key: const Key('checkout-use-wallet'),
+                    secondary: const Icon(Icons.account_balance_wallet_outlined),
+                    title: Text(tr('Use wallet balance')),
+                    subtitle: Text(
+                      _checkout.useWallet
+                          ? (_checkout.walletCoversAll
+                              ? tr('{amount} from your wallet. Nothing else to pay.', {'amount': _fc(_checkout.walletCentimes)})
+                              : tr('{amount} from your wallet, {rest} to pay below.', {'amount': _fc(_checkout.walletCentimes), 'rest': _fc(left ?? 0)}))
+                          : tr('Available: {amount}', {'amount': _fc(_checkout.walletBalance)}),
+                    ),
+                    value: _checkout.useWallet,
+                    onChanged: locked ? null : _checkout.toggleWallet,
+                  ),
+                ),
+              );
+            },
+          ),
           // The ways the API offers (tracker CA-14): cash always, and each
           // mobile-money network only when it can be taken.
           ListenableBuilder(
@@ -1251,7 +1301,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                     payment: _orderPayment!,
                     phoneController: _phoneCtrl,
                     // The order and a tip chosen with it (tracker #54).
-                    amount: _fc(_orderPayment!.order.amountDue),
+                    amount: _fc(_orderPayment!.order.leftToPay),
                     onPay: _pay,
                     onCancel: _cancelUnpaid,
                     onPayAnotherWay: _payAnotherWay,

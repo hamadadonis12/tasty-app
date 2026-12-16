@@ -751,6 +751,7 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
     String? scheduledFor,
     int tipCentimes = 0,
     bool leaveAtDoor = false,
+    int walletCentimes = 0,
   }) async {
     final pickup = fulfilment == 'pickup';
     final code = discountCode?.trim();
@@ -779,6 +780,8 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
           'scheduled_for': ?scheduledFor,
           if (tipCentimes > 0) 'tip_centimes': tipCentimes,
           if (leaveAtDoor && !pickup) 'leave_at_door': true,
+          // Paid from the wallet (docs/ops/wallet.md).
+          if (walletCentimes > 0) 'wallet_centimes': walletCentimes,
         },
       ),
       CustomerOrder.fromJson,

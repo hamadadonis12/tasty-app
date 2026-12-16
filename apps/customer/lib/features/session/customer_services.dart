@@ -21,6 +21,8 @@ import '../browse/browse_controller.dart';
 import '../catalogue/catalogue_controller.dart';
 import '../orders/orders_controller.dart';
 import '../rewards/rewards_controller.dart';
+import '../wallet/wallet_controller.dart';
+import '../wallet/wallet_repository.dart';
 import 'customer_session.dart';
 
 /// Everything the app needs wired together, in one place.
@@ -41,6 +43,7 @@ class CustomerServices {
     this.adsRepository,
     this.browseRepository,
     this.trust,
+    this.walletRepository,
   });
 
   /// The real thing: secure storage, HTTP, the device's GPS.
@@ -156,6 +159,7 @@ class CustomerServices {
       adsRepository: ApiAdsRepository(client: client),
       browseRepository: ApiBrowseRepository(client: client),
       trust: trust,
+      walletRepository: ApiWalletRepository(client: client),
     );
   }
 
@@ -202,6 +206,25 @@ class CustomerServices {
   }
 
   AdsController? _ads;
+
+  /// The wallet's calls (docs/ops/wallet.md). Null in tests that do not
+  /// install one: the Wallet row and the checkout switch then stay hidden.
+  final WalletRepository? walletRepository;
+
+  /// The customer's wallet: balance, history, top-ups, transfers. Null
+  /// without [walletRepository]. Hidden while the wallet is switched off
+  /// ([WalletController.isVisible]).
+  WalletController? get wallet {
+    final repository = walletRepository;
+    if (repository == null) return null;
+    final existing = _wallet;
+    if (existing != null) return existing;
+    final created = _wallet = WalletController(session: session, repository: repository);
+    unawaited(created.refresh());
+    return created;
+  }
+
+  WalletController? _wallet;
   /// The Offers list and "Your usual" (customer app "Deals", personal Home).
   /// Null in tests that do not install one: Offers then ranks the
   /// restaurant list on screen, and "Your usual" stays hidden.
@@ -245,6 +268,7 @@ class CustomerServices {
     _instance?._orders?.dispose();
     _instance?._rewards?.dispose();
     _instance?._ads?.dispose();
+    _instance?._wallet?.dispose();
     _instance?._browse?.dispose();
     _instance?.live?.dispose();
     _instance?.client?.close();
