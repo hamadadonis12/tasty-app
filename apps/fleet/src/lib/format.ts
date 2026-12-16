@@ -1,0 +1,76 @@
+/**
+ * Money and times the way people in Kinshasa read them: francs with a space
+ * every three digits and "FC" after ("42 000 FC"), dollars as "$12.50", and
+ * clock times in the fleet's city.
+ */
+export function money(minor: number, currency: string): string {
+  const units = minor / 100;
+
+  if (currency === "USD") {
+    return `${units < 0 ? "-" : ""}$${Math.abs(units).toFixed(2)}`;
+  }
+
+  const whole = Math.round(Math.abs(units))
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+
+  return `${units < 0 ? "-" : ""}${whole} ${currency === "CDF" ? "FC" : currency}`;
+}
+
+export function clock(iso: string | null | undefined, timeZone: string): string {
+  if (!iso) return "";
+  return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone }).format(new Date(iso));
+}
+
+export function shortDate(iso: string | null | undefined, locale: string, timeZone: string): string {
+  if (!iso) return "";
+  return new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "short", timeZone }).format(new Date(iso));
+}
+
+export function weekday(date: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(
+    new Date(`${date}T12:00:00Z`),
+  );
+}
+
+/** "Patrick Mukendi" → "PM". */
+export function initials(name: string | null | undefined): string {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "")).toUpperCase();
+}
+
+/** "19:00" for an hour of the day; 24 reads "24:00". */
+export function hourLabel(hour: number): string {
+  return `${String(Math.floor(hour)).padStart(2, "0")}:${String(Math.round((hour % 1) * 60)).padStart(2, "0")}`;
+}
+
+/**
+ * The hours where the fleet is short, as runs of whole hours: [{from: 19,
+ * to: 21, count: 6}] for "short of 6 drivers at 19:00 to 21:00". `count` is
+ * the most drivers missing in the run.
+ */
+export function shortRuns(hours: { hour: number; short: number }[]): { from: number; to: number; count: number }[] {
+  const runs: { from: number; to: number; count: number }[] = [];
+
+  for (const h of hours) {
+    if (h.short <= 0) continue;
+    const last = runs[runs.length - 1];
+    if (last && last.to === h.hour) {
+      last.to = h.hour + 1;
+      last.count = Math.max(last.count, h.short);
+    } else {
+      runs.push({ from: h.hour, to: h.hour + 1, count: h.short });
+    }
+  }
+
+  return runs;
+}
+
+/** Text typed as an amount ("42 000", "42000,50") to minor units, or null. */
+export function parseAmount(text: string): number | null {
+  const cleaned = text.replace(/[\s ]/g, "").replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
+  const minor = Math.round(Number(cleaned) * 100);
+  return minor > 0 ? minor : null;
+}
