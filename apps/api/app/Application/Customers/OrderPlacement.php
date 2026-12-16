@@ -21,6 +21,7 @@ use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Domain\Shared\Money;
+use App\Events\WalletPaymentRequested;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
@@ -83,6 +84,7 @@ final class OrderPlacement
         ?CarbonImmutable $scheduledFor = null,
         int $tipCentimes = 0,
         bool $leaveAtDoor = false,
+        int $walletCentimes = 0,
     ): Order {
         $pickup = $fulfilment === CartValidator::PICKUP;
 
@@ -110,7 +112,7 @@ final class OrderPlacement
                 $customer, $branch, $pickup ? null : $address, $lines, $idempotencyKey, $loyaltyPointsToRedeem,
                 $deliveryInstructions, $clientSubtotalCentimes, $clientTotalCentimes, $pickup ? CartValidator::PICKUP : CartValidator::DELIVERY, $quoteId,
                 $discountCode, $paymentMethod, $clientPayableCentimes,
-                $scheduledFor, max(0, $tipCentimes), $leaveAtDoor,
+                $scheduledFor, max(0, $tipCentimes), $leaveAtDoor, max(0, $walletCentimes),
             );
         } catch (DomainException $e) {
             /*
@@ -151,6 +153,7 @@ final class OrderPlacement
         ?CarbonImmutable $scheduledFor,
         int $tipCentimes,
         bool $leaveAtDoor,
+        int $walletCentimes,
     ): Order {
         $pickup = $fulfilment === CartValidator::PICKUP;
 
@@ -158,7 +161,7 @@ final class OrderPlacement
             $customer, $branch, $address, $lines, $idempotencyKey,
             $loyaltyPointsToRedeem, $deliveryInstructions, $clientSubtotalCentimes, $clientTotalCentimes,
             $fulfilment, $pickup, $quoteId, $discountCode, $paymentMethod, $clientPayableCentimes,
-            $scheduledFor, $tipCentimes, $leaveAtDoor
+            $scheduledFor, $tipCentimes, $leaveAtDoor, $walletCentimes
         ): Order {
             /*
              * The customer row is locked for the rest of the transaction.
@@ -379,10 +382,22 @@ final class OrderPlacement
             $payable = $total + $tipCentimes;
 
             /*
+             * The part paid from the wallet (docs/ops/wallet.md): never more
+             * than there is to pay. The wallet itself takes it below, in this
+             * transaction, and refuses if the money is not there.
+             */
+            if ($walletCentimes > $payable) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'wallet_centimes' => [__('You cannot use more from your wallet than there is to pay.')],
+                ]);
+            }
+            $rest = $payable - $walletCentimes;
+
+            /*
              * Left at the door (feature #41): only an order with nothing
              * left to pay can be, because cash has to be handed over.
              */
-            if ($leaveAtDoor && ($pickup || (! $paymentMethod->isPrepaid() && $payable > 0))) {
+            if ($leaveAtDoor && ($pickup || (! $paymentMethod->isPrepaid() && $rest > 0))) {
                 throw DomainException::of(ErrorCode::ValidationFailed, [
                     'leave_at_door' => [__('An order can be left at the door only when it is paid online.')],
                 ]);
@@ -410,7 +425,7 @@ final class OrderPlacement
              * the money (tracker RM-21). Nothing to pay - points or a code
              * covered everything - is paid already.
              */
-            $held = $paymentMethod->isPrepaid() && $payable > 0;
+            $held = $paymentMethod->isPrepaid() && $rest > 0;
 
             try {
                 // A savepoint, so a duplicate-key failure does not abort the
@@ -475,7 +490,8 @@ final class OrderPlacement
                     'placed_at' => now(),
                     'payment_method' => $paymentMethod->value,
                     'payment_due_at' => $held ? OrderPayments::dueAt() : null,
-                    'paid_at' => $paymentMethod->isPrepaid() && ! $held ? now() : null,
+                    'paid_at' => ($paymentMethod->isPrepaid() || ($walletCentimes > 0 && $rest === 0)) && ! $held ? now() : null,
+                    'wallet_paid_centimes' => $walletCentimes,
                 ]));
             } catch (QueryException $e) {
                 /*
@@ -561,6 +577,12 @@ final class OrderPlacement
                 'actor_user_id' => $customer->user_id,
                 'occurred_at' => now(),
             ]);
+
+            // The wallet takes its part now, or refuses and the order is
+            // rolled back with it (Payments, WalletFollowsOrder).
+            if ($walletCentimes > 0) {
+                event(new WalletPaymentRequested((int) $order->id, (int) $customer->id, $customer->user_id === null ? null : (int) $customer->user_id, $walletCentimes, $currency->value));
+            }
 
             if ($loyaltyPointsToRedeem > 0) {
                 $this->loyalty->redeem($customer, $loyaltyPointsToRedeem, $order);

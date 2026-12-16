@@ -114,7 +114,8 @@ final class PaymentController extends Controller
     {
         return [
             'id' => $payment->public_id,
-            'order_id' => $payment->order->public_id,
+            // Null for money added to the wallet (docs/ops/wallet.md).
+            'order_id' => $payment->order?->public_id,
             'status' => $payment->status->value,
             // "order", or "tip" for a tip paid after delivery (tracker #54).
             'purpose' => (string) ($payment->getAttribute('purpose') ?? Payment::FOR_ORDER),

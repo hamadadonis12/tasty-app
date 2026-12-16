@@ -15,6 +15,7 @@ use Illuminate\Support\Str;
 
 /**
  * @property PaymentStatus $status
+ * @property int|null $order_id null for a wallet top-up
  * @property Carbon|null $refund_required_at
  * @property Carbon|null $refund_requested_at
  * @property Carbon|null $refunded_at
@@ -31,6 +32,9 @@ final class Payment extends Model
 
     /** A tip for the driver, paid after delivery (tracker #54). */
     public const FOR_TIP = 'tip';
+
+    /** Money added to the customer's wallet; no order (docs/ops/wallet.md). */
+    public const FOR_WALLET_TOPUP = 'wallet_topup';
 
     protected static function booted(): void
     {

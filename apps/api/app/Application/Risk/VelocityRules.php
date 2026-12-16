@@ -32,6 +32,7 @@ final class VelocityRules
         'signup' => ['signups', 'otp_requests'],
         'otp_request' => ['otp_requests'],
         'sign_in' => [],
+        'wallet_transfer' => [],
     ];
 
     /** The actions each kind may take: step_up and hold need an account and an order. */

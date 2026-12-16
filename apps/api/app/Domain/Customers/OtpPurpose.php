@@ -29,6 +29,9 @@ enum OtpPurpose: string
     /** Confirms it is the customer before a checkout a risk rule questioned (enterprise gaps B4). */
     case StepUp = 'step_up';
 
+    /** Confirms a customer is sending money from their wallet (docs/ops/wallet.md). */
+    case WalletTransfer = 'wallet_transfer';
+
     public function smsTemplate(): string
     {
         return match ($this) {
@@ -36,6 +39,7 @@ enum OtpPurpose: string
             self::Signup, self::DriverSignup => __('Your TastyLife verification code is %s. It expires in %d minutes.'),
             self::DriverPasswordReset => __('Your TastyLife code to set a new password is %s. It expires in %d minutes.'),
             self::StepUp => __('Your TastyLife code to confirm it is you is %s. It expires in %d minutes. If you did not ask for this, ignore it.'),
+            self::WalletTransfer => __('Your TastyLife code to confirm sending money is %s. It expires in %d minutes. Never give this code to anyone, even someone who says they work for TastyLife.'),
             self::AccountDeletion => __('Your code to delete your TastyLife account is %s. It expires in %d minutes. If you did not ask for this, ignore it.'),
         };
     }

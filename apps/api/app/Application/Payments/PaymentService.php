@@ -10,6 +10,7 @@ use App\Application\Orders\OrderPayments;
 use App\Application\Orders\OrderTips;
 use App\Application\Realtime\EventBus;
 use App\Application\Risk\PromoLimits;
+use App\Application\Wallet\WalletTopUps;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Disputes\MoneyGivenBack;
 use App\Domain\Orders\OrderStatus;
@@ -107,7 +108,7 @@ final class PaymentService
 
             // Points or a code covered all of it, and no tip was chosen:
             // there is nothing to charge.
-            if (OrderTips::amountDue($order) <= 0) {
+            if (OrderTips::leftToPay($order) <= 0) {
                 throw DomainException::of(ErrorCode::PaymentNotPossible, ['hint' => 'nothing_to_pay'], __('There is nothing to pay for this order.'));
             }
 
@@ -139,7 +140,7 @@ final class PaymentService
                 'payer_last4' => substr($payer->e164, -4),
                 // The order and a tip chosen at checkout, in one payment
                 // (tracker #54).
-                'amount_centimes' => OrderTips::amountDue($order),
+                'amount_centimes' => OrderTips::leftToPay($order),
                 'purpose' => Payment::FOR_ORDER,
                 'currency' => $order->currency ?? 'CDF',
                 'status' => PaymentStatus::Pending,
@@ -215,6 +216,37 @@ final class PaymentService
         return $this->ask($payment, $payer);
     }
 
+    /**
+     * Money added to the customer's wallet by mobile money (docs/ops/
+     * wallet.md). A payment of its own, with no order: the wallet is
+     * credited when the provider's signed callback confirms it, never
+     * before. The caller (WalletTopUps) checks the switches and limits.
+     */
+    public function startTopUp(Customer $customer, PaymentMethod $method, string $payerPhone, int $amount, string $currency): Payment
+    {
+        $payer = PhoneNumber::parse($payerPhone);
+
+        $payment = DB::transaction(function () use ($customer, $method, $payer, $amount, $currency): Payment {
+            $payment = Payment::create([
+                'order_id' => null,
+                'customer_id' => $customer->id,
+                'provider' => $this->gateway->name(),
+                'method' => $method,
+                'payer_last4' => substr($payer->e164, -4),
+                'amount_centimes' => $amount,
+                'currency' => $currency,
+                'status' => PaymentStatus::Pending,
+                'purpose' => Payment::FOR_WALLET_TOPUP,
+            ]);
+
+            $this->record($payment, null, PaymentStatus::Pending, 'customer', ['purpose' => Payment::FOR_WALLET_TOPUP]);
+
+            return $payment;
+        });
+
+        return $this->ask($payment, $payer);
+    }
+
     /** Ask the provider to charge the phone for a payment just written. */
     private function ask(Payment $payment, PhoneNumber $payer): Payment
     {
@@ -273,7 +305,7 @@ final class PaymentService
              * and a cancellation takes the order and then its payments. In
              * the other order the two deadlocked.
              */
-            if ($found !== null) {
+            if ($found?->order_id !== null) {
                 Order::query()->whereKey($found->order_id)->lockForUpdate()->first(['id']);
             }
 
@@ -386,7 +418,10 @@ final class PaymentService
             // Paid: an order held for its payment goes to its restaurant now
             // (tracker RM-21), in the same transaction as the payment. A tip
             // paid after delivery goes on the order, for the driver (#54).
-            if ($to === PaymentStatus::Succeeded && $payment->getAttribute('purpose') === Payment::FOR_TIP) {
+            if ($to === PaymentStatus::Succeeded && $payment->getAttribute('purpose') === Payment::FOR_WALLET_TOPUP) {
+                // Money added to the wallet (docs/ops/wallet.md), once.
+                app(WalletTopUps::class)->paid($payment);
+            } elseif ($to === PaymentStatus::Succeeded && $payment->getAttribute('purpose') === Payment::FOR_TIP) {
                 app(OrderTips::class)->paidAfterDelivery(Order::query()->findOrFail($payment->order_id), (int) $payment->amount_centimes);
             } elseif ($to === PaymentStatus::Succeeded) {
                 app(OrderPayments::class)->paid(Order::query()->findOrFail($payment->order_id));
@@ -757,7 +792,9 @@ final class PaymentService
             // order's lock to keep the order's events in order (review F8),
             // and taking it after the payment's could deadlock with a
             // cancellation, which takes the order and then its payments.
-            Order::query()->whereKey($payment->order_id)->lockForUpdate()->first(['id']);
+            if ($payment->order_id !== null) {
+                Order::query()->whereKey($payment->order_id)->lockForUpdate()->first(['id']);
+            }
             $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
             $from = $payment->status;
 
@@ -775,7 +812,9 @@ final class PaymentService
 
             $this->events->publish('payment.changed', [
                 'payment_id' => $payment->public_id,
-                'order_id' => $payment->order->public_id,
+                // A wallet top-up has no order.
+                'order_id' => $payment->order?->public_id,
+                'purpose' => (string) ($payment->getAttribute('purpose') ?? Payment::FOR_ORDER),
                 'status' => $to->value,
             ], [['customer', $payment->customer_id]]);
 
@@ -798,7 +837,10 @@ final class PaymentService
 
         // Every status a payment takes, for other systems (audit G-87). Only
         // real moves: a duplicate callback that changes nothing is not one.
-        if ($from !== $to) {
+        // A wallet top-up is about no order, and the published event's
+        // schema is an order's payment: top-ups are told by the wallet
+        // ledger instead.
+        if ($from !== $to && $payment->getAttribute('order_id') !== null) {
             $this->domainEvents->paymentStatusChanged($payment, $from?->value, $to->value);
         }
     }

@@ -112,6 +112,8 @@ Schedule::command('orders:release-scheduled')->everyMinute()->withoutOverlapping
 // A payment the provider never answers for stops blocking the customer
 // (audit NF-021).
 Schedule::command('payments:expire-stuck')->everyFiveMinutes()->withoutOverlapping(10);
+// Wallet: expire unconfirmed transfers, check the ledger adds up (docs/ops/wallet.md).
+Schedule::command('wallet:chores')->everyFifteenMinutes()->withoutOverlapping(10);
 
 // Orders paid by mobile money whose payment never came are cancelled, and
 // their stock, points and discount code released (tracker RM-24).
