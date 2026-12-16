@@ -2,7 +2,7 @@ import 'package:customer/models/restaurant.dart';
 import 'package:customer/screens/customer/cart_screen.dart';
 import 'package:customer/screens/customer/checkout_payment_screen.dart';
 import 'package:customer/screens/customer/restaurant_detail_screen.dart';
-import 'package:customer/screens/customer/settings_screen.dart';
+import 'package:customer/screens/customer/account_profile_screen.dart';
 import 'package:customer/state/cart_controller.dart';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
@@ -93,7 +93,8 @@ void main() {
     expect(await undersizedOn(tester, const CheckoutPaymentScreen()), isEmpty);
   });
 
-  testWidgets('settings controls are tappable at 320px', (tester) async {
-    expect(await undersizedOn(tester, const SettingsScreen()), isEmpty);
+  // The settings are on Profile now (the separate Settings page is gone).
+  testWidgets('profile controls are tappable at 320px', (tester) async {
+    expect(await undersizedOn(tester, const AccountProfileScreen()), isEmpty);
   });
 }

@@ -2314,4 +2314,159 @@ const frenchStrings = <String, String>{
       'Économisez {amount}',
   'Separately {amount}':
       'Séparément : {amount}',
+  // TastyLife Plus, the Points tab, the Offer zone and Profile's settings.
+  '% off':
+      '% de réduction',
+  'A gift from TastyLife, until {date}.':
+      'Un cadeau de TastyLife, jusqu\'au {date}.',
+  'A higher tier earns more on every order':
+      'Un niveau plus élevé rapporte plus à chaque commande',
+  'Activity':
+      'Activité',
+  'All':
+      'Tout',
+  'Approve the payment on your phone to start.':
+      'Approuvez le paiement sur votre téléphone pour commencer.',
+  'Ask for a craving':
+      'Une envie ?',
+  'Cancel Plus':
+      'Annuler Plus',
+  'Cancel TastyLife Plus?':
+      'Annuler TastyLife Plus ?',
+  'Cancelled. Plus runs until {date}.':
+      'Annulé. Plus reste actif jusqu\'au {date}.',
+  'Code {code}':
+      'Code {code}',
+  'Code {code} · {restaurant}':
+      'Code {code} · {restaurant}',
+  'Coming soon':
+      'Bientôt disponible',
+  'Delete account':
+      'Supprimer le compte',
+  'Expired':
+      'Expirés',
+  'Extra points on every order':
+      'Des points en plus à chaque commande',
+  'Free deliveries this month: {count}':
+      'Livraisons gratuites ce mois-ci : {count}',
+  'Free delivery and extra points for members.':
+      'Livraison gratuite et points en plus pour les membres.',
+  'Free delivery and extra points from {price}':
+      'Livraison gratuite et points en plus dès {price}',
+  'Free delivery and extra points until {date}':
+      'Livraison gratuite et points en plus jusqu\'au {date}',
+  'Free delivery and extra points, every order.':
+      'Livraison gratuite et points en plus, à chaque commande.',
+  'Free delivery in some areas only':
+      'Livraison gratuite dans certaines zones seulement',
+  'Free delivery on orders of {amount} or more':
+      'Livraison gratuite dès {amount} de commande',
+  'Free delivery on your orders':
+      'Livraison gratuite sur vos commandes',
+  'Free delivery with TastyLife Plus':
+      'Livraison gratuite avec TastyLife Plus',
+  'Free-delivery voucher':
+      'Bon de livraison gratuite',
+  'Get it':
+      'L\'obtenir',
+  'How to earn':
+      'Comment gagner des points',
+  'Invite friends: points when their first order is delivered':
+      'Invitez des amis : des points quand leur première commande est livrée',
+  'Join for {price}':
+      'S\'abonner pour {price}',
+  'Keep Plus':
+      'Garder Plus',
+  'Money off at checkout: {points} = {amount}':
+      'Réduction au paiement : {points} = {amount}',
+  'No plan is offered right now.':
+      'Aucune formule n\'est proposée pour le moment.',
+  'Nothing here with this filter':
+      'Rien ici avec ce filtre',
+  'Number that pays':
+      'Numéro qui paie',
+  'Offer zone':
+      'Zone promos',
+  'Pay with mobile money':
+      'Payer par mobile money',
+  'Pay {price}':
+      'Payer {price}',
+  'Paying for Plus in the app is coming soon.':
+      'Le paiement de Plus dans l\'application arrive bientôt.',
+  'Plus runs until {date}.':
+      'Plus est actif jusqu\'au {date}.',
+  'Points are paused for now: nothing is earned or spent. Your balance is kept.':
+      'Les points sont en pause : rien n\'est gagné ni dépensé. Votre solde est conservé.',
+  'Points expire {months} months after you earn them':
+      'Les points expirent {months} mois après les avoir gagnés',
+  'Preferences':
+      'Préférences',
+  'Renews on {date}':
+      'Se renouvelle le {date}',
+  'Restaurant offers':
+      'Offres des restaurants',
+  'Restaurant offers, your vouchers and meal deals near you, in one place.':
+      'Les offres des restaurants, vos bons et les menus près de chez vous, au même endroit.',
+  'Sign in to see TastyLife Plus':
+      'Connectez-vous pour voir TastyLife Plus',
+  'Sign in to see the Offer zone':
+      'Connectez-vous pour voir la Zone promos',
+  'TastyLife Plus member':
+      'Membre TastyLife Plus',
+  'TastyLife Plus members earn {percent}% of the usual points':
+      'Les membres TastyLife Plus gagnent {percent} % des points habituels',
+  'TastyLife pays for your free delivery, never the restaurant.':
+      'TastyLife paie votre livraison gratuite, jamais le restaurant.',
+  'This restaurant does not deliver to your address right now.':
+      'Ce restaurant ne livre pas à votre adresse pour le moment.',
+  'Up to {count} free deliveries a month':
+      'Jusqu\'à {count} livraisons gratuites par mois',
+  'Up to {points} on one order':
+      'Jusqu\'à {points} par commande',
+  'Voucher added. It is used by itself on your next delivery.':
+      'Bon ajouté. Il s\'applique tout seul à votre prochaine livraison.',
+  'Waiting for your payment. Approve it on your phone.':
+      'En attente de votre paiement. Approuvez-le sur votre téléphone.',
+  'What points buy':
+      'Ce que les points permettent',
+  'With TastyLife Plus, delivery on this order would be free (save {amount}).':
+      'Avec TastyLife Plus, la livraison de cette commande serait gratuite ({amount} d\'économie).',
+  'You have a free-delivery voucher':
+      'Vous avez un bon de livraison gratuite',
+  'You have a free-delivery voucher until {date}':
+      'Vous avez un bon de livraison gratuite jusqu\'au {date}',
+  'You keep free delivery and extra points until {date}. Nothing more is charged.':
+      'Vous gardez la livraison gratuite et les points en plus jusqu\'au {date}. Plus rien n\'est prélevé.',
+  'Your free trial runs until {date}.':
+      'Votre essai gratuit dure jusqu\'au {date}.',
+  'Your vouchers':
+      'Vos bons',
+  'a month':
+      'un mois',
+  'a year':
+      'un an',
+  'point':
+      'point',
+  'points':
+      'points',
+  '{count} days':
+      '{count} jours',
+  '{n} pt':
+      '{n} pt',
+  '{n} pts':
+      '{n} pts',
+  '{points} = {amount} off':
+      '{points} = {amount} de réduction',
+  '{points} expire on {date}. Use them on your next order.':
+      '{points} expirent le {date}. Utilisez-les sur votre prochaine commande.',
+  '{points} expire soon. Use them on your next order.':
+      '{points} expirent bientôt. Utilisez-les sur votre prochaine commande.',
+  '{points} for every 1,000 FC of food, once the order is delivered':
+      '{points} pour chaque tranche de 1 000 FC de nourriture, une fois la commande livrée',
+  '{points}, valid {days} days':
+      '{points}, valable {days} jours',
+  '{price} for {period}':
+      '{price} pour {period}',
+  '{times}× the points on every order':
+      '{times}× les points à chaque commande',
 };

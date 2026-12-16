@@ -7,6 +7,9 @@ import 'package:liquid_glass_widgets/widgets/surfaces/shared/tab_bar_bottom_inte
 
 import 'account_profile_screen.dart';
 import 'immersive_home_screen.dart';
+import 'offer_zone_screen.dart';
+import '../../features/rewards/rewards_screen.dart';
+import '../../l10n/points_format.dart';
 import '../../features/orders/active_order_card.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/tracking/live_tracking_screen.dart';
@@ -18,10 +21,12 @@ import '../../services/cases_link.dart';
 import '../../services/order_link.dart';
 import '../../widgets/shell_insets.dart';
 import '../../widgets/update_banner.dart';
-import 'smart_search_screen.dart';
 import '../../l10n/tr.dart';
 
-/// Four-tab production shell that owns the bottom nav.
+/// The five-tab shell that owns the bottom nav: Home, Offer zone, Orders,
+/// Points, Profile (TastyLife Plus package). The Points tab's label is the
+/// live balance ("1 pt", "10,000 pts", shortened when long); a guest sees
+/// "Points", and the Offer zone and Points tabs ask a guest to sign in.
 ///
 /// Wraps the existing tab-content screens in an [IndexedStack] so each tab
 /// preserves its scroll position and state when the user switches away
@@ -153,10 +158,22 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   static const _tabs = <Widget>[
     ImmersiveHomeScreen(),
-    SmartSearchScreen(),
+    // Discover left the bar: its craving search is a button on Home's
+    // search bar, and search itself opens from Home.
+    OfferZoneScreen(),
     CustomerOrderHistoryScreen(),
+    CustomerRewardsScreen(),
     AccountProfileScreen(),
   ];
+
+  /// The Points tab's label: the balance the server gave, or "Points" for
+  /// a guest and before the first answer. Never a made-up zero.
+  static String pointsLabel() {
+    final services = CustomerServices.instance;
+    if (!services.session.isAuthenticated) return tr('Points');
+    final points = services.rewards.balance?.points ?? services.session.loyaltyBalance?.points;
+    return points == null ? tr('Points') : formatPoints(points, compact: true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -215,7 +232,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           ),
           // iOS 26 Liquid Glass bottom navigation — real shader-based glass
           // that blurs and refracts the content scrolling behind it.
-          GlassTabBar.bottom(
+          ListenableBuilder(
+            listenable: Listenable.merge([CustomerServices.instance.session, CustomerServices.instance.rewards]),
+            builder: (context, _) => GlassTabBar.bottom(
             selectedIndex: _index,
             onTabSelected: (i) {
               HapticFeedback.selectionClick();
@@ -235,9 +254,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 label: tr('Home'),
               ),
               GlassTab(
-                icon: Icon(Icons.explore_outlined),
-                activeIcon: Icon(Icons.explore),
-                label: tr('Discover'),
+                icon: Icon(Icons.local_offer_outlined),
+                activeIcon: Icon(Icons.local_offer),
+                label: tr('Offer zone'),
               ),
               GlassTab(
                 icon: Icon(Icons.receipt_long_outlined),
@@ -245,11 +264,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 label: tr('Orders'),
               ),
               GlassTab(
+                icon: Icon(Icons.stars_outlined),
+                activeIcon: Icon(Icons.stars),
+                label: pointsLabel(),
+              ),
+              GlassTab(
                 icon: Icon(Icons.person_outline),
                 activeIcon: Icon(Icons.person),
                 label: tr('Profile'),
               ),
             ],
+          ),
           ),
         ],
       ),

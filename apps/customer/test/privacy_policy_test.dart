@@ -6,7 +6,7 @@ import 'package:customer/l10n/strings_fr.dart';
 import 'package:customer/legal/privacy_policy.dart';
 import 'package:customer/screens/customer/legal_screen.dart';
 import 'package:customer/screens/customer/privacy_policy_screen.dart';
-import 'package:customer/screens/customer/settings_screen.dart';
+import 'package:customer/screens/customer/account_profile_screen.dart';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,13 +105,13 @@ void main() {
       expectPolicyOpen();
     });
 
-    testWidgets('opens from Settings', (tester) async {
+    testWidgets('opens from Profile, About', (tester) async {
       await signedInSession(backend);
-      await open(tester, const SettingsScreen());
+      await open(tester, const AccountProfileScreen());
 
-      await tester.scrollUntilVisible(find.byKey(const Key('settings-privacy-policy')), 200,
+      await tester.scrollUntilVisible(find.byKey(const Key('account-privacy-policy')), 200,
           scrollable: find.byType(Scrollable).first);
-      await tester.tap(find.byKey(const Key('settings-privacy-policy')));
+      await tester.tap(find.byKey(const Key('account-privacy-policy')));
       await tester.pumpAndSettle();
 
       expectPolicyOpen();

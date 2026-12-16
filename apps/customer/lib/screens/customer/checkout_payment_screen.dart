@@ -1193,6 +1193,20 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                             label: tr('Points ({points})', {'points': quote.loyalty!.pointsApplied}),
                             value: '−${_fc(quote.pointsDiscountCentimes)}',
                           ),
+                        // Free delivery with TastyLife Plus, and a voucher
+                        // bought with points: TastyLife pays for both.
+                        if (quote != null && quote.plusSavingCentimes > 0)
+                          _SummaryRow(
+                            key: const Key('checkout-plus-saving'),
+                            label: tr('Free delivery with TastyLife Plus'),
+                            value: '−${_fc(quote.plusSavingCentimes)}',
+                          ),
+                        if (quote != null && quote.rewardVoucherCentimes > 0)
+                          _SummaryRow(
+                            key: const Key('checkout-voucher'),
+                            label: tr('Free-delivery voucher'),
+                            value: '−${_fc(quote.rewardVoucherCentimes)}',
+                          ),
                         // All of it the driver's (tracker #54).
                         if (quote != null && quote.tipCentimes > 0)
                           _SummaryRow(
@@ -1231,6 +1245,16 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                             ),
                           ],
                         ),
+                        // Not a member: what Plus would have saved here.
+                        if (quote != null && quote.plus != null && !quote.plus!.member && quote.plus!.wouldSaveCentimes > 0)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              tr('With TastyLife Plus, delivery on this order would be free (save {amount}).', {'amount': _fc(quote.plus!.wouldSaveCentimes)}),
+                              key: const Key('checkout-plus-hint'),
+                              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                          ),
                       ],
                     );
                   },
@@ -1588,7 +1612,9 @@ class _ConfirmSummary extends StatelessWidget {
         quote.busyFeeCentimes +
         quote.smallOrderFeeCentimes +
         taxAdded -
-        savings +
+        savings -
+        quote.plusSavingCentimes -
+        quote.rewardVoucherCentimes +
         quote.tipCentimes;
     final other = quote.payableCentimes - listed;
 
@@ -1630,6 +1656,10 @@ class _ConfirmSummary extends StatelessWidget {
             key: const Key('confirm-summary-tax'),
           ),
         if (savings > 0) row(tr('Discount'), '−${money(savings)}', key: const Key('confirm-summary-discount')),
+        if (quote.plusSavingCentimes > 0)
+          row(tr('Free delivery with TastyLife Plus'), '−${money(quote.plusSavingCentimes)}', key: const Key('confirm-summary-plus')),
+        if (quote.rewardVoucherCentimes > 0)
+          row(tr('Free-delivery voucher'), '−${money(quote.rewardVoucherCentimes)}', key: const Key('confirm-summary-voucher')),
         if (quote.tipCentimes > 0) row(tr('Tip for your driver'), money(quote.tipCentimes)),
         if (other > 0) row(tr('Other charges'), money(other), key: const Key('confirm-summary-other')),
         if (other < 0) row(tr('Other savings'), '−${money(-other)}', key: const Key('confirm-summary-other')),

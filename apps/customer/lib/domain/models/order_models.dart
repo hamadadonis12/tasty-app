@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'after_order_models.dart';
 import 'checkout_models.dart';
+import 'plus_models.dart';
 
 /// One line the app wants priced or ordered.
 ///
@@ -121,6 +122,8 @@ class CartValidation {
     this.tipCentimes = 0,
     this.tips,
     this.schedule,
+    this.plus,
+    this.rewardVoucherCentimes = 0,
   });
 
   factory CartValidation.fromJson(Map<String, dynamic> json) {
@@ -137,6 +140,10 @@ class CartValidation {
           ? LoyaltyPreview.fromJson((json['loyalty'] as Map).cast<String, dynamic>())
           : null,
       payableTotalCentimes: json['payable_total_centimes'] as int?,
+      // TastyLife Plus free delivery, or what it would save, and a
+      // free-delivery voucher bought with points (TastyLife Plus package).
+      plus: PlusCheckout.fromJson(json['plus']),
+      rewardVoucherCentimes: ((json['reward_voucher'] as Map?)?['amount_centimes'] as num?)?.toInt() ?? 0,
       // The driver's tip, in the amount to pay, and the choices offered
       // (tracker #54).
       tipCentimes: json['tip_centimes'] as int? ?? 0,
@@ -223,6 +230,16 @@ class CartValidation {
 
   /// The answer about the time chosen for later, or null for "now".
   final ScheduleCheck? schedule;
+
+  /// TastyLife Plus at this checkout; null from an API without Plus.
+  final PlusCheckout? plus;
+
+  /// What a free-delivery voucher bought with points takes off; in
+  /// [payableTotalCentimes].
+  final int rewardVoucherCentimes;
+
+  /// The part of the total TastyLife Plus free delivery takes off.
+  int get plusSavingCentimes => plus?.applied == true ? plus!.savingCentimes : 0;
 
   /// The amount to pay: [payableTotalCentimes], or the total from an API
   /// that does not send it.
@@ -1017,6 +1034,14 @@ class LoyaltyBalance {
     required this.valueCentimes,
     required this.centimesPerPoint,
     this.tierName,
+    this.nextTierName,
+    this.pointsToNextTier,
+    this.programme,
+    this.expiringSoonPoints = 0,
+    this.expiringSoonOn,
+    this.vouchers = const [],
+    this.plusMember = false,
+    this.plusEndsAt,
   });
 
   factory LoyaltyBalance.fromJson(Map<String, dynamic> json) => LoyaltyBalance(
@@ -1024,6 +1049,17 @@ class LoyaltyBalance {
         valueCentimes: json['value_centimes'] as int? ?? 0,
         centimesPerPoint: json['centimes_per_point'] as int? ?? 100,
         tierName: (json['tier'] as Map?)?['name'] as String?,
+        nextTierName: (json['next_tier'] as Map?)?['name'] as String?,
+        pointsToNextTier: ((json['next_tier'] as Map?)?['points_needed'] as num?)?.toInt(),
+        programme: PointsProgramme.fromJson(json['programme']),
+        expiringSoonPoints: ((json['expiring_soon'] as Map?)?['points'] as num?)?.toInt() ?? 0,
+        expiringSoonOn: _parseDate((json['expiring_soon'] as Map?)?['first_on']),
+        vouchers: [
+          for (final row in ((json['vouchers'] as List?) ?? const []))
+            ?RewardVoucherInfo.fromJson(row),
+        ],
+        plusMember: (json['plus'] as Map?)?['member'] == true,
+        plusEndsAt: _parseDate((json['plus'] as Map?)?['ends_at']),
       );
 
   final int points;
@@ -1033,6 +1069,24 @@ class LoyaltyBalance {
   /// The customer's tier, in their language (G-127): the one name used
   /// for their membership everywhere (TL-039).
   final String? tierName;
+
+  /// The tier above, and the points still needed for it; null at the top.
+  final String? nextTierName;
+  final int? pointsToNextTier;
+
+  /// The points rules (TastyLife Plus package); null on an older API.
+  final PointsProgramme? programme;
+
+  /// Points that run out soon, and the first date (points rules, expiry).
+  final int expiringSoonPoints;
+  final DateTime? expiringSoonOn;
+
+  /// Free-delivery vouchers bought with points, not used yet.
+  final List<RewardVoucherInfo> vouchers;
+
+  /// TastyLife Plus, for the badge.
+  final bool plusMember;
+  final DateTime? plusEndsAt;
 }
 
 @immutable

@@ -1,10 +1,14 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../api/app_version.dart';
+import '../../domain/models/notification_models.dart';
 import '../../features/account/data_export.dart';
 import '../../features/account/delete_account_flow.dart';
 import '../../features/account/dietary_preferences_screen.dart';
 import '../../features/favourites/favourites_screen.dart';
+import '../../features/plus/plus_widgets.dart';
+import '../../features/privacy/privacy_settings_screen.dart';
 import '../../features/support/support_screens.dart';
 import '../../features/auth/auth_gate.dart';
 import '../../features/auth/sign_in_invitation.dart';
@@ -16,12 +20,11 @@ import 'edit_profile_screen.dart';
 import 'help_support_screen.dart';
 import 'language_settings_screen.dart';
 import 'legal_screen.dart';
-import '../../features/rewards/rewards_screen.dart';
 import 'notifications_screen.dart';
+import 'privacy_policy_screen.dart';
 import '../../features/orders/order_history_screen.dart';
 import 'profile_photo_picker.dart';
 import 'saved_addresses_screen.dart';
-import 'settings_screen.dart';
 import '../../widgets/shell_insets.dart';
 import '../../l10n/tr.dart';
 
@@ -79,10 +82,76 @@ void _confirmLogout(BuildContext context) async {
   }
 }
 
-/// `account_profile` — user header (avatar, name, tier), stat strip,
-/// settings list grouped (Account / Activity / Preferences / Other).
-class AccountProfileScreen extends StatelessWidget {
+/// `account_profile` — the Profile tab, the one place for account and app
+/// settings (TastyLife Plus package): the user header (avatar, name, tier,
+/// Plus), the TastyLife Plus card, then rows grouped Account, Activity,
+/// Preferences, Notifications, About, and Delete account at the end.
+///
+/// There used to be a separate Settings page behind a gear icon repeating
+/// the same rows (Personal information, Language, Appearance,
+/// Notifications); everything is here once now.
+class AccountProfileScreen extends StatefulWidget {
   const AccountProfileScreen({super.key});
+
+  @override
+  State<AccountProfileScreen> createState() => _AccountProfileScreenState();
+}
+
+class _AccountProfileScreenState extends State<AccountProfileScreen> {
+  /// The notification switches, saved with the account (audit G-112). Null
+  /// for a guest or until loaded.
+  NotificationSettings? _notify;
+  bool _notifyAsked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    AppState.instance.addListener(_onAccountChanged);
+    _onAccountChanged();
+  }
+
+  @override
+  void dispose() {
+    AppState.instance.removeListener(_onAccountChanged);
+    super.dispose();
+  }
+
+  void _onAccountChanged() {
+    final signedIn = AppState.instance.isAuthenticated;
+    if (!signedIn) {
+      _notifyAsked = false;
+      if (_notify != null && mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _notify = null);
+        });
+      }
+      return;
+    }
+    if (_notifyAsked) return;
+    _notifyAsked = true;
+    _loadNotify();
+  }
+
+  Future<void> _loadNotify() async {
+    final session = CustomerServices.instance.session;
+    if (!session.isAuthenticated) return;
+    final settings = (await session.notificationSettings()).valueOrNull;
+    if (mounted && settings != null) setState(() => _notify = settings);
+  }
+
+  Future<void> _setNotify({bool? orderUpdates, bool? offers}) async {
+    final result = await CustomerServices.instance.session
+        .updateNotificationSettings(orderUpdates: orderUpdates, offers: offers);
+    final saved = result.valueOrNull;
+    if (!mounted) return;
+    if (saved != null) {
+      setState(() => _notify = saved);
+    } else {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(result.failureOrNull?.message ?? tr('Not saved. Try again.'))),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -91,17 +160,9 @@ class AccountProfileScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: scheme.surface,
       // No back arrow on the Profile tab, where there is nothing to go back
-      // to (TL-053); the app bar adds one when this screen is pushed.
-      appBar: AppBar(
-        title: Text(tr('Account')),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => _push(context, const SettingsScreen()),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
+      // to (TL-053); the app bar adds one when this screen is pushed. No
+      // gear either: the settings are the rows below.
+      appBar: AppBar(title: Text(tr('Account'))),
       // The last rows clear the floating tab bar (TL-043) and the live-order
       // card above it (staging QA Q4): it covered Legal and Download my
       // data. ShellBottomInset is the larger of what the shell reports and
@@ -176,31 +237,42 @@ class AccountProfileScreen extends StatelessWidget {
                     style: text.titleLarge,
                   ),
                 ),
-                // The tier from the loyalty API, the same name Rewards and
-                // Home show; a guest has none (TL-039).
+                // The tier from the loyalty API, the same name Points and
+                // Home show; a guest has none (TL-039). The Plus badge beside
+                // it for a member.
                 ListenableBuilder(
                   listenable: AppState.instance,
                   builder: (ctx, _) {
                     final tier = AppState.instance.memberTier;
-                    if (tier == null) return const SizedBox.shrink();
+                    final plus = AppState.instance.isAuthenticated && (AppState.instance.session?.loyaltyBalance?.plusMember ?? false);
+                    if (tier == null && !plus) return const SizedBox.shrink();
                     return Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Container(
-                        key: const Key('account-tier'),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        // A brand-orange wash from the theme: the fixed light
-                        // peach was a bright pill on the dark-mode card.
-                        decoration: BoxDecoration(
-                          color: scheme.primary.withValues(alpha: 0.18),
-                          borderRadius: TastyRadii.fullRadius,
-                        ),
-                        child: Text(
-                          tier,
-                          style: text.labelSmall?.copyWith(
-                            color: scheme.onSurface,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          if (tier != null)
+                            Container(
+                              key: const Key('account-tier'),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              // A brand-orange wash from the theme: the fixed light
+                              // peach was a bright pill on the dark-mode card.
+                              decoration: BoxDecoration(
+                                color: scheme.primary.withValues(alpha: 0.18),
+                                borderRadius: TastyRadii.fullRadius,
+                              ),
+                              child: Text(
+                                tier,
+                                style: text.labelSmall?.copyWith(
+                                  color: scheme.onSurface,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          if (plus) const PlusBadge(),
+                        ],
                       ),
                     );
                   },
@@ -209,6 +281,11 @@ class AccountProfileScreen extends StatelessWidget {
               ],
             ),
           ),
+          // TastyLife Plus (TastyLife Plus package); nothing for a guest.
+          const Padding(
+            padding: EdgeInsets.only(top: TastySpacing.stackMd),
+            child: PlusCard(),
+          ),
           const SizedBox(height: TastySpacing.sectionGap),
           // Rebuilt when the customer signs in or out, so a guest never sees
           // account-only rows (TL-032).
@@ -216,9 +293,10 @@ class AccountProfileScreen extends StatelessWidget {
             listenable: AppState.instance,
             builder: (context, _) {
               final signedIn = AppState.instance.isAuthenticated;
+              final notify = signedIn ? _notify : null;
               return Column(
                 children: [
-                  _Group(tr('ACCOUNT'), [
+                  _Group(tr('Account'), [
                     if (signedIn)
                       _Tile(
                         key: const Key('account-personal-information'),
@@ -235,85 +313,24 @@ class AccountProfileScreen extends StatelessWidget {
                       value: signedIn && AppState.instance.addresses.isNotEmpty ? '${AppState.instance.addresses.length}' : null,
                       onTap: () => _push(context, const SavedAddressesScreen()),
                     ),
-                    // No "Payment methods" / wallet entry: the API has no wallet and
-                    // no saved payment methods. The network is chosen at checkout.
-                  ]),
-                  _Group(tr('ACTIVITY'), [
-                    _Tile(
-                      icon: Icons.receipt_long_outlined,
-                      title: tr('Order history'),
-                      onTap: () => _push(context, const CustomerOrderHistoryScreen()),
-                    ),
-                    // The restaurants hearted, kept with the account or, for a
-                    // guest, on this phone (TL-048).
-                    _Tile(
-                      key: const Key('account-favourites'),
-                      icon: Icons.favorite_border,
-                      title: tr('Favourites'),
-                      onTap: () => _push(context, const FavouritesScreen()),
-                    ),
-                    _Tile(
-                      icon: Icons.workspace_premium_outlined,
-                      title: tr('Loyalty & Rewards'),
-                      onTap: () => _push(context, const CustomerRewardsScreen()),
-                    ),
-                  ]),
-                  _Group(tr('PREFERENCES'), [
-                    _Tile(
-                      icon: Icons.language,
-                      title: tr('Language'),
-                      value: AppState.instance.language.label,
-                      onTap: () => _push(context, const LanguageSettingsScreen()),
-                    ),
-                    _Tile(
-                      icon: Icons.dark_mode_outlined,
-                      title: tr('Appearance'),
-                      value: AppState.instance.themeModeLabel,
-                      onTap: () => _push(context, const AppearanceSettingsScreen()),
-                    ),
-                    // What the customer eats or avoids (TL-005).
-                    _Tile(
-                      key: const Key('account-dietary'),
-                      icon: Icons.eco_outlined,
-                      title: tr('Dietary preferences'),
-                      onTap: () => _push(context, const DietaryPreferencesScreen()),
-                    ),
-                    // The inbox, with the switches at its top (TL-055).
-                    _Tile(
-                      icon: Icons.notifications_outlined,
-                      title: tr('Notifications'),
-                      onTap: () => _push(context, const NotificationsScreen()),
-                    ),
-                    // The phones signed in to this account (B4).
-                    if (signedIn && CustomerServices.instance.trust != null)
-                      _Tile(
-                        key: const Key('account-signed-in-devices'),
-                        icon: Icons.devices_outlined,
-                        title: tr('Signed-in devices'),
-                        onTap: () => _push(context, SignedInDevicesScreen(trust: CustomerServices.instance.trust!)),
-                      ),
-                  ]),
-                  _Group(tr('OTHER'), [
-                    _Tile(
-                      icon: Icons.help_outline,
-                      title: tr('Help & support'),
-                      onTap: () => _push(context, const HelpSupportScreen()),
-                    ),
-                    if (signedIn)
-                      _Tile(
-                        key: const Key('account-my-requests'),
-                        icon: Icons.forum_outlined,
-                        title: tr('My requests'),
-                        onTap: () => _push(context, const SupportRequestsScreen()),
-                      ),
-                    _Tile(
-                      icon: Icons.gavel,
-                      title: tr('Legal'),
-                      onTap: () => _push(context, const LegalScreen()),
-                    ),
-                    // Account-only actions: a guest has nothing to download, sign
-                    // out of or delete (TL-032).
+                    // No "Payment methods" entry: there are no saved payment
+                    // methods. The network is chosen at checkout.
                     if (signedIn) ...[
+                      // What the customer agrees to (close-out A6).
+                      _Tile(
+                        key: const Key('account-privacy-choices'),
+                        icon: Icons.verified_user_outlined,
+                        title: tr('Privacy choices'),
+                        onTap: () => _push(context, const PrivacySettingsScreen()),
+                      ),
+                      // The phones signed in to this account (B4).
+                      if (CustomerServices.instance.trust != null)
+                        _Tile(
+                          key: const Key('account-signed-in-devices'),
+                          icon: Icons.devices_outlined,
+                          title: tr('Signed-in devices'),
+                          onTap: () => _push(context, SignedInDevicesScreen(trust: CustomerServices.instance.trust!)),
+                        ),
                       _Tile(
                         key: const Key('account-download-data'),
                         icon: Icons.download_outlined,
@@ -327,6 +344,111 @@ class AccountProfileScreen extends StatelessWidget {
                         danger: true,
                         onTap: () => _confirmLogout(context),
                       ),
+                    ],
+                  ]),
+                  _Group(tr('Activity'), [
+                    _Tile(
+                      key: const Key('account-order-history'),
+                      icon: Icons.receipt_long_outlined,
+                      title: tr('Order history'),
+                      onTap: () => _push(context, const CustomerOrderHistoryScreen()),
+                    ),
+                    // The restaurants hearted, kept with the account or, for a
+                    // guest, on this phone (TL-048).
+                    _Tile(
+                      key: const Key('account-favourites'),
+                      icon: Icons.favorite_border,
+                      title: tr('Favourites'),
+                      onTap: () => _push(context, const FavouritesScreen()),
+                    ),
+                    if (signedIn)
+                      _Tile(
+                        key: const Key('account-my-requests'),
+                        icon: Icons.forum_outlined,
+                        title: tr('My requests'),
+                        onTap: () => _push(context, const SupportRequestsScreen()),
+                      ),
+                    _Tile(
+                      key: const Key('account-help'),
+                      icon: Icons.help_outline,
+                      title: tr('Help & support'),
+                      onTap: () => _push(context, const HelpSupportScreen()),
+                    ),
+                  ]),
+                  _Group(tr('Preferences'), [
+                    _Tile(
+                      key: const Key('account-language'),
+                      icon: Icons.language,
+                      title: tr('Language'),
+                      value: AppState.instance.language.label,
+                      onTap: () => _push(context, const LanguageSettingsScreen()),
+                    ),
+                    _Tile(
+                      key: const Key('account-appearance'),
+                      icon: Icons.dark_mode_outlined,
+                      title: tr('Appearance'),
+                      value: AppState.instance.themeModeLabel,
+                      onTap: () => _push(context, const AppearanceSettingsScreen()),
+                    ),
+                    // What the customer eats or avoids (TL-005).
+                    _Tile(
+                      key: const Key('account-dietary'),
+                      icon: Icons.eco_outlined,
+                      title: tr('Dietary preferences'),
+                      onTap: () => _push(context, const DietaryPreferencesScreen()),
+                    ),
+                  ]),
+                  _Group(tr('Notifications'), [
+                    // Saved with the account, so they hold on every phone.
+                    if (notify != null) ...[
+                      SwitchListTile(
+                        key: const Key('account-notify-orders'),
+                        value: notify.orderUpdates,
+                        onChanged: (v) => _setNotify(orderUpdates: v),
+                        title: Text(tr('Order updates')),
+                        subtitle: Text(tr('When your order is accepted, on its way and delivered')),
+                      ),
+                      SwitchListTile(
+                        key: const Key('account-notify-offers'),
+                        value: notify.offers,
+                        onChanged: (v) => _setNotify(offers: v),
+                        title: Text(tr('Offers and news')),
+                      ),
+                    ],
+                    // The inbox, with the switches at its top (TL-055).
+                    _Tile(
+                      key: const Key('account-notification-center'),
+                      icon: Icons.notifications_outlined,
+                      title: tr('Notification center'),
+                      onTap: () => _push(context, const NotificationsScreen()),
+                    ),
+                  ]),
+                  _Group(tr('About'), [
+                    _Tile(
+                      key: const Key('account-legal'),
+                      icon: Icons.gavel,
+                      title: tr('Legal & terms'),
+                      onTap: () => _push(context, const LegalScreen()),
+                    ),
+                    _Tile(
+                      key: const Key('account-privacy-policy'),
+                      icon: Icons.privacy_tip_outlined,
+                      title: tr('Privacy policy'),
+                      onTap: () => _push(context, const PrivacyPolicyScreen()),
+                    ),
+                    _Tile(
+                      key: const Key('account-app-version'),
+                      icon: Icons.info_outline,
+                      title: tr('App version'),
+                      // The installed version and build, as Android shows it
+                      // (audit CA-34, QA TL-026).
+                      value: AppVersion.label,
+                    ),
+                  ]),
+                  // Only a signed-in customer has an account to delete. The
+                  // stores expect it where the settings are (RM-42).
+                  if (signedIn)
+                    _Group(tr('Delete account'), [
                       _Tile(
                         key: const Key('delete-account'),
                         icon: Icons.delete_forever_outlined,
@@ -334,8 +456,13 @@ class AccountProfileScreen extends StatelessWidget {
                         danger: true,
                         onTap: () => confirmDeleteAccount(context),
                       ),
-                    ],
-                  ]),
+                    ]),
+                  Center(
+                    child: Text(
+                      tr('TastyLife · Made in Kinshasa'),
+                      style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ),
                 ],
               );
             },
@@ -362,11 +489,11 @@ class _Group extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(bottom: 8, left: 4),
+            // Sentence case, as written: no capitals shouted at the reader.
             child: Text(
               label,
-              style: text.labelSmall?.copyWith(
+              style: text.titleSmall?.copyWith(
                 color: scheme.onSurfaceVariant,
-                letterSpacing: 1.4,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -377,7 +504,12 @@ class _Group extends StatelessWidget {
               borderRadius: TastyRadii.xlRadius,
               boxShadow: TastyShadows.ambient,
             ),
-            child: Column(children: children),
+            clipBehavior: Clip.antiAlias,
+            // The switches' ink needs a Material above the card's colour.
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(children: children),
+            ),
           ),
         ],
       ),
@@ -428,8 +560,10 @@ class _Tile extends StatelessWidget {
                   style: text.labelMedium,
                 ),
               ),
-            const SizedBox(width: 6),
-            Icon(Icons.chevron_right, color: scheme.onSurfaceVariant, size: 20),
+            if (onTap != null) ...[
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant, size: 20),
+            ],
           ],
         ),
       ),

@@ -2,14 +2,21 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/models/order_models.dart';
+import '../../domain/models/plus_models.dart';
+import '../../l10n/points_format.dart';
+import '../../widgets/shell_insets.dart';
 import '../auth/auth_gate.dart';
 import '../auth/sign_in_invitation.dart';
+import '../checkout/idempotency_key.dart';
+import '../plus/plus_widgets.dart';
 import '../session/customer_services.dart';
 import 'my_codes_screen.dart';
 import 'referral_card.dart';
 import '../../l10n/tr.dart';
 
-/// Points, and the ledger that explains them.
+/// The Points tab (TastyLife Plus package): the balance, the tier, points
+/// running out soon, how to earn, what points buy, the history, and the
+/// TastyLife Plus card.
 ///
 /// The balance is whatever the backend says. The screen this replaces added
 /// points at checkout and counted its own tiers, which meant the number on
@@ -26,10 +33,17 @@ class CustomerRewardsScreen extends StatefulWidget {
 }
 
 class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
+  bool _started = false;
+
+  /// Read once shown: as the Points tab it is built with the shell, before
+  /// the customer opens it. The tab's balance comes from the session.
   @override
-  void initState() {
-    super.initState();
-    CustomerServices.instance.rewards.load();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started && TickerMode.of(context)) {
+      _started = true;
+      CustomerServices.instance.rewards.load();
+    }
   }
 
   @override
@@ -40,8 +54,9 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
 
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppBar(title: Text(tr('Rewards'))),
-      body: ListenableBuilder(
+      appBar: AppBar(title: Text(tr('Points'))),
+      body: ShellInsetBuilder(
+        builder: (context, bottom) => ListenableBuilder(
         listenable: Listenable.merge([rewards, CustomerServices.instance.session]),
         builder: (context, _) {
           if (rewards.isGuest) {
@@ -98,10 +113,19 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
             );
           }
 
+          final programme = balance.programme;
+
           return RefreshIndicator(
             onRefresh: rewards.load,
             child: ListView(
-              padding: const EdgeInsets.all(TastySpacing.marginPage),
+              key: const Key('points-list'),
+              // Clear of the floating tab bar when this is the Points tab.
+              padding: EdgeInsets.fromLTRB(
+                TastySpacing.marginPage,
+                TastySpacing.marginPage,
+                TastySpacing.marginPage,
+                TastySpacing.marginPage + bottom,
+              ),
               children: [
                 Container(
                   width: double.infinity,
@@ -112,8 +136,12 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                   ),
                   child: Column(
                     children: [
+                      if (balance.plusMember) ...[
+                        const PlusBadge(),
+                        const SizedBox(height: TastySpacing.stackSm),
+                      ],
                       Text(
-                        '${balance.points}',
+                        groupedNumber(balance.points),
                         key: const Key('rewards-points'),
                         style: text.displayMedium?.copyWith(
                           color: scheme.onPrimaryContainer,
@@ -121,7 +149,7 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                         ),
                       ),
                       Text(
-                        balance.points == 1 ? 'point' : 'points',
+                        balance.points == 1 ? tr('point') : tr('points'),
                         style: text.titleMedium?.copyWith(color: scheme.onPrimaryContainer),
                       ),
                       const SizedBox(height: TastySpacing.stackSm),
@@ -134,8 +162,43 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                     ],
                   ),
                 ),
-                // Tier and referral code (audit G-127).
-                const ReferralCard(),
+                // Points paused by TastyLife (points rules).
+                if (programme != null && !programme.enabled)
+                  Padding(
+                    padding: const EdgeInsets.only(top: TastySpacing.stackMd),
+                    child: Text(
+                      tr('Points are paused for now: nothing is earned or spent. Your balance is kept.'),
+                      key: const Key('points-paused'),
+                      style: text.bodyMedium?.copyWith(color: scheme.error),
+                    ),
+                  ),
+                // Points running out soon (points rules, expiry).
+                if (balance.expiringSoonPoints > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: TastySpacing.stackMd),
+                    child: Container(
+                      key: const Key('points-expiring'),
+                      padding: const EdgeInsets.all(TastySpacing.stackMd),
+                      decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: TastyRadii.xlRadius),
+                      child: Row(
+                        children: [
+                          Icon(Icons.hourglass_bottom, color: scheme.onErrorContainer),
+                          const SizedBox(width: TastySpacing.stackSm),
+                          Expanded(
+                            child: Text(
+                              balance.expiringSoonOn == null
+                                  ? tr('{points} expire soon. Use them on your next order.', {'points': formatPoints(balance.expiringSoonPoints)})
+                                  : tr('{points} expire on {date}. Use them on your next order.', {
+                                      'points': formatPoints(balance.expiringSoonPoints),
+                                      'date': plusDate(balance.expiringSoonOn!),
+                                    }),
+                              style: text.bodyMedium?.copyWith(color: scheme.onErrorContainer),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 // The discount codes they can use now (plan A2).
                 Padding(
                   padding: const EdgeInsets.only(top: TastySpacing.gutterCard),
@@ -155,6 +218,19 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                     ),
                   ),
                 ),
+                // TastyLife Plus (TastyLife Plus package).
+                const Padding(
+                  padding: EdgeInsets.only(top: TastySpacing.gutterCard),
+                  child: PlusCard(),
+                ),
+                // Tier and referral code (audit G-127).
+                const ReferralCard(),
+                if (programme != null) ...[
+                  const SizedBox(height: TastySpacing.gutterCard),
+                  _HowToEarn(programme: programme),
+                  const SizedBox(height: TastySpacing.gutterCard),
+                  _WhatPointsBuy(programme: programme, balance: balance, onBought: rewards.load),
+                ],
                 const SizedBox(height: TastySpacing.gutterCard),
                 Text(tr('How you earned them'), style: text.titleMedium),
                 const SizedBox(height: TastySpacing.stackSm),
@@ -208,6 +284,7 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
           );
         },
       ),
+      ),
     );
   }
 
@@ -219,6 +296,8 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
         'bonus' => tr('Bonus'),
         // Points support gave to make up for a problem (tracker G-129), with
         // the reason they chose (plan S5). Older gifts have none.
+        // Points that ran out (points rules, expiry).
+        'expired' => tr('Expired'),
         'goodwill' => switch (entry.goodwillReason) {
             'late_order' => tr('Late order credit'),
             'missing_item' => tr('Missing item credit'),
@@ -241,5 +320,151 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
     }
 
     return '$buffer FC';
+  }
+}
+
+/// "How to earn", from the points rules.
+class _HowToEarn extends StatelessWidget {
+  const _HowToEarn({required this.programme});
+
+  final PointsProgramme programme;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final lines = [
+      tr('{points} for every 1,000 FC of food, once the order is delivered', {'points': formatPoints(programme.pointsPer1000Fc)}),
+      if (programme.plusMultiplierPercent > 100)
+        tr('TastyLife Plus members earn {percent}% of the usual points', {'percent': programme.plusMultiplierPercent}),
+      tr('A higher tier earns more on every order'),
+      tr('Invite friends: points when their first order is delivered'),
+      if (programme.expiryMonths > 0)
+        tr('Points expire {months} months after you earn them', {'months': programme.expiryMonths}),
+    ];
+
+    return Column(
+      key: const Key('points-how-to-earn'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(tr('How to earn'), style: text.titleMedium),
+        const SizedBox(height: TastySpacing.stackSm),
+        for (final line in lines) _Line(icon: Icons.add_circle_outline, text: line),
+      ],
+    );
+  }
+}
+
+/// "What points buy": money off at checkout, a free-delivery voucher, and
+/// the vouchers already bought.
+class _WhatPointsBuy extends StatefulWidget {
+  const _WhatPointsBuy({required this.programme, required this.balance, required this.onBought});
+
+  final PointsProgramme programme;
+  final LoyaltyBalance balance;
+  final Future<void> Function() onBought;
+
+  @override
+  State<_WhatPointsBuy> createState() => _WhatPointsBuyState();
+}
+
+class _WhatPointsBuyState extends State<_WhatPointsBuy> {
+  bool _buying = false;
+
+  Future<void> _buy() async {
+    final repository = CustomerServices.instance.plusRepository;
+    if (repository == null || _buying) return;
+    setState(() => _buying = true);
+    final result = await repository.buyFreeDeliveryVoucher(idempotencyKey: newIdempotencyKey());
+    if (!mounted) return;
+    setState(() => _buying = false);
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      content: Text(result.failureOrNull?.message ?? tr('Voucher added. It is used by itself on your next delivery.')),
+    ));
+    if (result.isSuccess) {
+      await widget.onBought();
+      await CustomerServices.instance.session.refreshLoyalty();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final p = widget.programme;
+    final options = p.redeemOptions;
+
+    return Column(
+      key: const Key('points-what-they-buy'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(tr('What points buy'), style: text.titleMedium),
+        const SizedBox(height: TastySpacing.stackSm),
+        _Line(
+          icon: Icons.sell_outlined,
+          text: tr('Money off at checkout: {points} = {amount}', {
+            'points': formatPoints(1),
+            'amount': _francs(p.pointValueCentimes),
+          }),
+        ),
+        for (final option in options.where((o) => !o.isVoucher))
+          _Line(
+            icon: Icons.sell_outlined,
+            text: tr('{points} = {amount} off', {'points': formatPoints(option.points), 'amount': _francs(option.valueCentimes ?? option.points * p.pointValueCentimes)}),
+          ),
+        if (p.maxPointsPerOrder != null)
+          _Line(icon: Icons.info_outline, text: tr('Up to {points} on one order', {'points': formatPoints(p.maxPointsPerOrder!)})),
+        for (final option in options.where((o) => o.isVoucher))
+          Padding(
+            padding: const EdgeInsets.only(top: TastySpacing.stackSm),
+            child: Material(
+              color: scheme.surfaceContainerLow,
+              borderRadius: TastyRadii.xlRadius,
+              child: ListTile(
+                key: const Key('points-voucher-option'),
+                leading: Icon(Icons.pedal_bike, color: scheme.primary),
+                title: Text(tr('Free-delivery voucher')),
+                subtitle: Text(tr('{points}, valid {days} days', {'points': formatPoints(option.points), 'days': option.validDays ?? 30})),
+                trailing: FilledButton(
+                  key: const Key('points-buy-voucher'),
+                  onPressed: _buying || widget.balance.points < option.points || !p.enabled || CustomerServices.instance.plusRepository == null ? null : _buy,
+                  child: Text(tr('Get it')),
+                ),
+              ),
+            ),
+          ),
+        for (final voucher in widget.balance.vouchers)
+          _Line(
+            icon: Icons.confirmation_number_outlined,
+            text: voucher.expiresAt == null
+                ? tr('You have a free-delivery voucher')
+                : tr('You have a free-delivery voucher until {date}', {'date': plusDate(voucher.expiresAt!)}),
+          ),
+      ],
+    );
+  }
+
+  static String _francs(int centimes) => '${groupedNumber(centimes ~/ 100)} FC';
+}
+
+class _Line extends StatelessWidget {
+  const _Line({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: scheme.primary),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium)),
+        ],
+      ),
+    );
   }
 }
