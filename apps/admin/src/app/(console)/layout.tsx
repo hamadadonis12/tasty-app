@@ -43,6 +43,8 @@ const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey;
       { href: "/drivers/documents", label: "nav.documents", icon: "file", needs: "admin.driver.view" },
       { href: "/drivers/agreements", label: "nav.driverTerms", icon: "file", needs: "admin.driver.view" },
       { href: "/drivers/payout-accounts", label: "nav.payoutAccounts", icon: "card", needs: "admin.driver.view" },
+      // Courier companies running their own drivers (docs/fleet/README.md).
+      { href: "/fleets", label: "nav.fleets", icon: "truck", needs: "admin.fleet.manage" },
       { href: "/accounts", label: "nav.accounts", icon: "shield", needs: "admin.owner.manage" },
       // Administrators, their roles and cities (tracker B1).
       { href: "/team", label: "nav.team", icon: "users", needs: "admin.administrator.manage" },
