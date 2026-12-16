@@ -6,6 +6,7 @@ namespace Tests\Feature\Architecture;
 
 use App\Application\Deliveries\DeliveriesFollowOrder;
 use App\Application\Dispatch\DispatchService;
+use App\Application\Growth\PlusBenefits;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Payments\PaymentsFollowOrder;
 use App\Application\Risk\PromoLimits;
@@ -77,6 +78,8 @@ final class ModuleEventsTest extends TestCase
             [DeliveriesFollowOrder::class, 'close'],
             [PaymentsFollowOrder::class, 'orderCancelled'],
             [PromoLimits::class, 'orderCancelled'],
+            // Its TastyLife Plus free delivery and points voucher come back.
+            [PlusBenefits::class, 'onOrderCancelled'],
         ], ModuleListeners::LISTENERS[OrderCancelled::class], 'The delivery is closed before the payment is settled, as when these were calls.');
     }
 

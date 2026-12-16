@@ -6,8 +6,11 @@ namespace App\Application\Customers;
 
 use App\Application\Events\DomainEvents;
 use App\Application\Growth\DiscountCodes;
+use App\Application\Growth\PlusBenefits;
+use App\Application\Growth\RewardVouchers;
 use App\Application\Menus\BranchStock;
 use App\Application\Orders\ActiveOrderLimit;
+use App\Application\Orders\DeliveryWaivers;
 use App\Application\Orders\OrderPayments;
 use App\Application\Orders\OrderScheduling;
 use App\Application\Orders\OrderTips;
@@ -368,7 +371,19 @@ final class OrderPlacement
                 $discount = $points['discount_minor'];
             }
 
-            $discount += $codeDiscount + $offerDiscount;
+            /*
+             * TastyLife Plus free delivery, then a voucher bought with points,
+             * on what is left of the fees after the restaurant's offer
+             * (TastyLife Plus package). Paid by TastyLife: part of the
+             * discount, never taken from the restaurant's statement. Worked
+             * out as checkout showed it (DeliveryWaivers), the voucher
+             * locked so two orders cannot use it.
+             */
+            $waivers = app(DeliveryWaivers::class)->quote($customer, $branch, $validated, $offer, lock: true);
+            $plusDiscount = $waivers['plus']['applies'] ? $waivers['plus']['amount_minor'] : 0;
+            $voucherDiscount = $waivers['voucher_minor'];
+
+            $discount += $codeDiscount + $offerDiscount + $plusDiscount + $voucherDiscount;
             $total = max(0, $validated['total_centimes'] - $discount);
 
             /*
@@ -470,6 +485,10 @@ final class OrderPlacement
                     'offer_id' => $offer['offer_id'] ?? null,
                     'offer_discount_centimes' => $offerDiscount,
                     'offer_terms' => $offer['terms'] ?? null,
+                    // TastyLife Plus and a points voucher: part of
+                    // discount_centimes, paid by TastyLife.
+                    'plus_discount_centimes' => $plusDiscount,
+                    'voucher_discount_centimes' => $voucherDiscount,
                     'total_centimes' => $total,
                     'allowed_vehicle_types' => $pickup ? [] : ['moto', 'car'],
                     'placed_at' => now(),
@@ -572,6 +591,17 @@ final class OrderPlacement
 
             if ($codeQuote !== null && $codeDiscount > 0) {
                 app(DiscountCodes::class)->redeem($codeQuote['code_id'], $customer, $order, $codeDiscount);
+            }
+
+            // The month's free deliveries are counted again under the
+            // customer lock; a race lost to another order is a changed price.
+            if ($plusDiscount > 0 && ! app(PlusBenefits::class)->recordUse((int) $waivers['plus']['subscription_id'], (int) $customer->id, (int) $order->id, $plusDiscount, $currency->value)) {
+                throw DomainException::of(ErrorCode::PriceChanged, ['hint' => 'confirm_changes'],
+                    __('The amount to pay has changed since you last saw it. Check the new total before confirming.'));
+            }
+
+            if ($waivers['voucher'] !== null && $voucherDiscount > 0) {
+                app(RewardVouchers::class)->use($waivers['voucher'], (int) $order->id, $voucherDiscount, $currency->value);
             }
 
             /*

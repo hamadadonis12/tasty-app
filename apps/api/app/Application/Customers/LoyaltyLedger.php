@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Application\Customers;
 
+use App\Application\Growth\LoyaltyProgramme;
 use App\Application\Growth\LoyaltyTiers;
+use App\Application\Growth\PlusBenefits;
 use App\Application\Money\ExchangeRates;
 use App\Domain\Customers\GoodwillReason;
 use App\Domain\Shared\Currency;
@@ -29,14 +31,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class LoyaltyLedger
 {
-    /** Points per 100 CDF of delivered order value. */
-    private const POINTS_PER_HUNDRED_CDF = 1;
-
     /** The code a partial give-back is noted with; LoyaltyController words it. */
     public const PARTIAL_RETURN_NOTE = 'item_taken_off';
-
-    /** What a point is worth when spent, in centimes. */
-    private const CENTIMES_PER_POINT = 100;
 
     public function balanceFor(Customer $customer): int
     {
@@ -57,6 +53,13 @@ final class LoyaltyLedger
             return null;
         }
 
+        // The rates, the Plus multiplier and the cap are the
+        // administrators' (points rules, LoyaltyProgramme).
+        $rules = app(LoyaltyProgramme::class)->rules();
+        if (! $rules['enabled']) {
+            return null;
+        }
+
         /*
          * Earned on the food, not on the delivery fee, the small-order fee or
          * tax (audit G-174): points reward what was bought from the
@@ -68,10 +71,16 @@ final class LoyaltyLedger
          */
         $food = max(0, (int) $order->subtotal_centimes - (int) $order->discount_centimes);
         $francs = $this->francValue($food, (string) ($order->currency ?? 'CDF'), $order->delivered_at ?? now());
-        $base = intdiv($francs, 100 * 100) * self::POINTS_PER_HUNDRED_CDF;
+        $base = intdiv($francs * $rules['points_per_1000_fc'], 1000 * 100);
         $customer = Customer::find($order->customer_id);
         $multiplier = $customer === null ? 100 : app(LoyaltyTiers::class)->tierFor($customer)['earn_multiplier_percent'];
-        $points = intdiv($base * $multiplier, 100);
+        // A TastyLife Plus member when the order was placed earns more on
+        // top of the tier (TastyLife Plus package).
+        $plus = app(PlusBenefits::class)->pointsMultiplierFor((int) $order->customer_id, $order->placed_at ?? $order->created_at ?? now());
+        $points = intdiv(intdiv($base * $multiplier, 100) * $plus, 100);
+        if ($rules['caps']['max_earned_per_order'] > 0) {
+            $points = min($points, $rules['caps']['max_earned_per_order']);
+        }
 
         if ($points <= 0) {
             return null;
@@ -120,15 +129,21 @@ final class LoyaltyLedger
      * their behalf. Points are never applied automatically - a balance is the
      * customer's to keep or use.
      */
-    public function redeem(Customer $customer, int $points, ?Order $order = null): LoyaltyEntry
+    public function redeem(Customer $customer, int $points, ?Order $order = null, ?string $note = null): LoyaltyEntry
     {
+        if (! app(LoyaltyProgramme::class)->rules()['enabled']) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'points' => [__('Points cannot be used right now.')],
+            ]);
+        }
+
         if ($points <= 0) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
                 'points' => [__('Choose how many points to use.')],
             ]);
         }
 
-        return DB::transaction(function () use ($customer, $points, $order): LoyaltyEntry {
+        return DB::transaction(function () use ($customer, $points, $order, $note): LoyaltyEntry {
             /*
              * The customer row is locked, then the ledger re-summed.
              *
@@ -156,7 +171,8 @@ final class LoyaltyLedger
                 'reason' => 'redeemed',
                 'points' => -$points,
                 'order_id' => $order?->id,
-                'note' => null,
+                // A code worded when read (a voucher bought with points), never a sentence.
+                'note' => $note,
                 'occurred_at' => now(),
             ]);
         });
@@ -344,6 +360,17 @@ final class LoyaltyLedger
             return ['points' => 0, 'discount_minor' => 0];
         }
 
+        // The administrators' limits (points rules): at most so many points
+        // an order, and at most a share of the food.
+        $caps = app(LoyaltyProgramme::class)->rules()['caps'];
+        if ($caps['max_points_per_order'] > 0) {
+            $requestedPoints = min($requestedPoints, $caps['max_points_per_order']);
+        }
+        $ceilingMinor = intdiv($ceilingMinor * $caps['max_share_of_food_percent'], 100);
+        if ($ceilingMinor <= 0) {
+            return ['points' => 0, 'discount_minor' => 0];
+        }
+
         $discount = min($this->valueIn($requestedPoints, $currency), $ceilingMinor);
         $points = $this->pointsWorth($discount, $currency);
 
@@ -385,13 +412,19 @@ final class LoyaltyLedger
 
     public function centimesFor(int $points): int
     {
-        return $points * self::CENTIMES_PER_POINT;
+        return $points * $this->centimesPerPoint();
+    }
+
+    /** What a point is worth when spent, in centimes of francs (points rules). */
+    public function centimesPerPoint(): int
+    {
+        return app(LoyaltyProgramme::class)->rules()['point_value_centimes'];
     }
 
     /** The whole points a discount of this size uses (rounded down). */
     public function pointsFor(int $centimes): int
     {
-        return intdiv(max(0, $centimes), self::CENTIMES_PER_POINT);
+        return intdiv(max(0, $centimes), $this->centimesPerPoint());
     }
 
     /** @return Collection<int, LoyaltyEntry> */

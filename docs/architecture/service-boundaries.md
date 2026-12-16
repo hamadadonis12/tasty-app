@@ -23,7 +23,7 @@ data lines and the controllers to these rules: see
 | Module | Code (`app/Application/...`) | Owns these tables |
 |---|---|---|
 | **Identity** | `Accounts` | `users`, `otp_codes`, `pending_registrations`, `personal_access_tokens`, `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, `account_invitation_tokens`, `password_reset_tokens`, `sessions`, `admin_network_allowances`, `admin_access_requests`, `known_sign_in_devices`, `admin_roles` |
-| **Customers** | `Customers` (except the files below), `Growth` | `customers`, `customer_addresses`, `customer_favourites`, `loyalty_entries`, `loyalty_tiers`, `referral_codes`, `referrals`, `discount_codes`, `discount_redemptions`, `voucher_batches` |
+| **Customers** | `Customers` (except the files below), `Growth` | `customers`, `customer_addresses`, `customer_favourites`, `loyalty_entries`, `loyalty_tiers`, `referral_codes`, `referrals`, `discount_codes`, `discount_redemptions`, `voucher_batches`, `plus_plans`, `plus_subscriptions`, `plus_benefit_uses`, `reward_vouchers` |
 | **Catalogue** | `Restaurants`, `Menus`, `Promotions`, `Ratings`, `Zones` (except `Zones/ZoneImpact`), `Customers/CatalogueCache`, `Customers/ServiceabilityService` | `restaurant_cuisines`, `restaurant_tags`, `menu_availability_windows`, `menu_combos`, `menu_combo_items`, `menu_item_photos`, `order_ratings`, `restaurants`, `restaurant_users`, `restaurant_user_branches`, `branches`, `branch_hours`, `branch_closures`, `branch_menu_items`, `menu_categories`, `menu_items`, `menu_item_modifier_groups`, `menu_item_modifiers`, `delivery_zones`, `delivery_zone_cells`, `delivery_zone_versions`, `promotions`, `promotion_events`, `restaurant_applications`, `cuisines`, `tags`, `restaurant_documents`, `restaurant_document_notices`, `restaurant_contracts`, `restaurant_contract_acceptances`, `restaurant_payout_accounts`, `offers`, `offer_redemptions`, `ad_banners`, `ad_banner_cities`, `ad_banner_zones`, `ad_banner_daily_stats`, `branch_special_days`, `menus`, `branch_menus` |
 | **Ordering** | `Orders`, `Pricing`, `Customers/OrderPlacement`, `Customers/CartValidator`, `Customers/QuoteBook` | `orders`, `order_items`, `order_item_modifiers`, `order_events`, `order_quotes`, `order_adjustments`, `delivery_fee_rules`, `tax_rates`, `busy_fee_rules` |
 | **Payments** | `Payments`, `Settlements` | `payments`, `payment_events`, `commission_rules`, `settlement_statements`, `settlement_lines`, `settlement_adjustments`, `reconciliation_reports`, `reconciliation_mismatches`, `driver_cash_entries` |
@@ -109,6 +109,7 @@ only its own interface, so the boundary holds.
 | `Partners\DedicatedEndpoints` | `Integrations\PosEndpointRules` | Whether a POS connection's webhook endpoint may still be sent a delivery (the connection is on, the event still chosen, a new order not too old). The partner sender asks it instead of the app's scopes. |
 | `Partners\OutboxListener` | `Integrations\PosEventFanout` | The outbox events the partner fan-out read, handed on in the same transaction, so the POS module turns them into POS events without a second outbox reader. |
 | `Integrations\StoreControls` | `Integrations\CurrentStoreControls` | Busy mode, pauses and dish snoozes for the POS API, on today's branch fields. To be answered by Catalogue's busy-mode service once the restaurant operations work provides one. |
+| `Domain\Customers\PlusCharges` | `Payments\PlusPayments` | Charging a phone for a TastyLife Plus membership, through the same mobile-money gateway as orders (docs/ops/tastylife-plus.md). In Domain so Payments answers without importing Customers code; the outcome comes back as `PlusPaymentSucceeded` / `PlusPaymentFailed`. |
 | `Domain\Drivers\DriverCards` | `Drivers\CustomerFacingDrivers` | What a customer may see of the driver bringing their order - first name, vehicle model and plate - for the iPhone Live Activity and the order push (Notifications). The interface is in Domain because Drivers may not import Notifications code; Notifications no longer reads the `drivers` table itself. |
 
 ## Cross-module calls: none left (G-181)
@@ -156,7 +157,7 @@ done in-process today:
 | Event | From → to | Listener (runs in this order) |
 |---|---|---|
 | `OrderCancelling` | Ordering → Fulfilment | `DeliveriesFollowOrder::lockLiveDeliveries` (locks only) |
-| `OrderCancelled` | Ordering → Fulfilment, Payments | `DeliveriesFollowOrder::close` (delivery, offers, drivers freed), then `PaymentsFollowOrder::orderCancelled`, then `PromoLimits::orderCancelled` (Risk: its promotions are given back to the per-phone limits, B4) |
+| `OrderCancelled` | Ordering → Fulfilment, Payments | `DeliveriesFollowOrder::close` (delivery, offers, drivers freed), then `PaymentsFollowOrder::orderCancelled`, then `PromoLimits::orderCancelled` (Risk: its promotions are given back to the per-phone limits, B4), then `PlusBenefits::onOrderCancelled` (Customers: its TastyLife Plus free delivery and points voucher come back) |
 | `DeliveryAssigned`, `DeliveryPickedUp`, `DeliveryDelivered` | Fulfilment → Ordering | `OrderFollowsDelivery` moves the order forward; on delivered, loyalty points and the referral reward |
 | `DeliveryCancelledByOperations`, `DeliveryFoundNoDriver`, `FailedDeliveryResolved` | Fulfilment → Ordering | `OrderFollowsDelivery` cancels the order |
 | `DriverRemovedFromDispatch`, `DriverLostApproval` | Drivers → Fulfilment | `DeliveriesFollowDriver` closes offers, reassigns deliveries |
@@ -164,6 +165,7 @@ done in-process today:
 | `DriverNearby` | Fulfilment → Notifications | `PushNotifier::onDriverNearby` tells the customer "Your driver is close" |
 | `PushRequested`, `OfferMade`, `OrderStatusShown` | Platform → Notifications | `PushNotifier` |
 | `PaymentFailed` | Payments → Risk | `TrustSignals::paymentFailed` counts it for the "failed payments" velocity rules (B4) |
+| `PlusPaymentSucceeded`, `PlusPaymentFailed` | Payments → Customers | `PlusMembership::onPaymentSucceeded` starts or renews a TastyLife Plus membership; `onPaymentFailed` ends a first request (docs/ops/tastylife-plus.md) |
 | `DriverLocationMocked` | Drivers → Risk | `TrustSignals::driverLocationMocked` counts made-up positions and flags the driver (B4) |
 | `CallRinging`, `CallStopped` | Fulfilment → Notifications | `PushNotifier` rings the other person's phones for an in-app call, or stops them ringing ([in-app-calls.md](../ops/in-app-calls.md)) |
 | `SupportCaseChanged` | Support → Notifications | `PushNotifier::onSupportCaseChanged` tells the customer their problem report or message moved on or was answered (plan S3): inbox always, push unless order updates are off; type `support.case_changed`, a tap opens My cases |

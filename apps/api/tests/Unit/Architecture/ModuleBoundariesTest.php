@@ -152,6 +152,9 @@ final class ModuleBoundariesTest extends TestCase
         // The finance overview (close-out).
         'Api/V1/Admin/FinanceOverviewController.php' => 'Payments',
         'Api/V1/Admin/GrowthController.php' => 'Customers',
+        // TastyLife Plus and the points rules (docs/ops/tastylife-plus.md).
+        'Api/V1/Admin/PlusController.php' => 'Customers',
+        'Api/V1/Admin/LoyaltyProgrammeController.php' => 'Customers',
         // Vouchers: discount codes with a budget, funding and batches (close-out).
         'Api/V1/Admin/VoucherController.php' => 'Customers',
         // Who may use the admin console, by network address (docs/ops/admin-vpn.md).
@@ -204,6 +207,9 @@ final class ModuleBoundariesTest extends TestCase
         // The push token of an iPhone Live Activity for an order.
         'Api/V1/Customer/LiveActivityController.php' => 'Notifications',
         'Api/V1/Customer/LoyaltyController.php' => 'Customers',
+        'Api/V1/Customer/PlusController.php' => 'Customers',
+        // The Offer zone's meal deals: combos near the customer.
+        'Api/V1/Customer/MealDealsController.php' => 'Catalogue',
         'Api/V1/Customer/NotificationController.php' => 'Notifications',
         'Api/V1/Customer/OrderController.php' => 'Ordering',
         'Api/V1/Customer/PaymentController.php' => 'Payments',

@@ -29,6 +29,7 @@ use App\Application\Orders\OrderedDishes;
 use App\Application\Partners\DedicatedEndpoints;
 use App\Application\Partners\WebhookFanout;
 use App\Application\Payments\PaymentOptions;
+use App\Application\Payments\PlusPayments;
 use App\Application\Pricing\StorefrontFeeQuote;
 use App\Application\Privacy\PersonalData;
 use App\Application\Ratings\RatingsPersonalData;
@@ -50,6 +51,7 @@ use App\Application\Support\SupportPersonalData;
 use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Accounts\Role;
 use App\Domain\Customers\PhoneNumber;
+use App\Domain\Customers\PlusCharges;
 use App\Domain\Deliveries\DriverAdjustments;
 use App\Domain\Deliveries\DriverCash;
 use App\Domain\Deliveries\DriverPayouts;
@@ -255,6 +257,9 @@ class AppServiceProvider extends ServiceProvider
          * driver earnings screen asks Payments for the driver's adjustments.
          */
         $this->app->bind(PaymentMethodAvailability::class, PaymentOptions::class);
+        // A TastyLife Plus membership is paid through the payments module:
+        // Customers asks, Payments answers (docs/ops/tastylife-plus.md).
+        $this->app->bind(PlusCharges::class, PlusPayments::class);
         $this->app->bind(DriverAdjustments::class, DriverAdjustmentLedger::class);
         // A restaurant goes live only with a commission rule (QA S2):
         // Catalogue asks, Payments answers.

@@ -8,6 +8,8 @@ use App\Application\Customers\CompensationPoints;
 use App\Application\Deliveries\DeliveriesFollowOrder;
 use App\Application\Deliveries\DriverApproach;
 use App\Application\Dispatch\DeliveriesFollowDriver;
+use App\Application\Growth\PlusBenefits;
+use App\Application\Growth\PlusMembership;
 use App\Application\Notifications\PushNotifier;
 use App\Application\Orders\AutoAcceptOrders;
 use App\Application\Orders\OrderFollowsDelivery;
@@ -38,6 +40,8 @@ use App\Events\OrderCancelling;
 use App\Events\OrderEstimateChanged;
 use App\Events\OrderStatusShown;
 use App\Events\PaymentFailed;
+use App\Events\PlusPaymentFailed;
+use App\Events\PlusPaymentSucceeded;
 use App\Events\PushRequested;
 use App\Events\RepeatedClaimsSeen;
 use App\Events\RestaurantContractAccepted;
@@ -73,6 +77,8 @@ final class ModuleListeners
             [PaymentsFollowOrder::class, 'orderCancelled'],
             // Its promotions are given back to the phone limits (B4).
             [PromoLimits::class, 'orderCancelled'],
+            // Its Plus free delivery and points voucher are given back.
+            [PlusBenefits::class, 'onOrderCancelled'],
         ],
 
         // Fulfilment -> Ordering (and, through it, Customers' loyalty).
@@ -115,6 +121,10 @@ final class ModuleListeners
 
         // Support -> Customers: a problem settled automatically with points.
         CompensationGranted::class => [[CompensationPoints::class, 'onCompensationGranted']],
+        // Payments -> Customers: a TastyLife Plus payment starts or renews
+        // the membership, or ends the request (docs/ops/tastylife-plus.md).
+        PlusPaymentSucceeded::class => [[PlusMembership::class, 'onPaymentSucceeded']],
+        PlusPaymentFailed::class => [[PlusMembership::class, 'onPaymentFailed']],
         // Support -> Risk: a customer reporting many problems is flagged.
         RepeatedClaimsSeen::class => [[RiskRules::class, 'repeatedClaims']],
         // Payments, Drivers -> Risk: counted by the trust and safety rules (B4).

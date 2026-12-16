@@ -4642,6 +4642,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/loyalty/vouchers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Buy a free-delivery voucher with points (points rules, "What points buy") */
+        post: operations["customer.loyalty.vouchers.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/loyalty-programme": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.loyalty-programme.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["admin.loyalty-programme.update"];
+        trace?: never;
+    };
     "/admin/marketing/segments": {
         parameters: {
             query?: never;
@@ -4841,6 +4874,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["admin.marketing.test-recipients.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/meal-deals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customer.meal-deals.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6551,6 +6600,166 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["payments.webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/plus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customer.plus.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/plus/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join and pay by mobile money. While no provider is connected, or an
+         *     administrator has not turned paying on, refused with
+         *     PAYMENT_NOT_POSSIBLE and details.hint "plus_coming_soon"; the app
+         *     shows "Coming soon" from `payments.available` before it gets here
+         */
+        post: operations["customer.plus.join"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/plus/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel: nothing more is charged, and the benefits last until the end
+         *     of the period already paid for (or given)
+         */
+        post: operations["customer.plus.cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/plus/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.plus.plans.index"];
+        put?: never;
+        post: operations["admin.plus.plans.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/plus/plans/{plan}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["admin.plus.plans.update"];
+        trace?: never;
+    };
+    "/admin/plus/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.plus.settings.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["admin.plus.settings.update"];
+        trace?: never;
+    };
+    "/admin/plus/subscribers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Members, newest first. `status`: live (giving benefits now, the
+         *     default), pending, ended or all
+         */
+        get: operations["admin.plus.subscribers.index"];
+        put?: never;
+        /** Give Plus: a trial or a gift, to a customer found by id or phone number */
+        post: operations["admin.plus.subscribers.grant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/plus/subscriptions/{subscription}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.plus.subscriptions.extend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/plus/subscriptions/{subscription}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel: at the end of the period (default), or at once */
+        post: operations["admin.plus.subscriptions.cancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8630,6 +8839,8 @@ export interface components {
             estimated_ready_at: string | null;
             /** Format: date-time */
             estimated_arrival_at: string | null;
+            plus_discount_centimes: number;
+            voucher_discount_centimes: number;
         };
         /**
          * OrderPaymentMethod
@@ -30892,9 +31103,43 @@ export interface operations {
                              *     copy of the conversion rate and quietly disagree.
                              */
                             value_centimes: number;
-                            /** @constant */
-                            points_per_hundred_cdf: 1;
+                            /** @description Kept for older apps; the points rules' rate is in `programme`. */
+                            points_per_hundred_cdf: number;
                             centimes_per_point: number;
+                            /**
+                             * @description The points rules, for the Points page's "How to earn" and
+                             *     "What points buy" (TastyLife Plus package). `enabled` false:
+                             *     points are paused, neither earned nor spent. `expiry_months`
+                             *     0: points never expire.
+                             */
+                            programme: {
+                                enabled: string;
+                                points_per_1000_fc: string;
+                                point_value_centimes: string;
+                                plus_multiplier_percent: string;
+                                expiry_months: string;
+                                max_points_per_order: string | null;
+                                max_share_of_food_percent: string;
+                                redeem_options: [
+                                    [
+                                        {
+                                            /** @constant */
+                                            kind: "free_delivery_voucher";
+                                            points: string;
+                                            valid_days: string;
+                                        }
+                                    ] | string[]
+                                ];
+                            };
+                            /** @description Points that run out within the next weeks, and the first date. */
+                            expiring_soon: string;
+                            /** @description Free-delivery vouchers bought with points, not used yet. */
+                            vouchers: string;
+                            /** @description TastyLife Plus, for the badge: on, and until when. */
+                            plus: {
+                                member: boolean;
+                                ends_at: string | null;
+                            };
                             /**
                              * @description The tier the last twelve months of earning put them in
                              *     (audit G-127).
@@ -30967,6 +31212,229 @@ export interface operations {
                             to: number | null;
                             /** @description Total number of items being paginated. */
                             total: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "customer.loyalty.vouchers.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required. A repeat with the same key and the same request replays the original response; the same key with a different request is rejected as IDEMPOTENCY_KEY_REUSED. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    option: "free_delivery_voucher";
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            kind: string;
+                            points_spent: string;
+                            expires_at: string;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.loyalty-programme.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            enabled: boolean;
+                            points_per_1000_fc: unknown;
+                            point_value_centimes: unknown;
+                            plus_multiplier_percent: unknown;
+                            expiry_months: unknown;
+                            expiry_warning_days: unknown;
+                            caps: {
+                                max_points_per_order: unknown;
+                                max_share_of_food_percent: unknown;
+                                max_earned_per_order: unknown;
+                            };
+                            redeem: {
+                                quick_points: unknown[];
+                                free_delivery_voucher: {
+                                    enabled: boolean;
+                                    points: unknown;
+                                    valid_days: unknown;
+                                };
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.loyalty-programme.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    points_per_1000_fc?: number;
+                    point_value_centimes?: number;
+                    plus_multiplier_percent?: number;
+                    expiry_months?: number;
+                    expiry_warning_days?: number;
+                    caps?: {
+                        max_points_per_order?: number;
+                        max_share_of_food_percent?: number;
+                        max_earned_per_order?: number;
+                    };
+                    redeem?: {
+                        quick_points?: number[];
+                        free_delivery_voucher?: {
+                            enabled?: boolean;
+                            points?: number;
+                            valid_days?: number;
+                        };
+                    };
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            enabled: boolean;
+                            points_per_1000_fc: unknown;
+                            point_value_centimes: unknown;
+                            plus_multiplier_percent: unknown;
+                            expiry_months: unknown;
+                            expiry_warning_days: unknown;
+                            caps: {
+                                max_points_per_order: unknown;
+                                max_share_of_food_percent: unknown;
+                                max_earned_per_order: unknown;
+                            };
+                            redeem: {
+                                quick_points: unknown[];
+                                free_delivery_voucher: {
+                                    enabled: boolean;
+                                    points: unknown;
+                                    valid_days: unknown;
+                                };
+                            };
                         };
                         meta: unknown[];
                     } | {
@@ -32003,6 +32471,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    "customer.meal-deals.index": {
+        parameters: {
+            query: {
+                lat: number;
+                lng: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
             };
         };
     };
@@ -37681,8 +38192,39 @@ export interface operations {
                             } | null;
                             /**
                              * @description The restaurant's offer applied, or null: its words, and what it
-                             *     takes off the food and the delivery fee. In payable_total_centimes.
+                             *     takes off the food and the delivery fee. In payable_total_centimes. TastyLife Plus at this checkout. For a member: whether free
+                             *     delivery applies, what it takes off each fee part (in
+                             *     payable_total_centimes) and, when it does not apply, why
+                             *     (`not_in_plan`, `pickup`, `not_in_area`, `below_minimum`,
+                             *     `monthly_limit`, `no_fee`). For anybody else, `would_save_centimes`:
+                             *     what joining would have saved on this order (0 when nothing).
                              */
+                            plus: {
+                                member: string;
+                                applied: string;
+                                saving_centimes: string | 0;
+                                parts: {
+                                    delivery_centimes: string | 0;
+                                    small_order_centimes: string | 0;
+                                    busy_centimes: string | 0;
+                                };
+                                /** @enum {string|null} */
+                                label: "Livraison gratuite avec TastyLife Plus" | null;
+                                reason: string | null;
+                                free_deliveries_left: string;
+                                would_save_centimes: string;
+                            };
+                            /**
+                             * @description A free-delivery voucher bought with points, used by itself on
+                             *     what is left of the delivery fee; null when none is used.
+                             */
+                            reward_voucher: {
+                                id: string;
+                                /** @constant */
+                                label: "Bon de livraison gratuite";
+                                amount_centimes: string;
+                                expires_at: string;
+                            } | null;
                             offer: {
                                 id: string;
                                 label: string;
@@ -39291,6 +39833,8 @@ export interface operations {
                                 offer_centimes: unknown;
                                 code_centimes: unknown;
                                 points_centimes: unknown;
+                                plus_centimes: unknown;
+                                voucher_centimes: unknown;
                                 restaurant_pays_centimes: number | unknown[];
                                 tastylife_pays_centimes: number;
                             };
@@ -40857,10 +41401,14 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             id: string;
-                            order_id: string;
+                            /** @description Null for a TastyLife Plus payment, which has no order. */
+                            order_id: string | null;
                             /** @enum {string} */
                             status: "pending" | "processing" | "succeeded" | "failed" | "cancelled" | "refunded";
-                            /** @description "order", or "tip" for a tip paid after delivery (tracker #54). */
+                            /**
+                             * @description "order", "tip" for a tip paid after delivery (tracker #54), or
+                             *     "plus" for a TastyLife Plus membership.
+                             */
                             purpose: string;
                             /** @enum {string} */
                             method: "mpesa" | "orange_money" | "airtel_money";
@@ -40947,10 +41495,14 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             id: string;
-                            order_id: string;
+                            /** @description Null for a TastyLife Plus payment, which has no order. */
+                            order_id: string | null;
                             /** @enum {string} */
                             status: "pending" | "processing" | "succeeded" | "failed" | "cancelled" | "refunded";
-                            /** @description "order", or "tip" for a tip paid after delivery (tracker #54). */
+                            /**
+                             * @description "order", "tip" for a tip paid after delivery (tracker #54), or
+                             *     "plus" for a TastyLife Plus membership.
+                             */
                             purpose: string;
                             /** @enum {string} */
                             method: "mpesa" | "orange_money" | "airtel_money";
@@ -41026,10 +41578,14 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             id: string;
-                            order_id: string;
+                            /** @description Null for a TastyLife Plus payment, which has no order. */
+                            order_id: string | null;
                             /** @enum {string} */
                             status: "pending" | "processing" | "succeeded" | "failed" | "cancelled" | "refunded";
-                            /** @description "order", or "tip" for a tip paid after delivery (tracker #54). */
+                            /**
+                             * @description "order", "tip" for a tip paid after delivery (tracker #54), or
+                             *     "plus" for a TastyLife Plus membership.
+                             */
                             purpose: string;
                             /** @enum {string} */
                             method: "mpesa" | "orange_money" | "airtel_money";
@@ -41128,6 +41684,1021 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    "customer.plus.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            plans: {
+                                id: string;
+                                code: string;
+                                name: string;
+                                description: string;
+                                price_minor: number;
+                                currency: string;
+                                period_days: number;
+                                benefits: {
+                                    free_delivery: boolean;
+                                    free_delivery_min_order_minor: unknown;
+                                    free_deliveries_per_month: unknown;
+                                    free_delivery_limited_area: boolean;
+                                    waives: unknown[];
+                                    points_multiplier_percent: unknown;
+                                    other_perks: string | null;
+                                };
+                            }[];
+                            /**
+                             * @description The customer's membership, or null. `status`: `active` (giving
+                             *     benefits now) or `pending_payment` (waiting for the phone).
+                             *     `source`: `paid`, `trial` or `gift`. `renews`: true when the
+                             *     next period will be asked for at `ends_at`; false when it ends
+                             *     then (cancelled, a trial or a gift, or paying is off).
+                             */
+                            subscription: {
+                                id: string;
+                                status: string;
+                                source: string;
+                                plan: {
+                                    id: string;
+                                    name: string;
+                                } | null;
+                                starts_at: string | null;
+                                ends_at: string | null;
+                                cancelled: boolean;
+                                renews: boolean;
+                                free_deliveries_used_this_month: string;
+                            } | null;
+                            /** @description Whether the app may offer to pay. False: "Coming soon". */
+                            payments: {
+                                available: boolean;
+                                methods: unknown[];
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "customer.plus.join": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required. A repeat with the same key and the same request replays the original response; the same key with a different request is rejected as IDEMPOTENCY_KEY_REUSED. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    plan_id: string;
+                    method: components["schemas"]["PaymentMethod"];
+                    payer_phone: string;
+                };
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            plans: {
+                                id: string;
+                                code: string;
+                                name: string;
+                                description: string;
+                                price_minor: number;
+                                currency: string;
+                                period_days: number;
+                                benefits: {
+                                    free_delivery: boolean;
+                                    free_delivery_min_order_minor: unknown;
+                                    free_deliveries_per_month: unknown;
+                                    free_delivery_limited_area: boolean;
+                                    waives: unknown[];
+                                    points_multiplier_percent: unknown;
+                                    other_perks: string | null;
+                                };
+                            }[];
+                            /**
+                             * @description The customer's membership, or null. `status`: `active` (giving
+                             *     benefits now) or `pending_payment` (waiting for the phone).
+                             *     `source`: `paid`, `trial` or `gift`. `renews`: true when the
+                             *     next period will be asked for at `ends_at`; false when it ends
+                             *     then (cancelled, a trial or a gift, or paying is off).
+                             */
+                            subscription: {
+                                id: string;
+                                status: string;
+                                source: string;
+                                plan: {
+                                    id: string;
+                                    name: string;
+                                } | null;
+                                starts_at: string | null;
+                                ends_at: string | null;
+                                cancelled: boolean;
+                                renews: boolean;
+                                free_deliveries_used_this_month: string;
+                            } | null;
+                            /** @description Whether the app may offer to pay. False: "Coming soon". */
+                            payments: {
+                                available: boolean;
+                                methods: unknown[];
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customer.plus.cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            plans: {
+                                id: string;
+                                code: string;
+                                name: string;
+                                description: string;
+                                price_minor: number;
+                                currency: string;
+                                period_days: number;
+                                benefits: {
+                                    free_delivery: boolean;
+                                    free_delivery_min_order_minor: unknown;
+                                    free_deliveries_per_month: unknown;
+                                    free_delivery_limited_area: boolean;
+                                    waives: unknown[];
+                                    points_multiplier_percent: unknown;
+                                    other_perks: string | null;
+                                };
+                            }[];
+                            /**
+                             * @description The customer's membership, or null. `status`: `active` (giving
+                             *     benefits now) or `pending_payment` (waiting for the phone).
+                             *     `source`: `paid`, `trial` or `gift`. `renews`: true when the
+                             *     next period will be asked for at `ends_at`; false when it ends
+                             *     then (cancelled, a trial or a gift, or paying is off).
+                             */
+                            subscription: {
+                                id: string;
+                                status: string;
+                                source: string;
+                                plan: {
+                                    id: string;
+                                    name: string;
+                                } | null;
+                                starts_at: string | null;
+                                ends_at: string | null;
+                                cancelled: boolean;
+                                renews: boolean;
+                                free_deliveries_used_this_month: string;
+                            } | null;
+                            /** @description Whether the app may offer to pay. False: "Coming soon". */
+                            payments: {
+                                available: boolean;
+                                methods: unknown[];
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "admin.plus.plans.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            code: string;
+                            name_en: unknown;
+                            name_fr: unknown;
+                            description_en: unknown;
+                            description_fr: unknown;
+                            price_minor: number;
+                            currency: string;
+                            period_days: number;
+                            benefits: {
+                                free_delivery: {
+                                    enabled: boolean;
+                                    min_order_minor: unknown;
+                                    city_ids: unknown[];
+                                    zone_ids: unknown[];
+                                    max_per_month: unknown;
+                                    waive: {
+                                        delivery: boolean;
+                                        small_order: boolean;
+                                        busy: boolean;
+                                    };
+                                };
+                                points_multiplier_percent: unknown;
+                                other_perks: boolean;
+                                perks_en: string | null;
+                                perks_fr: string | null;
+                            };
+                            active: boolean;
+                            sort: number;
+                            live_members: number;
+                        }[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.plus.plans.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name_en: string;
+                    name_fr: string;
+                    description_en?: string | null;
+                    description_fr?: string | null;
+                    price_minor: number;
+                    /** @enum {string} */
+                    currency: "CDF" | "USD";
+                    period_days: number;
+                    active?: boolean;
+                    sort?: number;
+                    benefits?: {
+                        free_delivery?: {
+                            enabled?: boolean;
+                            min_order_minor?: number;
+                            city_ids?: string[];
+                            zone_ids?: string[];
+                            max_per_month?: number;
+                            waive?: {
+                                delivery?: boolean;
+                                small_order?: boolean;
+                                busy?: boolean;
+                            };
+                        };
+                        points_multiplier_percent?: number | null;
+                        other_perks?: boolean;
+                        perks_en?: string | null;
+                        perks_fr?: string | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            code: string;
+                            name_en: unknown;
+                            name_fr: unknown;
+                            description_en: unknown;
+                            description_fr: unknown;
+                            price_minor: number;
+                            currency: string;
+                            period_days: number;
+                            benefits: {
+                                free_delivery: {
+                                    enabled: boolean;
+                                    min_order_minor: unknown;
+                                    city_ids: unknown[];
+                                    zone_ids: unknown[];
+                                    max_per_month: unknown;
+                                    waive: {
+                                        delivery: boolean;
+                                        small_order: boolean;
+                                        busy: boolean;
+                                    };
+                                };
+                                points_multiplier_percent: unknown;
+                                other_perks: boolean;
+                                perks_en: string | null;
+                                perks_fr: string | null;
+                            };
+                            active: boolean;
+                            sort: number;
+                            live_members: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.plus.plans.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    code?: string;
+                    name_en?: string;
+                    name_fr?: string;
+                    description_en?: string | null;
+                    description_fr?: string | null;
+                    price_minor?: number;
+                    currency?: string;
+                    period_days?: number;
+                    active?: boolean;
+                    sort?: number;
+                    benefits?: {
+                        free_delivery?: {
+                            enabled?: boolean;
+                            min_order_minor?: number;
+                            city_ids?: string[];
+                            zone_ids?: string[];
+                            max_per_month?: number;
+                            waive?: {
+                                delivery?: boolean;
+                                small_order?: boolean;
+                                busy?: boolean;
+                            };
+                        };
+                        points_multiplier_percent?: number | null;
+                        other_perks?: boolean;
+                        perks_en?: string | null;
+                        perks_fr?: string | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            code: string;
+                            name_en: unknown;
+                            name_fr: unknown;
+                            description_en: unknown;
+                            description_fr: unknown;
+                            price_minor: number;
+                            currency: string;
+                            period_days: number;
+                            benefits: {
+                                free_delivery: {
+                                    enabled: boolean;
+                                    min_order_minor: unknown;
+                                    city_ids: unknown[];
+                                    zone_ids: unknown[];
+                                    max_per_month: unknown;
+                                    waive: {
+                                        delivery: boolean;
+                                        small_order: boolean;
+                                        busy: boolean;
+                                    };
+                                };
+                                points_multiplier_percent: unknown;
+                                other_perks: boolean;
+                                perks_en: string | null;
+                                perks_fr: string | null;
+                            };
+                            active: boolean;
+                            sort: number;
+                            live_members: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.plus.settings.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.plus.settings.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    payments_enabled?: boolean;
+                    reminder_days?: number;
+                    renewal_grace_days?: number;
+                    payment_wait_minutes?: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.plus.subscribers.index": {
+        parameters: {
+            query?: {
+                status?: "live" | "pending" | "ended" | "all" | null;
+                customer_id?: string | null;
+                per_page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.plus.subscribers.grant": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required. A repeat with the same key and the same request replays the original response; the same key with a different request is rejected as IDEMPOTENCY_KEY_REUSED. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    customer_id?: string | null;
+                    phone?: string | null;
+                    /** Format: uuid */
+                    plan_id: string;
+                    /** @enum {string} */
+                    source: "trial" | "gift";
+                    /** Format: date-time */
+                    ends_at: string;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            customer: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            plan: {
+                                id: string;
+                                name: string;
+                                code: string;
+                            } | null;
+                            status: string;
+                            live: boolean;
+                            source: string;
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            cancelled: boolean;
+                            end_reason: string | null;
+                            price_minor: number;
+                            currency: string;
+                            note: string | null;
+                            created_at: string;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.plus.subscriptions.extend": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                subscription: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    ends_at: string;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            customer: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            plan: {
+                                id: string;
+                                name: string;
+                                code: string;
+                            } | null;
+                            status: string;
+                            live: boolean;
+                            source: string;
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            cancelled: boolean;
+                            end_reason: string | null;
+                            price_minor: number;
+                            currency: string;
+                            note: string | null;
+                            created_at: string;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.plus.subscriptions.cancel": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                subscription: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    immediately?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            customer: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            plan: {
+                                id: string;
+                                name: string;
+                                code: string;
+                            } | null;
+                            status: string;
+                            live: boolean;
+                            source: string;
+                            starts_at: string | null;
+                            ends_at: string | null;
+                            cancelled: boolean;
+                            end_reason: string | null;
+                            price_minor: number;
+                            currency: string;
+                            note: string | null;
+                            created_at: string;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
         };
     };
     "admin.pricing.index": {

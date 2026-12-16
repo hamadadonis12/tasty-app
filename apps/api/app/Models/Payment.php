@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
+ * @property int|null $order_id null for a TastyLife Plus payment (purpose "plus")
  * @property PaymentStatus $status
  * @property Carbon|null $refund_required_at
  * @property Carbon|null $refund_requested_at
@@ -31,6 +32,9 @@ final class Payment extends Model
 
     /** A tip for the driver, paid after delivery (tracker #54). */
     public const FOR_TIP = 'tip';
+
+    /** A TastyLife Plus membership: no order (docs/ops/tastylife-plus.md). */
+    public const FOR_PLUS = 'plus';
 
     protected static function booted(): void
     {

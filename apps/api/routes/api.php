@@ -928,3 +928,6 @@ require __DIR__.'/api_driver_ops.php';
 require __DIR__.'/api_admin_team.php';
 // Console tools from the staging test report: emails sent, resend invitation.
 require __DIR__.'/api_admin_tools.php';
+
+// TastyLife Plus, the points rules and meal deals (docs/ops/tastylife-plus.md).
+require __DIR__.'/api_plus.php';

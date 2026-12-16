@@ -55,6 +55,13 @@ Schedule::command('deliveries:escalate')->everyMinute()->withoutOverlapping(5);
  */
 Schedule::command('promotions:reconcile')->everyFiveMinutes()->withoutOverlapping(10);
 
+// TastyLife Plus: lapsed payment requests, reminders, renewals and ends
+// (docs/ops/tastylife-plus.md).
+Schedule::command('plus:run')->everyFifteenMinutes()->withoutOverlapping(10);
+
+// Points and points vouchers that ran out (points rules; never by default).
+Schedule::command('loyalty:expire-points')->dailyAt('02:30')->withoutOverlapping(60);
+
 /*
  * Expired tokens are refused at once, but their rows stay until removed.
  */

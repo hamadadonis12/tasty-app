@@ -19,6 +19,8 @@ use App\Domain\Payments\PaymentStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Events\PaymentFailed;
+use App\Events\PlusPaymentFailed;
+use App\Events\PlusPaymentSucceeded;
 use App\Jobs\RefundPayment;
 use App\Models\Customer;
 use App\Models\Order;
@@ -215,6 +217,58 @@ final class PaymentService
         return $this->ask($payment, $payer);
     }
 
+    /**
+     * A TastyLife Plus membership (docs/ops/tastylife-plus.md): a payment of
+     * its own (purpose "plus"), with no order, through the same gateway and
+     * the same rules as an order's. One live payment per membership: a
+     * second tap returns it. The membership follows the outcome by event
+     * (PlusPaymentSucceeded, PlusPaymentFailed).
+     */
+    public function startPlus(int $subscriptionId, int $customerId, PaymentMethod $method, string $payerPhone, int $amount, string $currency): Payment
+    {
+        $payer = PhoneNumber::parse($payerPhone);
+
+        if ($amount <= 0) {
+            throw DomainException::of(ErrorCode::PaymentNotPossible, ['hint' => 'nothing_to_pay'], __('There is nothing to pay.'));
+        }
+
+        [$payment, $created] = DB::transaction(function () use ($subscriptionId, $customerId, $method, $payer, $amount, $currency): array {
+            DB::select('select pg_advisory_xact_lock(hashtext(?))', ['plus-payment:'.$subscriptionId]);
+
+            $live = Payment::where('plus_subscription_id', $subscriptionId)
+                ->where('purpose', Payment::FOR_PLUS)
+                ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Processing])
+                ->first();
+
+            if ($live !== null) {
+                return [$live, false];
+            }
+
+            $payment = Payment::create([
+                'order_id' => null,
+                'plus_subscription_id' => $subscriptionId,
+                'customer_id' => $customerId,
+                'provider' => $this->gateway->name(),
+                'method' => $method,
+                'payer_last4' => substr($payer->e164, -4),
+                'amount_centimes' => $amount,
+                'currency' => $currency,
+                'status' => PaymentStatus::Pending,
+                'purpose' => Payment::FOR_PLUS,
+            ]);
+
+            $this->record($payment, null, PaymentStatus::Pending, 'customer', ['purpose' => Payment::FOR_PLUS]);
+
+            return [$payment, true];
+        });
+
+        if (! $created) {
+            return $payment;
+        }
+
+        return $this->ask($payment, $payer);
+    }
+
     /** Ask the provider to charge the phone for a payment just written. */
     private function ask(Payment $payment, PhoneNumber $payer): Payment
     {
@@ -386,7 +440,12 @@ final class PaymentService
             // Paid: an order held for its payment goes to its restaurant now
             // (tracker RM-21), in the same transaction as the payment. A tip
             // paid after delivery goes on the order, for the driver (#54).
-            if ($to === PaymentStatus::Succeeded && $payment->getAttribute('purpose') === Payment::FOR_TIP) {
+            // A membership starts or renews (TastyLife Plus).
+            if ($payment->getAttribute('purpose') === Payment::FOR_PLUS) {
+                event($to === PaymentStatus::Succeeded
+                    ? new PlusPaymentSucceeded((int) $payment->getAttribute('plus_subscription_id'), (int) $payment->amount_centimes, (string) $payment->currency)
+                    : new PlusPaymentFailed((int) $payment->getAttribute('plus_subscription_id'), $callback['reason']));
+            } elseif ($to === PaymentStatus::Succeeded && $payment->getAttribute('purpose') === Payment::FOR_TIP) {
                 app(OrderTips::class)->paidAfterDelivery(Order::query()->findOrFail($payment->order_id), (int) $payment->amount_centimes);
             } elseif ($to === PaymentStatus::Succeeded) {
                 app(OrderPayments::class)->paid(Order::query()->findOrFail($payment->order_id));
@@ -768,14 +827,15 @@ final class PaymentService
             $payment->forceFill(['status' => $to] + array_filter($attributes, fn ($v) => $v !== null))->save();
             $this->record($payment, $from, $to, $source, $details, $eventId);
 
-            // Counted by the "failed payments" risk rules (B4).
-            if ($to === PaymentStatus::Failed && $from !== $to) {
+            // Counted by the "failed payments" risk rules (B4). A membership
+            // payment has no order to count against.
+            if ($to === PaymentStatus::Failed && $from !== $to && $payment->order_id !== null) {
                 event(new PaymentFailed((int) $payment->id, (int) $payment->order_id));
             }
 
             $this->events->publish('payment.changed', [
                 'payment_id' => $payment->public_id,
-                'order_id' => $payment->order->public_id,
+                'order_id' => $payment->order?->public_id,
                 'status' => $to->value,
             ], [['customer', $payment->customer_id]]);
 
@@ -798,7 +858,8 @@ final class PaymentService
 
         // Every status a payment takes, for other systems (audit G-87). Only
         // real moves: a duplicate callback that changes nothing is not one.
-        if ($from !== $to) {
+        // A membership payment has no order, and the event is keyed by one.
+        if ($from !== $to && $payment->order_id !== null) {
             $this->domainEvents->paymentStatusChanged($payment, $from?->value, $to->value);
         }
     }

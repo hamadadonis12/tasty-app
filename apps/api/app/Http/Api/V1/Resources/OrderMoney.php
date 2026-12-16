@@ -102,16 +102,19 @@ final class OrderMoney
      * Who paid the order's discount (QA R3): the restaurant's own offer is
      * the restaurant's; a discount code is TastyLife's, the restaurant's or
      * shared, as the code says (its share was kept when the order was
-     * placed); points are always TastyLife's. All parts of discount_centimes.
+     * placed); points, TastyLife Plus free delivery and a points voucher are
+     * always TastyLife's. All parts of discount_centimes.
      *
-     * @return array{total_centimes: int, offer_centimes: int, code_centimes: int, points_centimes: int, restaurant_pays_centimes: int, tastylife_pays_centimes: int}
+     * @return array{total_centimes: int, offer_centimes: int, code_centimes: int, points_centimes: int, plus_centimes: int, voucher_centimes: int, restaurant_pays_centimes: int, tastylife_pays_centimes: int}
      */
     public static function discount(Order $order): array
     {
         $total = (int) ($order->discount_centimes ?? 0);
         $offer = min($total, (int) ($order->getAttribute('offer_discount_centimes') ?? 0));
         $code = min($total - $offer, (int) ($order->getAttribute('code_discount_centimes') ?? 0));
-        $points = max(0, $total - $offer - $code);
+        $plus = min($total - $offer - $code, (int) ($order->getAttribute('plus_discount_centimes') ?? 0));
+        $voucher = min($total - $offer - $code - $plus, (int) ($order->getAttribute('voucher_discount_centimes') ?? 0));
+        $points = max(0, $total - $offer - $code - $plus - $voucher);
         $redemption = $order->getRelationValue('discountRedemption') ?? $order->discountRedemption()->first();
         $codeRestaurant = $redemption instanceof Model && $redemption->getAttribute('status') === 'applied'
             ? min($code, (int) $redemption->getAttribute('restaurant_share_minor'))
@@ -122,6 +125,8 @@ final class OrderMoney
             'offer_centimes' => $offer,
             'code_centimes' => $code,
             'points_centimes' => $points,
+            'plus_centimes' => $plus,
+            'voucher_centimes' => $voucher,
             'restaurant_pays_centimes' => $offer + $codeRestaurant,
             'tastylife_pays_centimes' => $total - $offer - $codeRestaurant,
         ];
