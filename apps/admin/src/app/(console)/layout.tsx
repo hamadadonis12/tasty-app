@@ -82,6 +82,9 @@ const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey;
     items: [
       { href: "/analytics", label: "nav.analytics", icon: "chart", needs: "admin.report.view" },
       { href: "/growth", label: "ops.growth", icon: "trending", needs: "admin.growth.manage" },
+      // TastyLife Plus and the points rules (docs/ops/tastylife-plus.md).
+      { href: "/plus", label: "nav.plus", icon: "extras", needs: "admin.growth.manage" },
+      { href: "/points-rules", label: "nav.pointsRules", icon: "tag", needs: "admin.growth.manage" },
       { href: "/messages", label: "nav.messages", icon: "message", needs: "admin.broadcast.send" },
       { href: "/marketing", label: "nav.marketing", icon: "trending", needs: "admin.marketing.manage" },
     ],

@@ -1,20 +1,19 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { ActionForm, Field } from "@/components/action-form";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill, Table } from "@/components/ui";
-import { ApiError, api, apiPage, shortDateTime } from "@/lib/api";
+import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
-import { updateTier } from "@/lib/operations-actions";
-import type { LoyaltyTier, ReferralRow } from "@/lib/operations-types";
+import type { ReferralRow } from "@/lib/operations-types";
 import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Loyalty tiers and referrals (audit G-127). Explore placements stay on the
- * Promotions page.
+ * Referrals (audit G-127). Explore placements stay on the Promotions page;
+ * loyalty tiers moved to Points rules with the other points settings
+ * (TastyLife Plus package).
  *
  * Discount codes used to be made here and on Vouchers, two screens for the
  * same codes (staging report, S21). They are on Vouchers only now; an old
@@ -25,14 +24,10 @@ export default async function GrowthPage({ searchParams }: { searchParams?: Prom
   const locale = await getLocale();
   const forCustomer = (await searchParams)?.customer ?? "";
   if (/^[0-9a-f-]{36}$/i.test(forCustomer)) redirect(`/vouchers?customer=${forCustomer}#new-code`);
-  let tiers: LoyaltyTier[];
   let referrals: ReferralRow[];
 
   try {
-    [tiers, { items: referrals }] = await Promise.all([
-      api<LoyaltyTier[]>("/admin/loyalty-tiers"),
-      apiPage<ReferralRow>("/admin/referrals"),
-    ]);
+    ({ items: referrals } = await apiPage<ReferralRow>("/admin/referrals"));
   } catch (error) {
     return <LoadFailure what={t("ops.growth")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
   }
@@ -52,19 +47,14 @@ export default async function GrowthPage({ searchParams }: { searchParams?: Prom
         </p>
       </Card>
 
+      {/* Tiers are set with the other points rules (TastyLife Plus package). */}
       <Card title={t("ops.tiers")}>
-        <p className="mb-2 text-xs text-black/65">{t("ops.tiersNote")}</p>
-        <div className="space-y-2">
-          {tiers.map((tier) => (
-            <ActionForm key={tier.id} action={updateTier} submitLabel={t("common.save")}>
-              <input type="hidden" name="tier" value={tier.id} />
-              <Field label={t("ops.nameEn")} name="name_en" defaultValue={tier.name_en} />
-              <Field label={t("ops.nameFr")} name="name_fr" defaultValue={tier.name_fr} />
-              <Field label={t("ops.fromPoints")} name="min_points" type="number" defaultValue={tier.min_points} />
-              <Field label={t("ops.earnPercent")} name="earn_multiplier_percent" type="number" defaultValue={tier.earn_multiplier_percent} />
-            </ActionForm>
-          ))}
-        </div>
+        <p className="text-sm">
+          {t("growth.tiersMoved")}{" "}
+          <Link href="/points-rules" className="font-medium underline">
+            {t("nav.pointsRules")}
+          </Link>
+        </p>
       </Card>
 
       <Card title={t("ops.referrals")}>

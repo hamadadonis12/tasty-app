@@ -291,7 +291,7 @@ export async function updateTier(_s: OperationResult | null, form: FormData): Pr
     name_fr: text(form, "name_fr"),
     min_points: whole(form, "min_points"),
     earn_multiplier_percent: whole(form, "earn_multiplier_percent"),
-  }, "ops.saved", ["/growth"]);
+  }, "ops.saved", ["/growth", "/points-rules"]);
 }
 
 // --- Support ------------------------------------------------------------------
