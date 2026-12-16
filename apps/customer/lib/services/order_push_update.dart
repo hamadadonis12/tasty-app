@@ -21,8 +21,12 @@ class OrderPushUpdate {
   const OrderPushUpdate._();
 
   /// Whether [data] is an order push at all.
+  /// "order.card" is the silent update for a card whose window, lateness or
+  /// driver changed without a new status (docs/ops/live-updates.md).
   static bool isOrderPush(Map<String, String> data) =>
-      data['type'] == 'order.changed' && (data['order_id'] ?? '').isNotEmpty && (data['status'] ?? '').isNotEmpty;
+      (data['type'] == 'order.changed' || data['type'] == 'order.card') &&
+      (data['order_id'] ?? '').isNotEmpty &&
+      (data['status'] ?? '').isNotEmpty;
 
   /// Whether the order in [data] has ended: the card goes.
   static bool ends(Map<String, String> data) => data['status'] == 'delivered' || data['status'] == 'cancelled';

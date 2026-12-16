@@ -184,7 +184,11 @@ object OrderWidgetStore {
 class OrderPushReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val extras = intent.extras ?: return
-        if (extras.getString("type") != "order.changed") return
+        // "order.card" is the silent update sent when the arrival window,
+        // "running late" or the driver changed without a new status
+        // (docs/ops/live-updates.md).
+        val type = extras.getString("type")
+        if (type != "order.changed" && type != "order.card") return
         val orderId = extras.getString("order_id") ?: return
         val status = extras.getString("status") ?: return
 

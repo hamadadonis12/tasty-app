@@ -2762,7 +2762,7 @@
   "push.project": "Projet Firebase : {project}",
   "push.forFirebase": "Toutes les notifications iPhone et Android. Les iPhone ont aussi besoin de la clé Apple déposée dans Firebase.",
   "push.forHuawei": "Les téléphones Huawei sans services Google. Facultatif.",
-  "push.forApple": "La carte de commande sur l’écran verrouillé de l’iPhone (Live Activity). Facultatif.",
+  "push.forApple": "La carte de commande sur l’écran verrouillé de l’iPhone et dans la Dynamic Island (Live Activity). Sans elle, la carte ne se met à jour que quand l’app est ouverte. Renseignez APNS_KEY_PATH, APNS_KEY_ID et APNS_TEAM_ID sur le service de notifications : la même clé .p8, le même Key ID et le même Team ID que dans Firebase (docs/ops/live-updates.md).",
   "push.calls": "Appels iPhone",
   "push.forCalls": "Faire sonner un iPhone pour un appel dans l’application. Facultatif.",
   "push.sinceStart": "Depuis son démarrage : {notifications} notifications, {delivered} téléphones atteints, {failed} échecs.",

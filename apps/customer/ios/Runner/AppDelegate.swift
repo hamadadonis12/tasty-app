@@ -42,6 +42,13 @@ import flutter_callkit_incoming
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "TastyLiveActivityBridge") {
       LiveActivityBridge.shared.attach(messenger: registrar.messenger())
     }
+
+    // The home screen widget follows order pushes while the app is closed
+    // (OrderPushWidgetUpdater in LiveActivityBridge.swift,
+    // docs/ops/live-updates.md).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "TastyOrderPushWidget") {
+      OrderPushWidgetUpdater.register(with: registrar)
+    }
   }
 
   // MARK: - In-app calls ringing with the app closed (Apple PushKit)

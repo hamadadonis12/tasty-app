@@ -2762,7 +2762,7 @@
   "push.project": "Firebase project: {project}",
   "push.forFirebase": "Every iPhone and Android notification. iPhones also need the Apple key uploaded in Firebase.",
   "push.forHuawei": "Huawei phones without Google services. Optional.",
-  "push.forApple": "The order card on the iPhone lock screen (Live Activity). Optional.",
+  "push.forApple": "The order card on the iPhone lock screen and Dynamic Island (Live Activity). Without it the card updates only while the app is open. Set APNS_KEY_PATH, APNS_KEY_ID and APNS_TEAM_ID on the push service: the same .p8 key, Key ID and Team ID as uploaded in Firebase (docs/ops/live-updates.md).",
   "push.calls": "iPhone calls",
   "push.forCalls": "Ringing an iPhone for an in-app call. Optional.",
   "push.sinceStart": "Since it started: {notifications} notifications, {delivered} phones reached, {failed} failed.",
