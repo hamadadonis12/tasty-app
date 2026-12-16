@@ -110,7 +110,7 @@ final class PaymentService
 
             // Points or a code covered all of it, and no tip was chosen:
             // there is nothing to charge.
-            if (OrderTips::amountDue($order) <= 0) {
+            if (OrderTips::leftToPay($order) <= 0) {
                 throw DomainException::of(ErrorCode::PaymentNotPossible, ['hint' => 'nothing_to_pay'], __('There is nothing to pay for this order.'));
             }
 
@@ -142,7 +142,7 @@ final class PaymentService
                 'payer_last4' => substr($payer->e164, -4),
                 // The order and a tip chosen at checkout, in one payment
                 // (tracker #54).
-                'amount_centimes' => OrderTips::amountDue($order),
+                'amount_centimes' => OrderTips::leftToPay($order),
                 'purpose' => Payment::FOR_ORDER,
                 'currency' => $order->currency ?? 'CDF',
                 'status' => PaymentStatus::Pending,
