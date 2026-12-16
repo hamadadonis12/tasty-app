@@ -26,6 +26,7 @@ on:
       - 'apps/api/**'
       - 'apps/admin/**'
       - 'apps/owner/**'
+      - 'apps/fleet/**'
       - 'apps/push-notifications/**'
       - 'packages/types/**'
       - 'deploy/**'

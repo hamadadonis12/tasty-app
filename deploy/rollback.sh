@@ -47,7 +47,7 @@ export IMAGE_TAG="$target"
 if ! docker image inspect "${prefix}tastylife-api:$target" > /dev/null 2>&1; then
     if [ -n "$prefix" ]; then
         tl_log "Pulling release $target"
-        "${TL_COMPOSE[@]}" pull --quiet migrate app web owner admin push-notifications caddy \
+        "${TL_COMPOSE[@]}" pull --quiet migrate app web owner fleet admin push-notifications caddy \
             || tl_die "Release $target is neither on this server nor in the registry."
     else
         tl_die "Release $target is not on this server (no image tastylife-api:$target)."
