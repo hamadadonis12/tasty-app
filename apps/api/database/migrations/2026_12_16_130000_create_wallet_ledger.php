@@ -85,6 +85,8 @@ return new class extends Migration
 
             $table->index(['type', 'created_at']);
             $table->index('order_id');
+            $table->index('payment_id');
+            $table->index('transfer_id');
         });
 
         DB::statement("alter table wallet_transactions add constraint wallet_transactions_type_known check (type in ('topup', 'order_payment', 'order_refund', 'transfer', 'transfer_reversal', 'adjustment'))");
@@ -134,6 +136,8 @@ return new class extends Migration
             $table->index(['sender_customer_id', 'status', 'created_at']);
             $table->index(['recipient_customer_id', 'created_at']);
             $table->index(['status', 'created_at']);
+            $table->index('wallet_transaction_id');
+            $table->index('reversal_transaction_id');
         });
 
         DB::statement("alter table wallet_transfers add constraint wallet_transfers_status_known check (status in ('awaiting_confirmation', 'completed', 'cancelled', 'expired', 'reversed'))");
