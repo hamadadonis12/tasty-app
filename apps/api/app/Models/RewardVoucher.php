@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -25,6 +26,8 @@ use Illuminate\Support\Str;
  */
 class RewardVoucher extends Model
 {
+    use HasFactory;
+
     public const FREE_DELIVERY = 'free_delivery';
 
     public const AVAILABLE = 'available';

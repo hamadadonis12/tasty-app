@@ -350,7 +350,9 @@ final class PlusMembership
                 ->whereNull('reminded_at')
                 ->where('ends_at', '>', $now)
                 ->where('ends_at', '<=', $now->addDays($settings['reminder_days']))
-                ->orderBy('id')
+                // By id, not by page: each row changes as it is handled,
+                // and paging by offset would then skip rows.
+                ->lazyById(200)
                 ->each(function (PlusSubscription $sub): void {
                     $this->remind($sub);
                 });
@@ -360,7 +362,7 @@ final class PlusMembership
         PlusSubscription::query()
             ->where('status', PlusSubscription::ACTIVE)
             ->where('ends_at', '<=', $now)
-            ->orderBy('id')
+            ->lazyById(200)
             ->each(function (PlusSubscription $sub) use ($now, $settings, &$changed): void {
                 $renews = $sub->source === PlusSubscription::PAID && ! $sub->cancel_at_period_end && $this->canPay();
 
@@ -440,7 +442,14 @@ final class PlusMembership
         // The renewal is at today's price of the plan.
         $sub->forceFill(['price_minor' => $plan->price_minor ?? $sub->price_minor])->save();
 
-        $this->charge($sub, $phone);
+        // A provider that cannot be reached now does not stop the other
+        // memberships: this one stays on through its grace days and is
+        // ended then if nothing was paid.
+        try {
+            $this->charge($sub, $phone);
+        } catch (Throwable $e) {
+            Log::warning('A TastyLife Plus renewal could not be asked for.', ['subscription' => $sub->public_id, 'error' => $e->getMessage()]);
+        }
     }
 
     private function charge(PlusSubscription $sub, string $payerPhone): void

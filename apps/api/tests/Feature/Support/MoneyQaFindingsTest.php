@@ -237,7 +237,7 @@ final class MoneyQaFindingsTest extends TestCase
         ], ['Idempotency-Key' => 'o-1'])->assertCreated()->json('data.id');
 
         $page = $this->actingAs($this->owner)->getJson("/api/v1/owner/orders/{$order->public_id}")->assertOk()->json('data');
-        $this->assertSame(['total_centimes' => 256500, 'offer_centimes' => 0, 'code_centimes' => 256500, 'points_centimes' => 0,
+        $this->assertSame(['total_centimes' => 256500, 'offer_centimes' => 0, 'code_centimes' => 256500, 'points_centimes' => 0, 'plus_centimes' => 0, 'voucher_centimes' => 0,
             'restaurant_pays_centimes' => 0, 'tastylife_pays_centimes' => 256500], $page['discount']);
         $this->assertSame(500000, $page['refunds'][0]['amount_centimes']);
         $this->assertTrue($page['refunds'][0]['charged_to_restaurant']);
