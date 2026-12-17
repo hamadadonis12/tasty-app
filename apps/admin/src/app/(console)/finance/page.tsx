@@ -14,7 +14,7 @@ import {
   runReconciliation,
 } from "@/lib/operations-actions";
 import type { Adjustment, City, DriverOverCashLimit, ReconciliationReport, Statement } from "@/lib/operations-types";
-import { ActionLink, PageHeader } from "@/components/page";
+import { ActionLink, PageHeader, ViewTabs } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -103,20 +103,24 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         label={t("ops.finance")}
         items={[
           {
-            label: t("ops.stillOwed"),
+            label: t("ops.stillOwed").replace(/:\s*$/, ""),
             value: owed.size ? [...owed.entries()].map(([currency, net]) => money(net, currency)).join(" + ") : "0",
             href: "/finance?status=issued",
           },
           {
-            label: t("ops.owedByParties"),
+            label: t("ops.owedByParties").replace(/:\s*$/, ""),
             value: owedToUs.size ? [...owedToUs.entries()].map(([currency, amount]) => money(amount, currency)).join(" + ") : "0",
             tone: owedToUs.size ? "warn" : undefined,
           },
-          {
-            label: t("finance.cashLimit"),
-            value: overLimit === null ? "—" : String(overLimit.filter((d) => d.level === "over").length),
-            tone: overLimit?.some((d) => d.level === "over") ? "bad" : undefined,
-          },
+          ...(overLimit === null
+            ? []
+            : [
+                {
+                  label: t("finance.cashLimit"),
+                  value: String(overLimit.filter((d) => d.level === "over").length),
+                  tone: overLimit.some((d) => d.level === "over") ? ("bad" as const) : undefined,
+                },
+              ]),
           {
             label: t("ops.commission"),
             value: noCommission === null ? "—" : String(noCommission.length),
@@ -128,11 +132,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       <Card
         title={t("ops.statements")}
         action={
-          <span className="flex gap-3 text-sm">
-            <Link href="/finance">{t("ops.all")}</Link>
-            <Link href="/finance?status=issued">{t("ops.unpaid")}</Link>
-            <Link href="/finance?status=paid">{t("ops.paid")}</Link>
-          </span>
+          <ViewTabs
+            label={t("ops.statements")}
+            items={[
+              { href: "/finance", label: t("ops.all"), current: status === undefined },
+              { href: "/finance?status=issued", label: t("ops.unpaid"), current: status === "issued" },
+              { href: "/finance?status=paid", label: t("ops.paid"), current: status === "paid" },
+            ]}
+          />
         }
       >
         {owed.size > 0 && (
