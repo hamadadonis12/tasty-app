@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { API_BASE_URL, SESSION_COOKIE } from "@/lib/api";
+import { redirectTarget } from "@/lib/public-url";
 import { proofMatches } from "@/lib/signout-proof";
 import { traceHeaders } from "@/lib/trace";
 
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   // review L3): they carry a proof made from the token, which another site
   // cannot know. Anything else is sent home, signed in as before.
   if (token && !proofMatches(request.nextUrl.searchParams.get("proof"), token)) {
-    return NextResponse.redirect(new URL("/", request.url));
+    return NextResponse.redirect(redirectTarget(request, "/"));
   }
 
   return endSession(request, token);
@@ -46,7 +47,7 @@ async function endSession(request: NextRequest, token: string | undefined): Prom
   }
 
   const reason = request.nextUrl.searchParams.get("reason") === "denied" ? "denied" : "expired";
-  const response = NextResponse.redirect(new URL(`/login?session=${reason}`, request.url));
+  const response = NextResponse.redirect(redirectTarget(request, `/login?session=${reason}`));
   response.cookies.delete(SESSION_COOKIE);
 
   return response;
