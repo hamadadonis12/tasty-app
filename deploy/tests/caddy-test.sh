@@ -44,7 +44,7 @@ if [ -z "${SKIP_BUILD:-}" ]; then
 fi
 
 env_args=(
-    -e ADMIN_HOST=http://admin.test -e RESTAURANT_HOST=http://restaurant.test -e API_HOST=http://api.test
+    -e ADMIN_HOST=http://admin.test -e RESTAURANT_HOST=http://restaurant.test -e API_HOST=http://api.test -e FLEET_HOST=http://fleet.test
     -e "ADMIN_ALLOWED_IPS=203.0.113.0/24" -e "ADMIN_VPN_RANGE=10.99.0.0/24" -e "BLOCKED_IPS=198.51.100.7"
     -e DEPLOY_ENV=staging -e OTP_RATE_PER_MINUTE=3 -e AUTH_RATE_PER_MINUTE=5 -e API_RATE_PER_MINUTE=600
     -e STATUS_HOST=http://status.test -e ADMIN_MAP_TILE_ORIGINS=https://tiles.example.test
@@ -106,7 +106,11 @@ check() {
 header_has() {
     local what="$1" pattern="$2"
     shift 2
-    if curl -s -D - -o /dev/null -A 'tastylife-test/1.0' "$@" | grep -qiE "$pattern"; then
+    # Read the whole answer first: under pipefail, `curl | grep -q` fails when
+    # grep stops early and curl is cut off mid-write (a random FAIL per run).
+    local got
+    got="$(curl -s -D - -o /dev/null -A 'tastylife-test/1.0' "$@" || true)"
+    if grep -qiE "$pattern" <<<"$got"; then
         echo "  ok   $what"
     else
         echo "  FAIL $what: no header matching $pattern"
@@ -184,7 +188,9 @@ adminh=(-H 'Host: admin.test')
 body_has() {
     local what="$1" pattern="$2"
     shift 2
-    if curl -s -A 'tastylife-test/1.0' "$@" | grep -qE "$pattern"; then
+    local got
+    got="$(curl -s -A 'tastylife-test/1.0' "$@" || true)"
+    if grep -qE "$pattern" <<<"$got"; then
         echo "  ok   $what"
     else
         echo "  FAIL $what: no body matching $pattern"

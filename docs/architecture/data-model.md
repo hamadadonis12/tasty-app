@@ -1246,9 +1246,11 @@ It is not a language preference of the person (tracker N-10, rule in
 | `note` | character varying(500) | yes |  |
 | `occurred_at` | timestamp(0) with time zone |  |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
+| `fleet_partner_id` | bigint | yes |  |
 
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
-- Rule: `CHECK (((kind)::text = ANY ((ARRAY['collected'::character varying, 'handed_in'::character varying, 'deducted'::character varying])::text[])))`
+- Rule: `CHECK ((((kind)::text = 'handed_to_fleet'::text) = (fleet_partner_id IS NOT NULL)))`
+- Rule: `CHECK (((kind)::text = ANY ((ARRAY['collected'::character varying, 'handed_in'::character varying, 'deducted'::character varying, 'handed_to_fleet'::character varying])::text[])))`
 - Rule: `CHECK (((((kind)::text = 'collected'::text) AND (amount_minor > 0)) OR (((kind)::text <> 'collected'::text) AND (amount_minor < 0))))`
 - Link: `FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE RESTRICT`
@@ -1417,6 +1419,29 @@ Partitioned by day; one partition per day plus a catch-all.
 - Unique: `UNIQUE (public_id)`
 - Unique: `(driver_id) WHERE ((status)::text = 'pending'::text)`
 
+### `driver_shifts`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `driver_id` | bigint |  |  |
+| `fleet_partner_id` | bigint |  |  |
+| `starts_at` | timestamp(0) with time zone |  |  |
+| `ends_at` | timestamp(0) with time zone |  |  |
+| `status` | character varying(16) |  | `'booked'::character varying` |
+| `created_by` | bigint | yes |  |
+| `cancelled_at` | timestamp(0) with time zone | yes |  |
+| `cancelled_by` | bigint | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK ((ends_at > starts_at))`
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['booked'::character varying, 'cancelled'::character varying])::text[])))`
+- Link: `FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE CASCADE`
+- Link: `FOREIGN KEY (fleet_partner_id) REFERENCES fleet_partners(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (public_id)`
+
 ### `driver_vehicles`
 
 | Column | Type | Null | Default |
@@ -1457,11 +1482,16 @@ Partitioned by day; one partition per day plus a catch-all.
 | `rating_count` | integer |  | `0` |
 | `rating_total` | bigint |  | `'0'::bigint` |
 | `contact_email` | character varying(190) | yes |  |
+| `fleet_partner_id` | bigint | yes |  |
+| `fleet_paused_at` | timestamp(0) with time zone | yes |  |
+| `fleet_paused_reason` | character varying(500) | yes |  |
 
 - Rule: `CHECK (((availability)::text = ANY ((ARRAY['online'::character varying, 'offline'::character varying])::text[])))`
+- Rule: `CHECK ((((managed_by)::text = 'fleet'::text) = (fleet_partner_id IS NOT NULL)))`
 - Rule: `CHECK (((kyc_status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying, 'suspended'::character varying])::text[])))`
 - Link: `FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (current_location_id) REFERENCES driver_locations(id) ON DELETE SET NULL`
+- Link: `FOREIGN KEY (fleet_partner_id) REFERENCES fleet_partners(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (kyc_decided_by) REFERENCES users(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
 - Unique: `UNIQUE (public_id)`
@@ -1516,6 +1546,84 @@ Partitioned by day; one partition per day plus a catch-all.
 
 - Rule: `CHECK (((state)::text = ANY ((ARRAY['on'::character varying, 'off'::character varying])::text[])))`
 - Link: `FOREIGN KEY (set_by) REFERENCES users(id) ON DELETE SET NULL`
+
+### `fleet_cash_entries`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `fleet_partner_id` | bigint |  |  |
+| `kind` | character varying(16) |  |  |
+| `amount_minor` | bigint |  |  |
+| `currency` | character(3) |  |  |
+| `driver_id` | bigint | yes |  |
+| `driver_cash_entry_id` | bigint | yes |  |
+| `actor_id` | bigint | yes |  |
+| `note` | character varying(255) | yes |  |
+| `occurred_at` | timestamp(0) with time zone |  |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
+- Rule: `CHECK (((kind)::text = ANY ((ARRAY['received'::character varying, 'handed_in'::character varying])::text[])))`
+- Rule: `CHECK (((((kind)::text = 'received'::text) AND (amount_minor > 0) AND (driver_id IS NOT NULL)) OR (((kind)::text = 'handed_in'::text) AND (amount_minor < 0))))`
+- Link: `FOREIGN KEY (driver_cash_entry_id) REFERENCES driver_cash_entries(id) ON DELETE RESTRICT`
+- Unique: `UNIQUE (driver_cash_entry_id)`
+
+### `fleet_members`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `fleet_partner_id` | bigint |  |  |
+| `user_id` | bigint |  |  |
+| `role` | character varying(16) |  |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((role)::text = ANY ((ARRAY['owner'::character varying, 'dispatcher'::character varying])::text[])))`
+- Link: `FOREIGN KEY (fleet_partner_id) REFERENCES fleet_partners(id) ON DELETE CASCADE`
+- Link: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (user_id)`
+
+### `fleet_partners`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `name` | character varying(120) |  |  |
+| `city_id` | bigint |  |  |
+| `contact_name` | character varying(120) | yes |  |
+| `contact_phone` | character varying(32) | yes |  |
+| `contact_email` | character varying(190) | yes |  |
+| `status` | character varying(16) |  | `'active'::character varying` |
+| `suspended_reason` | character varying(500) | yes |  |
+| `suspended_at` | timestamp(0) with time zone | yes |  |
+| `require_shift` | boolean |  | `false` |
+| `created_by` | bigint | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'suspended'::character varying])::text[])))`
+- Link: `FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE RESTRICT`
+- Unique: `UNIQUE (public_id)`
+- Unique: `(city_id, lower((name)::text))`
+
+### `fleet_shift_targets`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `fleet_partner_id` | bigint |  |  |
+| `weekday` | smallint |  |  |
+| `hour` | smallint |  |  |
+| `drivers_needed` | smallint |  |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK ((((weekday >= 1) AND (weekday <= 7)) AND ((hour >= 0) AND (hour <= 23)) AND (drivers_needed <= 500)))`
+- Link: `FOREIGN KEY (fleet_partner_id) REFERENCES fleet_partners(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (fleet_partner_id, weekday, hour)`
 
 ### `handover_attempts`
 

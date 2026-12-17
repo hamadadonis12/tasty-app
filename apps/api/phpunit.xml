@@ -26,8 +26,12 @@
             the limit - which surfaced as "Premature end of PHP process" against
             whichever unrelated test happened to run next, rather than as
             anything pointing at the generator.
+
+            1G from 17 Dec 2026: with the wallet, Plus and fleet tests (#76,
+            #77) the whole suite in one process went past 512M, again as
+            "Premature end of PHP process" (at AdBannerTest).
         -->
-        <ini name="memory_limit" value="512M"/>
+        <ini name="memory_limit" value="1G"/>
 
         <env name="APP_ENV" value="testing"/>
         <!-- Most tests walk a delivery through its stages without moving the
