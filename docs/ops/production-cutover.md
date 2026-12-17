@@ -27,6 +27,11 @@ decision.
       ID approved for the DRC; `SMS_DRIVER` and `AFRICASTALKING_*` values.
       Without them production refuses to send sign-in codes.
 - [ ] **Mail**: `MAIL_*` values for a real sender (password reset, statements).
+- [ ] **Fleet map**: a map provider under contract (MapTiler, Stadia or
+      similar) with a key, in `FLEET_MAP_TILE_URL`, `FLEET_MAP_ATTRIBUTION` and
+      Caddy's `FLEET_MAP_TILE_ORIGINS`. The default, OpenStreetMap's own tile
+      server, does not allow heavy commercial use (CARTO's free maps now need
+      a key too). The admin and restaurant maps use it as well, lightly.
 - [ ] **Push**: the Firebase service-account file for `FCM_CREDENTIALS`
       (`deploy/secrets/`, root and group 1000, mode 640: the push service reads it).
 - [ ] **Error tracking**: Sentry DSNs for the API (`SENTRY_LARAVEL_DSN`) and
@@ -57,8 +62,8 @@ decision.
       it started and says so ("includes 412 orders from before this period").
       Generate statements weekly from the first week to keep them to a week.
 - [ ] **Addresses**: keep `*.2-25-17-109.sslip.io`, or move to a real domain
-      first (then change `API_HOST`, `ADMIN_HOST`, `RESTAURANT_HOST` and
-      rebuild the phone apps).
+      first (then change `API_HOST`, `ADMIN_HOST`, `RESTAURANT_HOST`, `FLEET_HOST`
+      and rebuild the phone apps).
 
 ## B. Rehearsal on staging (done 2026-12-05)
 

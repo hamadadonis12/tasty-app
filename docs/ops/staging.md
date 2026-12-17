@@ -14,7 +14,7 @@ every page and every API answer.
 | Project / volumes | `tastylife` | `tastylife-staging` |
 | `APP_ENV` | `production` | `staging` - behaves like production (two-step sign-in required for every administrator, the demo administrator included: set it up with an authenticator app at the first sign-in; no demo endpoints), but is marked |
 | Data | Real | Demo restaurants, drivers, customers and orders (`demo-seed`), password `DEMO_PASSWORD` |
-| SMS, email, push | Real | SMS logged, not sent (`SMS_DRIVER=log`); email sent through a staging SMTP account (`docs/ops/email.md`; with `MAIL_MAILER=log` nothing reaches anyone and the console warns); no push keys |
+| SMS, email, push | Real | SMS logged, not sent (`SMS_DRIVER=log`); email sent through a staging SMTP account (`docs/ops/email.md`; with `MAIL_MAILER=log` nothing reaches anyone and the console warns; `MAIL_LOG_CHANNEL=daily` then keeps every email, links included, in `storage/logs/laravel-<date>.log`; later a test mailbox that catches every email, such as Mailpit, so staging can never email real people); no push keys |
 | Sign-in codes | By SMS only | Also in the API's answer when `OTP_EXPOSE_IN_RESPONSES=true`, so a test build (`CUSTOMER_SHOW_SIMULATED_OTP=true`) can show it; production ignores the setting |
 | Driver at the place | Checked | Checked, unless `DISPATCH_STAGE_LOCATION_CHECK=false` - for Driver test builds with a fixed position (`DRIVER_SIMULATE_LOCATION=true`) |
 | Marking | - | Amber **STAGING** band on every portal page; `X-TastyLife-Environment: STAGING` and `X-Robots-Tag: noindex` on every answer; Sentry environment `staging` |
@@ -41,18 +41,25 @@ them. `deploy/compose.shared-host.yml` (on the server) publishes it on the
 Docker bridge only, `172.18.0.1:8081`, with `deploy/Caddyfile.shared-host`: the
 repository's Caddyfile with `auto_https off`, `http_port 8081`, `http://` site
 addresses and production's Caddy as a trusted proxy. Production's Caddyfile
-(`/opt/tastylife/deploy/Caddyfile`) passes the three staging addresses to it,
-between `# BEGIN tastylife-staging` and `# END tastylife-staging`, and gets their
-certificates.
+(`/opt/tastylife/deploy/Caddyfile`) passes the staging addresses to it (api,
+admin, restaurant and, since 18 Dec 2026, fleet), between
+`# BEGIN tastylife-staging` and `# END tastylife-staging`, and gets their
+certificates. A new staging address must be added to that list too, or it
+fails with a TLS error; that file is production's, so back it up, `caddy
+validate`, and `caddy reload` (never restart) in `tastylife-caddy-1`.
 
 `deploy/compose.shared-host.yml` and `deploy/Caddyfile.shared-host` exist on
 the server only (untracked in the checkout, so a release leaves them alone).
 When the repository's Caddyfile changes, bring the change into
 `Caddyfile.shared-host` by hand.
 
-Its `trusted_proxies` must name production's Caddy only (its address on the
-bridge, e.g. `trusted_proxies static 172.18.0.1/32`), never a whole private
+Its `trusted_proxies` must name production's Caddy only, never a whole private
 range: any address listed there may choose the visitor address Caddy sees.
+Production's Caddy reaches `172.18.0.1:8081` through Docker's port forwarder,
+so staging's Caddy sees it come from the gateway of staging's own network:
+`trusted_proxies static 172.19.0.1/32` (set 18 Dec 2026; check with
+`docker exec tastylife-staging-caddy-1 netstat -tn`, and after a change that
+the `client_ip` in its log is still each visitor's public address).
 The admin console's address check and the blocked-address list use that
 visitor address (`client_ip`, security review 13 Dec 2026). A
 `Caddyfile.shared-host` copied before that change still has `remote_ip`,
