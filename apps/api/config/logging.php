@@ -95,6 +95,16 @@ return [
             'days' => 30,
         ],
 
+        // Emails written by MAIL_MAILER=log, for staging (MAIL_LOG_CHANNEL=mail).
+        // The log mailer writes at "debug" and LOG_LEVEL keeps "info" and up,
+        // so this channel sets its own level, or the emails would be dropped.
+        'mail' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/mail.log'),
+            'level' => 'debug',
+            'days' => 14,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

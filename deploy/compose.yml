@@ -103,8 +103,8 @@ x-api-env: &api-env
   MAIL_MAILER: ${MAIL_MAILER:-log}
   # With MAIL_MAILER=log, the log channel the emails go to. Empty: the
   # default channel, which keeps "info" and up and so drops them (the log
-  # mailer writes at "debug"). Staging sets "daily" so invitation links can
-  # be read in storage/logs/laravel-<date>.log (docs/ops/staging.md).
+  # mailer writes at "debug"). Staging sets "mail" so invitation links can
+  # be read in storage/logs/mail-<date>.log (docs/ops/staging.md).
   MAIL_LOG_CHANNEL: ${MAIL_LOG_CHANNEL:-}
   MAIL_SCHEME: ${MAIL_SCHEME:-}
   MAIL_HOST: ${MAIL_HOST:-}
