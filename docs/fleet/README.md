@@ -68,7 +68,10 @@ sessions. English and French; French is the default.
   lists late orders, cash over the limit, phones without a position and long
   idle drivers. Refreshed every 10 seconds.
 - **Drivers**: figures for the last 7 and 30 days, papers, cash held, next
-  shifts; add, pause, resume, let go, record a cash hand-in.
+  shifts; add, pause, resume, let go, record a cash hand-in. A driver who
+  is let go, or moved by TastyLife to another fleet or to its own drivers,
+  loses every shift with the old fleet that has not ended yet (one under way
+  ends at once); past shifts stay as they were.
 - **Shifts**: drivers needed against booked, hour by hour, the worst gap
   named; book and cancel shifts; set the drivers needed per hour.
 - **Cash and payouts** and **Team**: owners only.

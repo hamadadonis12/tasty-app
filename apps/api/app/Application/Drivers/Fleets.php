@@ -14,6 +14,7 @@ use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\City;
 use App\Models\Driver;
+use App\Models\DriverShift;
 use App\Models\FleetMember;
 use App\Models\FleetPartner;
 use App\Models\User;
@@ -182,18 +183,26 @@ final class Fleets implements FleetRoster
 
         $this->refuseWhileDelivering($driver);
         $before = ['managed_by' => $driver->managed_by, 'fleet_partner_id' => $driver->getAttribute('fleet_partner_id')];
+        $oldFleet = $driver->getAttribute('fleet_partner_id');
 
-        $driver->forceFill([
-            'managed_by' => $fleet === null ? 'tastylife' : 'fleet',
-            'fleet_partner_id' => $fleet?->id,
-            'fleet_paused_at' => null,
-            'fleet_paused_reason' => null,
-        ])->save();
+        DB::transaction(function () use ($driver, $fleet, $oldFleet, $actor, $reason, $before): void {
+            $driver->forceFill([
+                'managed_by' => $fleet === null ? 'tastylife' : 'fleet',
+                'fleet_partner_id' => $fleet?->id,
+                'fleet_paused_at' => null,
+                'fleet_paused_reason' => null,
+            ])->save();
 
-        $this->audit->record('fleet.driver.assigned', $driver, $actor, $reason, $before, [
-            'managed_by' => $driver->managed_by,
-            'fleet' => $fleet?->name,
-        ]);
+            $cancelled = (int) $oldFleet !== (int) $fleet?->id
+                ? $this->cancelShiftsWith($driver, $oldFleet === null ? null : (int) $oldFleet, $actor)
+                : 0;
+
+            $this->audit->record('fleet.driver.assigned', $driver, $actor, $reason, $before, [
+                'managed_by' => $driver->managed_by,
+                'fleet' => $fleet?->name,
+                'shifts_cancelled' => $cancelled,
+            ]);
+        });
 
         return $driver;
     }
@@ -261,15 +270,19 @@ final class Fleets implements FleetRoster
         $this->refuseWhileDelivering($driver);
         $fleetId = $driver->getAttribute('fleet_partner_id');
 
-        $driver->forceFill([
-            'managed_by' => self::UNASSIGNED,
-            'fleet_partner_id' => null,
-            'fleet_paused_at' => null,
-            'fleet_paused_reason' => null,
-            'availability' => 'offline',
-        ])->save();
+        DB::transaction(function () use ($driver, $fleetId, $actor, $reason): void {
+            $driver->forceFill([
+                'managed_by' => self::UNASSIGNED,
+                'fleet_partner_id' => null,
+                'fleet_paused_at' => null,
+                'fleet_paused_reason' => null,
+                'availability' => 'offline',
+            ])->save();
 
-        $this->audit->record('fleet.driver.released', $driver, $actor, $reason, ['fleet_partner_id' => $fleetId]);
+            $cancelled = $this->cancelShiftsWith($driver, $fleetId === null ? null : (int) $fleetId, $actor);
+
+            $this->audit->record('fleet.driver.released', $driver, $actor, $reason, ['fleet_partner_id' => $fleetId], ['shifts_cancelled' => $cancelled]);
+        });
 
         return $driver;
     }
@@ -306,6 +319,26 @@ final class Fleets implements FleetRoster
         $id = Driver::query()->whereKey($driverId)->value('fleet_partner_id');
 
         return $id === null ? null : (int) $id;
+    }
+
+    /**
+     * A driver who leaves a fleet keeps none of its shifts: every booked shift
+     * with that fleet that has not ended yet is cancelled (one under way ends
+     * now). Otherwise the fleet's board would still count them, and the
+     * driver could get offers as that fleet's driver. Returns how many.
+     */
+    private function cancelShiftsWith(Driver $driver, ?int $fleetId, User $actor): int
+    {
+        if ($fleetId === null) {
+            return 0;
+        }
+
+        return DriverShift::query()
+            ->where('driver_id', $driver->id)
+            ->where('fleet_partner_id', $fleetId)
+            ->where('status', 'booked')
+            ->where('ends_at', '>', now())
+            ->update(['status' => 'cancelled', 'cancelled_at' => now(), 'cancelled_by' => $actor->id, 'updated_at' => now()]);
     }
 
     private function refuseWhileDelivering(Driver $driver): void

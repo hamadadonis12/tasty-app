@@ -80,7 +80,7 @@ export default async function OrdersPage({
 
       <ViewTabs
         label={t("orders.status")}
-        items={["", "placed", "accepted", "preparing", "ready", "dispatched", "delivered", "cancelled"].map((status) => {
+        items={["", "scheduled", "placed", "accepted", "preparing", "ready", "dispatched", "delivered", "cancelled"].map((status) => {
           const keep = new URLSearchParams();
           if (kept.q) keep.set("q", kept.q);
           if (kept.from) keep.set("from", kept.from);

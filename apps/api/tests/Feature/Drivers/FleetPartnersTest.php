@@ -13,6 +13,7 @@ use App\Domain\Drivers\KycStatus;
 use App\Models\City;
 use App\Models\Delivery;
 use App\Models\Driver;
+use App\Models\DriverShift;
 use App\Models\DriverCashEntry;
 use App\Models\FleetMember;
 use App\Models\FleetPartner;
@@ -289,6 +290,36 @@ final class FleetPartnersTest extends TestCase
         $this->actingAs($owner)->postJson("/api/v1/fleet/drivers/{$driver->public_id}/release", ['reason' => 'Left the company'])->assertNoContent();
         $this->assertSame('offline', $driver->fresh()->availability);
         $this->assertNull($driver->fresh()->fleet_partner_id);
+    }
+
+    #[Test]
+    public function a_driver_who_leaves_a_fleet_keeps_none_of_its_shifts(): void
+    {
+        [$fleet, $owner] = $this->fleet();
+        [$other] = $this->fleet('Rapide RDC');
+        $driver = $this->fleetDriver($fleet);
+        $tomorrow = DriverShift::factory()->create(['driver_id' => $driver->id, 'fleet_partner_id' => $fleet->id]);
+        $underWay = DriverShift::factory()->create([
+            'driver_id' => $driver->id, 'fleet_partner_id' => $fleet->id,
+            'starts_at' => now()->subHour(), 'ends_at' => now()->addHours(2),
+        ]);
+        $finished = DriverShift::factory()->create([
+            'driver_id' => $driver->id, 'fleet_partner_id' => $fleet->id,
+            'starts_at' => now()->subDay(), 'ends_at' => now()->subDay()->addHours(4),
+        ]);
+
+        // Moved by TastyLife to another fleet: the old fleet's future shifts go.
+        app(Fleets::class)->assignDriver($driver, $other, 'Moved', $this->admin);
+        $this->assertSame('cancelled', $tomorrow->fresh()->status);
+        $this->assertSame('cancelled', $underWay->fresh()->status);
+        $this->assertSame('booked', $finished->fresh()->status, 'past shifts stay as they were');
+
+        // Let go by the new fleet: its shift goes too, nobody else's.
+        $withOther = DriverShift::factory()->create(['driver_id' => $driver->id, 'fleet_partner_id' => $other->id]);
+        $elsewhere = DriverShift::factory()->create(['fleet_partner_id' => $other->id]);
+        app(Fleets::class)->release($driver->fresh(), 'Left', $this->admin);
+        $this->assertSame('cancelled', $withOther->fresh()->status);
+        $this->assertSame('booked', $elsewhere->fresh()->status);
     }
 
     #[Test]
