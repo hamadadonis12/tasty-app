@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { ActionForm, Field } from "@/components/action-form";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill, Table } from "@/components/ui";
@@ -7,7 +5,7 @@ import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { markRefundedByHand } from "@/lib/operations-actions";
 import type { PaymentOwedBack } from "@/lib/operations-types";
-import { PageHeader } from "@/components/page";
+import { PageHeader, ViewTabs } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -50,13 +48,7 @@ export default async function PaymentsOwedBackPage({ searchParams }: { searchPar
       <Card
         title={labels[filter]}
         action={
-          <span className="flex gap-3 text-sm">
-            {FILTERS.map((f) => (
-              <Link key={f} href={`/finance/payments?filter=${f}`} className={f === filter ? "font-semibold" : "underline"}>
-                {labels[f]}
-              </Link>
-            ))}
-          </span>
+          <ViewTabs label={labels[filter]} items={FILTERS.map((f) => ({ href: `/finance/payments?filter=${f}`, label: labels[f], current: f === filter }))} />
         }
       >
         {payments.length === 0 ? (

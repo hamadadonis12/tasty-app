@@ -8,7 +8,7 @@ import { getLocale, getT } from "@/lib/i18n/server";
 import { codeLabel } from "@/lib/labels";
 import { saveArticle, saveTargets } from "@/lib/operations-actions";
 import type { HelpArticle, SupportCase, SupportSetup } from "@/lib/operations-types";
-import { PageHeader } from "@/components/page";
+import { PageHeader, ViewTabs } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -47,11 +47,14 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
       <Card
         title={t("ops.cases")}
         action={
-          <span className="flex gap-3 text-sm">
-            <Link href="/support">{t("ops.unresolved")}</Link>
-            <Link href="/support?view=breached">{t("ops.missedTargets")}</Link>
-            <Link href="/support?view=all">{t("ops.all")}</Link>
-          </span>
+          <ViewTabs
+            label={t("ops.cases")}
+            items={[
+              { href: "/support", label: t("ops.unresolved"), current: view !== "breached" && view !== "all" },
+              { href: "/support?view=breached", label: t("ops.missedTargets"), current: view === "breached" },
+              { href: "/support?view=all", label: t("ops.all"), current: view === "all" },
+            ]}
+          />
         }
       >
         {cases.length === 0 ? (

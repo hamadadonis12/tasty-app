@@ -1,13 +1,12 @@
-import Link from "next/link";
 import { codeLabel } from "@/lib/labels";
 
-import { Card, Empty, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, StatStrip, Table, Who } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ExportForm, mayExport } from "@/components/export-form";
 import { currentUser } from "@/lib/session";
 import { PageHeader, ViewTabs, FilterBar, FilterField, filterControl, ActionPanel } from "@/components/page";
 import { Pager, pageParam } from "@/components/pager";
-import { ApiError, apiPage } from "@/lib/api";
+import { ApiError, apiPage, countText, countsOf } from "@/lib/api";
 import type { RestaurantRow, RestaurantStatus } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
 
@@ -33,6 +32,7 @@ export default async function RestaurantsPage({
   if (filters.status) query.set("status", filters.status);
   if (search) query.set("search", search);
 
+  const counts = countsOf("/admin/restaurants", "status", ["all", "active", "pending", "suspended"] as const);
   let restaurants: RestaurantRow[];
   let paging: { perPage: number; total: number | null };
 
@@ -61,6 +61,16 @@ export default async function RestaurantsPage({
               permissions={(await currentUser())?.permissions ?? null}
             />
           </ActionPanel>) : undefined}
+      />
+
+      <StatStrip
+        label={t("src_layout.restaurants")}
+        items={[
+          { label: t("src_deliveries_page.all"), value: countText((await counts).all), href: "/restaurants" },
+          { label: codeLabel(t, "restaurantStatusName", "active"), value: countText((await counts).active), tone: "good", href: "/restaurants?status=active" },
+          { label: codeLabel(t, "restaurantStatusName", "pending"), value: countText((await counts).pending), tone: "warn", href: "/restaurants?status=pending" },
+          { label: codeLabel(t, "restaurantStatusName", "suspended"), value: countText((await counts).suspended), tone: (await counts).suspended ? "bad" : undefined, href: "/restaurants?status=suspended" },
+        ]}
       />
 
       <ViewTabs
@@ -95,10 +105,8 @@ export default async function RestaurantsPage({
           >
             {restaurants.map((restaurant) => (
               <tr key={restaurant.id}>
-                <td className="py-2 pr-3 font-medium">
-                  <Link href={`/restaurants/${restaurant.id}`} className="underline">
-                    {restaurant.name}
-                  </Link>
+                <td className="py-2 pr-3">
+                  <Who name={restaurant.name} href={`/restaurants/${restaurant.id}`} detail={restaurant.slug} />
                 </td>
                 <td className="py-2 pr-3">
                   <Pill tone={tone(restaurant.status)}>{codeLabel(t, "restaurantStatusName", restaurant.status)}</Pill>
@@ -108,7 +116,7 @@ export default async function RestaurantsPage({
                     </span>
                   )}
                 </td>
-                <td className="py-2 pr-3">{restaurant.is_orderable ? t("src_restaurants_page.yes") : t("src_restaurants_page.no")}</td>
+                <td className="py-2 pr-3">{restaurant.is_orderable ? <Pill tone="good">{t("src_restaurants_page.yes")}</Pill> : <Pill>{t("src_restaurants_page.no")}</Pill>}</td>
                 <td className="py-2 pr-3 tabular-nums">{restaurant.branch_count}</td>
               </tr>
             ))}

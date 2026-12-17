@@ -1,7 +1,7 @@
 import { DecisionForm } from "@/components/decision-form";
 import { LoadFailure } from "@/components/load-failure";
 import { PageHeader } from "@/components/page";
-import { Card, Empty, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, Table, Who } from "@/components/ui";
 import { ApiError, api, apiPage, shortDateTime } from "@/lib/api";
 import { addFleetMember, assignFleetDriver, recordFleetHandIn, removeFleetMember, setFleetStatus, updateFleet } from "@/lib/fleet-actions";
 import type { FleetCash, FleetDetail } from "@/lib/fleet-types";
@@ -198,7 +198,7 @@ export default async function FleetPage({ params, searchParams }: { params: Prom
           >
             {fleet.drivers_list.map((d) => (
               <tr key={d.id}>
-                <td className="py-2.5 font-medium">{d.name}</td>
+                <td className="py-2.5"><Who name={d.name ?? "—"} size={30} /></td>
                 <td>
                   <Pill tone={d.kyc_status === "approved" ? "good" : "warn"}>{d.kyc_status}</Pill>
                 </td>
@@ -235,7 +235,7 @@ export default async function FleetPage({ params, searchParams }: { params: Prom
               {found.map((d) => (
                 <li key={d.id} className="flex flex-wrap items-end gap-3 rounded-xl border border-line p-3 text-sm">
                   <span className="min-w-48 flex-1">
-                    <span className="font-medium">{d.name}</span>
+                    <Who name={d.name} size={30} />
                     <span className="ml-2 text-xs text-black/60">
                       {d.kyc_status} · {String((d as unknown as { managed_by?: string }).managed_by ?? "")}
                     </span>

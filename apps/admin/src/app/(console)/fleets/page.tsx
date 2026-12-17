@@ -1,9 +1,7 @@
-import Link from "next/link";
-
 import { DecisionForm } from "@/components/decision-form";
 import { LoadFailure } from "@/components/load-failure";
 import { PageHeader } from "@/components/page";
-import { Card, Empty, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, StatStrip, Table, Who } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { createFleet } from "@/lib/fleet-actions";
 import type { FleetSummary } from "@/lib/fleet-types";
@@ -35,6 +33,16 @@ export default async function FleetsPage() {
     <>
       <PageHeader title={t("fleets.title")} description={t("fleets.intro")} />
 
+      <StatStrip
+        label={t("fleets.list")}
+        items={[
+          { label: t("fleets.title"), value: String(fleets.length) },
+          { label: t("fleets.active"), value: String(fleets.filter((f) => f.status === "active").length), tone: "good" },
+          { label: t("fleets.drivers"), value: String(fleets.reduce((sum, f) => sum + f.drivers, 0)) },
+          { label: t("fleets.online"), value: String(fleets.reduce((sum, f) => sum + f.online_drivers, 0)), tone: "good" },
+        ]}
+      />
+
       <Card title={t("fleets.list")} flush>
         {fleets.length === 0 ? (
           <div className="p-6">
@@ -57,10 +65,7 @@ export default async function FleetsPage() {
             {fleets.map((fleet) => (
               <tr key={fleet.id}>
                 <td className="py-2.5">
-                  <Link href={`/fleets/${fleet.id}`} className="font-medium underline-offset-2 hover:underline">
-                    {fleet.name}
-                  </Link>
-                  {fleet.contact_phone && <div className="text-xs text-black/60">{fleet.contact_phone}</div>}
+                  <Who name={fleet.name} href={`/fleets/${fleet.id}`} detail={fleet.contact_phone ?? undefined} />
                 </td>
                 <td>{fleet.city.name}</td>
                 <td>

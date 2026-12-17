@@ -6,7 +6,7 @@ import { PageHeader, SummaryCard } from "@/components/page";
 import { RestaurantPictures } from "@/components/restaurant-pictures";
 import { RestaurantStatusForm } from "@/components/restaurant-status";
 import { Tabs } from "@/components/tabs";
-import { Card, Empty, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, Table, Who } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, shortDateTime } from "@/lib/api";
 import type { Restaurant } from "@/lib/types";
@@ -196,7 +196,7 @@ export default async function RestaurantPage({
                     >
                       {restaurant.members.map((member) => (
                         <tr key={member.email} className="align-top">
-                          <td className="py-2 pr-3 font-medium">{member.name}</td>
+                          <td className="py-2 pr-3"><Who name={member.name} size={30} /></td>
                           <td className="py-2 pr-3 text-black/70">{member.email}</td>
                           <td className="py-2 pr-3">
                             {codeLabel(t, "role", member.role)}

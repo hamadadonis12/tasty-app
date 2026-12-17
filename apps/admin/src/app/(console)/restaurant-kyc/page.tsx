@@ -10,7 +10,7 @@ import { getLocale, getT } from "@/lib/i18n/server";
 
 import { approveDocument, rejectDocument } from "./actions";
 import { EXPIRING_TYPES, type KycDocument } from "./types";
-import { PageHeader } from "@/components/page";
+import { ActionLink, PageHeader, ViewTabs } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -42,22 +42,16 @@ export default async function RestaurantKycPage({ searchParams }: { searchParams
   return (
     <>
       <PageHeader title={t("rkyc.title")} description={t("rkyc.intro")} />
-      <nav className="flex flex-wrap gap-3 text-sm">
-        <Link href="/restaurant-kyc/contracts" className="underline">
-          {t("rkyc.contracts")}
-        </Link>
-        <Link href="/restaurant-kyc/payout-accounts" className="underline">
-          {t("rkyc.payoutAccounts")}
-        </Link>
-      </nav>
-
-      <nav className="flex flex-wrap gap-3 text-sm">
-        {FILTERS.map((s) => (
-          <Link key={s} href={`/restaurant-kyc?status=${s}`} className={s === shown ? "font-semibold underline" : "text-black/70"}>
-            {t(`rkyc.filter.${s}` as MessageKey)}
-          </Link>
-        ))}
-      </nav>
+      <div className="flex flex-wrap items-center gap-3">
+        <ViewTabs
+          label={t("rkyc.title")}
+          items={FILTERS.map((s) => ({ href: `/restaurant-kyc?status=${s}`, label: t(`rkyc.filter.${s}` as MessageKey), current: s === shown }))}
+        />
+        <span className="ml-auto flex gap-2">
+          <ActionLink href="/restaurant-kyc/contracts">{t("rkyc.contracts")}</ActionLink>
+          <ActionLink href="/restaurant-kyc/payout-accounts">{t("rkyc.payoutAccounts")}</ActionLink>
+        </span>
+      </div>
 
       <Card title={t(`rkyc.filter.${shown}` as MessageKey)}>
         {rows.length === 0 ? (

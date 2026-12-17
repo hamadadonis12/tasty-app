@@ -105,7 +105,7 @@ export async function FilterBar({
       action={action}
       role="search"
       aria-label={t("page.filters")}
-      className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-3 sm:px-4"
+      className="flex flex-wrap items-end gap-3"
     >
       {children}
       <div className="ml-auto flex items-center gap-2">
