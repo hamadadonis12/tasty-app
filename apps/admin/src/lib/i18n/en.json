@@ -3111,5 +3111,7 @@
   "fleets.moved": "Driver moved to the fleet.",
   "fleets.movedBack": "Driver moved back to TastyLife.",
   "fleets.enterAmount": "Enter the amount handed in.",
-  "fleets.handInDone": "Hand-in recorded."
+  "fleets.handInDone": "Hand-in recorded.",
+  "login.asideTitle": "Run every order, driver and kitchen from one place.",
+  "login.asideBody": "Only the admin VPN and approved addresses can open this console."
 }

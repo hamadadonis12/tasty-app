@@ -17,6 +17,9 @@ importers:
       '@fontsource-variable/bricolage-grotesque':
         specifier: 5.3.2
         version: 5.3.2
+      '@fontsource-variable/geist':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource-variable/instrument-sans':
         specifier: 5.3.1
         version: 5.3.1
@@ -71,7 +74,7 @@ importers:
         version: 10.16.0(jiti@2.7.0)
       eslint-config-next:
         specifier: 16.5.0
-        version: 16.5.0(@typescript-eslint/parser@8.71.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0))
+        version: 16.5.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0))
       tailwindcss:
         specifier: ^4
         version: 4.3.3
@@ -87,6 +90,9 @@ importers:
       '@fontsource-variable/bricolage-grotesque':
         specifier: 5.3.2
         version: 5.3.2
+      '@fontsource-variable/geist':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource-variable/instrument-sans':
         specifier: 5.3.1
         version: 5.3.1
@@ -126,7 +132,7 @@ importers:
         version: 10.16.0(jiti@2.7.0)
       eslint-config-next:
         specifier: 16.5.0
-        version: 16.5.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0))
+        version: 16.5.0(@typescript-eslint/parser@8.71.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0))
       tailwindcss:
         specifier: ^4
         version: 4.3.3
@@ -142,6 +148,9 @@ importers:
       '@fontsource-variable/bricolage-grotesque':
         specifier: 5.3.2
         version: 5.3.2
+      '@fontsource-variable/geist':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource-variable/instrument-sans':
         specifier: 5.3.1
         version: 5.3.1
@@ -524,6 +533,9 @@ packages:
 
   '@fontsource-variable/bricolage-grotesque@5.3.2':
     resolution: {integrity: sha512-Q4zdPkiFwxUc4xSvYU5fUrmBErcyiB/Il1ovE91Esz5GG/IzVHRK5GJsYmc/TINqlWnoM8UVqJkpjP7x2awYIQ==}
+
+  '@fontsource-variable/geist@5.3.1':
+    resolution: {integrity: sha512-s87HOQJ5W0CjbcUleorSPFCZHs/P8i/a3Pl/OWU6U0LAKJAY01HuwVe2JRshu0agZCQnuf8SYDZDp0RuBWN38w==}
 
   '@fontsource-variable/instrument-sans@5.3.1':
     resolution: {integrity: sha512-wzGCv+XcXpLmEGHols6perKNHgP9yzf4Qvrr2Q7z10wb2SxAHmYJDsVzXSGhBrabKMalfFHBC0zOIL6MiGkK9A==}
@@ -3140,6 +3152,8 @@ snapshots:
       levn: 0.4.1
 
   '@fontsource-variable/bricolage-grotesque@5.3.2': {}
+
+  '@fontsource-variable/geist@5.3.1': {}
 
   '@fontsource-variable/instrument-sans@5.3.1': {}
 

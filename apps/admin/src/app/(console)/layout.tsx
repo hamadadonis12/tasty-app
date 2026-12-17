@@ -118,6 +118,16 @@ const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey;
   },
 ];
 
+/** The icon beside each folding section of the menu (portal design 2027). */
+const GROUP_ICON: Partial<Record<MessageKey, IconName>> = {
+  "group.operations": "truck",
+  "group.people": "users",
+  "group.restaurants": "store",
+  "group.money": "wallet",
+  "group.growth": "trending",
+  "group.platform": "settings",
+};
+
 /**
  * The console shell.
  *
@@ -159,6 +169,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
    */
   const groups: ShellGroup[] = menuFor(NAV, user?.permissions ?? null).map((section) => ({
     label: section.group ? t(section.group) : null,
+    icon: section.group ? GROUP_ICON[section.group] : undefined,
     items: section.items.map((item) => ({ href: item.href, label: t(item.label), icon: item.icon })),
   }));
 

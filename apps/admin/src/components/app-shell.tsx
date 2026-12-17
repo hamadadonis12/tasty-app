@@ -9,7 +9,7 @@ import { Icon, type IconName } from "@/components/icons";
 import { activeHref } from "@/lib/active-nav";
 
 export type ShellItem = { href: string; label: string; icon: IconName };
-export type ShellGroup = { label: string | null; items: ShellItem[] };
+export type ShellGroup = { label: string | null; icon?: IconName; items: ShellItem[] };
 
 /*
  * Wide or narrow menu, remembered on this computer. Nothing stored means
@@ -95,14 +95,14 @@ export function AppShell({
   return (
     <div className="min-h-screen md:flex">
       <aside
-        className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-line bg-surface transition-[width] duration-150 md:flex print:hidden ${asideWidth}`}
+        className={`sticky top-0 hidden h-screen shrink-0 flex-col bg-[var(--tl-nav-bg)] text-[var(--tl-nav-text)] transition-[width] duration-150 md:flex print:hidden ${asideWidth}`}
       >
         <SidebarBody brandName={brandName} brandDetail={brandDetail} groups={groups} active={active} mode={mode} />
-        <div className="border-t border-line p-2">
+        <div className="border-t border-[var(--tl-nav-line)] p-2">
           <button
             type="button"
             onClick={() => writeMode(narrowNow() ? "wide" : "narrow")}
-            className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm text-black/60 hover:bg-muted hover:text-ink"
+            className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm text-[var(--tl-nav-text)] hover:bg-[var(--tl-nav-hover)] hover:text-[var(--tl-nav-strong)]"
           >
             <Icon name={mode === "narrow" ? "chevronsRight" : "chevronsLeft"} className={mode === "auto" ? "max-xl:rotate-180" : ""} />
             <span className={labelClass(mode)}>{t("shell.collapse")}</span>
@@ -119,14 +119,14 @@ export function AppShell({
             onClick={() => setDrawer(false)}
             className="absolute inset-0 bg-overlay"
           />
-          <div className="relative flex h-full w-72 max-w-[85vw] flex-col bg-surface shadow-lg" onClick={(e) => {
+          <div className="relative flex h-full w-72 max-w-[85vw] flex-col bg-[var(--tl-nav-bg)] text-[var(--tl-nav-text)] shadow-lg" onClick={(e) => {
             if ((e.target as HTMLElement).closest("a")) setDrawer(false);
           }}>
             <button
               type="button"
               onClick={() => setDrawer(false)}
               aria-label={t("shell.closeMenu")}
-              className="absolute right-2 top-2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-black/60 hover:bg-muted"
+              className="absolute right-2 top-2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--tl-nav-text)] hover:bg-[var(--tl-nav-hover)]"
             >
               <Icon name="close" />
             </button>
@@ -153,7 +153,7 @@ export function AppShell({
           {below}
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:p-0">
+        <main className="mx-auto w-full max-w-[90rem] flex-1 space-y-6 px-4 py-7 sm:px-6 lg:px-8 print:max-w-none print:p-0">
           {children}
         </main>
       </div>
@@ -181,51 +181,72 @@ function SidebarBody({
   const t = useT();
   const heading = { auto: "max-xl:hidden", narrow: "hidden", wide: "" }[mode];
   const rule = { auto: "xl:hidden", narrow: "", wide: "hidden" }[mode];
+  // Sections fold (portal design 2027): the one holding this page starts open.
+  const holding = groups.findIndex((g) => g.items.some((i) => i.href === active));
+  // Folded or unfolded by hand; otherwise only the section holding this page is open.
+  const [chosen, setChosen] = useState<Map<number, boolean>>(() => new Map());
+  const isOpen = (index: number) => chosen.get(index) ?? index === holding;
+  const toggle = (index: number) => setChosen((now) => new Map(now).set(index, !isOpen(index)));
 
   return (
     <>
-      <div className="flex min-h-[var(--tl-topbar-height)] items-center border-b border-line px-4">
+      <div className="flex min-h-[4.5rem] items-center px-4">
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
-          <span aria-hidden="true" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand text-sm font-bold text-on-primary">
-            T
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-light.png" alt="TastyLife" width={52} height={43} className="h-[43px] w-[52px] shrink-0" />
           <span className={`min-w-0 leading-tight ${labelClass(mode)}`}>
-            <span className="block truncate text-sm font-semibold text-ink">{brandName}</span>
-            <span className="block truncate text-xs text-black/60">{brandDetail}</span>
+            <span className="block truncate text-sm font-semibold text-[var(--tl-nav-strong)]">{brandDetail}</span>
+            <span className="block truncate text-xs text-[var(--tl-nav-heading)]">{brandName}</span>
           </span>
         </Link>
       </div>
-      <nav aria-label={t("shell.mainNav")} className="flex-1 overflow-y-auto px-2 py-3">
-        {groups.map((group, index) => (
-          <div key={group.label ?? index} className={index > 0 ? "mt-4" : ""}>
-            {group.label && (
-              <p className={`px-3 pb-1 text-xs font-medium text-black/50 ${heading}`}>{group.label}</p>
-            )}
-            {index > 0 && <hr className={`mx-3 mb-2 border-line ${rule}`} />}
-            <ul className="space-y-0.5">
-              {group.items.map((item) => {
-                const current = item.href === active;
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      aria-current={current ? "page" : undefined}
-                      title={item.label}
-                      className={`relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors ${
-                        current
-                          ? "bg-brand-soft text-brand-text before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-brand"
-                          : "text-black/70 hover:bg-muted hover:text-ink"
-                      }`}
-                    >
-                      <Icon name={item.icon} className="shrink-0" />
-                      <span className={labelClass(mode)}>{item.label}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+      <nav aria-label={t("shell.mainNav")} className="flex-1 overflow-y-auto px-2 pb-3">
+        {groups.map((group, index) => {
+          const folded = group.label !== null && !isOpen(index);
+          const listId = `nav-group-${index}`;
+          return (
+            <div key={group.label ?? index} className={index > 0 ? "mt-1" : ""}>
+              {group.label && (
+                <button
+                  type="button"
+                  onClick={() => toggle(index)}
+                  aria-expanded={!folded}
+                  aria-controls={listId}
+                  className={`flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-[13px] font-semibold hover:bg-[var(--tl-nav-hover)] ${
+                    folded ? "text-[var(--tl-nav-text)]" : "text-[var(--tl-nav-strong)]"
+                  } ${heading}`}
+                >
+                  {group.icon && <Icon name={group.icon} className="shrink-0 opacity-80" />}
+                  <span className="flex-1 truncate">{group.label}</span>
+                  <Icon name="chevronDown" className={`h-3.5 w-3.5 shrink-0 text-[var(--tl-nav-heading)] transition-transform ${folded ? "-rotate-90" : ""}`} />
+                </button>
+              )}
+              {index > 0 && <hr className={`mx-3 my-2 border-[var(--tl-nav-line)] ${rule}`} />}
+              <ul id={listId} className={`space-y-0.5 pb-1 ${folded ? `${heading === "" ? "hidden" : "xl:hidden"}` : ""}`}>
+                {group.items.map((item) => {
+                  const current = item.href === active;
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        aria-current={current ? "page" : undefined}
+                        title={item.label}
+                        className={`flex min-h-10 items-center gap-3 rounded-lg px-3 text-[13.5px] transition-colors ${
+                          current
+                            ? "bg-brand font-semibold text-on-primary"
+                            : "text-[var(--tl-nav-text)] hover:bg-[var(--tl-nav-hover)] hover:text-[var(--tl-nav-strong)]"
+                        }`}
+                      >
+                        <Icon name={item.icon} className={`shrink-0 ${current ? "" : "opacity-70"}`} />
+                        <span className={labelClass(mode)}>{item.label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
       </nav>
     </>
   );

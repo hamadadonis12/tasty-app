@@ -6,24 +6,24 @@ import { useActionState } from "react";
 import { ErrorPanel } from "@/components/ui";
 import { requestReset } from "@/lib/password";
 import { useT } from "@/components/i18n-provider";
+import { AuthFrame } from "@/components/auth-frame";
 
 export default function ForgotPasswordPage() {
   const t = useT();
   const [state, action, pending] = useActionState(requestReset, { error: null, done: null });
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-      <h1 className="text-2xl font-semibold">{t("src_forgot_password_page.forgot_your_password")}</h1>
-      <p className="mt-1 text-sm text-black/60">
-        {t("src_forgot_password_page.enter_the_address_your_account_uses_and_")}
-      </p>
+    <AuthFrame
+      title={t("src_forgot_password_page.forgot_your_password")}
+      subtitle={t("src_forgot_password_page.enter_the_address_your_account_uses_and_")}
+    >
 
       {state.done ? (
-        <p role="status" className="mt-8 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+        <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
           {state.done}
         </p>
       ) : (
-        <form action={action} className="mt-8 space-y-4">
+        <form action={action} className="space-y-4">
           <div>
             <label htmlFor="email" className="block text-sm font-medium">
               {t("src_c_owner_invite.email")}
@@ -34,7 +34,7 @@ export default function ForgotPasswordPage() {
               type="email"
               autoComplete="username"
               required
-              className="mt-1 w-full rounded-xl border border-black/15 bg-surface px-3 py-3 text-base"
+              className="mt-1 w-full rounded-lg border border-line-strong bg-surface px-3 py-2.5 text-base"
             />
           </div>
 
@@ -53,6 +53,6 @@ export default function ForgotPasswordPage() {
       <Link href="/login" className="mt-6 text-sm underline">
         {t("src_forgot_password_page.back_to_sign_in")}
       </Link>
-    </main>
+    </AuthFrame>
   );
 }

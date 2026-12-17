@@ -79,7 +79,6 @@ export default async function OverviewPage() {
     <>
       <PageHeader
         title={t("src_layout.overview")}
-        description={t("home.description", { time: shortTime(summary.generated_at, locale) })}
         actions={
           <>
             {can("admin.delivery.view") && <ActionLink href="/live-map">{t("home.openLiveMap")}</ActionLink>}
@@ -92,47 +91,58 @@ export default async function OverviewPage() {
         }
       />
 
-      <section aria-label={t("home.kpis")} className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label={t("home.ordersToday")} value={String(today.orders)} delta={vs(compare(today.orders, before.orders, true))} href="/orders" />
-        <Stat
-          label={t("home.gmv")}
-          value={money(today.gmv_minor, currency)}
-          delta={vs(compare(today.gmv_minor, before.gmv_minor, true))}
-          hint={t("home.gmvHint")}
-        />
-        <Stat label={t("home.activeOrders")} value={String(summary.live.active_orders)} href="/live-map" />
-        <Stat
-          label={t("home.lateOrders")}
-          value={String(summary.live.late_orders)}
-          tone={summary.live.late_orders > 0 ? "bad" : undefined}
-          hint={t("home.lateHint")}
-          href="/live-map?late=1"
-        />
-        <Stat
-          label={t("home.onlineDrivers")}
-          value={String(summary.live.online_drivers)}
-          hint={t("lmap.freeDrivers", { count: summary.live.free_drivers })}
-          href="/drivers"
-        />
-        <Stat
-          label={t("home.averageDelivery")}
-          value={today.average_delivery_minutes === null ? "—" : t("home.minutes", { minutes: today.average_delivery_minutes })}
-          delta={vs(compare(today.average_delivery_minutes, before.average_delivery_minutes, false))}
-          hint={today.average_delivery_minutes === null ? t("home.noDeliveriesYet") : undefined}
-        />
-        <Stat
-          label={t("home.cancellations")}
-          value={String(today.cancelled)}
-          delta={vs(compare(today.cancelled, before.cancelled, false))}
-          tone={today.cancelled > before.cancelled && today.cancelled > 0 ? "warn" : undefined}
-        />
-        <Stat
-          label={t("home.supportQueue")}
-          value={String(summary.support.open_cases + summary.support.waiting_chats)}
-          hint={t("home.supportHint", { cases: summary.support.open_cases, chats: summary.support.waiting_chats })}
-          href={can("admin.support.manage") ? "/support" : undefined}
-          tone={summary.support.waiting_chats > 0 ? "warn" : undefined}
-        />
+      {/* Right now (portal design 2027): what is moving this minute, on the
+          near-black panel, each figure opening the page behind it. */}
+      <section aria-label={t("home.kpis")} className="space-y-3">
+        <div className="rounded-2xl border border-[var(--tl-nav-line)] bg-[var(--tl-nav-bg)] px-5 py-5 text-white sm:px-6">
+          <p className="flex items-center gap-2 text-[13px] text-[var(--tl-nav-text)]">
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#3dd68c] shadow-[0_0_0_4px_rgb(61_214_140_/_0.18)]" />
+            {t("home.description", { time: shortTime(summary.generated_at, locale) })}
+          </p>
+          <dl className="mt-4 grid grid-cols-2 gap-5 tabular-nums md:grid-cols-4">
+            <LiveFigure href="/live-map" label={t("home.activeOrders")} value={String(summary.live.active_orders)} />
+            <LiveFigure
+              href="/drivers"
+              label={t("home.onlineDrivers")}
+              value={String(summary.live.online_drivers)}
+              hint={t("lmap.freeDrivers", { count: summary.live.free_drivers })}
+            />
+            <LiveFigure
+              label={t("home.averageDelivery")}
+              value={today.average_delivery_minutes === null ? "—" : t("home.minutes", { minutes: today.average_delivery_minutes })}
+              hint={vs(compare(today.average_delivery_minutes, before.average_delivery_minutes, false))?.text ?? t("home.noDeliveriesYet")}
+            />
+            <LiveFigure
+              href="/live-map?late=1"
+              label={t("home.lateOrders")}
+              value={String(summary.live.late_orders)}
+              alert={summary.live.late_orders > 0}
+              hint={t("home.lateHint")}
+            />
+          </dl>
+        </div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Stat label={t("home.ordersToday")} value={String(today.orders)} delta={vs(compare(today.orders, before.orders, true))} href="/orders" />
+          <Stat
+            label={t("home.gmv")}
+            value={money(today.gmv_minor, currency)}
+            delta={vs(compare(today.gmv_minor, before.gmv_minor, true))}
+            hint={t("home.gmvHint")}
+          />
+          <Stat
+            label={t("home.cancellations")}
+            value={String(today.cancelled)}
+            delta={vs(compare(today.cancelled, before.cancelled, false))}
+            tone={today.cancelled > before.cancelled && today.cancelled > 0 ? "warn" : undefined}
+          />
+          <Stat
+            label={t("home.supportQueue")}
+            value={String(summary.support.open_cases + summary.support.waiting_chats)}
+            hint={t("home.supportHint", { cases: summary.support.open_cases, chats: summary.support.waiting_chats })}
+            href={can("admin.support.manage") ? "/support" : undefined}
+            tone={summary.support.waiting_chats > 0 ? "warn" : undefined}
+          />
+        </div>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -287,5 +297,24 @@ export default async function OverviewPage() {
         </dl>
       </Card>
     </>
+  );
+}
+
+/** One figure on the "right now" panel; the whole figure opens the page behind it. */
+function LiveFigure({ label, value, hint, href, alert = false }: { label: string; value: string; hint?: string; href?: string; alert?: boolean }) {
+  return (
+    <div className={`relative -m-2 flex flex-col rounded-xl p-2 ${href ? "hover:bg-[var(--tl-nav-hover)]" : ""}`}>
+      <dt className="order-2 mt-2 text-[13px] text-[var(--tl-nav-text)]">
+        {href ? (
+          <Link href={href} className="after:absolute after:inset-0 after:rounded-xl">
+            {label}
+          </Link>
+        ) : (
+          label
+        )}
+      </dt>
+      <dd className={`order-1 m-0 text-[34px] font-semibold leading-none tracking-[-0.03em] ${alert ? "text-[#ff7a7f]" : "text-white"}`}>{value}</dd>
+      {hint && <dd className="order-3 m-0 mt-0.5 text-xs text-[#9aa0a8]">{hint}</dd>}
+    </div>
   );
 }

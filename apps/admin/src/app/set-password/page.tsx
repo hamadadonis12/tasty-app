@@ -1,4 +1,5 @@
 import { ForgetLinkAddress, SetPasswordForm } from "@/components/set-password-form";
+import { AuthFrame } from "@/components/auth-frame";
 import { getT } from "@/lib/i18n/server";
 
 /**
@@ -22,24 +23,23 @@ export default async function SetPasswordPage({
   const { token = "", email = "", kind = "reset" } = await searchParams;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-      <ForgetLinkAddress />
-      <h1 className="text-2xl font-semibold">
-        {kind === "invite" ? t("src_set_password_page.welcome_to_tastylife") : t("src_set_password_page.choose_a_new_password")}
-      </h1>
-      <p className="mt-1 text-sm text-black/60">
-        {kind === "invite"
+    <AuthFrame
+      title={kind === "invite" ? t("src_set_password_page.welcome_to_tastylife") : t("src_set_password_page.choose_a_new_password")}
+      subtitle={
+        kind === "invite"
           ? t("src_set_password_page.choose_the_password_you_will_use_to_sign")
-          : t("src_set_password_page.every_device_signed_in_to_your_account_w")}
-      </p>
+          : t("src_set_password_page.every_device_signed_in_to_your_account_w")
+      }
+    >
+      <ForgetLinkAddress />
 
       {token === "" || email === "" ? (
-        <p className="mt-8 text-sm text-red-800">
+        <p className="text-sm text-red-800">
           {t("src_set_password_page.this_link_is_incomplete_open_it_again_fr")}
         </p>
       ) : (
         <SetPasswordForm token={token} email={email} />
       )}
-    </main>
+    </AuthFrame>
   );
 }

@@ -245,10 +245,11 @@ describe("shared page parts", () => {
 });
 
 describe("dark mode", () => {
-  it("follows the computer unless a choice was made", () => {
-    assert.equal(theme.readChoice(null), "system");
+  it("is light unless dark or the computer's setting was chosen", () => {
+    assert.equal(theme.readChoice(null), "light");
     assert.equal(theme.readChoice("dark"), "dark");
-    assert.equal(theme.readChoice("purple"), "system");
+    assert.equal(theme.readChoice("system"), "system");
+    assert.equal(theme.readChoice("purple"), "light");
     assert.equal(theme.resolveTheme("system", true), "dark");
     assert.equal(theme.resolveTheme("system", false), "light");
     assert.equal(theme.resolveTheme("light", true), "light");

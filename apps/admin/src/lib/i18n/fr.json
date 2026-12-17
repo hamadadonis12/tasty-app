@@ -3111,5 +3111,7 @@
   "fleets.moved": "Livreur transféré vers la flotte.",
   "fleets.movedBack": "Livreur rendu à TastyLife.",
   "fleets.enterAmount": "Saisissez le montant déposé.",
-  "fleets.handInDone": "Dépôt enregistré."
+  "fleets.handInDone": "Dépôt enregistré.",
+  "login.asideTitle": "Chaque commande, chaque livreur et chaque cuisine, au même endroit.",
+  "login.asideBody": "Seuls le VPN d’administration et les adresses autorisées peuvent ouvrir cette console."
 }

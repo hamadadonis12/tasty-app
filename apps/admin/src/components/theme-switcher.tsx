@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import { useT } from "@/components/i18n-provider";
 import { THEME_KEY, readChoice, resolveTheme, type ThemeChoice } from "@/lib/theme";
 
-const CHOICES: ThemeChoice[] = ["system", "light", "dark"];
+const CHOICES: ThemeChoice[] = ["light", "dark", "system"];
 
 // The stored choice, shared by every switcher on the page.
 const listeners = new Set<() => void>();
@@ -17,8 +17,8 @@ function read(): ThemeChoice {
   try {
     return readChoice(window.localStorage.getItem(THEME_KEY));
   } catch {
-    // Storage blocked: stays on the computer's setting.
-    return "system";
+    // Storage blocked: stays light.
+    return "light";
   }
 }
 
@@ -28,11 +28,11 @@ function read(): ThemeChoice {
  */
 export function ThemeSwitcher() {
   const t = useT();
-  const choice = useSyncExternalStore(subscribe, read, () => "system" as const);
+  const choice = useSyncExternalStore(subscribe, read, () => "light" as const);
 
   const choose = (next: ThemeChoice) => {
     try {
-      if (next === "system") window.localStorage.removeItem(THEME_KEY);
+      if (next === "light") window.localStorage.removeItem(THEME_KEY);
       else window.localStorage.setItem(THEME_KEY, next);
     } catch {
       // Private browsing: lasts until the page is reloaded.
