@@ -7,7 +7,6 @@ import 'package:customer/features/session/customer_services.dart';
 import 'package:customer/features/session/customer_session.dart';
 import 'package:customer/features/wallet/send_money_screen.dart';
 import 'package:customer/features/wallet/top_up_screen.dart';
-import 'package:customer/features/wallet/wallet_controller.dart';
 import 'package:customer/features/wallet/wallet_models.dart';
 import 'package:customer/features/wallet/wallet_repository.dart';
 import 'package:customer/features/wallet/wallet_screen.dart';

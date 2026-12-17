@@ -111,6 +111,8 @@ void main() {
 
       await tester.scrollUntilVisible(find.byKey(const Key('account-privacy-policy')), 200,
           scrollable: find.byType(Scrollable).first);
+      // The rows are already built, so the scroll jumps without a frame: draw it before tapping.
+      await tester.pump();
       await tester.tap(find.byKey(const Key('account-privacy-policy')));
       await tester.pumpAndSettle();
 

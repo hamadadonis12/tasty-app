@@ -42560,7 +42560,8 @@ export interface operations {
                     description_en?: string | null;
                     description_fr?: string | null;
                     price_minor?: number;
-                    currency?: string;
+                    /** @enum {string} */
+                    currency?: "CDF" | "USD";
                     period_days?: number;
                     active?: boolean;
                     sort?: number;

@@ -339,32 +339,39 @@ class _CinematicHero extends StatelessWidget {
                       child: _GlassPanel(
                         padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
                         borderRadius: TastyRadii.fullRadius,
-                        child: Row(
-                          children: [
-                            const SizedBox(width: 10),
-                            Icon(
-                              Icons.search,
-                              color: scheme.onSurfaceVariant,
-                              size: 22,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                tr('Search burgers, shawarma, crêpes…'),
-                                // Full-strength muted ink: readable on the
-                                // light and the dark pane (TL-028).
-                                style: text.bodyMedium?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                                overflow: TextOverflow.ellipsis,
+                        child: LayoutBuilder(
+                          builder: (context, bar) => Row(
+                            children: [
+                              const SizedBox(width: 10),
+                              Icon(
+                                Icons.search,
+                                color: scheme.onSurfaceVariant,
+                                size: 22,
                               ),
-                            ),
-                            // The craving search ("Find My Craving"), moved
-                            // here from the Discover tab (TastyLife Plus
-                            // package): a small button inside the bar. Its
-                            // own tap, so it does not open plain search.
-                            const _AskForCravingButton(),
-                          ],
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  tr('Search burgers, shawarma, crêpes…'),
+                                  // Full-strength muted ink: readable on the
+                                  // light and the dark pane (TL-028).
+                                  style: text.bodyMedium?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              // The craving search ("Find My Craving"), moved
+                              // here from the Discover tab (TastyLife Plus
+                              // package): a small button inside the bar. Its
+                              // own tap, so it does not open plain search. At
+                              // most 55% of the bar: on a narrow phone its
+                              // words shorten instead of the bar overflowing.
+                              ConstrainedBox(
+                                constraints: BoxConstraints(maxWidth: bar.maxWidth * 0.55),
+                                child: const _AskForCravingButton(),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -1066,11 +1073,15 @@ class _AskForCravingButton extends StatelessWidget {
                   Icon(Icons.auto_awesome, color: scheme.onPrimaryContainer, size: 18),
                   if (withWords) ...[
                     const SizedBox(width: 6),
-                    ExcludeSemantics(
-                      child: Text(
-                        tr('Ask for a craving'),
-                        maxLines: 1,
-                        style: text.labelMedium?.copyWith(color: scheme.onPrimaryContainer, fontWeight: FontWeight.w700),
+                    Flexible(
+                      child: ExcludeSemantics(
+                        child: Text(
+                          tr('Ask for a craving'),
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.labelMedium?.copyWith(color: scheme.onPrimaryContainer, fontWeight: FontWeight.w700),
+                        ),
                       ),
                     ),
                   ],

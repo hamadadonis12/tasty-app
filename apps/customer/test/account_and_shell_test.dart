@@ -151,6 +151,8 @@ void main() {
       expect(find.byIcon(Icons.settings_outlined), findsNothing);
       final language = find.byKey(const Key('account-language'));
       await tester.scrollUntilVisible(language, 200, scrollable: find.descendant(of: find.byKey(const Key('account-list')), matching: find.byType(Scrollable)).first);
+      // The rows are already built, so the scroll jumps without a frame: draw it before tapping.
+      await tester.pump();
       await tester.tap(language);
       await tester.pumpAndSettle();
       expect(find.byType(LanguageSettingsScreen), findsOneWidget);

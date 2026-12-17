@@ -81878,7 +81878,11 @@
                                         "maximum": 100000000
                                     },
                                     "currency": {
-                                        "type": "string"
+                                        "type": "string",
+                                        "enum": [
+                                            "CDF",
+                                            "USD"
+                                        ]
                                     },
                                     "period_days": {
                                         "type": "integer",

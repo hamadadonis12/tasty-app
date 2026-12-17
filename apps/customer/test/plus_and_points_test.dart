@@ -187,6 +187,17 @@ void main() {
       await pump(tester, const OfferZoneScreen());
       await tester.pump(const Duration(milliseconds: 300));
 
+      // The chips scroll sideways: "Meal deals" starts past the edge of a
+      // 390 dp phone, so scroll to each chip as a person would.
+      Future<void> tapChip(String name, double delta) async {
+        final chip = find.byKey(Key('offer-filter-$name'));
+        final row = find.descendant(of: find.byKey(const Key('offer-zone-list')), matching: find.byType(Scrollable)).at(1);
+        await tester.scrollUntilVisible(chip, delta, scrollable: row);
+        await tester.pump();
+        await tester.tap(chip);
+        await tester.pump();
+      }
+
       expect(find.byKey(const Key('offer-voucher-TEN')), findsOneWidget);
       expect(find.byKey(const Key('offer-voucher-FIVE')), findsOneWidget);
       if (plus.calls.contains('mealDeals')) {
@@ -194,18 +205,15 @@ void main() {
         expect(find.text('Save 2 500 FC'), findsOneWidget);
       }
 
-      await tester.tap(find.byKey(const Key('offer-filter-percent-off')));
-      await tester.pump();
+      await tapChip('percent-off', 120);
       expect(find.byKey(const Key('offer-voucher-TEN')), findsOneWidget);
       expect(find.byKey(const Key('offer-voucher-FIVE')), findsNothing);
       expect(find.byKey(const Key('offer-meal-m1')), findsNothing);
 
-      await tester.tap(find.byKey(const Key('offer-filter-meal-deals')));
-      await tester.pump();
+      await tapChip('meal-deals', 120);
       expect(find.byKey(const Key('offer-voucher-TEN')), findsNothing);
 
-      await tester.tap(find.byKey(const Key('offer-filter-free-delivery')));
-      await tester.pump();
+      await tapChip('free-delivery', -120);
       expect(find.byKey(const Key('offer-voucher-TEN')), findsNothing);
       expect(find.byKey(const Key('offer-meal-m1')), findsNothing);
     });
