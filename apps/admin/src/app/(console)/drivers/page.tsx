@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { codeLabel } from "@/lib/labels";
 
 import { Card, Empty, Pill, StatStrip, Table, Who } from "@/components/ui";
@@ -183,7 +182,7 @@ export default async function DriversPage({
             >
               {positions.map((position) => (
                 <tr key={position.driver_id}>
-                  <td className="py-2 pr-3 font-medium">{position.name}</td>
+                  <td className="py-2 pr-3"><Who name={position.name} size={30} /></td>
                   <td className="py-2 pr-3 tabular-nums">
                     {position.location
                       ? `${position.location.lat.toFixed(4)}, ${position.location.lng.toFixed(4)}`

@@ -1,7 +1,7 @@
 import { ActionForm } from "@/components/action-form";
 import { DecisionForm } from "@/components/decision-form";
 import { LoadFailure } from "@/components/load-failure";
-import { Card, Empty, Pill } from "@/components/ui";
+import { Card, Empty, Pill, Who } from "@/components/ui";
 import { ApiError, api, shortDateTime } from "@/lib/api";
 import type { Locale } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -93,7 +93,7 @@ function Member({ member, catalogue, locale, t }: { member: TeamMember; catalogu
   return (
     <li className="space-y-2 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{member.name}</span>
+        <Who name={member.name} size={30} />
         {member.is_you && <Pill tone="info">{t("team.you")}</Pill>}
         <span className="text-black/65">{member.email ?? "—"}</span>
         {member.suspended && <Pill tone="bad">{t("team.deactivatedPill")}</Pill>}

@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { ActionForm, Choice, Field } from "@/components/action-form";
 import { LoadFailure } from "@/components/load-failure";
-import { Card, Empty, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, StatStrip, Table } from "@/components/ui";
 import { ApiError, api, apiPage, money, shortDateTime } from "@/lib/api";
 import { shortDate } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -97,6 +97,32 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             <ActionLink href="/finance/payments">{t("ops.paymentsOwedBack")}</ActionLink>
           </>
         }
+      />
+
+      <StatStrip
+        label={t("ops.finance")}
+        items={[
+          {
+            label: t("ops.stillOwed"),
+            value: owed.size ? [...owed.entries()].map(([currency, net]) => money(net, currency)).join(" + ") : "0",
+            href: "/finance?status=issued",
+          },
+          {
+            label: t("ops.owedByParties"),
+            value: owedToUs.size ? [...owedToUs.entries()].map(([currency, amount]) => money(amount, currency)).join(" + ") : "0",
+            tone: owedToUs.size ? "warn" : undefined,
+          },
+          {
+            label: t("finance.cashLimit"),
+            value: overLimit === null ? "—" : String(overLimit.filter((d) => d.level === "over").length),
+            tone: overLimit?.some((d) => d.level === "over") ? "bad" : undefined,
+          },
+          {
+            label: t("ops.commission"),
+            value: noCommission === null ? "—" : String(noCommission.length),
+            tone: noCommission?.length ? "warn" : undefined,
+          },
+        ]}
       />
 
       <Card

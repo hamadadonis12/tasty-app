@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { AccountActions } from "@/components/account-actions";
 import { LoadFailure } from "@/components/load-failure";
-import { Card, Empty, Pill } from "@/components/ui";
+import { Card, Empty, Pill, Who } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import type { Account } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
@@ -57,7 +57,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
               {accounts.map((account) => (
                 <li key={account.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{account.name}</span>
+                    <Who name={account.name} size={30} />
                     <span className="text-sm text-black/65">
                       {account.email ??
                         (account.contact_email

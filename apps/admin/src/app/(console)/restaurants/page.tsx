@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { codeLabel } from "@/lib/labels";
 
 import { Card, Empty, Pill, StatStrip, Table, Who } from "@/components/ui";

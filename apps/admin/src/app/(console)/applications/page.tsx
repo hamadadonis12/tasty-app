@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { DecisionForm } from "@/components/decision-form";
-import { Card, Empty, Pill } from "@/components/ui";
+import { Card, Empty, Pill, Who } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import { decideApplication } from "@/lib/decision-actions";
@@ -49,7 +49,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
             {applications.items.map((application) => (
               <li key={application.id} className="space-y-2 border-b border-black/10 pb-4 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{application.restaurant_name}</span>
+                  <Who name={application.restaurant_name} size={30} />
                   {application.cuisine && <Pill tone="info">{application.cuisine}</Pill>}
                   <span className="text-black/65">{shortDateTime(application.submitted_at, locale)}</span>
                 </div>

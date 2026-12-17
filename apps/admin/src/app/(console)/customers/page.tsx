@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { Card, Empty, Pill, Table, Who } from "@/components/ui";
 import { ExportForm, mayExport } from "@/components/export-form";
 import { LoadFailure } from "@/components/load-failure";

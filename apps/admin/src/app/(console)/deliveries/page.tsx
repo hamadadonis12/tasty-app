@@ -1,12 +1,12 @@
 import Link from "next/link";
 
 import { DispatchButton } from "@/components/dispatch-button";
-import { Card, Empty, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, StatStrip, Table, Who } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ExportForm, mayExport } from "@/components/export-form";
 import { currentUser } from "@/lib/session";
 import { Pager, pageParam } from "@/components/pager";
-import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
+import { ApiError, apiPage, countText, countsOf, money, shortDateTime } from "@/lib/api";
 import { stageTone } from "@/lib/rules";
 import type { AwaitingDispatch, DeliveryRow } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -48,6 +48,11 @@ export default async function DeliveriesPage({
   // Carried together with another order (grouped deliveries, G-124).
   if (filters.grouped === "1") query.set("grouped", "1");
 
+  const liveCounts = await Promise.all([
+    countsOf("/admin/deliveries", "needs_help", ["1"] as const),
+    countsOf("/admin/deliveries", "stuck", ["1"] as const),
+    countsOf("/admin/deliveries", "stage", ["toCustomer"] as const),
+  ]).then(([help, stuck, road]) => ({ needsHelp: [help["1"]], stuck: [stuck["1"]], road: [road.toCustomer] }));
   let deliveries: DeliveryRow[];
   let total: number | null;
   let perPage = 50;
@@ -97,6 +102,16 @@ export default async function DeliveriesPage({
           </ActionPanel>) : undefined}
       />
 
+      <StatStrip
+        label={t("page.filters")}
+        items={[
+          { label: t("src_page.waiting_for_a_driver"), value: waiting === null ? "—" : String(waiting.length), tone: waiting?.length ? "warn" : undefined },
+          { label: t("delivery.needsHelp"), value: countText(liveCounts.needsHelp.at(0) ?? null, locale), tone: liveCounts.needsHelp.at(0) ? "bad" : undefined, href: "/deliveries?needs_help=1" },
+          { label: t("src_deliveries_page.not_moving"), value: countText(liveCounts.stuck.at(0) ?? null, locale), tone: liveCounts.stuck.at(0) ? "warn" : undefined, href: "/deliveries?stuck=1" },
+          { label: t("chip.toCustomer"), value: countText(liveCounts.road.at(0) ?? null, locale), href: "/deliveries?stage=toCustomer" },
+        ]}
+      />
+
       <Card title={t("src_page.waiting_for_a_driver")}>
         {waiting === null ? (
           <p className="text-sm text-black/60">
@@ -125,12 +140,9 @@ export default async function DeliveriesPage({
             >
               {waiting.map((order) => (
                 <tr key={order.id} className="align-top">
-                  <td className="py-2 pr-3 font-medium">{order.reference}</td>
+                  <td className="py-2 pr-3 font-semibold">{order.reference}</td>
                   <td className="py-2 pr-3">
-                    {order.restaurant ?? "—"}
-                    {order.branch && (
-                      <span className="block text-xs text-black/65">{order.branch}</span>
-                    )}
+                    {order.restaurant ? <Who name={order.restaurant} detail={order.branch ?? undefined} size={30} /> : "—"}
                   </td>
                   <td className="py-2 pr-3 tabular-nums">{money(order.total_centimes)}</td>
                   <td className="py-2 pr-3 text-black/60">
@@ -185,7 +197,7 @@ export default async function DeliveriesPage({
             {deliveries.map((delivery) => (
               <tr key={delivery.id} className="align-top">
                 <td className="py-2 pr-3 font-medium">
-                  <Link href={`/deliveries/${delivery.id}`} className="underline">
+                  <Link href={`/deliveries/${delivery.id}`} className="font-semibold text-ink hover:underline">
                     {delivery.order_reference ?? delivery.id.slice(0, 8)}
                   </Link>
                   {delivery.group && delivery.group.deliveries.length > 0 ? (
@@ -200,13 +212,12 @@ export default async function DeliveriesPage({
                   <Pill tone={stageTone(delivery.stage)}>{delivery.stage_label}</Pill>
                 </td>
                 <td className="py-2 pr-3">
-                  {delivery.restaurant ?? "—"}
-                  {delivery.branch && (
-                    <span className="block text-xs text-black/65">{delivery.branch}</span>
-                  )}
+                  {delivery.restaurant ? <Who name={delivery.restaurant} detail={delivery.branch ?? undefined} size={30} /> : "—"}
                 </td>
                 <td className="py-2 pr-3">
-                  {delivery.driver?.name ?? (
+                  {delivery.driver?.name ? (
+                    <Who name={delivery.driver.name} size={30} />
+                  ) : (
                     <span className="text-black/65">{t("src_deliveries_page.not_assigned")}</span>
                   )}
                 </td>

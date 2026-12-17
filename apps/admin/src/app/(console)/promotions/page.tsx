@@ -1,7 +1,7 @@
 import { PromotionCreate } from "@/components/promotion-create";
 import { PromotionEdit } from "@/components/promotion-edit";
 import { PromotionState } from "@/components/promotion-state";
-import { Card, Empty, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, Table, Who } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { PageHeader } from "@/components/page";
 import { Pager, pageParam } from "@/components/pager";
@@ -129,7 +129,7 @@ export default async function PromotionsPage({ searchParams }: { searchParams: P
             {preview.slice(0, 20).map((row, index) => (
               <li key={`${row.restaurant}-${row.branch}-${index}`} className="flex flex-wrap items-center gap-2">
                 <span className="w-6 tabular-nums text-black/65">{index + 1}.</span>
-                <span className="font-medium">{row.restaurant}</span>
+                <Who name={row.restaurant} size={30} />
                 <span className="text-black/65">{row.branch}</span>
                 {row.promoted && <Pill tone="good">{t("promotions.promoted")}</Pill>}
                 {!row.orderable && <Pill tone="warn">{t("promotions.notOrderable")}</Pill>}
