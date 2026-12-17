@@ -99,7 +99,7 @@ export function SideSheet({
         tabIndex={-1}
         aria-label={t("sheet.close")}
         onClick={requestClose}
-        className="tl-fade-in absolute inset-0 h-full w-full cursor-default bg-[#17201b]/40"
+        className="tl-fade-in absolute inset-0 h-full w-full cursor-default bg-black/40"
       />
       <div
         ref={panel}

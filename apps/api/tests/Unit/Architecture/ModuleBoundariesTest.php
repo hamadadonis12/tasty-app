@@ -144,6 +144,17 @@ final class ModuleBoundariesTest extends TestCase
         // The driver agreement and payout accounts (G-121).
         'Api/V1/Admin/DriverAgreementController.php' => 'Drivers',
         'Api/V1/Admin/DriverController.php' => 'Drivers',
+        // Fleet partners (docs/fleet/README.md).
+        'Api/V1/Admin/FleetPartnerController.php' => 'Drivers',
+        'Api/V1/Admin/FleetCashController.php' => 'Payments',
+        'Api/V1/Fleet/FleetAccountController.php' => 'Drivers',
+        'Api/V1/Fleet/FleetDriverActionController.php' => 'Drivers',
+        'Api/V1/Fleet/FleetShiftController.php' => 'Drivers',
+        'Api/V1/Fleet/FleetCashController.php' => 'Payments',
+        'Api/V1/Fleet/FleetDeliveryController.php' => 'Fulfilment',
+        'Api/V1/Fleet/FleetDriverController.php' => 'Reporting',
+        'Api/V1/Fleet/FleetLiveController.php' => 'Reporting',
+        'Api/V1/Fleet/FleetMoneyController.php' => 'Reporting',
         'Api/V1/Admin/DriverLocationController.php' => 'Drivers',
         'Api/V1/Admin/DriverPayoutController.php' => 'Drivers',
         // The live operations map reads orders and drivers (close-out).
@@ -297,6 +308,7 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/System/MetricsController.php' => 'Platform',
         'Controllers/Controller.php' => 'Platform',
         'Middleware/AssignRequestId.php' => 'Platform',
+        'Middleware/ResolvesFleet.php' => 'Drivers',
         'Middleware/AuthenticatePartner.php' => 'Partners',
         'Middleware/AuthenticatePos.php' => 'Integrations',
         'Middleware/EnforcesPosIdempotency.php' => 'Integrations',

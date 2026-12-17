@@ -65,10 +65,10 @@ export async function PageHeader({
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
+            <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em] text-ink">{title}</h1>
             {badges}
           </div>
-          {description && <p className="mt-1 max-w-3xl text-sm text-black/60">{description}</p>}
+          {description && <p className="mt-1.5 max-w-3xl text-sm text-black/60">{description}</p>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -105,7 +105,7 @@ export async function FilterBar({
       action={action}
       role="search"
       aria-label={t("page.filters")}
-      className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-3 shadow-sm sm:px-4"
+      className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-3 sm:px-4"
     >
       {children}
       <div className="ml-auto flex items-center gap-2">

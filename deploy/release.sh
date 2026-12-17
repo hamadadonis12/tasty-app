@@ -134,7 +134,7 @@ export IMAGE_TAG="$tag"
 
 if [ -n "$(tl_setting IMAGE_PREFIX)" ]; then
     tl_log "Pulling release $tag from $(tl_setting IMAGE_PREFIX)"
-    "${TL_COMPOSE[@]}" pull --quiet migrate app web owner admin push-notifications caddy postgres
+    "${TL_COMPOSE[@]}" pull --quiet migrate app web owner fleet admin push-notifications caddy postgres
     # The admin VPN's image is always built here (docs/ops/admin-vpn.md).
     if tl_profile_enabled vpn; then
         "${TL_COMPOSE[@]}" build vpn

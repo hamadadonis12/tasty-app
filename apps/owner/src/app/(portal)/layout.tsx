@@ -6,6 +6,7 @@ import { AppShell, type ShellGroup } from "@/components/app-shell";
 import { BranchSelector } from "@/components/branch-selector";
 import type { IconName } from "@/components/icons";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { LiveOrderAlerts } from "@/components/live-order-alerts";
 import { UserMenu } from "@/components/menus";
 import { OwnerNotifications } from "@/components/owner-notifications";
@@ -128,10 +129,11 @@ export default async function PortalLayout({ children }: { children: React.React
     <AppShell
       brandName="TastyLife"
       brandDetail={t("login.portal")}
+      storeLabel={t("nav.store")}
       groups={groups}
       topLeft={
         <>
-          <span className="hidden max-w-48 truncate font-display text-base font-semibold text-ink lg:inline">{restaurantName}</span>
+          <span className="hidden max-w-40 truncate text-sm font-semibold text-ink 2xl:inline">{restaurantName}</span>
           <BranchSelector branches={branches} selected={branch.id} />
           {hours && (
             <StoreStatus
@@ -162,6 +164,7 @@ export default async function PortalLayout({ children }: { children: React.React
             detail={profile?.role || undefined}
             links={[{ href: "/account", label: t("nav.account"), icon: "user" }]}
           >
+            <ThemeSwitcher />
             <LanguageSwitcher />
             <SignOutButton />
           </UserMenu>

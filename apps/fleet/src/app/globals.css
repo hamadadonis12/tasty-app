@@ -1,0 +1,574 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "leaflet/dist/leaflet.css";
+
+/*
+ * TastyLife Fleet (portal design 2027). Light by default, like the other
+ * portals; the dark command-centre look when chosen under the menu (kept on
+ * this computer, set on <html data-theme> before the page is drawn).
+ * Saffron for the brand and the thing that matters most on a screen, and
+ * three status colours used for nothing else: mint (moving, fine), amber
+ * (needs a look), tomato (late, over a limit).
+ */
+:root {
+  --ground: #f2f3f5;
+  --map: #e9ebee;
+  --panel: rgba(255, 255, 255, 0.94);
+  --panel-solid: #ffffff;
+  --raised: #f0f1f4;
+  --hover: #f0f1f4;
+  --current: #fff4e8;
+  --line: #e4e6ea;
+  --line-soft: #eef0f3;
+  --line-strong: #d8dbe0;
+  --track: #e9ebee;
+  --bar: #c5c9d0;
+  --shift: #fff4e8;
+  --avatar: #e6e8ec;
+  --strong: #0e0f11;
+  --ink: #23262c;
+  --ink-2: #5e636c;
+  --ink-3: #6e737b;
+  --saffron: #ff9930;
+  --saffron-hover: #f2861a;
+  --on-saffron: #0e0f11;
+  --saffron-text: #a35a00;
+  --mint: #0e7a44;
+  --amber: #9a5b00;
+  --tomato: #c4262e;
+  --tomato-text: #b42318;
+  --mint-text: #0e7a44;
+  --overlay: rgba(14, 15, 17, 0.45);
+  --display: "Geist Variable", system-ui, sans-serif;
+  --ui: "Geist Variable", system-ui, sans-serif;
+  color-scheme: light;
+}
+
+/* `.theme-dark` keeps one part dark in light mode (the map art beside sign-in). */
+:root[data-theme="dark"],
+.theme-dark {
+  --ground: #0b0c0e;
+  --map: #101214;
+  --panel: rgba(20, 22, 25, 0.9);
+  --panel-solid: #141619;
+  --raised: #1d2024;
+  --hover: #1a1c20;
+  --current: #2a2116;
+  --line: #23262c;
+  --line-soft: #1b1e22;
+  --line-strong: #2e3238;
+  --track: #1d2024;
+  --bar: #3a3f47;
+  --shift: #2a2116;
+  --avatar: #2a2d33;
+  --strong: #ffffff;
+  --ink: #f2f3f5;
+  --ink-2: #b4b8c0;
+  --ink-3: #9aa0a8;
+  --saffron-hover: #ffad5c;
+  --saffron-text: #ffb566;
+  --mint: #3dd68c;
+  --amber: #ffb020;
+  --tomato: #ff7a7f;
+  --tomato-text: #ffb3b6;
+  --mint-text: #a6ecd3;
+  --overlay: rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-map: var(--map);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-strong: var(--strong);
+  --color-hover: var(--hover);
+  --color-avatar: var(--avatar);
+  --color-track: var(--track);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-saffron: var(--saffron);
+  --color-mint: var(--mint);
+  --color-amber: var(--amber);
+  --color-tomato: var(--tomato);
+  --font-display: var(--display);
+  --font-ui: var(--ui);
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--saffron);
+  outline-offset: 2px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.display {
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* --- The frame ----------------------------------------------------------- */
+
+.shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.rail {
+  position: sticky;
+  top: 0;
+  flex: 0 0 236px;
+  height: 100vh;
+  background: var(--panel-solid);
+  border-right: 1px solid var(--line);
+  padding: 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.rail-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  color: var(--ink-2);
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.rail-link:hover {
+  background: var(--hover);
+  color: var(--strong);
+}
+
+.rail-link[aria-current="page"] {
+  background: var(--saffron);
+  color: var(--on-saffron);
+  font-weight: 600;
+}
+
+.page {
+  flex: 1;
+  min-width: 0;
+  padding: 28px 32px 40px;
+}
+
+@media (max-width: 900px) {
+  .shell {
+    flex-direction: column;
+  }
+  .rail {
+    position: static;
+    height: auto;
+    flex: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    border-right: 0;
+    border-bottom: 1px solid var(--line-soft);
+    padding: 12px;
+    gap: 8px;
+  }
+  .rail nav {
+    flex-direction: row !important;
+    flex-wrap: wrap;
+  }
+  .page {
+    padding: 20px 16px 32px;
+  }
+}
+
+/* --- Surfaces ------------------------------------------------------------ */
+
+.glass {
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+
+.card {
+  background: var(--panel-solid);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+
+.well {
+  background: var(--map);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+/* --- Controls ------------------------------------------------------------ */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 11px;
+  border: 1px solid var(--line-strong);
+  background: var(--raised);
+  color: var(--ink);
+  font: 500 13px var(--ui);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  background: var(--hover);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.btn-primary {
+  border: 0;
+  background: var(--saffron);
+  color: var(--on-saffron);
+  font-weight: 600;
+}
+
+.btn-primary:hover {
+  background: var(--saffron-hover);
+}
+
+.btn-danger {
+  border-color: color-mix(in oklab, var(--tomato) 45%, transparent);
+  color: var(--tomato-text);
+  background: color-mix(in oklab, var(--tomato) 8%, transparent);
+}
+
+.btn-sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.input {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--map);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font: 14px var(--ui);
+  width: 100%;
+}
+
+textarea.input {
+  height: auto;
+  min-height: 96px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--saffron);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.chip[aria-current="true"] {
+  background: var(--strong);
+  color: var(--ground);
+  border-color: var(--strong);
+}
+
+.tab {
+  flex: 1;
+  height: 34px;
+  border-radius: 9px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: 500 13px var(--ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab[aria-selected="true"] {
+  background: var(--panel-solid);
+  box-shadow: 0 1px 2px rgba(14, 15, 17, 0.08);
+  color: var(--strong);
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 7px;
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+
+.badge-mint {
+  color: var(--mint);
+  background: color-mix(in oklab, var(--mint) 13%, transparent);
+}
+.badge-amber {
+  color: var(--amber);
+  background: color-mix(in oklab, var(--amber) 14%, transparent);
+}
+.badge-tomato {
+  color: var(--tomato);
+  background: color-mix(in oklab, var(--tomato) 12%, transparent);
+}
+.badge-grey {
+  color: var(--ink-2);
+  background: var(--raised);
+}
+.badge-saffron {
+  color: var(--saffron-text, var(--saffron));
+  background: color-mix(in oklab, var(--saffron) 14%, transparent);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--avatar);
+  color: var(--strong);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+/* --- Tables -------------------------------------------------------------- */
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 960px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.table th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--ink-3);
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  white-space: nowrap;
+}
+
+.table tbody tr:hover {
+  background: var(--hover);
+}
+
+.table tr[aria-selected="true"] {
+  background: var(--current);
+  box-shadow: inset 3px 0 0 var(--saffron);
+}
+
+.row-link {
+  color: var(--strong);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* --- Dialogs ------------------------------------------------------------- */
+
+dialog.sheet {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel-solid);
+  color: var(--ink);
+  padding: 24px;
+  width: min(460px, calc(100vw - 32px));
+}
+
+dialog.sheet::backdrop {
+  background: var(--overlay);
+  backdrop-filter: blur(2px);
+}
+
+.notice {
+  font-size: 13px;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.notice-ok {
+  background: color-mix(in oklab, var(--mint) 13%, transparent);
+  color: var(--mint-text);
+}
+
+.notice-error {
+  background: color-mix(in oklab, var(--tomato) 12%, transparent);
+  color: var(--tomato-text);
+}
+
+/* --- The live map -------------------------------------------------------- */
+
+.live {
+  position: relative;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--map);
+}
+
+.live .leaflet-container {
+  position: absolute;
+  inset: 0;
+  background: var(--map);
+  font-family: var(--ui);
+}
+
+.live .leaflet-control-attribution {
+  background: var(--panel);
+  color: var(--ink-3);
+  font-size: 10px;
+}
+
+.live .leaflet-control-attribution a {
+  color: var(--ink-2);
+}
+
+.live .leaflet-control-zoom a {
+  background: var(--panel-solid);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.marker-driver {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.marker-driver.is-selected {
+  box-shadow: 0 0 0 8px rgba(255, 153, 48, 0.2);
+}
+
+.marker-stale {
+  opacity: 0.45;
+}
+
+.marker-pin {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--saffron);
+  color: var(--on-saffron);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.marker-drop {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--map);
+  border: 3px solid var(--saffron);
+}
+
+.marker-eta {
+  background: var(--saffron);
+  color: var(--on-saffron);
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pulse {
+    animation: pulse 2.4s ease-out infinite;
+  }
+  @keyframes pulse {
+    0% {
+      box-shadow: 0 0 0 0 rgba(242, 84, 91, 0.45);
+    }
+    100% {
+      box-shadow: 0 0 0 12px rgba(242, 84, 91, 0);
+    }
+  }
+}
+
+.table th.text-right,
+.table td.text-right {
+  text-align: right;
+}
+
+.btn svg {
+  flex: none;
+}

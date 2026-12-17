@@ -54,7 +54,7 @@ for name, svc in production.items():
         if host_ip != "127.0.0.1":
             failures.append(f"{name} publishes port {port.get('published')} beyond this machine")
 
-rolled = ["app", "web", "reverb", "owner", "admin", "worker", "worker-notifications", "scheduler"]
+rolled = ["app", "web", "reverb", "owner", "fleet", "admin", "worker", "worker-notifications", "scheduler"]
 for name in rolled:
     if "healthcheck" not in production[name]:
         failures.append(f"{name} has no health check; a release could not tell it is ready")

@@ -23,11 +23,11 @@ export function Card({
   flush?: boolean;
 }) {
   return (
-    <section className={`rounded-2xl border border-line bg-surface shadow-sm ${flush ? "overflow-hidden" : "p-4 sm:p-6"}`}>
+    <section className={`rounded-2xl border border-line bg-surface ${flush ? "overflow-hidden" : "p-5 sm:p-6"}`}>
       {(title || action) && (
         <header className={`flex flex-wrap items-start justify-between gap-3 ${flush ? "border-b border-line px-4 py-3 sm:px-6" : "mb-4"}`}>
           <div className="min-w-0">
-            {title && <h2 className="text-base font-semibold text-ink">{title}</h2>}
+            {title && <h2 className="text-base font-semibold tracking-[-0.01em] text-ink">{title}</h2>}
             {description && <p className="mt-0.5 text-sm text-black/60">{description}</p>}
           </div>
           {action}
@@ -64,12 +64,12 @@ export function Stat({
   const edge = tone === "bad" ? "border-l-4 border-l-red-600" : tone === "warn" ? "border-l-4 border-l-amber-500" : "";
   const body = (
     <>
-      <p className="text-sm font-medium text-black/60">{label}</p>
-      <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-ink">{value}</p>
+      <p className="text-[13px] text-black/60">{label}</p>
+      <p className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.02em] tabular-nums text-ink">{value}</p>
       {delta && (
         <p
           className={`mt-1 inline-flex items-center gap-1 text-xs font-medium ${
-            delta.good === null || delta.direction === "flat" ? "text-black/60" : delta.good ? "text-emerald-800" : "text-red-800"
+            delta.good === null || delta.direction === "flat" ? "text-black/60" : delta.good ? "text-success" : "text-danger"
           }`}
         >
           <span aria-hidden="true">{delta.direction === "up" ? "▲" : delta.direction === "down" ? "▼" : "●"}</span>
@@ -79,7 +79,7 @@ export function Stat({
       {hint && <p className="mt-1 text-xs text-black/60">{hint}</p>}
     </>
   );
-  const box = `block rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5 ${edge}`;
+  const box = `block rounded-2xl border border-line bg-surface px-5 py-4 ${edge}`;
 
   return href ? (
     <a href={href} className={`${box} transition-colors hover:border-line-strong hover:bg-muted/40`}>
@@ -90,12 +90,13 @@ export function Stat({
   );
 }
 
+// Labels (portal design 2027): a tinted block with strong text, no outline.
 const TONES = {
-  neutral: "bg-muted text-black/70 ring-black/10",
-  good: "bg-emerald-50 text-emerald-800 ring-emerald-600/20",
-  warn: "bg-amber-50 text-amber-800 ring-amber-600/25",
-  bad: "bg-red-50 text-red-800 ring-red-600/20",
-  info: "bg-sky-50 text-sky-800 ring-sky-600/20",
+  neutral: "bg-muted text-black/75",
+  good: "bg-[var(--tl-success-soft)] text-success",
+  warn: "bg-[var(--tl-warning-soft)] text-warning",
+  bad: "bg-[var(--tl-danger-soft)] text-danger",
+  info: "bg-[var(--tl-info-soft)] text-info",
 } as const;
 
 export function Pill({
@@ -106,7 +107,7 @@ export function Pill({
   tone?: keyof typeof TONES;
 }) {
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${TONES[tone]}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-semibold ${TONES[tone]}`}>
       {children}
     </span>
   );
@@ -171,11 +172,11 @@ export function Table({
   caption?: string;
 }) {
   return (
-    <div className="max-h-[70vh] overflow-auto rounded-xl border border-line" data-table="">
-      <table className="w-full min-w-[640px] border-collapse text-sm">
+    <div className="max-h-[70vh] overflow-auto rounded-xl border border-line bg-surface" data-table="">
+      <table className="w-full min-w-[640px] border-collapse text-[13.5px]">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className="sticky top-0 z-10 bg-muted text-left text-xs font-medium text-black/60 shadow-[inset_0_-1px_0_var(--tl-border)] [&_th]:py-2.5 [&_th]:font-medium [&_th:first-child]:pl-3 [&_th:last-child]:pr-3">{head}</thead>
-        <tbody className="divide-y divide-line [&_td:first-child]:pl-3 [&_td:last-child]:pr-3 [&_tr:hover]:bg-muted/40">{children}</tbody>
+        <thead className="sticky top-0 z-10 bg-surface text-left text-xs font-medium text-black/60 shadow-[inset_0_-1px_0_var(--tl-border)] [&_th]:py-3 [&_th]:font-medium [&_th:first-child]:pl-3 [&_th:last-child]:pr-3">{head}</thead>
+        <tbody className="divide-y divide-line [&_td]:py-3 [&_td:first-child]:pl-3 [&_td:last-child]:pr-3 [&_tr:hover]:bg-muted/50">{children}</tbody>
       </table>
     </div>
   );

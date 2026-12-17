@@ -235,7 +235,7 @@ tl_roll_service() {
     fi
 
     # nginx re-reads Docker's DNS every 10 s, Caddy on every connection.
-    case "$svc" in app|web|reverb|owner|admin) sleep 12 ;; esac
+    case "$svc" in app|web|reverb|owner|fleet|admin) sleep 12 ;; esac
 
     tl_log "$svc: new release healthy, stopping the old container(s)"
     for id in "${old[@]}"; do
@@ -255,7 +255,7 @@ tl_recreate_service() {
 
 # The stateless services, in the order a release replaces them: the PHP
 # application first, then what calls it.
-TL_ROLLING_SERVICES=(app web reverb owner admin push-notifications worker worker-notifications push-results)
+TL_ROLLING_SERVICES=(app web reverb owner fleet admin push-notifications worker worker-notifications push-results)
 # The outbox relay publishes one at a time and the webhook sender reads the
 # outbox in order, so each is replaced, not run side by side.
 TL_SINGLETON_SERVICES=(scheduler outbox-relay partner-webhooks)

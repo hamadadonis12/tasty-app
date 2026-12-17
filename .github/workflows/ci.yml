@@ -60,10 +60,10 @@ jobs:
             android: ['apps/customer/**', 'apps/driver/**', 'packages/tastylife_push/**', 'packages/tastylife_calls/**', 'packages/design-tokens/**']
             driver_backend: ['apps/api/**', 'apps/driver/**', 'scripts/driver-integration.sh']
             design_tokens: ['packages/design-tokens/**']
-            portals: ['apps/admin/**', 'apps/owner/**', 'packages/types/**', 'apps/api/api.json', 'pnpm-lock.yaml', 'package.json', 'pnpm-workspace.yaml', '.nvmrc', 'scripts/ci/**', 'osv-scanner.toml', 'docs/ops/security-scanning.md']
+            portals: ['apps/admin/**', 'apps/owner/**', 'apps/fleet/**', 'packages/types/**', 'apps/api/api.json', 'pnpm-lock.yaml', 'package.json', 'pnpm-workspace.yaml', '.nvmrc', 'scripts/ci/**', 'osv-scanner.toml', 'docs/ops/security-scanning.md']
             push_service: ['apps/push-notifications/**', 'docs/events/**', 'pnpm-lock.yaml', 'package.json']
             images: ['apps/api/**', 'apps/push-notifications/**', 'deploy/push.Dockerfile', 'pnpm-lock.yaml']
-            portal_images: ['apps/admin/**', 'apps/owner/**', 'packages/**', 'deploy/portal.Dockerfile', 'pnpm-lock.yaml', '.nvmrc', 'scripts/ci/**']
+            portal_images: ['apps/admin/**', 'apps/owner/**', 'apps/fleet/**', 'packages/**', 'deploy/portal.Dockerfile', 'pnpm-lock.yaml', '.nvmrc', 'scripts/ci/**']
             ops: ['deploy/**', 'scripts/ops/**', 'scripts/*.sh', '.github/**', 'docs/ops/**']
       - id: out
         env:
@@ -540,6 +540,27 @@ jobs:
           pnpm test
           pnpm build
 
+  # The fleet portal (docs/fleet/README.md).
+  fleet:
+    name: Fleet portal — lint, type-check, test, build
+    needs: changes
+    if: needs.changes.outputs.portals == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - working-directory: apps/fleet
+        run: |
+          pnpm exec tsc --noEmit
+          pnpm exec eslint .
+          pnpm test
+          pnpm build
+
   # The images the deployment runs. Built, not pushed: this proves the
   # Dockerfile still builds from a clean checkout.
   # The Push Notification Service (apps/push-notifications), including a
@@ -607,7 +628,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [owner, admin]
+        app: [owner, admin, fleet]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

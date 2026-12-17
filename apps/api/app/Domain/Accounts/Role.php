@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Accounts;
 
 /**
- * The four account types. Nothing else may hold a role.
+ * The account types. Nothing else may hold a role.
  */
 enum Role: string
 {
@@ -24,6 +24,13 @@ enum Role: string
      */
     case Customer = 'customer';
 
+    /**
+     * Someone who runs a courier company's drivers in the fleet portal
+     * (docs/fleet/README.md). Which company, and whether they see its money,
+     * is their fleet membership (owner or dispatcher).
+     */
+    case FleetManager = 'fleet_manager';
+
     public function label(): string
     {
         return match ($this) {
@@ -32,6 +39,7 @@ enum Role: string
             self::RestaurantStaff => __('Restaurant staff'),
             self::Driver => __('Driver'),
             self::Customer => __('Customer'),
+            self::FleetManager => __('Fleet manager'),
         };
     }
 
@@ -85,6 +93,10 @@ enum Role: string
 
             self::Customer => [
                 Permission::CustomerSelfManage,
+            ],
+
+            self::FleetManager => [
+                Permission::FleetOperate,
             ],
         };
     }

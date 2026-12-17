@@ -75,6 +75,11 @@ jobs:
             file: deploy/portal.Dockerfile
             target: ''
             build-args: APP=admin
+          - image: tastylife-fleet-portal
+            context: .
+            file: deploy/portal.Dockerfile
+            target: ''
+            build-args: APP=fleet
           - image: tastylife-caddy
             context: deploy
             file: deploy/caddy.Dockerfile

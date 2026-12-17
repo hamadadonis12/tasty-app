@@ -52,7 +52,7 @@ mkdir -p "$FAKE/containers"
 touch "$FAKE/images" "$FAKE/broken" "$FAKE/log"
 echo "docker $*" >> "$FAKE/log"
 
-SERVICES=(app web reverb owner admin push-notifications worker worker-notifications push-results scheduler outbox-relay partner-webhooks postgres redis kafka caddy)
+SERVICES=(app web reverb owner fleet admin push-notifications worker worker-notifications push-results scheduler outbox-relay partner-webhooks postgres redis kafka caddy)
 
 new_id() { local n; n=$(( $(cat "$FAKE/next-id" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$FAKE/next-id"; printf 'c%06d' "$n"; }
 start() { local id; id="$(new_id)"; echo "$1 ${IMAGE_TAG:-none}" > "$FAKE/containers/$id"; }

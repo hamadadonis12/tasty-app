@@ -30,6 +30,11 @@ enum Permission: string
     // --- Driver-facing -----------------------------------------------------
     case DriverSelfManage = 'driver.self.manage';
 
+    // --- Fleet partners (docs/fleet/README.md) ----------------------------
+    // Run one's own fleet in the fleet portal. What a member may do inside
+    // it (money, team) follows their role in the fleet, owner or dispatcher.
+    case FleetOperate = 'fleet.operate';
+
     // --- Customer-facing ---------------------------------------------------
     case CustomerSelfManage = 'customer.self.manage';
 
@@ -122,6 +127,9 @@ enum Permission: string
     // people watching operations live need it during an outage; it used to
     // need the platform-switches permission, which only Super admin holds.
     case AdminStatusPageManage = 'admin.status_page.manage';
+    // Courier companies (fleet partners): create them, their portal logins,
+    // which drivers work for them, and the cash they hand in.
+    case AdminFleetManage = 'admin.fleet.manage';
 
     /**
      * Whether only TastyLife staff may hold it (tracker B1). Everything that
@@ -130,6 +138,7 @@ enum Permission: string
     public function isAdministrative(): bool
     {
         return ! str_starts_with($this->value, 'owner.')
+            && $this !== self::FleetOperate
             && $this !== self::DriverSelfManage
             && $this !== self::CustomerSelfManage;
     }
@@ -150,7 +159,7 @@ enum Permission: string
             self::AdminDashboardView, self::AdminOrderView, self::AdminDeliveryView, self::AdminDispatchView,
             self::AdminDeliveryIntervene => 'operations',
             self::AdminDriverView, self::AdminDriverLiveLocation, self::AdminDriverKycReview, self::AdminDriverKycDecide,
-            self::AdminDriverAgreementManage, self::AdminDriverPayoutVerify => 'drivers',
+            self::AdminDriverAgreementManage, self::AdminDriverPayoutVerify, self::AdminFleetManage => 'drivers',
             self::AdminRestaurantManage, self::AdminRestaurantStatus, self::AdminOwnerManage,
             self::AdminCatalogueManage => 'restaurants',
             self::AdminSupportManage, self::AdminSupportRefund, self::AdminCustomerCredit, self::AdminDisputeManage,
@@ -180,6 +189,7 @@ enum Permission: string
             self::OwnerReportView => __('View branch and aggregate reports'),
             self::OwnerFinanceView => __('View settlement statements and disputes'),
             self::DriverSelfManage => 'Manage own availability, delivery and earnings',
+            self::FleetOperate => __('Run their own fleet of drivers in the fleet portal'),
             self::CustomerSelfManage => 'Manage own profile, addresses, orders and rewards',
             self::AdminDashboardView => __('View operational dashboards'),
             self::AdminRestaurantManage => __('Create and edit restaurants and branches'),
@@ -220,6 +230,7 @@ enum Permission: string
             self::AdminMarketingManage => __('Build customer segments and marketing campaigns'),
             self::AdminSupportRefund => __('Give a customer\'s payment back from a support chat'),
             self::AdminStatusPageManage => __('Post incidents on the public status page'),
+            self::AdminFleetManage => __('Manage courier companies (fleet partners) and their drivers'),
         };
     }
 }

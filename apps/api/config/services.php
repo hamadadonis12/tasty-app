@@ -97,6 +97,8 @@ return [
      */
     'portals' => [
         'owner_url' => rtrim((string) env('OWNER_PORTAL_URL', 'http://127.0.0.1:3001'), '/'),
+        // The fleet portal, for courier companies (docs/fleet/README.md).
+        'fleet_url' => rtrim((string) env('FLEET_PORTAL_URL', 'http://127.0.0.1:3003'), '/'),
         'admin_url' => rtrim((string) env('ADMIN_PORTAL_URL', 'http://127.0.0.1:3002'), '/'),
     ],
 

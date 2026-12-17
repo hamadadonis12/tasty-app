@@ -36,6 +36,7 @@ class Driver extends Model
             'last_online_at' => 'datetime',
             'kyc_decided_at' => 'datetime',
             'idle_since' => 'datetime',
+            'fleet_paused_at' => 'datetime',
             'rating_count' => 'integer',
             'rating_total' => 'integer',
         ];
@@ -109,6 +110,30 @@ class Driver extends Model
     public function isTastyManaged(): bool
     {
         return $this->managed_by === 'tastylife';
+    }
+
+    /** @return BelongsTo<FleetPartner, $this> */
+    public function fleetPartner(): BelongsTo
+    {
+        return $this->belongsTo(FleetPartner::class);
+    }
+
+    /**
+     * Whether TastyLife may send this driver its orders (docs/fleet/README.md):
+     * a TastyLife driver, or a fleet partner's driver whose fleet is active
+     * and who is not paused by the fleet.
+     */
+    public function worksForDispatch(): bool
+    {
+        if ($this->isTastyManaged()) {
+            return true;
+        }
+
+        if ($this->managed_by !== 'fleet' || $this->getAttribute('fleet_paused_at') !== null) {
+            return false;
+        }
+
+        return $this->fleetPartner?->isActive() === true;
     }
 
     /**

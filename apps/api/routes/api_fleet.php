@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Api\V1\Admin\FleetCashController as AdminFleetCashController;
+use App\Http\Api\V1\Admin\FleetPartnerController as AdminFleetPartnerController;
+use App\Http\Api\V1\Fleet\FleetAccountController;
+use App\Http\Api\V1\Fleet\FleetCashController;
+use App\Http\Api\V1\Fleet\FleetDeliveryController;
+use App\Http\Api\V1\Fleet\FleetDriverActionController;
+use App\Http\Api\V1\Fleet\FleetDriverController;
+use App\Http\Api\V1\Fleet\FleetLiveController;
+use App\Http\Api\V1\Fleet\FleetMoneyController;
+use App\Http\Api\V1\Fleet\FleetShiftController;
+use Illuminate\Support\Facades\Route;
+
+/*
+ * Fleet partners (docs/fleet/README.md): the fleet portal's endpoints, for
+ * courier companies running their own drivers, and the admin console's
+ * pages for managing them. Loaded from api.php.
+ */
+
+Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
+    Route::prefix('fleet')->name('fleet.')->middleware('fleet')->group(function (): void {
+        Route::get('me', [FleetAccountController::class, 'me'])->name('me');
+        Route::get('live', [FleetLiveController::class, 'live'])->name('live');
+        Route::get('deliveries/{delivery}', [FleetLiveController::class, 'delivery'])->whereUuid('delivery')->name('deliveries.show');
+        Route::post('deliveries/{delivery}/release', [FleetDeliveryController::class, 'release'])
+            ->whereUuid('delivery')->middleware(['idempotency', 'throttle:account-actions'])->name('deliveries.release');
+
+        Route::get('drivers', [FleetDriverController::class, 'index'])->name('drivers.index');
+        Route::post('drivers', [FleetDriverActionController::class, 'store'])->middleware(['idempotency', 'throttle:account-actions'])->name('drivers.store');
+        Route::get('drivers/{driver}', [FleetDriverController::class, 'show'])->whereUuid('driver')->name('drivers.show');
+        Route::post('drivers/{driver}/pause', [FleetDriverActionController::class, 'pause'])->whereUuid('driver')->name('drivers.pause');
+        Route::post('drivers/{driver}/resume', [FleetDriverActionController::class, 'resume'])->whereUuid('driver')->name('drivers.resume');
+        Route::post('drivers/{driver}/release', [FleetDriverActionController::class, 'release'])->whereUuid('driver')->name('drivers.release');
+        Route::post('drivers/{driver}/cash-hand-ins', [FleetCashController::class, 'store'])
+            ->whereUuid('driver')->middleware('idempotency:required')->name('drivers.cash');
+        Route::post('messages', [FleetDriverActionController::class, 'message'])->middleware(['idempotency', 'throttle:account-actions'])->name('messages.store');
+
+        Route::get('shifts', [FleetShiftController::class, 'index'])->name('shifts.index');
+        Route::post('shifts', [FleetShiftController::class, 'store'])->middleware('idempotency')->name('shifts.store');
+        Route::delete('shifts/{shift}', [FleetShiftController::class, 'destroy'])->whereUuid('shift')->name('shifts.destroy');
+        Route::put('shift-targets', [FleetShiftController::class, 'targets'])->name('shifts.targets');
+
+        Route::middleware('fleet:owner')->group(function (): void {
+            Route::get('money', FleetMoneyController::class)->name('money');
+            Route::get('members', [FleetAccountController::class, 'members'])->name('members.index');
+            Route::post('members', [FleetAccountController::class, 'addMember'])->middleware('throttle:account-actions')->name('members.store');
+            Route::delete('members/{member}', [FleetAccountController::class, 'removeMember'])->whereNumber('member')->name('members.destroy');
+        });
+    });
+
+    Route::prefix('admin')->name('admin.')->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
+        Route::get('fleets', [AdminFleetPartnerController::class, 'index'])->name('fleets.index');
+        Route::post('fleets', [AdminFleetPartnerController::class, 'store'])->middleware('idempotency')->name('fleets.store');
+        Route::get('fleets/{fleet}', [AdminFleetPartnerController::class, 'show'])->whereUuid('fleet')->name('fleets.show');
+        Route::patch('fleets/{fleet}', [AdminFleetPartnerController::class, 'update'])->whereUuid('fleet')->name('fleets.update');
+        Route::post('fleets/{fleet}/suspend', [AdminFleetPartnerController::class, 'suspend'])->whereUuid('fleet')->name('fleets.suspend');
+        Route::post('fleets/{fleet}/reactivate', [AdminFleetPartnerController::class, 'reactivate'])->whereUuid('fleet')->name('fleets.reactivate');
+        Route::post('fleets/{fleet}/members', [AdminFleetPartnerController::class, 'addMember'])->whereUuid('fleet')->name('fleets.members.store');
+        Route::delete('fleets/{fleet}/members/{member}', [AdminFleetPartnerController::class, 'removeMember'])
+            ->whereUuid('fleet')->whereNumber('member')->name('fleets.members.destroy');
+        Route::post('fleets/{fleet}/drivers', [AdminFleetPartnerController::class, 'assignDriver'])
+            ->where('fleet', '[0-9a-fA-F-]{36}|tastylife')->name('fleets.drivers.assign');
+        Route::get('fleets/{fleet}/cash', [AdminFleetCashController::class, 'show'])->whereUuid('fleet')->name('fleets.cash.show');
+        Route::post('fleets/{fleet}/cash-hand-ins', [AdminFleetCashController::class, 'store'])
+            ->whereUuid('fleet')->middleware('idempotency:required')->name('fleets.cash.store');
+    });
+});

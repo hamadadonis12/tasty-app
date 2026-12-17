@@ -6,6 +6,7 @@ namespace App\Application\Dispatch;
 
 use App\Application\Cities\CashLimits;
 use App\Application\Drivers\DocumentExpiry;
+use App\Application\Drivers\DriverShifts;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Deliveries\DriverCash;
 use App\Domain\Drivers\VehicleType;
@@ -26,6 +27,12 @@ use App\Models\Order;
 final class DriverEligibility
 {
     public const MANAGED = 'not_tasty_managed';
+
+    /**
+     * A fleet partner's driver whose fleet asks for booked shifts, outside
+     * a shift (docs/fleet/README.md).
+     */
+    public const NO_SHIFT = 'no_booked_shift';
 
     public const SUSPENDED = 'account_suspended';
 
@@ -66,8 +73,14 @@ final class DriverEligibility
      */
     public function reject(Driver $driver, Order $order, Branch $branch, ?Delivery $joining = null): ?string
     {
-        if (! $driver->isTastyManaged()) {
+        // TastyLife's own drivers, and fleet partners' drivers while their
+        // fleet is active and has not paused them (docs/fleet/README.md).
+        if (! $driver->worksForDispatch()) {
             return self::MANAGED;
+        }
+
+        if (! $driver->isTastyManaged() && ! app(DriverShifts::class)->mayWorkNow($driver)) {
+            return self::NO_SHIFT;
         }
 
         // Drivers work in their own city (audit G-117).

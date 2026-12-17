@@ -83,6 +83,8 @@ x-api-env: &api-env
   # list still points at localhost (ops:check-origins) (audit NF-078).
   OWNER_PORTAL_URL: https://${RESTAURANT_HOST}
   ADMIN_PORTAL_URL: https://${ADMIN_HOST}
+  # Where fleet partners' invitation and reset links open (docs/fleet/README.md).
+  FLEET_PORTAL_URL: ${FLEET_PORTAL_URL:-https://${FLEET_HOST:-fleet.localhost}}
   REALTIME_TRANSPORT: reverb
   BROADCAST_CONNECTION: reverb
   REVERB_APP_ID: tastylife
@@ -591,6 +593,35 @@ services:
       web:
         condition: service_healthy
 
+  # The fleet portal, for courier companies running their own drivers
+  # (docs/fleet/README.md).
+  fleet:
+    logging: *logging
+    build:
+      context: ..
+      dockerfile: deploy/portal.Dockerfile
+      args:
+        APP: fleet
+    image: ${IMAGE_PREFIX:-}tastylife-fleet-portal:${IMAGE_TAG:-prod}
+    environment:
+      TASTYLIFE_API_URL: http://web:8080/api/v1
+      TASTYLIFE_ENVIRONMENT: ${APP_ENV:-production}
+      # The live map's pictures. Empty: CARTO's dark basemap (free with
+      # attribution for modest use). Another provider also needs FLEET_MAP_TILE_ORIGINS.
+      FLEET_MAP_TILE_URL: ${FLEET_MAP_TILE_URL:-}
+      FLEET_MAP_ATTRIBUTION: ${FLEET_MAP_ATTRIBUTION:-}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+      start_interval: 5s
+    depends_on:
+      web:
+        condition: service_healthy
+
   admin:
     logging: *logging
     build:
@@ -782,6 +813,9 @@ services:
       ADMIN_VPN_RANGE: ${ADMIN_VPN_RANGE:-10.8.0.0/24}
       RESTAURANT_HOST: ${RESTAURANT_HOST:?Set RESTAURANT_HOST}
       API_HOST: ${API_HOST:?Set API_HOST}
+      # The fleet portal (docs/fleet/README.md). Plain http on a local name
+      # until set, so no certificate is asked for.
+      FLEET_HOST: ${FLEET_HOST:-http://fleet.localhost}
       # "staging" adds the STAGING header and keeps search engines out.
       DEPLOY_ENV: ${APP_ENV:-production}
       # Extra addresses refused outright (abuse, scanners), space-separated.
@@ -798,6 +832,8 @@ services:
       ADMIN_MAP_TILE_ORIGINS: ${ADMIN_MAP_TILE_ORIGINS:-https://tile.openstreetmap.org}
       # And the restaurant portal's branch map (staging report, S13).
       OWNER_MAP_TILE_ORIGINS: ${OWNER_MAP_TILE_ORIGINS:-https://tile.openstreetmap.org}
+      # And the fleet portal's live map.
+      FLEET_MAP_TILE_ORIGINS: ${FLEET_MAP_TILE_ORIGINS:-https://*.basemaps.cartocdn.com}
     volumes:
       # The Caddyfile is in the image (so a release can tell whether it
       # changed); the block list and per-environment snippets are mounted, so
@@ -812,6 +848,7 @@ services:
     depends_on:
       - web
       - owner
+      - fleet
       - admin
 
 volumes:
