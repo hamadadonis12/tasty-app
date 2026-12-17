@@ -37,4 +37,45 @@ return [
         'max_points_per_30_days' => (int) env('GOODWILL_MAX_POINTS_PER_30_DAYS', 100000),
         'max_points_per_admin_per_day' => (int) env('GOODWILL_MAX_POINTS_PER_ADMIN_PER_DAY', 300000),
     ],
+
+    /*
+     * The points programme (TastyLife Plus package). Defaults only: an
+     * administrator changes them on the console's "Points rules" page, which
+     * stores them in platform_settings under "loyalty" and audits each save
+     * (App\Application\Growth\LoyaltyProgramme). The defaults are what the
+     * app did before the page existed: 10 points per 1,000 FC of food, a
+     * point worth 1 FC, no expiry.
+     */
+    'loyalty' => [
+        'enabled' => true,
+        'points_per_1000_fc' => 10,
+        // What one point takes off when spent, in centimes of francs.
+        'point_value_centimes' => 100,
+        // Earning for a Plus member, in percent (200 = twice the points).
+        // A Plus plan may set its own.
+        'plus_multiplier_percent' => 200,
+        // Months after it was earned that a point expires; 0 = never.
+        'expiry_months' => 0,
+        // How far ahead "expiring soon" looks, in days.
+        'expiry_warning_days' => 30,
+        'caps' => [
+            // Most points one order may use; 0 = no limit.
+            'max_points_per_order' => 0,
+            // Most of the food (after offers and codes) points may pay, in percent.
+            'max_share_of_food_percent' => 100,
+            // Most points one delivered order may earn; 0 = no limit.
+            'max_earned_per_order' => 0,
+        ],
+        'redeem' => [
+            // Amounts the app offers as quick choices at checkout and on the
+            // Points page ("1 000 pts = 1 000 FC off").
+            'quick_points' => [500, 1000, 2500],
+            // A free-delivery voucher bought with points.
+            'free_delivery_voucher' => [
+                'enabled' => false,
+                'points' => 1500,
+                'valid_days' => 30,
+            ],
+        ],
+    ],
 ];

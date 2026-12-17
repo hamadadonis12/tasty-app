@@ -8,6 +8,8 @@ use App\Application\Customers\CompensationPoints;
 use App\Application\Deliveries\DeliveriesFollowOrder;
 use App\Application\Deliveries\DriverApproach;
 use App\Application\Dispatch\DeliveriesFollowDriver;
+use App\Application\Growth\PlusBenefits;
+use App\Application\Growth\PlusMembership;
 use App\Application\Notifications\PushNotifier;
 use App\Application\Orders\AutoAcceptOrders;
 use App\Application\Orders\OrderFollowsDelivery;
@@ -16,6 +18,7 @@ use App\Application\Risk\PromoLimits;
 use App\Application\Risk\RiskRules;
 use App\Application\Risk\TrustSignals;
 use App\Application\Settlements\Commission;
+use App\Application\Wallet\WalletFollowsOrder;
 use App\Events\CallRinging;
 use App\Events\CallStopped;
 use App\Events\CompensationGranted;
@@ -38,11 +41,14 @@ use App\Events\OrderCancelling;
 use App\Events\OrderEstimateChanged;
 use App\Events\OrderStatusShown;
 use App\Events\PaymentFailed;
+use App\Events\PlusPaymentFailed;
+use App\Events\PlusPaymentSucceeded;
 use App\Events\PushRequested;
 use App\Events\RepeatedClaimsSeen;
 use App\Events\RestaurantContractAccepted;
 use App\Events\SupportCaseChanged;
 use App\Events\TipConfirmed;
+use App\Events\WalletPaymentRequested;
 use App\Listeners\QueueDispatchForReadyOrder;
 use App\Listeners\RecordTipForDriver;
 use Illuminate\Support\Facades\Event;
@@ -71,9 +77,17 @@ final class ModuleListeners
         OrderCancelled::class => [
             [DeliveriesFollowOrder::class, 'close'],
             [PaymentsFollowOrder::class, 'orderCancelled'],
+            // The part paid from the wallet goes back to it (docs/ops/wallet.md).
+            [WalletFollowsOrder::class, 'orderCancelled'],
             // Its promotions are given back to the phone limits (B4).
             [PromoLimits::class, 'orderCancelled'],
+            // Its Plus free delivery and points voucher are given back.
+            [PlusBenefits::class, 'onOrderCancelled'],
         ],
+
+        // Ordering -> Payments: part of an order paid from the wallet, taken
+        // in the placement's transaction (docs/ops/wallet.md).
+        WalletPaymentRequested::class => [[WalletFollowsOrder::class, 'paymentRequested']],
 
         // Fulfilment -> Ordering (and, through it, Customers' loyalty).
         DeliveryAssigned::class => [[OrderFollowsDelivery::class, 'assigned']],
@@ -115,6 +129,10 @@ final class ModuleListeners
 
         // Support -> Customers: a problem settled automatically with points.
         CompensationGranted::class => [[CompensationPoints::class, 'onCompensationGranted']],
+        // Payments -> Customers: a TastyLife Plus payment starts or renews
+        // the membership, or ends the request (docs/ops/tastylife-plus.md).
+        PlusPaymentSucceeded::class => [[PlusMembership::class, 'onPaymentSucceeded']],
+        PlusPaymentFailed::class => [[PlusMembership::class, 'onPaymentFailed']],
         // Support -> Risk: a customer reporting many problems is flagged.
         RepeatedClaimsSeen::class => [[RiskRules::class, 'repeatedClaims']],
         // Payments, Drivers -> Risk: counted by the trust and safety rules (B4).

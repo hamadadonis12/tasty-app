@@ -1,4 +1,4 @@
-import { isCallEnded, isDeliveryOffer, isIncomingCall, notificationImage, OFFER_CHANNEL, safeFetch, secondsLeft, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
+import { isCallEnded, isDeliveryOffer, isIncomingCall, isOrderCard, notificationImage, OFFER_CHANNEL, safeFetch, secondsLeft, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
 
 /**
  * Huawei Push Kit, for Huawei phones without Google services.
@@ -52,7 +52,8 @@ export class HmsSender implements Sender {
      * ringing is a data message only.
      */
     const ringing = isIncomingCall(data);
-    const stopped = isCallEnded(data);
+    // A silent order card update is a data message only too (docs/ops/live-updates.md).
+    const stopped = isCallEnded(data) || isOrderCard(data);
     const ttl = offer || ringing || stopped ? secondsLeft(expiresAt, this.now()) : null;
 
     let token: string;

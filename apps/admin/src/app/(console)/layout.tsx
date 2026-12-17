@@ -71,6 +71,8 @@ const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey;
     items: [
       { href: "/finance", label: "ops.finance", icon: "wallet", needs: "admin.finance.manage" },
       { href: "/finance/overview", label: "nav.financeOverview", icon: "chart", needs: "admin.finance.manage" },
+      // The customer wallet: money held, transfers, settings (docs/ops/wallet.md).
+      { href: "/wallet", label: "nav.wallet", icon: "wallet", needs: "admin.finance.manage" },
       { href: "/vouchers", label: "nav.vouchers", icon: "tag", needs: "admin.growth.manage" },
       { href: "/pricing", label: "nav.pricing", icon: "tag", needs: "admin.pricing.manage" },
       { href: "/promotions", label: "src_layout.promotions", icon: "extras", needs: "admin.promotion.manage" },
@@ -84,6 +86,9 @@ const NAV: { group: MessageKey | null; items: { href: string; label: MessageKey;
     items: [
       { href: "/analytics", label: "nav.analytics", icon: "chart", needs: "admin.report.view" },
       { href: "/growth", label: "ops.growth", icon: "trending", needs: "admin.growth.manage" },
+      // TastyLife Plus and the points rules (docs/ops/tastylife-plus.md).
+      { href: "/plus", label: "nav.plus", icon: "extras", needs: "admin.growth.manage" },
+      { href: "/points-rules", label: "nav.pointsRules", icon: "tag", needs: "admin.growth.manage" },
       { href: "/messages", label: "nav.messages", icon: "message", needs: "admin.broadcast.send" },
       { href: "/marketing", label: "nav.marketing", icon: "trending", needs: "admin.marketing.manage" },
     ],

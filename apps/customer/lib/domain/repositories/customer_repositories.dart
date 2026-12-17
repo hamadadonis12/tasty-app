@@ -371,6 +371,8 @@ abstract class OrderingRepository {
     int tipCentimes = 0,
     // Leave it at the door; only for an order paid online (feature #41).
     bool leaveAtDoor = false,
+    // Paid from the wallet, up to what there is to pay (docs/ops/wallet.md).
+    int walletCentimes = 0,
   });
 
   /// Ask the customer's phone to pay for a mobile-money order. One payment

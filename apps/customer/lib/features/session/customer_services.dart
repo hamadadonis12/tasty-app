@@ -9,6 +9,8 @@ import '../../data/api_ads_repository.dart';
 import '../../data/api_browse_repository.dart';
 import '../../data/api_customer_repositories.dart';
 import '../../data/api_engagement_repository.dart';
+import '../../data/api_plus_repository.dart';
+import '../../domain/repositories/plus_repository.dart';
 import '../../data/token_store.dart';
 import '../../services/customer_live_updates.dart';
 import '../../services/live_activity.dart';
@@ -20,7 +22,10 @@ import '../ads/ads_controller.dart';
 import '../browse/browse_controller.dart';
 import '../catalogue/catalogue_controller.dart';
 import '../orders/orders_controller.dart';
+import '../plus/plus_controller.dart';
 import '../rewards/rewards_controller.dart';
+import '../wallet/wallet_controller.dart';
+import '../wallet/wallet_repository.dart';
 import 'customer_session.dart';
 
 /// Everything the app needs wired together, in one place.
@@ -41,6 +46,9 @@ class CustomerServices {
     this.adsRepository,
     this.browseRepository,
     this.trust,
+    this.plusRepository,
+    this.offerZoneRepository,
+    this.walletRepository,
   });
 
   /// The real thing: secure storage, HTTP, the device's GPS.
@@ -145,6 +153,9 @@ class CustomerServices {
       },
     );
 
+    // TastyLife Plus, what points buy and the Offer zone's meal deals.
+    final plus = ApiPlusRepository(client: client);
+
     return CustomerServices(
       config: config,
       session: session,
@@ -156,6 +167,9 @@ class CustomerServices {
       adsRepository: ApiAdsRepository(client: client),
       browseRepository: ApiBrowseRepository(client: client),
       trust: trust,
+      plusRepository: plus,
+      offerZoneRepository: plus,
+      walletRepository: ApiWalletRepository(client: client),
     );
   }
 
@@ -202,6 +216,25 @@ class CustomerServices {
   }
 
   AdsController? _ads;
+
+  /// The wallet's calls (docs/ops/wallet.md). Null in tests that do not
+  /// install one: the Wallet row and the checkout switch then stay hidden.
+  final WalletRepository? walletRepository;
+
+  /// The customer's wallet: balance, history, top-ups, transfers. Null
+  /// without [walletRepository]. Hidden while the wallet is switched off
+  /// ([WalletController.isVisible]).
+  WalletController? get wallet {
+    final repository = walletRepository;
+    if (repository == null) return null;
+    final existing = _wallet;
+    if (existing != null) return existing;
+    final created = _wallet = WalletController(session: session, repository: repository);
+    unawaited(created.refresh());
+    return created;
+  }
+
+  WalletController? _wallet;
   /// The Offers list and "Your usual" (customer app "Deals", personal Home).
   /// Null in tests that do not install one: Offers then ranks the
   /// restaurant list on screen, and "Your usual" stays hidden.
@@ -228,6 +261,24 @@ class CustomerServices {
 
   BrowseController? _browse;
 
+  /// TastyLife Plus and buying a voucher with points (TastyLife Plus
+  /// package). Null in tests that do not install one: the Plus card and
+  /// page then say nothing about Plus.
+  final PlusRepository? plusRepository;
+
+  /// The Offer zone's meal deals. Null in tests that do not install one:
+  /// the Offer zone then shows no meal deals.
+  final OfferZoneRepository? offerZoneRepository;
+
+  /// TastyLife Plus, kept between screens; null without [plusRepository].
+  PlusController? get plus {
+    final repository = plusRepository;
+    if (repository == null) return null;
+    return _plus ??= PlusController(session: session, repository: repository);
+  }
+
+  PlusController? _plus;
+
   /// Points, and the ledger that explains them.
   RewardsController get rewards => _rewards ??= RewardsController(session: session);
 
@@ -244,7 +295,9 @@ class CustomerServices {
     _instance?._catalogue?.dispose();
     _instance?._orders?.dispose();
     _instance?._rewards?.dispose();
+    _instance?._plus?.dispose();
     _instance?._ads?.dispose();
+    _instance?._wallet?.dispose();
     _instance?._browse?.dispose();
     _instance?.live?.dispose();
     _instance?.client?.close();

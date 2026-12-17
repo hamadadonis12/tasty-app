@@ -41,6 +41,17 @@ export const isDeliveryOffer = (data: Record<string, string>): boolean => data.t
 export const isIncomingCall = (data: Record<string, string>): boolean => data.type === 'call.incoming';
 export const isCallEnded = (data: Record<string, string>): boolean => data.type === 'call.ended';
 
+/**
+ * The order card kept up to date while the app is closed
+ * (docs/ops/live-updates.md). "order.card" is silent: the arrival window,
+ * "running late" or the driver changed without a new status, and only the
+ * Android order card and the home screen widgets are redrawn. "order.changed"
+ * is the usual alert; on an iPhone it also wakes the app for a moment so the
+ * home screen widget follows.
+ */
+export const isOrderCard = (data: Record<string, string>): boolean => data.type === 'order.card';
+export const isOrderChanged = (data: Record<string, string>): boolean => data.type === 'order.changed';
+
 /** The Driver app's notification channel for offers (OfferAlerts.kt). */
 export const OFFER_CHANNEL = 'delivery_offers';
 

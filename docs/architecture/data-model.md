@@ -1637,7 +1637,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `goodwill_reason` | character varying(24) | yes |  |
 
 - Rule: `CHECK (((goodwill_reason IS NULL) OR (((reason)::text = 'goodwill'::text) AND ((goodwill_reason)::text = ANY ((ARRAY['late_order'::character varying, 'missing_item'::character varying, 'wrong_item'::character varying, 'quality'::character varying, 'other'::character varying])::text[])))))`
-- Rule: `CHECK (((reason)::text = ANY ((ARRAY['earned'::character varying, 'redeemed'::character varying, 'reversed'::character varying, 'adjustment'::character varying, 'bonus'::character varying, 'referral'::character varying, 'goodwill'::character varying, 'compensation'::character varying])::text[])))`
+- Rule: `CHECK (((reason)::text = ANY ((ARRAY['earned'::character varying, 'redeemed'::character varying, 'reversed'::character varying, 'adjustment'::character varying, 'bonus'::character varying, 'referral'::character varying, 'goodwill'::character varying, 'compensation'::character varying, 'expired'::character varying])::text[])))`
 - Link: `FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL`
@@ -2286,6 +2286,9 @@ Partitioned by day; one partition per day plus a catch-all.
 | `preparation_minutes` | smallint | yes |  |
 | `estimated_ready_at` | timestamp(0) with time zone | yes |  |
 | `estimated_arrival_at` | timestamp(0) with time zone | yes |  |
+| `plus_discount_centimes` | bigint |  | `'0'::bigint` |
+| `voucher_discount_centimes` | bigint |  | `'0'::bigint` |
+| `wallet_paid_centimes` | bigint |  | `0` |
 
 - Rule: `CHECK ((adjusted_centimes >= 0))`
 - Rule: `CHECK (((subtotal_centimes >= 0) AND (delivery_fee_centimes >= 0) AND (discount_centimes >= 0) AND (total_centimes >= 0)))`
@@ -2299,6 +2302,7 @@ Partitioned by day; one partition per day plus a catch-all.
 - Rule: `CHECK ((((status)::text <> 'scheduled'::text) OR (scheduled_for IS NOT NULL)))`
 - Rule: `CHECK (((status)::text = ANY ((ARRAY['scheduled'::character varying, 'placed'::character varying, 'accepted'::character varying, 'preparing'::character varying, 'ready'::character varying, 'dispatched'::character varying, 'picked_up'::character varying, 'delivered'::character varying, 'cancelled'::character varying])::text[])))`
 - Rule: `CHECK (((tip_centimes >= 0) AND ((tip_source IS NULL) OR ((tip_source)::text = ANY ((ARRAY['checkout'::character varying, 'after_delivery'::character varying])::text[]))) AND ((tip_centimes = 0) OR (tip_source IS NOT NULL))))`
+- Rule: `CHECK ((wallet_paid_centimes >= 0))`
 - Link: `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (cash_collected_by_driver_id) REFERENCES drivers(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (customer_address_id) REFERENCES customer_addresses(id) ON DELETE SET NULL`
@@ -2477,7 +2481,7 @@ Partitioned by day; one partition per day plus a catch-all.
 |---|---|---|---|
 | `id` | bigint |  | `sequence` |
 | `public_id` | uuid |  |  |
-| `order_id` | bigint |  |  |
+| `order_id` | bigint | yes |  |
 | `customer_id` | bigint |  |  |
 | `provider` | character varying(32) |  |  |
 | `method` | character varying(32) |  |  |
@@ -2497,12 +2501,16 @@ Partitioned by day; one partition per day plus a catch-all.
 | `refund_failure_reason` | character varying(255) | yes |  |
 | `late_succeeded_at` | timestamp(0) with time zone | yes |  |
 | `purpose` | character varying(16) |  | `'order'::character varying` |
+| `plus_subscription_id` | bigint | yes |  |
 
 - Rule: `CHECK ((amount_centimes > 0))`
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar]))) NOT VALID`
+- Rule: `CHECK (((((purpose)::text = 'plus'::text) AND (plus_subscription_id IS NOT NULL)) OR (((purpose)::text = 'wallet_topup'::text) AND (order_id IS NULL)) OR (((purpose)::text = ANY ((ARRAY['order'::character varying, 'tip'::character varying])::text[])) AND (order_id IS NOT NULL))))`
 - Rule: `CHECK (((method)::text = ANY ((ARRAY['mpesa'::character varying, 'orange_money'::character varying, 'airtel_money'::character varying])::text[])))`
-- Rule: `CHECK (((purpose)::text = ANY ((ARRAY['order'::character varying, 'tip'::character varying])::text[])))`
+- Rule: `CHECK ((((purpose)::text <> ALL ((ARRAY['order'::character varying, 'tip'::character varying])::text[])) OR (order_id IS NOT NULL)))`
+- Rule: `CHECK (((purpose)::text = ANY ((ARRAY['order'::character varying, 'tip'::character varying, 'plus'::character varying, 'wallet_topup'::character varying])::text[])))`
 - Rule: `CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'processing'::character varying, 'succeeded'::character varying, 'failed'::character varying, 'cancelled'::character varying, 'refunded'::character varying])::text[])))`
+- Rule: `CHECK ((((purpose)::text <> 'wallet_topup'::text) OR (order_id IS NULL)))`
 - Link: `FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT`
 - Unique: `UNIQUE (provider, provider_reference)`
@@ -2578,6 +2586,81 @@ Partitioned by day; one partition per day plus a catch-all.
 
 - Link: `FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (key)`
+
+### `plus_benefit_uses`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `plus_subscription_id` | bigint |  |  |
+| `customer_id` | bigint |  |  |
+| `order_id` | bigint |  |  |
+| `amount_minor` | bigint |  |  |
+| `currency` | character(3) |  |  |
+| `used_at` | timestamp(0) with time zone |  |  |
+| `released_at` | timestamp(0) with time zone | yes |  |
+
+- Link: `FOREIGN KEY (plus_subscription_id) REFERENCES plus_subscriptions(id) ON DELETE RESTRICT`
+- Unique: `UNIQUE (order_id)`
+
+### `plus_plans`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `code` | character varying(40) |  |  |
+| `name_en` | character varying(80) |  |  |
+| `name_fr` | character varying(80) |  |  |
+| `description_en` | character varying(500) | yes |  |
+| `description_fr` | character varying(500) | yes |  |
+| `price_minor` | bigint |  |  |
+| `currency` | character(3) |  | `'CDF'::bpchar` |
+| `period_days` | smallint |  |  |
+| `benefits` | jsonb |  |  |
+| `active` | boolean |  | `true` |
+| `sort` | smallint |  | `'0'::smallint` |
+| `updated_by` | bigint | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((period_days >= 1) AND (period_days <= 366)))`
+- Rule: `CHECK ((price_minor >= 0))`
+- Unique: `UNIQUE (code)`
+- Unique: `UNIQUE (public_id)`
+
+### `plus_subscriptions`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `customer_id` | bigint |  |  |
+| `plus_plan_id` | bigint |  |  |
+| `status` | character varying(20) |  |  |
+| `source` | character varying(10) |  |  |
+| `starts_at` | timestamp(0) with time zone | yes |  |
+| `ends_at` | timestamp(0) with time zone | yes |  |
+| `cancel_at_period_end` | boolean |  | `false` |
+| `cancelled_at` | timestamp(0) with time zone | yes |  |
+| `ended_at` | timestamp(0) with time zone | yes |  |
+| `end_reason` | character varying(30) | yes |  |
+| `renewal_requested_at` | timestamp(0) with time zone | yes |  |
+| `reminded_at` | timestamp(0) with time zone | yes |  |
+| `price_minor` | bigint |  | `'0'::bigint` |
+| `currency` | character(3) |  | `'CDF'::bpchar` |
+| `payment_method` | character varying(32) | yes |  |
+| `granted_by` | bigint | yes |  |
+| `note` | character varying(255) | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((source)::text = ANY ((ARRAY['paid'::character varying, 'trial'::character varying, 'gift'::character varying])::text[])))`
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['pending_payment'::character varying, 'active'::character varying, 'expired'::character varying, 'failed'::character varying])::text[])))`
+- Link: `FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT`
+- Link: `FOREIGN KEY (plus_plan_id) REFERENCES plus_plans(id) ON DELETE RESTRICT`
+- Unique: `UNIQUE (public_id)`
+- Unique: `(customer_id) WHERE ((status)::text = ANY ((ARRAY['pending_payment'::character varying, 'active'::character varying])::text[]))`
 
 ### `pos_connections`
 
@@ -3062,6 +3145,29 @@ Partitioned by day; one partition per day plus a catch-all.
 - Link: `FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE RESTRICT`
 - Unique: `UNIQUE (public_id)`
 - Unique: `UNIQUE (slug)`
+
+### `reward_vouchers`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `customer_id` | bigint |  |  |
+| `kind` | character varying(20) |  |  |
+| `points_spent` | integer |  |  |
+| `status` | character varying(12) |  |  |
+| `expires_at` | timestamp(0) with time zone |  |  |
+| `order_id` | bigint | yes |  |
+| `amount_minor` | bigint | yes |  |
+| `currency` | character(3) | yes |  |
+| `used_at` | timestamp(0) with time zone | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((kind)::text = 'free_delivery'::text))`
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['available'::character varying, 'used'::character varying, 'expired'::character varying])::text[])))`
+- Link: `FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT`
+- Unique: `UNIQUE (public_id)`
 
 ### `risk_blocks`
 
@@ -3613,6 +3719,123 @@ Partitioned by day; one partition per day plus a catch-all.
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
 
+- Unique: `UNIQUE (public_id)`
+
+### `wallet_accounts`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `kind` | character varying(16) |  |  |
+| `customer_id` | bigint | yes |  |
+| `code` | character varying(32) | yes |  |
+| `currency` | character(3) |  |  |
+| `balance_centimes` | bigint |  | `'0'::bigint` |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK ((((kind)::text <> 'customer'::text) OR (balance_centimes >= 0)))`
+- Rule: `CHECK (((kind)::text = ANY ((ARRAY['customer'::character varying, 'platform'::character varying])::text[])))`
+- Rule: `CHECK (((((kind)::text = 'customer'::text) AND (customer_id IS NOT NULL) AND (code IS NULL)) OR (((kind)::text = 'platform'::text) AND (customer_id IS NULL) AND (code IS NOT NULL))))`
+- Unique: `UNIQUE (code, currency)`
+- Unique: `UNIQUE (customer_id, currency)`
+- Unique: `UNIQUE (public_id)`
+
+### `wallet_cards`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `customer_id` | bigint |  |  |
+| `provider` | character varying(32) |  |  |
+| `provider_token` | text |  |  |
+| `provider_token_hash` | character varying(64) |  |  |
+| `brand` | character varying(24) |  |  |
+| `last4` | character(4) |  |  |
+| `exp_month` | smallint |  |  |
+| `exp_year` | smallint |  |  |
+| `removed_at` | timestamp(0) with time zone | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((exp_month >= 1) AND (exp_month <= 12)))`
+- Rule: `CHECK ((last4 ~ '^[0-9]{4}$'::text))`
+- Unique: `UNIQUE (provider, provider_token_hash)`
+- Unique: `UNIQUE (public_id)`
+
+### `wallet_entries`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `wallet_transaction_id` | bigint |  |  |
+| `wallet_account_id` | bigint |  |  |
+| `amount_centimes` | bigint |  |  |
+| `currency` | character(3) |  |  |
+| `balance_after_centimes` | bigint |  |  |
+| `created_at` | timestamp(0) with time zone |  |  |
+
+- Rule: `CHECK ((amount_centimes <> 0))`
+- Link: `FOREIGN KEY (wallet_account_id) REFERENCES wallet_accounts(id) ON DELETE RESTRICT`
+- Link: `FOREIGN KEY (wallet_transaction_id) REFERENCES wallet_transactions(id) ON DELETE RESTRICT`
+
+### `wallet_transactions`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `type` | character varying(24) |  |  |
+| `idempotency_key` | character varying(191) |  |  |
+| `currency` | character(3) |  |  |
+| `amount_centimes` | bigint |  |  |
+| `order_id` | bigint | yes |  |
+| `payment_id` | bigint | yes |  |
+| `transfer_id` | bigint | yes |  |
+| `actor_user_id` | bigint | yes |  |
+| `reason` | character varying(500) | yes |  |
+| `details` | jsonb | yes |  |
+| `created_at` | timestamp(0) with time zone |  |  |
+
+- Rule: `CHECK ((amount_centimes > 0))`
+- Rule: `CHECK (((type)::text = ANY ((ARRAY['topup'::character varying, 'order_payment'::character varying, 'order_refund'::character varying, 'transfer'::character varying, 'transfer_reversal'::character varying, 'adjustment'::character varying])::text[])))`
+- Link: `FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE RESTRICT`
+- Link: `FOREIGN KEY (transfer_id) REFERENCES wallet_transfers(id) ON DELETE RESTRICT`
+- Unique: `UNIQUE (idempotency_key)`
+- Unique: `UNIQUE (public_id)`
+
+### `wallet_transfers`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `sender_customer_id` | bigint |  |  |
+| `recipient_customer_id` | bigint |  |  |
+| `amount_centimes` | bigint |  |  |
+| `currency` | character(3) |  |  |
+| `note` | character varying(140) | yes |  |
+| `status` | character varying(24) |  |  |
+| `confirm_attempts` | smallint |  | `'0'::smallint` |
+| `expires_at` | timestamp(0) with time zone |  |  |
+| `confirmed_at` | timestamp(0) with time zone | yes |  |
+| `wallet_transaction_id` | bigint | yes |  |
+| `reversal_transaction_id` | bigint | yes |  |
+| `reversed_by` | bigint | yes |  |
+| `reversal_reason` | character varying(500) | yes |  |
+| `reversed_at` | timestamp(0) with time zone | yes |  |
+| `ip_hash` | character varying(64) | yes |  |
+| `device_label` | character varying(32) | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK ((amount_centimes > 0))`
+- Rule: `CHECK ((sender_customer_id <> recipient_customer_id))`
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['awaiting_confirmation'::character varying, 'completed'::character varying, 'cancelled'::character varying, 'expired'::character varying, 'reversed'::character varying])::text[])))`
+- Link: `FOREIGN KEY (reversal_transaction_id) REFERENCES wallet_transactions(id) ON DELETE RESTRICT`
+- Link: `FOREIGN KEY (wallet_transaction_id) REFERENCES wallet_transactions(id) ON DELETE RESTRICT`
 - Unique: `UNIQUE (public_id)`
 
 <!-- schema:end -->

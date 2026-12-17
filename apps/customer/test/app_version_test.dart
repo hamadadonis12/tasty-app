@@ -22,7 +22,7 @@ void main() {
   });
 
   test('no screen shows a hard-coded version', () {
-    for (final path in ['lib/screens/customer/settings_screen.dart', 'lib/screens/customer/legal_screen.dart']) {
+    for (final path in ['lib/screens/customer/account_profile_screen.dart', 'lib/screens/customer/legal_screen.dart']) {
       final source = File(path).readAsStringSync();
       expect(source, contains('AppVersion.label'), reason: path);
       expect(source, isNot(contains("'1.0.0'")), reason: path);

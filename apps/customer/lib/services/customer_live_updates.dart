@@ -137,6 +137,10 @@ class CustomerLiveUpdates extends ChangeNotifier with WidgetsBindingObserver {
   /// about chat events on the customer's channel. Null in tests.
   static void Function(String type, Map<String, dynamic> data)? onChatEvent;
 
+  /// The customer's wallet changed (docs/ops/wallet.md): an open Wallet page
+  /// and the balance on Profile read it again. Null in tests.
+  static void Function()? onWalletEvent;
+
   /// The driver moved or a chat message came (package "After ordering"): the
   /// order on screen is checked again at once - the map moves, the chat
   /// button's count changes - without reading every order again.
@@ -151,6 +155,10 @@ class CustomerLiveUpdates extends ChangeNotifier with WidgetsBindingObserver {
     // Support answered in the live chat (close-out): an open chat reads itself again.
     if (type == 'support_chat.changed') {
       SupportChatScreen.onChanged?.call();
+      return;
+    }
+    if (type == 'wallet.changed') {
+      onWalletEvent?.call();
       return;
     }
     if (_onlyTheScreen.contains(type)) {
@@ -231,6 +239,10 @@ class CustomerLiveUpdates extends ChangeNotifier with WidgetsBindingObserver {
       _socket.stop();
     } else {
       unawaited(connect());
+      // Events sent while the app was away were missed: read the orders
+      // again and bring the lock-screen card and widgets up to date at once
+      // (docs/ops/live-updates.md), not at the next event.
+      if (_wanted) unawaited(_refreshOrder());
     }
   }
 

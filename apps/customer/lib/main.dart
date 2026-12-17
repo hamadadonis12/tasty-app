@@ -17,6 +17,7 @@ import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
 import 'domain/models/notification_models.dart';
 import 'features/support/support_chat.dart';
+import 'features/wallet/wallet_screen.dart';
 import 'services/analytics.dart';
 import 'services/campaign_link.dart';
 import 'services/cases_link.dart';
@@ -107,6 +108,8 @@ void main() async {
   CustomerCalls.start();
   // Chat with the driver: live events go to the conversation on screen.
   CustomerLiveUpdates.onChatEvent = OrderChatEvents.deliver;
+  // The wallet's balance follows its live events (docs/ops/wallet.md).
+  CustomerLiveUpdates.onWalletEvent = () => unawaited(CustomerServices.instance.wallet?.refresh());
   // wrap() installs accessibility bridging (Reduce Motion / Transparency) and
   // global glass theming around the whole app.
   runApp(LiquidGlassWidgets.wrap(child: const CustomerApp()));
@@ -125,6 +128,8 @@ void _listenForPush() {
   devices.notices.listen((notice) {
     // Support answered while the chat is open: show it at once.
     if (notice.data['type'] == 'support_chat') SupportChatScreen.onChanged?.call();
+    // Money in or out of the wallet (docs/ops/wallet.md): the balance follows.
+    if (notice.data['type'] == 'wallet.changed') unawaited(CustomerServices.instance.wallet?.refresh());
     unawaited(CustomerServices.instance.session.refreshActiveOrder());
     // A message from the driver while their chat is already on screen is
     // not announced on top of it.
@@ -139,6 +144,11 @@ void _listenForPush() {
     unawaited(CustomerServices.instance.session.refreshActiveOrder());
     // A reply or a new status on a support case opens My cases (plan S2).
     if (CasesLink.instance.openFromPush(notice.data)) return;
+    // A wallet notice opens the Wallet page (docs/ops/wallet.md).
+    if (notice.data['type'] == 'wallet.changed' && (CustomerServices.instance.wallet?.isVisible ?? false)) {
+      rootNavigatorKey.currentState?.push(MaterialPageRoute<void>(builder: (_) => const WalletScreen()));
+      return;
+    }
     final orderId = notice.data['order_id'];
     if (orderId != null && orderId.isNotEmpty) OrderLink.instance.open(orderId);
 

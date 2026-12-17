@@ -27,6 +27,7 @@ import 'category_restaurants_screen.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/rewards/rewards_screen.dart';
 import 'home_personal_sections.dart';
+import 'find_my_craving_screen.dart';
 import 'smart_search_screen.dart';
 import '../../widgets/listenable_selector.dart';
 import '../../l10n/tr.dart';
@@ -338,41 +339,39 @@ class _CinematicHero extends StatelessWidget {
                       child: _GlassPanel(
                         padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
                         borderRadius: TastyRadii.fullRadius,
-                        child: Row(
-                          children: [
-                            const SizedBox(width: 10),
-                            Icon(
-                              Icons.search,
-                              color: scheme.onSurfaceVariant,
-                              size: 22,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                tr('Search burgers, shawarma, crêpes…'),
-                                // Full-strength muted ink: readable on the
-                                // light and the dark pane (TL-028).
-                                style: text.bodyMedium?.copyWith(
-                                  color: scheme.onSurfaceVariant,
+                        child: LayoutBuilder(
+                          builder: (context, bar) => Row(
+                            children: [
+                              const SizedBox(width: 10),
+                              Icon(
+                                Icons.search,
+                                color: scheme.onSurfaceVariant,
+                                size: 22,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  tr('Search burgers, shawarma, crêpes…'),
+                                  // Full-strength muted ink: readable on the
+                                  // light and the dark pane (TL-028).
+                                  style: text.bodyMedium?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                overflow: TextOverflow.ellipsis,
                               ),
-                            ),
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: scheme.primaryContainer,
-                                shape: BoxShape.circle,
-                                boxShadow: TastyShadows.glow,
+                              // The craving search ("Find My Craving"), moved
+                              // here from the Discover tab (TastyLife Plus
+                              // package): a small button inside the bar. Its
+                              // own tap, so it does not open plain search. At
+                              // most 55% of the bar: on a narrow phone its
+                              // words shorten instead of the bar overflowing.
+                              ConstrainedBox(
+                                constraints: BoxConstraints(maxWidth: bar.maxWidth * 0.55),
+                                child: const _AskForCravingButton(),
                               ),
-                              child: Icon(
-                                Icons.tune,
-                                color: scheme.onPrimaryContainer,
-                                size: 18,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -1037,4 +1036,61 @@ String capitaliseName(String name) {
     startOfWord = char == ' ' || char == '-' || char == '\'' || char == '’';
   }
   return buffer.toString();
+}
+
+/// "Ask for a craving": opens the craving search from Home's search bar.
+/// The words go at large text sizes, leaving the icon, so the bar never
+/// overflows on a small phone.
+class _AskForCravingButton extends StatelessWidget {
+  const _AskForCravingButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final withWords = textScaleOf(context) <= 1.3;
+
+    return Semantics(
+      button: true,
+      label: tr('Ask for a craving'),
+      child: Material(
+        key: const Key('home-ask-craving'),
+        color: scheme.primaryContainer,
+        borderRadius: TastyRadii.fullRadius,
+        child: InkWell(
+          borderRadius: TastyRadii.fullRadius,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FindMyCravingScreen()));
+          },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 36, minWidth: 36),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: withWords ? 10 : 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.auto_awesome, color: scheme.onPrimaryContainer, size: 18),
+                  if (withWords) ...[
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: ExcludeSemantics(
+                        child: Text(
+                          tr('Ask for a craving'),
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.labelMedium?.copyWith(color: scheme.onPrimaryContainer, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

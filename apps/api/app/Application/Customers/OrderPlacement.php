@@ -6,8 +6,11 @@ namespace App\Application\Customers;
 
 use App\Application\Events\DomainEvents;
 use App\Application\Growth\DiscountCodes;
+use App\Application\Growth\PlusBenefits;
+use App\Application\Growth\RewardVouchers;
 use App\Application\Menus\BranchStock;
 use App\Application\Orders\ActiveOrderLimit;
+use App\Application\Orders\DeliveryWaivers;
 use App\Application\Orders\OrderPayments;
 use App\Application\Orders\OrderScheduling;
 use App\Application\Orders\OrderTips;
@@ -21,6 +24,7 @@ use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Domain\Shared\Money;
+use App\Events\WalletPaymentRequested;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
@@ -83,6 +87,7 @@ final class OrderPlacement
         ?CarbonImmutable $scheduledFor = null,
         int $tipCentimes = 0,
         bool $leaveAtDoor = false,
+        int $walletCentimes = 0,
     ): Order {
         $pickup = $fulfilment === CartValidator::PICKUP;
 
@@ -110,7 +115,7 @@ final class OrderPlacement
                 $customer, $branch, $pickup ? null : $address, $lines, $idempotencyKey, $loyaltyPointsToRedeem,
                 $deliveryInstructions, $clientSubtotalCentimes, $clientTotalCentimes, $pickup ? CartValidator::PICKUP : CartValidator::DELIVERY, $quoteId,
                 $discountCode, $paymentMethod, $clientPayableCentimes,
-                $scheduledFor, max(0, $tipCentimes), $leaveAtDoor,
+                $scheduledFor, max(0, $tipCentimes), $leaveAtDoor, max(0, $walletCentimes),
             );
         } catch (DomainException $e) {
             /*
@@ -151,6 +156,7 @@ final class OrderPlacement
         ?CarbonImmutable $scheduledFor,
         int $tipCentimes,
         bool $leaveAtDoor,
+        int $walletCentimes,
     ): Order {
         $pickup = $fulfilment === CartValidator::PICKUP;
 
@@ -158,7 +164,7 @@ final class OrderPlacement
             $customer, $branch, $address, $lines, $idempotencyKey,
             $loyaltyPointsToRedeem, $deliveryInstructions, $clientSubtotalCentimes, $clientTotalCentimes,
             $fulfilment, $pickup, $quoteId, $discountCode, $paymentMethod, $clientPayableCentimes,
-            $scheduledFor, $tipCentimes, $leaveAtDoor
+            $scheduledFor, $tipCentimes, $leaveAtDoor, $walletCentimes
         ): Order {
             /*
              * The customer row is locked for the rest of the transaction.
@@ -368,7 +374,19 @@ final class OrderPlacement
                 $discount = $points['discount_minor'];
             }
 
-            $discount += $codeDiscount + $offerDiscount;
+            /*
+             * TastyLife Plus free delivery, then a voucher bought with points,
+             * on what is left of the fees after the restaurant's offer
+             * (TastyLife Plus package). Paid by TastyLife: part of the
+             * discount, never taken from the restaurant's statement. Worked
+             * out as checkout showed it (DeliveryWaivers), the voucher
+             * locked so two orders cannot use it.
+             */
+            $waivers = app(DeliveryWaivers::class)->quote($customer, $branch, $validated, $offer, lock: true);
+            $plusDiscount = $waivers['plus']['applies'] ? $waivers['plus']['amount_minor'] : 0;
+            $voucherDiscount = $waivers['voucher_minor'];
+
+            $discount += $codeDiscount + $offerDiscount + $plusDiscount + $voucherDiscount;
             $total = max(0, $validated['total_centimes'] - $discount);
 
             /*
@@ -379,10 +397,22 @@ final class OrderPlacement
             $payable = $total + $tipCentimes;
 
             /*
+             * The part paid from the wallet (docs/ops/wallet.md): never more
+             * than there is to pay. The wallet itself takes it below, in this
+             * transaction, and refuses if the money is not there.
+             */
+            if ($walletCentimes > $payable) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'wallet_centimes' => [__('You cannot use more from your wallet than there is to pay.')],
+                ]);
+            }
+            $rest = $payable - $walletCentimes;
+
+            /*
              * Left at the door (feature #41): only an order with nothing
              * left to pay can be, because cash has to be handed over.
              */
-            if ($leaveAtDoor && ($pickup || (! $paymentMethod->isPrepaid() && $payable > 0))) {
+            if ($leaveAtDoor && ($pickup || (! $paymentMethod->isPrepaid() && $rest > 0))) {
                 throw DomainException::of(ErrorCode::ValidationFailed, [
                     'leave_at_door' => [__('An order can be left at the door only when it is paid online.')],
                 ]);
@@ -410,7 +440,7 @@ final class OrderPlacement
              * the money (tracker RM-21). Nothing to pay - points or a code
              * covered everything - is paid already.
              */
-            $held = $paymentMethod->isPrepaid() && $payable > 0;
+            $held = $paymentMethod->isPrepaid() && $rest > 0;
 
             try {
                 // A savepoint, so a duplicate-key failure does not abort the
@@ -470,12 +500,17 @@ final class OrderPlacement
                     'offer_id' => $offer['offer_id'] ?? null,
                     'offer_discount_centimes' => $offerDiscount,
                     'offer_terms' => $offer['terms'] ?? null,
+                    // TastyLife Plus and a points voucher: part of
+                    // discount_centimes, paid by TastyLife.
+                    'plus_discount_centimes' => $plusDiscount,
+                    'voucher_discount_centimes' => $voucherDiscount,
                     'total_centimes' => $total,
                     'allowed_vehicle_types' => $pickup ? [] : ['moto', 'car'],
                     'placed_at' => now(),
                     'payment_method' => $paymentMethod->value,
                     'payment_due_at' => $held ? OrderPayments::dueAt() : null,
-                    'paid_at' => $paymentMethod->isPrepaid() && ! $held ? now() : null,
+                    'paid_at' => ($paymentMethod->isPrepaid() || ($walletCentimes > 0 && $rest === 0)) && ! $held ? now() : null,
+                    'wallet_paid_centimes' => $walletCentimes,
                 ]));
             } catch (QueryException $e) {
                 /*
@@ -562,6 +597,12 @@ final class OrderPlacement
                 'occurred_at' => now(),
             ]);
 
+            // The wallet takes its part now, or refuses and the order is
+            // rolled back with it (Payments, WalletFollowsOrder).
+            if ($walletCentimes > 0) {
+                event(new WalletPaymentRequested((int) $order->id, (int) $customer->id, $customer->user_id === null ? null : (int) $customer->user_id, $walletCentimes, $currency->value));
+            }
+
             if ($loyaltyPointsToRedeem > 0) {
                 $this->loyalty->redeem($customer, $loyaltyPointsToRedeem, $order);
             }
@@ -572,6 +613,17 @@ final class OrderPlacement
 
             if ($codeQuote !== null && $codeDiscount > 0) {
                 app(DiscountCodes::class)->redeem($codeQuote['code_id'], $customer, $order, $codeDiscount);
+            }
+
+            // The month's free deliveries are counted again under the
+            // customer lock; a race lost to another order is a changed price.
+            if ($plusDiscount > 0 && ! app(PlusBenefits::class)->recordUse((int) $waivers['plus']['subscription_id'], (int) $customer->id, (int) $order->id, $plusDiscount, $currency->value)) {
+                throw DomainException::of(ErrorCode::PriceChanged, ['hint' => 'confirm_changes'],
+                    __('The amount to pay has changed since you last saw it. Check the new total before confirming.'));
+            }
+
+            if ($waivers['voucher'] !== null && $voucherDiscount > 0) {
+                app(RewardVouchers::class)->use($waivers['voucher'], (int) $order->id, $voucherDiscount, $currency->value);
             }
 
             /*

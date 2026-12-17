@@ -30,6 +30,7 @@ use App\Application\Orders\OrderedDishes;
 use App\Application\Partners\DedicatedEndpoints;
 use App\Application\Partners\WebhookFanout;
 use App\Application\Payments\PaymentOptions;
+use App\Application\Payments\PlusPayments;
 use App\Application\Pricing\StorefrontFeeQuote;
 use App\Application\Privacy\PersonalData;
 use App\Application\Ratings\RatingsPersonalData;
@@ -51,6 +52,7 @@ use App\Application\Support\SupportPersonalData;
 use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Accounts\Role;
 use App\Domain\Customers\PhoneNumber;
+use App\Domain\Customers\PlusCharges;
 use App\Domain\Deliveries\DriverAdjustments;
 use App\Domain\Deliveries\DriverCash;
 use App\Domain\Deliveries\DriverPayouts;
@@ -63,6 +65,7 @@ use App\Domain\Notifications\OrderUpdatePreferences;
 use App\Domain\Orders\DeliveryEstimates;
 use App\Domain\Orders\DriverCallWindow;
 use App\Domain\Orders\PaymentMethodAvailability;
+use App\Domain\Payments\CardGateway;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Promotions\RestaurantDiscountCodes;
 use App\Domain\Providers\EventPublisher;
@@ -83,7 +86,9 @@ use App\Infrastructure\Kafka\KafkaEventPublisher;
 use App\Infrastructure\Kafka\KafkaProducer;
 use App\Infrastructure\Kafka\UnconfiguredEventPublisher;
 use App\Infrastructure\Partners\DnsHostResolver;
+use App\Infrastructure\Payments\SimulatedCardGateway;
 use App\Infrastructure\Payments\SimulatedPaymentGateway;
+use App\Infrastructure\Payments\UnconfiguredCardGateway;
 use App\Infrastructure\Payments\UnconfiguredPaymentGateway;
 use App\Infrastructure\Providers\NullPhoneMasker;
 use App\Infrastructure\Push\DirectPushGateway;
@@ -250,6 +255,16 @@ class AppServiceProvider extends ServiceProvider
             return new UnconfiguredPaymentGateway;
         });
 
+        // The card provider for saved cards and wallet top-ups (docs/ops/
+        // wallet.md). None is connected yet; "simulated" only locally.
+        $this->app->singleton(CardGateway::class, function (): CardGateway {
+            if (config('wallet.card_gateway') === 'simulated' && app()->environment(['local', 'testing'])) {
+                return SimulatedCardGateway::fromConfig();
+            }
+
+            return new UnconfiguredCardGateway;
+        });
+
         /*
          * Questions one module asks and another answers, where the asker may
          * not call the answerer (docs/architecture/service-boundaries.md):
@@ -257,6 +272,9 @@ class AppServiceProvider extends ServiceProvider
          * driver earnings screen asks Payments for the driver's adjustments.
          */
         $this->app->bind(PaymentMethodAvailability::class, PaymentOptions::class);
+        // A TastyLife Plus membership is paid through the payments module:
+        // Customers asks, Payments answers (docs/ops/tastylife-plus.md).
+        $this->app->bind(PlusCharges::class, PlusPayments::class);
         $this->app->bind(DriverAdjustments::class, DriverAdjustmentLedger::class);
         // A restaurant goes live only with a commission rule (QA S2):
         // Catalogue asks, Payments answers.

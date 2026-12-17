@@ -98,7 +98,7 @@ final class Reconciliation
 
             // What the customer owed for the order: its total and a tip
             // chosen at checkout, paid together in cash or by mobile money.
-            $due = OrderTips::amountDue($order);
+            $due = OrderTips::leftToPay($order);
 
             $add($currency, 'orders_delivered', 1);
             $add($currency, 'delivered_total_minor', (int) $order->total_centimes);

@@ -60,6 +60,8 @@ final class ModuleBoundariesTest extends TestCase
         'Growth' => 'Customers',
         'Ratings' => 'Catalogue',
         'Settlements' => 'Payments',
+        // The customer wallet: its ledger, top-ups, cards, transfers (docs/ops/wallet.md).
+        'Wallet' => 'Payments',
         'Support' => 'Support',
         'Disputes' => 'Support',
         // Delivery fees, minimum orders and tax: how an order is priced (G-115).
@@ -160,9 +162,16 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/ExportController.php' => 'Reporting',
         'Api/V1/Admin/FeatureController.php' => 'Platform',
         'Api/V1/Admin/FinanceController.php' => 'Payments',
+        // The customer wallet (docs/ops/wallet.md).
+        'Api/V1/Admin/WalletController.php' => 'Payments',
+        'Api/V1/Customer/WalletController.php' => 'Payments',
+        'Api/V1/Payments/CardWebhookController.php' => 'Payments',
         // The finance overview (close-out).
         'Api/V1/Admin/FinanceOverviewController.php' => 'Payments',
         'Api/V1/Admin/GrowthController.php' => 'Customers',
+        // TastyLife Plus and the points rules (docs/ops/tastylife-plus.md).
+        'Api/V1/Admin/PlusController.php' => 'Customers',
+        'Api/V1/Admin/LoyaltyProgrammeController.php' => 'Customers',
         // Vouchers: discount codes with a budget, funding and batches (close-out).
         'Api/V1/Admin/VoucherController.php' => 'Customers',
         // Who may use the admin console, by network address (docs/ops/admin-vpn.md).
@@ -215,6 +224,9 @@ final class ModuleBoundariesTest extends TestCase
         // The push token of an iPhone Live Activity for an order.
         'Api/V1/Customer/LiveActivityController.php' => 'Notifications',
         'Api/V1/Customer/LoyaltyController.php' => 'Customers',
+        'Api/V1/Customer/PlusController.php' => 'Customers',
+        // The Offer zone's meal deals: combos near the customer.
+        'Api/V1/Customer/MealDealsController.php' => 'Catalogue',
         'Api/V1/Customer/NotificationController.php' => 'Notifications',
         'Api/V1/Customer/OrderController.php' => 'Ordering',
         'Api/V1/Customer/PaymentController.php' => 'Payments',
@@ -332,8 +344,11 @@ final class ModuleBoundariesTest extends TestCase
         // Risk: promotion limits per phone on codes and referrals (B4).
         'Customers' => ['Identity', 'Risk'],
         'Ordering' => ['Customers', 'Catalogue', 'Risk'],
-        // Risk: promotion limits per mobile-money number (B4).
-        'Payments' => ['Ordering', 'Risk'],
+        // Risk: promotion limits per mobile-money number (B4), and blocks
+        // on wallet transfers. Identity: the code that confirms a wallet
+        // transfer. Customers: finding a transfer's recipient by phone, and
+        // their short name (docs/ops/wallet.md).
+        'Payments' => ['Ordering', 'Risk', 'Identity', 'Customers'],
         'Fulfilment' => ['Drivers', 'Catalogue', 'Risk'],
         'Drivers' => ['Identity'],
         'Notifications' => [],
@@ -469,8 +484,6 @@ final class ModuleBoundariesTest extends TestCase
         'Http/Api/V1/Admin/FinanceController.php => App\Models\Restaurant',
         'Http/Api/V1/Owner/FinanceController.php => App\Models\Branch',
         'Http/Api/V1/Owner/FinanceController.php => App\Models\Restaurant',
-        // Payments -> Customers
-        'Application/Payments/PaymentService.php => App\Models\Customer',
         // Payments -> Drivers
         'Application/Settlements/SettlementGenerator.php => table drivers',
         'Http/Api/V1/Admin/FinanceController.php => App\Models\Driver',

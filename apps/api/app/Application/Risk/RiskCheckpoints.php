@@ -32,7 +32,9 @@ use App\Support\Security\StepUpPasses;
  */
 final class RiskCheckpoints
 {
-    public const CHECKPOINTS = ['checkout', 'signup', 'otp_request', 'sign_in'];
+    // wallet_transfer: sending money from the wallet (docs/ops/wallet.md);
+    // only the blocks apply there, the wallet keeps its own limits.
+    public const CHECKPOINTS = ['checkout', 'signup', 'otp_request', 'sign_in', 'wallet_transfer'];
 
     public function __construct(
         private readonly RiskRules $rules,

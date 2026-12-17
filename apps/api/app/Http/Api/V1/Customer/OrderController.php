@@ -10,7 +10,9 @@ use App\Application\Customers\LoyaltyLedger;
 use App\Application\Customers\OrderPlacement;
 use App\Application\Customers\QuoteBook;
 use App\Application\Growth\DiscountCodes;
+use App\Application\Growth\LoyaltyProgramme;
 use App\Application\Orders\ActiveOrderLimit;
+use App\Application\Orders\DeliveryWaivers;
 use App\Application\Orders\LateCancellation;
 use App\Application\Orders\OrderScheduling;
 use App\Application\Orders\OrderStateMachine;
@@ -142,6 +144,14 @@ final class OrderController extends Controller
         $discount = $this->discountPreview($request, $validated['discount_code'] ?? null, $branch, $afterOffer);
         $loyalty = $this->loyaltyPreview($customer, (int) ($validated['loyalty_points'] ?? 0), $afterOffer, $discount);
 
+        /*
+         * TastyLife Plus free delivery, then a free-delivery voucher bought
+         * with points (TastyLife Plus package): paid by TastyLife, worked
+         * out after the restaurant's offer, exactly as placement does.
+         */
+        $waivers = app(DeliveryWaivers::class)->quote($customer, $branch, $result, $offer);
+        $plus = $waivers['plus'];
+
         return ApiResponse::data([
             'branch_id' => $branch->public_id,
             'currency' => $result['currency'],
@@ -149,6 +159,36 @@ final class OrderController extends Controller
             'loyalty' => $loyalty,
             // The restaurant's offer applied, or null: its words, and what it
             // takes off the food and the delivery fee. In payable_total_centimes.
+            /*
+             * TastyLife Plus at this checkout. For a member: whether free
+             * delivery applies, what it takes off each fee part (in
+             * payable_total_centimes) and, when it does not apply, why
+             * (`not_in_plan`, `pickup`, `not_in_area`, `below_minimum`,
+             * `monthly_limit`, `no_fee`). For anybody else, `would_save_centimes`:
+             * what joining would have saved on this order (0 when nothing).
+             */
+            'plus' => [
+                'member' => $plus['member'],
+                'applied' => $plus['applies'],
+                'saving_centimes' => $plus['applies'] ? $plus['amount_minor'] : 0,
+                'parts' => [
+                    'delivery_centimes' => $plus['applies'] ? $plus['parts']['delivery'] : 0,
+                    'small_order_centimes' => $plus['applies'] ? $plus['parts']['small_order'] : 0,
+                    'busy_centimes' => $plus['applies'] ? $plus['parts']['busy'] : 0,
+                ],
+                'label' => $plus['applies'] ? __('Free delivery with TastyLife Plus') : null,
+                'reason' => $plus['member'] ? $plus['reason'] : null,
+                'free_deliveries_left' => $plus['free_deliveries_left'],
+                'would_save_centimes' => $plus['would_save_minor'],
+            ],
+            // A free-delivery voucher bought with points, used by itself on
+            // what is left of the delivery fee; null when none is used.
+            'reward_voucher' => $waivers['voucher'] === null ? null : [
+                'id' => $waivers['voucher']->public_id,
+                'label' => __('Free-delivery voucher'),
+                'amount_centimes' => $waivers['voucher_minor'],
+                'expires_at' => $waivers['voucher']->expires_at->toIso8601String(),
+            ],
             'offer' => $offer === null ? null : [
                 'id' => $offer['id'],
                 'label' => $offer['label'],
@@ -195,7 +235,8 @@ final class OrderController extends Controller
             'payable_total_centimes' => (int) max(0, (int) $result['total_centimes']
                 - (int) (($discount['valid'] ?? false) ? $discount['amount_minor'] : 0)
                 - (int) ($loyalty['discount_centimes'] ?? 0)
-                - (int) ($offer['amount_minor'] ?? 0)) + $tip,
+                - (int) ($offer['amount_minor'] ?? 0)
+                - (int) $waivers['total_minor']) + $tip,
             'tip_centimes' => $tip,
             // What the tip choice offers in this order's currency.
             'tips' => OrderTips::options((string) $result['currency']) + [
@@ -266,6 +307,10 @@ final class OrderController extends Controller
             'tip_centimes' => ['nullable', 'integer', 'min:0', 'max:100000000'],
             // Leave it at the door (feature #41); only for an order paid online.
             'leave_at_door' => ['nullable', 'boolean'],
+            // Paid from the wallet, in the order's minor unit (docs/ops/
+            // wallet.md): up to what there is to pay; the rest by the
+            // payment_method. Refused when the wallet is off or short.
+            'wallet_centimes' => ['nullable', 'integer', 'min:0', 'max:100000000000'],
         ] + $this->lineRules());
 
         $customer = $this->customer($request);
@@ -303,6 +348,7 @@ final class OrderController extends Controller
             scheduledFor: isset($validated['scheduled_for']) ? CarbonImmutable::parse((string) $validated['scheduled_for']) : null,
             tipCentimes: (int) ($validated['tip_centimes'] ?? 0),
             leaveAtDoor: (bool) ($validated['leave_at_door'] ?? false),
+            walletCentimes: (int) ($validated['wallet_centimes'] ?? 0),
         );
 
         return ApiResponse::data(CustomerOrderResource::make($order), status: 201);
@@ -597,6 +643,13 @@ final class OrderController extends Controller
         $ledger = app(LoyaltyLedger::class);
         $balance = $ledger->balanceFor($customer);
         $value = $ledger->centimesFor($balance);
+
+        // Points switched off by the administrators (points rules).
+        if (! app(LoyaltyProgramme::class)->rules()['enabled']) {
+            return $requested > 0
+                ? $this->loyaltyAnswer($balance, $value, $requested, 0, 0, 'points_paused', __('Points cannot be used right now.'))
+                : null;
+        }
 
         if ($requested > $balance) {
             return $this->loyaltyAnswer($balance, $value, $requested, 0, 0, 'insufficient_points',

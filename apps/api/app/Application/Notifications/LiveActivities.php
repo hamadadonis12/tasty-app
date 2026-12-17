@@ -10,11 +10,14 @@ use App\Domain\Drivers\DriverCards;
 use App\Domain\Orders\OrderArrival;
 use App\Domain\Orders\OrderStatus;
 use App\Jobs\SendLiveActivityUpdate;
+use App\Jobs\SendPushNotification;
 use App\Models\Delivery;
+use App\Models\DeviceToken;
 use App\Models\LiveActivityToken;
 use App\Models\Order;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -39,6 +42,16 @@ final class LiveActivities
     /** The push data type the push service sends as a Live Activity update. */
     public const TYPE = 'live_activity';
 
+    /**
+     * A silent push that redraws the Android order card and the home screen
+     * widgets while the app is closed, when what the card shows changed
+     * without a new status (docs/ops/live-updates.md).
+     */
+    public const CARD_TYPE = 'order.card';
+
+    /** Orders older than this are not followed by the sweep. */
+    public const SWEEP_HOURS = 6;
+
     public function __construct(private readonly DriverCards $drivers) {}
 
     /**
@@ -54,6 +67,122 @@ final class LiveActivities
         }
 
         DB::afterCommit(fn () => SendLiveActivityUpdate::dispatch($orderId));
+    }
+
+    /**
+     * What an order push carries besides its words (docs/ops/live-updates.md):
+     * enough for a closed app to redraw its card and widget. The restaurant,
+     * the reference, the delivery's estimate and the driver (first name,
+     * vehicle model, plate) for Android (OrderPushReceiver.kt); and for an
+     * iPhone the card's whole state (`card_state`, the Live Activity's
+     * fields, as JSON in the language of the customer's iPhone), which
+     * AppDelegate.swift writes for the home screen widget. The customer's own
+     * order only.
+     *
+     * @return array<string, string>
+     */
+    public function pushData(Order $order, string $type, string $status): array
+    {
+        $data = ['type' => $type, 'order_id' => (string) $order->public_id, 'status' => $status];
+        $driver = $order->status->isTerminal() ? null : $this->driver($order);
+
+        $data += array_filter([
+            'restaurant' => self::restaurantName($order),
+            'reference' => (string) $order->reference,
+            'eta_at' => (string) self::eta($order)?->toIso8601String(),
+            'driver' => (string) $driver?->firstName,
+            'vehicle_model' => (string) $driver?->vehicleModel,
+            'plate' => (string) $driver?->plate,
+        ], fn (string $value): bool => $value !== '');
+
+        $userId = $order->customer?->user_id;
+        $iphone = $userId === null ? null : DeviceToken::query()
+            ->where('user_id', $userId)->where('app', 'customer')->where('platform', 'ios')->whereNotNull('token')
+            ->orderByDesc('last_seen_at')->value('locale');
+
+        if (is_string($iphone) && $iphone !== '') {
+            $data['card_state'] = (string) json_encode($this->contentState($order, $iphone), JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+        }
+
+        return $data;
+    }
+
+    /**
+     * What the card shows, in short: when it changes, the closed apps are
+     * told. Includes "on time" / "running late", which turns by the clock.
+     */
+    public function fingerprint(Order $order): string
+    {
+        $state = $this->contentState($order, 'en');
+        unset($state['headline'], $state['deepLink']);
+
+        return sha1((string) json_encode([$state, $order->isAwaitingPayment()]));
+    }
+
+    /**
+     * The card was just brought up to date by an order or delivery event:
+     * the sweep below need not send the same again. Kept for the sweep's
+     * window only.
+     */
+    public function remember(int $orderId): void
+    {
+        $order = Order::with(['delivery', 'branch.restaurant'])->find($orderId);
+
+        if ($order !== null) {
+            Cache::put(self::cacheKey($orderId), $this->fingerprint($order), now()->addHours(self::SWEEP_HOURS));
+        }
+    }
+
+    /**
+     * Every order still on its way whose card would now show something
+     * different from what was last sent - the window has passed ("running
+     * late"), the estimate or the driver changed, an event was missed - has
+     * its iPhone Live Activities updated and its customer's phones sent a
+     * silent card update (`orders:refresh-live-cards`, every minute). An
+     * order seen for the first time is only noted: its last event already
+     * sent it.
+     *
+     * @return int how many orders were brought up to date
+     */
+    public function sweep(int $limit = 1000): int
+    {
+        $sent = 0;
+
+        Order::with(['delivery', 'branch.restaurant', 'customer'])
+            ->whereIn('status', [OrderStatus::Placed->value, OrderStatus::Accepted->value, OrderStatus::Preparing->value, OrderStatus::Ready->value, OrderStatus::Dispatched->value, OrderStatus::PickedUp->value])
+            ->where('placed_at', '>=', now()->subHours(self::SWEEP_HOURS))
+            ->orderBy('id')
+            ->limit($limit)
+            ->get()
+            ->each(function (Order $order) use (&$sent): void {
+                $key = self::cacheKey((int) $order->id);
+                $now = $this->fingerprint($order);
+                $before = Cache::get($key);
+                Cache::put($key, $now, now()->addHours(self::SWEEP_HOURS));
+
+                if ($before === null || $before === $now) {
+                    return;
+                }
+
+                if (LiveActivityToken::where('order_id', $order->id)->exists()) {
+                    SendLiveActivityUpdate::dispatch((int) $order->id);
+                }
+
+                $userId = $order->customer?->user_id;
+                if ($userId !== null) {
+                    // Silent: no words, nothing shown; only the card redraws.
+                    SendPushNotification::dispatch((int) $userId, 'customer', '', '', [], $this->pushData($order, self::CARD_TYPE, $order->status->value), null, now()->addMinutes(10)->toIso8601String());
+                }
+
+                $sent++;
+            });
+
+        return $sent;
+    }
+
+    private static function cacheKey(int $orderId): string
+    {
+        return 'live-card:'.$orderId;
     }
 
     /**

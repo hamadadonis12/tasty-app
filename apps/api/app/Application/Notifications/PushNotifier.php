@@ -55,6 +55,11 @@ final class PushNotifier
     public function liveActivity(Order $order): void
     {
         $this->liveActivities->refresh($order);
+
+        // The sweep for changes no event announces need not send this again
+        // (orders:refresh-live-cards, docs/ops/live-updates.md).
+        $orderId = (int) $order->getKey();
+        DB::afterCommit(fn () => $this->liveActivities->remember($orderId));
     }
 
     /*
@@ -287,28 +292,19 @@ final class PushNotifier
         }
 
         $replace = ['restaurant' => $order->branch->restaurant->name, 'reference' => $order->reference];
-        $data = ['type' => $type, 'order_id' => $order->public_id, 'status' => $to];
-        $driver = $order->status->isTerminal() ? null : $this->liveActivities->driver($order);
 
         /*
-         * What the Android app needs to bring its lock-screen card and home
-         * screen widget up to date while it is closed: the restaurant, the
-         * reference, and the delivery's estimate and driver (first name,
-         * vehicle model and plate) when there are any. The customer's own
-         * order only.
+         * What a closed app needs to bring its lock-screen card and home
+         * screen widget up to date: the restaurant, the reference, the
+         * delivery's estimate and driver (Android), and the card's whole
+         * state for an iPhone's widget (LiveActivities::pushData).
          */
-        $data += array_filter([
-            'restaurant' => (string) $replace['restaurant'],
-            'reference' => (string) $order->reference,
-            'eta_at' => (string) LiveActivities::eta($order)?->toIso8601String(),
-            'driver' => (string) $driver?->firstName,
-            // The bottom row of the Android order card and widget.
-            'vehicle_model' => (string) $driver?->vehicleModel,
-            'plate' => (string) $driver?->plate,
-        ], fn (string $value): bool => $value !== '');
+        $data = $this->liveActivities->pushData($order, $type, $to);
+        $data['restaurant'] = (string) $replace['restaurant'];
 
-        // Kept in the inbox whatever the push settings (audit G-112).
-        $this->keep((int) $userId, $message, $replace, $data);
+        // Kept in the inbox whatever the push settings (audit G-112); the
+        // card's state is for the closed app only, not for the inbox.
+        $this->keep((int) $userId, $message, $replace, array_diff_key($data, ['card_state' => true]));
 
         // A customer who turned order updates off gets no push for them.
         if (! $push || $customer->getAttribute('notify_order_updates') === false) {

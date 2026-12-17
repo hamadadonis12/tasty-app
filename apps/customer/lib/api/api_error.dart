@@ -64,6 +64,17 @@ enum ApiErrorCode {
   /// This phone or number is blocked; the message says to contact support.
   riskBlocked('RISK_BLOCKED'),
 
+  // --- The wallet (docs/ops/wallet.md) ---------------------------------------
+
+  /// The wallet, its top-ups or its transfers are switched off.
+  walletUnavailable('WALLET_UNAVAILABLE'),
+
+  /// Not enough money in the wallet.
+  walletInsufficientFunds('WALLET_INSUFFICIENT_FUNDS'),
+
+  /// Over a wallet limit; details.limit says which.
+  walletLimitReached('WALLET_LIMIT_REACHED'),
+
   rateLimited('RATE_LIMITED'),
   providerNotConfigured('PROVIDER_NOT_CONFIGURED'),
   serverError('SERVER_ERROR'),

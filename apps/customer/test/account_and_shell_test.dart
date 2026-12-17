@@ -4,7 +4,7 @@ import 'package:customer/screens/customer/account_profile_screen.dart';
 import 'package:customer/screens/customer/delivery_address_setup_screen.dart';
 import 'package:customer/screens/customer/home_shell.dart';
 import 'package:customer/screens/customer/saved_addresses_screen.dart';
-import 'package:customer/screens/customer/settings_screen.dart';
+import 'package:customer/screens/customer/language_settings_screen.dart';
 import 'package:customer/services/location_provider.dart';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
@@ -16,8 +16,10 @@ import 'support/fake_backend.dart';
 import '_fake_network_images.dart';
 
 /// The QA round's last account and app-shell fixes: the tab bar in dark mode
-/// (TL-028), Android Back on the Profile tab (TL-053), the Settings header
-/// (TL-057) and Saved addresses as a list (TL-038).
+/// (TL-028), Android Back on the Profile tab (TL-053), the account header
+/// (TL-057; the separate Settings page is gone, its rows are on Profile) and
+/// Saved addresses as a list (TL-038). Profile is the fifth tab since the
+/// TastyLife Plus package: Home, Offer zone, Orders, Points, Profile.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -54,7 +56,7 @@ void main() {
     tearDown(teardownFakeBackend);
 
     testWidgets('take the theme\'s ink on a dark pane, readable over light or dark photos', (tester) async {
-      await pumpShell(tester, tab: 3, mode: ThemeMode.dark);
+      await pumpShell(tester, tab: 4, mode: ThemeMode.dark);
       const scheme = TastyTheme.darkScheme;
 
       final glass = tabBar(tester).settings!.glassColor;
@@ -66,7 +68,8 @@ void main() {
       // Each label is drawn muted on the bar; the open tab (and its
       // neighbours, for the pill's stretch) again in full ink on the layer
       // the pill uncovers.
-      for (final label in ['Home', 'Discover', 'Orders', 'Profile']) {
+      // The Points tab's label is the balance (points_tab_test.dart).
+      for (final label in ['Home', 'Offer zone', 'Orders', 'Profile']) {
         final inks = tester.widgetList<Text>(tabLabel(label)).map((t) => t.style?.color).toSet();
         expect(inks, contains(scheme.onSurfaceVariant), reason: '$label in the theme\'s ink, not white');
         expect({scheme.onSurface, scheme.onSurfaceVariant}.containsAll(inks), isTrue, reason: '$label: $inks');
@@ -107,8 +110,8 @@ void main() {
     tearDown(teardownFakeBackend);
 
     testWidgets('on Profile it goes Home instead of closing the app', (tester) async {
-      await pumpShell(tester, tab: 3);
-      expect(tabBar(tester).selectedIndex, 3);
+      await pumpShell(tester, tab: 4);
+      expect(tabBar(tester).selectedIndex, 4);
 
       final handled = await tester.binding.handlePopRoute();
       await tester.pump();
@@ -125,13 +128,13 @@ void main() {
     testWidgets('walks back through the tabs opened, then Home, the same from every tab', (tester) async {
       await pumpShell(tester);
 
-      await tester.tap(tabLabel('Discover').first);
+      await tester.tap(tabLabel('Offer zone').first);
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(tabLabel('Orders').first);
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(tabLabel('Profile').first);
       await tester.pump(const Duration(milliseconds: 400));
-      expect(tabBar(tester).selectedIndex, 3);
+      expect(tabBar(tester).selectedIndex, 4);
 
       for (final expected in [2, 1, 0]) {
         expect(await tester.binding.handlePopRoute(), isTrue);
@@ -142,21 +145,27 @@ void main() {
     });
 
     testWidgets('closes a screen opened from Profile first, and stays on Profile', (tester) async {
-      await pumpShell(tester, tab: 3);
+      await pumpShell(tester, tab: 4);
 
-      await tester.tap(find.byIcon(Icons.settings_outlined));
+      // No gear any more: the settings are rows on Profile.
+      expect(find.byIcon(Icons.settings_outlined), findsNothing);
+      final language = find.byKey(const Key('account-language'));
+      await tester.scrollUntilVisible(language, 200, scrollable: find.descendant(of: find.byKey(const Key('account-list')), matching: find.byType(Scrollable)).first);
+      // The rows are already built, so the scroll jumps without a frame: draw it before tapping.
+      await tester.pump();
+      await tester.tap(language);
       await tester.pumpAndSettle();
-      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byType(LanguageSettingsScreen), findsOneWidget);
 
       expect(await tester.binding.handlePopRoute(), isTrue);
       await tester.pumpAndSettle();
 
-      expect(find.byType(SettingsScreen), findsNothing);
-      expect(tabBar(tester).selectedIndex, 3);
+      expect(find.byType(LanguageSettingsScreen), findsNothing);
+      expect(tabBar(tester).selectedIndex, 4);
     });
   });
 
-  group('Settings header (TL-057)', () {
+  group('Account header when Profile is opened from elsewhere (TL-057)', () {
     setUp(() async => signedInSession(FakeBackend()));
     tearDown(teardownFakeBackend);
 
@@ -182,7 +191,7 @@ void main() {
                 builder: (context) => Scaffold(
                   body: Center(
                     child: TextButton(
-                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountProfileScreen())),
                       child: const Text('Open'),
                     ),
                   ),
@@ -193,11 +202,12 @@ void main() {
           await tester.tap(find.text('Open'));
           await tester.pumpAndSettle();
 
-          final settings = find.byType(SettingsScreen);
+          final settings = find.byType(AccountProfileScreen);
           final bar = tester.getRect(find.descendant(of: settings, matching: find.byType(AppBar)));
-          final title = tester.getRect(find.descendant(of: settings, matching: find.text('Settings')));
+          // The bar's title: "Account" is also the first group's heading.
+          final title = tester.getRect(find.descendant(of: find.descendant(of: settings, matching: find.byType(AppBar)), matching: find.text('Account')));
           final back = tester.getRect(find.descendant(of: settings, matching: find.byType(BackButton)));
-          final list = find.byKey(const Key('settings-list'));
+          final list = find.byKey(const Key('account-list'));
 
           // Title and Back sit inside the bar, below the notch, side by side.
           expect(back.top, greaterThanOrEqualTo(notch));

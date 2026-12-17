@@ -84,6 +84,10 @@ final class CustomerOrderResource
             // all: the order total and a tip chosen at checkout.
             'tip_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),
             'amount_due_centimes' => OrderTips::amountDue($order),
+            // Paid from the wallet at checkout, and what is left to pay by
+            // mobile money or cash (docs/ops/wallet.md).
+            'wallet_paid_centimes' => (int) ($order->getAttribute('wallet_paid_centimes') ?? 0),
+            'left_to_pay_centimes' => OrderTips::leftToPay($order),
             // Collected at the counter, or delivered (audit G-131).
             'fulfilment' => $order->getAttribute('fulfilment') ?? 'delivery',
             // How it is paid (tracker CA-14). A mobile-money order waits for
@@ -271,6 +275,10 @@ final class CustomerOrderResource
                 // The restaurant's own offer (restaurant portal, "Offers"), part of discount_centimes.
                 'offer_discount_centimes' => (int) ($order->getAttribute('offer_discount_centimes') ?? 0),
                 'offer_label' => OfferPricing::headlineFor($order->getAttribute('offer_terms')),
+                // TastyLife Plus free delivery and a free-delivery voucher
+                // bought with points, parts of discount_centimes.
+                'plus_discount_centimes' => (int) ($order->getAttribute('plus_discount_centimes') ?? 0),
+                'voucher_discount_centimes' => (int) ($order->getAttribute('voucher_discount_centimes') ?? 0),
                 'loyalty_points_redeemed' => $order->loyalty_points_redeemed ?? 0,
                 // Fee rules and tax (audit G-115): shown on the receipt.
                 'small_order_fee_centimes' => (int) ($order->getAttribute('small_order_fee_centimes') ?? 0),

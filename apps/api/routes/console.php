@@ -55,6 +55,13 @@ Schedule::command('deliveries:escalate')->everyMinute()->withoutOverlapping(5);
  */
 Schedule::command('promotions:reconcile')->everyFiveMinutes()->withoutOverlapping(10);
 
+// TastyLife Plus: lapsed payment requests, reminders, renewals and ends
+// (docs/ops/tastylife-plus.md).
+Schedule::command('plus:run')->everyFifteenMinutes()->withoutOverlapping(10);
+
+// Points and points vouchers that ran out (points rules; never by default).
+Schedule::command('loyalty:expire-points')->dailyAt('02:30')->withoutOverlapping(60);
+
 /*
  * Expired tokens are refused at once, but their rows stay until removed.
  */
@@ -112,10 +119,14 @@ Schedule::command('orders:release-scheduled')->everyMinute()->withoutOverlapping
 // A payment the provider never answers for stops blocking the customer
 // (audit NF-021).
 Schedule::command('payments:expire-stuck')->everyFiveMinutes()->withoutOverlapping(10);
+// Wallet: expire unconfirmed transfers, check the ledger adds up (docs/ops/wallet.md).
+Schedule::command('wallet:chores')->everyFifteenMinutes()->withoutOverlapping(10);
 
 // Orders paid by mobile money whose payment never came are cancelled, and
 // their stock, points and discount code released (tracker RM-24).
 Schedule::command('orders:expire-unpaid')->everyMinute()->withoutOverlapping(5);
+// Order cards on closed phones: "running late", new estimates, missed events (docs/ops/live-updates.md).
+Schedule::command('orders:refresh-live-cards')->everyMinute()->withoutOverlapping(5);
 
 // Driver document reminders and expiry (audit G-121). Hourly, so a document
 // that runs out at midnight in Kinshasa stops the driver within the hour;

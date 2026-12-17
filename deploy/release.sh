@@ -59,9 +59,15 @@ tl_compose_init
 # --- Settings checks ---------------------------------------------------------
 
 # Provider key files (Firebase service account) live here, outside git, and are
-# mounted read-only into the push service (docs/ops/secrets.md).
-mkdir -p deploy/secrets && chmod 700 deploy/secrets
-find deploy/secrets -type f ! -perm 600 -exec chmod 600 {} +
+# mounted read-only into the push service (docs/ops/secrets.md). The push
+# image runs as its node user, uid and gid 1000 (deploy/push.Dockerfile), so
+# the folder and the files belong to group 1000: root writes, the push service
+# reads, nobody else. Root-only (700/600) left the push service unable to open
+# firebase.json, and the release failed its health check (staging, 17 Dec).
+PUSH_GID=1000
+mkdir -p deploy/secrets
+chown "root:$PUSH_GID" deploy/secrets && chmod 750 deploy/secrets
+find deploy/secrets -type f -exec chown "root:$PUSH_GID" {} + -exec chmod 640 {} +
 
 # The admin console should only open from known addresses (audit NF-140).
 # Production refuses to release without a decision (security review M1): set

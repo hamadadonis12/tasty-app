@@ -299,3 +299,74 @@ enum CardImageStore {
     }
   }
 }
+
+/// The home screen widget kept current while the app is closed
+/// (docs/ops/live-updates.md).
+///
+/// An order push - "order.changed" with its alert, or the silent
+/// "order.card" sent when the arrival window, "running late" or the driver
+/// changed - wakes the app for a moment (content-available). It carries the
+/// card's whole state as `card_state` (the Live Activity's fields, already in
+/// the customer's language, LiveActivities::pushData on the server). That is
+/// written into the App Group, keeping the logos and words the app last
+/// wrote, and the widget redraws. Delivered or cancelled clears it.
+///
+/// Registered as an application delegate on the plugin registrar
+/// (AppDelegate.didInitializeImplicitFlutterEngine), so Firebase still gets
+/// the same push: this answers false and never calls the completion handler.
+/// An app the customer swiped away is not woken by iOS; the Live Activity
+/// still follows (APNs), and the widget catches up when the app next runs.
+final class OrderPushWidgetUpdater: NSObject, FlutterPlugin {
+  static let shared = OrderPushWidgetUpdater()
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    registrar.addApplicationDelegate(shared)
+  }
+
+  func application(
+    _ application: UIApplication,
+    didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+    fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+  ) -> Bool {
+    Self.apply(userInfo)
+    return false
+  }
+
+  /// Writes the widget's order from one push. Exposed for RunnerTests.
+  @discardableResult
+  static func apply(_ userInfo: [AnyHashable: Any]) -> Bool {
+    let type = userInfo["type"] as? String
+    guard type == "order.changed" || type == "order.card",
+          let orderId = userInfo["order_id"] as? String, !orderId.isEmpty,
+          let status = userInfo["status"] as? String else { return false }
+
+    let before = OrderWidgetSnapshot.load()
+    let labels = before?.labels ?? [:]
+    let now = Date().timeIntervalSince1970
+
+    if status == "delivered" || status == "cancelled" {
+      // Only the order the widget shows; another order's end changes nothing.
+      guard before?.orderId == nil || before?.orderId == orderId else { return false }
+      OrderWidgetSnapshot(orderId: nil, state: nil, restaurantLogo: nil, appLogo: nil, labels: labels, updatedAt: now).save()
+      WidgetCenter.shared.reloadAllTimelines()
+      return true
+    }
+
+    guard let raw = userInfo["card_state"] as? String,
+          let data = raw.data(using: .utf8),
+          let map = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let state = OrderCardState.from(map) else { return false }
+
+    let same = before?.orderId == orderId
+    OrderWidgetSnapshot(
+      orderId: orderId,
+      state: state,
+      restaurantLogo: same ? before?.restaurantLogo : nil,
+      appLogo: before?.appLogo,
+      labels: labels,
+      updatedAt: now
+    ).save()
+    WidgetCenter.shared.reloadAllTimelines()
+    return true
+  }
+}

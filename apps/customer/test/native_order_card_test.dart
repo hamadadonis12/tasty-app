@@ -24,7 +24,10 @@ void main() {
   test('the Live Activity state has the same fields, in the same order, in Dart, Swift and the API', () {
     final swift = read('ios/Shared/OrderActivityAttributes.swift');
     final dart = read('lib/services/live_order_card.dart');
-    final api = read('../api/app/Application/Notifications/LiveActivities.php');
+    // contentState only: pushData (order pushes, above it) also writes
+    // 'status' =>, 'restaurant' => and others, in its own order.
+    final apiFile = read('../api/app/Application/Notifications/LiveActivities.php');
+    final api = apiFile.substring(apiFile.indexOf('function contentState('));
     final kotlin = read('android/app/src/main/kotlin/com/tastylife/customer/MainActivity.kt');
 
     for (final field in stateFields) {

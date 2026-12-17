@@ -143,6 +143,9 @@ class FakeBackend {
   int lastTipCentimes = 0;
   bool lastLeaveAtDoor = false;
 
+  /// The wallet part sent with the last order (docs/ops/wallet.md).
+  int lastWalletCentimes = 0;
+
   /// Tips paid after delivery, and what the last one was asked with.
   final List<PaymentAttempt> tipPayments = [];
   String? lastTipMethod;
@@ -1291,8 +1294,10 @@ class FakeOrderingRepository implements OrderingRepository {
     String? scheduledFor,
     int tipCentimes = 0,
     bool leaveAtDoor = false,
+    int walletCentimes = 0,
   }) async {
     backend.calls.add('placeOrder');
+    backend.lastWalletCentimes = walletCentimes;
     backend.lastScheduledFor = scheduledFor;
     backend.lastTipCentimes = tipCentimes;
     backend.lastLeaveAtDoor = leaveAtDoor;
@@ -1369,6 +1374,9 @@ class FakeOrderingRepository implements OrderingRepository {
       canCancel: true,
       tipCentimes: tipCentimes,
       amountDueCentimes: payable + tipCentimes,
+      // The wallet part, as the server takes it (docs/ops/wallet.md).
+      walletPaidCentimes: walletCentimes,
+      leftToPayCentimes: payable + tipCentimes - walletCentimes,
       leaveAtDoor: leaveAtDoor,
       restaurant: 'Burger Lab',
       branch: 'Gombe',
