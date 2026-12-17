@@ -233,9 +233,11 @@ final class PosConnections
     /**
      * A made-up order for a sandbox location, sent as order.created, so a POS
      * developer can accept, refuse and move it through the POS API. It is not
-     * a TastyLife order: no kitchen, customer or driver ever sees it.
+     * a TastyLife order: no kitchen, customer or driver ever sees it. Made by
+     * TastyLife staff in the admin console, or ($by null) by the POS itself
+     * with its sandbox key (POST /pos/locations/{location}/sandbox/orders).
      */
-    public function simulateOrder(PosConnection $connection, User $by, string $fulfilment = 'delivery'): PosOrder
+    public function simulateOrder(PosConnection $connection, ?User $by, string $fulfilment = 'delivery'): PosOrder
     {
         if (! $connection->isSandbox()) {
             throw DomainException::of(ErrorCode::ValidationFailed, ['connection' => [__('Orders can only be simulated on a sandbox location.')]]);

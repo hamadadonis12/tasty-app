@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "35f1194c-2e8b-5402-b184-5b3692653187",
     "name": "TastyLife POS API (v1)",
-    "description": "Every endpoint of the TastyLife POS integration API, with examples and checks, and a Webhooks folder of signed sample events to test your own endpoint.\n\n1. Import this collection and the environment `TastyLife-POS-Sandbox.postman_environment.json`.\n2. Fill in `location_id`, `api_key` and `webhook_secret` (from TastyLife), and `webhook_test_url` (your endpoint).\n3. Run **Location / Check the key** first.\n\nWrites get an `Idempotency-Key` automatically (collection pre-request script). The guide: docs/integrations/pos-api.md.",
+    "description": "Every endpoint of the TastyLife POS integration API, with examples and checks, and a Webhooks folder of signed sample events to test your own endpoint.\n\n1. Import this collection and the environment `TastyLife-POS-Sandbox.postman_environment.json`.\n2. Fill in `location_id`, `api_key` and `webhook_secret` (from TastyLife), and `webhook_test_url` (your endpoint).\n3. Run **Location / Check the key** first.\n4. In the sandbox, run the whole collection (Runner, or `newman run`): **Sandbox** makes a test order, **Orders** takes it from accepted to ready, then makes a pickup order to collect and one to refuse. `order_id` and `import_id` are saved for you.\n\nEvery request has a saved example response (from the sandbox), so you can see each answer before you call it.\n\nWrites get an `Idempotency-Key` automatically (collection pre-request script). The guide: docs/integrations/pos-api.md.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -85,6 +85,50 @@
                 ]
               }
             }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"location_id\": \"{{location_id}}\",\n    \"environment\": \"sandbox\",\n    \"status\": \"active\",\n    \"auto_accept\": false,\n    \"external_location_id\": \"STORE-12\",\n    \"branch\": {\n      \"name\": \"Sandbox kitchen\",\n      \"restaurant\": \"TastyLife POS Sandbox\",\n      \"currency\": \"CDF\",\n      \"timezone\": \"Africa/Kinshasa\"\n    },\n    \"store\": {\n      \"status\": \"open\",\n      \"opens_at\": null,\n      \"busy\": null,\n      \"paused_until\": null\n    },\n    \"events\": [\n      \"order.created\",\n      \"order.updated\",\n      \"order.cancelled\",\n      \"courier.assigned\",\n      \"courier.arrived\",\n      \"courier.picked_up\",\n      \"store.status_changed\"\n    ]\n  },\n  \"meta\": {\n    \"request_id\": \"0018a05c-8579-4b61-9095-0be2ae0ea1c5\"\n  }\n}"
+            }
           ]
         },
         {
@@ -138,6 +182,185 @@
                 ]
               }
             }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"external_location_id\": \"STORE-12\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"location_id\": \"{{location_id}}\",\n    \"environment\": \"sandbox\",\n    \"status\": \"active\",\n    \"auto_accept\": false,\n    \"external_location_id\": \"STORE-12\",\n    \"branch\": {\n      \"name\": \"Sandbox kitchen\",\n      \"restaurant\": \"TastyLife POS Sandbox\",\n      \"currency\": \"CDF\",\n      \"timezone\": \"Africa/Kinshasa\"\n    },\n    \"store\": {\n      \"status\": \"open\",\n      \"opens_at\": null,\n      \"busy\": null,\n      \"paused_until\": null\n    },\n    \"events\": [\n      \"order.created\",\n      \"order.updated\",\n      \"order.cancelled\",\n      \"courier.assigned\",\n      \"courier.arrived\",\n      \"courier.picked_up\",\n      \"store.status_changed\"\n    ]\n  },\n  \"meta\": {\n    \"request_id\": \"f969970a-21d7-43f4-bb5e-bf1f31964971\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0ade0742-b852-51cc-9607-98d016519551",
+      "name": "Sandbox",
+      "description": "Test orders for a sandbox location, made with your own key. Each one is sent to your webhook as order.created, exactly like a real order, and saved as order_id so the Orders folder runs on it. A production location answers 422.",
+      "item": [
+        {
+          "id": "c05a2003-7f9f-5f47-a126-87233298afe4",
+          "name": "Create a test order (delivery)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const order = pm.response.json().data;",
+                  "pm.test('a sandbox order', () => pm.expect(order.sandbox).to.eql(true));",
+                  "pm.test('delivery', () => pm.expect(order.fulfilment).to.eql('delivery'));",
+                  "pm.environment.set('order_id', order.id);",
+                  "console.log('order_id =', order.id, '(order.created is on its way to your webhook)');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fulfilment\": \"delivery\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/sandbox/orders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "sandbox",
+                "orders"
+              ]
+            },
+            "description": "A made-up delivery order. No kitchen, customer or driver ever sees it. Saves its id as order_id."
+          },
+          "response": [
+            {
+              "name": "201 Created (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fulfilment\": \"delivery\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/sandbox/orders",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "sandbox",
+                    "orders"
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"id\": \"7b6bbdf8-7f10-4058-971d-4e3cf816da08\",\n    \"reference\": \"TL-SBXM0VX\",\n    \"status\": \"placed\",\n    \"fulfilment\": \"delivery\",\n    \"placed_at\": \"2026-12-17T23:48:22+00:00\",\n    \"scheduled_for\": null,\n    \"accepted_at\": null,\n    \"ready_at\": null,\n    \"delivered_at\": null,\n    \"cancelled_at\": null,\n    \"estimated_ready_at\": null,\n    \"pos_order_id\": null,\n    \"customer\": {\n      \"first_name\": \"Sandbox\"\n    },\n    \"items\": [\n      {\n        \"id\": \"8c63040e-462c-4f8c-82ef-7372ddf8a320\",\n        \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n        \"plu\": \"PLU-1001\",\n        \"name\": \"Classic burger\",\n        \"quantity\": 2,\n        \"unit_price_centimes\": 900000,\n        \"line_total_centimes\": 1800000,\n        \"notes\": \"No onions\",\n        \"options\": [\n          {\n            \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"components\": []\n      },\n      {\n        \"id\": \"09cf829b-8464-4c18-9352-d8de7a59e895\",\n        \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n        \"plu\": \"PLU-1002\",\n        \"name\": \"Chicken burger\",\n        \"quantity\": 1,\n        \"unit_price_centimes\": 850000,\n        \"line_total_centimes\": 850000,\n        \"notes\": null,\n        \"options\": [\n          {\n            \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"components\": []\n      }\n    ],\n    \"currency\": \"CDF\",\n    \"totals\": {\n      \"subtotal_centimes\": 2650000,\n      \"delivery_fee_centimes\": 200000,\n      \"small_order_fee_centimes\": 0,\n      \"busy_fee_centimes\": 0,\n      \"tax_centimes\": 0,\n      \"tax_inclusive\": true,\n      \"discount_centimes\": 0,\n      \"adjusted_centimes\": 0,\n      \"total_centimes\": 2850000,\n      \"tip_centimes\": 0\n    },\n    \"payment\": {\n      \"method\": \"cash\",\n      \"status\": \"cash_on_delivery\",\n      \"cash_to_collect_centimes\": 2850000\n    },\n    \"delivery\": {\n      \"area\": \"Gombe\"\n    },\n    \"cancellation\": null,\n    \"sandbox\": true\n  },\n  \"meta\": {\n    \"request_id\": \"571c08ad-4b7e-4d06-a063-8b2fc9e41007\"\n  }\n}"
+            }
           ]
         }
       ]
@@ -174,7 +397,7 @@
                 }
               ]
             },
-            "description": "Most recently changed first. Saves the first order's id as order_id. In the sandbox, simulate an order first (admin console)."
+            "description": "Most recently changed first. Saves the first order's id as order_id. In the sandbox, run Sandbox / Create a test order first."
           },
           "event": [
             {
@@ -192,6 +415,57 @@
                   "if (list.length > 0) pm.environment.set('order_id', list[0].id);"
                 ]
               }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/orders?limit=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": \"7b6bbdf8-7f10-4058-971d-4e3cf816da08\",\n      \"items\": [\n        {\n          \"id\": \"8c63040e-462c-4f8c-82ef-7372ddf8a320\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"09cf829b-8464-4c18-9352-d8de7a59e895\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"placed\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2850000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2850000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"ready_at\": null,\n      \"placed_at\": \"2026-12-17T23:48:22+00:00\",\n      \"reference\": \"TL-SBXM0VX\",\n      \"fulfilment\": \"delivery\",\n      \"accepted_at\": null,\n      \"cancellation\": null,\n      \"cancelled_at\": null,\n      \"delivered_at\": null,\n      \"pos_order_id\": null,\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": null\n    },\n    {\n      \"id\": \"f74116fb-1e2d-4545-918c-048541b581a4\",\n      \"items\": [\n        {\n          \"id\": \"ae16504d-9467-4ca7-b69a-04b902862c72\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"06cf0fa9-e4a5-4b83-96fe-33f8321d24c0\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"cancelled\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2850000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2850000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"ready_at\": null,\n      \"placed_at\": \"2026-12-17T23:48:16+00:00\",\n      \"reference\": \"TL-SBXCIPS\",\n      \"fulfilment\": \"delivery\",\n      \"accepted_at\": null,\n      \"cancellation\": {\n        \"code\": \"item_unavailable\",\n        \"message\": \"Le restaurant n’a plus un des articles de votre commande.\"\n      },\n      \"cancelled_at\": \"2026-12-17T23:48:16+00:00\",\n      \"delivered_at\": null,\n      \"pos_order_id\": null,\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": null\n    },\n    {\n      \"id\": \"9ebe1c3f-d73f-43fa-82cf-05e4dc60d95c\",\n      \"items\": [\n        {\n          \"id\": \"9d0be0d5-f29b-4654-86b8-36fe346436fb\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"0ffab4a7-cf50-4ae7-87a3-fe043d250600\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"delivered\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2650000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 0,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2650000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": null,\n      \"ready_at\": null,\n      \"placed_at\": \"2026-12-17T23:48:16+00:00\",\n      \"reference\": \"TL-SBXGKYQ\",\n      \"fulfilment\": \"pickup\",\n      \"accepted_at\": \"2026-12-17T23:48:16+00:00\",\n      \"cancellation\": null,\n      \"cancelled_at\": null,\n      \"delivered_at\": \"2026-12-17T23:48:16+00:00\",\n      \"pos_order_id\": null,\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": null\n    },\n    {\n      \"id\": \"66cd6ea4-ee64-42e9-9013-6b9665e08821\",\n      \"items\": [\n        {\n          \"id\": \"fe44e133-95dd-4e8f-ab40-ab9e23a90438\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"d294c182-d597-434f-b074-dfffa15e0d71\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"ready\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2850000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2850000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"ready_at\": \"2026-12-17T23:48:15+00:00\",\n      \"placed_at\": \"2026-12-17T23:48:15+00:00\",\n      \"reference\": \"TL-SBXZFNB\",\n      \"fulfilment\": \"delivery\",\n      \"accepted_at\": \"2026-12-17T23:48:15+00:00\",\n      \"cancellation\": null,\n      \"cancelled_at\": null,\n      \"delivered_at\": null,\n      \"pos_order_id\": \"R-1001\",\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": \"2026-12-18T00:03:15+00:00\"\n    },\n    {\n      \"id\": \"a5e745df-fb7c-4034-aa4e-a827ed07bcba\",\n      \"items\": [\n        {\n          \"id\": \"b3f0fd17-1538-4ed1-bd13-00cf9d7ecb15\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"8864976e-befa-42b2-bd96-d241a02f4b15\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"cancelled\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2850000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2850000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"ready_at\": null,\n      \"placed_at\": \"2026-12-17T23:47:56+00:00\",\n      \"reference\": \"TL-SBXNYQJ\",\n      \"fulfilment\": \"delivery\",\n      \"accepted_at\": null,\n      \"cancellation\": {\n        \"code\": \"item_unavailable\",\n        \"message\": \"Le restaurant n’a plus un des articles de votre commande.\"\n      },\n      \"cancelled_at\": \"2026-12-17T23:47:56+00:00\",\n      \"delivered_at\": null,\n      \"pos_order_id\": null,\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": null\n    },\n    {\n      \"id\": \"4d316f66-eadf-4ad3-b229-aad883efa04e\",\n      \"items\": [\n        {\n          \"id\": \"2448f5c8-9820-4a25-9116-281c6e6d7a87\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"ebfd279e-d0b1-4a6a-abea-85eef0a4cdb8\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"ready\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2850000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2850000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"ready_at\": \"2026-12-17T23:47:56+00:00\",\n      \"placed_at\": \"2026-12-17T23:47:56+00:00\",\n      \"reference\": \"TL-SBXVXGC\",\n      \"fulfilment\": \"delivery\",\n      \"accepted_at\": \"2026-12-17T23:47:56+00:00\",\n      \"cancellation\": null,\n      \"cancelled_at\": null,\n      \"delivered_at\": null,\n      \"pos_order_id\": \"R-1001\",\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": \"2026-12-18T00:02:56+00:00\"\n    },\n    {\n      \"id\": \"7a9a333d-0ce0-4563-8c14-c4bb8826fd80\",\n      \"items\": [\n        {\n          \"id\": \"92a9690b-d00b-49dc-858c-c8f11fa9f1ea\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"e2657e5f-9105-43bc-a625-6e0f6df143ca\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"delivered\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2650000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 0,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2650000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": null,\n      \"ready_at\": null,\n      \"placed_at\": \"2026-12-17T23:47:56+00:00\",\n      \"reference\": \"TL-SBXODCX\",\n      \"fulfilment\": \"pickup\",\n      \"accepted_at\": \"2026-12-17T23:47:56+00:00\",\n      \"cancellation\": null,\n      \"cancelled_at\": null,\n      \"delivered_at\": \"2026-12-17T23:47:56+00:00\",\n      \"pos_order_id\": null,\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": null\n    },\n    {\n      \"id\": \"5bf6654f-83b0-4134-8a3a-943162950c8c\",\n      \"items\": [\n        {\n          \"id\": \"aebba77c-bf48-441c-b8e1-55851b4814b6\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"b6e66750-42dc-4f28-b23a-a8386bcacfeb\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"ready\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2850000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2850000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"ready_at\": \"2026-12-17T23:47:45+00:00\",\n      \"placed_at\": \"2026-12-17T23:47:44+00:00\",\n      \"reference\": \"TL-SBXG2WL\",\n      \"fulfilment\": \"delivery\",\n      \"accepted_at\": \"2026-12-17T23:47:45+00:00\",\n      \"cancellation\": null,\n      \"cancelled_at\": null,\n      \"delivered_at\": null,\n      \"pos_order_id\": \"R-1001\",\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": \"2026-12-18T00:02:45+00:00\"\n    },\n    {\n      \"id\": \"b3194400-b992-478a-a464-afe48658ca09\",\n      \"items\": [\n        {\n          \"id\": \"e296e45b-8075-4bdd-9161-a8e5e1379ae6\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"0f85a815-af9d-4420-bc76-04bc8493ec6d\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"cancelled\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2850000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2850000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"ready_at\": null,\n      \"placed_at\": \"2026-12-17T23:47:45+00:00\",\n      \"reference\": \"TL-SBXQJ8F\",\n      \"fulfilment\": \"delivery\",\n      \"accepted_at\": null,\n      \"cancellation\": {\n        \"code\": \"item_unavailable\",\n        \"message\": \"Le restaurant n’a plus un des articles de votre commande.\"\n      },\n      \"cancelled_at\": \"2026-12-17T23:47:45+00:00\",\n      \"delivered_at\": null,\n      \"pos_order_id\": null,\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": null\n    },\n    {\n      \"id\": \"180843a8-b893-4f4e-9676-ab49a29adbca\",\n      \"items\": [\n        {\n          \"id\": \"c60ab09e-b357-492c-9990-a0cd238162fc\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"7b985dab-6818-49b7-9dfb-cd578e8b9d57\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"delivered\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2650000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 0,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2650000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": null,\n      \"ready_at\": null,\n      \"placed_at\": \"2026-12-17T23:47:45+00:00\",\n      \"reference\": \"TL-SBX1IZK\",\n      \"fulfilment\": \"pickup\",\n      \"accepted_at\": \"2026-12-17T23:47:45+00:00\",\n      \"cancellation\": null,\n      \"cancelled_at\": null,\n      \"delivered_at\": \"2026-12-17T23:47:45+00:00\",\n      \"pos_order_id\": null,\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": null\n    }\n  ],\n  \"meta\": {\n    \"request_id\": \"ec037996-93f5-4040-b777-24bd3e092e9a\"\n  }\n}"
             }
           ]
         },
@@ -240,6 +514,57 @@
                 ]
               }
             }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/orders?updated_since=2026-12-12T00:00:00Z",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "orders"
+                  ],
+                  "query": [
+                    {
+                      "key": "updated_since",
+                      "value": "2026-12-12T00:00:00Z"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": \"7b6bbdf8-7f10-4058-971d-4e3cf816da08\",\n      \"items\": [\n        {\n          \"id\": \"8c63040e-462c-4f8c-82ef-7372ddf8a320\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"09cf829b-8464-4c18-9352-d8de7a59e895\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"placed\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2850000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2850000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"ready_at\": null,\n      \"placed_at\": \"2026-12-17T23:48:22+00:00\",\n      \"reference\": \"TL-SBXM0VX\",\n      \"fulfilment\": \"delivery\",\n      \"accepted_at\": null,\n      \"cancellation\": null,\n      \"cancelled_at\": null,\n      \"delivered_at\": null,\n      \"pos_order_id\": null,\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": null\n    },\n    {\n      \"id\": \"f74116fb-1e2d-4545-918c-048541b581a4\",\n      \"items\": [\n        {\n          \"id\": \"ae16504d-9467-4ca7-b69a-04b902862c72\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"06cf0fa9-e4a5-4b83-96fe-33f8321d24c0\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"cancelled\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2850000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2850000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"ready_at\": null,\n      \"placed_at\": \"2026-12-17T23:48:16+00:00\",\n      \"reference\": \"TL-SBXCIPS\",\n      \"fulfilment\": \"delivery\",\n      \"accepted_at\": null,\n      \"cancellation\": {\n        \"code\": \"item_unavailable\",\n        \"message\": \"Le restaurant n’a plus un des articles de votre commande.\"\n      },\n      \"cancelled_at\": \"2026-12-17T23:48:16+00:00\",\n      \"delivered_at\": null,\n      \"pos_order_id\": null,\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": null\n    },\n    {\n      \"id\": \"9ebe1c3f-d73f-43fa-82cf-05e4dc60d95c\",\n      \"items\": [\n        {\n          \"id\": \"9d0be0d5-f29b-4654-86b8-36fe346436fb\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"0ffab4a7-cf50-4ae7-87a3-fe043d250600\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"delivered\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2650000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 0,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2650000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": null,\n      \"ready_at\": null,\n      \"placed_at\": \"2026-12-17T23:48:16+00:00\",\n      \"reference\": \"TL-SBXGKYQ\",\n      \"fulfilment\": \"pickup\",\n      \"accepted_at\": \"2026-12-17T23:48:16+00:00\",\n      \"cancellation\": null,\n      \"cancelled_at\": null,\n      \"delivered_at\": \"2026-12-17T23:48:16+00:00\",\n      \"pos_order_id\": null,\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": null\n    },\n    {\n      \"id\": \"66cd6ea4-ee64-42e9-9013-6b9665e08821\",\n      \"items\": [\n        {\n          \"id\": \"fe44e133-95dd-4e8f-ab40-ab9e23a90438\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"d294c182-d597-434f-b074-dfffa15e0d71\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"ready\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2850000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2850000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"ready_at\": \"2026-12-17T23:48:15+00:00\",\n      \"placed_at\": \"2026-12-17T23:48:15+00:00\",\n      \"reference\": \"TL-SBXZFNB\",\n      \"fulfilment\": \"delivery\",\n      \"accepted_at\": \"2026-12-17T23:48:15+00:00\",\n      \"cancellation\": null,\n      \"cancelled_at\": null,\n      \"delivered_at\": null,\n      \"pos_order_id\": \"R-1001\",\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": \"2026-12-18T00:03:15+00:00\"\n    },\n    {\n      \"id\": \"a5e745df-fb7c-4034-aa4e-a827ed07bcba\",\n      \"items\": [\n        {\n          \"id\": \"b3f0fd17-1538-4ed1-bd13-00cf9d7ecb15\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"8864976e-befa-42b2-bd96-d241a02f4b15\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"cancelled\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2850000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2850000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"ready_at\": null,\n      \"placed_at\": \"2026-12-17T23:47:56+00:00\",\n      \"reference\": \"TL-SBXNYQJ\",\n      \"fulfilment\": \"delivery\",\n      \"accepted_at\": null,\n      \"cancellation\": {\n        \"code\": \"item_unavailable\",\n        \"message\": \"Le restaurant n’a plus un des articles de votre commande.\"\n      },\n      \"cancelled_at\": \"2026-12-17T23:47:56+00:00\",\n      \"delivered_at\": null,\n      \"pos_order_id\": null,\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": null\n    },\n    {\n      \"id\": \"4d316f66-eadf-4ad3-b229-aad883efa04e\",\n      \"items\": [\n        {\n          \"id\": \"2448f5c8-9820-4a25-9116-281c6e6d7a87\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"ebfd279e-d0b1-4a6a-abea-85eef0a4cdb8\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"ready\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2850000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2850000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"ready_at\": \"2026-12-17T23:47:56+00:00\",\n      \"placed_at\": \"2026-12-17T23:47:56+00:00\",\n      \"reference\": \"TL-SBXVXGC\",\n      \"fulfilment\": \"delivery\",\n      \"accepted_at\": \"2026-12-17T23:47:56+00:00\",\n      \"cancellation\": null,\n      \"cancelled_at\": null,\n      \"delivered_at\": null,\n      \"pos_order_id\": \"R-1001\",\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": \"2026-12-18T00:02:56+00:00\"\n    },\n    {\n      \"id\": \"7a9a333d-0ce0-4563-8c14-c4bb8826fd80\",\n      \"items\": [\n        {\n          \"id\": \"92a9690b-d00b-49dc-858c-c8f11fa9f1ea\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"e2657e5f-9105-43bc-a625-6e0f6df143ca\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"delivered\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2650000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 0,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2650000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": null,\n      \"ready_at\": null,\n      \"placed_at\": \"2026-12-17T23:47:56+00:00\",\n      \"reference\": \"TL-SBXODCX\",\n      \"fulfilment\": \"pickup\",\n      \"accepted_at\": \"2026-12-17T23:47:56+00:00\",\n      \"cancellation\": null,\n      \"cancelled_at\": null,\n      \"delivered_at\": \"2026-12-17T23:47:56+00:00\",\n      \"pos_order_id\": null,\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": null\n    },\n    {\n      \"id\": \"5bf6654f-83b0-4134-8a3a-943162950c8c\",\n      \"items\": [\n        {\n          \"id\": \"aebba77c-bf48-441c-b8e1-55851b4814b6\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"b6e66750-42dc-4f28-b23a-a8386bcacfeb\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"ready\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2850000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2850000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"ready_at\": \"2026-12-17T23:47:45+00:00\",\n      \"placed_at\": \"2026-12-17T23:47:44+00:00\",\n      \"reference\": \"TL-SBXG2WL\",\n      \"fulfilment\": \"delivery\",\n      \"accepted_at\": \"2026-12-17T23:47:45+00:00\",\n      \"cancellation\": null,\n      \"cancelled_at\": null,\n      \"delivered_at\": null,\n      \"pos_order_id\": \"R-1001\",\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": \"2026-12-18T00:02:45+00:00\"\n    },\n    {\n      \"id\": \"b3194400-b992-478a-a464-afe48658ca09\",\n      \"items\": [\n        {\n          \"id\": \"e296e45b-8075-4bdd-9161-a8e5e1379ae6\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"0f85a815-af9d-4420-bc76-04bc8493ec6d\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"cancelled\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2850000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2850000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"ready_at\": null,\n      \"placed_at\": \"2026-12-17T23:47:45+00:00\",\n      \"reference\": \"TL-SBXQJ8F\",\n      \"fulfilment\": \"delivery\",\n      \"accepted_at\": null,\n      \"cancellation\": {\n        \"code\": \"item_unavailable\",\n        \"message\": \"Le restaurant n’a plus un des articles de votre commande.\"\n      },\n      \"cancelled_at\": \"2026-12-17T23:47:45+00:00\",\n      \"delivered_at\": null,\n      \"pos_order_id\": null,\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": null\n    },\n    {\n      \"id\": \"180843a8-b893-4f4e-9676-ab49a29adbca\",\n      \"items\": [\n        {\n          \"id\": \"c60ab09e-b357-492c-9990-a0cd238162fc\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 2,\n          \"components\": [],\n          \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n          \"line_total_centimes\": 1800000,\n          \"unit_price_centimes\": 900000\n        },\n        {\n          \"id\": \"7b985dab-6818-49b7-9dfb-cd578e8b9d57\",\n          \"plu\": \"PLU-1002\",\n          \"name\": \"Chicken burger\",\n          \"notes\": null,\n          \"options\": [\n            {\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"quantity\": 1,\n          \"components\": [],\n          \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n          \"line_total_centimes\": 850000,\n          \"unit_price_centimes\": 850000\n        }\n      ],\n      \"status\": \"delivered\",\n      \"totals\": {\n        \"tax_centimes\": 0,\n        \"tip_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"total_centimes\": 2650000,\n        \"adjusted_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"discount_centimes\": 0,\n        \"subtotal_centimes\": 2650000,\n        \"delivery_fee_centimes\": 0,\n        \"small_order_fee_centimes\": 0\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2650000\n      },\n      \"sandbox\": true,\n      \"currency\": \"CDF\",\n      \"customer\": {\n        \"first_name\": \"Sandbox\"\n      },\n      \"delivery\": null,\n      \"ready_at\": null,\n      \"placed_at\": \"2026-12-17T23:47:45+00:00\",\n      \"reference\": \"TL-SBX1IZK\",\n      \"fulfilment\": \"pickup\",\n      \"accepted_at\": \"2026-12-17T23:47:45+00:00\",\n      \"cancellation\": null,\n      \"cancelled_at\": null,\n      \"delivered_at\": \"2026-12-17T23:47:45+00:00\",\n      \"pos_order_id\": null,\n      \"scheduled_for\": null,\n      \"estimated_ready_at\": null\n    }\n  ],\n  \"meta\": {\n    \"request_id\": \"2ba8d437-2cbe-4444-9675-58e47b0faa94\"\n  }\n}"
+            }
           ]
         },
         {
@@ -282,6 +607,52 @@
                   "pm.test('answers the order', () => pm.expect(pm.response.json().data).to.have.property('status'));"
                 ]
               }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/orders/{{order_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "orders",
+                    "{{order_id}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"id\": \"7b6bbdf8-7f10-4058-971d-4e3cf816da08\",\n    \"items\": [\n      {\n        \"id\": \"8c63040e-462c-4f8c-82ef-7372ddf8a320\",\n        \"plu\": \"PLU-1001\",\n        \"name\": \"Classic burger\",\n        \"notes\": \"No onions\",\n        \"options\": [\n          {\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"quantity\": 2,\n        \"components\": [],\n        \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n        \"line_total_centimes\": 1800000,\n        \"unit_price_centimes\": 900000\n      },\n      {\n        \"id\": \"09cf829b-8464-4c18-9352-d8de7a59e895\",\n        \"plu\": \"PLU-1002\",\n        \"name\": \"Chicken burger\",\n        \"notes\": null,\n        \"options\": [\n          {\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"quantity\": 1,\n        \"components\": [],\n        \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n        \"line_total_centimes\": 850000,\n        \"unit_price_centimes\": 850000\n      }\n    ],\n    \"status\": \"placed\",\n    \"totals\": {\n      \"tax_centimes\": 0,\n      \"tip_centimes\": 0,\n      \"tax_inclusive\": true,\n      \"total_centimes\": 2850000,\n      \"adjusted_centimes\": 0,\n      \"busy_fee_centimes\": 0,\n      \"discount_centimes\": 0,\n      \"subtotal_centimes\": 2650000,\n      \"delivery_fee_centimes\": 200000,\n      \"small_order_fee_centimes\": 0\n    },\n    \"payment\": {\n      \"method\": \"cash\",\n      \"status\": \"cash_on_delivery\",\n      \"cash_to_collect_centimes\": 2850000\n    },\n    \"sandbox\": true,\n    \"currency\": \"CDF\",\n    \"customer\": {\n      \"first_name\": \"Sandbox\"\n    },\n    \"delivery\": {\n      \"area\": \"Gombe\"\n    },\n    \"ready_at\": null,\n    \"placed_at\": \"2026-12-17T23:48:22+00:00\",\n    \"reference\": \"TL-SBXM0VX\",\n    \"fulfilment\": \"delivery\",\n    \"accepted_at\": null,\n    \"cancellation\": null,\n    \"cancelled_at\": null,\n    \"delivered_at\": null,\n    \"pos_order_id\": null,\n    \"scheduled_for\": null,\n    \"estimated_ready_at\": null\n  },\n  \"meta\": {\n    \"request_id\": \"f526d6e6-cf21-4ed6-ac8a-196dec575d7a\"\n  }\n}"
             }
           ]
         },
@@ -341,6 +712,66 @@
                 ]
               }
             }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/orders/{{order_id}}/accept",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "orders",
+                    "{{order_id}}",
+                    "accept"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"prep_minutes\": 15,\n  \"pos_order_id\": \"R-1001\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"id\": \"7b6bbdf8-7f10-4058-971d-4e3cf816da08\",\n    \"items\": [\n      {\n        \"id\": \"8c63040e-462c-4f8c-82ef-7372ddf8a320\",\n        \"plu\": \"PLU-1001\",\n        \"name\": \"Classic burger\",\n        \"notes\": \"No onions\",\n        \"options\": [\n          {\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"quantity\": 2,\n        \"components\": [],\n        \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n        \"line_total_centimes\": 1800000,\n        \"unit_price_centimes\": 900000\n      },\n      {\n        \"id\": \"09cf829b-8464-4c18-9352-d8de7a59e895\",\n        \"plu\": \"PLU-1002\",\n        \"name\": \"Chicken burger\",\n        \"notes\": null,\n        \"options\": [\n          {\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"quantity\": 1,\n        \"components\": [],\n        \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n        \"line_total_centimes\": 850000,\n        \"unit_price_centimes\": 850000\n      }\n    ],\n    \"status\": \"accepted\",\n    \"totals\": {\n      \"tax_centimes\": 0,\n      \"tip_centimes\": 0,\n      \"tax_inclusive\": true,\n      \"total_centimes\": 2850000,\n      \"adjusted_centimes\": 0,\n      \"busy_fee_centimes\": 0,\n      \"discount_centimes\": 0,\n      \"subtotal_centimes\": 2650000,\n      \"delivery_fee_centimes\": 200000,\n      \"small_order_fee_centimes\": 0\n    },\n    \"payment\": {\n      \"method\": \"cash\",\n      \"status\": \"cash_on_delivery\",\n      \"cash_to_collect_centimes\": 2850000\n    },\n    \"sandbox\": true,\n    \"currency\": \"CDF\",\n    \"customer\": {\n      \"first_name\": \"Sandbox\"\n    },\n    \"delivery\": {\n      \"area\": \"Gombe\"\n    },\n    \"ready_at\": null,\n    \"placed_at\": \"2026-12-17T23:48:22+00:00\",\n    \"reference\": \"TL-SBXM0VX\",\n    \"fulfilment\": \"delivery\",\n    \"accepted_at\": \"2026-12-17T23:48:23+00:00\",\n    \"cancellation\": null,\n    \"cancelled_at\": null,\n    \"delivered_at\": null,\n    \"pos_order_id\": \"R-1001\",\n    \"scheduled_for\": null,\n    \"estimated_ready_at\": \"2026-12-18T00:03:23+00:00\"\n  },\n  \"meta\": {\n    \"request_id\": \"0a84c46c-323a-4bf8-8a1a-515b7a1a62e8\"\n  }\n}"
+            }
           ]
         },
         {
@@ -397,6 +828,66 @@
                   "pm.test('answers the order', () => pm.expect(pm.response.json().data).to.have.property('status'));"
                 ]
               }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/orders/{{order_id}}/status",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "orders",
+                    "{{order_id}}",
+                    "status"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"preparing\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"id\": \"7b6bbdf8-7f10-4058-971d-4e3cf816da08\",\n    \"items\": [\n      {\n        \"id\": \"8c63040e-462c-4f8c-82ef-7372ddf8a320\",\n        \"plu\": \"PLU-1001\",\n        \"name\": \"Classic burger\",\n        \"notes\": \"No onions\",\n        \"options\": [\n          {\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"quantity\": 2,\n        \"components\": [],\n        \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n        \"line_total_centimes\": 1800000,\n        \"unit_price_centimes\": 900000\n      },\n      {\n        \"id\": \"09cf829b-8464-4c18-9352-d8de7a59e895\",\n        \"plu\": \"PLU-1002\",\n        \"name\": \"Chicken burger\",\n        \"notes\": null,\n        \"options\": [\n          {\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"quantity\": 1,\n        \"components\": [],\n        \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n        \"line_total_centimes\": 850000,\n        \"unit_price_centimes\": 850000\n      }\n    ],\n    \"status\": \"preparing\",\n    \"totals\": {\n      \"tax_centimes\": 0,\n      \"tip_centimes\": 0,\n      \"tax_inclusive\": true,\n      \"total_centimes\": 2850000,\n      \"adjusted_centimes\": 0,\n      \"busy_fee_centimes\": 0,\n      \"discount_centimes\": 0,\n      \"subtotal_centimes\": 2650000,\n      \"delivery_fee_centimes\": 200000,\n      \"small_order_fee_centimes\": 0\n    },\n    \"payment\": {\n      \"method\": \"cash\",\n      \"status\": \"cash_on_delivery\",\n      \"cash_to_collect_centimes\": 2850000\n    },\n    \"sandbox\": true,\n    \"currency\": \"CDF\",\n    \"customer\": {\n      \"first_name\": \"Sandbox\"\n    },\n    \"delivery\": {\n      \"area\": \"Gombe\"\n    },\n    \"ready_at\": null,\n    \"placed_at\": \"2026-12-17T23:48:22+00:00\",\n    \"reference\": \"TL-SBXM0VX\",\n    \"fulfilment\": \"delivery\",\n    \"accepted_at\": \"2026-12-17T23:48:23+00:00\",\n    \"cancellation\": null,\n    \"cancelled_at\": null,\n    \"delivered_at\": null,\n    \"pos_order_id\": \"R-1001\",\n    \"scheduled_for\": null,\n    \"estimated_ready_at\": \"2026-12-18T00:03:23+00:00\"\n  },\n  \"meta\": {\n    \"request_id\": \"af3cc55f-5122-4d3c-a35c-65ece4cb6da7\"\n  }\n}"
             }
           ]
         },
@@ -455,6 +946,181 @@
                 ]
               }
             }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/orders/{{order_id}}/status",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "orders",
+                    "{{order_id}}",
+                    "status"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ready\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"id\": \"7b6bbdf8-7f10-4058-971d-4e3cf816da08\",\n    \"items\": [\n      {\n        \"id\": \"8c63040e-462c-4f8c-82ef-7372ddf8a320\",\n        \"plu\": \"PLU-1001\",\n        \"name\": \"Classic burger\",\n        \"notes\": \"No onions\",\n        \"options\": [\n          {\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"quantity\": 2,\n        \"components\": [],\n        \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n        \"line_total_centimes\": 1800000,\n        \"unit_price_centimes\": 900000\n      },\n      {\n        \"id\": \"09cf829b-8464-4c18-9352-d8de7a59e895\",\n        \"plu\": \"PLU-1002\",\n        \"name\": \"Chicken burger\",\n        \"notes\": null,\n        \"options\": [\n          {\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"quantity\": 1,\n        \"components\": [],\n        \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n        \"line_total_centimes\": 850000,\n        \"unit_price_centimes\": 850000\n      }\n    ],\n    \"status\": \"ready\",\n    \"totals\": {\n      \"tax_centimes\": 0,\n      \"tip_centimes\": 0,\n      \"tax_inclusive\": true,\n      \"total_centimes\": 2850000,\n      \"adjusted_centimes\": 0,\n      \"busy_fee_centimes\": 0,\n      \"discount_centimes\": 0,\n      \"subtotal_centimes\": 2650000,\n      \"delivery_fee_centimes\": 200000,\n      \"small_order_fee_centimes\": 0\n    },\n    \"payment\": {\n      \"method\": \"cash\",\n      \"status\": \"cash_on_delivery\",\n      \"cash_to_collect_centimes\": 2850000\n    },\n    \"sandbox\": true,\n    \"currency\": \"CDF\",\n    \"customer\": {\n      \"first_name\": \"Sandbox\"\n    },\n    \"delivery\": {\n      \"area\": \"Gombe\"\n    },\n    \"ready_at\": \"2026-12-17T23:48:23+00:00\",\n    \"placed_at\": \"2026-12-17T23:48:22+00:00\",\n    \"reference\": \"TL-SBXM0VX\",\n    \"fulfilment\": \"delivery\",\n    \"accepted_at\": \"2026-12-17T23:48:23+00:00\",\n    \"cancellation\": null,\n    \"cancelled_at\": null,\n    \"delivered_at\": null,\n    \"pos_order_id\": \"R-1001\",\n    \"scheduled_for\": null,\n    \"estimated_ready_at\": \"2026-12-18T00:03:23+00:00\"\n  },\n  \"meta\": {\n    \"request_id\": \"fd5d02f0-fd4e-4eb5-9f5c-88ad9312587c\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "id": "d46e8888-b78c-597d-8418-bc80f79e510d",
+          "name": "New test order (pickup)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const order = pm.response.json().data;",
+                  "pm.test('a sandbox order', () => pm.expect(order.sandbox).to.eql(true));",
+                  "pm.test('pickup', () => pm.expect(order.fulfilment).to.eql('pickup'));",
+                  "pm.environment.set('order_id', order.id);",
+                  "console.log('order_id =', order.id, '(order.created is on its way to your webhook)');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fulfilment\": \"pickup\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/sandbox/orders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "sandbox",
+                "orders"
+              ]
+            },
+            "description": "Sandbox only: a pickup order, so the next request can mark it collected at the counter."
+          },
+          "response": [
+            {
+              "name": "201 Created (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fulfilment\": \"pickup\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/sandbox/orders",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "sandbox",
+                    "orders"
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"id\": \"148b8f44-01b3-4d16-b5cd-5845d3fc428f\",\n    \"reference\": \"TL-SBXLJVM\",\n    \"status\": \"placed\",\n    \"fulfilment\": \"pickup\",\n    \"placed_at\": \"2026-12-17T23:48:23+00:00\",\n    \"scheduled_for\": null,\n    \"accepted_at\": null,\n    \"ready_at\": null,\n    \"delivered_at\": null,\n    \"cancelled_at\": null,\n    \"estimated_ready_at\": null,\n    \"pos_order_id\": null,\n    \"customer\": {\n      \"first_name\": \"Sandbox\"\n    },\n    \"items\": [\n      {\n        \"id\": \"1618ea45-c1ea-4903-8629-f894d9654f21\",\n        \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n        \"plu\": \"PLU-1001\",\n        \"name\": \"Classic burger\",\n        \"quantity\": 2,\n        \"unit_price_centimes\": 900000,\n        \"line_total_centimes\": 1800000,\n        \"notes\": \"No onions\",\n        \"options\": [\n          {\n            \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"components\": []\n      },\n      {\n        \"id\": \"c8722bb2-7194-46ea-8166-ae17fe527117\",\n        \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n        \"plu\": \"PLU-1002\",\n        \"name\": \"Chicken burger\",\n        \"quantity\": 1,\n        \"unit_price_centimes\": 850000,\n        \"line_total_centimes\": 850000,\n        \"notes\": null,\n        \"options\": [\n          {\n            \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"components\": []\n      }\n    ],\n    \"currency\": \"CDF\",\n    \"totals\": {\n      \"subtotal_centimes\": 2650000,\n      \"delivery_fee_centimes\": 0,\n      \"small_order_fee_centimes\": 0,\n      \"busy_fee_centimes\": 0,\n      \"tax_centimes\": 0,\n      \"tax_inclusive\": true,\n      \"discount_centimes\": 0,\n      \"adjusted_centimes\": 0,\n      \"total_centimes\": 2650000,\n      \"tip_centimes\": 0\n    },\n    \"payment\": {\n      \"method\": \"cash\",\n      \"status\": \"cash_on_delivery\",\n      \"cash_to_collect_centimes\": 2650000\n    },\n    \"delivery\": null,\n    \"cancellation\": null,\n    \"sandbox\": true\n  },\n  \"meta\": {\n    \"request_id\": \"0d1d2033-dbce-457d-bd3f-3c2a92f841aa\"\n  }\n}"
+            }
           ]
         },
         {
@@ -507,9 +1173,186 @@
                   "    const json = pm.response.json();",
                   "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
                   "});",
-                  "pm.test('200 for pickup, 409 for delivery', () => pm.expect([200, 409]).to.include(pm.response.code));"
+                  "pm.test('200 for pickup, 409 for delivery', () => pm.expect([200, 409]).to.include(pm.response.code));",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('collected', () => pm.expect(pm.response.json().data.status).to.eql('delivered'));"
                 ]
               }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/orders/{{order_id}}/status",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "orders",
+                    "{{order_id}}",
+                    "status"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"picked_up\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"id\": \"148b8f44-01b3-4d16-b5cd-5845d3fc428f\",\n    \"items\": [\n      {\n        \"id\": \"1618ea45-c1ea-4903-8629-f894d9654f21\",\n        \"plu\": \"PLU-1001\",\n        \"name\": \"Classic burger\",\n        \"notes\": \"No onions\",\n        \"options\": [\n          {\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"quantity\": 2,\n        \"components\": [],\n        \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n        \"line_total_centimes\": 1800000,\n        \"unit_price_centimes\": 900000\n      },\n      {\n        \"id\": \"c8722bb2-7194-46ea-8166-ae17fe527117\",\n        \"plu\": \"PLU-1002\",\n        \"name\": \"Chicken burger\",\n        \"notes\": null,\n        \"options\": [\n          {\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"quantity\": 1,\n        \"components\": [],\n        \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n        \"line_total_centimes\": 850000,\n        \"unit_price_centimes\": 850000\n      }\n    ],\n    \"status\": \"delivered\",\n    \"totals\": {\n      \"tax_centimes\": 0,\n      \"tip_centimes\": 0,\n      \"tax_inclusive\": true,\n      \"total_centimes\": 2650000,\n      \"adjusted_centimes\": 0,\n      \"busy_fee_centimes\": 0,\n      \"discount_centimes\": 0,\n      \"subtotal_centimes\": 2650000,\n      \"delivery_fee_centimes\": 0,\n      \"small_order_fee_centimes\": 0\n    },\n    \"payment\": {\n      \"method\": \"cash\",\n      \"status\": \"cash_on_delivery\",\n      \"cash_to_collect_centimes\": 2650000\n    },\n    \"sandbox\": true,\n    \"currency\": \"CDF\",\n    \"customer\": {\n      \"first_name\": \"Sandbox\"\n    },\n    \"delivery\": null,\n    \"ready_at\": null,\n    \"placed_at\": \"2026-12-17T23:48:23+00:00\",\n    \"reference\": \"TL-SBXLJVM\",\n    \"fulfilment\": \"pickup\",\n    \"accepted_at\": \"2026-12-17T23:48:23+00:00\",\n    \"cancellation\": null,\n    \"cancelled_at\": null,\n    \"delivered_at\": \"2026-12-17T23:48:23+00:00\",\n    \"pos_order_id\": null,\n    \"scheduled_for\": null,\n    \"estimated_ready_at\": null\n  },\n  \"meta\": {\n    \"request_id\": \"068af829-c592-43e5-ab6b-75e7bcafd088\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "id": "a46eb1f7-0d7b-5aad-a988-ba30209d5258",
+          "name": "New test order (to refuse)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const order = pm.response.json().data;",
+                  "pm.test('a sandbox order', () => pm.expect(order.sandbox).to.eql(true));",
+                  "pm.test('delivery', () => pm.expect(order.fulfilment).to.eql('delivery'));",
+                  "pm.environment.set('order_id', order.id);",
+                  "console.log('order_id =', order.id, '(order.created is on its way to your webhook)');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fulfilment\": \"delivery\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/pos/locations/{{location_id}}/sandbox/orders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pos",
+                "locations",
+                "{{location_id}}",
+                "sandbox",
+                "orders"
+              ]
+            },
+            "description": "Sandbox only: a fresh order, so the next request can refuse it."
+          },
+          "response": [
+            {
+              "name": "201 Created (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fulfilment\": \"delivery\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/sandbox/orders",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "sandbox",
+                    "orders"
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"id\": \"56cef071-2279-4a0a-b67f-7390d09dfc0a\",\n    \"reference\": \"TL-SBXLRUM\",\n    \"status\": \"placed\",\n    \"fulfilment\": \"delivery\",\n    \"placed_at\": \"2026-12-17T23:48:23+00:00\",\n    \"scheduled_for\": null,\n    \"accepted_at\": null,\n    \"ready_at\": null,\n    \"delivered_at\": null,\n    \"cancelled_at\": null,\n    \"estimated_ready_at\": null,\n    \"pos_order_id\": null,\n    \"customer\": {\n      \"first_name\": \"Sandbox\"\n    },\n    \"items\": [\n      {\n        \"id\": \"4f64ec75-12f0-4747-a6a1-71d7aa26a2f7\",\n        \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n        \"plu\": \"PLU-1001\",\n        \"name\": \"Classic burger\",\n        \"quantity\": 2,\n        \"unit_price_centimes\": 900000,\n        \"line_total_centimes\": 1800000,\n        \"notes\": \"No onions\",\n        \"options\": [\n          {\n            \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"components\": []\n      },\n      {\n        \"id\": \"19e0e276-9aeb-49a5-af08-854fc7fab518\",\n        \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n        \"plu\": \"PLU-1002\",\n        \"name\": \"Chicken burger\",\n        \"quantity\": 1,\n        \"unit_price_centimes\": 850000,\n        \"line_total_centimes\": 850000,\n        \"notes\": null,\n        \"options\": [\n          {\n            \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"components\": []\n      }\n    ],\n    \"currency\": \"CDF\",\n    \"totals\": {\n      \"subtotal_centimes\": 2650000,\n      \"delivery_fee_centimes\": 200000,\n      \"small_order_fee_centimes\": 0,\n      \"busy_fee_centimes\": 0,\n      \"tax_centimes\": 0,\n      \"tax_inclusive\": true,\n      \"discount_centimes\": 0,\n      \"adjusted_centimes\": 0,\n      \"total_centimes\": 2850000,\n      \"tip_centimes\": 0\n    },\n    \"payment\": {\n      \"method\": \"cash\",\n      \"status\": \"cash_on_delivery\",\n      \"cash_to_collect_centimes\": 2850000\n    },\n    \"delivery\": {\n      \"area\": \"Gombe\"\n    },\n    \"cancellation\": null,\n    \"sandbox\": true\n  },\n  \"meta\": {\n    \"request_id\": \"cb96a366-66c4-4d32-9ec9-29efaad404d1\"\n  }\n}"
             }
           ]
         },
@@ -563,9 +1406,71 @@
                   "    const json = pm.response.json();",
                   "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
                   "});",
-                  "pm.test('200, or 409 once collected', () => pm.expect([200, 409]).to.include(pm.response.code));"
+                  "pm.test('200, or 409 once collected', () => pm.expect([200, 409]).to.include(pm.response.code));",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('cancelled', () => pm.expect(pm.response.json().data.status).to.eql('cancelled'));"
                 ]
               }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/orders/{{order_id}}/reject",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "orders",
+                    "{{order_id}}",
+                    "reject"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"item_unavailable\",\n  \"note\": \"Out of buns\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"id\": \"56cef071-2279-4a0a-b67f-7390d09dfc0a\",\n    \"items\": [\n      {\n        \"id\": \"4f64ec75-12f0-4747-a6a1-71d7aa26a2f7\",\n        \"plu\": \"PLU-1001\",\n        \"name\": \"Classic burger\",\n        \"notes\": \"No onions\",\n        \"options\": [\n          {\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"option_id\": \"e792429f-1f04-44fc-87ee-55293685c90a\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"quantity\": 2,\n        \"components\": [],\n        \"menu_item_id\": \"341b503f-9a6b-4cc9-8438-618879212247\",\n        \"line_total_centimes\": 1800000,\n        \"unit_price_centimes\": 900000\n      },\n      {\n        \"id\": \"19e0e276-9aeb-49a5-af08-854fc7fab518\",\n        \"plu\": \"PLU-1002\",\n        \"name\": \"Chicken burger\",\n        \"notes\": null,\n        \"options\": [\n          {\n            \"plu\": \"OPT-CHEESE\",\n            \"name\": \"Cheese\",\n            \"option_id\": \"a840476b-b2b3-4772-9847-eed33dd287bd\",\n            \"price_delta_centimes\": 50000\n          }\n        ],\n        \"quantity\": 1,\n        \"components\": [],\n        \"menu_item_id\": \"d5f3e3d1-2b13-40f4-9bdd-5d4e63c73945\",\n        \"line_total_centimes\": 850000,\n        \"unit_price_centimes\": 850000\n      }\n    ],\n    \"status\": \"cancelled\",\n    \"totals\": {\n      \"tax_centimes\": 0,\n      \"tip_centimes\": 0,\n      \"tax_inclusive\": true,\n      \"total_centimes\": 2850000,\n      \"adjusted_centimes\": 0,\n      \"busy_fee_centimes\": 0,\n      \"discount_centimes\": 0,\n      \"subtotal_centimes\": 2650000,\n      \"delivery_fee_centimes\": 200000,\n      \"small_order_fee_centimes\": 0\n    },\n    \"payment\": {\n      \"method\": \"cash\",\n      \"status\": \"cash_on_delivery\",\n      \"cash_to_collect_centimes\": 2850000\n    },\n    \"sandbox\": true,\n    \"currency\": \"CDF\",\n    \"customer\": {\n      \"first_name\": \"Sandbox\"\n    },\n    \"delivery\": {\n      \"area\": \"Gombe\"\n    },\n    \"ready_at\": null,\n    \"placed_at\": \"2026-12-17T23:48:23+00:00\",\n    \"reference\": \"TL-SBXLRUM\",\n    \"fulfilment\": \"delivery\",\n    \"accepted_at\": null,\n    \"cancellation\": {\n      \"code\": \"item_unavailable\",\n      \"message\": \"Le restaurant n’a plus un des articles de votre commande.\"\n    },\n    \"cancelled_at\": \"2026-12-17T23:48:23+00:00\",\n    \"delivered_at\": null,\n    \"pos_order_id\": null,\n    \"scheduled_for\": null,\n    \"estimated_ready_at\": null\n  },\n  \"meta\": {\n    \"request_id\": \"0e744c76-2581-49c1-89c3-2f8029ae5f04\"\n  }\n}"
             }
           ]
         }
@@ -613,6 +1518,51 @@
                   "pm.test('a status', () => pm.expect(['open','busy','paused','closed','unavailable']).to.include(pm.response.json().data.status));"
                 ]
               }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/store",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "store"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"status\": \"open\",\n    \"opens_at\": null,\n    \"busy\": null,\n    \"paused_until\": null\n  },\n  \"meta\": {\n    \"request_id\": \"da7c3131-6c02-47bc-8f43-6a3617101b2a\"\n  }\n}"
             }
           ]
         },
@@ -670,6 +1620,65 @@
                 ]
               }
             }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/store/busy",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "store",
+                    "busy"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"extra_minutes\": 20,\n  \"minutes\": 60\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"status\": \"busy\",\n    \"opens_at\": null,\n    \"busy\": {\n      \"extra_minutes\": 20,\n      \"until\": \"2026-12-18T00:48:23+00:00\"\n    },\n    \"paused_until\": null\n  },\n  \"meta\": {\n    \"request_id\": \"438e70e1-ae50-4df9-98ec-768899aa9252\"\n  }\n}"
+            }
           ]
         },
         {
@@ -712,6 +1721,52 @@
                 ]
               }
             }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/store/busy",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "store",
+                    "busy"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"status\": \"open\",\n    \"opens_at\": null,\n    \"busy\": null,\n    \"paused_until\": null\n  },\n  \"meta\": {\n    \"request_id\": \"88dd4992-f627-4bbc-90d1-d6a3cfa14605\"\n  }\n}"
+            }
           ]
         },
         {
@@ -745,7 +1800,7 @@
             "description": "Replace until with a time in the future. Without until: paused until you send open.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"closed\",\n  \"until\": \"{{$isoTimestamp}}\",\n  \"reason\": \"Gas cut\"\n}",
+              "raw": "{\n  \"status\": \"closed\",\n  \"until\": \"{{pause_until}}\",\n  \"reason\": \"Gas cut\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -754,6 +1809,16 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Two hours from now: a time in the past is refused (422).",
+                  "pm.variables.set('pause_until', new Date(Date.now() + 2 * 3600 * 1000).toISOString());"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -766,6 +1831,65 @@
                   "pm.test('200 or 422 for a past time', () => pm.expect([200, 422]).to.include(pm.response.code));"
                 ]
               }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/store/status",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "store",
+                    "status"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"closed\",\n  \"until\": \"{{pause_until}}\",\n  \"reason\": \"Gas cut\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"status\": \"paused\",\n    \"opens_at\": null,\n    \"busy\": null,\n    \"paused_until\": \"2026-12-18T01:48:23.685Z\"\n  },\n  \"meta\": {\n    \"request_id\": \"9d863583-7f5e-437a-bd73-5c44df100183\"\n  }\n}"
             }
           ]
         },
@@ -822,6 +1946,65 @@
                 ]
               }
             }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/store/status",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "store",
+                    "status"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"closed\",\n  \"reason\": \"Gas cut\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"status\": \"paused\",\n    \"opens_at\": null,\n    \"busy\": null,\n    \"paused_until\": null\n  },\n  \"meta\": {\n    \"request_id\": \"c454619c-b12f-4b29-8f2f-dbb951f1b1fe\"\n  }\n}"
+            }
           ]
         },
         {
@@ -876,6 +2059,65 @@
                   "pm.test('status 200', () => pm.response.to.have.status(200));"
                 ]
               }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/store/status",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "store",
+                    "status"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"open\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"status\": \"open\",\n    \"opens_at\": null,\n    \"busy\": null,\n    \"paused_until\": null\n  },\n  \"meta\": {\n    \"request_id\": \"a75f47bb-46a6-433e-af08-0d8f4f625963\"\n  }\n}"
             }
           ]
         }
@@ -938,6 +2180,65 @@
                 ]
               }
             }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/items/snooze",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "items",
+                    "snooze"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"plus\": [\n    \"PLU-1001\"\n  ],\n  \"until\": null\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"snoozed\": [\n      \"PLU-1001\"\n    ],\n    \"unsnoozed\": [],\n    \"until\": null,\n    \"not_found\": [],\n    \"not_supported\": [],\n    \"applied\": false\n  },\n  \"meta\": {\n    \"request_id\": \"ed65ea0c-cc2d-4839-a08d-1566dede0e64\"\n  }\n}"
+            }
           ]
         },
         {
@@ -992,6 +2293,65 @@
                   "pm.test('status 200', () => pm.response.to.have.status(200));"
                 ]
               }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/items/unsnooze",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "items",
+                    "unsnooze"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"plus\": [\n    \"PLU-1001\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"snoozed\": [],\n    \"unsnoozed\": [\n      \"PLU-1001\"\n    ],\n    \"until\": null,\n    \"not_found\": [],\n    \"not_supported\": [],\n    \"applied\": false\n  },\n  \"meta\": {\n    \"request_id\": \"f52c9be8-df03-4d73-bdd2-a5cdce61ac9c\"\n  }\n}"
             }
           ]
         }
@@ -1055,11 +2415,75 @@
                   "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
                   "});",
                   "pm.test('status 202', () => pm.response.to.have.status(202));",
-                  "const data = pm.response.json().data;",
-                  "pm.test('queued, with a status address', () => { pm.expect(data.id).to.be.a('string'); pm.expect(data.status_url).to.include('/menu/imports/'); });",
-                  "pm.environment.set('import_id', data.id);"
+                  "const pushed = pm.response.json().data;",
+                  "pm.test('queued, with a status address', () => { pm.expect(pushed.id).to.be.a('string'); pm.expect(pushed.status_url).to.include('/menu/imports/'); });",
+                  "pm.environment.set('import_id', pushed.id);"
                 ]
               }
+            }
+          ],
+          "response": [
+            {
+              "name": "202 Accepted (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/menu?dry_run=true",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "menu"
+                  ],
+                  "query": [
+                    {
+                      "key": "dry_run",
+                      "value": "true"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"currency\": \"CDF\",\n  \"categories\": [\n    {\n      \"external_id\": \"CAT-BURGERS\",\n      \"name\": \"Burgers\",\n      \"position\": 0,\n      \"schedule\": [\n        {\n          \"weekday\": 0,\n          \"starts_at\": \"11:00\",\n          \"ends_at\": \"22:00\"\n        }\n      ]\n    },\n    {\n      \"external_id\": \"CAT-DRINKS\",\n      \"name\": \"Drinks\",\n      \"position\": 1\n    }\n  ],\n  \"option_groups\": [\n    {\n      \"external_id\": \"GRP-EXTRAS\",\n      \"name\": \"Extras\",\n      \"min_select\": 0,\n      \"max_select\": 2,\n      \"options\": [\n        {\n          \"external_id\": \"OPT-CHEESE\",\n          \"name\": \"Cheese\",\n          \"price_centimes\": 50000\n        },\n        {\n          \"external_id\": \"OPT-BACON\",\n          \"name\": \"Bacon\",\n          \"price_centimes\": 100000\n        }\n      ]\n    }\n  ],\n  \"items\": [\n    {\n      \"external_id\": \"PLU-1001\",\n      \"category_external_id\": \"CAT-BURGERS\",\n      \"name\": \"Classic burger\",\n      \"description\": \"Beef, cheddar, tomato, house sauce\",\n      \"price_centimes\": 900000,\n      \"available\": true,\n      \"option_group_external_ids\": [\n        \"GRP-EXTRAS\"\n      ],\n      \"position\": 0\n    },\n    {\n      \"external_id\": \"PLU-1002\",\n      \"category_external_id\": \"CAT-BURGERS\",\n      \"name\": \"Chicken burger\",\n      \"price_centimes\": 850000,\n      \"available\": true,\n      \"option_group_external_ids\": [\n        \"GRP-EXTRAS\"\n      ],\n      \"position\": 1\n    },\n    {\n      \"external_id\": \"PLU-2001\",\n      \"category_external_id\": \"CAT-DRINKS\",\n      \"name\": \"Ginger juice\",\n      \"price_centimes\": 250000,\n      \"available\": false\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Accepted",
+              "code": 202,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "20"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"id\": \"d5aa9307-87d2-4eb4-b7b2-0e37a238befe\",\n    \"status\": \"queued\",\n    \"dry_run\": true,\n    \"summary\": null,\n    \"warnings\": [],\n    \"errors\": null,\n    \"created_at\": \"2026-12-17T23:48:24+00:00\",\n    \"started_at\": null,\n    \"finished_at\": null,\n    \"diff\": null,\n    \"status_url\": \"https://api.tastylife.cd/api/v1/pos/locations/{{location_id}}/menu/imports/d5aa9307-87d2-4eb4-b7b2-0e37a238befe\"\n  },\n  \"meta\": {\n    \"request_id\": \"173afaab-66e6-4e1c-a6aa-e23d6e7549ec\"\n  }\n}"
             }
           ]
         },
@@ -1112,11 +2536,69 @@
                   "    pm.expect(json).to.satisfy((j) => 'data' in j || 'error' in j);",
                   "});",
                   "pm.test('status 202', () => pm.response.to.have.status(202));",
-                  "const data = pm.response.json().data;",
-                  "pm.test('queued, with a status address', () => { pm.expect(data.id).to.be.a('string'); pm.expect(data.status_url).to.include('/menu/imports/'); });",
-                  "pm.environment.set('import_id', data.id);"
+                  "const pushed = pm.response.json().data;",
+                  "pm.test('queued, with a status address', () => { pm.expect(pushed.id).to.be.a('string'); pm.expect(pushed.status_url).to.include('/menu/imports/'); });",
+                  "pm.environment.set('import_id', pushed.id);"
                 ]
               }
+            }
+          ],
+          "response": [
+            {
+              "name": "202 Accepted (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/menu",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "menu"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"currency\": \"CDF\",\n  \"categories\": [\n    {\n      \"external_id\": \"CAT-BURGERS\",\n      \"name\": \"Burgers\",\n      \"position\": 0,\n      \"schedule\": [\n        {\n          \"weekday\": 0,\n          \"starts_at\": \"11:00\",\n          \"ends_at\": \"22:00\"\n        }\n      ]\n    },\n    {\n      \"external_id\": \"CAT-DRINKS\",\n      \"name\": \"Drinks\",\n      \"position\": 1\n    }\n  ],\n  \"option_groups\": [\n    {\n      \"external_id\": \"GRP-EXTRAS\",\n      \"name\": \"Extras\",\n      \"min_select\": 0,\n      \"max_select\": 2,\n      \"options\": [\n        {\n          \"external_id\": \"OPT-CHEESE\",\n          \"name\": \"Cheese\",\n          \"price_centimes\": 50000\n        },\n        {\n          \"external_id\": \"OPT-BACON\",\n          \"name\": \"Bacon\",\n          \"price_centimes\": 100000\n        }\n      ]\n    }\n  ],\n  \"items\": [\n    {\n      \"external_id\": \"PLU-1001\",\n      \"category_external_id\": \"CAT-BURGERS\",\n      \"name\": \"Classic burger\",\n      \"description\": \"Beef, cheddar, tomato, house sauce\",\n      \"price_centimes\": 900000,\n      \"available\": true,\n      \"option_group_external_ids\": [\n        \"GRP-EXTRAS\"\n      ],\n      \"position\": 0\n    },\n    {\n      \"external_id\": \"PLU-1002\",\n      \"category_external_id\": \"CAT-BURGERS\",\n      \"name\": \"Chicken burger\",\n      \"price_centimes\": 850000,\n      \"available\": true,\n      \"option_group_external_ids\": [\n        \"GRP-EXTRAS\"\n      ],\n      \"position\": 1\n    },\n    {\n      \"external_id\": \"PLU-2001\",\n      \"category_external_id\": \"CAT-DRINKS\",\n      \"name\": \"Ginger juice\",\n      \"price_centimes\": 250000,\n      \"available\": false\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Accepted",
+              "code": 202,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "19"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"id\": \"fe4a0a53-f741-4cd4-8dc4-58450aabe40a\",\n    \"status\": \"queued\",\n    \"dry_run\": true,\n    \"summary\": null,\n    \"warnings\": [],\n    \"errors\": null,\n    \"created_at\": \"2026-12-17T23:48:24+00:00\",\n    \"started_at\": null,\n    \"finished_at\": null,\n    \"diff\": null,\n    \"status_url\": \"https://api.tastylife.cd/api/v1/pos/locations/{{location_id}}/menu/imports/fe4a0a53-f741-4cd4-8dc4-58450aabe40a\"\n  },\n  \"meta\": {\n    \"request_id\": \"7c5a880c-f8f0-4be0-afe2-1332469ea1e0\"\n  }\n}"
             }
           ]
         },
@@ -1161,6 +2643,53 @@
                   "pm.test('a known status', () => pm.expect(['queued','running','succeeded','failed']).to.include(pm.response.json().data.status));"
                 ]
               }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/menu/imports/{{import_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "menu",
+                    "imports",
+                    "{{import_id}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "30"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"id\": \"fe4a0a53-f741-4cd4-8dc4-58450aabe40a\",\n    \"status\": \"queued\",\n    \"dry_run\": true,\n    \"summary\": null,\n    \"warnings\": [],\n    \"errors\": null,\n    \"created_at\": \"2026-12-17T23:48:24+00:00\",\n    \"started_at\": null,\n    \"finished_at\": null,\n    \"diff\": null\n  },\n  \"meta\": {\n    \"request_id\": \"5a7d9012-c926-41b1-b871-37efc48c0689\"\n  }\n}"
             }
           ]
         },
@@ -1216,6 +2745,64 @@
                   "pm.test('VALIDATION_FAILED', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_FAILED'));"
                 ]
               }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Content (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/pos/locations/{{location_id}}/menu",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "pos",
+                    "locations",
+                    "{{location_id}}",
+                    "menu"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"categories\": [],\n  \"items\": [\n    {\n      \"external_id\": \"X\",\n      \"category_external_id\": \"NOPE\",\n      \"name\": \"Broken\",\n      \"price_centimes\": 100\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-RateLimit-Limit",
+                  "value": "30"
+                },
+                {
+                  "key": "X-RateLimit-Remaining",
+                  "value": "18"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"Veuillez vérifier les champs signalés.\",\n    \"details\": {\n      \"items.0.category_external_id\": [\n        \"Aucune catégorie de la carte n'a cet external_id.\"\n      ]\n    },\n    \"request_id\": \"9fa4939f-2df4-45c3-921f-fb769f9bcd68\"\n  }\n}"
             }
           ]
         }
@@ -1289,7 +2876,45 @@
               }
             },
             "description": "A sample `order.created` event, signed with `{{webhook_secret}}`. See docs/integrations/pos-api.md, \"Events\"."
-          }
+          },
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{webhook_test_url}}",
+                  "host": [
+                    "{{webhook_test_url}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"schema\": \"pos.order.created.v1\",\n  \"id\": \"{{$guid}}\",\n  \"type\": \"order.created\",\n  \"version\": 1,\n  \"occurred_at\": \"{{$isoTimestamp}}\",\n  \"location_id\": \"{{location_id}}\",\n  \"environment\": \"sandbox\",\n  \"data\": {\n    \"order\": {\n      \"id\": \"0b9c8d7e-6f5a-4b3c-2d1e-0f9a8b7c6d5e\",\n      \"reference\": \"TL-7K2Q9D\",\n      \"status\": \"placed\",\n      \"fulfilment\": \"delivery\",\n      \"placed_at\": \"2026-12-12T11:02:10+00:00\",\n      \"scheduled_for\": null,\n      \"accepted_at\": null,\n      \"ready_at\": null,\n      \"delivered_at\": null,\n      \"cancelled_at\": null,\n      \"estimated_ready_at\": null,\n      \"pos_order_id\": null,\n      \"customer\": {\n        \"first_name\": \"Amani\"\n      },\n      \"items\": [\n        {\n          \"id\": \"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a\",\n          \"menu_item_id\": \"9e8d7c6b-5a4f-4e3d-2c1b-0a9f8e7d6c5b\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"quantity\": 2,\n          \"unit_price_centimes\": 900000,\n          \"line_total_centimes\": 1800000,\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"option_id\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"components\": []\n        }\n      ],\n      \"currency\": \"CDF\",\n      \"totals\": {\n        \"subtotal_centimes\": 1800000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"tax_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"discount_centimes\": 0,\n        \"adjusted_centimes\": 0,\n        \"total_centimes\": 2000000,\n        \"tip_centimes\": 100000\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2100000\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"cancellation\": null\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": "ok"
+            }
+          ]
         },
         {
           "id": "07d1c787-0785-591b-85d2-6cbf0806768e",
@@ -1355,7 +2980,45 @@
               }
             },
             "description": "A sample `order.updated` event, signed with `{{webhook_secret}}`. See docs/integrations/pos-api.md, \"Events\"."
-          }
+          },
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{webhook_test_url}}",
+                  "host": [
+                    "{{webhook_test_url}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"schema\": \"pos.order.updated.v1\",\n  \"id\": \"{{$guid}}\",\n  \"type\": \"order.updated\",\n  \"version\": 1,\n  \"occurred_at\": \"{{$isoTimestamp}}\",\n  \"location_id\": \"{{location_id}}\",\n  \"environment\": \"sandbox\",\n  \"data\": {\n    \"change\": {\n      \"type\": \"status\",\n      \"from\": \"placed\",\n      \"to\": \"accepted\"\n    },\n    \"order\": {\n      \"id\": \"0b9c8d7e-6f5a-4b3c-2d1e-0f9a8b7c6d5e\",\n      \"reference\": \"TL-7K2Q9D\",\n      \"status\": \"accepted\",\n      \"fulfilment\": \"delivery\",\n      \"placed_at\": \"2026-12-12T11:02:10+00:00\",\n      \"scheduled_for\": null,\n      \"accepted_at\": \"2026-12-12T11:03:00+00:00\",\n      \"ready_at\": null,\n      \"delivered_at\": null,\n      \"cancelled_at\": null,\n      \"estimated_ready_at\": null,\n      \"pos_order_id\": null,\n      \"customer\": {\n        \"first_name\": \"Amani\"\n      },\n      \"items\": [\n        {\n          \"id\": \"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a\",\n          \"menu_item_id\": \"9e8d7c6b-5a4f-4e3d-2c1b-0a9f8e7d6c5b\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"quantity\": 2,\n          \"unit_price_centimes\": 900000,\n          \"line_total_centimes\": 1800000,\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"option_id\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"components\": []\n        }\n      ],\n      \"currency\": \"CDF\",\n      \"totals\": {\n        \"subtotal_centimes\": 1800000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"tax_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"discount_centimes\": 0,\n        \"adjusted_centimes\": 0,\n        \"total_centimes\": 2000000,\n        \"tip_centimes\": 100000\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2100000\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"cancellation\": null\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": "ok"
+            }
+          ]
         },
         {
           "id": "7b1cf177-a8e0-5622-a313-c9bbda0507c7",
@@ -1421,7 +3084,45 @@
               }
             },
             "description": "A sample `order.cancelled` event, signed with `{{webhook_secret}}`. See docs/integrations/pos-api.md, \"Events\"."
-          }
+          },
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{webhook_test_url}}",
+                  "host": [
+                    "{{webhook_test_url}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"schema\": \"pos.order.cancelled.v1\",\n  \"id\": \"{{$guid}}\",\n  \"type\": \"order.cancelled\",\n  \"version\": 1,\n  \"occurred_at\": \"{{$isoTimestamp}}\",\n  \"location_id\": \"{{location_id}}\",\n  \"environment\": \"sandbox\",\n  \"data\": {\n    \"order\": {\n      \"id\": \"0b9c8d7e-6f5a-4b3c-2d1e-0f9a8b7c6d5e\",\n      \"reference\": \"TL-7K2Q9D\",\n      \"status\": \"cancelled\",\n      \"fulfilment\": \"delivery\",\n      \"placed_at\": \"2026-12-12T11:02:10+00:00\",\n      \"scheduled_for\": null,\n      \"accepted_at\": null,\n      \"ready_at\": null,\n      \"delivered_at\": null,\n      \"cancelled_at\": \"2026-12-12T11:09:44+00:00\",\n      \"estimated_ready_at\": null,\n      \"pos_order_id\": null,\n      \"customer\": {\n        \"first_name\": \"Amani\"\n      },\n      \"items\": [\n        {\n          \"id\": \"5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a\",\n          \"menu_item_id\": \"9e8d7c6b-5a4f-4e3d-2c1b-0a9f8e7d6c5b\",\n          \"plu\": \"PLU-1001\",\n          \"name\": \"Classic burger\",\n          \"quantity\": 2,\n          \"unit_price_centimes\": 900000,\n          \"line_total_centimes\": 1800000,\n          \"notes\": \"No onions\",\n          \"options\": [\n            {\n              \"option_id\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n              \"plu\": \"OPT-CHEESE\",\n              \"name\": \"Cheese\",\n              \"price_delta_centimes\": 50000\n            }\n          ],\n          \"components\": []\n        }\n      ],\n      \"currency\": \"CDF\",\n      \"totals\": {\n        \"subtotal_centimes\": 1800000,\n        \"delivery_fee_centimes\": 200000,\n        \"small_order_fee_centimes\": 0,\n        \"busy_fee_centimes\": 0,\n        \"tax_centimes\": 0,\n        \"tax_inclusive\": true,\n        \"discount_centimes\": 0,\n        \"adjusted_centimes\": 0,\n        \"total_centimes\": 2000000,\n        \"tip_centimes\": 100000\n      },\n      \"payment\": {\n        \"method\": \"cash\",\n        \"status\": \"cash_on_delivery\",\n        \"cash_to_collect_centimes\": 2100000\n      },\n      \"delivery\": {\n        \"area\": \"Gombe\"\n      },\n      \"cancellation\": {\n        \"code\": \"customer_cancelled\",\n        \"message\": \"You cancelled this order.\"\n      }\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": "ok"
+            }
+          ]
         },
         {
           "id": "5d294351-14ea-5aa4-bc77-8f7d0853330f",
@@ -1487,7 +3188,45 @@
               }
             },
             "description": "A sample `courier.assigned` event, signed with `{{webhook_secret}}`. See docs/integrations/pos-api.md, \"Events\"."
-          }
+          },
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{webhook_test_url}}",
+                  "host": [
+                    "{{webhook_test_url}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"schema\": \"pos.courier.assigned.v1\",\n  \"id\": \"{{$guid}}\",\n  \"type\": \"courier.assigned\",\n  \"version\": 1,\n  \"occurred_at\": \"{{$isoTimestamp}}\",\n  \"location_id\": \"{{location_id}}\",\n  \"environment\": \"sandbox\",\n  \"data\": {\n    \"order_id\": \"0b9c8d7e-6f5a-4b3c-2d1e-0f9a8b7c6d5e\",\n    \"reference\": \"TL-7K2Q9D\",\n    \"stage\": \"assigned\",\n    \"courier\": {\n      \"display_name\": \"Jean K.\",\n      \"vehicle_type\": \"moto\"\n    },\n    \"pickup_eta_at\": \"2026-12-12T11:20:00+00:00\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": "ok"
+            }
+          ]
         },
         {
           "id": "4fdf346b-4de8-54aa-93d4-7b086758d3b5",
@@ -1553,7 +3292,45 @@
               }
             },
             "description": "A sample `courier.arrived` event, signed with `{{webhook_secret}}`. See docs/integrations/pos-api.md, \"Events\"."
-          }
+          },
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{webhook_test_url}}",
+                  "host": [
+                    "{{webhook_test_url}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"schema\": \"pos.courier.arrived.v1\",\n  \"id\": \"{{$guid}}\",\n  \"type\": \"courier.arrived\",\n  \"version\": 1,\n  \"occurred_at\": \"{{$isoTimestamp}}\",\n  \"location_id\": \"{{location_id}}\",\n  \"environment\": \"sandbox\",\n  \"data\": {\n    \"order_id\": \"0b9c8d7e-6f5a-4b3c-2d1e-0f9a8b7c6d5e\",\n    \"reference\": \"TL-7K2Q9D\",\n    \"stage\": \"atRestaurant\",\n    \"courier\": {\n      \"display_name\": \"Jean K.\",\n      \"vehicle_type\": \"moto\"\n    },\n    \"pickup_eta_at\": \"2026-12-12T11:20:00+00:00\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": "ok"
+            }
+          ]
         },
         {
           "id": "56ffc658-fa45-59ed-bc5c-9b8d2cdf4e40",
@@ -1619,7 +3396,45 @@
               }
             },
             "description": "A sample `courier.picked_up` event, signed with `{{webhook_secret}}`. See docs/integrations/pos-api.md, \"Events\"."
-          }
+          },
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{webhook_test_url}}",
+                  "host": [
+                    "{{webhook_test_url}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"schema\": \"pos.courier.picked_up.v1\",\n  \"id\": \"{{$guid}}\",\n  \"type\": \"courier.picked_up\",\n  \"version\": 1,\n  \"occurred_at\": \"{{$isoTimestamp}}\",\n  \"location_id\": \"{{location_id}}\",\n  \"environment\": \"sandbox\",\n  \"data\": {\n    \"order_id\": \"0b9c8d7e-6f5a-4b3c-2d1e-0f9a8b7c6d5e\",\n    \"reference\": \"TL-7K2Q9D\",\n    \"stage\": \"pickedUp\",\n    \"courier\": {\n      \"display_name\": \"Jean K.\",\n      \"vehicle_type\": \"moto\"\n    },\n    \"pickup_eta_at\": null\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": "ok"
+            }
+          ]
         },
         {
           "id": "e97fe5df-9379-5c90-939f-8544cddb7099",
@@ -1685,7 +3500,45 @@
               }
             },
             "description": "A sample `store.status_changed` event, signed with `{{webhook_secret}}`. See docs/integrations/pos-api.md, \"Events\"."
-          }
+          },
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{webhook_test_url}}",
+                  "host": [
+                    "{{webhook_test_url}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"schema\": \"pos.store.status_changed.v1\",\n  \"id\": \"{{$guid}}\",\n  \"type\": \"store.status_changed\",\n  \"version\": 1,\n  \"occurred_at\": \"{{$isoTimestamp}}\",\n  \"location_id\": \"{{location_id}}\",\n  \"environment\": \"sandbox\",\n  \"data\": {\n    \"previous\": \"open\",\n    \"status\": \"busy\",\n    \"opens_at\": null,\n    \"busy\": {\n      \"extra_minutes\": 20,\n      \"until\": \"2026-12-12T13:00:00+00:00\"\n    },\n    \"paused_until\": null\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": "ok"
+            }
+          ]
         },
         {
           "id": "d105ddeb-3ce1-5790-8ce6-cbcdaacccec8",
@@ -1751,7 +3604,45 @@
               }
             },
             "description": "A sample `test.ping` event, signed with `{{webhook_secret}}`. See docs/integrations/pos-api.md, \"Events\"."
-          }
+          },
+          "response": [
+            {
+              "name": "200 OK (sandbox)",
+              "originalRequest": {
+                "method": "POST",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{webhook_test_url}}",
+                  "host": [
+                    "{{webhook_test_url}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"schema\": \"pos.test.ping.v1\",\n  \"id\": \"{{$guid}}\",\n  \"type\": \"test.ping\",\n  \"version\": 1,\n  \"occurred_at\": \"{{$isoTimestamp}}\",\n  \"location_id\": \"{{location_id}}\",\n  \"environment\": \"sandbox\",\n  \"data\": {\n    \"message\": \"This is a test event from TastyLife. Answer 2xx to confirm your endpoint works.\",\n    \"sent_by\": \"tastylife\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": "ok"
+            }
+          ]
         }
       ]
     }

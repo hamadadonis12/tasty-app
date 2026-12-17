@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Pos;
 
+use App\Application\Integrations\PosConnections;
 use App\Application\Integrations\PosOrders;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
@@ -27,7 +28,7 @@ final class PosOrderController extends Controller
 {
     use ResolvesPosConnection;
 
-    public function __construct(private readonly PosOrders $orders) {}
+    public function __construct(private readonly PosOrders $orders, private readonly PosConnections $connections) {}
 
     /**
      * Orders of the location, most recently changed first.
@@ -106,5 +107,22 @@ final class PosOrderController extends Controller
         ]);
 
         return ApiResponse::data($this->orders->status($this->connection($request), $order, (string) $validated['status'], $validated['pos_order_id'] ?? null));
+    }
+
+    /**
+     * Sandbox only: a test order for this location, sent to the POS as
+     * `order.created` like a real one.
+     *
+     * Lets a POS developer try accept, refuse, preparing, ready and picked up
+     * without asking TastyLife for an order. `fulfilment` is `delivery`
+     * (default) or `pickup`. A production location answers 422. The order is
+     * made up: no kitchen, customer or driver ever sees it.
+     */
+    public function simulate(Request $request, string $location): JsonResponse
+    {
+        $validated = $request->validate(['fulfilment' => ['nullable', Rule::in(['delivery', 'pickup'])]]);
+        $link = $this->connections->simulateOrder($this->connection($request), null, (string) ($validated['fulfilment'] ?? 'delivery'));
+
+        return ApiResponse::data($link->sandbox_payload, status: 201);
     }
 }

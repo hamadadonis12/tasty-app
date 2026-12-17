@@ -83,8 +83,18 @@ production the restaurant enters it in its portal. Check every request's
 signature with the signing secret ([how](#checking-the-signature)) and answer
 `2xx` within 5 seconds.
 
-**4. Receive an order and accept it.** Ask for a simulated order (admin
-console, "Simulate order"). You receive `order.created`; accept it:
+**4. Receive an order and accept it.** Make a test order yourself (sandbox
+only):
+
+```bash
+curl -X POST https://api.tastylife.cd/api/v1/pos/locations/$LOCATION/sandbox/orders \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Content-Type: application/json" \
+  -d '{"fulfilment": "delivery"}'
+```
+
+You receive `order.created`, as for a real order; accept it:
 
 ```bash
 curl -X POST https://api.tastylife.cd/api/v1/pos/locations/$LOCATION/orders/$ORDER/accept \
@@ -143,7 +153,7 @@ event says which (`"environment": "sandbox"` or `"production"`), and so does
 | | Sandbox location | Production location |
 |---|---|---|
 | Restaurant | The demo restaurant "TastyLife POS Sandbox" (never shown to customers), or a test branch | A real restaurant branch |
-| Orders | Made up, from "Simulate order" in the admin console. Not real orders: no kitchen, customer or driver sees them | Real customers' orders |
+| Orders | Made up: you make them with `POST /sandbox/orders` (or TastyLife does, "Simulate order" in the admin console). Not real orders: no kitchen, customer or driver sees them | Real customers' orders |
 | Accept, refuse, statuses | Work the same, change only the made-up order, and send you `order.updated` / `order.cancelled` | Change the real order |
 | Busy, pause, store status | Checked and answered, and sent back as `store.status_changed`; nothing changes for customers | Change what customers see |
 | Snooze | Checked and answered (`"applied": false`) | Applied |
@@ -568,6 +578,7 @@ All paths start with `/pos/locations/{location}`.
 | `POST /items/unsnooze` | `{"plus": ["PLU-1001"]}` |
 | `POST /menu` | Send the whole menu (`?dry_run=true` for the diff only) |
 | `GET /menu/imports/{import}` | A menu push's result |
+| `POST /sandbox/orders` | Sandbox only: a test order, sent to you as `order.created`. `fulfilment`: `delivery` (default) or `pickup`. 422 on a production location |
 
 ### Accept an order
 
@@ -871,4 +882,5 @@ Before TastyLife switches you to production locations:
 
 | Date | Change |
 |---|---|
+| 2026-12-18 | `POST /sandbox/orders`: make your own test orders with your sandbox key. The Postman collection runs end to end and has a saved example for every request. |
 | 2026-12-12 | v1 published: locations, order events, courier events, store status, accept/refuse/status, busy mode, pause, snooze, menu push with dry run, sandbox. |

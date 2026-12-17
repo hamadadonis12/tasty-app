@@ -253,6 +253,27 @@ final class PosMenuAndSandboxTest extends TestCase
             ->postJson('/api/v1/admin/integrations/connections/'.$this->connectedProductionId().'/simulate-order')->assertStatus(422);
     }
 
+    #[Test]
+    public function a_pos_makes_its_own_test_order_with_its_sandbox_key(): void
+    {
+        [$connection, $key] = $this->connected(PosConnection::SANDBOX);
+
+        $order = $this->withHeader('Authorization', 'Bearer '.$key)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/pos/locations/{$connection->public_id}/sandbox/orders")
+            ->assertCreated()->json('data');
+
+        $this->assertTrue($order['sandbox']);
+        $this->assertSame('order.created', PartnerWebhookDelivery::query()->sole()->event_type);
+        $this->withHeader('Authorization', 'Bearer '.$key)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/pos/locations/{$connection->public_id}/orders/{$order['id']}/accept", ['prep_minutes' => 10])
+            ->assertOk()->assertJsonPath('data.status', 'accepted');
+
+        // A production key cannot make test orders.
+        [$live, $liveKey] = $this->connected();
+        $this->withHeader('Authorization', 'Bearer '.$liveKey)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/pos/locations/{$live->public_id}/sandbox/orders")->assertStatus(422);
+    }
+
     private function connectedProductionId(): string
     {
         return app(PosConnections::class)->create($this->provider, $this->branch, PosConnection::PRODUCTION, $this->admin)->public_id;
