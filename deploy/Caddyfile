@@ -223,7 +223,7 @@
 
 {$FLEET_HOST} {
 	# The live map loads map pictures from a tile server.
-	import portal {$FLEET_MAP_TILE_ORIGINS:https://*.basemaps.cartocdn.com}
+	import portal {$FLEET_MAP_TILE_ORIGINS:https://tile.openstreetmap.org}
 
 	reverse_proxy fleet:3000 {
 		import proxy_retry

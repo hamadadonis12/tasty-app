@@ -606,8 +606,8 @@ services:
     environment:
       TASTYLIFE_API_URL: http://web:8080/api/v1
       TASTYLIFE_ENVIRONMENT: ${APP_ENV:-production}
-      # The live map's pictures. Empty: CARTO's dark basemap (free with
-      # attribution for modest use). Another provider also needs FLEET_MAP_TILE_ORIGINS.
+      # The live map's pictures. Empty: OpenStreetMap (free, no key; CARTO's
+      # basemaps now need one). Another provider also needs FLEET_MAP_TILE_ORIGINS.
       FLEET_MAP_TILE_URL: ${FLEET_MAP_TILE_URL:-}
       FLEET_MAP_ATTRIBUTION: ${FLEET_MAP_ATTRIBUTION:-}
     restart: unless-stopped
@@ -833,7 +833,7 @@ services:
       # And the restaurant portal's branch map (staging report, S13).
       OWNER_MAP_TILE_ORIGINS: ${OWNER_MAP_TILE_ORIGINS:-https://tile.openstreetmap.org}
       # And the fleet portal's live map.
-      FLEET_MAP_TILE_ORIGINS: ${FLEET_MAP_TILE_ORIGINS:-https://*.basemaps.cartocdn.com}
+      FLEET_MAP_TILE_ORIGINS: ${FLEET_MAP_TILE_ORIGINS:-https://tile.openstreetmap.org}
     volumes:
       # The Caddyfile is in the image (so a release can tell whether it
       # changed); the block list and per-environment snippets are mounted, so

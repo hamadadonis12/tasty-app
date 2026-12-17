@@ -73,9 +73,11 @@ sessions. English and French; French is the default.
   named; book and cancel shifts; set the drivers needed per hour.
 - **Cash and payouts** and **Team**: owners only.
 
-The live map's pictures come from CARTO's dark basemap by default (free with
-attribution for modest use). Set `FLEET_MAP_TILE_URL`, `FLEET_MAP_ATTRIBUTION`
-and Caddy's `FLEET_MAP_TILE_ORIGINS` for a provider under contract.
+The live map's pictures come from OpenStreetMap by default (free, no key, for
+low traffic with the credit shown), dimmed in dark mode. CARTO's basemaps, the
+first default, now need a key: without one every picture reads "API key
+required". Set `FLEET_MAP_TILE_URL`, `FLEET_MAP_ATTRIBUTION` and Caddy's
+`FLEET_MAP_TILE_ORIGINS` for a provider under contract.
 
 ## Setting it up
 

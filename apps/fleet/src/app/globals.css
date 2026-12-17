@@ -488,6 +488,11 @@ dialog.sheet::backdrop {
   font-family: var(--ui);
 }
 
+/* OpenStreetMap has no dark pictures: dim them in dark mode (live-map.tsx). */
+[data-tiles="dim"] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.6);
+}
+
 .live .leaflet-control-attribution {
   background: var(--panel);
   color: var(--ink-3);

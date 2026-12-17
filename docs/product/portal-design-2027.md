@@ -51,8 +51,8 @@ what it does.
 
 - Was dark only. Now light by default, with the dark command-centre look as the dark choice. Every
   hard-coded colour was replaced by a variable with a light and a dark value.
-- The map pictures follow the mode: CARTO "positron" in light, "dark matter" in dark. A provider set with
-  `FLEET_MAP_TILE_URL` is used as given.
+- The map pictures follow the mode: OpenStreetMap in light, the same pictures dimmed in dark (CARTO's
+  "positron" and "dark matter" now need a key). A provider set with `FLEET_MAP_TILE_URL` is used as given.
 - The picture beside sign-in stays dark in both modes (`.theme-dark`).
 
 ## Checking it

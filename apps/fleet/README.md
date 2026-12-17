@@ -17,4 +17,4 @@ pnpm --filter fleet test
 
 Settings: `TASTYLIFE_API_URL` (required in production), `FLEET_MAP_TILE_URL`
 and `FLEET_MAP_ATTRIBUTION` (a map provider under contract; the default is
-CARTO's dark basemap, free with attribution for modest use).
+OpenStreetMap, free for low traffic with the credit shown).

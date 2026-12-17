@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 
-import { DEFAULT_CENTRE } from "@/lib/map-tiles";
+import { DEFAULT_CENTRE, DEFAULT_TILE_URL } from "@/lib/map-tiles";
 import { bearing, colourOf, deliveryOf, nextStop } from "@/lib/live";
 import { initials } from "@/lib/format";
 import type { LiveSnapshot } from "@/lib/types";
@@ -39,11 +39,13 @@ function escape(text: string): string {
  * and the view fits the drivers once, then stays where the dispatcher put it.
  */
 /**
- * The map pictures follow light and dark: the default CARTO basemap has a
- * light twin ("positron"), used unless the page is dark. A provider set
- * with FLEET_MAP_TILE_URL is used as given.
+ * The map pictures follow light and dark. OpenStreetMap, the default, has no
+ * dark set, so in dark mode its pictures are dimmed with a filter
+ * (globals.css, `[data-tiles="dim"]`). A CARTO address set with
+ * FLEET_MAP_TILE_URL switches to its light twin ("positron") unless the page
+ * is dark; any other provider is used as given.
  */
-function useThemedTiles(tileUrl: string): string {
+function useThemedTiles(tileUrl: string): { url: string; dim: boolean } {
   const [dark, setDark] = useState(false);
   useEffect(() => {
     const read = () => setDark(document.documentElement.getAttribute("data-theme") === "dark");
@@ -52,12 +54,15 @@ function useThemedTiles(tileUrl: string): string {
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => watch.disconnect();
   }, []);
-  return dark ? tileUrl : tileUrl.replace("/dark_all/", "/light_all/");
+  return {
+    url: dark ? tileUrl : tileUrl.replace("/dark_all/", "/light_all/"),
+    dim: dark && tileUrl === DEFAULT_TILE_URL,
+  };
 }
 
 export function LiveMap(props: Props) {
   const { onSelect, attribution } = props;
-  const tileUrl = useThemedTiles(props.tileUrl);
+  const { url: tileUrl, dim } = useThemedTiles(props.tileUrl);
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
   const layer = useRef<Leaflet.LayerGroup | null>(null);
@@ -78,7 +83,8 @@ export function LiveMap(props: Props) {
       leaflet.current = L;
       map.current = L.map(box.current, { zoomControl: false, attributionControl: true }).setView(DEFAULT_CENTRE, 13);
       L.control.zoom({ position: "bottomright" }).addTo(map.current);
-      L.tileLayer(tileUrl, { attribution, maxZoom: 19, subdomains: "abcd", detectRetina: true }).addTo(map.current);
+      // OpenStreetMap's volunteer servers: no doubled-up retina requests (its usage policy).
+      L.tileLayer(tileUrl, { attribution, maxZoom: 19, subdomains: "abcd", detectRetina: tileUrl !== DEFAULT_TILE_URL }).addTo(map.current);
       layer.current = L.layerGroup().addTo(map.current);
       draw(L, map.current, layer.current, latest.current, fitted, (id) => select.current(id));
     });
@@ -98,7 +104,7 @@ export function LiveMap(props: Props) {
     }
   });
 
-  return <div ref={box} className="absolute inset-0" role="application" aria-label="Live map" />;
+  return <div ref={box} className="absolute inset-0" role="application" aria-label="Live map" data-tiles={dim ? "dim" : undefined} />;
 }
 
 /** Redraws every marker and line from the latest snapshot. */
