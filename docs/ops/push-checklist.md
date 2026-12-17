@@ -36,7 +36,8 @@ has no Firebase key").
 
    ```bash
    scp tastylife-staging-firebase.json root@SERVER:/opt/tastylife-staging/deploy/secrets/firebase.json
-   ssh root@SERVER 'chmod 600 /opt/tastylife-staging/deploy/secrets/firebase.json'
+   ssh root@SERVER 'chown root:1000 /opt/tastylife-staging/deploy/secrets/firebase.json && chmod 640 /opt/tastylife-staging/deploy/secrets/firebase.json'
+   # group 1000 is the push service's node user; root-only (600) and it cannot read the key
    ```
 3. In the settings file (`deploy/.env.staging` for staging, `deploy/.env`
    for production, or its SOPS form, [secrets.md](secrets.md)) set:

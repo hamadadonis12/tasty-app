@@ -18,9 +18,11 @@ Trivy's) fails a pull request that contains one.
 
 Protection:
 
-- `deploy/`, `deploy/secrets/` and the backup folder are owned by root,
-  mode 700 (Ansible); the settings file must be mode 600 - **every deploy
-  script refuses to run if anyone else can read it**.
+- `deploy/` and the backup folder are owned by root, mode 700 (Ansible); the
+  settings file must be mode 600 - **every deploy script refuses to run if
+  anyone else can read it**. `deploy/secrets/` is root and group 1000, mode
+  750, its files 640: the push service runs as its node user (uid and gid
+  1000) and must read them. `deploy/release.sh` sets this on every release.
 - Each container receives only what it needs: the API gets no Firebase or
   Huawei keys; the push service gets no database password; the monitoring
   containers get only their own read-only database account.
@@ -125,7 +127,7 @@ release. Live connections reconnect.
 ### Firebase (deploy/secrets/firebase.json)
 
 Firebase console > Project settings > Service accounts > Generate new private
-key; replace the file (mode 600), `deploy/tl restart push-notifications`, then
+key; replace the file (`chown root:1000`, mode 640), `deploy/tl restart push-notifications`, then
 delete the old key in the Google Cloud console (IAM > Service accounts > Keys).
 
 ### Huawei Push Kit (HMS_CLIENT_SECRET)

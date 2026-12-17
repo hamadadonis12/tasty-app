@@ -28,7 +28,7 @@ decision.
       Without them production refuses to send sign-in codes.
 - [ ] **Mail**: `MAIL_*` values for a real sender (password reset, statements).
 - [ ] **Push**: the Firebase service-account file for `FCM_CREDENTIALS`
-      (`deploy/secrets/`, mode 600).
+      (`deploy/secrets/`, root and group 1000, mode 640: the push service reads it).
 - [ ] **Error tracking**: Sentry DSNs for the API (`SENTRY_LARAVEL_DSN`) and
       the push service (`SENTRY_DSN`); the phone apps get theirs at build
       time (`docs/ops/mobile-release.md`).
