@@ -1170,5 +1170,11 @@
   "auth.asideHeading": "Toutes les commandes sur un seul rail.",
   "auth.asideDetail": "Acceptez, préparez et remettez depuis le passe. Menu, horaires et paiements à portée de main.",
   "auth.ticketItemOne": "Cheese burger",
-  "auth.ticketItemTwo": "Frites"
+  "auth.ticketItemTwo": "Frites",
+  "theme.label": "Apparence",
+  "theme.system": "Automatique",
+  "theme.light": "Clair",
+  "theme.dark": "Sombre",
+  "nav.store": "Établissement",
+  "shell.storeNav": "Pages de l’établissement"
 }

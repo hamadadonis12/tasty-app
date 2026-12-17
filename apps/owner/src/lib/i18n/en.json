@@ -1170,5 +1170,11 @@
   "auth.asideHeading": "Every order on one rail.",
   "auth.asideDetail": "Accept, cook and hand over from the pass. Your menu, hours and payments are a tap away.",
   "auth.ticketItemOne": "Cheese burger",
-  "auth.ticketItemTwo": "Fries"
+  "auth.ticketItemTwo": "Fries",
+  "theme.label": "Appearance",
+  "theme.system": "Automatic",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "nav.store": "Store",
+  "shell.storeNav": "Store pages"
 }

@@ -21,21 +21,26 @@ export type ShellGroup = { label: string | null; items: ShellItem[] };
 /** The entries kept on a phone's bottom bar; everything else is under "More". */
 const PHONE_BAR = ["/", "/orders", "/menu"];
 
+/** The store's own pages, under one "Store" tab on a computer or tablet. */
+export const STORE_PAGES = ["/hours", "/listing", "/integrations", "/compliance", "/setup"];
+/** Reached from the person's menu rather than a tab. */
+const MENU_ONLY = ["/account"];
+
 /**
- * The frame round every page (portal design 2026).
+ * The frame round every page (portal design 2027).
  *
- * - A side rail with words, grouped Service / Business / Settings. Wide on a
- *   laptop; on a tablet the words sit under the icons so the order board
- *   keeps its width; on a phone it becomes a bottom bar with Today, Orders,
- *   Menu and More.
- * - A top bar: which restaurant and branch, then the store status, then
- *   sound, notifications and the person.
+ * - One bar across the top: the logo, which restaurant and branch, the pages
+ *   as tabs, then the store status, sound, notifications and the person.
+ *   The store's own pages (hours, listing, till, documents, setup) sit under
+ *   one "Store" tab, with their own row of tabs below the bar.
+ * - On a phone the tabs become a bottom bar with Today, Orders, Menu and More.
  *
  * Every target is at least 40 px, for fingers in a kitchen.
  */
 export function AppShell({
   brandName,
   brandDetail,
+  storeLabel,
   groups,
   topLeft,
   topRight,
@@ -44,6 +49,8 @@ export function AppShell({
 }: {
   brandName: string;
   brandDetail: string;
+  /** The name of the tab holding the store's own pages. */
+  storeLabel: string;
   groups: ShellGroup[];
   topLeft?: React.ReactNode;
   topRight?: React.ReactNode;
@@ -69,44 +76,75 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKey);
   }, [more]);
 
+  // The tabs: every page in menu order, the store's pages folded into one tab
+  // placed before Staff (or last).
+  const storeItems = all.filter((i) => STORE_PAGES.includes(i.href));
+  const tabs: { item: ShellItem; children: ShellItem[] }[] = all
+    .filter((i) => !STORE_PAGES.includes(i.href) && !MENU_ONLY.includes(i.href))
+    .map((item) => ({ item, children: [] }));
+  if (storeItems.length > 0) {
+    const store = { item: { ...storeItems[0], label: storeLabel, icon: "store" as IconName }, children: storeItems };
+    const staff = tabs.findIndex((tab) => tab.item.href === "/staff");
+    tabs.splice(staff >= 0 ? staff : tabs.length, 0, store);
+  }
+  const openTab = tabs.find((tab) => tab.item.href === active || tab.children.some((c) => c.href === active));
+
   const badge = (href: string) => (href === "/orders" && pending > 0 ? pending : null);
   const phoneItems = PHONE_BAR.map((href) => all.find((i) => i.href === href)).filter((i): i is ShellItem => Boolean(i));
 
   return (
-    <div className="w-full flex-1 md:flex">
-      {/* The rail: words under icons on a tablet, beside them from 1280 px. */}
-      <aside className="sticky top-0 hidden h-dvh w-[var(--tl-rail-compact)] shrink-0 flex-col border-r border-line bg-surface md:flex xl:w-[var(--tl-rail-wide)] print:hidden">
-        <div className="flex min-h-[var(--tl-topbar-height)] items-center justify-center border-b border-line px-3 xl:justify-start xl:px-5">
-          <Link href="/" className="flex min-w-0 items-center gap-2" aria-label={`${brandName}, ${brandDetail}`}>
-            <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-[3px] bg-brand" />
-            <span className="font-display text-lg font-semibold leading-none tracking-tight text-ink max-xl:hidden">{brandName}</span>
-            <span className="font-display text-sm font-semibold leading-none text-ink xl:hidden">TL</span>
-          </Link>
-        </div>
-        <nav aria-label={t("shell.mainNav")} className="flex-1 overflow-y-auto px-2 py-3 xl:px-3">
-          {groups.map((group, index) => (
-            <div key={group.label ?? index} className={index > 0 ? "mt-3 border-t border-line pt-3 xl:mt-5 xl:border-0 xl:pt-0" : ""}>
-              {group.label && (
-                <p className="px-3 pb-1.5 text-[0.8125rem] font-medium text-ink-subtle max-xl:sr-only">{group.label}</p>
-              )}
-              <ul className="space-y-0.5">
-                {group.items.map((item) => (
-                  <li key={item.href}>
-                    <RailLink item={item} current={item.href === active} badge={badge(item.href)} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
-      </aside>
-
+    <div className="flex w-full flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 border-b border-line bg-surface print:hidden">
-          <div className="flex min-h-[var(--tl-topbar-height)] items-center gap-2 px-3 sm:gap-3 sm:px-4 lg:px-6">
-            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">{topLeft}</div>
-            <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">{topRight}</div>
+          <div className="flex min-h-16 items-center gap-3 px-3 sm:px-4 lg:gap-5 lg:px-6">
+            <Link href="/" className="flex shrink-0 items-center" aria-label={`${brandName}, ${brandDetail}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/logo.png" alt="" width={48} height={40} className="h-10 w-12 dark:hidden" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/logo-light.png" alt="" width={48} height={40} className="hidden h-10 w-12 dark:block" />
+            </Link>
+            <span aria-hidden="true" className="hidden h-7 w-px bg-line sm:block" />
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">{topLeft}</div>
+            <nav aria-label={t("shell.mainNav")} className="hidden min-w-0 flex-1 self-stretch overflow-x-auto md:flex">
+              <ul className="flex items-stretch gap-5 xl:gap-6">
+                {tabs.map(({ item, children }) => {
+                  const current = item.href === active || children.some((c) => c.href === active);
+                  const count = badge(item.href);
+                  return (
+                    <li key={item.href} className="flex">
+                      <Link
+                        href={item.href}
+                        aria-current={current ? "page" : undefined}
+                        className={`flex items-center gap-1.5 whitespace-nowrap text-[0.875rem] transition-colors motion-reduce:transition-none ${
+                          current ? "font-semibold text-ink shadow-[inset_0_-2px_0_var(--tl-brand)]" : "text-ink-muted hover:text-ink"
+                        }`}
+                      >
+                        {item.label}
+                        {count !== null && <Count value={count} />}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+            <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">{topRight}</div>
           </div>
+          {openTab && openTab.children.length > 1 && (
+            <nav aria-label={t("shell.storeNav")} className="hidden gap-1 overflow-x-auto border-t border-line px-3 py-2 sm:px-4 md:flex lg:px-6">
+              {openTab.children.map((child) => (
+                <Link
+                  key={child.href}
+                  href={child.href}
+                  aria-current={child.href === active ? "page" : undefined}
+                  className={`flex min-h-9 items-center whitespace-nowrap rounded-full px-3.5 text-[0.84rem] ${
+                    child.href === active ? "bg-ink font-semibold text-paper" : "text-ink-muted hover:bg-muted hover:text-ink"
+                  }`}
+                >
+                  {child.label}
+                </Link>
+              ))}
+            </nav>
+          )}
           {below}
         </header>
 
@@ -138,7 +176,7 @@ export function AppShell({
 
       {more && (
         <div className="fixed inset-0 z-50 md:hidden print:hidden" role="dialog" aria-modal="true" aria-label={t("shell.mainNav")}>
-          <button type="button" aria-label={t("shell.closeMenu")} onClick={() => setMore(false)} className="tl-fade-in absolute inset-0 bg-[#17201b]/40" />
+          <button type="button" aria-label={t("shell.closeMenu")} onClick={() => setMore(false)} className="tl-fade-in absolute inset-0 bg-black/40" />
           <div
             className="tl-sheet-in absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-sheet border-t border-line bg-surface px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2 shadow-lg"
             onClick={(e) => {
@@ -189,23 +227,6 @@ function Count({ value, className = "" }: { value: number; className?: string })
     <span className={`inline-flex min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[0.75rem] font-semibold leading-5 text-on-primary tabular-nums ${className}`}>
       {value > 99 ? "99+" : value}
     </span>
-  );
-}
-
-function RailLink({ item, current, badge }: { item: ShellItem; current: boolean; badge: number | null }) {
-  return (
-    <Link
-      href={item.href}
-      aria-current={current ? "page" : undefined}
-      className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-control px-1 text-center text-[0.75rem] font-medium leading-tight transition-colors motion-reduce:transition-none xl:min-h-10 xl:flex-row xl:justify-start xl:gap-3 xl:px-3 xl:text-left xl:text-[0.9375rem] ${
-        current ? "bg-brand-soft text-ink" : "text-ink-muted hover:bg-muted hover:text-ink"
-      }`}
-    >
-      {current && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-brand" />}
-      <Icon name={item.icon} size={20} className={`shrink-0 ${current ? "text-brand-text" : ""}`} />
-      <span className="w-full truncate xl:w-auto xl:flex-1">{item.label}</span>
-      {badge !== null && <Count value={badge} className="absolute right-1.5 top-1.5 xl:static" />}
-    </Link>
   );
 }
 

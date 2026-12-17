@@ -3,9 +3,7 @@ import type { Metadata } from "next";
 import { EnvironmentBanner } from "@/components/environment-banner";
 import { I18nProvider } from "@/components/i18n-provider";
 import { getLocale } from "@/lib/i18n/server";
-
-import "@fontsource-variable/instrument-sans";
-import "@fontsource-variable/bricolage-grotesque";
+import { THEME_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
 
@@ -18,7 +16,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getLocale();
 
   return (
-    <html lang={locale}>
+    // data-theme is set by the script before React starts (light unless dark was chosen).
+    <html lang={locale} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       {/* A column the height of the window: the staging band takes its own
           height and the page fills what is left, so a short page such as
           sign-in no longer scrolls by the band's height (staging report,

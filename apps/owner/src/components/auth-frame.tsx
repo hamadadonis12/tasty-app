@@ -22,13 +22,13 @@ export function AuthFrame({
 }) {
   return (
     <div className="flex w-full flex-1 flex-col lg:flex-row">
-      <section aria-hidden="true" className="hidden flex-col justify-between bg-[#17201b] px-12 py-10 text-[#ecf1ee] lg:flex lg:w-[44%] xl:w-[40%]">
+      <section aria-hidden="true" className="hidden flex-col justify-between relative overflow-hidden bg-[#1f1a14] bg-[radial-gradient(circle_at_30%_25%,rgb(255_153_48_/_0.4),transparent_55%)] px-12 py-10 text-[#f7f4f0] lg:flex lg:w-[44%] xl:w-[40%]">
         <p className="flex items-center gap-2 font-display text-xl font-semibold">
-          <span className="h-3.5 w-3.5 rounded-[3px] bg-brand" />
-          TastyLife
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-light.png" alt="" width={58} height={48} className="h-12 w-[58px]" />
         </p>
         <div>
-          <div className="h-1 rounded-full bg-[#ecf1ee]/25" />
+          <div className="h-1 rounded-full bg-[#f7f4f0]/25" />
           <div className="mt-4 flex gap-4">
             <FakeTicket number="TL-8812" time="1:42" items={aside.ticketItems} button={aside.ticketButton} />
             <div className="hidden xl:block xl:flex-1">
@@ -36,7 +36,7 @@ export function AuthFrame({
             </div>
           </div>
           <p className="mt-10 max-w-sm font-display text-[1.75rem] font-semibold leading-tight">{aside.heading}</p>
-          <p className="mt-2 max-w-sm text-[0.9375rem] text-[#ecf1ee]/70">{aside.detail}</p>
+          <p className="mt-2 max-w-sm text-[0.9375rem] text-[#f7f4f0]/70">{aside.detail}</p>
         </div>
         <span />
       </section>
@@ -44,8 +44,10 @@ export function AuthFrame({
       <main className="flex flex-1 flex-col justify-center px-4 py-10 sm:px-8">
         <div className={`mx-auto w-full ${wide ? "max-w-2xl" : "max-w-[26rem]"}`}>
           <p className="mb-8 flex items-center gap-2 font-display text-lg font-semibold lg:hidden">
-            <span aria-hidden="true" className="h-3 w-3 rounded-[3px] bg-brand" />
-            TastyLife
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/logo.png" alt="" width={48} height={40} className="h-10 w-12 dark:hidden" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/logo-light.png" alt="" width={48} height={40} className="hidden h-10 w-12 dark:block" />
           </p>
           <h1 className="tl-title">{title}</h1>
           {intro && <p className="mt-1.5 text-[0.9375rem] text-ink-muted">{intro}</p>}
