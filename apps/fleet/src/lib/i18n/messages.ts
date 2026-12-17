@@ -29,6 +29,10 @@ export const en = {
   "common.none": "None",
   "common.today": "Today",
   "language.switch": "Français",
+  "theme.label": "Appearance",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "theme.system": "Automatic",
 
   "login.title": "Sign in to your fleet",
   "login.intro": "Run your drivers, shifts and cash for TastyLife.",
@@ -305,6 +309,10 @@ export const fr: Record<MessageKey, string> = {
   "common.none": "Aucun",
   "common.today": "Aujourd'hui",
   "language.switch": "English",
+  "theme.label": "Apparence",
+  "theme.light": "Clair",
+  "theme.dark": "Sombre",
+  "theme.system": "Automatique",
 
   "login.title": "Connectez-vous à votre flotte",
   "login.intro": "Gérez vos livreurs, créneaux et espèces pour TastyLife.",

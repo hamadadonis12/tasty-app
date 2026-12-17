@@ -12,14 +12,14 @@ export function AuthFrame({ title, intro, t, children }: { title: string; intro:
         <div className="w-full max-w-[400px]">
           <div className="mb-10 flex items-center gap-2.5">
             <div className="display flex h-[38px] w-[38px] items-center justify-center rounded-[11px] bg-saffron text-[19px] text-ground">T</div>
-            <div className="display text-[18px] text-white">{t("brand.name")}</div>
+            <div className="display text-[18px] text-strong">{t("brand.name")}</div>
           </div>
-          <h1 className="display m-0 text-[32px] leading-tight text-white">{title}</h1>
+          <h1 className="display m-0 text-[32px] leading-tight text-strong">{title}</h1>
           <p className="mt-2 mb-8 text-[15px] leading-relaxed text-ink-2">{intro}</p>
           {children}
         </div>
       </div>
-      <div className="relative hidden overflow-hidden border-l border-[#18262f] bg-map lg:block" aria-hidden="true">
+      <div className="theme-dark relative hidden overflow-hidden border-l border-line bg-[#0e1a22] lg:block" aria-hidden="true">
         <svg viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
           <path d="M-20 120 C 120 60, 260 170, 420 120 S 620 40, 640 90 L 640 -20 L -20 -20 Z" fill="#0B2633" />
           <g stroke="#17262F" strokeWidth="1.2" fill="none">
@@ -30,7 +30,7 @@ export function AuthFrame({ title, intro, t, children }: { title: string; intro:
               <path key={`v${i}`} d={`M${i * 42} 140 L ${i * 42 + 60} 820`} />
             ))}
           </g>
-          <path d="M-20 700 C 160 560, 300 480, 460 450 S 600 400, 640 380" stroke="#2C4655" strokeWidth="9" fill="none" strokeLinecap="round" />
+          <path d="M-20 700 C 160 560, 300 480, 460 450 S 600 400, 640 380" stroke="var(--bar)" strokeWidth="9" fill="none" strokeLinecap="round" />
           <path d="M150 260 L 210 340 L 330 380 L 450 430" stroke="#FF9930" strokeWidth="8" opacity=".3" fill="none" strokeLinecap="round" />
           <path d="M150 260 L 210 340 L 330 380 L 450 430" stroke="#FF9930" strokeWidth="3" fill="none" strokeLinecap="round" />
           <path d="M260 520 L 340 490 L 390 560 L 480 610" stroke="#4CC9A0" strokeWidth="3" fill="none" strokeLinecap="round" />

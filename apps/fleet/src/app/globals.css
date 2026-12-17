@@ -1,32 +1,78 @@
 @import "tailwindcss";
-@import "@fontsource-variable/bricolage-grotesque";
-@import "@fontsource-variable/instrument-sans";
+@import "@fontsource-variable/geist";
 @import "leaflet/dist/leaflet.css";
 
 /*
- * TastyLife Fleet: a dark command-centre look (approved design, Dec 2026).
- * One ground colour, glass panels floating over the live map, TastyLife's
- * saffron for the brand and the thing that matters most on a screen, and
+ * TastyLife Fleet (portal design 2027). Light by default, like the other
+ * portals; the dark command-centre look when chosen under the menu (kept on
+ * this computer, set on <html data-theme> before the page is drawn).
+ * Saffron for the brand and the thing that matters most on a screen, and
  * three status colours used for nothing else: mint (moving, fine), amber
  * (needs a look), tomato (late, over a limit).
  */
 :root {
-  --ground: #0b151c;
-  --map: #0e1a22;
-  --panel: rgba(16, 28, 37, 0.86);
-  --panel-solid: #101c25;
-  --raised: #132330;
-  --line: #22343f;
-  --line-soft: #18262f;
-  --ink: #e8eef2;
-  --ink-2: #8fa1ad;
-  --ink-3: #6f818d;
+  --ground: #f2f3f5;
+  --map: #e9ebee;
+  --panel: rgba(255, 255, 255, 0.94);
+  --panel-solid: #ffffff;
+  --raised: #f0f1f4;
+  --hover: #f0f1f4;
+  --current: #fff4e8;
+  --line: #e4e6ea;
+  --line-soft: #eef0f3;
+  --line-strong: #d8dbe0;
+  --track: #e9ebee;
+  --bar: #c5c9d0;
+  --shift: #fff4e8;
+  --avatar: #e6e8ec;
+  --strong: #0e0f11;
+  --ink: #23262c;
+  --ink-2: #5e636c;
+  --ink-3: #6e737b;
   --saffron: #ff9930;
-  --mint: #4cc9a0;
-  --amber: #f5a524;
-  --tomato: #f2545b;
-  --display: "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif;
-  --ui: "Instrument Sans Variable", "Instrument Sans", system-ui, sans-serif;
+  --saffron-hover: #f2861a;
+  --on-saffron: #0e0f11;
+  --saffron-text: #a35a00;
+  --mint: #0e7a44;
+  --amber: #9a5b00;
+  --tomato: #c4262e;
+  --tomato-text: #b42318;
+  --mint-text: #0e7a44;
+  --overlay: rgba(14, 15, 17, 0.45);
+  --display: "Geist Variable", system-ui, sans-serif;
+  --ui: "Geist Variable", system-ui, sans-serif;
+  color-scheme: light;
+}
+
+/* `.theme-dark` keeps one part dark in light mode (the map art beside sign-in). */
+:root[data-theme="dark"],
+.theme-dark {
+  --ground: #0b0c0e;
+  --map: #101214;
+  --panel: rgba(20, 22, 25, 0.9);
+  --panel-solid: #141619;
+  --raised: #1d2024;
+  --hover: #1a1c20;
+  --current: #2a2116;
+  --line: #23262c;
+  --line-soft: #1b1e22;
+  --line-strong: #2e3238;
+  --track: #1d2024;
+  --bar: #3a3f47;
+  --shift: #2a2116;
+  --avatar: #2a2d33;
+  --strong: #ffffff;
+  --ink: #f2f3f5;
+  --ink-2: #b4b8c0;
+  --ink-3: #9aa0a8;
+  --saffron-hover: #ffad5c;
+  --saffron-text: #ffb566;
+  --mint: #3dd68c;
+  --amber: #ffb020;
+  --tomato: #ff7a7f;
+  --tomato-text: #ffb3b6;
+  --mint-text: #a6ecd3;
+  --overlay: rgba(0, 0, 0, 0.65);
   color-scheme: dark;
 }
 
@@ -36,6 +82,10 @@
   --color-raised: var(--raised);
   --color-line: var(--line);
   --color-ink: var(--ink);
+  --color-strong: var(--strong);
+  --color-hover: var(--hover);
+  --color-avatar: var(--avatar);
+  --color-track: var(--track);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
   --color-saffron: var(--saffron);
@@ -75,7 +125,7 @@ a {
 .display {
   font-family: var(--display);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 /* --- The frame ----------------------------------------------------------- */
@@ -88,9 +138,10 @@ a {
 .rail {
   position: sticky;
   top: 0;
-  flex: 0 0 228px;
+  flex: 0 0 236px;
   height: 100vh;
-  border-right: 1px solid var(--line-soft);
+  background: var(--panel-solid);
+  border-right: 1px solid var(--line);
   padding: 20px 14px;
   display: flex;
   flex-direction: column;
@@ -109,14 +160,14 @@ a {
 }
 
 .rail-link:hover {
-  background: #15232d;
-  color: #fff;
+  background: var(--hover);
+  color: var(--strong);
 }
 
 .rail-link[aria-current="page"] {
-  background: #162733;
-  color: #fff;
-  box-shadow: inset 2px 0 0 var(--saffron);
+  background: var(--saffron);
+  color: var(--on-saffron);
+  font-weight: 600;
 }
 
 .page {
@@ -156,13 +207,13 @@ a {
   background: var(--panel);
   backdrop-filter: blur(14px);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 20px;
 }
 
 .card {
   background: var(--panel-solid);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 20px;
 }
 
 .well {
@@ -180,8 +231,8 @@ a {
   gap: 8px;
   height: 40px;
   padding: 0 16px;
-  border-radius: 10px;
-  border: 1px solid #2c4250;
+  border-radius: 11px;
+  border: 1px solid var(--line-strong);
   background: var(--raised);
   color: var(--ink);
   font: 500 13px var(--ui);
@@ -191,7 +242,7 @@ a {
 }
 
 .btn:hover {
-  background: #183040;
+  background: var(--hover);
 }
 
 .btn:disabled {
@@ -202,18 +253,18 @@ a {
 .btn-primary {
   border: 0;
   background: var(--saffron);
-  color: var(--ground);
+  color: var(--on-saffron);
   font-weight: 600;
 }
 
 .btn-primary:hover {
-  background: #ffa94f;
+  background: var(--saffron-hover);
 }
 
 .btn-danger {
-  border-color: rgba(242, 84, 91, 0.45);
-  color: #ffb3b6;
-  background: rgba(242, 84, 91, 0.08);
+  border-color: color-mix(in oklab, var(--tomato) 45%, transparent);
+  color: var(--tomato-text);
+  background: color-mix(in oklab, var(--tomato) 8%, transparent);
 }
 
 .btn-sm {
@@ -268,9 +319,9 @@ textarea.input {
 }
 
 .chip[aria-current="true"] {
-  background: #1b2d39;
-  color: #fff;
-  border-color: #2c4250;
+  background: var(--strong);
+  color: var(--ground);
+  border-color: var(--strong);
 }
 
 .tab {
@@ -286,8 +337,9 @@ textarea.input {
 }
 
 .tab[aria-selected="true"] {
-  background: #1b2d39;
-  color: #fff;
+  background: var(--panel-solid);
+  box-shadow: 0 1px 2px rgba(14, 15, 17, 0.08);
+  color: var(--strong);
   font-weight: 600;
 }
 
@@ -304,23 +356,23 @@ textarea.input {
 
 .badge-mint {
   color: var(--mint);
-  background: rgba(76, 201, 160, 0.12);
+  background: color-mix(in oklab, var(--mint) 13%, transparent);
 }
 .badge-amber {
   color: var(--amber);
-  background: rgba(245, 165, 36, 0.12);
+  background: color-mix(in oklab, var(--amber) 14%, transparent);
 }
 .badge-tomato {
   color: var(--tomato);
-  background: rgba(242, 84, 91, 0.12);
+  background: color-mix(in oklab, var(--tomato) 12%, transparent);
 }
 .badge-grey {
   color: var(--ink-2);
-  background: rgba(143, 161, 173, 0.12);
+  background: var(--raised);
 }
 .badge-saffron {
-  color: var(--saffron);
-  background: rgba(255, 153, 48, 0.12);
+  color: var(--saffron-text, var(--saffron));
+  background: color-mix(in oklab, var(--saffron) 14%, transparent);
 }
 
 .dot {
@@ -334,8 +386,8 @@ textarea.input {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #22384a;
-  color: #fff;
+  background: var(--avatar);
+  color: var(--strong);
   font-size: 12px;
   font-weight: 600;
   display: flex;
@@ -374,15 +426,16 @@ textarea.input {
 }
 
 .table tbody tr:hover {
-  background: #132330;
+  background: var(--hover);
 }
 
 .table tr[aria-selected="true"] {
-  background: #162733;
+  background: var(--current);
+  box-shadow: inset 3px 0 0 var(--saffron);
 }
 
 .row-link {
-  color: #fff;
+  color: var(--strong);
   font-weight: 600;
   text-decoration: none;
 }
@@ -399,7 +452,7 @@ dialog.sheet {
 }
 
 dialog.sheet::backdrop {
-  background: rgba(5, 10, 14, 0.7);
+  background: var(--overlay);
   backdrop-filter: blur(2px);
 }
 
@@ -410,13 +463,13 @@ dialog.sheet::backdrop {
 }
 
 .notice-ok {
-  background: rgba(76, 201, 160, 0.12);
-  color: #a6ecd3;
+  background: color-mix(in oklab, var(--mint) 13%, transparent);
+  color: var(--mint-text);
 }
 
 .notice-error {
-  background: rgba(242, 84, 91, 0.12);
-  color: #ffc0c3;
+  background: color-mix(in oklab, var(--tomato) 12%, transparent);
+  color: var(--tomato-text);
 }
 
 /* --- The live map -------------------------------------------------------- */
@@ -436,7 +489,7 @@ dialog.sheet::backdrop {
 }
 
 .live .leaflet-control-attribution {
-  background: rgba(11, 21, 28, 0.7);
+  background: var(--panel);
   color: var(--ink-3);
   font-size: 10px;
 }
@@ -473,7 +526,7 @@ dialog.sheet::backdrop {
   height: 24px;
   border-radius: 7px;
   background: var(--saffron);
-  color: var(--ground);
+  color: var(--on-saffron);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -489,7 +542,7 @@ dialog.sheet::backdrop {
 
 .marker-eta {
   background: var(--saffron);
-  color: var(--ground);
+  color: var(--on-saffron);
   border-radius: 8px;
   padding: 3px 8px;
   font-size: 12px;

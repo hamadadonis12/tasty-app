@@ -120,7 +120,7 @@ export function CancelShift({ id }: { id: string }) {
       aria-label={t("shifts.cancelShift")}
       title={t("shifts.cancelShift")}
       disabled={pending}
-      className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-ink-3 hover:bg-[#22384a] hover:text-white"
+      className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-ink-3 hover:bg-hover hover:text-strong"
       onClick={async () => {
         setPending(true);
         await cancelShift(id);

@@ -23,7 +23,7 @@ export default async function TeamPage() {
   return (
     <div className="page flex flex-col gap-6">
       <div>
-        <h1 className="display m-0 text-[30px] text-white">{t("team.title")}</h1>
+        <h1 className="display m-0 text-[30px] text-strong">{t("team.title")}</h1>
         <p className="mt-2 mb-0 max-w-[68ch] text-[14px] leading-relaxed text-ink-2">{t("team.intro")}</p>
       </div>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -47,7 +47,7 @@ export default async function TeamPage() {
                         <span className="flex items-center gap-3">
                           <span className="avatar h-8 w-8">{initials(m.name)}</span>
                           <span>
-                            <span className="block font-semibold text-white">
+                            <span className="block font-semibold text-strong">
                               {m.name} {isMe && <span className="text-xs font-normal text-ink-3">({t("team.you")})</span>}
                             </span>
                             <span className="block text-xs text-ink-3">{m.email}</span>
@@ -69,7 +69,7 @@ export default async function TeamPage() {
           </div>
         </section>
         <section className="card p-5" aria-labelledby="add-title">
-          <h2 id="add-title" className="display m-0 mb-4 text-[17px] text-white">
+          <h2 id="add-title" className="display m-0 mb-4 text-[17px] text-strong">
             {t("team.add")}
           </h2>
           <AddMemberForm />

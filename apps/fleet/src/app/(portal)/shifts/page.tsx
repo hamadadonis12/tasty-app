@@ -49,7 +49,7 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
   return (
     <div className="page flex flex-col gap-6">
       <header className="flex flex-wrap items-center gap-4">
-        <h1 className="display m-0 text-[30px] text-white">{t("shifts.title")}</h1>
+        <h1 className="display m-0 text-[30px] text-strong">{t("shifts.title")}</h1>
         <div className="flex items-center gap-1.5">
           <Link href={`/shifts?date=${addDays(board.date, -1)}`} className="btn btn-sm" aria-label={t("shifts.prev")}>
             <ChevronLeft />
@@ -76,12 +76,12 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
 
       <section className="card p-6" aria-labelledby="needed-title">
         <div className="mb-5 flex flex-wrap items-center gap-4">
-          <h2 id="needed-title" className="display m-0 text-[17px] text-white">
+          <h2 id="needed-title" className="display m-0 text-[17px] text-strong">
             {t("shifts.neededTitle")}
           </h2>
           <span className="flex items-center gap-4 text-xs text-ink-2">
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm border border-dashed border-[#5f7482]" /> {t("shifts.needed")}
+              <span className="h-2.5 w-2.5 rounded-sm border border-dashed border-[var(--ink-3)]" /> {t("shifts.needed")}
             </span>
             <span className="flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm bg-mint" /> {t("shifts.booked")}
@@ -108,7 +108,7 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
                     className="absolute bottom-0 w-full rounded-md border border-dashed"
                     style={{
                       height: `${(h.needed / peak) * 100}%`,
-                      borderColor: h.short > 0 ? "rgba(242,84,91,.75)" : "#3a5160",
+                      borderColor: h.short > 0 ? "rgba(242,84,91,.75)" : "var(--line-strong)",
                       background: h.short > 0 ? "rgba(242,84,91,.06)" : undefined,
                     }}
                   />
@@ -125,7 +125,7 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
       </section>
 
       <section className="card p-6" aria-labelledby="timeline-title">
-        <h2 id="timeline-title" className="display m-0 mb-4 text-[17px] text-white">
+        <h2 id="timeline-title" className="display m-0 mb-4 text-[17px] text-strong">
           {t("shifts.timeline")}
         </h2>
         {board.rows.length === 0 ? (
@@ -146,18 +146,18 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
                     className="pointer-events-none absolute top-0 bottom-0 z-0"
                     style={{ left: `calc(180px + (100% - 180px) * ${(board.now_hour - start) / span})` }}
                   >
-                    <div className="h-full w-px bg-[rgba(255,153,48,.55)]" />
+                    <div className="h-full w-px bg-[color-mix(in_oklab,var(--saffron)_55%,transparent)]" />
                     <span className="num absolute -top-0.5 left-1.5 text-[10px] text-saffron">{t("shifts.now")}</span>
                   </div>
                 )}
                 {board.rows.map((row) => (
-                  <div key={row.driver_id} className="flex items-center border-b border-[#18262f] py-2.5">
+                  <div key={row.driver_id} className="flex items-center border-b border-[var(--line-soft)] py-2.5">
                     <div className="w-[180px] shrink-0 truncate pr-3 text-[14px] font-medium">{row.name}</div>
                     <div className="relative h-8 flex-1">
                       {row.shifts.map((s) => (
                         <div
                           key={s.id}
-                          className="num absolute top-0 z-10 flex h-8 items-center justify-between gap-1 overflow-hidden rounded-lg border border-[#2c4655] bg-[#183040] px-2.5 text-[12px] text-ink"
+                          className="num absolute top-0 z-10 flex h-8 items-center justify-between gap-1 overflow-hidden rounded-lg border border-[var(--line-strong)] bg-[var(--shift)] px-2.5 text-[12px] text-ink"
                           style={{ left: pct(s.from), width: `calc(${pct(s.to)} - ${pct(s.from)})` }}
                         >
                           <span className="truncate">

@@ -10,6 +10,7 @@ import type { Locale } from "@/lib/i18n/messages";
 import { signOut } from "@/lib/session";
 import { CalendarIcon, CashIcon, DriversIcon, MapIcon, TeamIcon } from "./icons";
 import { useT } from "./i18n";
+import { ThemeSwitch } from "./theme-switch";
 
 type Props = { fleetName: string; userName: string; roleLabel: string; isOwner: boolean; drivers: number; locale: Locale };
 
@@ -34,9 +35,12 @@ export function Rail({ fleetName, userName, roleLabel, isOwner, drivers, locale 
   return (
     <aside className="rail">
       <div className="flex items-center gap-2.5 px-1.5">
-        <div className="display flex h-[34px] w-[34px] items-center justify-center rounded-[10px] bg-saffron text-[17px] text-ground">T</div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/logo.png" alt="" width={50} height={41} className="h-[41px] w-[50px] shrink-0 [:root[data-theme=dark]_&]:hidden" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/logo-light.png" alt="" width={50} height={41} className="hidden h-[41px] w-[50px] shrink-0 [:root[data-theme=dark]_&]:block" />
         <div className="min-w-0">
-          <div className="display text-[16px] text-white">{t("brand.name")}</div>
+          <div className="display text-[15px] text-strong">{t("brand.name")}</div>
           <div className="truncate text-xs text-ink-3">{fleetName}</div>
         </div>
       </div>
@@ -55,6 +59,7 @@ export function Rail({ fleetName, userName, roleLabel, isOwner, drivers, locale 
       </nav>
 
       <div className="mt-auto flex flex-col gap-2">
+        <ThemeSwitch />
         <button
           type="button"
           className="rail-link w-full border-0 bg-transparent text-left"
@@ -66,8 +71,8 @@ export function Rail({ fleetName, userName, roleLabel, isOwner, drivers, locale 
           </span>
           {t("language.switch")}
         </button>
-        <div className="flex items-center gap-2.5 rounded-xl bg-[#111e27] p-3">
-          <div className="avatar h-8 w-8 bg-[#2a4252]">{initials(userName)}</div>
+        <div className="flex items-center gap-2.5 rounded-xl bg-[var(--raised)] p-3">
+          <div className="avatar h-8 w-8 bg-avatar">{initials(userName)}</div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[13px] font-semibold">{userName}</div>
             <div className="truncate text-xs text-ink-3">{roleLabel}</div>

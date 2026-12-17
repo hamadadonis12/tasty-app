@@ -80,7 +80,7 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
     <div className="page flex flex-col gap-6">
       <header className="flex flex-wrap items-end gap-4">
         <div className="flex-1">
-          <h1 className="display m-0 text-[30px] text-white">{t("drivers.title")}</h1>
+          <h1 className="display m-0 text-[30px] text-strong">{t("drivers.title")}</h1>
         </div>
         <AddDriverButton />
       </header>
@@ -183,7 +183,7 @@ function Stat({ label, value, colour }: { label: string; value: number; colour?:
   return (
     <div className="card px-5 py-4">
       <div className="text-[13px] text-ink-2">{label}</div>
-      <div className="display num mt-1 text-[28px]" style={{ color: colour ?? "#fff" }}>
+      <div className="display num mt-1 text-[28px]" style={{ color: colour ?? "var(--strong)" }}>
         {value}
       </div>
     </div>
@@ -199,9 +199,9 @@ function Profile({ profile, t, locale, tz }: { profile: DriverProfile; t: Transl
   return (
     <>
       <div className="flex items-center gap-3">
-        <div className="avatar h-[52px] w-[52px] bg-[#2a4252] text-[15px]">{initials(profile.name)}</div>
+        <div className="avatar h-[52px] w-[52px] bg-avatar text-[15px]">{initials(profile.name)}</div>
         <div className="min-w-0 flex-1">
-          <div className="display truncate text-[20px] text-white">{profile.name}</div>
+          <div className="display truncate text-[20px] text-strong">{profile.name}</div>
           <div className="truncate text-[13px] text-ink-2">{[vehicle, profile.vehicle?.plate, profile.vehicle?.model].filter(Boolean).join(" · ")}</div>
         </div>
       </div>
@@ -224,7 +224,7 @@ function Profile({ profile, t, locale, tz }: { profile: DriverProfile; t: Transl
                 className="w-full rounded-md"
                 style={{
                   height: `${Math.max(4, (d.deliveries / max) * 64)}px`,
-                  background: i === profile.last_7_days.length - 1 ? "var(--saffron)" : "#2C4655",
+                  background: i === profile.last_7_days.length - 1 ? "var(--saffron)" : "var(--bar)",
                 }}
               />
               <span className="text-[11px] text-ink-3">
@@ -272,11 +272,11 @@ function Profile({ profile, t, locale, tz }: { profile: DriverProfile; t: Transl
             <span className="num text-xs text-ink-3">{t("drivers.cashLimit", { amount: money(limit.limit_minor, limit.currency) })}</span>
           )}
         </div>
-        <div className="display num text-[24px]" style={{ color: limit.level === "over" ? "var(--tomato)" : "#fff" }}>
+        <div className="display num text-[24px]" style={{ color: limit.level === "over" ? "var(--tomato)" : "var(--strong)" }}>
           {money(limit.held_minor, limit.currency)}
         </div>
         {limit.limit_minor !== null && (
-          <div className="h-1.5 overflow-hidden rounded-full bg-[#1b2d39]">
+          <div className="h-1.5 overflow-hidden rounded-full bg-track">
             <div
               className="h-full rounded-full"
               style={{
@@ -286,7 +286,7 @@ function Profile({ profile, t, locale, tz }: { profile: DriverProfile; t: Transl
             />
           </div>
         )}
-        {limit.level === "over" && <p className="m-0 text-xs text-[#ffb3b6]">{t("drivers.cashOver")}</p>}
+        {limit.level === "over" && <p className="m-0 text-xs text-[var(--tomato-text)]">{t("drivers.cashOver")}</p>}
         {profile.cash.held.length > 0 && <HandInButton driverId={profile.driver_id} name={profile.name ?? ""} held={profile.cash.held} />}
       </div>
 
@@ -315,7 +315,7 @@ function Profile({ profile, t, locale, tz }: { profile: DriverProfile; t: Transl
 function Figure({ value, label }: { value: string; label: string }) {
   return (
     <div className="well px-2 py-3">
-      <div className="display num text-[20px] text-white">{value}</div>
+      <div className="display num text-[20px] text-strong">{value}</div>
       <div className="mt-0.5 text-[11px] leading-tight text-ink-3">{label}</div>
     </div>
   );

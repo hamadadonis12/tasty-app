@@ -105,7 +105,7 @@ export function LiveBoard({ initial, me, tileUrl, attribution }: Props) {
         {/* Header: the fleet at a glance. */}
         <header className="glass pointer-events-auto flex flex-wrap items-center gap-x-6 gap-y-3 px-[18px] py-3.5">
           <div className="flex items-baseline gap-3">
-            <h1 className="display m-0 text-[26px] text-white">{t("live.title")}</h1>
+            <h1 className="display m-0 text-[26px] text-strong">{t("live.title")}</h1>
             <span className="num text-[13px] text-ink-2">
               {me.city.name} {clock(now, tz)}
             </span>
@@ -174,7 +174,7 @@ export function LiveBoard({ initial, me, tileUrl, attribution }: Props) {
             </section>
 
             <section aria-label={t("live.needsYou")} className="glass p-5">
-              <h2 className="display m-0 mb-3 text-[15px] text-white">{t("live.needsYou")}</h2>
+              <h2 className="display m-0 mb-3 text-[15px] text-strong">{t("live.needsYou")}</h2>
               {snapshot.alerts.length === 0 ? (
                 <p className="m-0 text-[13px] text-ink-3">{t("live.allGood")}</p>
               ) : (
@@ -184,7 +184,7 @@ export function LiveBoard({ initial, me, tileUrl, attribution }: Props) {
                       <button
                         type="button"
                         onClick={() => alert.driver_id && choose(alert.driver_id)}
-                        className="flex w-full items-center gap-2.5 rounded-[10px] border-0 bg-transparent px-2 py-2 text-left text-[13px] text-ink hover:bg-[#15232d]"
+                        className="flex w-full items-center gap-2.5 rounded-[10px] border-0 bg-transparent px-2 py-2 text-left text-[13px] text-ink hover:bg-hover"
                       >
                         <span className="dot" style={{ background: alert.kind === "late" || alert.kind === "cash_limit" ? "var(--tomato)" : "var(--amber)" }} />
                         <span className="flex-1">{alertText(t, alert.kind, alert.name ?? "", alert.minutes)}</span>
@@ -221,7 +221,7 @@ export function LiveBoard({ initial, me, tileUrl, attribution }: Props) {
 function Kpi({ value, label, colour }: { value: number | string; label: string; colour?: string }) {
   return (
     <span>
-      <b className="display mr-1.5 text-[18px]" style={{ color: colour ?? "#fff" }}>
+      <b className="display mr-1.5 text-[18px]" style={{ color: colour ?? "var(--strong)" }}>
         {value}
       </b>
       {label}
@@ -268,19 +268,19 @@ function DriverCard({
       onClick={() => onSelect(driver.driver_id)}
       aria-pressed={selected}
       className="flex w-full flex-col gap-2 rounded-xl border p-3 text-left"
-      style={{ background: selected ? "#162733" : "transparent", borderColor: selected ? "#2C4250" : "transparent" }}
+      style={{ background: selected ? "var(--current)" : "transparent", borderColor: selected ? "var(--line-strong)" : "transparent" }}
     >
       <span className="flex w-full items-center gap-2.5">
         <span className="avatar" style={{ boxShadow: `0 0 0 2px ${colour}` }}>
           {initials(driver.name)}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14px] font-semibold text-white">{driver.name}</span>
+          <span className="block truncate text-[14px] font-semibold text-strong">{driver.name}</span>
           <span className="block truncate text-xs text-ink-2">{task}</span>
         </span>
         {delivery && delivery.eta_minutes !== null && (
           <span className="num text-right">
-            <span className="display block text-[15px]" style={{ color: delivery.late ? "var(--tomato)" : "#fff" }}>
+            <span className="display block text-[15px]" style={{ color: delivery.late ? "var(--tomato)" : "var(--strong)" }}>
               {delivery.late ? `+${delivery.minutes_late}` : delivery.eta_minutes} min
             </span>
             <span className="block text-[11px] text-ink-3">{delivery.late ? t("live.lateLabel") : t("live.etaLabel")}</span>
@@ -293,7 +293,7 @@ function DriverCard({
             <span
               key={step}
               className="h-[3px] rounded-sm"
-              style={{ background: step < delivery.step ? "#4CC9A0" : step === delivery.step ? colour : "#22343F" }}
+              style={{ background: step < delivery.step ? "#4CC9A0" : step === delivery.step ? colour : "var(--line)" }}
             />
           ))}
         </span>
@@ -360,11 +360,11 @@ function SelectedDriver({
   return (
     <>
       <div className="flex items-center gap-3">
-        <div className="avatar h-[46px] w-[46px] bg-[#2a4252] text-[14px]" style={{ boxShadow: `0 0 0 2px ${colourOf(driver, delivery)}` }}>
+        <div className="avatar h-[46px] w-[46px] bg-avatar text-[14px]" style={{ boxShadow: `0 0 0 2px ${colourOf(driver, delivery)}` }}>
           {initials(driver.name)}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="display truncate text-[18px] text-white">{driver.name}</div>
+          <div className="display truncate text-[18px] text-strong">{driver.name}</div>
           <div className="truncate text-[13px] text-ink-2">{[vehicle, driver.plate].filter(Boolean).join(" ")}</div>
         </div>
       </div>
@@ -396,7 +396,7 @@ function SelectedDriver({
                       className="dot h-2.5 w-2.5"
                       style={{ background: last ? "var(--saffron)" : "var(--mint)", boxShadow: last ? "0 0 0 4px rgba(255,153,48,.2)" : undefined }}
                     />
-                    <span className={`flex-1 ${last ? "font-semibold text-white" : "text-[#c9d4db]"}`}>{t(`stage.${step.stage}` as MessageKey)}</span>
+                    <span className={`flex-1 ${last ? "font-semibold text-strong" : "text-ink-2"}`}>{t(`stage.${step.stage}` as MessageKey)}</span>
                     <span className="text-ink-3">{clock(step.at, tz)}</span>
                   </li>
                 );
@@ -406,7 +406,7 @@ function SelectedDriver({
 
           <div className="num flex justify-between border-t border-line pt-3.5 text-[13px]">
             <span className="text-ink-2">{t("live.cash")}</span>
-            <span className="font-semibold text-white">
+            <span className="font-semibold text-strong">
               {delivery.cash_to_collect_minor > 0 ? money(delivery.cash_to_collect_minor, delivery.currency) : t("live.noCash")}
             </span>
           </div>

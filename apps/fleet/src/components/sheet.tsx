@@ -35,7 +35,7 @@ export function Sheet({
     <dialog ref={ref} className="sheet" onClose={onClose} aria-labelledby="sheet-title">
       <div className="mb-4 flex items-start gap-3">
         <div className="flex-1">
-          <h2 id="sheet-title" className="display m-0 text-[20px] text-white">
+          <h2 id="sheet-title" className="display m-0 text-[20px] text-strong">
             {title}
           </h2>
           {intro && <p className="mt-1.5 mb-0 text-[13px] leading-relaxed text-ink-2">{intro}</p>}

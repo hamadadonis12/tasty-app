@@ -28,7 +28,7 @@ export default async function MoneyPage() {
 
   return (
     <div className="page flex flex-col gap-6">
-      <h1 className="display m-0 text-[30px] text-white">{t("money.title")}</h1>
+      <h1 className="display m-0 text-[30px] text-strong">{t("money.title")}</h1>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <section className="card flex flex-col gap-5 p-6" aria-labelledby="next-title">
@@ -62,7 +62,7 @@ export default async function MoneyPage() {
           <h2 id="fleet-cash-title" className="m-0 text-[13px] font-medium text-ink-2">
             {t("money.fleetCash")}
           </h2>
-          <div className="display num text-[32px] text-white">
+          <div className="display num text-[32px] text-strong">
             {data.fleet_holds.length === 0 ? money(0, data.currency) : data.fleet_holds.map((h) => money(h.held_minor, h.currency)).join(" · ")}
           </div>
           <p className="m-0 text-[13px] text-ink-3">{t("money.fleetCashNote")}</p>
@@ -73,7 +73,7 @@ export default async function MoneyPage() {
                   <span className="text-ink-2">
                     {shortDate(e.occurred_at, locale, tz)} · {e.kind === "received" ? t("money.received", { name: e.by ?? "" }) : t("money.handedIn")}
                   </span>
-                  <span style={{ color: e.amount_minor < 0 ? "var(--mint)" : "#fff" }}>{money(e.amount_minor, e.currency)}</span>
+                  <span style={{ color: e.amount_minor < 0 ? "var(--mint)" : "var(--strong)" }}>{money(e.amount_minor, e.currency)}</span>
                 </li>
               ))}
             </ul>
@@ -83,7 +83,7 @@ export default async function MoneyPage() {
 
       <section className="card p-6" aria-labelledby="drivers-cash-title">
         <div className="mb-4 flex flex-wrap items-baseline gap-3">
-          <h2 id="drivers-cash-title" className="display m-0 text-[17px] text-white">
+          <h2 id="drivers-cash-title" className="display m-0 text-[17px] text-strong">
             {t("money.driversCash")}
           </h2>
           {limit !== null && <span className="num text-[13px] text-ink-3">{t("money.limitNote", { amount: money(limit, data.currency) })}</span>}
@@ -95,14 +95,14 @@ export default async function MoneyPage() {
             {data.cash_by_driver.map((c) => {
               // Against the city's limit when there is one, else against the most anyone holds.
               const pct = Math.min(100, Math.round((c.held_minor * 100) / (c.limit_minor ?? most)));
-              const colour = c.level === "over" ? "var(--tomato)" : c.level === "warning" ? "var(--amber)" : c.limit_minor === null ? "#5f7482" : "var(--mint)";
+              const colour = c.level === "over" ? "var(--tomato)" : c.level === "warning" ? "var(--amber)" : c.limit_minor === null ? "var(--ink-3)" : "var(--mint)";
               return (
                 <li key={c.driver_id} className="flex flex-col gap-1.5">
                   <div className="num flex justify-between text-[13px]">
                     <span className="font-medium">{c.name}</span>
                     <span style={{ color: c.level === "over" ? "var(--tomato)" : undefined }}>{money(c.held_minor, c.currency)}</span>
                   </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-[#1b2d39]">
+                  <div className="h-1.5 overflow-hidden rounded-full bg-track">
                     <div className="h-full rounded-full" style={{ width: `${pct}%`, background: colour }} />
                   </div>
                 </li>
@@ -113,7 +113,7 @@ export default async function MoneyPage() {
       </section>
 
       <section className="card overflow-hidden" aria-labelledby="statements-title">
-        <h2 id="statements-title" className="display m-0 px-6 pt-6 pb-3 text-[17px] text-white">
+        <h2 id="statements-title" className="display m-0 px-6 pt-6 pb-3 text-[17px] text-strong">
           {t("money.statements")}
         </h2>
         {data.statements.length === 0 ? (
@@ -144,7 +144,7 @@ export default async function MoneyPage() {
                     </td>
                     <td className="text-right">{s.drivers}</td>
                     <td className="text-right">{money(s.gross_minor, s.currency)}</td>
-                    <td className="text-right font-semibold text-white">{money(s.net_minor, s.currency)}</td>
+                    <td className="text-right font-semibold text-strong">{money(s.net_minor, s.currency)}</td>
                     <td>
                       <span className={`badge ${STATUS_BADGE[s.status]}`}>{t(`money.status.${s.status}` as MessageKey)}</span>
                     </td>
@@ -163,7 +163,7 @@ function Line({ label, value, muted }: { label: string; value: string; muted?: b
   return (
     <div className="flex justify-between">
       <dt className="text-ink-2">{label}</dt>
-      <dd className={`m-0 ${muted ? "text-ink-2" : "font-semibold text-white"}`}>{value}</dd>
+      <dd className={`m-0 ${muted ? "text-ink-2" : "font-semibold text-strong"}`}>{value}</dd>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 
 import { DEFAULT_CENTRE } from "@/lib/map-tiles";
@@ -38,8 +38,26 @@ function escape(text: string): string {
  * Leaflet is loaded in the browser only; markers are redrawn on each update,
  * and the view fits the drivers once, then stays where the dispatcher put it.
  */
+/**
+ * The map pictures follow light and dark: the default CARTO basemap has a
+ * light twin ("positron"), used unless the page is dark. A provider set
+ * with FLEET_MAP_TILE_URL is used as given.
+ */
+function useThemedTiles(tileUrl: string): string {
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const read = () => setDark(document.documentElement.getAttribute("data-theme") === "dark");
+    read();
+    const watch = new MutationObserver(read);
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => watch.disconnect();
+  }, []);
+  return dark ? tileUrl : tileUrl.replace("/dark_all/", "/light_all/");
+}
+
 export function LiveMap(props: Props) {
-  const { onSelect, tileUrl, attribution } = props;
+  const { onSelect, attribution } = props;
+  const tileUrl = useThemedTiles(props.tileUrl);
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
   const layer = useRef<Leaflet.LayerGroup | null>(null);

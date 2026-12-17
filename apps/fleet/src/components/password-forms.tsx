@@ -69,7 +69,7 @@ export function SetPasswordForm({ token, email }: { token: string; email: string
       <input type="hidden" name="token" value={token} />
       <input type="hidden" name="email" value={email} />
       <p className="m-0 text-[14px] text-ink-2">
-        {t("setPassword.for")} <span className="font-medium text-white">{email}</span>
+        {t("setPassword.for")} <span className="font-medium text-strong">{email}</span>
       </p>
       <label className="field">
         {t("setPassword.new")}
