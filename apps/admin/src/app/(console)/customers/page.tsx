@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { Card, Empty, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, Table, Who } from "@/components/ui";
 import { ExportForm, mayExport } from "@/components/export-form";
 import { LoadFailure } from "@/components/load-failure";
 import { Pager, pageParam } from "@/components/pager";
@@ -97,10 +97,8 @@ export default async function CustomersPage({
           >
             {result.items.map((customer) => (
               <tr key={customer.id} className="align-top">
-                <td className="py-2 pr-3 font-medium">
-                  <Link href={`/customers/${customer.id}`} className="underline">
-                    {customer.name}
-                  </Link>
+                <td className="py-2 pr-3">
+                  <Who name={customer.name} href={`/customers/${customer.id}`} detail={customer.phone ?? undefined} />
                 </td>
                 <td className="py-2 pr-3 tabular-nums">{customer.phone ?? "—"}</td>
                 <td className="py-2 pr-3">{customer.email ?? "—"}</td>

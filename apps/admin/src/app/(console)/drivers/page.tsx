@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { codeLabel } from "@/lib/labels";
 
-import { Card, Empty, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, StatStrip, Table, Who } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ExportForm, mayExport } from "@/components/export-form";
 import { currentUser } from "@/lib/session";
 import { PageHeader, ViewTabs, ActionPanel } from "@/components/page";
 import { Pager, pageParam } from "@/components/pager";
-import { ApiError, ago, api, apiPage } from "@/lib/api";
+import { ApiError, ago, api, apiPage, countText, countsOf } from "@/lib/api";
 import type { DriverLocation, DriverRow, KycStatus } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
 
@@ -37,6 +37,10 @@ export default async function DriversPage({
   }
   if (filters.availability) query.set("availability", filters.availability);
 
+  const [kycCounts, onlineCounts] = await Promise.all([
+    countsOf("/admin/drivers", "kyc_status", ["all", "pending"] as const),
+    countsOf("/admin/drivers", "availability", ["online"] as const),
+  ]);
   let drivers: DriverRow[];
   let paging: { perPage: number; total: number | null };
 
@@ -79,6 +83,16 @@ export default async function DriversPage({
           </ActionPanel>) : undefined}
       />
 
+      <StatStrip
+        label={t("src_layout.drivers")}
+        items={[
+          { label: t("src_deliveries_page.all"), value: countText(kycCounts.all, locale), href: "/drivers" },
+          { label: t("src_page.online"), value: countText(onlineCounts.online, locale), tone: "good", href: "/drivers?availability=online" },
+          { label: codeLabel(t, "kyc", "pending"), value: countText(kycCounts.pending, locale), tone: kycCounts.pending ? "warn" : undefined, href: "/drivers?kyc_status=pending" },
+          { label: t("src_drivers_page.last_position"), value: positions === null ? "—" : countText(positions.length, locale), href: "/live-map" },
+        ]}
+      />
+
       <ViewTabs
         label={t("page.filters")}
         items={KYC_FILTERS.map((status) => ({
@@ -105,17 +119,14 @@ export default async function DriversPage({
           >
             {drivers.map((driver) => (
               <tr key={driver.id} className="align-top">
-                <td className="py-2 pr-3 font-medium">
-                  <Link href={`/drivers/${driver.id}`} className="underline">
-                    {driver.name}
-                  </Link>
-                  <span className="block text-xs text-black/65">{driver.phone ?? "—"}</span>
+                <td className="py-2 pr-3">
+                  <Who name={driver.name} href={`/drivers/${driver.id}`} detail={driver.phone ?? "—"} />
                 </td>
                 <td className="py-2 pr-3">
                   <Pill tone={kycTone(driver.kyc_status)}>{codeLabel(t, "kyc", driver.kyc_status)}</Pill>
                 </td>
                 <td className="py-2 pr-3">
-                  {driver.is_online ? t("src_page.online") : t("src_page.offline")}
+                  {driver.is_online ? <Pill tone="good">{t("src_page.online")}</Pill> : <Pill>{t("src_page.offline")}</Pill>}
                   {driver.suspended && (
                     <span className="block text-xs text-red-800">{t("src_page.suspended")}</span>
                   )}

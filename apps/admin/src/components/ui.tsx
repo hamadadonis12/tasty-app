@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 /**
  * The portal's small vocabulary of surfaces.
  *
@@ -23,7 +25,7 @@ export function Card({
   flush?: boolean;
 }) {
   return (
-    <section className={`rounded-2xl border border-line bg-surface ${flush ? "overflow-hidden" : "p-5 sm:p-6"}`}>
+    <section data-card="" className={`rounded-2xl border border-line bg-surface ${flush ? "overflow-hidden" : "p-5 sm:p-6"}`}>
       {(title || action) && (
         <header className={`flex flex-wrap items-start justify-between gap-3 ${flush ? "border-b border-line px-4 py-3 sm:px-6" : "mb-4"}`}>
           <div className="min-w-0">
@@ -200,4 +202,84 @@ export function LoadingRows({ rows = 6, label }: { rows?: number; label: string 
  */
 export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
   return <div aria-hidden="true" className={`tl-skeleton ${className}`} />;
+}
+
+const AVATAR_TINTS = ["#ffe8d1", "#e3f1e7", "#e6ecfa", "#f6e4f0", "#efeadf", "#e2f2f5", "#fce9e2", "#ece8f8", "#e8f0dc"];
+
+/** Two letters for a name: "Burger Lab" -> "BL", "+243 81..." -> "#". */
+export function initials(name: string): string {
+  const words = name.split(/\s+/).filter((w) => /\p{L}/u.test(w[0] ?? ""));
+  if (words.length === 0) return "#";
+  return ((words[0][0] ?? "") + (words[1]?.[0] ?? "")).toUpperCase();
+}
+
+/**
+ * A person or business in a list (portal design 2027): a tinted square of
+ * initials, the name, and a quieter second line. The tint comes from the
+ * name, so the same name always has the same colour.
+ */
+export function Who({ name, detail, href, size = 34 }: { name: string; detail?: React.ReactNode; href?: string; size?: number }) {
+  let hash = 0;
+  for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+  const tint = AVATAR_TINTS[hash % AVATAR_TINTS.length];
+  const title = href ? (
+    <Link href={href} className="font-semibold text-ink hover:underline">
+      {name}
+    </Link>
+  ) : (
+    <span className="font-semibold text-ink">{name}</span>
+  );
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <span
+        aria-hidden="true"
+        style={{ width: size, height: size, background: tint }}
+        className="flex shrink-0 items-center justify-center rounded-[10px] text-xs font-bold text-[#0e0f11]"
+      >
+        {initials(name)}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate">{title}</span>
+        {detail && <span className="block truncate text-xs text-black/60">{detail}</span>}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * Key figures of a page in one joined strip (portal design 2027). Each figure
+ * may open a filtered list.
+ */
+export function StatStrip({
+  items,
+  label,
+}: {
+  label: string;
+  items: { label: string; value: string; tone?: "good" | "warn" | "bad"; hint?: string; href?: string }[];
+}) {
+  const colour = { good: "text-success", warn: "text-warning", bad: "text-danger" } as const;
+  return (
+    <section aria-label={label} className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line md:grid-cols-4 tabular-nums">
+      {items.map((item) => {
+        const body = (
+          <>
+            <span className="block text-[13px] text-black/60">{item.label}</span>
+            <span className={`mt-0.5 block text-[26px] font-semibold leading-tight tracking-[-0.02em] ${item.tone ? colour[item.tone] : "text-ink"}`}>
+              {item.value}
+            </span>
+            {item.hint && <span className="mt-0.5 block text-xs text-black/60">{item.hint}</span>}
+          </>
+        );
+        return item.href ? (
+          <Link key={item.label} href={item.href} className="block bg-surface px-5 py-4 hover:bg-muted/60">
+            {body}
+          </Link>
+        ) : (
+          <div key={item.label} className="bg-surface px-5 py-4">
+            {body}
+          </div>
+        );
+      })}
+    </section>
+  );
 }

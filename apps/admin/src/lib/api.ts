@@ -193,3 +193,31 @@ function endedSession(status: number, explicitToken: string | undefined, session
     redirect(signoutUrl("expired", sessionToken));
   }
 }
+
+/**
+ * How many records a list has for each value of one filter, for the figures
+ * at the top of a list page (portal design 2027). One small request per value,
+ * all at once; a figure that cannot be read is null and shows as a dash, so a
+ * slow count never stops the page.
+ */
+export async function countsOf<V extends string>(
+  path: string,
+  filter: string,
+  values: readonly V[],
+): Promise<Record<V, number | null>> {
+  const totals = await Promise.all(
+    values.map((value) => {
+      const query = new URLSearchParams({ per_page: "1" });
+      if (value !== "all") query.set(filter, value);
+      return apiPage<unknown>(`${path}?${query}`)
+        .then((result) => result.total)
+        .catch(() => null);
+    }),
+  );
+  return Object.fromEntries(values.map((value, i) => [value, totals[i]])) as Record<V, number | null>;
+}
+
+/** A count for display: "1 284", or a dash when it could not be read. */
+export function countText(value: number | null | undefined, locale = "fr-FR"): string {
+  return value === null || value === undefined ? "—" : value.toLocaleString(locale);
+}

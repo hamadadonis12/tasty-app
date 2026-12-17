@@ -333,3 +333,36 @@
     background-position: -200% 0;
   }
 }
+
+/* Portal design 2027: a table inside a card runs edge to edge, with no second
+   frame; names in tables are strong rather than underlined. */
+[data-card] [data-table] {
+  border-width: 0;
+  border-radius: 0;
+  margin-inline: -1.25rem;
+  max-height: none;
+}
+[data-card] [data-table] :is(th, td):first-child {
+  padding-left: 1.25rem;
+}
+[data-card] [data-table] :is(th, td):last-child {
+  padding-right: 1.25rem;
+}
+@media (min-width: 40rem) {
+  [data-card] [data-table] {
+    margin-inline: -1.5rem;
+  }
+  [data-card] [data-table] :is(th, td):first-child {
+    padding-left: 1.5rem;
+  }
+  [data-card] [data-table] :is(th, td):last-child {
+    padding-right: 1.5rem;
+  }
+}
+[data-table] td a.underline {
+  font-weight: 600;
+  text-decoration-line: none;
+}
+[data-table] td a.underline:hover {
+  text-decoration-line: underline;
+}
