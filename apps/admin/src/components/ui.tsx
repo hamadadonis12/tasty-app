@@ -259,7 +259,7 @@ export function StatStrip({
 }) {
   const colour = { good: "text-success", warn: "text-warning", bad: "text-danger" } as const;
   return (
-    <section aria-label={label} className={`grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line tabular-nums ${items.length === 3 ? "md:grid-cols-3" : items.length >= 5 ? "md:grid-cols-5" : "md:grid-cols-4"}`}>
+    <section aria-label={label} className={`grid ${items.length === 3 ? "grid-cols-3" : "grid-cols-2"} gap-px overflow-hidden rounded-2xl border border-line bg-line tabular-nums ${items.length === 3 ? "md:grid-cols-3" : items.length >= 5 ? "md:grid-cols-5" : "md:grid-cols-4"}`}>
       {items.map((item) => {
         const body = (
           <>

@@ -73,7 +73,7 @@ export default async function CataloguePage() {
   return (
     <>
       <PageHeader title={t("ops.catalogue")} description={t("desc.catalogue")} />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         {list("cuisines", cuisines)}
         {list("tags", tags)}
       </div>

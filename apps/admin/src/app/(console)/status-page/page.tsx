@@ -47,7 +47,7 @@ export default async function StatusPageAdmin() {
       <PageHeader title={t("statusPage.title")} description={t("statusPage.intro")}  actions={<ActionPanel primary label={t("statusPage.newIncident")} title={t("statusPage.newIncident")}>
         <ActionForm action={openIncident} submitLabel={t("statusPage.publish")} className="space-y-3 text-sm">
           <FormIdInput />
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-3 md:grid-cols-2 [&>*]:min-w-0">
             <Field label={t("statusPage.titleEn")} name="title_en" required />
             <Field label={t("statusPage.titleFr")} name="title_fr" required />
             <label className="flex flex-col text-xs">

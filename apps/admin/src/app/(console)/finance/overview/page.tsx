@@ -58,7 +58,7 @@ export default async function FinanceOverviewPage({ searchParams }: { searchPara
         </FilterField>
       </FilterBar>
 
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
         <Card title={t("fin.moneyIn")}>
           <dl className="space-y-3 text-sm">
             <div>

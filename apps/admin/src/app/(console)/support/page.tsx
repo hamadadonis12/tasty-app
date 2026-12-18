@@ -90,7 +90,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
         )}
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <Card title={t("ops.targets")}>
           <ActionForm action={saveTargets} submitLabel={t("common.save")} className="grid grid-cols-3 items-end gap-2 text-sm">
             {(["urgent", "high", "normal", "low"] as const).map((p) => (

@@ -207,7 +207,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
             label: t("drivers.profileTab"),
             content: (
               <>
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
                   <Card title={t("src_c_restaurant_status.status")}>
                     <dl className="space-y-2 text-sm">
                       <Row label={t("src_drivers_page.availability")} value={driver.is_online ? t("src_page.online") : t("src_page.offline")} />
@@ -327,7 +327,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
             label: t("drivers.profileTab"),
             content: (
               <>
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
                   <Card title={t("src_c_restaurant_status.status")}>
                     <dl className="space-y-2 text-sm">
                       <Row label={t("src_drivers_page.availability")} value={driver.is_online ? t("src_page.online") : t("src_page.offline")} />

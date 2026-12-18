@@ -159,7 +159,7 @@ export default async function AnalyticsPage({
         </details>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <Card title={t("analytics.orderValue")}>
           {data.average_order_value.length === 0 ? (
             <p className="text-sm text-black/65">{t("analytics.noDelivered")}</p>

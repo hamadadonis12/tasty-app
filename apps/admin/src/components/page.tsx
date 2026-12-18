@@ -63,14 +63,14 @@ export async function PageHeader({
         </nav>
       )}
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[min(100%,22rem)] flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em] text-ink">{title}</h1>
             {badges}
           </div>
           {description && <div className="mt-1.5 max-w-3xl text-sm text-black/60">{description}</div>}
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
       </div>
     </header>
   );
@@ -230,7 +230,7 @@ export function ActionPanel({ label, children, primary = false, title }: { label
           <path d="M6 9l6 6 6-6" />
         </svg>
       </summary>
-      <div className="absolute right-0 z-20 mt-2 max-h-[80vh] w-[min(40rem,90vw)] overflow-y-auto rounded-2xl border border-line bg-surface p-5 text-left shadow-xl">
+      <div className="z-30 mt-2 max-h-[80vh] max-sm:fixed max-sm:inset-x-3 max-sm:top-24 sm:absolute sm:right-0 sm:w-[min(40rem,90vw)] overflow-y-auto rounded-2xl border border-line bg-surface p-5 text-left shadow-xl">
         {title && <h2 className="mb-3 text-base font-semibold text-ink">{title}</h2>}
         {children}
       </div>

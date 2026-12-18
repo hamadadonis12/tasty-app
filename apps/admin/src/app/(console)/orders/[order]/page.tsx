@@ -117,7 +117,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
             id: "details",
             label: t("orders.summary"),
             content: (
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
                 <Card title={t("orders.summary")}>
                   <dl className="space-y-2 text-sm">
                     <Row label={t("src_c_promotion_create.restaurant")} value={`${order.restaurant ?? "—"} · ${order.branch ?? "—"}`} />

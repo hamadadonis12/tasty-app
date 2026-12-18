@@ -160,7 +160,7 @@ export default async function MarketingPage() {
 
       {templates.length > 0 && (
         <Card title={t("mkt.templates")} description={t("mkt.templatesIntro")}>
-          <ul className="grid gap-3 md:grid-cols-2">
+          <ul className="grid gap-3 md:grid-cols-2 [&>*]:min-w-0">
             {templates.map((x) => (
               <li key={x.key} className="rounded-xl border border-line p-3 text-sm">
                 <p className="font-medium">

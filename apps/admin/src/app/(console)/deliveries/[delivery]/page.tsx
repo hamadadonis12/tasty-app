@@ -96,7 +96,7 @@ export default async function DeliveryPage({
             label: t("src_deliveries_delivery_page.delivery"),
             content: (
               <>
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
                   <Card title={t("src_deliveries_delivery_page.delivery")}>
                     <dl className="space-y-2 text-sm">
                       <Row label={t("src_c_promotion_create.restaurant")} value={`${delivery.restaurant ?? "—"} · ${delivery.branch ?? "—"}`} />

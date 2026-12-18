@@ -51,7 +51,7 @@ export default async function FleetPage({ params, searchParams }: { params: Prom
         </p>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <Card title={t("fleets.details")}>
           <DecisionForm action={updateFleet} label={t("pricing.save")} className="grid gap-3 sm:grid-cols-2">
             <input type="hidden" name="id" value={fleet.id} />

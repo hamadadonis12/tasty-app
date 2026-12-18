@@ -41,7 +41,7 @@ export default async function AppSettingsPage() {
 
         <Card title={t("appSettings.versionsTitle")}>
           <p className="mb-3 text-xs text-black/65">{t("appSettings.versionsHelp")}</p>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
             {APPS.map((app) =>
               PLATFORMS.map((platform) => {
                 const limits = settings.versions[app][platform];

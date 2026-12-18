@@ -73,7 +73,7 @@ export default async function WalletPage({ searchParams }: { searchParams: Promi
         </FilterField>
       </FilterBar>
 
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
         <Card title={t("wallet.flows")} description={t("fin.period", { from: shortDateTime(report.from, locale), to: shortDateTime(report.to, locale) })}>
           {report.flows.length === 0 ? (
             <Empty title={t("wallet.noFlows")} />
