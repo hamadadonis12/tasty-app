@@ -77,6 +77,9 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
   final _landmark = TextEditingController();
   bool _acceptedTerms = false;
 
+  /// "How did you hear about TastyLife?" at sign-up; optional, null = skipped.
+  String? _heardFrom;
+
   /// What is wrong with each field, shown under it - all at once (TL-027).
   /// Keyed by the API's field names: phone, first_name, last_name, email,
   /// terms, code, address.
@@ -328,6 +331,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
             email: _email.text.trim(),
             phone: phone.e164,
             termsVersion: SignupDraft.currentTermsVersion,
+            heardFrom: _heardFrom,
             // Registered with the address only when we know where it is.
             // Coordinates decide coverage, dispatch and tracking; a street
             // line on its own finds nobody.
@@ -548,6 +552,28 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
             const SizedBox(height: TastySpacing.stackSm),
             // Saved as the address's landmark, so it is labelled as one (NF-095).
             _field(_landmark, tr('Nearby landmark (optional)'), key: 'auth-landmark'),
+            const SizedBox(height: TastySpacing.stackSm),
+            // Optional: tells the team where new customers come from (admin
+            // Growth page). Skipping it changes nothing.
+            DropdownButtonFormField<String>(
+              key: const Key('auth-heard-from'),
+              initialValue: _heardFrom,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: tr('How did you hear about TastyLife? (optional)')),
+              items: [
+                for (final (value, label) in [
+                  ('friend', tr('A friend')),
+                  ('facebook_instagram', tr('Facebook or Instagram')),
+                  ('tiktok', 'TikTok'),
+                  ('store', tr('Found it in the app store')),
+                  ('street', tr('Flyers or street team')),
+                  ('restaurant', tr('At a restaurant')),
+                  ('other', tr('Something else')),
+                ])
+                  DropdownMenuItem(value: value, child: Text(label)),
+              ],
+              onChanged: (value) => setState(() => _heardFrom = value),
+            ),
             const SizedBox(height: TastySpacing.stackSm),
             // Recorded with the account (audit G-116).
             KeyedSubtree(

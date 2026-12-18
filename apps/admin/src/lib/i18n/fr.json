@@ -3191,5 +3191,15 @@
   "plus.freeTrialNote": "Jours de Plus gratuits qu’un nouveau client peut lancer dans l’app, une fois. 0 = désactivé.",
   "plus.trialDays": "Essai gratuit, en jours",
   "plus.on": "Activé",
-  "plus.off": "Désactivé"
+  "plus.off": "Désactivé",
+  "growth.cameFrom": "D’où ils viennent",
+  "growth.cameFromNone": "Pas encore de réponses ce mois-ci. Les nouveaux clients sont interrogés à l’inscription à partir de la prochaine version de l’app.",
+  "growth.cameFromHint": "Nouveaux clients de ce mois qui ont répondu à « Comment avez-vous connu TastyLife ? » à l’inscription. La question est facultative.",
+  "growth.source.friend": "Un ami",
+  "growth.source.facebook_instagram": "Facebook ou Instagram",
+  "growth.source.tiktok": "TikTok",
+  "growth.source.store": "Trouvée dans le store",
+  "growth.source.street": "Flyers ou équipe de rue",
+  "growth.source.restaurant": "Dans un restaurant",
+  "growth.source.other": "Autre"
 }

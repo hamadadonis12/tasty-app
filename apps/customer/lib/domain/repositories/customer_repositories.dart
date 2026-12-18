@@ -74,12 +74,16 @@ class SignupDraft {
     required this.phone,
     this.address,
     this.termsVersion,
+    this.heardFrom,
   });
 
   /// The terms and privacy policy the customer accepted (audit G-116).
   static const currentTermsVersion = '2026-12';
 
   final String? termsVersion;
+
+  /// Where they heard of TastyLife, if they answered.
+  final String? heardFrom;
 
   final String firstName;
   final String lastName;
@@ -94,6 +98,7 @@ class SignupDraft {
         'phone': phone,
         if (address != null) 'address': address!.toJson(),
         'terms_version': ?termsVersion,
+        'heard_from': ?heardFrom,
       };
 }
 

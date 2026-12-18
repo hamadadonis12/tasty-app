@@ -3191,5 +3191,15 @@
   "plus.freeTrialNote": "Days of free Plus a new customer can start in the app, once. 0 = off.",
   "plus.trialDays": "Free trial, in days",
   "plus.on": "On",
-  "plus.off": "Off"
+  "plus.off": "Off",
+  "growth.cameFrom": "Where they came from",
+  "growth.cameFromNone": "No answers yet this month. New customers are asked at sign-up from the next app version.",
+  "growth.cameFromHint": "This month’s new customers who answered “How did you hear about TastyLife?” at sign-up. The question is optional.",
+  "growth.source.friend": "A friend",
+  "growth.source.facebook_instagram": "Facebook or Instagram",
+  "growth.source.tiktok": "TikTok",
+  "growth.source.store": "Found it in the app store",
+  "growth.source.street": "Flyers or street team",
+  "growth.source.restaurant": "At a restaurant",
+  "growth.source.other": "Something else"
 }

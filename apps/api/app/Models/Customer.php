@@ -24,6 +24,9 @@ class Customer extends Model
 {
     use HasEncryptedPhone, HasFactory;
 
+    /** The answers to "How did you hear about TastyLife?" at sign-up. */
+    public const HEARD_FROM = ['friend', 'facebook_instagram', 'tiktok', 'store', 'street', 'restaurant', 'other'];
+
     protected $guarded = [];
 
     protected $hidden = ['phone_hash'];

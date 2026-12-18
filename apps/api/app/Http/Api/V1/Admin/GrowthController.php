@@ -219,8 +219,16 @@ final class GrowthController extends Controller
         $byStatus = Referral::query()->selectRaw('status, count(*) as total, coalesce(sum(case when status = ? then reward_points else 0 end), 0) as points', ['rewarded'])
             ->groupBy('status')->get();
 
+        $sources = Customer::query()->where('created_at', '>=', $thisMonth)->whereNotNull('heard_from')
+            ->selectRaw('heard_from, count(*) as total')->groupBy('heard_from')->orderByDesc('total')->get()
+            ->map(fn ($row): array => ['source' => (string) $row->getAttribute('heard_from'), 'customers' => (int) $row->getAttribute('total')])
+            ->values()->all();
+
         return [
             'months' => $months,
+            // This month's new customers who answered "How did you hear
+            // about TastyLife?", most first.
+            'heard_from' => $sources,
             'new_this_month' => $months[5]['new_customers'],
             'new_last_month' => $months[4]['new_customers'],
             'referred_this_month' => $referredThisMonth,

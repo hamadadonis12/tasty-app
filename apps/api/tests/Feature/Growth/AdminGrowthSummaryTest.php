@@ -19,7 +19,8 @@ final class AdminGrowthSummaryTest extends TestCase
     public function new_customers_are_counted_per_month_for_six_months(): void
     {
         $this->travelTo(now()->setDate(2026, 12, 15));
-        Customer::factory()->count(3)->create(['created_at' => now()->subDays(2)]);
+        Customer::factory()->count(2)->create(['created_at' => now()->subDays(2), 'heard_from' => 'friend']);
+        Customer::factory()->create(['created_at' => now()->subDays(2)]);
         Customer::factory()->count(2)->create(['created_at' => now()->subMonth()]);
         Customer::factory()->create(['created_at' => now()->subMonths(8)]);
 
@@ -34,5 +35,6 @@ final class AdminGrowthSummaryTest extends TestCase
         $this->assertSame(2, $summary['new_last_month']);
         $this->assertSame(0, $summary['referred_this_month']);
         $this->assertSame(0, $summary['points_given']);
+        $this->assertSame([['source' => 'friend', 'customers' => 2]], $summary['heard_from']);
     }
 }

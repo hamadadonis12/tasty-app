@@ -234,6 +234,31 @@ final class CustomerEndpointTest extends TestCase
     }
 
     #[Test]
+    public function where_a_new_customer_heard_of_tastylife_is_kept_when_they_answer(): void
+    {
+        $begin = $this->postJson('/api/v1/customer/auth/signup', [
+            'first_name' => 'Grace', 'last_name' => 'Kalala',
+            'email' => 'grace@example.test', 'phone' => '0850000009',
+            'heard_from' => 'tiktok',
+        ])->assertStatus(201);
+
+        $this->postJson('/api/v1/customer/auth/signup/verify', [
+            'phone' => '+243850000009',
+            'code' => $begin->json('data.code'),
+            'device_name' => 'customer-app',
+            'registration_id' => $begin->json('data.registration_id'),
+        ])->assertStatus(201);
+
+        $this->assertSame('tiktok', Customer::query()->where('email', 'grace@example.test')->value('heard_from'));
+
+        // Only the listed answers.
+        $this->postJson('/api/v1/customer/auth/signup', [
+            'first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.test', 'phone' => '0850000008',
+            'heard_from' => 'billboard-in-space',
+        ])->assertStatus(422)->assertJsonStructure(['error' => ['details' => ['heard_from']]]);
+    }
+
+    #[Test]
     public function signup_validates_its_inputs(): void
     {
         $this->postJson('/api/v1/customer/auth/signup', [

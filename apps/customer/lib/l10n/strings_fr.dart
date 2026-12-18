@@ -2598,4 +2598,16 @@ const frenchStrings = <String, String>{
       'Essayez Plus gratuitement pendant {days} jours',
   'Nothing to pay and nothing renews after. Once per customer.':
       'Rien à payer et rien ne se renouvelle ensuite. Une fois par client.',
+  'How did you hear about TastyLife? (optional)':
+      'Comment avez-vous connu TastyLife ? (facultatif)',
+  'A friend':
+      'Un ami',
+  'Facebook or Instagram':
+      'Facebook ou Instagram',
+  'Found it in the app store':
+      'Trouvée dans le store',
+  'Flyers or street team':
+      'Flyers ou équipe de rue',
+  'At a restaurant':
+      'Dans un restaurant',
 };

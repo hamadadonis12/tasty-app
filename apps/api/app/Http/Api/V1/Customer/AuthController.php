@@ -129,6 +129,9 @@ final class AuthController extends Controller
 
             // Which terms and privacy policy were accepted (audit G-116).
             'terms_version' => ['nullable', 'string', 'max:20'],
+
+            // Where they heard of TastyLife, if they answered (optional).
+            'heard_from' => ['nullable', Rule::in(Customer::HEARD_FROM)],
         ]);
 
         return ApiResponse::data(

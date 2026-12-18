@@ -120,6 +120,7 @@ final class CustomerAuthService
                 'address' => $attributes['address'] ?? null,
                 'terms_version' => $attributes['terms_version'] ?? null,
                 'terms_accepted_at' => isset($attributes['terms_version']) ? now() : null,
+                'heard_from' => $attributes['heard_from'] ?? null,
                 'expires_at' => now()->addMinutes((int) config('otp.registration_ttl_minutes')),
             ]);
         });
@@ -196,6 +197,7 @@ final class CustomerAuthService
                 'phone_verified_at' => now(),
                 'terms_version' => $pending->getAttribute('terms_version'),
                 'terms_accepted_at' => $pending->getAttribute('terms_accepted_at'),
+                'heard_from' => $pending->getAttribute('heard_from'),
             ]);
 
             $address = null;

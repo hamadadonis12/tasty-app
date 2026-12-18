@@ -5,6 +5,7 @@ import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill, StatStrip, Table } from "@/components/ui";
 import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n/messages";
 import type { ReferralRow } from "@/lib/operations-types";
 import { ActionLink, PageHeader } from "@/components/page";
 
@@ -17,6 +18,7 @@ type GrowthSummary = {
   referred_this_month: number;
   referrals: Record<string, number>;
   points_given: number;
+  heard_from?: { source: string; customers: number }[];
 };
 
 /**
@@ -92,6 +94,7 @@ export default async function GrowthPage({ searchParams }: { searchParams?: Prom
       />
 
       {summary && (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] [&>*]:min-w-0">
         <Card title={t("growth.perMonth")}>
           <div className="flex h-48 items-end gap-3" role="img" aria-label={summary.months.map((m) => `${monthName(m.month)} ${m.new_customers}`).join(", ")}>
             {summary.months.map((m, i) => (
@@ -106,6 +109,30 @@ export default async function GrowthPage({ searchParams }: { searchParams?: Prom
             ))}
           </div>
         </Card>
+          <Card title={t("growth.cameFrom")}>
+            {(summary.heard_from ?? []).length === 0 ? (
+              <p className="text-sm text-black/60">{t("growth.cameFromNone")}</p>
+            ) : (
+              <ul className="space-y-3">
+                {(summary.heard_from ?? []).map((row) => {
+                  const most = Math.max(1, ...(summary.heard_from ?? []).map((r) => r.customers));
+                  return (
+                    <li key={row.source}>
+                      <div className="flex justify-between text-sm">
+                        <span>{t(`growth.source.${row.source}` as MessageKey)}</span>
+                        <span className="font-semibold tabular-nums">{row.customers.toLocaleString(locale)}</span>
+                      </div>
+                      <div className="mt-1 h-1.5 rounded-full bg-muted">
+                        <div className="h-1.5 rounded-full bg-ink" style={{ width: `${(row.customers / most) * 100}%` }} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <p className="mt-3 text-xs text-black/60">{t("growth.cameFromHint")}</p>
+          </Card>
+        </div>
       )}
 
       <Card title={t("ops.referrals")}>

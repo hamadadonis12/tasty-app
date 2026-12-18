@@ -11187,6 +11187,23 @@
                                         ],
                                         "description": "Which terms and privacy policy were accepted (audit G-116).",
                                         "maxLength": 20
+                                    },
+                                    "heard_from": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Where they heard of TastyLife, if they answered (optional).",
+                                        "enum": [
+                                            "friend",
+                                            "facebook_instagram",
+                                            "tiktok",
+                                            "store",
+                                            "street",
+                                            "restaurant",
+                                            "other",
+                                            null
+                                        ]
                                     }
                                 },
                                 "required": [
