@@ -40,11 +40,16 @@ export default async function PricingPage() {
           perRing: money(pricing.fallback.per_ring_centimes),
           max: money(pricing.fallback.max_fee_centimes),
         })}
-       actions={<div className="flex flex-wrap gap-2"><ActionPanel primary label={t("pricing.newRule")} title={t("pricing.newRule")}>
+       actions={<div className="flex flex-wrap items-start gap-2"><div className="flex flex-wrap gap-2"><ActionPanel primary label={t("pricing.newRule")} title={t("pricing.newRule")}>
         <RuleForm rule={null} zones={pricing.zones} t={t} />
       </ActionPanel>
 <ActionPanel label={t("pricing.newRate")} title={t("pricing.newRate")}>
         <RateForm rate={null} t={t} />
+      </ActionPanel></div><ActionPanel label={t("pricing.busy.newRule")} title={t("pricing.busy.newRule")}>
+        <DecisionForm action={saveBusyRule} label={t("pricing.create")} className="grid gap-3 sm:grid-cols-2">
+          <input type="hidden" name="id" value="" />
+          <BusyRuleFields rule={null} cities={pricing.cities ?? []} t={t} />
+        </DecisionForm>
       </ActionPanel></div>} />
 
       <Card title={t("pricing.feeRules")}>
@@ -129,12 +134,6 @@ export default async function PricingPage() {
         )}
       </Card>
 
-      <Card title={t("pricing.busy.newRule")}>
-        <DecisionForm action={saveBusyRule} label={t("pricing.create")} className="grid gap-3 sm:grid-cols-2">
-          <input type="hidden" name="id" value="" />
-          <BusyRuleFields rule={null} cities={pricing.cities ?? []} t={t} />
-        </DecisionForm>
-      </Card>
 
       <Card title={t("pricing.busy.preview")}>
         <p className="mb-3 text-sm text-black/65">{t("pricing.busy.previewIntro")}</p>
