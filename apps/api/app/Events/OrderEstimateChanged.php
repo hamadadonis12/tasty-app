@@ -11,5 +11,9 @@ namespace App\Events;
  */
 final class OrderEstimateChanged implements ModuleEvent
 {
-    public function __construct(public readonly int $orderId) {}
+    /**
+     * @param  int  $delayMinutes  how much later than before, when the kitchen
+     *                             reported a delay; 0 for a first estimate
+     */
+    public function __construct(public readonly int $orderId, public readonly int $delayMinutes = 0) {}
 }

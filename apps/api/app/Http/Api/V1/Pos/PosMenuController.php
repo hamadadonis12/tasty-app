@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Pos;
 
+use App\Application\Integrations\PosMenuExport;
 use App\Application\Integrations\PosMenuPush;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -58,6 +59,19 @@ final class PosMenuController extends Controller
         return ApiResponse::data(PosMenuPush::describe($fresh) + [
             'status_url' => url("/api/v1/pos/locations/{$connection->public_id}/menu/imports/{$import->public_id}"),
         ], status: 202);
+    }
+
+    /**
+     * The menu as TastyLife holds it now, in the shape of a menu push.
+     *
+     * Every dish, also those made in the restaurant portal (`external_id`
+     * null, left alone by a push); `id` is TastyLife's own id. Prices and
+     * availability are this branch's: `available`, `hidden`, and
+     * `sold_out_until` for a snoozed dish.
+     */
+    public function show(Request $request, PosMenuExport $export): JsonResponse
+    {
+        return ApiResponse::data($export->export($this->connection($request)));
     }
 
     /** The result of a menu push: queued, running, succeeded (with the diff) or failed (with the errors). */

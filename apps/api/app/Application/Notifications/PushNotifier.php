@@ -192,9 +192,20 @@ final class PushNotifier
     {
         $order = Order::query()->find($event->orderId);
 
-        if ($order !== null) {
-            $this->liveActivity($order);
+        if ($order === null) {
+            return;
         }
+
+        // The kitchen reported a real delay (POS or kitchen portal): the
+        // customer hears it from us before they start wondering.
+        if ($event->delayMinutes >= 5 && in_array($order->status, [OrderStatus::Accepted, OrderStatus::Preparing], true)) {
+            $this->sendOrderMessage($order, $order->status->value, [
+                self::translatable('Running a little late'),
+                self::translatable(':restaurant needs a little more time for order :reference. The new time is in the app.'),
+            ]);
+        }
+
+        $this->liveActivity($order);
     }
 
     public function onOrderStatusShown(OrderStatusShown $event): void

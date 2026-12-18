@@ -3084,6 +3084,459 @@
                 ]
             }
         },
+        "/pos/locations/{location}/orders/{order}/delay": {
+            "post": {
+                "operationId": "pos.orders.delay",
+                "description": "`extra_minutes` (1-120) is added to the current estimate (or to now,\nif it has passed). The customer's arrival time in the app moves with\nit, and from 5 minutes the customer gets a short notification. Only\nfor an order that is accepted or being prepared (409 otherwise).",
+                "summary": "The kitchen is running late: push the ready time back",
+                "tags": [
+                    "POS integration"
+                ],
+                "parameters": [
+                    {
+                        "name": "location",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "extra_minutes": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 120
+                                    }
+                                },
+                                "required": [
+                                    "extra_minutes"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "reference": {
+                                                                    "type": "string"
+                                                                },
+                                                                "status": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "scheduled",
+                                                                        "placed",
+                                                                        "accepted",
+                                                                        "preparing",
+                                                                        "ready",
+                                                                        "dispatched",
+                                                                        "picked_up",
+                                                                        "delivered",
+                                                                        "cancelled"
+                                                                    ]
+                                                                },
+                                                                "fulfilment": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "pickup",
+                                                                        "delivery"
+                                                                    ]
+                                                                },
+                                                                "placed_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "scheduled_for": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "accepted_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "ready_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "delivered_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "cancelled_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "estimated_ready_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "What the POS said when it accepted (prep_minutes), and when that makes it ready."
+                                                                },
+                                                                "pos_order_id": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "customer": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "first_name": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "first_name"
+                                                                    ]
+                                                                },
+                                                                "items": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "menu_item_id": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "plu": {
+                                                                                "description": "The POS's own id for the dish, when its menu came from the POS."
+                                                                            },
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "quantity": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "unit_price_centimes": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "line_total_centimes": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "notes": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "options": {
+                                                                                "type": "array",
+                                                                                "items": {
+                                                                                    "type": "object",
+                                                                                    "properties": {
+                                                                                        "option_id": {
+                                                                                            "type": [
+                                                                                                "string",
+                                                                                                "null"
+                                                                                            ]
+                                                                                        },
+                                                                                        "plu": {},
+                                                                                        "name": {
+                                                                                            "type": "string"
+                                                                                        },
+                                                                                        "price_delta_centimes": {
+                                                                                            "type": "integer"
+                                                                                        }
+                                                                                    },
+                                                                                    "required": [
+                                                                                        "option_id",
+                                                                                        "plu",
+                                                                                        "name",
+                                                                                        "price_delta_centimes"
+                                                                                    ]
+                                                                                }
+                                                                            },
+                                                                            "components": {
+                                                                                "type": "array",
+                                                                                "description": "A combo's dishes (G-125).",
+                                                                                "items": {}
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "menu_item_id",
+                                                                            "plu",
+                                                                            "name",
+                                                                            "quantity",
+                                                                            "unit_price_centimes",
+                                                                            "line_total_centimes",
+                                                                            "notes",
+                                                                            "options",
+                                                                            "components"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "currency": {
+                                                                    "type": "string"
+                                                                },
+                                                                "totals": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "subtotal_centimes": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "delivery_fee_centimes": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "small_order_fee_centimes": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "busy_fee_centimes": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "tax_centimes": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "tax_inclusive": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "discount_centimes": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "adjusted_centimes": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "total_centimes": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "tip_centimes": {
+                                                                            "type": "integer",
+                                                                            "description": "The driver's tip: not the restaurant's money, not in the total."
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "subtotal_centimes",
+                                                                        "delivery_fee_centimes",
+                                                                        "small_order_fee_centimes",
+                                                                        "busy_fee_centimes",
+                                                                        "tax_centimes",
+                                                                        "tax_inclusive",
+                                                                        "discount_centimes",
+                                                                        "adjusted_centimes",
+                                                                        "total_centimes",
+                                                                        "tip_centimes"
+                                                                    ]
+                                                                },
+                                                                "payment": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "method": {
+                                                                            "type": "string",
+                                                                            "enum": [
+                                                                                "cash",
+                                                                                "mpesa",
+                                                                                "orange_money",
+                                                                                "airtel_money"
+                                                                            ]
+                                                                        },
+                                                                        "status": {
+                                                                            "type": "string",
+                                                                            "description": "paid | awaiting_payment | cash_on_delivery | refund_required | refunded",
+                                                                            "enum": [
+                                                                                "paid",
+                                                                                "awaiting_payment",
+                                                                                "cash_on_delivery",
+                                                                                "refund_required",
+                                                                                "refunded"
+                                                                            ]
+                                                                        },
+                                                                        "cash_to_collect_centimes": {
+                                                                            "type": "integer"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "method",
+                                                                        "status",
+                                                                        "cash_to_collect_centimes"
+                                                                    ]
+                                                                },
+                                                                "delivery": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "area": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "area"
+                                                                    ]
+                                                                },
+                                                                "cancellation": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "code": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "message": {
+                                                                            "anyOf": [
+                                                                                {
+                                                                                    "type": "string"
+                                                                                },
+                                                                                {
+                                                                                    "type": "string",
+                                                                                    "enum": [
+                                                                                        "TastyLife a annul\u00e9 cette commande."
+                                                                                    ]
+                                                                                }
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "code",
+                                                                        "message"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "reference",
+                                                                "status",
+                                                                "fulfilment",
+                                                                "placed_at",
+                                                                "scheduled_for",
+                                                                "accepted_at",
+                                                                "ready_at",
+                                                                "delivered_at",
+                                                                "cancelled_at",
+                                                                "estimated_ready_at",
+                                                                "pos_order_id",
+                                                                "customer",
+                                                                "items",
+                                                                "currency",
+                                                                "totals",
+                                                                "payment",
+                                                                "delivery",
+                                                                "cancellation"
+                                                            ]
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "additionalProperties": {}
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
         "/pos/locations/{location}/orders/{order}/reject": {
             "post": {
                 "operationId": "pos.orders.reject",
@@ -4142,6 +4595,252 @@
             }
         },
         "/pos/locations/{location}/menu": {
+            "get": {
+                "operationId": "pos.menu.show",
+                "description": "Every dish, also those made in the restaurant portal (`external_id`\nnull, left alone by a push); `id` is TastyLife's own id. Prices and\navailability are this branch's: `available`, `hidden`, and\n`sold_out_until` for a snoozed dish.",
+                "summary": "The menu as TastyLife holds it now, in the shape of a menu push",
+                "tags": [
+                    "POS integration"
+                ],
+                "parameters": [
+                    {
+                        "name": "location",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "currency": {
+                                                                    "type": "string"
+                                                                },
+                                                                "categories": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "external_id": {},
+                                                                            "id": {},
+                                                                            "name": {},
+                                                                            "position": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "schedule": {
+                                                                                "type": "array",
+                                                                                "items": {
+                                                                                    "type": "object",
+                                                                                    "properties": {
+                                                                                        "weekday": {
+                                                                                            "type": "integer"
+                                                                                        },
+                                                                                        "starts_at": {
+                                                                                            "type": "string"
+                                                                                        },
+                                                                                        "ends_at": {
+                                                                                            "type": "string"
+                                                                                        }
+                                                                                    },
+                                                                                    "required": [
+                                                                                        "weekday",
+                                                                                        "starts_at",
+                                                                                        "ends_at"
+                                                                                    ]
+                                                                                }
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "external_id",
+                                                                            "id",
+                                                                            "name",
+                                                                            "position",
+                                                                            "schedule"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "option_groups": {
+                                                                    "type": "array",
+                                                                    "items": {}
+                                                                },
+                                                                "items": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "external_id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "category_external_id": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "description": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "price_centimes": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "available": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "hidden": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "sold_out_until": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "image_url": {
+                                                                                "type": "null"
+                                                                            },
+                                                                            "position": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "option_group_external_ids": {
+                                                                                "type": "array",
+                                                                                "items": {
+                                                                                    "type": "string"
+                                                                                }
+                                                                            },
+                                                                            "schedule": {
+                                                                                "type": "array",
+                                                                                "items": {
+                                                                                    "type": "object",
+                                                                                    "properties": {
+                                                                                        "weekday": {
+                                                                                            "type": "integer"
+                                                                                        },
+                                                                                        "starts_at": {
+                                                                                            "type": "string"
+                                                                                        },
+                                                                                        "ends_at": {
+                                                                                            "type": "string"
+                                                                                        }
+                                                                                    },
+                                                                                    "required": [
+                                                                                        "weekday",
+                                                                                        "starts_at",
+                                                                                        "ends_at"
+                                                                                    ]
+                                                                                }
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "external_id",
+                                                                            "id",
+                                                                            "category_external_id",
+                                                                            "name",
+                                                                            "description",
+                                                                            "price_centimes",
+                                                                            "available",
+                                                                            "hidden",
+                                                                            "sold_out_until",
+                                                                            "image_url",
+                                                                            "position",
+                                                                            "option_group_external_ids",
+                                                                            "schedule"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "currency",
+                                                                "categories",
+                                                                "option_groups",
+                                                                "items"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            },
             "post": {
                 "operationId": "pos.menu.push",
                 "description": "Checked at once (422 when it is not valid), then applied in the\nbackground: the answer (202) gives the import id; read its result from\nGET .../menu/imports/{import}. `dry_run=true` returns what would change\nand changes nothing; on a sandbox location every push is a dry run.",

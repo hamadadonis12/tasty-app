@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Integrations;
 
 use App\Application\Integrations\PosConnections;
+use App\Application\Integrations\PosMenuPush;
 use App\Application\Integrations\PosPayloads;
 use App\Application\Partners\PartnerApps;
 use App\Application\Partners\PartnerScopes;
@@ -215,6 +216,35 @@ final class PosMenuAndSandboxTest extends TestCase
             ->assertStatus(422);
 
         $this->assertSame(0, MenuItem::query()->count());
+    }
+
+    #[Test]
+    public function the_pos_reads_the_menu_back_and_hears_when_a_push_is_done(): void
+    {
+        [$connection, $key] = $this->connected();
+        $import = $this->push($key, $connection, $this->menu());
+
+        $done = PartnerWebhookDelivery::query()->where('event_type', 'menu.import_finished')->sole();
+        $this->assertSame($import['id'], $done->payload['data']['import']['id']);
+        $this->assertSame('succeeded', $done->payload['data']['import']['status']);
+
+        $menu = $this->withHeader('Authorization', 'Bearer '.$key)
+            ->getJson("/api/v1/pos/locations/{$connection->public_id}/menu")->assertOk()->json('data');
+
+        $this->assertSame(['CAT-1', 'CAT-2'], array_column($menu['categories'], 'external_id'));
+        $this->assertSame([['weekday' => 0, 'starts_at' => '11:00', 'ends_at' => '15:00']], $menu['categories'][0]['schedule']);
+        $items = array_column($menu['items'], null, 'external_id');
+        $this->assertSame(850000, $items['PLU-1']['price_centimes']);
+        $this->assertSame(['GRP-1'], $items['PLU-1']['option_group_external_ids']);
+        $this->assertTrue($items['PLU-1']['available']);
+        $this->assertFalse($items['PLU-2']['available']);
+        $this->assertSame(['OPT-1'], array_column($menu['option_groups'][0]['options'], 'external_id'));
+
+        // A failed push is announced too.
+        $failing = PosMenuImport::create(['pos_connection_id' => $connection->id, 'status' => PosMenuImport::QUEUED, 'dry_run' => false, 'payload' => ['currency' => 'USD'] + $this->menu()]);
+        app(PosMenuPush::class)->run($failing);
+        $this->assertSame(['succeeded', 'failed'], PartnerWebhookDelivery::query()->where('event_type', 'menu.import_finished')->orderBy('id')
+            ->get()->map(fn ($d): string => $d->payload['data']['import']['status'])->all());
     }
 
     #[Test]

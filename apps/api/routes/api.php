@@ -240,9 +240,11 @@ Route::prefix('pos/locations/{location}')->name('pos.')->whereUuid('location')
         Route::get('orders', [PosOrderController::class, 'index'])->name('orders.index');
         Route::get('orders/{order}', [PosOrderController::class, 'show'])->whereUuid('order')->name('orders.show');
         Route::post('orders/{order}/accept', [PosOrderController::class, 'accept'])->whereUuid('order')->name('orders.accept');
+        Route::post('orders/{order}/delay', [PosOrderController::class, 'delay'])->whereUuid('order')->name('orders.delay');
         Route::post('orders/{order}/reject', [PosOrderController::class, 'reject'])->whereUuid('order')->name('orders.reject');
         Route::post('orders/{order}/status', [PosOrderController::class, 'status'])->whereUuid('order')->name('orders.status');
         Route::post('sandbox/orders', [PosOrderController::class, 'simulate'])->name('sandbox.orders');
+        Route::get('menu', [PosMenuController::class, 'show'])->name('menu.show');
         Route::post('menu', [PosMenuController::class, 'push'])->middleware('throttle:pos-menu')->name('menu.push');
         Route::get('menu/imports/{import}', [PosMenuController::class, 'import'])->whereUuid('import')->name('menu.imports.show');
     });

@@ -76,6 +76,21 @@ final class PosOrderController extends Controller
     }
 
     /**
+     * The kitchen is running late: push the ready time back.
+     *
+     * `extra_minutes` (1-120) is added to the current estimate (or to now,
+     * if it has passed). The customer's arrival time in the app moves with
+     * it, and from 5 minutes the customer gets a short notification. Only
+     * for an order that is accepted or being prepared (409 otherwise).
+     */
+    public function delay(Request $request, string $location, string $order): JsonResponse
+    {
+        $validated = $request->validate(['extra_minutes' => ['required', 'integer', 'between:1,120']]);
+
+        return ApiResponse::data($this->orders->delay($this->connection($request), $order, (int) $validated['extra_minutes']));
+    }
+
+    /**
      * Refuse (or cancel) an order, with a reason the customer is told.
      *
      * `reason`: item_unavailable, kitchen_closed, too_busy, customer_asked or

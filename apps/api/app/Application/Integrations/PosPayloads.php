@@ -45,6 +45,9 @@ final class PosPayloads
 
     public const STORE_STATUS_CHANGED = 'store.status_changed';
 
+    /** A menu push is done (succeeded or failed). Always sent: the POS asked for it. */
+    public const MENU_IMPORT_FINISHED = 'menu.import_finished';
+
     /** A sample event a restaurant or an administrator sends with "Test". */
     public const TEST = 'test.ping';
 

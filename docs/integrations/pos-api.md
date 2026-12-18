@@ -396,6 +396,7 @@ body.
 | `courier.arrived` | The driver is at the restaurant | courier facts |
 | `courier.picked_up` | The driver has the food | courier facts |
 | `store.status_changed` | The store opened, closed, paused or went busy - from your POS, the restaurant's portal, or its opening hours | store state |
+| `menu.import_finished` | Your menu push finished, succeeded or failed. Always sent, whatever events the location chose | `import` (as the status address answers, without the diff, plus `status_url`) |
 | `test.ping` | "Send a test" in the portal or the console | `message` |
 
 New event types and new fields may appear without notice: ignore what you do
@@ -570,12 +571,14 @@ All paths start with `/pos/locations/{location}`.
 | `POST /orders/{order}/accept` | Accept it. `prep_minutes` (1-240), `pos_order_id` |
 | `POST /orders/{order}/reject` | Refuse or cancel it. `reason` (required), `note` |
 | `POST /orders/{order}/status` | `status`: `preparing`, `ready` or `picked_up`; `pos_order_id` |
+| `POST /orders/{order}/delay` | The kitchen is late: `extra_minutes` (1-120). Moves the ready and arrival times; the customer is told |
 | `GET /store` | The store state |
 | `PUT /store/status` | `{"status": "closed", "until": "...", "reason": "..."}` or `{"status": "open"}` |
 | `PUT /store/busy` | `{"extra_minutes": 20, "minutes": 60}` |
 | `DELETE /store/busy` | End busy mode |
 | `POST /items/snooze` | `{"plus": ["PLU-1001"], "until": "..."}` |
 | `POST /items/unsnooze` | `{"plus": ["PLU-1001"]}` |
+| `GET /menu` | The menu as TastyLife holds it now, in the push shape |
 | `POST /menu` | Send the whole menu (`?dry_run=true` for the diff only) |
 | `GET /menu/imports/{import}` | A menu push's result |
 | `POST /sandbox/orders` | Sandbox only: a test order, sent to you as `order.created`. `fulfilment`: `delivery` (default) or `pickup`. 422 on a production location |
@@ -629,6 +632,33 @@ order has passed already answers `200` unchanged. `picked_up` is for a
 **pickup** order collected at the counter (it becomes `delivered`); for a
 delivery the driver confirms pickup in the driver app, and `picked_up` answers
 `409`.
+
+### Report a delay
+
+```http
+POST /api/v1/pos/locations/{location}/orders/{order}/delay
+{"extra_minutes": 10}
+```
+
+The kitchen is running late. `extra_minutes` (1-120) is added to the current
+ready time (or to now, if it has passed). The customer's arrival time in the
+app moves with it, and from 5 minutes the customer gets a short notification
+("Running a little late"). Only for an order that is accepted or being
+prepared; otherwise `409`. The answer is the order, with the new
+`estimated_ready_at`.
+
+### Read the menu back
+
+```http
+GET /api/v1/pos/locations/{location}/menu
+```
+
+The menu as TastyLife holds it now, in the shape of a menu push: map your PLUs,
+check what a push changed, or start your first push from it. Every dish is
+included, also those the restaurant made in its portal: those have
+`external_id` null and a push leaves them alone. `id` is TastyLife's own id.
+Prices and availability are this branch's: `available`, `hidden`, and
+`sold_out_until` for a snoozed dish.
 
 ### Store: busy mode and pause
 
@@ -743,8 +773,8 @@ Then the push is queued and the answer is `202`:
           "status_url": "https://api.tastylife.cd/api/v1/pos/locations/4f7c.../menu/imports/c1d2e3f4-..."}}
 ```
 
-Read `status_url` until `status` is `succeeded` or `failed` (usually a few
-seconds):
+You get `menu.import_finished` when it is done; or read `status_url` until
+`status` is `succeeded` or `failed` (usually a few seconds):
 
 ```json
 {
@@ -882,5 +912,6 @@ Before TastyLife switches you to production locations:
 
 | Date | Change |
 |---|---|
+| 2026-12-18 | `POST /orders/{order}/delay`, `GET /menu`, and the `menu.import_finished` event. |
 | 2026-12-18 | `POST /sandbox/orders`: make your own test orders with your sandbox key. The Postman collection runs end to end and has a saved example for every request. |
 | 2026-12-12 | v1 published: locations, order events, courier events, store status, accept/refuse/status, busy mode, pause, snooze, menu push with dry run, sandbox. |

@@ -300,6 +300,41 @@ final class PosIntegrationTest extends TestCase
     }
 
     #[Test]
+    public function the_kitchen_reports_a_delay_and_the_customer_is_told(): void
+    {
+        [$connection, $key] = $this->connected();
+        $customer = Customer::factory()->create(['user_id' => User::factory()->create()->id]);
+        $order = $this->order(['customer_id' => $customer->id]);
+        $base = "/api/v1/pos/locations/{$connection->public_id}/orders/{$order->public_id}";
+
+        // Not accepted yet: nothing to delay.
+        $this->pos($key)->postJson("{$base}/delay", ['extra_minutes' => 10])->assertStatus(409)
+            ->assertJsonPath('error.code', 'INVALID_STAGE_TRANSITION');
+
+        $this->pos($key)->postJson("{$base}/accept", ['prep_minutes' => 15])->assertOk();
+        $ready = $order->fresh()->estimated_ready_at;
+        $arrival = $order->fresh()->estimated_arrival_at;
+
+        $delayed = $this->pos($key)->postJson("{$base}/delay", ['extra_minutes' => 10])->assertOk()->json('data');
+
+        $moved = $ready->diffInSeconds($order->fresh()->estimated_ready_at, false);
+        $this->assertTrue($moved >= 540 && $moved <= 660, "moved {$moved}s");
+        $this->assertSame(25, $order->fresh()->preparation_minutes);
+        $this->assertNotNull($delayed['estimated_ready_at']);
+        if ($arrival !== null) {
+            $this->assertTrue($order->fresh()->estimated_arrival_at->gt($arrival));
+        }
+        $this->assertTrue(DB::table('user_notifications')->where('user_id', $customer->user_id)->where('title_key', 'Running a little late')->exists());
+        $this->assertTrue(DB::table('audit_logs')->where('action', 'order.delayed_by_pos')->exists());
+
+        // A small delay moves the time without a notification.
+        $this->pos($key)->postJson("{$base}/delay", ['extra_minutes' => 2])->assertOk();
+        $this->assertSame(1, DB::table('user_notifications')->where('user_id', $customer->user_id)->where('title_key', 'Running a little late')->count());
+
+        $this->pos($key)->postJson("{$base}/delay", ['extra_minutes' => 0])->assertStatus(422);
+    }
+
+    #[Test]
     public function a_pickup_order_is_collected_from_the_pos(): void
     {
         [$connection, $key] = $this->connected();

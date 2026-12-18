@@ -44,7 +44,7 @@ final class KitchenEstimate
      * nothing for an order that is not accepted or being prepared: once it
      * is ready, the delivery's estimate is the one that counts.
      */
-    public function record(Order $order, int $minutes): void
+    public function record(Order $order, int $minutes, int $delayMinutes = 0): void
     {
         if (! in_array($order->status, [OrderStatus::Accepted, OrderStatus::Preparing], true)) {
             return;
@@ -65,7 +65,29 @@ final class KitchenEstimate
         // Every screen showing the order reads it again; the lock-screen card
         // gets the new window (Notifications).
         $this->events->orderUpdated($order, 'estimate');
-        event(new OrderEstimateChanged((int) $order->id));
+        event(new OrderEstimateChanged((int) $order->id, $delayMinutes));
+    }
+
+    /**
+     * The kitchen is running late: the ready time moves by these minutes
+     * (from the current estimate, or from now if there is none or it has
+     * passed), and so does the customer's arrival window. The customer is
+     * told (PushNotifier::onOrderEstimateChanged). Returns false for an
+     * order the kitchen is no longer working on.
+     */
+    public function delay(Order $order, int $extraMinutes): bool
+    {
+        if (! in_array($order->status, [OrderStatus::Accepted, OrderStatus::Preparing], true)) {
+            return false;
+        }
+
+        $current = $order->getAttribute('estimated_ready_at');
+        $base = $current !== null && $current->isFuture() ? $current->copy() : now();
+        $minutes = (int) ceil(now()->diffInSeconds($base->addMinutes($extraMinutes)) / 60);
+
+        $this->record($order, $minutes, $extraMinutes);
+
+        return true;
     }
 
     private function dropoffCell(Order $order): ?string

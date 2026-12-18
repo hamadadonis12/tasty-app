@@ -1183,5 +1183,8 @@
   "Only new drivers waiting for approval in your city can be added here. Ask TastyLife to move an approved driver to your fleet.": "Seuls les nouveaux livreurs en attente de validation dans votre ville peuvent être ajoutés ici. Demandez à TastyLife de transférer un livreur validé dans votre flotte.",
   "The driver is carrying an order. Try again when it is delivered.": "Le livreur transporte une commande. Réessayez une fois qu'elle est livrée.",
   "A fleet with this name already works in this city.": "Une flotte porte déjà ce nom dans cette ville.",
-  "The fleet holds only :amount in this currency.": "La flotte ne détient que :amount dans cette devise."
+  "The fleet holds only :amount in this currency.": "La flotte ne détient que :amount dans cette devise.",
+  "Running a little late": "Un peu de retard",
+  ":restaurant needs a little more time for order :reference. The new time is in the app.": ":restaurant a besoin d'un peu plus de temps pour la commande :reference. La nouvelle heure est dans l'application.",
+  "Only an accepted order, or one being prepared, can be delayed.": "Seule une commande acceptée, ou en préparation, peut être retardée."
 }

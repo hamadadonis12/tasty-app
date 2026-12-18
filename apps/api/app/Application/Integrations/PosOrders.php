@@ -131,6 +131,47 @@ final class PosOrders
         return PosPayloads::order($order->fresh() ?? $order, $link->fresh());
     }
 
+    /**
+     * The kitchen is running late: the ready time (and the customer's
+     * arrival time) moves by these minutes. Only while it is accepted or
+     * being prepared.
+     *
+     * @return array<string, mixed> the order after the change
+     */
+    public function delay(PosConnection $connection, string $orderId, int $extraMinutes): array
+    {
+        if ($connection->isSandbox()) {
+            $link = $this->sandboxOrder($connection, $orderId);
+            $from = (string) $link->sandbox_status;
+
+            if (! in_array($from, ['accepted', 'preparing'], true)) {
+                throw self::refusedValue($from, 'delayed', __('Only an accepted order, or one being prepared, can be delayed.'));
+            }
+
+            $base = $link->estimated_ready_at !== null && $link->estimated_ready_at->isFuture() ? $link->estimated_ready_at->copy() : now();
+            $link->forceFill(['estimated_ready_at' => $base->addMinutes($extraMinutes)])->save();
+            $payload = $this->sandboxChanged($connection, $link, PosPayloads::ORDER_UPDATED, $from);
+            $this->webhooks->queue($connection, PosPayloads::ORDER_UPDATED,
+                ['change' => ['type' => 'estimate', 'delay_minutes' => $extraMinutes], 'order' => $payload], (string) $link->sandbox_id);
+
+            return $payload;
+        }
+
+        [$order, $link] = $this->real($connection, $orderId);
+
+        DB::transaction(function () use ($connection, $order, $link, $extraMinutes): void {
+            if (! $this->estimates->delay($order, $extraMinutes)) {
+                throw self::refused($order, 'delayed', __('Only an accepted order, or one being prepared, can be delayed.'));
+            }
+
+            $fresh = $order->fresh() ?? $order;
+            $link->forceFill(['estimated_ready_at' => $fresh->getAttribute('estimated_ready_at'), 'prep_minutes' => $fresh->getAttribute('preparation_minutes')])->save();
+            $this->audit->record('order.delayed_by_pos', $order, null, $this->who($connection), after: ['delay_minutes' => $extraMinutes]);
+        });
+
+        return PosPayloads::order($order->fresh() ?? $order, $link->fresh());
+    }
+
     /** @return array<string, mixed> */
     public function reject(PosConnection $connection, string $orderId, string $reason, ?string $note): array
     {

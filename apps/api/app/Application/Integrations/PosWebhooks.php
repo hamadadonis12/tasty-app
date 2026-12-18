@@ -36,7 +36,7 @@ final class PosWebhooks
             return null;
         }
 
-        $wanted = $type === PosPayloads::TEST || in_array($type, (array) $endpoint->event_types, true);
+        $wanted = in_array($type, [PosPayloads::TEST, PosPayloads::MENU_IMPORT_FINISHED], true) || in_array($type, (array) $endpoint->event_types, true);
         $on = $endpoint->active && $endpoint->disabled_at === null;
 
         if (! $wanted || (! $on && ! $evenIfOff)) {

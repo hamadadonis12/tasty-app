@@ -61,6 +61,7 @@ final class PosMenuPush
         private readonly WebhookUrlGuard $urls,
         private readonly MenuImages $images,
         private readonly EventBus $events,
+        private readonly PosWebhooks $webhooks,
     ) {}
 
     /**
@@ -187,6 +188,7 @@ final class PosMenuPush
 
             if ($errors !== []) {
                 $import->forceFill(['status' => PosMenuImport::FAILED, 'errors' => $errors, 'finished_at' => now()])->save();
+                $this->finished($connection, $import);
 
                 return $import;
             }
@@ -224,7 +226,23 @@ final class PosMenuPush
             ])->save();
         }
 
+        $this->finished($connection, $import);
+
         return $import;
+    }
+
+    /**
+     * Tells the POS its push is done (menu.import_finished), so it need not
+     * keep asking the status address. Sent for every push, whatever events
+     * the location chose: the POS asked for this one.
+     */
+    private function finished(PosConnection $connection, PosMenuImport $import): void
+    {
+        $this->webhooks->queue($connection, PosPayloads::MENU_IMPORT_FINISHED, [
+            'import' => self::describe($import, false) + [
+                'status_url' => url("/api/v1/pos/locations/{$connection->public_id}/menu/imports/{$import->public_id}"),
+            ],
+        ], 'menu-import-'.$import->public_id);
     }
 
     /**
