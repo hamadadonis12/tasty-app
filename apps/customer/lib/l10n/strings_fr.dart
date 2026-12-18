@@ -2729,4 +2729,10 @@ const frenchStrings = <String, String>{
       'Choix rapides',
   'What people order most with this dish.':
       'Ce que les clients prennent le plus avec ce plat.',
+  'Code copied. Send it to a friend.':
+      'Code copié. Envoyez-le à un ami.',
+  'Invite a friend, earn {points} points':
+      'Invitez un ami, gagnez {points} points',
+  'Share your code {code}. You get the points after their first delivered order.':
+      'Partagez votre code {code}. Vous recevez les points après sa première commande livrée.',
 };

@@ -19,6 +19,7 @@ import '../orders/order_receipt_screen.dart' show showDriverTipSheet;
 import '../orders/order_words.dart';
 import '../orders/pay_now.dart';
 import '../orders/reorder.dart';
+import '../rewards/invite_friend_card.dart';
 import '../rewards/points_earned_line.dart';
 import '../session/customer_services.dart';
 import '../../services/live_order_card.dart';
@@ -614,6 +615,8 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             label: Text(tr('Order again')),
             onPressed: () => reorderOrder(context, order),
           ),
+          // Their referral code, to share (HungerStation comparison).
+          const InviteFriendCard(),
         ],
       ),
     );
