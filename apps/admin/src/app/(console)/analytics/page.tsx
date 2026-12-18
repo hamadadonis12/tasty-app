@@ -5,7 +5,7 @@ import { ApiError, api, money } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { Analytics, CityOption } from "@/lib/support-types";
-import { PageHeader, FilterBar, FilterField, filterControl } from "@/components/page";
+import { PageHeader, FilterBar, FilterField, filterControl, ViewTabs } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +21,13 @@ const UUID = /^[0-9a-f-]{36}$/i;
  * Every figure says in words what it counts. No statistics vocabulary: the
  * owner reads this, not an analyst.
  */
+/** A date in Kinshasa (UTC+1), `offset` days before today, as 2026-12-18. */
+function kinshasaDay(offset: number): string {
+  const d = new Date(Date.now() + 60 * 60 * 1000);
+  d.setUTCDate(d.getUTCDate() - offset);
+  return d.toISOString().slice(0, 10);
+}
+
 export default async function AnalyticsPage({
   searchParams,
 }: {
@@ -62,6 +69,22 @@ export default async function AnalyticsPage({
       <PageHeader
         title={t("analytics.title")}
         description={<>{t("analytics.period", { from: dayLabel(data.period.from, locale), to: dayLabel(data.period.to, locale), days: data.period.days, where })} {t("analytics.periodHint", { timezone: data.period.timezone })}</>}
+      />
+
+      <ViewTabs
+        label={t("analytics.presets")}
+        items={(() => {
+          const day = kinshasaDay;
+          const today = day(0);
+          const monthStart = `${today.slice(0, 8)}01`;
+          const city = kept.city_id ? `&city_id=${kept.city_id}` : "";
+          return [
+            { label: t("analytics.presetToday"), from: today },
+            { label: t("analytics.preset7"), from: day(6) },
+            { label: t("analytics.preset30"), from: day(29) },
+            { label: t("analytics.presetMonth"), from: monthStart },
+          ].map((p) => ({ href: `/analytics?from=${p.from}&to=${today}${city}`, label: p.label, current: data.period.from === p.from && data.period.to === today }));
+        })()}
       />
 
       <FilterBar action="/analytics" active={Boolean(kept.from || kept.to || kept.city_id)} submitLabel={t("analytics.show")}>

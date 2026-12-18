@@ -2,11 +2,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { LoadFailure } from "@/components/load-failure";
-import { Card, Empty, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, StatStrip, Table } from "@/components/ui";
 import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { ReferralRow } from "@/lib/operations-types";
-import { PageHeader } from "@/components/page";
+import { ActionLink, PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -35,27 +35,37 @@ export default async function GrowthPage({ searchParams }: { searchParams?: Prom
 
   return (
     <>
-      <PageHeader title={t("ops.growth")} description={t("desc.growth")} />
+      <PageHeader
+        title={t("ops.growth")}
+        description={t("desc.growth")}
+        actions={<ActionLink href="/points-rules">{t("nav.pointsRules")}</ActionLink>}
+      />
 
-      {/* Discount codes live on Vouchers only (staging report, S21). */}
-      <Card title={t("ops.discountCodes")}>
-        <p className="text-sm">
+      {/* Discount codes live on Vouchers, tiers on Points rules (staging report, S21). */}
+      <p role="note" className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-muted px-4 py-2.5 text-sm text-black/70">
+        <span>
           {t("growth.codesMoved")}{" "}
-          <Link href="/vouchers" className="font-medium underline">
+          <Link href="/vouchers" className="font-medium text-ink underline">
             {t("nav.vouchers")}
           </Link>
-        </p>
-      </Card>
-
-      {/* Tiers are set with the other points rules (TastyLife Plus package). */}
-      <Card title={t("ops.tiers")}>
-        <p className="text-sm">
+        </span>
+        <span>
           {t("growth.tiersMoved")}{" "}
-          <Link href="/points-rules" className="font-medium underline">
+          <Link href="/points-rules" className="font-medium text-ink underline">
             {t("nav.pointsRules")}
           </Link>
-        </p>
-      </Card>
+        </span>
+      </p>
+
+      <StatStrip
+        label={t("page.figures")}
+        items={[
+          { label: t("ops.referrals"), value: String(referrals.length) },
+          { label: t("growth.figRewarded"), value: String(referrals.filter((r) => r.status === "rewarded").length), tone: "good" },
+          { label: t("ops.waitingFirstOrder"), value: String(referrals.filter((r) => r.status !== "rewarded" && r.status !== "void").length), tone: "warn" },
+          { label: t("growth.figPoints"), value: referrals.reduce((sum, r) => sum + (r.status === "rewarded" ? r.reward_points ?? 0 : 0), 0).toLocaleString(locale) },
+        ]}
+      />
 
       <Card title={t("ops.referrals")}>
         {referrals.length === 0 ? (

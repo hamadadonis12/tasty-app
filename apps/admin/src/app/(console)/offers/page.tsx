@@ -1,10 +1,10 @@
 import { ActionForm } from "@/components/action-form";
 import { DecisionForm } from "@/components/decision-form";
 import { LoadFailure } from "@/components/load-failure";
-import { PageHeader, ViewTabs } from "@/components/page";
+import { ActionPanel, PageHeader, ViewTabs } from "@/components/page";
 import { Pager, pageParam } from "@/components/pager";
-import { Card, Empty, Pill, Table } from "@/components/ui";
-import { ApiError, api, apiPage } from "@/lib/api";
+import { Card, Empty, Pill, Table, StatStrip } from "@/components/ui";
+import { ApiError, api, apiPage, countText, countsOf } from "@/lib/api";
 import { shortDate } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { reviewOffer, setOfferApproval } from "@/lib/review-actions";
@@ -63,12 +63,35 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
     );
   }
 
+  const counts = await countsOf("/admin/offers", "review", VIEWS.filter((v) => v !== "all"));
+
   return (
     <>
       <PageHeader
         title={t("offers.title")}
         description={t("offers.description")}
         badges={settings.require_approval ? <Pill tone="info">{t("offers.approvalOn")}</Pill> : <Pill tone="warn">{t("offers.approvalOff")}</Pill>}
+        actions={
+          <ActionPanel primary={!settings.require_approval} label={t("offers.settingTitle")} title={t("offers.settingTitle")}>
+            <p className="mb-3 text-sm text-black/60">{settings.require_approval ? t("offers.settingOnHint") : t("offers.settingOffHint")}</p>
+            <ActionForm
+              action={setOfferApproval}
+              submitLabel={settings.require_approval ? t("offers.turnOff") : t("offers.turnOn")}
+              tone={settings.require_approval ? "quiet" : "primary"}
+            >
+              <input type="hidden" name="require_approval" value={settings.require_approval ? "0" : "1"} />
+            </ActionForm>
+          </ActionPanel>
+        }
+      />
+      <StatStrip
+        label={t("page.figures")}
+        items={VIEWS.filter((v) => v !== "all").map((v) => ({
+          label: t(`offers.view.${v}`),
+          value: countText(counts[v as keyof typeof counts]),
+          href: `/offers?review=${v}`,
+          tone: v === "pending" ? ("warn" as const) : v === "approved" ? ("good" as const) : undefined,
+        }))}
       />
 
       {/* Said plainly when offers skip the check (staging report, S23). */}
@@ -76,15 +99,6 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
         <div role="note" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t("offers.liveWithoutCheck")}</div>
       )}
 
-      <Card title={t("offers.settingTitle")} description={settings.require_approval ? t("offers.settingOnHint") : t("offers.settingOffHint")}>
-        <ActionForm
-          action={setOfferApproval}
-          submitLabel={settings.require_approval ? t("offers.turnOff") : t("offers.turnOn")}
-          tone={settings.require_approval ? "quiet" : "primary"}
-        >
-          <input type="hidden" name="require_approval" value={settings.require_approval ? "0" : "1"} />
-        </ActionForm>
-      </Card>
 
       <ViewTabs
         label={t("page.filters")}

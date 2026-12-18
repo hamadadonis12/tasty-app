@@ -3,7 +3,7 @@ import Link from "next/link";
 import { DecisionForm } from "@/components/decision-form";
 import { LoadFailure } from "@/components/load-failure";
 import { SandboxCredentials } from "@/components/sandbox-credentials";
-import { Card, Empty, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, StatStrip, Table } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { createConnection } from "@/lib/integration-actions";
 import { percent, type Integrations } from "@/lib/integration-types";
@@ -37,6 +37,22 @@ export default async function IntegrationsPage() {
           {t("integrations.webhooksOff")}
         </p>
       )}
+
+      <StatStrip
+        label={t("page.figures")}
+        items={(() => {
+          const live = data.connections.filter((c) => c.status !== "removed");
+          const ok = live.reduce((sum, c) => sum + c.health.succeeded, 0);
+          const failed = live.reduce((sum, c) => sum + c.health.failed + c.health.dead, 0);
+          const failing = live.filter((c) => c.health.failed + c.health.dead > 0 || c.health.address_switched_off).length;
+          return [
+            { label: t("integrations.figConnected"), value: String(live.filter((c) => c.status === "active").length) },
+            { label: t("integrations.figSent"), value: String(ok + failed) },
+            { label: t("integrations.figAccepted"), value: ok + failed === 0 ? "—" : percent(ok / (ok + failed)), tone: "good" as const },
+            { label: t("integrations.figFailing"), value: String(failing), tone: failing > 0 ? ("bad" as const) : undefined },
+          ];
+        })()}
+      />
 
       <Card title={t("integrations.providers")}>
         {data.providers.length === 0 ? (

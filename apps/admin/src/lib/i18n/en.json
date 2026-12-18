@@ -3140,5 +3140,16 @@
   "messages.howItLooks": "How it looks",
   "messages.now": "now",
   "messages.previewTitle": "Your title shows here",
-  "messages.previewBody": "Start typing the message to see it on a phone."
+  "messages.previewBody": "Start typing the message to see it on a phone.",
+  "integrations.figConnected": "Restaurants connected",
+  "integrations.figSent": "Orders sent to tills",
+  "integrations.figAccepted": "Accepted by the till",
+  "integrations.figFailing": "Connections with errors",
+  "analytics.presets": "Period",
+  "analytics.presetToday": "Today",
+  "analytics.preset7": "Last 7 days",
+  "analytics.preset30": "Last 30 days",
+  "analytics.presetMonth": "This month",
+  "growth.figRewarded": "Rewarded",
+  "growth.figPoints": "Points given"
 }
