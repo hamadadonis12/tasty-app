@@ -23,6 +23,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 final class DriverController extends Controller
@@ -47,8 +48,23 @@ final class DriverController extends Controller
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
 
         $viewer = $request->user();
+
+        // The cash each driver on this page holds, by currency (one query):
+        // collected from customers and not yet handed in.
+        $cash = DB::table('driver_cash_entries')
+            ->whereIn('driver_id', $drivers->getCollection()->pluck('id'))
+            ->groupBy('driver_id', 'currency')
+            ->selectRaw('driver_id, currency, sum(amount_minor) as held')
+            ->get()
+            ->groupBy('driver_id');
+
         $drivers->setCollection($drivers->getCollection()->map(
-            fn (Driver $d): array => AdminDriverResource::make($d, $viewer)
+            fn (Driver $d): array => AdminDriverResource::make($d, $viewer) + [
+                'cash_held' => ($cash->get($d->id) ?? collect())
+                    ->filter(fn ($row): bool => (int) $row->held > 0)
+                    ->map(fn ($row): array => ['currency' => (string) $row->currency, 'minor' => (int) $row->held])
+                    ->values()->all(),
+            ]
         ));
 
         return ApiResponse::paginated($drivers);

@@ -5,9 +5,10 @@ import { ChatReplyBox } from "@/components/chat-reply-box";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { chatCredit, chatRefund, closeChat, takeChat } from "@/lib/advanced-actions";
-import type { CannedReply, ChatDetail } from "@/lib/advanced-types";
+import type { CannedReply, ChatDetail, ChatSummary } from "@/lib/advanced-types";
+import { ChatList } from "@/components/chat-list";
 import { GOODWILL_REASONS } from "@/lib/support-types";
-import { ApiError, ago, api, money, shortDateTime } from "@/lib/api";
+import { ApiError, ago, api, apiPage, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { currentUser } from "@/lib/session";
 import { PageHeader } from "@/components/page";
@@ -28,8 +29,16 @@ export default async function SupportChatPage({ params }: { params: Promise<{ ch
 
   let chat: ChatDetail;
   let canned: CannedReply[];
+  let queue: ChatSummary[];
   try {
-    [chat, canned] = await Promise.all([api<ChatDetail>(`/admin/support/chats/${id}`), api<CannedReply[]>("/admin/support/canned-replies")]);
+    [chat, canned, queue] = await Promise.all([
+      api<ChatDetail>(`/admin/support/chats/${id}`),
+      api<CannedReply[]>("/admin/support/canned-replies"),
+      // The queue beside the conversation; the chat still opens without it.
+      apiPage<ChatSummary>("/admin/support/chats?status=open")
+        .then((page) => page.items)
+        .catch(() => []),
+    ]);
   } catch (error) {
     return <LoadFailure what={t("supportChat.title")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
   }
@@ -57,17 +66,20 @@ export default async function SupportChatPage({ params }: { params: Promise<{ ch
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="space-y-5 lg:col-span-2">
+      <div className="grid items-start gap-5 xl:grid-cols-[20rem_minmax(0,1fr)_20rem]">
+        <div className="hidden overflow-hidden rounded-2xl border border-line bg-surface xl:block xl:h-[calc(100vh-14rem)]">
+          <ChatList chats={queue} view="open" mine={false} current={chat.id} t={t} locale={locale} />
+        </div>
+        <div className="min-w-0 space-y-5">
           <Card title={t("chat.conversation")}>
-            <ol className="space-y-2 text-sm">
+            <ol className="max-h-[50vh] space-y-2 overflow-y-auto text-sm">
               {chat.messages.map((m) =>
                 m.author === "system" ? (
                   <li key={m.id} className="text-center text-xs text-black/50">
                     {systemLine(m.body)} · {shortDateTime(m.at, locale)}
                   </li>
                 ) : (
-                  <li key={m.id} className={`max-w-[85%] rounded-2xl px-3 py-2 ${m.author === "agent" ? "ml-auto bg-ink text-surface" : "bg-black/5"}`}>
+                  <li key={m.id} className={`max-w-[85%] w-fit rounded-2xl px-3.5 py-2.5 ${m.author === "agent" ? "ml-auto rounded-br-md bg-ink text-surface" : "rounded-bl-md bg-muted"}`}>
                     <p className="whitespace-pre-wrap">{m.body}</p>
                     <p className={`mt-1 text-xs ${m.author === "agent" ? "text-surface/70" : "text-black/50"}`}>
                       {m.author === "agent" ? m.author_name ?? t("chat.fromSupport") : t("chat.fromCustomer")} · {shortDateTime(m.at, locale)}

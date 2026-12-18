@@ -199,7 +199,7 @@ export default async function ReportsPage({
         })}
       </dl>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] [&>*]:min-w-0">
         <section aria-labelledby="sales-per-day" className="rounded-[1.25rem] border border-line bg-surface p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="sales-per-day" className="text-[1.0625rem] font-semibold text-ink">
@@ -265,7 +265,7 @@ export default async function ReportsPage({
         )}
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         {report.ratings_trend && (
           <Card title={t("reports.ratingsTrend")}>
             <RatingsTrend weeks={report.ratings_trend} t={t} formatDate={(d) => dayLabel(d, locale)} />

@@ -1,17 +1,15 @@
-import Link from "next/link";
-
 import { ActionForm, Field } from "@/components/action-form";
+import { ChatList, CHAT_VIEWS, type ChatView } from "@/components/chat-list";
 import { LoadFailure } from "@/components/load-failure";
-import { Card, Empty, Pill, Table } from "@/components/ui";
-import { saveCannedReply, takeChat } from "@/lib/advanced-actions";
+import { Pill } from "@/components/ui";
+import { saveCannedReply } from "@/lib/advanced-actions";
 import type { CannedReply, ChatSummary } from "@/lib/advanced-types";
-import { ApiError, ago, api, apiPage } from "@/lib/api";
+import { ApiError, api, apiPage } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
-import { PageHeader, ViewTabs } from "@/components/page";
+import { PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
-const VIEWS = ["open", "waiting", "active", "closed"] as const;
 
 /**
  * Live support chat, the queue (close-out). Waiting chats first, longest
@@ -22,7 +20,7 @@ export default async function SupportChatsPage({ searchParams }: { searchParams:
   const t = await getT();
   const locale = await getLocale();
   const { view: rawView, mine } = await searchParams;
-  const view = VIEWS.includes(rawView as (typeof VIEWS)[number]) ? (rawView as (typeof VIEWS)[number]) : "open";
+  const view: ChatView = CHAT_VIEWS.includes(rawView as ChatView) ? (rawView as ChatView) : "open";
 
   let chats: ChatSummary[];
   let meta: Record<string, unknown>;
@@ -45,83 +43,22 @@ export default async function SupportChatsPage({ searchParams }: { searchParams:
         badges={<Pill tone={Number(meta.waiting ?? 0) > 0 ? "warn" : "neutral"}>{t("chat.waitingNow", { count: Number(meta.waiting ?? 0) })}</Pill>}
       />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <ViewTabs
-          label={t("page.filters")}
-          items={VIEWS.map((v) => ({ href: `/support/chats?view=${v}${mine === "1" ? "&mine=1" : ""}`, label: t(`chat.view_${v}`), current: view === v }))}
-        />
-        <ViewTabs
-          label={t("chat.mine")}
-          items={[{ href: `/support/chats?view=${view}${mine === "1" ? "" : "&mine=1"}`, label: t("chat.mine"), current: mine === "1" }]}
-        />
+      <div className="grid overflow-hidden rounded-2xl border border-line bg-surface lg:h-[calc(100vh-15rem)] lg:min-h-[32rem] lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <ChatList chats={chats} view={view} mine={mine === "1"} t={t} locale={locale} />
+        <div className="hidden flex-col items-center justify-center gap-2 p-10 text-center lg:flex">
+          <span aria-hidden="true" className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-muted text-xl">💬</span>
+          <p className="font-semibold text-ink">{t("chat.pickOne")}</p>
+          <p className="max-w-sm text-sm text-ink-muted">{t("chat.pickOneDetail")}</p>
+        </div>
       </div>
 
-      <Card title={t("chat.queue")}>
-        {chats.length === 0 ? (
-          <Empty title={t("chat.none")} />
-        ) : (
-          <Table
-            head={
-              <tr>
-                <th className="py-2 pr-3">{t("chat.customer")}</th>
-                <th className="py-2 pr-3">{t("chat.lastMessage")}</th>
-                <th className="py-2 pr-3">{t("chat.timer")}</th>
-                <th className="py-2 pr-3">{t("chat.agent")}</th>
-                <th className="py-2 pr-3" />
-              </tr>
-            }
-          >
-            {chats.map((c) => (
-              <tr key={c.id} className={c.timers.reply_overdue ? "bg-red-50 align-top" : "align-top"}>
-                <td className="py-2 pr-3">
-                  <Link href={`/support/chats/${c.id}`} className="font-medium underline">
-                    {c.customer_name ?? c.reference}
-                  </Link>
-                  <span className="block text-xs text-black/60">
-                    {c.reference}
-                    {c.order && <> · {c.order.reference}</>}
-                    {c.topic && <> · {t(`chat.topic_${c.topic as "other"}`)}</>}
-                  </span>
-                </td>
-                <td className="max-w-xs py-2 pr-3 text-black/70">
-                  {c.last_message ? (
-                    <>
-                      <span className="text-xs text-black/50">{c.last_message.author === "agent" ? t("chat.fromSupport") : t("chat.fromCustomer")}: </span>
-                      {c.last_message.body}
-                    </>
-                  ) : (
-                    "—"
-                  )}
-                </td>
-                <td className="py-2 pr-3 text-xs">
-                  {c.status === "closed" ? (
-                    <Pill>{t(`chat.outcome_${(c.outcome ?? "resolved") as "resolved"}`)}</Pill>
-                  ) : c.timers.waiting_since ? (
-                    <Pill tone={c.timers.reply_overdue ? "bad" : "warn"}>{t("chat.waitingFor", { ago: ago(c.timers.waiting_since, locale) })}</Pill>
-                  ) : (
-                    <Pill tone="good">{t("chat.answered")}</Pill>
-                  )}
-                  {c.timers.first_response_missed && <span className="mt-1 block text-red-800">{t("chat.firstMissed")}</span>}
-                </td>
-                <td className="py-2 pr-3">{c.assigned_to?.name ?? <span className="text-black/50">{t("chat.nobody")}</span>}</td>
-                <td className="py-2 pr-3">
-                  {c.status !== "closed" && !c.assigned_to_me && (
-                    <ActionForm action={takeChat} submitLabel={t("chat.take")} tone="quiet">
-                      <input type="hidden" name="chat" value={c.id} />
-                    </ActionForm>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </Table>
-        )}
-      </Card>
-
-      <Card title={t("chat.readyAnswers")}>
+      <details className="rounded-2xl border border-line bg-surface p-5">
+        <summary className="cursor-pointer text-base font-semibold text-ink">{t("chat.readyAnswers")}</summary>
+        <div className="mt-4">
         {canned.length > 0 && (
           <ul className="mb-4 space-y-3 text-sm">
             {canned.map((r) => (
-              <li key={r.id} className="rounded-xl border border-black/10 p-3">
+              <li key={r.id} className="rounded-xl border border-line p-3">
                 <ActionForm action={saveCannedReply} submitLabel={t("chat.save")} tone="quiet" className="grid gap-2 text-sm md:grid-cols-2">
                   <input type="hidden" name="reply" value={r.id} />
                   <Field label={t("chat.cannedTitle")} name="title" defaultValue={r.title} required />
@@ -140,7 +77,8 @@ export default async function SupportChatsPage({ searchParams }: { searchParams:
           <Field label={t("chat.inEnglish")} name="body_en" required />
           <Field label={t("chat.inFrench")} name="body_fr" required />
         </ActionForm>
-      </Card>
+        </div>
+      </details>
     </>
   );
 }

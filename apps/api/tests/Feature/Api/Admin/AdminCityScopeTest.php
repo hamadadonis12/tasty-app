@@ -179,7 +179,9 @@ final class AdminCityScopeTest extends TestCase
     {
         $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/dashboard')->assertOk()
             ->assertJsonPath('data.city', $this->lubumbashi->public_id)
-            ->assertJsonPath('data.deliveries.unassigned', 1);
+            ->assertJsonPath('data.deliveries.unassigned', 1)
+            // Restaurants today: the city's own only.
+            ->assertJsonIsArray('data.restaurants_today');
 
         $this->as($this->lubumbashiManager)->getJson('/api/v1/admin/dashboard?city_id='.$this->kinshasa->public_id)->assertNotFound();
     }

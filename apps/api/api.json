@@ -24911,6 +24911,48 @@
                                                                             "currency"
                                                                         ]
                                                                     }
+                                                                },
+                                                                "restaurants_today": {
+                                                                    "type": "array",
+                                                                    "description": "Each restaurant today (design 2027, \"Best restaurants today\"):\norders placed, delivered sales, refused or timed-out orders and\naverage preparation today, and delivered sales over 14 days.\nThe busiest eight by today's sales, then by 14 days.",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "orders_today": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "sales_today_centimes": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "refused_today": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "average_prep_minutes": {
+                                                                                "type": [
+                                                                                    "integer",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "sales_14_days_centimes": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "currency": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "name",
+                                                                            "orders_today",
+                                                                            "sales_today_centimes",
+                                                                            "refused_today",
+                                                                            "average_prep_minutes",
+                                                                            "sales_14_days_centimes",
+                                                                            "currency"
+                                                                        ]
+                                                                    }
                                                                 }
                                                             },
                                                             "required": [
@@ -24925,7 +24967,8 @@
                                                                 "currency",
                                                                 "earnings",
                                                                 "trend",
-                                                                "top_restaurants"
+                                                                "top_restaurants",
+                                                                "restaurants_today"
                                                             ]
                                                         }
                                                     ]

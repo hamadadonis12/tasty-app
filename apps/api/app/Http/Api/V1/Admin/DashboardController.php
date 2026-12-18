@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Admin;
 
 use App\Application\Cities\CityDirectory;
 use App\Domain\Accounts\Permission;
+use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Promotions\PromotionState;
 use App\Domain\Restaurants\RestaurantStatus;
@@ -171,7 +172,52 @@ final class DashboardController extends Controller
                     'revenue_centimes' => (int) $row->revenue,
                     'currency' => $currency,
                 ])->all(),
+
+            /*
+             * Each restaurant today (design 2027, "Best restaurants today"):
+             * orders placed, delivered sales, refused or timed-out orders and
+             * average preparation today, and delivered sales over 14 days.
+             * The busiest eight by today's sales, then by 14 days.
+             */
+            'restaurants_today' => $this->restaurantsToday($cityId, $currency, $today, now($tz)->subDays(13)->startOfDay()->utc()),
         ]);
+    }
+
+    /**
+     * @return list<array{name: string, orders_today: int, sales_today_centimes: int, refused_today: int, average_prep_minutes: ?int, sales_14_days_centimes: int, currency: string}>
+     */
+    private function restaurantsToday(?int $cityId, string $currency, \DateTimeInterface $today, \DateTimeInterface $fortnight): array
+    {
+        $refused = [CancellationReason::ItemUnavailable->value, CancellationReason::KitchenClosed->value, CancellationReason::TooBusy->value, CancellationReason::NotAccepted->value];
+        $in = implode(',', array_fill(0, count($refused), '?'));
+
+        return Order::query()
+            ->join('branches', 'branches.id', '=', 'orders.branch_id')
+            ->join('restaurants', 'restaurants.id', '=', 'branches.restaurant_id')
+            ->when($cityId !== null, fn ($q) => $q->where('branches.city_id', $cityId))
+            ->where('orders.placed_at', '>=', $fortnight)
+            ->where('orders.currency', $currency)
+            ->selectRaw('restaurants.name')
+            ->selectRaw('count(*) filter (where orders.placed_at >= ?) as orders_today', [$today])
+            ->selectRaw("coalesce(sum(orders.total_centimes) filter (where orders.placed_at >= ? and orders.status = 'delivered'), 0) as sales_today", [$today])
+            ->selectRaw("count(*) filter (where orders.placed_at >= ? and orders.accepted_at is null and orders.cancellation_code in ({$in})) as refused_today", array_merge([$today], $refused))
+            ->selectRaw('avg(extract(epoch from (orders.ready_at - orders.accepted_at)) / 60) filter (where orders.placed_at >= ? and orders.ready_at > orders.accepted_at) as prep', [$today])
+            ->selectRaw("coalesce(sum(orders.total_centimes) filter (where orders.status = 'delivered'), 0) as sales_fortnight")
+            ->groupBy('restaurants.name')
+            ->orderByDesc('sales_today')
+            ->orderByDesc('sales_fortnight')
+            ->limit(8)
+            ->toBase()
+            ->get()
+            ->map(fn ($row): array => [
+                'name' => (string) $row->name,
+                'orders_today' => (int) $row->orders_today,
+                'sales_today_centimes' => (int) $row->sales_today,
+                'refused_today' => (int) $row->refused_today,
+                'average_prep_minutes' => $row->prep === null ? null : (int) round((float) $row->prep),
+                'sales_14_days_centimes' => (int) $row->sales_fortnight,
+                'currency' => $currency,
+            ])->values()->all();
     }
 
     /** @return Builder<DriverEarning> */

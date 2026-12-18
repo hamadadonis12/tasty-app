@@ -19289,6 +19289,21 @@ export interface operations {
                                 revenue_centimes: number;
                                 currency: string;
                             }[];
+                            /**
+                             * @description Each restaurant today (design 2027, "Best restaurants today"):
+                             *     orders placed, delivered sales, refused or timed-out orders and
+                             *     average preparation today, and delivered sales over 14 days.
+                             *     The busiest eight by today's sales, then by 14 days.
+                             */
+                            restaurants_today: {
+                                name: string;
+                                orders_today: number;
+                                sales_today_centimes: number;
+                                refused_today: number;
+                                average_prep_minutes: number | null;
+                                sales_14_days_centimes: number;
+                                currency: string;
+                            }[];
                         };
                         meta: unknown[];
                     } | {

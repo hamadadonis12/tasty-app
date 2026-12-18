@@ -93,7 +93,7 @@ export default async function MoneyPage() {
     <>
       <PageHeader title={t("nav.money")} />
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] [&>*]:min-w-0">
         <section aria-labelledby="this-week" className="rounded-[1.25rem] bg-feature p-6 text-on-feature">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="this-week" className="text-sm text-feature-muted">
@@ -143,17 +143,17 @@ export default async function MoneyPage() {
             </h2>
             <span className="text-sm text-ink-subtle">{t("money.lastWeeks", { count: 8 })}</span>
           </div>
-          <div className="mt-6 flex h-44 items-end gap-3" role="list">
+          <div className="mt-6 flex h-44 items-end gap-1.5 sm:gap-3" role="list">
             {weekly.map((week) => (
               <div key={week.start.toISOString()} role="listitem" className="flex h-full flex-1 flex-col justify-end" title={`${dayMonth(week.start)}: ${money(week.total)}`}>
                 <div
-                  className={`rounded-t-lg ${week.current ? "bg-brand" : week.total > 0 ? "bg-ink" : "bg-line"}`}
+                  className={`rounded-t-lg ${week.current ? "bg-brand" : week.total > 0 ? "bg-ink dark:bg-ink-subtle/70" : "bg-line"}`}
                   style={{ height: `${weekPeak > 0 && week.total > 0 ? Math.max(4, (week.total / weekPeak) * 100) : 2}%` }}
                 />
               </div>
             ))}
           </div>
-          <div className="mt-2 flex gap-3 text-xs text-ink-subtle">
+          <div className="mt-2 flex gap-1.5 text-[0.65rem] text-ink-subtle sm:gap-3 sm:text-xs">
             {weekly.map((week) => (
               <span key={week.start.toISOString()} className="tl-num flex-1 text-center">
                 {dayMonth(week.start)}

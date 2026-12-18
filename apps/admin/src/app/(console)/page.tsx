@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { DailyBars, HourlyBars, RankedBars } from "@/components/charts";
 import { ActionLink, PageHeader } from "@/components/page";
-import { Card, Pill, Stat } from "@/components/ui";
+import { Card, Pill, Stat, Table, Who } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, money, shortTime } from "@/lib/api";
 import { dayLabel, waitLength } from "@/lib/format";
@@ -276,6 +276,38 @@ export default async function OverviewPage() {
           />
         </Card>
       </div>
+
+      <Card title={t("home.restaurantsToday")} description={t("home.restaurantsTodayHint")} flush>
+        {(dashboard.restaurants_today ?? []).length === 0 ? (
+          <p className="px-5 pb-5 text-sm text-ink-muted">{t("live.noSales")}</p>
+        ) : (
+          <Table
+            head={
+              <tr>
+                <th>{t("home.restaurant")}</th>
+                <th className="text-right">{t("home.ordersToday")}</th>
+                <th className="text-right">{t("home.salesToday")}</th>
+                <th className="text-right">{t("home.refusedToday")}</th>
+                <th className="text-right">{t("home.prepToday")}</th>
+                <th className="text-right">{t("home.sales14")}</th>
+              </tr>
+            }
+          >
+            {(dashboard.restaurants_today ?? []).map((r) => (
+              <tr key={r.name}>
+                <td>
+                  <Who name={r.name} />
+                </td>
+                <td className="text-right tabular-nums">{r.orders_today}</td>
+                <td className="text-right font-semibold tabular-nums">{money(r.sales_today_centimes, r.currency)}</td>
+                <td className={`text-right tabular-nums ${r.refused_today > 0 ? "font-semibold text-danger" : "text-ink-muted"}`}>{r.refused_today}</td>
+                <td className="text-right tabular-nums text-ink-muted">{r.average_prep_minutes === null ? "—" : t("home.minutes", { minutes: r.average_prep_minutes })}</td>
+                <td className="text-right tabular-nums">{money(r.sales_14_days_centimes, r.currency)}</td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
 
       <Card title={t("home.platform")} description={t("home.platformHint")}>
         <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-3 lg:grid-cols-6">

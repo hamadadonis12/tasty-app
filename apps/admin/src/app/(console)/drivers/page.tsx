@@ -6,7 +6,7 @@ import { ExportForm, mayExport } from "@/components/export-form";
 import { currentUser } from "@/lib/session";
 import { PageHeader, ViewTabs, ActionPanel } from "@/components/page";
 import { Pager, pageParam } from "@/components/pager";
-import { ApiError, ago, api, apiPage, countText, countsOf } from "@/lib/api";
+import { ApiError, ago, api, apiPage, countText, countsOf, money } from "@/lib/api";
 import type { DriverLocation, DriverRow, KycStatus } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
 
@@ -113,6 +113,7 @@ export default async function DriversPage({
                 <th className="py-2 pr-3">{t("src_drivers_page.availability")}</th>
                 <th className="py-2 pr-3">{t("src_drivers_page.last_position")}</th>
                 <th className="py-2 pr-3">{t("src_drivers_page.vehicle")}</th>
+                <th className="py-2 pr-3 text-right">{t("src_drivers_page.cash_held")}</th>
               </tr>
             }
           >
@@ -142,6 +143,17 @@ export default async function DriversPage({
                   {codeLabel(t, "vehicle", driver.vehicle?.type)}
                   {driver.vehicle?.plate && (
                     <span className="block text-xs">{driver.vehicle.plate}</span>
+                  )}
+                </td>
+                <td className="py-2 pr-3 text-right tabular-nums">
+                  {(driver as DriverRow & { cash_held?: { currency: string; minor: number }[] }).cash_held?.length ? (
+                    (driver as DriverRow & { cash_held: { currency: string; minor: number }[] }).cash_held.map((c) => (
+                      <span key={c.currency} className="block font-semibold">
+                        {money(c.minor, c.currency)}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-ink-subtle">—</span>
                   )}
                 </td>
               </tr>

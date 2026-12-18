@@ -60,6 +60,17 @@ final class FinanceOverviewTest extends TestCase
     }
 
     #[Test]
+    public function the_drivers_list_shows_the_cash_each_driver_holds(): void
+    {
+        $driver = $this->seedMoney();
+
+        $row = collect($this->actingAs($this->admin)->getJson('/api/v1/admin/drivers?per_page=100')->assertOk()->json('data'))
+            ->firstWhere('id', $driver->public_id);
+
+        $this->assertSame([['currency' => 'CDF', 'minor' => 300_000]], $row['cash_held']);
+    }
+
+    #[Test]
     public function the_overview_shows_money_in_and_out_payouts_and_driver_cash_by_currency(): void
     {
         $driver = $this->seedMoney();

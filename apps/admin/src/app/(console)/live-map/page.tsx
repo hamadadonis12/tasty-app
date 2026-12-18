@@ -4,7 +4,7 @@ import { ActionForm, Field } from "@/components/action-form";
 import { LiveMapView } from "@/components/live-map-view";
 import { LoadFailure } from "@/components/load-failure";
 import { FilterBar, FilterField, PageHeader, filterControl } from "@/components/page";
-import { Card, Empty, Pill, Stat, StatRow, Table } from "@/components/ui";
+import { Card, Empty, Pill, Table } from "@/components/ui";
 import { offerToDriver } from "@/lib/advanced-actions";
 import type { LiveDriver, LiveOperations, LiveOrder } from "@/lib/advanced-types";
 import { ApiError, ago, api, shortTime } from "@/lib/api";
@@ -76,58 +76,13 @@ export default async function LiveMapPage({
     <>
       <PageHeader title={t("lmap.title")} description={t("lmap.description")} />
 
-      <StatRow>
-        <Stat label={t("lmap.active")} value={String(board.counts.active)} />
-        <Stat
-          label={t("lmap.late")}
-          value={String(board.counts.late)}
-          hint={t("lmap.lateHint", { minutes: board.no_driver_after_minutes })}
-          tone={board.counts.late > 0 ? "bad" : undefined}
-          href={keep({ late: "1" })}
-        />
-        <Stat label={t("lmap.waiting")} value={String(board.counts.waiting_for_driver)} href={keep({ stage: "waiting" })} />
-        <Stat label={t("lmap.onlineDrivers")} value={String(board.counts.online_drivers)} hint={t("lmap.freeDrivers", { count: board.counts.free_drivers })} />
-      </StatRow>
-
-      <FilterBar action="/live-map" active={Boolean(filters.city || filters.stage || filters.late || filters.vehicle)} submitLabel={t("lmap.apply")}>
-        <FilterField label={t("lmap.city")}>
-          <select name="city" defaultValue={filters.city ?? ""} className={filterControl}>
-            <option value="">{t("lmap.allCities")}</option>
-            {cities.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </FilterField>
-        <FilterField label={t("lmap.stage")}>
-          <select name="stage" defaultValue={filters.stage ?? ""} className={filterControl}>
-            {STAGES.map((s) => (
-              <option key={s} value={s}>
-                {s === "" ? t("lmap.allStages") : t(`lmap.stage_${s}`)}
-              </option>
-            ))}
-          </select>
-        </FilterField>
-        <FilterField label={t("lmap.vehicle")}>
-          <select name="vehicle" defaultValue={filters.vehicle ?? ""} className={filterControl}>
-            {VEHICLES.map((v) => (
-              <option key={v} value={v}>
-                {v === "" ? t("lmap.allVehicles") : codeLabel(t, "vehicle", v)}
-              </option>
-            ))}
-          </select>
-        </FilterField>
-        <label className="flex min-h-9 items-center gap-2 self-end text-sm">
-          <input type="checkbox" name="late" value="1" defaultChecked={filters.late === "1"} /> {t("lmap.lateOnly")}
-        </label>
-      </FilterBar>
-
-      <Card title={t("lmap.mapTitle")}>
+      <section aria-label={t("lmap.mapTitle")} className="relative">
         {board.orders.length === 0 && drivers.length === 0 ? (
-          <Empty title={t("lmap.nothingToDraw")} />
+          <Card>
+            <Empty title={t("lmap.nothingToDraw")} />
+          </Card>
         ) : (
-          <figure>
+          <figure className="[&_[data-testid=live-map]]:h-[calc(100vh-12rem)] [&_[data-testid=live-map]]:min-h-[36rem] [&_[data-testid=live-map]]:rounded-2xl">
             <LiveMapView
               tileUrl={tiles.tileUrl}
               attribution={tiles.attribution}
@@ -161,41 +116,107 @@ export default async function LiveMapPage({
                   : [],
               )}
             />
-            <figcaption className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-black/65">
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-ink ring-2 ring-surface" />
-                {t("lmap.legendRestaurant")}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="h-3 w-3 rounded-full border-[3px] border-ink bg-surface" />
-                {t("lmap.legendDropoff")}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-success" />
-                {t("lmap.legendFree")}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-info" />
-                {t("lmap.legendBusy")}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-chart-compare" />
-                {t("lmap.legendStale")}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="h-0.5 w-4 bg-danger" />
-                {t("lmap.legendLate")}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="h-0 w-4 border-t-2 border-dashed border-black/50" />
-                {t("lmap.legendWaiting")}
-              </span>
-            </figcaption>
-            <p className="mt-1 text-xs text-black/60">{t("lmap.roundedDropoff")}</p>
-            {board.driver_positions_hidden && <p className="mt-1 text-xs text-amber-800">{t("lmap.positionsHidden")}</p>}
+            <div className="mt-3">
+              <figcaption className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-black/65">
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-ink ring-2 ring-surface" />
+                  {t("lmap.legendRestaurant")}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="h-3 w-3 rounded-full border-[3px] border-ink bg-surface" />
+                  {t("lmap.legendDropoff")}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-success" />
+                  {t("lmap.legendFree")}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-info" />
+                  {t("lmap.legendBusy")}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-chart-compare" />
+                  {t("lmap.legendStale")}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="h-0.5 w-4 bg-danger" />
+                  {t("lmap.legendLate")}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="h-0 w-4 border-t-2 border-dashed border-black/50" />
+                  {t("lmap.legendWaiting")}
+                </span>
+              </figcaption>
+              <p className="mt-1 text-xs text-black/60">{t("lmap.roundedDropoff")}</p>
+              {board.driver_positions_hidden && <p className="mt-1 text-xs text-amber-800">{t("lmap.positionsHidden")}</p>}
+            </div>
           </figure>
         )}
-      </Card>
+
+        {/* The side panel over the map: the counts, then the filters. */}
+        <div className="z-10 mt-4 w-full rounded-2xl border border-line bg-surface p-4 shadow-lg lg:absolute lg:right-4 lg:top-4 lg:mt-0 lg:w-[21rem]">
+          <dl className="grid grid-cols-2 gap-2">
+            <Link href={keep({ late: undefined, stage: undefined })} className="rounded-xl bg-muted p-3 hover:ring-1 hover:ring-line-strong">
+              <dt className="text-xs text-ink-muted">{t("lmap.active")}</dt>
+              <dd className="tl-num text-xl font-semibold text-ink">{board.counts.active}</dd>
+            </Link>
+            <Link href={keep({ late: "1" })} className={`rounded-xl p-3 hover:ring-1 hover:ring-line-strong ${board.counts.late > 0 ? "bg-danger-soft" : "bg-muted"}`}>
+              <dt className="text-xs text-ink-muted">{t("lmap.late")}</dt>
+              <dd className={`tl-num text-xl font-semibold ${board.counts.late > 0 ? "text-danger" : "text-ink"}`}>{board.counts.late}</dd>
+            </Link>
+            <Link href={keep({ stage: "waiting" })} className="rounded-xl bg-muted p-3 hover:ring-1 hover:ring-line-strong">
+              <dt className="text-xs text-ink-muted">{t("lmap.waiting")}</dt>
+              <dd className="tl-num text-xl font-semibold text-ink">{board.counts.waiting_for_driver}</dd>
+            </Link>
+            <div className="rounded-xl bg-muted p-3">
+              <dt className="text-xs text-ink-muted">{t("lmap.onlineDrivers")}</dt>
+              <dd className="tl-num text-xl font-semibold text-ink">
+                {board.counts.online_drivers}
+                <span className="ml-1.5 text-xs font-medium text-success">{t("lmap.freeDrivers", { count: board.counts.free_drivers })}</span>
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-2 text-xs text-ink-subtle">{t("lmap.lateHint", { minutes: board.no_driver_after_minutes })}</p>
+          <details className="mt-3 border-t border-line pt-3" open={Boolean(filters.city || filters.stage || filters.late || filters.vehicle)}>
+            <summary className="cursor-pointer text-sm font-semibold text-ink">{t("lmap.filters")}</summary>
+            <div className="mt-2 [&_form]:flex-col [&_form]:items-stretch">
+            <FilterBar action="/live-map" active={Boolean(filters.city || filters.stage || filters.late || filters.vehicle)} submitLabel={t("lmap.apply")}>
+              <FilterField label={t("lmap.city")}>
+                <select name="city" defaultValue={filters.city ?? ""} className={filterControl}>
+                  <option value="">{t("lmap.allCities")}</option>
+                  {cities.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </FilterField>
+              <FilterField label={t("lmap.stage")}>
+                <select name="stage" defaultValue={filters.stage ?? ""} className={filterControl}>
+                  {STAGES.map((s) => (
+                    <option key={s} value={s}>
+                      {s === "" ? t("lmap.allStages") : t(`lmap.stage_${s}`)}
+                    </option>
+                  ))}
+                </select>
+              </FilterField>
+              <FilterField label={t("lmap.vehicle")}>
+                <select name="vehicle" defaultValue={filters.vehicle ?? ""} className={filterControl}>
+                  {VEHICLES.map((v) => (
+                    <option key={v} value={v}>
+                      {v === "" ? t("lmap.allVehicles") : codeLabel(t, "vehicle", v)}
+                    </option>
+                  ))}
+                </select>
+              </FilterField>
+              <label className="flex min-h-9 items-center gap-2 self-end text-sm">
+                <input type="checkbox" name="late" value="1" defaultChecked={filters.late === "1"} /> {t("lmap.lateOnly")}
+              </label>
+            </FilterBar>
+            </div>
+          </details>
+        </div>
+      </section>
 
       {selected && <SelectedOrder order={selected} freeDrivers={freeDrivers} locale={locale} />}
 

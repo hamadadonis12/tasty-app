@@ -206,7 +206,7 @@ export default async function DashboardPage() {
         </ul>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)] [&>*]:min-w-0">
         {/* Sales today, by hour. */}
         <section aria-labelledby="sales-today" className="rounded-[1.25rem] border border-line bg-surface p-6">
           <div className="flex flex-wrap items-start justify-between gap-6">
@@ -237,7 +237,7 @@ export default async function DashboardPage() {
 
           <figure className="mt-6">
             <figcaption className="sr-only">{t("today.salesByHour")}</figcaption>
-            <div className="flex h-40 items-end gap-1.5" role="list">
+            <div className="flex h-40 items-end gap-0.5 sm:gap-1.5" role="list">
               {chartHours.map((h) => {
                 const future = h.hour > hour;
                 const top = hasSales && h.revenue === peak;
@@ -248,7 +248,7 @@ export default async function DashboardPage() {
                     role="listitem"
                     title={`${String(h.hour).padStart(2, "0")}:00 · ${money(h.revenue)} · ${t("today.ordersCount", { count: h.orders })}`}
                     aria-label={`${String(h.hour).padStart(2, "0")}:00, ${money(h.revenue)}`}
-                    className={`flex-1 rounded-t-md ${top ? "bg-brand" : future ? "bg-muted" : h.revenue > 0 ? "bg-ink" : "bg-line"}`}
+                    className={`min-w-0 flex-1 rounded-t-md ${top ? "bg-brand" : future ? "bg-muted" : h.revenue > 0 ? "bg-ink dark:bg-ink-subtle/70" : "bg-line"}`}
                     style={{ height: `${height}%` }}
                   />
                 );
@@ -353,8 +353,8 @@ export default async function DashboardPage() {
                       </span>
                     )}
                     <span className="min-w-0 flex-1 truncate font-semibold text-ink">{item.name}</span>
-                    <span className="tl-num shrink-0 text-sm text-ink-muted">{t("dashboard.soldCount", { count: item.quantity })}</span>
-                    <span className="tl-num w-28 shrink-0 text-right text-sm font-semibold text-ink">{money(item.revenue_centimes, item.currency)}</span>
+                    <span className="tl-num hidden shrink-0 text-sm text-ink-muted sm:inline">{t("dashboard.soldCount", { count: item.quantity })}</span>
+                    <span className="tl-num shrink-0 sm:w-28 text-right text-sm font-semibold text-ink">{money(item.revenue_centimes, item.currency)}</span>
                   </li>
                 );
               })}
