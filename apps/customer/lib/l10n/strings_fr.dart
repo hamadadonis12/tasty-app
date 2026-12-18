@@ -2610,4 +2610,91 @@ const frenchStrings = <String, String>{
       'Flyers ou équipe de rue',
   'At a restaurant':
       'Dans un restaurant',
+  // Wallet, 2027 design.
+  'About the wallet':
+      'À propos du portefeuille',
+  'Pay for orders with your balance. Refunds come back here, and you can add money from mobile money or a card.':
+      'Payez vos commandes avec votre solde. Les remboursements arrivent ici, et vous pouvez ajouter de l\'argent par mobile money ou par carte.',
+  'Earlier':
+      'Plus tôt',
+  'Yesterday':
+      'Hier',
+  'Show balance':
+      'Afficher le solde',
+  'Hide balance':
+      'Masquer le solde',
+  'Balance hidden':
+      'Solde masqué',
+  'Cards':
+      'Cartes',
+  'Saved for top-ups':
+      'Enregistrées pour recharger',
+  'Cards you add when topping up are kept here.':
+      'Les cartes ajoutées lors d\'une recharge sont gardées ici.',
+  'Money you add, spend or get back shows here.':
+      'L\'argent ajouté, dépensé ou remboursé s\'affiche ici.',
+  'Add {amount}':
+      'Ajouter {amount}',
+  'Your balance: {amount}':
+      'Votre solde : {amount}',
+  'Balance after: ':
+      'Solde après : ',
+  'Pay from':
+      'Payer avec',
+  'Approve on your phone with your PIN':
+      'Validez sur votre téléphone avec votre code',
+  'Enter your number next':
+      'Vous entrez votre numéro ensuite',
+  'You approve the payment on your phone with your mobile money PIN. Up to {max} at a time.':
+      'Vous validez le paiement sur votre téléphone avec votre code mobile money. Jusqu\'à {max} à la fois.',
+  'You approve the payment on your phone with your mobile money PIN.':
+      'Vous validez le paiement sur votre téléphone avec votre code mobile money.',
+  'Confirm':
+      'Confirmer',
+  'Send {amount}':
+      'Envoyer {amount}',
+  'To':
+      'À',
+  'Only people with a TastyLife account. You see their name before anything is sent.':
+      'Seulement les personnes avec un compte TastyLife. Vous voyez leur nom avant tout envoi.',
+  'From your balance of {amount}':
+      'Sur votre solde de {amount}',
+  'Lunch, thanks!':
+      'Pour le repas, merci !',
+  'We text you a code to confirm. Money sent to the right person can\'t be taken back, so check the name.':
+      'Nous vous envoyons un code par SMS. L\'argent envoyé ne peut pas être repris, vérifiez donc le nom.',
+  'Enter the code we texted you':
+      'Entrez le code reçu par SMS',
+  'New balance ':
+      'Nouveau solde ',
+  'Today, {time}':
+      'Aujourd\'hui, {time}',
+  'Paid from your wallet':
+      'Payé avec votre portefeuille',
+  'Added to your wallet':
+      'Ajouté à votre portefeuille',
+  'Back in your wallet':
+      'De retour dans votre portefeuille',
+  'Sent from your wallet':
+      'Envoyé depuis votre portefeuille',
+  'Corrected by TastyLife':
+      'Corrigé par TastyLife',
+  'From':
+      'De',
+  'When':
+      'Quand',
+  'Note':
+      'Note',
+  'Reason':
+      'Motif',
+  'Balance after':
+      'Solde après',
+  'Reference':
+      'Référence',
+  'Reference copied.':
+      'Référence copiée.',
+  'Copy reference':
+      'Copier la référence',
+  'If the order is cancelled or an item is missing, the refund comes back to your wallet straight away.':
+      'Si la commande est annulée ou s\'il manque un article, le remboursement revient tout de suite dans votre portefeuille.',
 };

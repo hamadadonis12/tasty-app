@@ -8,6 +8,7 @@ import 'package:customer/features/session/customer_session.dart';
 import 'package:customer/features/wallet/send_money_screen.dart';
 import 'package:customer/features/wallet/top_up_screen.dart';
 import 'package:customer/features/wallet/wallet_models.dart';
+import 'package:customer/features/wallet/wallet_receipt_screen.dart';
 import 'package:customer/features/wallet/wallet_repository.dart';
 import 'package:customer/features/wallet/wallet_screen.dart';
 import 'package:customer/screens/customer/account_profile_screen.dart';
@@ -167,6 +168,22 @@ void main() {
       expect(find.text('Received from Bob K.'), findsOneWidget);
     });
 
+    testWidgets('the balance can be hidden and shown again', (tester) async {
+      final session = await signedInSession(backend);
+      installWallet(session);
+
+      await pumpScreen(tester, const WalletScreen());
+      expect(find.text('15 000 FC'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('wallet-hide-balance')));
+      await tester.pump();
+      expect(find.text('15 000 FC'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('wallet-hide-balance')));
+      await tester.pump();
+      expect(find.text('15 000 FC'), findsOneWidget);
+    });
+
     testWidgets('says the wallet is not available, and offers nothing, while it is off', (tester) async {
       repository.wallet = WalletSummary.off;
       final session = await signedInSession(backend);
@@ -291,6 +308,33 @@ void main() {
 
       expect(find.text('There is not enough money in your wallet.'), findsOneWidget);
       expect(repository.calls.where((c) => c.startsWith('prepare')), isEmpty);
+    });
+  });
+
+  group('a receipt', () {
+    testWidgets('an order paid from the wallet shows the amount, the order and the reference', (tester) async {
+      await pumpScreen(
+        tester,
+        WalletReceiptScreen(
+          line: const WalletLine(
+            id: 'wtx-1',
+            kind: 'payment',
+            amountCentimes: -1850000,
+            balanceAfterCentimes: 8450000,
+            currency: 'CDF',
+            orderReference: 'TL-48213',
+            restaurantName: 'Burger Lab',
+          ),
+          title: 'Order at Burger Lab',
+          mark: 'BL',
+          markColors: (const Color(0xFFFFF1E2), const Color(0xFF895100)),
+        ),
+      );
+
+      expect(find.byKey(const Key('receipt-title')), findsOneWidget);
+      expect(find.text('TL-48213'), findsOneWidget);
+      expect(find.text('wtx-1'), findsOneWidget);
+      expect(find.byKey(const Key('receipt-done')), findsOneWidget);
     });
   });
 
