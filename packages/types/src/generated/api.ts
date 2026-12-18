@@ -13652,6 +13652,11 @@ export interface operations {
                     } | null;
                     /** @description Which terms and privacy policy were accepted (audit G-116). */
                     terms_version?: string | null;
+                    /**
+                     * @description Where they heard of TastyLife, if they answered (optional).
+                     * @enum {string|null}
+                     */
+                    heard_from?: "friend" | "facebook_instagram" | "tiktok" | "store" | "street" | "restaurant" | "other" | null;
                 };
             };
         };

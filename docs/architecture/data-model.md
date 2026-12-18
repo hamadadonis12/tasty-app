@@ -701,6 +701,7 @@ It is not a language preference of the person (tracker N-10, rule in
 | `avoid_allergens` | jsonb |  | `'[]'::jsonb` |
 | `birthday` | date | yes |  |
 | `notify_offers_changed_at` | timestamp(0) with time zone | yes |  |
+| `heard_from` | character varying(24) | yes |  |
 
 - Link: `FOREIGN KEY (default_address_id) REFERENCES customer_addresses(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL`
@@ -2644,6 +2645,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `terms_version` | character varying(20) | yes |  |
 | `terms_accepted_at` | timestamp(0) with time zone | yes |  |
 | `phone_hash` | character(64) | yes |  |
+| `heard_from` | character varying(24) | yes |  |
 
 - Unique: `UNIQUE (public_id)`
 
