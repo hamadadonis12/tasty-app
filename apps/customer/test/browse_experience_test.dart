@@ -67,6 +67,23 @@ void main() {
     await tester.tap(chip);
   }
 
+  // Home 2027: the pinned bar (Filters and Cuisines sheets, quick switches).
+  Future<void> homeChip(WidgetTester tester, String name) async {
+    final chip = find.byKey(Key('home-filter-$name'));
+    await tester.ensureVisible(chip);
+    await tester.pump();
+    await tester.tap(chip);
+  }
+
+  Future<void> sortBy(WidgetTester tester, String sort) async {
+    await homeChip(tester, 'sheet');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('filter-sort-$sort')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('filter-sheet-apply')));
+    await tester.pumpAndSettle();
+  }
+
   group('the time window and the API fields', () {
     test('an estimate reads as a 10-minute window in fives', () {
       expect(EtaWindow.bounds(25), (low: 20, high: 30));
@@ -124,18 +141,19 @@ void main() {
       await guestBrowsingSession(backend);
       await pump(tester, const ImmersiveHomeScreen());
 
-      expect(find.byKey(const Key('filter-openNow')), findsOneWidget);
-      expect(find.byKey(const Key('filter-fastest')), findsOneWidget);
-      expect(find.byKey(const Key('filter-freeDelivery')), findsOneWidget);
-      // No rating from the API: no "Top rated" chip that would hide everyone.
-      expect(find.byKey(const Key('filter-topRated')), findsNothing);
+      expect(find.byKey(const Key('home-filter-sheet')), findsOneWidget);
+      expect(find.byKey(const Key('home-cuisine-sheet')), findsOneWidget);
+      expect(find.byKey(const Key('home-filter-openNow')), findsOneWidget);
+      expect(find.byKey(const Key('home-filter-freeDelivery')), findsOneWidget);
+      // No rating from the API: no "Top rated" switch that would hide everyone.
+      expect(find.byKey(const Key('home-filter-topRated')), findsNothing);
 
-      await tapChip(tester, 'fastest');
-      await tester.pump();
+      // Fastest is a sort now, in the Filters sheet.
+      await sortBy(tester, 'fastest');
       final order = ['r-nice', 'r-burger', 'r-shawar', 'r-sarayi'].map((id) => tester.getTopLeft(row(id)).dy).toList();
       expect(order, List.of(order)..sort());
 
-      await tapChip(tester, 'freeDelivery');
+      await homeChip(tester, 'freeDelivery');
       await tester.pump();
       expect(row('r-nice'), findsOneWidget);
       expect(row('r-burger'), findsNothing);
@@ -158,7 +176,7 @@ void main() {
       await guestBrowsingSession(backend);
       await pump(tester, const ImmersiveHomeScreen());
 
-      await tapChip(tester, 'topRated');
+      await homeChip(tester, 'topRated');
       await tester.pump();
       expect(row('r-burger'), findsOneWidget);
       expect(row('r-shawar'), findsNothing);
@@ -175,10 +193,30 @@ void main() {
       expect(tester.getTopLeft(row('r-burger')).dy, greaterThan(tester.getTopLeft(header).dy));
       expect(tester.getTopLeft(row('r-sarayi')).dy, lessThan(tester.getTopLeft(header).dy));
 
-      await tapChip(tester, 'openNow');
+      await homeChip(tester, 'openNow');
       await tester.pump();
       expect(row('r-burger'), findsNothing);
       expect(header, findsNothing);
+    });
+
+    testWidgets('the cuisines sheet keeps only the chosen cuisine, and the filter bar shows the count', (tester) async {
+      await guestBrowsingSession(backend);
+      await pump(tester, const ImmersiveHomeScreen());
+
+      await homeChip(tester, 'sheet');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('filter-sheet-title')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('filter-sheet-apply')));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('home-cuisine-sheet')));
+      await tester.tap(find.byKey(const Key('home-cuisine-sheet')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('cuisine-sheet-title')), findsOneWidget);
+      expect(find.byKey(const Key('cuisine-all')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('cuisine-sheet-apply')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('cuisine-sheet-title')), findsNothing);
     });
 
     testWidgets('grey rows while the list loads, still under reduce motion (F10)', (tester) async {

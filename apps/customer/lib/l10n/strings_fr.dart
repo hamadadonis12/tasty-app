@@ -2697,4 +2697,30 @@ const frenchStrings = <String, String>{
       'Copier la référence',
   'If the order is cancelled or an item is missing, the refund comes back to your wallet straight away.':
       'Si la commande est annulée ou s\'il manque un article, le remboursement revient tout de suite dans votre portefeuille.',
+  'Recommended':
+      'Recommandés',
+  'Fastest delivery':
+      'Livraison la plus rapide',
+  'Rating (high to low)':
+      'Note (de la plus haute)',
+  'Lowest delivery fee':
+      'Frais de livraison les plus bas',
+  'Filters':
+      'Filtres',
+  'Cuisines':
+      'Cuisines',
+  'Cuisines ({count})':
+      'Cuisines ({count})',
+  'Sort by':
+      'Trier par',
+  'Show only':
+      'Afficher seulement',
+  'Price range':
+      'Gamme de prix',
+  'Clear all':
+      'Tout effacer',
+  'Show 1 restaurant':
+      'Voir 1 restaurant',
+  'Show {count} restaurants':
+      'Voir {count} restaurants',
 };
