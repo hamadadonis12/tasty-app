@@ -25,9 +25,9 @@ type MenuWithChoice = Menu & {
  * in Gombe and on the menu in Limete, which is why there is no "all branches"
  * version of this page.
  */
-export default async function MenuPage({ searchParams }: { searchParams: Promise<{ menu?: string }> }) {
+export default async function MenuPage({ searchParams }: { searchParams: Promise<{ menu?: string; dish?: string }> }) {
   const t = await getT();
-  const { menu: chosen } = await searchParams;
+  const { menu: chosen, dish: openDish } = await searchParams;
   const restaurants = await ownedRestaurants();
   const branch = await selectedBranch(restaurants);
 
@@ -112,6 +112,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
         />
       ) : (
         <MenuCatalogue
+          openDish={openDish && /^[0-9a-f-]{36}$/.test(openDish) ? openDish : undefined}
           key={branch.id}
           branchId={branch.id}
           branchName={branch.name}

@@ -56,6 +56,8 @@ const button = (label: string) => view!.byText(label, "button") as HTMLButtonEle
 describe("the Menus page", () => {
   it("says Saved beside Save times, or why not", async () => {
     view = await render(<menus.MenusManager branchId="b-1" data={data} canEdit />);
+    // A menu's settings open from its card.
+    await click(button("Edit"));
 
     await click(button("Add a time"));
     const [from, until] = Array.from(view.container.querySelectorAll('input[type="time"]')) as HTMLInputElement[];
@@ -75,6 +77,8 @@ describe("the Menus page", () => {
 
   it("asks on the page before deleting a menu", async () => {
     view = await render(<menus.MenusManager branchId="b-1" data={data} canEdit />);
+    // A menu's settings open from its card.
+    await click(button("Edit"));
 
     await click(button("Delete"));
     assert.equal(calls.length, 0);

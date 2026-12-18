@@ -6,6 +6,7 @@ import { addPhoto, removePhoto, saveMarks, saveServingTimes, setComboActive } fr
 import { ComboForm } from "@/components/combo-form";
 import { ALLERGENS, DIETARY, type Combo, type MenuCategory, type ServingTime } from "@/lib/catalogue-types";
 import { getT } from "@/lib/i18n/server";
+import type { ModifierGroup } from "@/lib/types";
 import type { Translator } from "@/lib/i18n/translate";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 
@@ -54,17 +55,77 @@ export default async function MenuExtrasPage() {
 
   const dishes = categories.flatMap((c) => c.items);
 
+  // Every option group on the menu, the same group on several dishes counted once.
+  type Group = { name: string; choices: string; rule: string; dishes: { id: string; name: string }[] };
+  const groups = new Map<string, Group>();
+  for (const dish of dishes) {
+    for (const group of (dish as { modifier_groups?: ModifierGroup[] }).modifier_groups ?? []) {
+      const choices = group.modifiers
+        .map((m) => (m.price_delta_centimes > 0 ? `${m.name} (+${money(m.price_delta_centimes, currency)})` : m.name))
+        .join(", ");
+      const key = `${group.name.toLowerCase()}|${choices}`;
+      const rule =
+        group.min_select === group.max_select
+          ? t("extras.pickExactly", { count: group.max_select })
+          : group.min_select > 0
+            ? t("extras.pickBetween", { min: group.min_select, max: group.max_select })
+            : t("extras.pickUpTo", { count: group.max_select });
+      const entry: Group = groups.get(key) ?? { name: group.name, choices, rule: group.required ? `${rule}, ${t("extras.required")}` : rule, dishes: [] };
+      entry.dishes.push({ id: String(dish.id), name: String(dish.name) });
+      groups.set(key, entry);
+    }
+  }
+
   return (
     <>
       <PageHeader title={t("menu.title")} detail={t("extras.intro")}>
         <MenuTabs current="/menu-extras" />
       </PageHeader>
 
+      <section aria-labelledby="option-groups" className="overflow-hidden rounded-[1.25rem] border border-line bg-surface">
+        <div className="px-5 pb-3 pt-5">
+          <h2 id="option-groups" className="text-[1.0625rem] font-semibold text-ink">
+            {t("extras.optionsTitle")}
+          </h2>
+          <p className="mt-0.5 text-sm text-ink-muted">{t("extras.optionsDetail")}</p>
+        </div>
+        {groups.size === 0 ? (
+          <p className="px-5 pb-5 text-sm text-ink-muted">{t("extras.noOptions")}</p>
+        ) : (
+          <table className="tl-table">
+            <thead>
+              <tr>
+                <th scope="col">{t("extras.colGroup")}</th>
+                <th scope="col">{t("extras.colChoices")}</th>
+                <th scope="col">{t("extras.colRule")}</th>
+                <th scope="col">{t("extras.colUsed")}</th>
+                <th scope="col" />
+              </tr>
+            </thead>
+            <tbody>
+              {[...groups.values()].map((g) => (
+                <tr key={`${g.name}-${g.choices}`}>
+                  <td className="font-semibold">{g.name}</td>
+                  <td className="text-ink-muted">{g.choices}</td>
+                  <td className="text-ink-muted">{g.rule}</td>
+                  <td title={g.dishes.map((d) => d.name).join(", ")}>{t("extras.onDishes", { count: g.dishes.length })}</td>
+                  <td className="text-right">
+                    <a href={`/menu?dish=${g.dishes[0]?.id ?? ""}`} className="inline-flex min-h-9 items-center rounded-control border border-line-strong px-3 text-sm font-semibold hover:bg-muted">
+                      {t("extras.edit")}
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
       <Card title={t("extras.combos")}>
         {combos.length === 0 && <Empty title={t("extras.noCombos")} />}
         <ul className="space-y-3">
           {combos.map((combo) => (
-            <li key={combo.id} className="rounded-xl border border-black/10 p-3">
+            <li key={combo.id} className="rounded-xl border border-line p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">
                   {combo.name} · {money(combo.price_centimes, currency)} {!combo.active && <Pill tone="warn">{t("extras.hidden")}</Pill>}
@@ -96,7 +157,7 @@ export default async function MenuExtrasPage() {
           <ServingTimesForm t={t} branchId={branch.id} target="categories" id={category.id} current={category.serving_times} />
           <ul className="mt-4 space-y-4">
             {category.items.map((dish) => (
-              <li key={dish.id} className="rounded-xl border border-black/10 p-3">
+              <li key={dish.id} className="rounded-xl border border-line p-3">
                 <p className="font-semibold">{dish.name}</p>
 
                 <ActionForm action={saveMarks} submitLabel={t("common.save")} className="mt-2 space-y-2 text-sm">

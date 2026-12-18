@@ -13,7 +13,7 @@ import type { Availability, BulkResult } from "@/lib/portal-types";
 import type { MessageKey } from "@/lib/i18n/translate";
 
 const AVAILABILITY: Availability[] = ["available", "out_of_stock_until_open", "hidden"];
-const CELL = "min-h-10 w-full rounded-lg border border-black/15 bg-white px-2 text-sm";
+const CELL = "min-h-9 w-full rounded-md border border-transparent bg-transparent px-2 text-sm hover:border-line-strong focus:border-brand focus:bg-surface focus:outline-none";
 
 /**
  * The menu as one table (restaurant portal, "Menu table"): prices,
@@ -78,11 +78,11 @@ export function MenuTable({
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm">
-          <span className="block text-black/65">{t("menuTable.search")}</span>
-          <input value={filter} onChange={(e) => setFilter(e.target.value)} className={`${CELL} min-w-48`} />
+          <span className="block text-ink-muted">{t("menuTable.search")}</span>
+          <input value={filter} onChange={(e) => setFilter(e.target.value)} className="min-h-10 min-w-56 rounded-control border border-line-strong bg-surface px-3 text-sm" />
         </label>
         {selected.size > 0 && (
-          <div className="flex flex-wrap items-end gap-2 rounded-xl bg-black/[0.04] p-2 text-sm" role="group" aria-label={t("menuTable.selectedBar")}>
+          <div className="flex flex-wrap items-end gap-2 rounded-xl bg-ink p-2 text-sm text-surface [&_select]:border-surface/30 [&_select]:bg-ink [&_input]:border-surface/30" role="group" aria-label={t("menuTable.selectedBar")}>
             <span className="self-center font-medium">{t("menuTable.selected", { count: selected.size })}</span>
             <select aria-label={t("menuTable.setAvailability")} defaultValue="" onChange={(e) => e.target.value && bulk({ availability: e.target.value as Availability })} className={CELL + " w-auto"}>
               <option value="">{t("menuTable.setAvailability")}</option>
@@ -111,7 +111,7 @@ export function MenuTable({
                   }}
                 >
                   <input name="percent" type="number" step="1" aria-label={t("menuTable.pricePercent")} placeholder="+10 %" className={CELL + " w-24"} />
-                  <button type="submit" className="min-h-10 rounded-lg border border-black/15 bg-white px-2">
+                  <button type="submit" className="min-h-10 rounded-lg border border-surface/30 px-2">
                     {t("menuTable.applyPercent")}
                   </button>
                 </form>
@@ -124,11 +124,11 @@ export function MenuTable({
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-black/10 bg-white">
+      <div className="overflow-x-auto rounded-[1.25rem] border border-line bg-surface">
         <table className="w-full min-w-[44rem] text-sm">
           <thead>
-            <tr className="text-left text-black/65">
-              <th className="w-10 p-2">
+            <tr className="border-b border-line bg-muted text-left text-xs font-medium text-ink-muted">
+              <th className="w-10 p-2.5">
                 <input
                   type="checkbox"
                   aria-label={t("menuTable.selectAll")}
@@ -146,7 +146,7 @@ export function MenuTable({
           </thead>
           <tbody>
             {visible.map((row) => (
-              <tr key={row.id} className={`border-t border-black/10 align-top ${changed.has(row.id) ? "bg-amber-50" : ""}`}>
+              <tr key={row.id} className={`border-t border-line align-middle ${changed.has(row.id) ? "bg-brand-soft" : "hover:bg-muted/50"}`}>
                 <td className="p-2">
                   <input
                     type="checkbox"
@@ -165,7 +165,7 @@ export function MenuTable({
                   <PhotoCell branchId={branchId} row={row} canEdit={canEditMenu} onUploaded={(url) => update(row.id, { imageUrl: url })} />
                 </td>
                 <td className="p-2">
-                  <p className="font-medium">{row.name}</p>
+                  <p className="font-semibold text-ink">{row.name}</p>
                   {problems.get(row.id)?.map((error) => (
                     <p key={error} className="text-xs text-red-800">
                       {error}
@@ -217,16 +217,22 @@ export function MenuTable({
         </table>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-black/65">{t("menuTable.changes", { count: edits.length })}</span>
-        <button type="button" disabled={pending || edits.length === 0} onClick={() => send(true)} className="min-h-11 rounded-xl border border-black/15 bg-white px-4 text-sm font-semibold disabled:opacity-60">
+      <div
+        className={`sticky bottom-20 z-10 flex flex-wrap items-center gap-2 rounded-[1.125rem] border px-4 py-3 md:bottom-4 ${
+          edits.length > 0 ? "border-brand/40 bg-brand-soft shadow-lg" : "border-line bg-surface"
+        }`}
+      >
+        <span className={`mr-auto text-sm ${edits.length > 0 ? "font-semibold text-brand-text" : "text-ink-muted"}`}>
+          {edits.length > 0 ? t("menuTable.notSaved", { count: edits.length }) : t("menuTable.changes", { count: 0 })}
+        </span>
+        <button type="button" disabled={pending || edits.length === 0} onClick={() => { setRows(baseline); setCheck(null); }} className="min-h-10 rounded-control px-3 text-sm font-medium text-ink-muted hover:bg-surface disabled:opacity-50">
+          {t("menuTable.undo")}
+        </button>
+        <button type="button" disabled={pending || edits.length === 0} onClick={() => send(true)} className="min-h-10 rounded-control border border-line-strong bg-surface px-4 text-sm font-semibold disabled:opacity-50">
           {t("menuTable.check")}
         </button>
-        <button type="button" disabled={pending || edits.length === 0} onClick={() => send(false)} className="min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-white disabled:opacity-60">
+        <button type="button" disabled={pending || edits.length === 0} onClick={() => send(false)} className="min-h-10 rounded-control bg-ink px-4 text-sm font-semibold text-surface disabled:opacity-50">
           {pending ? t("common.saving") : t("menuTable.saveAll")}
-        </button>
-        <button type="button" disabled={pending || edits.length === 0} onClick={() => { setRows(baseline); setCheck(null); }} className="min-h-11 px-2 text-sm underline disabled:opacity-60">
-          {t("menuTable.undo")}
         </button>
       </div>
 
@@ -302,7 +308,7 @@ function PhotoCell({ branchId, row, canEdit, onUploaded }: { branchId: string; r
         // eslint-disable-next-line @next/next/no-img-element -- served from the storage disk, any host
         <img src={row.imageUrl} alt={t("menu.photoAlt", { item: row.name })} className="h-12 w-12 rounded-lg object-cover" />
       ) : (
-        <span className="block h-12 w-12 rounded-lg bg-black/5" aria-hidden="true" />
+        <span className="block h-12 w-12 rounded-lg bg-muted" aria-hidden="true" />
       )}
       {canEdit && (
         <label className="mt-1 block cursor-pointer text-xs underline">

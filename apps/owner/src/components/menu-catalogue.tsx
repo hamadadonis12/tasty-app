@@ -33,15 +33,18 @@ export function MenuCatalogue({
   categories,
   canEdit,
   menuId,
+  openDish,
 }: {
   branchId: string;
   branchName: string;
   categories: MenuCategory[];
   canEdit: boolean;
   menuId?: string;
+  /** A dish to open at once (from the Extras page's Edit). */
+  openDish?: string;
 }) {
   const t = useT();
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(openDish ?? null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [overrides, setOverrides] = useState<Record<string, Availability>>({});
   const [rowError, setRowError] = useState<{ id: string; message: string | null } | null>(null);

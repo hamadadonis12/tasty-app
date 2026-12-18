@@ -70,14 +70,38 @@ export default async function CompliancePage() {
               )}
             </Card>
 
-            <Card title={t("compliance.documents")}>
-              <p className="mb-3 text-sm text-black/65">{t("compliance.documentsHelp")}</p>
-              <ul className="space-y-4">
+            {c.documents.some((slot) => slot.state !== "approved" && (slot.required || slot.state !== "missing")) && (
+              <p role="status" className="flex flex-wrap items-center gap-2 rounded-[1.125rem] border border-warning/30 bg-warning-soft px-5 py-3.5 text-sm text-ink">
+                <span aria-hidden="true" className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-warning text-xs font-bold text-warning">!</span>
+                <b className="font-semibold text-warning">{t("compliance.needsAttention")}</b>
+                {c.documents
+                  .filter((slot) => slot.state !== "approved" && (slot.required || slot.state !== "missing"))
+                  .map((slot) => t(`compliance.type.${slot.type}` as MessageKey))
+                  .join(", ")}
+              </p>
+            )}
+
+            <section aria-labelledby={`docs-${c.restaurant.id}`} className="overflow-hidden rounded-[1.25rem] border border-line bg-surface">
+              <div className="px-5 pb-3 pt-5">
+                <h2 id={`docs-${c.restaurant.id}`} className="text-[1.0625rem] font-semibold text-ink">
+                  {t("compliance.documents")}
+                </h2>
+                <p className="mt-0.5 text-sm text-ink-muted">{t("compliance.documentsHelp")}</p>
+              </div>
+              <div className="hidden grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-4 border-y border-line bg-muted px-5 py-2.5 text-xs font-medium text-ink-muted md:grid">
+                <span>{t("compliance.colPaper")}</span>
+                <span>{t("compliance.colValid")}</span>
+                <span>{t("compliance.colChecked")}</span>
+                <span className="w-24" />
+              </div>
+              <ul className="divide-y divide-line">
                 {c.documents.map((slot) => (
                   <DocumentRow key={slot.type} slot={slot} restaurant={c.restaurant.id} t={t} locale={locale} />
                 ))}
               </ul>
-            </Card>
+            </section>
+
+            <div className="grid items-start gap-5 xl:grid-cols-2 [&>*]:min-w-0">
 
             <Card title={t("compliance.contract")}>
               {contract === null ? (
@@ -93,7 +117,7 @@ export default async function CompliancePage() {
                     <dt className="text-black/65">{t("compliance.payoutTerms")}</dt>
                     <dd className="whitespace-pre-line">{contract.payout_terms}</dd>
                   </dl>
-                  <div className="max-h-80 overflow-y-auto whitespace-pre-line rounded-xl border border-black/10 bg-black/[0.02] p-3">
+                  <div className="max-h-80 overflow-y-auto whitespace-pre-line rounded-xl border border-line bg-muted p-3">
                     {contract.body}
                   </div>
                   {c.contract.must_accept ? (
@@ -142,6 +166,7 @@ export default async function CompliancePage() {
                 <PayoutForm restaurant={c.restaurant.id} networks={payout.networks} />
               </div>
             </Card>
+            </div>
           </div>
         );
       })}
@@ -163,20 +188,26 @@ function DocumentRow({
   const approved = slot.approved;
 
   return (
-    <li className="rounded-xl border border-black/10 p-3 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold">{t(`compliance.type.${slot.type}` as MessageKey)}</span>
-        {!slot.required && <span className="text-black/65">({t("compliance.optional")})</span>}
-        <Pill tone={STATE_TONE[slot.state]}>{t(`compliance.state.${slot.state}` as MessageKey)}</Pill>
-      </div>
-      {approved?.expires_on && (
-        <p className="mt-1 text-black/65">{t("compliance.expiresOn", { date: shortDate(approved.expires_on, locale) })}</p>
-      )}
-      {slot.pending && <p className="mt-1 text-black/65">{t("compliance.waitingSince", { date: shortDateTime(slot.pending.uploaded_at, locale) })}</p>}
-      {slot.rejected && (
-        <p className="mt-1 text-red-800">{t("compliance.refusedBecause", { reason: slot.rejected.review_note ?? "" })}</p>
-      )}
-
+    <li className="px-5 py-3.5 text-sm">
+      <details className="group">
+        <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <span className="min-w-0">
+            <span className="block font-semibold text-ink">{t(`compliance.type.${slot.type}` as MessageKey)}</span>
+            {!slot.required && <span className="text-xs text-ink-subtle">{t("compliance.optional")}</span>}
+          </span>
+          <span className="order-3 text-ink-muted md:order-none">
+            {approved?.expires_on ? shortDate(approved.expires_on, locale) : approved ? t("compliance.noEnd") : "—"}
+          </span>
+          <span className="order-4 md:order-none">
+            <Pill tone={STATE_TONE[slot.state]}>{t(`compliance.state.${slot.state}` as MessageKey)}</Pill>
+          </span>
+          <span className="inline-flex min-h-9 w-24 items-center justify-center rounded-control border border-line-strong bg-surface text-sm font-semibold text-ink group-open:bg-ink group-open:text-surface">
+            {t(approved || slot.pending ? "compliance.replace" : "compliance.send")}
+          </span>
+        </summary>
+        {slot.pending && <p className="mt-2 text-ink-muted">{t("compliance.waitingSince", { date: shortDateTime(slot.pending.uploaded_at, locale) })}</p>}
+        {slot.rejected && <p className="mt-2 text-danger">{t("compliance.refusedBecause", { reason: slot.rejected.review_note ?? "" })}</p>}
+        <div className="mt-3 rounded-xl bg-muted p-3">
       <ActionForm action={uploadDocument} submitLabel={t(approved || slot.pending ? "compliance.replace" : "compliance.send")} quiet className="mt-2 flex flex-wrap items-end gap-2">
         <input type="hidden" name="restaurant" value={restaurant} />
         <input type="hidden" name="type" value={slot.type} />
@@ -196,6 +227,8 @@ function DocumentRow({
           </label>
         )}
       </ActionForm>
+        </div>
+      </details>
     </li>
   );
 }

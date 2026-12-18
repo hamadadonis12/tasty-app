@@ -47,8 +47,10 @@ export default async function ListingPage() {
 
   return (
     <>
-      <PageHeader title={t("nav.listing")} detail={t("listing.title", { restaurant: restaurant.name })} />
+      <PageHeader title={t("listing.pageTitle")} detail={t("listing.pageDetail", { restaurant: restaurant.name })} />
 
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_21rem] [&>*]:min-w-0">
+      <div className="space-y-5">
       <Card title={t("pictures.title")}>
         <p className="mb-3 text-sm text-black/70">
           {t("pictures.note", {
@@ -119,7 +121,7 @@ export default async function ListingPage() {
               <input type="hidden" name="branch" value={b.id} />
               <label className="flex flex-col">
                 <span className="text-black/65">{b.name}</span>
-                <select name="district" defaultValue={b.district_id ?? ""} className="min-h-11 rounded-xl border border-black/15 bg-white px-3">
+                <select name="district" defaultValue={b.district_id ?? ""} className="min-h-10 rounded-control border border-line-strong bg-surface px-3">
                   <option value="">{t("listing.noDistrict")}</option>
                   {profile.districts.map((d) => (
                     <option key={d.id} value={d.id}>
@@ -144,7 +146,7 @@ export default async function ListingPage() {
         {reviews.length === 0 ? (
           <Empty title={t("listing.noReviews")} />
         ) : (
-          <ul className="divide-y divide-black/5 text-sm">
+          <ul className="divide-y divide-line text-sm">
             {reviews.map((r) => (
               <li key={r.id} className="py-2">
                 <span className="font-semibold">{"★".repeat(r.score)}{"☆".repeat(5 - r.score)}</span>{" "}
@@ -155,7 +157,94 @@ export default async function ListingPage() {
           </ul>
         )}
       </Card>
+      </div>
+
+      <AppPreview
+        title={t("listing.preview")}
+        name={restaurant.name}
+        cover={pictures.cover_url}
+        logo={pictures.logo_url}
+        cuisines={profile.cuisines.filter((c) => c.selected).map((c) => c.name)}
+        tags={profile.tags.filter((c) => c.selected).map((c) => c.name)}
+        rating={profile.rating.average}
+        district={profile.districts.find((d) => d.id === profile.branches.find((b) => b.id === branch.id)?.district_id)?.name ?? profile.city?.name ?? ""}
+        noRating={t("listing.newOnTastyLife")}
+        hint={t("listing.previewHint")}
+      />
+      </div>
     </>
+  );
+}
+
+/**
+ * The restaurant's card as customers see it in the app, drawn from what is
+ * saved now (pictures as backgrounds, so the page's own pictures stay the
+ * only images on it).
+ */
+function AppPreview({
+  title,
+  name,
+  cover,
+  logo,
+  cuisines,
+  tags,
+  rating,
+  district,
+  noRating,
+  hint,
+}: {
+  title: string;
+  name: string;
+  cover: string | null;
+  logo: string | null;
+  cuisines: string[];
+  tags: string[];
+  rating: number | null;
+  district: string;
+  noRating: string;
+  hint: string;
+}) {
+  return (
+    <aside aria-label={title} className="rounded-[1.25rem] border border-line bg-surface p-5 xl:sticky xl:top-[calc(var(--tl-topbar-height)+1.5rem)]">
+      <h2 className="text-[1.0625rem] font-semibold text-ink">{title}</h2>
+      <div className="mx-auto mt-4 w-[15.5rem] rounded-[2.25rem] border-[6px] border-[#1f1a14] bg-[#1f1a14] shadow-xl">
+        <div className="overflow-hidden rounded-[1.8rem] bg-[#fcf9f8] text-[#1c1b1b]">
+          <div
+            aria-hidden="true"
+            className="relative h-32 bg-[linear-gradient(135deg,#3a2410,#ff9930)] bg-cover bg-center"
+            style={cover ? { backgroundImage: `url("${cover}")` } : undefined}
+          >
+            <span
+              className="absolute -bottom-6 left-4 inline-flex h-12 w-12 items-center justify-center rounded-xl border-2 border-white bg-[#1f1a14] bg-cover bg-center text-sm font-bold text-[#ff9930] shadow"
+              style={logo ? { backgroundImage: `url("${logo}")` } : undefined}
+            >
+              {logo ? "" : name.slice(0, 2).toUpperCase()}
+            </span>
+          </div>
+          <div className="px-4 pb-5 pt-8">
+            <p className="text-[0.95rem] font-bold leading-tight">{name}</p>
+            <p className="mt-0.5 text-[0.7rem] text-[#6b6b6b]">{[cuisines.join(", "), district].filter(Boolean).join(" · ")}</p>
+            <div className="mt-3 flex gap-1.5 text-[0.65rem]">
+              <span className="rounded-lg bg-[#f0edec] px-2 py-1 font-semibold">{rating === null ? noRating : `★ ${rating.toFixed(1)}`}</span>
+              {tags.slice(0, 2).map((tag) => (
+                <span key={tag} className="rounded-lg bg-[#fff1e2] px-2 py-1 font-semibold text-[#895100]">
+                  {tag}
+                </span>
+              ))}
+            </div>
+            <div className="mt-4 space-y-2" aria-hidden="true">
+              {[0, 1].map((i) => (
+                <div key={i} className="flex items-center gap-2 rounded-xl bg-white p-2 shadow-sm">
+                  <span className="h-1.5 flex-1 rounded-full bg-[#ebe7e7]" />
+                  <span className="h-9 w-9 rounded-lg bg-[radial-gradient(circle_at_35%_35%,#fff3e2,#e9b98a)]" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+      <p className="mt-4 text-xs text-ink-subtle">{hint}</p>
+    </aside>
   );
 }
 
@@ -190,9 +279,9 @@ function PictureSlot({
       <p className="font-semibold">{label}</p>
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt={label} className={wide ? "aspect-video w-full max-w-md rounded-xl object-cover" : "h-24 w-24 rounded-xl border border-black/10 object-contain"} />
+        <img src={url} alt={label} className={wide ? "aspect-[16/7] w-full rounded-2xl object-cover" : "h-24 w-24 rounded-2xl border border-line object-contain"} />
       ) : (
-        <p className="rounded-xl border border-dashed border-black/20 p-3 text-black/60">{emptyText}</p>
+        <p className={`flex items-center rounded-2xl border border-dashed border-line-strong bg-muted px-4 text-ink-muted ${wide ? "aspect-[16/7]" : "h-24"}`}>{emptyText}</p>
       )}
       <ActionForm action={upload} submitLabel={uploadLabel} quiet>
         {fields}
