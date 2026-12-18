@@ -5,7 +5,7 @@ import { ApiError, api, shortDateTime } from "@/lib/api";
 import { addAllowance, decideRequest, removeAllowance } from "@/lib/network-actions";
 import type { AdminAccessRequest, NetworkAccess, NetworkAllowance } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
-import { PageHeader } from "@/components/page";
+import { ActionPanel, PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -37,9 +37,36 @@ export default async function NetworkPage() {
 
   return (
     <>
-      <PageHeader title={t("network.title")} description={t("network.intro")} />
-      <p className="text-sm">
-        {t("network.yourAddress")} <code className="rounded bg-black/5 px-1">{network.your_address ?? "—"}</code>
+      <PageHeader
+        title={t("network.title")}
+        description={t("network.intro")}
+        actions={
+          <ActionPanel primary label={t("network.addTitle")} title={t("network.addTitle")}>
+                <DecisionForm action={addAllowance} label={t("network.add")} className="grid gap-3">
+          <label className="text-sm">
+            {t("network.address")}
+            <input name="cidr" required placeholder="203.0.113.7 / 203.0.113.0/24" className={box} />
+          </label>
+          <label className="text-sm">
+            {t("network.label")}
+            <input name="label" required minLength={2} maxLength={160} placeholder={t("network.labelHint")} className={box} />
+          </label>
+          <label className="text-sm">
+            {t("network.until")}
+            <input name="expires_on" type="date" className={box} />
+          </label>
+        </DecisionForm>
+          </ActionPanel>
+        }
+      />
+      <p className="flex items-center gap-2 rounded-xl bg-sky-50 px-4 py-2.5 text-sm text-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 8h.01M11 12h1v4h1" />
+        </svg>
+        <span>
+          {t("network.yourAddress")} <code className="font-semibold">{network.your_address ?? "—"}</code>
+        </span>
       </p>
       {!network.enforced && (
         <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -85,21 +112,6 @@ export default async function NetworkPage() {
           </ul>
         )}
 
-        <h2 className="mt-6 font-medium">{t("network.addTitle")}</h2>
-        <DecisionForm action={addAllowance} label={t("network.add")} className="mt-2 grid gap-3 sm:grid-cols-3">
-          <label className="text-sm">
-            {t("network.address")}
-            <input name="cidr" required placeholder="203.0.113.7 / 203.0.113.0/24" className={box} />
-          </label>
-          <label className="text-sm">
-            {t("network.label")}
-            <input name="label" required minLength={2} maxLength={160} placeholder={t("network.labelHint")} className={box} />
-          </label>
-          <label className="text-sm">
-            {t("network.until")}
-            <input name="expires_on" type="date" className={box} />
-          </label>
-        </DecisionForm>
       </Card>
 
       {network.recent.length > 0 && (

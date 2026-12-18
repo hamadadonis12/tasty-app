@@ -233,7 +233,7 @@ function SidebarBody({
                         title={item.label}
                         className={`flex min-h-10 items-center gap-3 rounded-lg px-3 text-[13.5px] transition-colors ${
                           current
-                            ? "bg-brand font-semibold text-on-primary"
+                            ? "bg-brand font-semibold text-[#0e0f11]"
                             : "text-[var(--tl-nav-text)] hover:bg-[var(--tl-nav-hover)] hover:text-[var(--tl-nav-strong)]"
                         }`}
                       >

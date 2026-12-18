@@ -3135,5 +3135,10 @@
   "home.prepToday": "Preparation",
   "home.sales14": "Sales, 14 days",
   "src_drivers_page.cash_held": "Cash held",
-  "chat.queueEmpty": "No chats here."
+  "chat.queueEmpty": "No chats here.",
+  "page.figures": "Figures",
+  "messages.howItLooks": "How it looks",
+  "messages.now": "now",
+  "messages.previewTitle": "Your title shows here",
+  "messages.previewBody": "Start typing the message to see it on a phone."
 }

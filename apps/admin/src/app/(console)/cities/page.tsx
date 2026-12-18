@@ -6,7 +6,7 @@ import { majorText } from "@/lib/cash-limit-rule";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { addDistrict, createCity, recordRate, updateCity } from "@/lib/operations-actions";
 import type { City, ExchangeRates } from "@/lib/operations-types";
-import { PageHeader } from "@/components/page";
+import { PageHeader, ActionPanel } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +30,17 @@ export default async function CitiesPage() {
 
   return (
     <>
-      <PageHeader title={t("ops.cities")} description={t("desc.cities")} />
+      <PageHeader title={t("ops.cities")} description={t("desc.cities")}  actions={<ActionPanel primary label={t("ops.newCity")} title={t("ops.newCity")}>
+        <ActionForm action={createCity} submitLabel={t("ops.create")}>
+          <Field label={t("ops.code")} name="code" required placeholder="lubumbashi" />
+          <Field label={t("ops.name")} name="name" required />
+          <Field label={t("ops.country")} name="country_code" required placeholder="CD" />
+          <Field label={t("ops.timezone")} name="timezone" required placeholder="Africa/Lubumbashi" />
+          <Choice label={t("ops.currency")} name="currency" options={currencies} />
+          <Field label={t("ops.supportPhone")} name="support_phone" />
+          <Field label={t("ops.supportEmail")} name="support_email" type="email" />
+        </ActionForm>
+      </ActionPanel>} />
 
       {cities.map((city) => (
         <Card
@@ -108,17 +118,6 @@ export default async function CitiesPage() {
         </Card>
       ))}
 
-      <Card title={t("ops.newCity")}>
-        <ActionForm action={createCity} submitLabel={t("ops.create")}>
-          <Field label={t("ops.code")} name="code" required placeholder="lubumbashi" />
-          <Field label={t("ops.name")} name="name" required />
-          <Field label={t("ops.country")} name="country_code" required placeholder="CD" />
-          <Field label={t("ops.timezone")} name="timezone" required placeholder="Africa/Lubumbashi" />
-          <Choice label={t("ops.currency")} name="currency" options={currencies} />
-          <Field label={t("ops.supportPhone")} name="support_phone" />
-          <Field label={t("ops.supportEmail")} name="support_email" type="email" />
-        </ActionForm>
-      </Card>
 
       <Card title={t("ops.rates")}>
         <ul className="mb-3 space-y-1 text-sm">

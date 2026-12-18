@@ -5,7 +5,7 @@ import { ApiError, api, money } from "@/lib/api";
 import { deleteFeeRule, previewBusyRule, saveBusyRule, saveFeeRule, saveTaxRate } from "@/lib/decision-actions";
 import type { BusyFeeRule, FeeRule, Pricing, TaxRate } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
-import { PageHeader } from "@/components/page";
+import { PageHeader, ActionPanel } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +40,12 @@ export default async function PricingPage() {
           perRing: money(pricing.fallback.per_ring_centimes),
           max: money(pricing.fallback.max_fee_centimes),
         })}
-      />
+       actions={<div className="flex flex-wrap gap-2"><ActionPanel primary label={t("pricing.newRule")} title={t("pricing.newRule")}>
+        <RuleForm rule={null} zones={pricing.zones} t={t} />
+      </ActionPanel>
+<ActionPanel label={t("pricing.newRate")} title={t("pricing.newRate")}>
+        <RateForm rate={null} t={t} />
+      </ActionPanel></div>} />
 
       <Card title={t("pricing.feeRules")}>
         {pricing.fee_rules.length === 0 ? (
@@ -67,9 +72,6 @@ export default async function PricingPage() {
         )}
       </Card>
 
-      <Card title={t("pricing.newRule")}>
-        <RuleForm rule={null} zones={pricing.zones} t={t} />
-      </Card>
 
       <Card title={t("pricing.taxRates")}>
         {pricing.tax_rates.length === 0 ? (
@@ -91,9 +93,6 @@ export default async function PricingPage() {
         )}
       </Card>
 
-      <Card title={t("pricing.newRate")}>
-        <RateForm rate={null} t={t} />
-      </Card>
 
       {/* Busy-time delivery fee (tracker G-124, #59). */}
       <Card title={t("pricing.busy.title")}>

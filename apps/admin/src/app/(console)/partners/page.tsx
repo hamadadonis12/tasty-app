@@ -13,7 +13,7 @@ import {
 } from "@/lib/partner-actions";
 import type { PartnerApp, Partners, RestaurantRow } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
-import { PageHeader } from "@/components/page";
+import { PageHeader, ActionPanel } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +43,9 @@ export default async function PartnersPage() {
 
   return (
     <>
-      <PageHeader title={t("partners.title")} description={t("partners.intro")} />
+      <PageHeader title={t("partners.title")} description={t("partners.intro")}  actions={<ActionPanel primary label={t("partners.newApp")} title={t("partners.newApp")}>
+        <AppForm app={null} partners={partners} restaurants={restaurants} t={t} />
+      </ActionPanel>} />
       {!partners.webhooks_enabled && (
         <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
           {t("partners.webhooksOff")}
@@ -182,9 +184,6 @@ export default async function PartnersPage() {
         ))
       )}
 
-      <Card title={t("partners.newApp")}>
-        <AppForm app={null} partners={partners} restaurants={restaurants} t={t} />
-      </Card>
     </>
   );
 }

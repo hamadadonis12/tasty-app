@@ -1,6 +1,6 @@
 import { ActionForm, Choice, Field } from "@/components/action-form";
 import { LoadFailure } from "@/components/load-failure";
-import { PageHeader } from "@/components/page";
+import { PageHeader, ActionPanel } from "@/components/page";
 import { PlusTabs } from "@/components/plus-tabs";
 import { Card, Empty, Pill } from "@/components/ui";
 import { ApiError, api, money } from "@/lib/api";
@@ -37,7 +37,12 @@ export default async function PlusPage() {
 
   return (
     <>
-      <PageHeader title={t("plus.title")} description={t("plus.intro")} />
+      <PageHeader title={t("plus.title")} description={t("plus.intro")}  actions={<ActionPanel primary label={t("plus.newPlan")} title={t("plus.newPlan")}>
+        <ActionForm action={createPlusPlan} submitLabel={t("plus.makePlan")} className="grid gap-2 text-sm md:grid-cols-4">
+          <Field label={t("plus.code")} name="code" required placeholder="monthly" />
+          <PlanFields t={t} cities={cities} zones={zones} />
+        </ActionForm>
+      </ActionPanel>} />
       <PlusTabs t={t} current="plans" />
 
       <Card title={t("plus.settings")} description={t("plus.settingsNote")}>
@@ -76,12 +81,6 @@ export default async function PlusPage() {
         )}
       </Card>
 
-      <Card title={t("plus.newPlan")}>
-        <ActionForm action={createPlusPlan} submitLabel={t("plus.makePlan")} className="grid gap-2 text-sm md:grid-cols-4">
-          <Field label={t("plus.code")} name="code" required placeholder="monthly" />
-          <PlanFields t={t} cities={cities} zones={zones} />
-        </ActionForm>
-      </Card>
     </>
   );
 }

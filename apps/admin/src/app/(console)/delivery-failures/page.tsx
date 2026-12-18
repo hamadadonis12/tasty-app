@@ -1,9 +1,9 @@
 import Link from "next/link";
 
 import { DecisionForm } from "@/components/decision-form";
-import { Card, Empty, Pill } from "@/components/ui";
+import { Card, Empty, Pill, StatStrip } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
-import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
+import { ApiError, apiPage, money, shortDateTime, countText, countsOf } from "@/lib/api";
 import { resolveFailure } from "@/lib/decision-actions";
 import type { DeliveryFailure } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -34,9 +34,19 @@ export default async function DeliveryFailuresPage({ searchParams }: { searchPar
     return <LoadFailure what={t("failures.title")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
   }
 
+  const counts = await countsOf("/admin/delivery-failures", "status", ["open", "returned", "discarded"] as const);
+
   return (
     <>
       <PageHeader title={t("failures.title")} description={t("desc.delivery-failures")} />
+      <StatStrip
+        label={t("page.figures")}
+        items={[
+          { label: t("failures.status.open"), value: countText(counts["open"]), href: undefined, tone: "bad" as const },
+          { label: t("failures.status.returned"), value: countText(counts["returned"]), href: undefined },
+          { label: t("failures.status.discarded"), value: countText(counts["discarded"]), href: undefined },
+        ]}
+      />
 
       <ViewTabs
         label={t("page.filters")}

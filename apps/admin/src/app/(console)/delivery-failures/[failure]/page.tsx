@@ -63,9 +63,9 @@ export default async function DeliveryFailurePage({ params }: { params: Promise<
               <p>
                 {t("failures.customer")}: {failure.order.customer_name ?? "—"}
               </p>
-              <p>
+              <div>
                 {t("failures.phone")}: <RevealPhone masked={phone} target="order" id={failure.order.id} allowed={reveal} />
-              </p>
+              </div>
               <p className="text-xs text-black/65">{t("customers.contactAudited")}</p>
               <p className="text-black/70">
                 {failure.order.restaurant ?? "—"} · {money(failure.order.total_centimes)} · {codeLabel(t, "payment", failure.order.payment_state)}

@@ -36,7 +36,7 @@ export default async function AppSettingsPage() {
     <>
       <PageHeader title={t("appSettings.title")} description={t("appSettings.intro")} />
 
-      <ActionForm action={saveAppSettings} submitLabel={t("common.save")} className="space-y-4 text-sm">
+      <ActionForm action={saveAppSettings} submitLabel={t("common.save")} className="grid items-start gap-4 text-sm lg:grid-cols-2 [&>*]:min-w-0 [&>button]:justify-self-start [&>button]:px-5 [&>button]:py-2.5 [&>button]:text-sm lg:[&>button]:col-span-2 lg:[&>p]:col-span-2">
         <FormIdInput />
 
         <Card title={t("appSettings.versionsTitle")}>

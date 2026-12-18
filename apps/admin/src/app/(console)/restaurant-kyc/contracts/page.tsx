@@ -6,7 +6,7 @@ import { getLocale, getT } from "@/lib/i18n/server";
 
 import { draftContract, publishContract } from "../actions";
 import { percent, type Contract } from "../types";
-import { PageHeader } from "@/components/page";
+import { PageHeader, ActionPanel } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +36,32 @@ export default async function ContractsPage() {
         title={t("rkyc.contracts")}
         breadcrumbs={[{ label: t("rkyc.title"), href: "/restaurant-kyc" }]}
         description={t("rkyc.contractsIntro")}
-      />
+       actions={<ActionPanel primary label={t("rkyc.newVersion")} title={t("rkyc.newVersion")}>
+        <ActionForm action={draftContract} submitLabel={t("rkyc.saveDraft")} className="grid gap-3 text-sm sm:grid-cols-2">
+          <Field label={t("rkyc.version")} name="version" required placeholder="2026-12" />
+          <Field label={t("rkyc.contractTitle")} name="title" required />
+          <Field label={t("rkyc.commissionPercent")} name="commission" required placeholder="15" />
+          <Choice
+            label={t("rkyc.language")}
+            name="language"
+            defaultValue="fr"
+            options={[
+              { value: "fr", label: "Français" },
+              { value: "en", label: "English" },
+              { value: "ln", label: "Lingala" },
+            ]}
+          />
+          <Field label={t("rkyc.restaurantId")} name="restaurant_id" placeholder={t("rkyc.restaurantIdHint")} className="sm:col-span-2" />
+          <label className="flex flex-col text-xs sm:col-span-2">
+            <span className="text-black/65">{t("rkyc.payoutTerms")}</span>
+            <textarea name="payout_terms" required rows={3} className="rounded-lg border border-black/20 px-2 py-1 text-sm" />
+          </label>
+          <label className="flex flex-col text-xs sm:col-span-2">
+            <span className="text-black/65">{t("rkyc.body")}</span>
+            <textarea name="body" required rows={12} className="rounded-lg border border-black/20 px-2 py-1 text-sm" />
+          </label>
+        </ActionForm>
+      </ActionPanel>} />
 
       <Card title={t("rkyc.versions")}>
         {rows.length === 0 ? (
@@ -77,32 +102,6 @@ export default async function ContractsPage() {
         )}
       </Card>
 
-      <Card title={t("rkyc.newVersion")}>
-        <ActionForm action={draftContract} submitLabel={t("rkyc.saveDraft")} className="grid gap-3 text-sm sm:grid-cols-2">
-          <Field label={t("rkyc.version")} name="version" required placeholder="2026-12" />
-          <Field label={t("rkyc.contractTitle")} name="title" required />
-          <Field label={t("rkyc.commissionPercent")} name="commission" required placeholder="15" />
-          <Choice
-            label={t("rkyc.language")}
-            name="language"
-            defaultValue="fr"
-            options={[
-              { value: "fr", label: "Français" },
-              { value: "en", label: "English" },
-              { value: "ln", label: "Lingala" },
-            ]}
-          />
-          <Field label={t("rkyc.restaurantId")} name="restaurant_id" placeholder={t("rkyc.restaurantIdHint")} className="sm:col-span-2" />
-          <label className="flex flex-col text-xs sm:col-span-2">
-            <span className="text-black/65">{t("rkyc.payoutTerms")}</span>
-            <textarea name="payout_terms" required rows={3} className="rounded-lg border border-black/20 px-2 py-1 text-sm" />
-          </label>
-          <label className="flex flex-col text-xs sm:col-span-2">
-            <span className="text-black/65">{t("rkyc.body")}</span>
-            <textarea name="body" required rows={12} className="rounded-lg border border-black/20 px-2 py-1 text-sm" />
-          </label>
-        </ActionForm>
-      </Card>
     </>
   );
 }

@@ -32,36 +32,52 @@ export default async function PointsRulesPage() {
     <>
       <PageHeader title={t("points.title")} description={t("points.intro")} />
 
-      <Card title={t("points.rules")}>
-        <ActionForm action={savePointsRules} submitLabel={t("common.save")} className="grid gap-3 text-sm md:grid-cols-3">
-          <label className="flex items-center gap-2 text-sm md:col-span-3">
-            <input type="checkbox" name="enabled" defaultChecked={rules.enabled} /> {t("points.enabled")}
+      <ActionForm
+        action={savePointsRules}
+        submitLabel={t("common.save")}
+        className="grid items-start gap-4 text-sm lg:grid-cols-2 [&>*]:min-w-0 [&>button]:justify-self-start [&>button]:px-5 [&>button]:py-2.5 [&>button]:text-sm lg:[&>button]:col-span-2 lg:[&>p]:col-span-2"
+      >
+        <section className="rounded-2xl border border-line bg-surface p-5 lg:col-span-2">
+          <label className="flex items-center justify-between gap-4">
+            <span>
+              <span className="block text-[15px] font-semibold text-ink">{t("points.rules")}</span>
+              <span className="block text-xs text-black/60">{t("points.enabled")}</span>
+            </span>
+            <input type="checkbox" name="enabled" defaultChecked={rules.enabled} className="h-5 w-9 accent-[var(--tl-success)]" />
           </label>
+        </section>
 
-          <h3 className="text-xs font-semibold md:col-span-3">{t("points.earning")}</h3>
+        <section className="grid gap-3 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-2">
+          <h2 className="text-[15px] font-semibold text-ink sm:col-span-2">{t("points.earning")}</h2>
           <Field label={t("points.perThousand")} name="points_per_1000_fc" type="number" defaultValue={rules.points_per_1000_fc} required />
           <Field label={t("points.plusMultiplier")} name="plus_multiplier_percent" type="number" defaultValue={rules.plus_multiplier_percent} required />
           <Field label={t("points.maxEarned")} name="max_earned_per_order" type="number" defaultValue={rules.caps.max_earned_per_order} required />
+        </section>
 
-          <h3 className="text-xs font-semibold md:col-span-3">{t("points.spending")}</h3>
+        <section className="grid gap-3 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-2">
+          <h2 className="text-[15px] font-semibold text-ink sm:col-span-2">{t("points.spending")}</h2>
           <Field label={t("points.pointValue")} name="point_value" defaultValue={String(rules.point_value_centimes / 100)} required />
           <Field label={t("points.maxPerOrder")} name="max_points_per_order" type="number" defaultValue={rules.caps.max_points_per_order} required />
           <Field label={t("points.maxShare")} name="max_share_of_food_percent" type="number" defaultValue={rules.caps.max_share_of_food_percent} required />
-          <Field label={t("points.quickPoints")} name="quick_points" defaultValue={rules.redeem.quick_points.join(", ")} className="md:col-span-3" />
+          <Field label={t("points.quickPoints")} name="quick_points" defaultValue={rules.redeem.quick_points.join(", ")} />
+        </section>
 
-          <h3 className="text-xs font-semibold md:col-span-3">{t("points.voucher")}</h3>
-          <label className="flex items-center gap-2 text-sm">
+        <section className="grid gap-3 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-2">
+          <h2 className="text-[15px] font-semibold text-ink sm:col-span-2">{t("points.voucher")}</h2>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
             <input type="checkbox" name="voucher_enabled" defaultChecked={rules.redeem.free_delivery_voucher.enabled} /> {t("points.voucherOn")}
           </label>
           <Field label={t("points.voucherPoints")} name="voucher_points" type="number" defaultValue={rules.redeem.free_delivery_voucher.points} required />
           <Field label={t("points.voucherDays")} name="voucher_days" type="number" defaultValue={rules.redeem.free_delivery_voucher.valid_days} required />
+        </section>
 
-          <h3 className="text-xs font-semibold md:col-span-3">{t("points.expiry")}</h3>
+        <section className="grid gap-3 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-2">
+          <h2 className="text-[15px] font-semibold text-ink sm:col-span-2">{t("points.expiry")}</h2>
           <Field label={t("points.expiryMonths")} name="expiry_months" type="number" defaultValue={rules.expiry_months} required />
           <Field label={t("points.warningDays")} name="expiry_warning_days" type="number" defaultValue={rules.expiry_warning_days} required />
-        </ActionForm>
-        <p className="mt-3 text-xs text-black/60">{t("points.note")}</p>
-      </Card>
+          <p className="text-xs text-black/60 sm:col-span-2">{t("points.note")}</p>
+        </section>
+      </ActionForm>
 
       <Card title={t("ops.tiers")} description={t("ops.tiersNote")}>
         <div className="space-y-2">

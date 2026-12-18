@@ -1,9 +1,9 @@
 import Link from "next/link";
 
 import { DecisionForm } from "@/components/decision-form";
-import { Card, Empty, Pill, Who } from "@/components/ui";
+import { Card, Empty, Pill, Who, StatStrip } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
-import { ApiError, apiPage, shortDateTime } from "@/lib/api";
+import { ApiError, apiPage, shortDateTime, countText, countsOf } from "@/lib/api";
 import { decideApplication } from "@/lib/decision-actions";
 import type { RestaurantApplication } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -32,9 +32,19 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
     return <LoadFailure what={t("applications.title")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
   }
 
+  const counts = await countsOf("/admin/restaurant-applications", "status", ["submitted", "approved", "rejected"] as const);
+
   return (
     <>
       <PageHeader title={t("applications.title")} description={t("desc.applications")} />
+      <StatStrip
+        label={t("page.figures")}
+        items={[
+          { label: t("applications.status.submitted"), value: countText(counts["submitted"]), href: undefined, tone: "warn" as const },
+          { label: t("applications.status.approved"), value: countText(counts["approved"]), href: undefined, tone: "good" as const },
+          { label: t("applications.status.rejected"), value: countText(counts["rejected"]), href: undefined },
+        ]}
+      />
 
       <ViewTabs
         label={t("page.filters")}

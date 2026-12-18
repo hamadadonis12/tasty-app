@@ -80,7 +80,7 @@ describe("delivery fees and tax (G-115)", () => {
     assert.match(view.text(), /Where no rule applies/);
     assert.match(view.text(), /Kinshasa/);
     assert.match(view.text(), /TVA · CD/);
-    assert.equal((view.get('textarea[name="distance_bands"]') as HTMLTextAreaElement).value, "3: 1000");
+    assert.equal((view.get('[data-card] textarea[name="distance_bands"]') as HTMLTextAreaElement).value, "3: 1000");
   });
 
   it("sends francs as centimes, distance bands and a new rule's zone", async () => {

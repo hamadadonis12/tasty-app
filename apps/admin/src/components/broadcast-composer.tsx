@@ -32,11 +32,21 @@ export function BroadcastComposer({ cities }: { cities: CityOption[] }) {
   );
   const [counted, count, counting] = useActionState(previewBroadcast, null);
   const [audience, setAudience] = useState<"customers" | "drivers">("customers");
+  const [shown, setShown] = useState<{ title_fr: string; body_fr: string; title_en: string; body_en: string }>({ title_fr: "", body_fr: "", title_en: "", body_en: "" });
+  const [lang, setLang] = useState<"fr" | "en">("fr");
 
   const field = "mt-1 block w-full rounded-lg border border-black/15 px-3 py-1.5";
 
   return (
-    <form key={round} action={send} className="space-y-3 text-sm">
+    <div key={round} className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_18rem] [&>*]:min-w-0">
+    <form
+      action={send}
+      className="space-y-3 text-sm"
+      onChange={(event) => {
+        const target = event.target as unknown as HTMLInputElement;
+        if (target.name in shown) setShown((now) => ({ ...now, [target.name]: target.value }));
+      }}
+    >
       <FormIdInput />
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -134,5 +144,46 @@ export function BroadcastComposer({ cities }: { cities: CityOption[] }) {
         </p>
       )}
     </form>
+    <PhonePreview title={lang === "fr" ? shown.title_fr : shown.title_en} body={lang === "fr" ? shown.body_fr : shown.body_en} lang={lang} onLang={setLang} />
+    </div>
+  );
+}
+
+/** How the message shows on a locked phone, as it is typed. */
+function PhonePreview({ title, body, lang, onLang }: { title: string; body: string; lang: "fr" | "en"; onLang: (lang: "fr" | "en") => void }) {
+  const t = useT();
+  return (
+    <aside aria-label={t("messages.howItLooks")} className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-ink">{t("messages.howItLooks")}</h3>
+        <div className="flex gap-1 text-xs">
+          {(["fr", "en"] as const).map((code) => (
+            <button
+              key={code}
+              type="button"
+              onClick={() => onLang(code)}
+              aria-pressed={lang === code}
+              className={`rounded-full px-2.5 py-1 font-semibold ${lang === code ? "bg-ink text-surface" : "border border-line-strong text-ink"}`}
+            >
+              {code.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="rounded-[2rem] bg-[#22252b] px-4 pb-10 pt-8 text-white shadow-inner">
+        <p className="text-center text-5xl font-light tracking-tight tabular-nums">11:30</p>
+        <div className="mt-8 rounded-2xl bg-white/90 p-3 text-[#0e0f11] shadow">
+          <div className="flex items-center justify-between text-[11px] text-black/55">
+            <span className="flex items-center gap-1.5 font-semibold text-black/80">
+              <span aria-hidden="true" className="inline-block h-4 w-4 rounded bg-[#ff9930]" />
+              TastyLife
+            </span>
+            <span>{t("messages.now")}</span>
+          </div>
+          <p className="mt-1.5 text-[13px] font-semibold leading-snug">{title || t("messages.previewTitle")}</p>
+          <p className="mt-0.5 line-clamp-3 text-[13px] leading-snug text-black/75">{body || t("messages.previewBody")}</p>
+        </div>
+      </div>
+    </aside>
   );
 }

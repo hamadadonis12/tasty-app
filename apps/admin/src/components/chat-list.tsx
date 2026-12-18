@@ -49,7 +49,7 @@ export function ChatList({
         <Link
           href={href(view, !mine)}
           aria-current={mine ? "page" : undefined}
-          className={`inline-flex min-h-8 items-center rounded-full px-3 text-xs font-semibold ${mine ? "bg-brand text-on-primary" : "text-ink-muted hover:bg-muted"}`}
+          className={`inline-flex min-h-8 items-center rounded-full px-3 text-xs font-semibold ${mine ? "bg-brand text-[#0e0f11]" : "text-ink-muted hover:bg-muted"}`}
         >
           {t("chat.mine")}
         </Link>

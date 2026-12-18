@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { AdBannerForm, type AdFormChoices } from "@/components/ad-banner-form";
 import { LoadFailure } from "@/components/load-failure";
-import { PageHeader } from "@/components/page";
+import { PageHeader, ActionPanel } from "@/components/page";
 import { Pager, pageParam } from "@/components/pager";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { setBannerActive } from "@/lib/ad-actions";
@@ -38,7 +38,9 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <PageHeader title={t("ads.title")} description={t("ads.intro")} />
+      <PageHeader title={t("ads.title")} description={t("ads.intro")}  actions={<ActionPanel primary label={t("ads.new")} title={t("ads.new")}>
+        <AdBannerForm choices={choices} />
+      </ActionPanel>} />
 
       <Card title={t("ads.list")}>
         {banners.length === 0 ? (
@@ -103,9 +105,6 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
         <p className="mt-3 text-xs text-black/65">{t("ads.countsNote")}</p>
       </Card>
 
-      <Card title={t("ads.new")}>
-        <AdBannerForm choices={choices} />
-      </Card>
     </>
   );
 }

@@ -193,9 +193,11 @@
   --color-brand: var(--tl-brand);
   --color-brand-soft: var(--tl-brand-soft);
   --color-brand-text: var(--tl-brand-text);
-  --color-primary: var(--tl-brand);
-  --color-primary-hover: var(--tl-brand-hover);
-  --color-on-primary: var(--tl-on-brand);
+  /* Admin design 2027: the main button is ink (black in light, white in
+     dark); orange stays for the current menu item and highlights. */
+  --color-primary: var(--tl-text);
+  --color-primary-hover: color-mix(in oklab, var(--tl-text) 85%, var(--tl-surface));
+  --color-on-primary: var(--tl-surface);
   --color-success: var(--tl-success);
   --color-warning: var(--tl-warning);
   --color-danger: var(--tl-danger);
@@ -301,7 +303,7 @@
 
 /* The main button's hover. Outside any layer so it wins over `bg-primary`. */
 .bg-primary:where(button, a, [role="button"]):not(:disabled):hover {
-  background-color: var(--tl-brand-hover);
+  background-color: color-mix(in oklab, var(--tl-text) 85%, var(--tl-surface));
 }
 
 @layer components {

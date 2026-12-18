@@ -1,6 +1,6 @@
 import { DecisionForm } from "@/components/decision-form";
 import { LoadFailure } from "@/components/load-failure";
-import { PageHeader } from "@/components/page";
+import { PageHeader, ActionPanel } from "@/components/page";
 import { Card, Empty, Pill, StatStrip, Table, Who } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { createFleet } from "@/lib/fleet-actions";
@@ -31,7 +31,49 @@ export default async function FleetsPage() {
 
   return (
     <>
-      <PageHeader title={t("fleets.title")} description={t("fleets.intro")} />
+      <PageHeader title={t("fleets.title")} description={t("fleets.intro")}  actions={<ActionPanel primary label={t("fleets.new")} title={t("fleets.new")}>
+<p className="mb-3 text-sm text-black/60">{t("fleets.newIntro")}</p>
+        <DecisionForm action={createFleet} label={t("fleets.create")} className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm">
+            {t("fleets.name")}
+            <input name="name" required maxLength={120} className={box} />
+          </label>
+          <label className="text-sm">
+            {t("fleets.city")}
+            <select name="city_id" required className={box} defaultValue={cities.find((c) => c.is_default)?.id ?? ""}>
+              {cities.map((city) => (
+                <option key={city.id} value={city.id}>
+                  {city.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            {t("fleets.contactName")}
+            <input name="contact_name" maxLength={120} className={box} />
+          </label>
+          <label className="text-sm">
+            {t("fleets.contactPhone")}
+            <input name="contact_phone" type="tel" maxLength={32} className={box} />
+          </label>
+          <label className="text-sm">
+            {t("fleets.contactEmail")}
+            <input name="contact_email" type="email" maxLength={190} className={box} />
+          </label>
+          <label className="flex items-center gap-2 self-end text-sm">
+            <input type="checkbox" name="require_shift" />
+            {t("fleets.requireShift")}
+          </label>
+          <label className="text-sm">
+            {t("fleets.ownerName")}
+            <input name="owner_name" required maxLength={120} className={box} />
+          </label>
+          <label className="text-sm">
+            {t("fleets.ownerEmail")}
+            <input name="owner_email" type="email" required maxLength={190} className={box} />
+          </label>
+        </DecisionForm>
+      </ActionPanel>} />
 
       <StatStrip
         label={t("fleets.list")}
@@ -80,48 +122,6 @@ export default async function FleetsPage() {
         )}
       </Card>
 
-      <Card title={t("fleets.new")} description={t("fleets.newIntro")}>
-        <DecisionForm action={createFleet} label={t("fleets.create")} className="grid gap-3 sm:grid-cols-2">
-          <label className="text-sm">
-            {t("fleets.name")}
-            <input name="name" required maxLength={120} className={box} />
-          </label>
-          <label className="text-sm">
-            {t("fleets.city")}
-            <select name="city_id" required className={box} defaultValue={cities.find((c) => c.is_default)?.id ?? ""}>
-              {cities.map((city) => (
-                <option key={city.id} value={city.id}>
-                  {city.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm">
-            {t("fleets.contactName")}
-            <input name="contact_name" maxLength={120} className={box} />
-          </label>
-          <label className="text-sm">
-            {t("fleets.contactPhone")}
-            <input name="contact_phone" type="tel" maxLength={32} className={box} />
-          </label>
-          <label className="text-sm">
-            {t("fleets.contactEmail")}
-            <input name="contact_email" type="email" maxLength={190} className={box} />
-          </label>
-          <label className="flex items-center gap-2 self-end text-sm">
-            <input type="checkbox" name="require_shift" />
-            {t("fleets.requireShift")}
-          </label>
-          <label className="text-sm">
-            {t("fleets.ownerName")}
-            <input name="owner_name" required maxLength={120} className={box} />
-          </label>
-          <label className="text-sm">
-            {t("fleets.ownerEmail")}
-            <input name="owner_email" type="email" required maxLength={190} className={box} />
-          </label>
-        </DecisionForm>
-      </Card>
     </>
   );
 }

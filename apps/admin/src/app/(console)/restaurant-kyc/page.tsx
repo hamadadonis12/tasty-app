@@ -1,9 +1,9 @@
 import Link from "next/link";
 
 import { ActionForm, Field } from "@/components/action-form";
-import { Card, Empty, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, Table, StatStrip } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
-import { ApiError, apiPage, shortDateTime } from "@/lib/api";
+import { ApiError, apiPage, shortDateTime, countText, countsOf } from "@/lib/api";
 import { shortDate } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -39,9 +39,20 @@ export default async function RestaurantKycPage({ searchParams }: { searchParams
     return <LoadFailure what={t("rkyc.title")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
   }
 
+  const counts = await countsOf("/admin/restaurant-kyc/documents", "status", ["pending", "expiring", "approved", "rejected"] as const);
+
   return (
     <>
       <PageHeader title={t("rkyc.title")} description={t("rkyc.intro")} />
+      <StatStrip
+        label={t("page.figures")}
+        items={[
+          { label: t("rkyc.filter.pending"), value: countText(counts.pending), tone: "warn", href: "/restaurant-kyc?status=pending" },
+          { label: t("rkyc.filter.expiring"), value: countText(counts.expiring), tone: "bad", href: "/restaurant-kyc?status=expiring" },
+          { label: t("rkyc.filter.approved"), value: countText(counts.approved), tone: "good", href: "/restaurant-kyc?status=approved" },
+          { label: t("rkyc.filter.rejected"), value: countText(counts.rejected), href: "/restaurant-kyc?status=rejected" },
+        ]}
+      />
       <div className="flex flex-wrap items-center gap-3">
         <ViewTabs
           label={t("rkyc.title")}

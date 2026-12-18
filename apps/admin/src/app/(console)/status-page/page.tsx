@@ -6,7 +6,7 @@ import { ApiError, api, shortDateTime } from "@/lib/api";
 import { addIncidentUpdate, openIncident, overrideComponent } from "@/lib/app-settings-actions";
 import { COMPONENT_STATES, INCIDENT_IMPACTS, INCIDENT_STATUSES, type ComponentState, type StatusPageData } from "@/lib/app-settings-types";
 import { getLocale, getT } from "@/lib/i18n/server";
-import { PageHeader } from "@/components/page";
+import { PageHeader, ActionPanel } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +44,36 @@ export default async function StatusPageAdmin() {
 
   return (
     <>
-      <PageHeader title={t("statusPage.title")} description={t("statusPage.intro")} />
+      <PageHeader title={t("statusPage.title")} description={t("statusPage.intro")}  actions={<ActionPanel primary label={t("statusPage.newIncident")} title={t("statusPage.newIncident")}>
+        <ActionForm action={openIncident} submitLabel={t("statusPage.publish")} className="space-y-3 text-sm">
+          <FormIdInput />
+          <div className="grid gap-3 md:grid-cols-2">
+            <Field label={t("statusPage.titleEn")} name="title_en" required />
+            <Field label={t("statusPage.titleFr")} name="title_fr" required />
+            <label className="flex flex-col text-xs">
+              <span className="text-black/65">{t("statusPage.bodyEn")}</span>
+              <textarea name="body_en" required maxLength={2000} rows={3} className={box} />
+            </label>
+            <label className="flex flex-col text-xs">
+              <span className="text-black/65">{t("statusPage.bodyFr")}</span>
+              <textarea name="body_fr" required maxLength={2000} rows={3} className={box} />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <Choice label={t("statusPage.impact")} name="impact" options={INCIDENT_IMPACTS.map((i) => ({ value: i, label: t(`statusPage.impactName.${i}`) }))} />
+            <Choice label={t("statusPage.statusLabel")} name="status" options={statusOptions} />
+            <fieldset className="flex flex-wrap gap-3 text-xs">
+              <legend className="text-black/65">{t("statusPage.affects")}</legend>
+              {data.components.map((c) => (
+                <label key={c.key} className="flex items-center gap-1">
+                  <input type="checkbox" name="components" value={c.key} />
+                  {c.name[locale]}
+                </label>
+              ))}
+            </fieldset>
+          </div>
+        </ActionForm>
+      </ActionPanel>} />
       {!data.webhook_configured && (
         <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
           {t("statusPage.noWebhook")}
@@ -79,36 +108,6 @@ export default async function StatusPageAdmin() {
         </ul>
       </Card>
 
-      <Card title={t("statusPage.newIncident")}>
-        <ActionForm action={openIncident} submitLabel={t("statusPage.publish")} className="space-y-3 text-sm">
-          <FormIdInput />
-          <div className="grid gap-3 md:grid-cols-2">
-            <Field label={t("statusPage.titleEn")} name="title_en" required />
-            <Field label={t("statusPage.titleFr")} name="title_fr" required />
-            <label className="flex flex-col text-xs">
-              <span className="text-black/65">{t("statusPage.bodyEn")}</span>
-              <textarea name="body_en" required maxLength={2000} rows={3} className={box} />
-            </label>
-            <label className="flex flex-col text-xs">
-              <span className="text-black/65">{t("statusPage.bodyFr")}</span>
-              <textarea name="body_fr" required maxLength={2000} rows={3} className={box} />
-            </label>
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <Choice label={t("statusPage.impact")} name="impact" options={INCIDENT_IMPACTS.map((i) => ({ value: i, label: t(`statusPage.impactName.${i}`) }))} />
-            <Choice label={t("statusPage.statusLabel")} name="status" options={statusOptions} />
-            <fieldset className="flex flex-wrap gap-3 text-xs">
-              <legend className="text-black/65">{t("statusPage.affects")}</legend>
-              {data.components.map((c) => (
-                <label key={c.key} className="flex items-center gap-1">
-                  <input type="checkbox" name="components" value={c.key} />
-                  {c.name[locale]}
-                </label>
-              ))}
-            </fieldset>
-          </div>
-        </ActionForm>
-      </Card>
 
       <Card title={t("statusPage.incidentsTitle")}>
         {data.incidents.length === 0 ? (

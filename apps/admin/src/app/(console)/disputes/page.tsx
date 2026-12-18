@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { LoadFailure } from "@/components/load-failure";
-import { Card, Empty, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, Table, StatStrip } from "@/components/ui";
 import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { Dispute } from "@/lib/operations-types";
@@ -29,6 +29,14 @@ export default async function DisputesPage() {
         title={t("ops.disputes")}
         description={t("desc.disputes")}
         actions={<ActionLink href="/disputes/auto-resolution">{t("help.rulesLink")}</ActionLink>}
+      />
+      <StatStrip
+        label={t("page.figures")}
+        items={(["open", "investigating", "resolved", "rejected"] as const).map((s) => ({
+          label: t(`ops.disputeStatus.${s}`),
+          value: String(disputes.filter((d) => d.status === s).length),
+          tone: s === "open" ? ("warn" as const) : s === "resolved" ? ("good" as const) : undefined,
+        }))}
       />
       <Card>
         {disputes.length === 0 ? (

@@ -87,8 +87,8 @@ describe("TastyLife Plus page", () => {
     assert.match(text, /3 members now/);
     assert.match(text, /No payment provider connected/);
     assert.match(text, /Coming soon/);
-    assert.equal((view.get('input[name="waive_busy"]') as HTMLInputElement).checked, true);
-    assert.equal((view.get('input[name="max_per_month"]') as HTMLInputElement).value, "8");
+    assert.equal((view.get('[data-card] input[name="waive_busy"]') as HTMLInputElement).checked, true);
+    assert.equal((view.get('[data-card] input[name="max_per_month"]') as HTMLInputElement).value, "8");
     assert.equal((view.get('input[name="payments_enabled"]') as HTMLInputElement).checked, false);
   });
 

@@ -11,7 +11,7 @@ import type { Campaign, Option, Segment, TestRecipient } from "@/lib/advanced-ty
 import { ApiError, api, apiPage, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { City, LoyaltyTier } from "@/lib/operations-types";
-import { PageHeader } from "@/components/page";
+import { PageHeader, ActionPanel } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +59,69 @@ export default async function MarketingPage() {
 
   return (
     <>
-      <PageHeader title={t("mkt.title")} description={t("desc.marketing")} />
+      <PageHeader title={t("mkt.title")} description={t("desc.marketing")}  actions={<div className="flex flex-wrap gap-2"><ActionPanel primary label={t("mkt.newCampaign")} title={t("mkt.newCampaign")}>
+        <ActionForm action={createCampaign} submitLabel={t("mkt.saveDraft")} className="grid gap-3 text-sm md:grid-cols-3">
+          <Field label={t("mkt.campaignName")} name="name" required />
+          <Choice
+            label={t("mkt.type")}
+            name="type"
+            options={[
+              { value: "one_off", label: t("mkt.type_one_off") },
+              { value: "recurring", label: t("mkt.type_recurring") },
+              { value: "automated", label: t("mkt.type_automated") },
+            ]}
+          />
+          <Choice label={t("mkt.segment")} name="segment_id" options={[{ value: "", label: t("mkt.everyone") }, ...segments.map((s) => ({ value: s.id, label: s.name }))]} />
+          <Field label={t("mkt.sendAt")} name="send_at" type="datetime-local" />
+          <Choice label={t("mkt.recurrence")} name="recurrence" options={[{ value: "daily", label: t("mkt.recurrence_daily") }, { value: "weekly", label: t("mkt.recurrence_weekly") }]} />
+          <Field label={t("mkt.recurrenceEnds")} name="recurrence_ends_at" type="datetime-local" />
+          <Choice
+            label={t("mkt.trigger")}
+            name="trigger"
+            options={(["abandoned_bag", "first_order", "win_back", "birthday"] as const).map((x) => ({ value: x, label: t(`mkt.trigger_${x}`) }))}
+          />
+          <Field label={t("mkt.triggerDelay")} name="trigger_delay" type="number" />
+          <Field label={t("mkt.frequencyCap")} name="frequency_cap" type="number" defaultValue={3} />
+          <fieldset className="flex flex-wrap items-center gap-3 text-xs md:col-span-3">
+            <legend className="text-black/65">{t("mkt.channels")}</legend>
+            <label className="flex items-center gap-1">
+              <input type="checkbox" name="channel_push" defaultChecked /> {t("mkt.push")}
+            </label>
+            <label className="flex items-center gap-1">
+              <input type="checkbox" name="channel_inbox" defaultChecked /> {t("mkt.inbox")}
+            </label>
+            <label className="flex items-center gap-1">
+              <input type="checkbox" name="channel_sms" /> {t("mkt.sms")}
+            </label>
+            <label className="flex items-center gap-1">
+              <input type="checkbox" name="respect_quiet_hours" defaultChecked /> {t("mkt.quietHours")}
+            </label>
+            <Field label={t("mkt.quietStart")} name="quiet_start" type="time" defaultValue="21:00" />
+            <Field label={t("mkt.quietEnd")} name="quiet_end" type="time" defaultValue="08:00" />
+          </fieldset>
+          <Field label={t("mkt.image")} name="image_url" placeholder="https://" />
+          <Choice
+            label={t("mkt.linkType")}
+            name="deep_link_type"
+            options={[{ value: "", label: t("mkt.noLink") }, ...(["restaurant", "dish", "offer", "screen"] as const).map((x) => ({ value: x, label: t(`mkt.link_${x}`) }))]}
+          />
+          <Field label={t("mkt.linkTarget")} name="deep_link_target" />
+          {(["A", "B"] as const).map((code) => (
+            <fieldset key={code} className="grid gap-2 rounded-xl border border-black/10 p-3 md:col-span-3 md:grid-cols-5">
+              <legend className="px-1 text-xs font-semibold">{t(code === "A" ? "mkt.variantA" : "mkt.variantB")}</legend>
+              <Field label={t("mkt.share")} name={`split_${code}`} type="number" defaultValue={code === "A" ? 100 : 0} />
+              <Field label={t("mkt.titleEn")} name={`title_en_${code}`} required={code === "A"} placeholder="Hi {first_name}" />
+              <Field label={t("mkt.bodyEn")} name={`body_en_${code}`} required={code === "A"} />
+              <Field label={t("mkt.titleFr")} name={`title_fr_${code}`} required={code === "A"} placeholder="Bonjour {first_name}" />
+              <Field label={t("mkt.bodyFr")} name={`body_fr_${code}`} required={code === "A"} />
+            </fieldset>
+          ))}
+        </ActionForm>
+        <p className="mt-2 text-xs text-black/55">{t("mkt.campaignExplain")}</p>
+      </ActionPanel>
+<ActionPanel label={t("mkt.newSegment")} title={t("mkt.newSegment")}>
+        <SegmentBuilder cities={cities} cuisines={cuisines} tiers={tiers} zones={zones} />
+      </ActionPanel></div>} />
 
       <Card title={t("mkt.campaigns")}>
         {campaigns.length === 0 ? (
@@ -127,66 +189,6 @@ export default async function MarketingPage() {
         </Card>
       )}
 
-      <Card title={t("mkt.newCampaign")}>
-        <ActionForm action={createCampaign} submitLabel={t("mkt.saveDraft")} className="grid gap-3 text-sm md:grid-cols-3">
-          <Field label={t("mkt.campaignName")} name="name" required />
-          <Choice
-            label={t("mkt.type")}
-            name="type"
-            options={[
-              { value: "one_off", label: t("mkt.type_one_off") },
-              { value: "recurring", label: t("mkt.type_recurring") },
-              { value: "automated", label: t("mkt.type_automated") },
-            ]}
-          />
-          <Choice label={t("mkt.segment")} name="segment_id" options={[{ value: "", label: t("mkt.everyone") }, ...segments.map((s) => ({ value: s.id, label: s.name }))]} />
-          <Field label={t("mkt.sendAt")} name="send_at" type="datetime-local" />
-          <Choice label={t("mkt.recurrence")} name="recurrence" options={[{ value: "daily", label: t("mkt.recurrence_daily") }, { value: "weekly", label: t("mkt.recurrence_weekly") }]} />
-          <Field label={t("mkt.recurrenceEnds")} name="recurrence_ends_at" type="datetime-local" />
-          <Choice
-            label={t("mkt.trigger")}
-            name="trigger"
-            options={(["abandoned_bag", "first_order", "win_back", "birthday"] as const).map((x) => ({ value: x, label: t(`mkt.trigger_${x}`) }))}
-          />
-          <Field label={t("mkt.triggerDelay")} name="trigger_delay" type="number" />
-          <Field label={t("mkt.frequencyCap")} name="frequency_cap" type="number" defaultValue={3} />
-          <fieldset className="flex flex-wrap items-center gap-3 text-xs md:col-span-3">
-            <legend className="text-black/65">{t("mkt.channels")}</legend>
-            <label className="flex items-center gap-1">
-              <input type="checkbox" name="channel_push" defaultChecked /> {t("mkt.push")}
-            </label>
-            <label className="flex items-center gap-1">
-              <input type="checkbox" name="channel_inbox" defaultChecked /> {t("mkt.inbox")}
-            </label>
-            <label className="flex items-center gap-1">
-              <input type="checkbox" name="channel_sms" /> {t("mkt.sms")}
-            </label>
-            <label className="flex items-center gap-1">
-              <input type="checkbox" name="respect_quiet_hours" defaultChecked /> {t("mkt.quietHours")}
-            </label>
-            <Field label={t("mkt.quietStart")} name="quiet_start" type="time" defaultValue="21:00" />
-            <Field label={t("mkt.quietEnd")} name="quiet_end" type="time" defaultValue="08:00" />
-          </fieldset>
-          <Field label={t("mkt.image")} name="image_url" placeholder="https://" />
-          <Choice
-            label={t("mkt.linkType")}
-            name="deep_link_type"
-            options={[{ value: "", label: t("mkt.noLink") }, ...(["restaurant", "dish", "offer", "screen"] as const).map((x) => ({ value: x, label: t(`mkt.link_${x}`) }))]}
-          />
-          <Field label={t("mkt.linkTarget")} name="deep_link_target" />
-          {(["A", "B"] as const).map((code) => (
-            <fieldset key={code} className="grid gap-2 rounded-xl border border-black/10 p-3 md:col-span-3 md:grid-cols-5">
-              <legend className="px-1 text-xs font-semibold">{t(code === "A" ? "mkt.variantA" : "mkt.variantB")}</legend>
-              <Field label={t("mkt.share")} name={`split_${code}`} type="number" defaultValue={code === "A" ? 100 : 0} />
-              <Field label={t("mkt.titleEn")} name={`title_en_${code}`} required={code === "A"} placeholder="Hi {first_name}" />
-              <Field label={t("mkt.bodyEn")} name={`body_en_${code}`} required={code === "A"} />
-              <Field label={t("mkt.titleFr")} name={`title_fr_${code}`} required={code === "A"} placeholder="Bonjour {first_name}" />
-              <Field label={t("mkt.bodyFr")} name={`body_fr_${code}`} required={code === "A"} />
-            </fieldset>
-          ))}
-        </ActionForm>
-        <p className="mt-2 text-xs text-black/55">{t("mkt.campaignExplain")}</p>
-      </Card>
 
       <Card title={t("mkt.segments")}>
         {segments.length === 0 ? (
@@ -210,9 +212,6 @@ export default async function MarketingPage() {
         )}
       </Card>
 
-      <Card title={t("mkt.newSegment")}>
-        <SegmentBuilder cities={cities} cuisines={cuisines} tiers={tiers} zones={zones} />
-      </Card>
 
       <Card title={t("mkt.testList")}>
         {testers.length > 0 && (

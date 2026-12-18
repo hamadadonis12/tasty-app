@@ -5,7 +5,7 @@ import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import { draftAgreement, publishAgreement } from "@/lib/driver-terms-actions";
 import type { AgreementVersion } from "@/lib/driver-terms-types";
 import { getLocale, getT } from "@/lib/i18n/server";
-import { PageHeader } from "@/components/page";
+import { PageHeader, ActionPanel } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +39,19 @@ export default async function AgreementsPage() {
         title={t("terms.title")}
         breadcrumbs={[{ label: t("src_layout.drivers"), href: "/drivers" }]}
         description={<>{typeof meta.version_in_force === "string" ? t("terms.inForce", { version: meta.version_in_force }) : t("terms.noneInForce")}</>}
-      />
+       actions={<ActionPanel primary label={t("terms.new")} title={t("terms.new")}>
+        <ActionForm action={draftAgreement} submitLabel={t("terms.saveDraft")} className="flex flex-col gap-2 text-sm">
+          <div className="flex flex-wrap gap-2">
+            <Field label={t("terms.version")} name="version" required placeholder="2026-12" />
+            <Field label={t("terms.titleField")} name="title" required className="grow" />
+          </div>
+          <label className="flex flex-col text-xs">
+            <span className="text-black/65">{t("terms.body")}</span>
+            <textarea name="body" required rows={10} className="rounded-lg border border-black/20 px-2 py-1 text-sm" />
+          </label>
+          <input type="hidden" name="language" value="fr" />
+        </ActionForm>
+      </ActionPanel>} />
 
       <Card title={t("terms.versions")}>
         {versions.length === 0 ? (
@@ -76,19 +88,6 @@ export default async function AgreementsPage() {
         )}
       </Card>
 
-      <Card title={t("terms.new")}>
-        <ActionForm action={draftAgreement} submitLabel={t("terms.saveDraft")} className="flex flex-col gap-2 text-sm">
-          <div className="flex flex-wrap gap-2">
-            <Field label={t("terms.version")} name="version" required placeholder="2026-12" />
-            <Field label={t("terms.titleField")} name="title" required className="grow" />
-          </div>
-          <label className="flex flex-col text-xs">
-            <span className="text-black/65">{t("terms.body")}</span>
-            <textarea name="body" required rows={10} className="rounded-lg border border-black/20 px-2 py-1 text-sm" />
-          </label>
-          <input type="hidden" name="language" value="fr" />
-        </ActionForm>
-      </Card>
     </>
   );
 }

@@ -3135,5 +3135,10 @@
   "home.prepToday": "Préparation",
   "home.sales14": "Ventes, 14 jours",
   "src_drivers_page.cash_held": "Espèces détenues",
-  "chat.queueEmpty": "Aucune conversation ici."
+  "chat.queueEmpty": "Aucune conversation ici.",
+  "page.figures": "Chiffres",
+  "messages.howItLooks": "Aperçu",
+  "messages.now": "maintenant",
+  "messages.previewTitle": "Votre titre s’affiche ici",
+  "messages.previewBody": "Commencez à écrire pour voir le message sur un téléphone."
 }

@@ -194,18 +194,18 @@ export function ActionLink({ href, children, primary = false, plain = false }: {
  */
 export function ViewTabs({ items, label }: { items: { href: string; label: string; current: boolean; count?: number }[]; label: string }) {
   return (
-    <nav aria-label={label} className="flex flex-wrap gap-1 rounded-xl bg-muted p-1 text-sm sm:inline-flex">
+    <nav aria-label={label} className="flex flex-wrap gap-2 text-[13px]">
       {items.map((item) => (
         <Link
           key={item.href}
           href={item.href}
           aria-current={item.current ? "page" : undefined}
-          className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 font-medium ${
-            item.current ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-black/60 hover:text-ink"
+          className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3.5 font-semibold ${
+            item.current ? "border-ink bg-ink text-surface" : "border-line-strong bg-surface text-ink hover:bg-muted"
           }`}
         >
           {item.label}
-          {item.count !== undefined && <span className="tabular-nums text-black/60">{item.count}</span>}
+          {item.count !== undefined && <span className={`tabular-nums ${item.current ? "opacity-75" : "text-black/55"}`}>{item.count}</span>}
         </Link>
       ))}
     </nav>
@@ -217,16 +217,23 @@ export function ViewTabs({ items, label }: { items: { href: string; label: strin
  * download form of a list: its dates and options stay out of the way until
  * asked for. A plain <details>, so it works without JavaScript.
  */
-export function ActionPanel({ label, children }: { label: string; children: React.ReactNode }) {
+export function ActionPanel({ label, children, primary = false, title }: { label: string; children: React.ReactNode; primary?: boolean; title?: string }) {
   return (
     <details className="group relative">
-      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-muted [&::-webkit-details-marker]:hidden">
+      <summary
+        className={`inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden ${
+          primary ? "bg-primary font-semibold text-on-primary shadow-sm" : "border border-line-strong bg-surface font-medium text-ink hover:bg-muted"
+        }`}
+      >
         {label}
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="transition-transform group-open:rotate-180">
           <path d="M6 9l6 6 6-6" />
         </svg>
       </summary>
-      <div className="absolute right-0 z-20 mt-2 w-[min(40rem,90vw)] rounded-xl border border-line bg-surface p-4 shadow-lg">{children}</div>
+      <div className="absolute right-0 z-20 mt-2 max-h-[80vh] w-[min(40rem,90vw)] overflow-y-auto rounded-2xl border border-line bg-surface p-5 text-left shadow-xl">
+        {title && <h2 className="mb-3 text-base font-semibold text-ink">{title}</h2>}
+        {children}
+      </div>
     </details>
   );
 }

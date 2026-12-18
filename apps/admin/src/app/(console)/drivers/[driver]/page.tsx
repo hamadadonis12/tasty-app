@@ -63,13 +63,13 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
         }
         description={
           <>
-        <p className="text-sm text-black/60">
+        <div className="text-sm text-black/60">
           {driver.phone === null ? (
             t("src_drivers_driver_page.no_phone_on_file")
           ) : (
             <RevealPhone masked={driver.phone} target="driver" id={driver.id} allowed={reveal} />
           )}
-        </p>
+        </div>
         {driver.contact_email && (
           // Given when applying and never verified (review L6): contact details, not a sign-in.
           <p className="text-sm text-black/60">

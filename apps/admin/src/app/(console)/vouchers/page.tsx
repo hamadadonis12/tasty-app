@@ -8,7 +8,7 @@ import { ApiError, api, apiPage, money, shortDateTime } from "@/lib/api";
 import type { Translator } from "@/lib/i18n/translate";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { City } from "@/lib/operations-types";
-import { PageHeader } from "@/components/page";
+import { PageHeader, ActionPanel } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +44,29 @@ export default async function VouchersPage({ searchParams }: { searchParams?: Pr
 
   return (
     <>
-      <PageHeader title={t("vch.title")} description={t("desc.vouchers")} />
+      <PageHeader title={t("vch.title")} description={t("desc.vouchers")}  actions={<div className="flex flex-wrap gap-2"><ActionPanel primary label={t("vch.newCode")} title={t("vch.newCode")}>
+        <span id="new-code" />
+        <ActionForm action={createVoucher} submitLabel={t("vch.makeCode")} className="grid gap-2 text-sm md:grid-cols-4">
+          <Field label={t("vch.code")} name="code" required />
+          <Field label={t("vch.maxUsesTotal")} name="max_uses_total" type="number" />
+          <Field label={t("vch.maxUsesPerCustomer")} name="max_uses_per_customer" type="number" defaultValue={1} required />
+          {rulesFields}
+          <label className="flex items-center gap-1 text-xs">
+            <input type="checkbox" name="advertised" /> {t("ops.advertise")}
+          </label>
+          <Field label={t("ops.onlyForCustomer")} name="customer_id" defaultValue={customerId} placeholder={t("ops.customerIdHint")} className="min-w-72" />
+        </ActionForm>
+        <p className="mt-1 text-xs text-black/65">{t("ops.advertisedNote")}</p>
+      </ActionPanel>
+<ActionPanel label={t("vch.newBatch")} title={t("vch.newBatch")}>
+        <ActionForm action={createVoucherBatch} submitLabel={t("vch.makeBatch")} className="grid gap-2 text-sm md:grid-cols-4">
+          <Field label={t("vch.batchName")} name="name" required />
+          <Field label={t("vch.prefix")} name="prefix" required placeholder="GOMBE" />
+          <Field label={t("vch.quantity")} name="quantity" type="number" required defaultValue={100} />
+          {rulesFields}
+        </ActionForm>
+        <p className="mt-2 text-xs text-black/55">{t("vch.batchExplain")}</p>
+      </ActionPanel></div>} />
 
       <Card title={t("vch.batches")}>
         {batches.length === 0 ? (
@@ -90,15 +112,6 @@ export default async function VouchersPage({ searchParams }: { searchParams?: Pr
         )}
       </Card>
 
-      <Card title={t("vch.newBatch")}>
-        <ActionForm action={createVoucherBatch} submitLabel={t("vch.makeBatch")} className="grid gap-2 text-sm md:grid-cols-4">
-          <Field label={t("vch.batchName")} name="name" required />
-          <Field label={t("vch.prefix")} name="prefix" required placeholder="GOMBE" />
-          <Field label={t("vch.quantity")} name="quantity" type="number" required defaultValue={100} />
-          {rulesFields}
-        </ActionForm>
-        <p className="mt-2 text-xs text-black/55">{t("vch.batchExplain")}</p>
-      </Card>
 
       <Card title={t("vch.codes")}>
         {vouchers.length === 0 ? (
@@ -147,20 +160,6 @@ export default async function VouchersPage({ searchParams }: { searchParams?: Pr
         )}
       </Card>
 
-      <Card title={t("vch.newCode")}>
-        <span id="new-code" />
-        <ActionForm action={createVoucher} submitLabel={t("vch.makeCode")} className="grid gap-2 text-sm md:grid-cols-4">
-          <Field label={t("vch.code")} name="code" required />
-          <Field label={t("vch.maxUsesTotal")} name="max_uses_total" type="number" />
-          <Field label={t("vch.maxUsesPerCustomer")} name="max_uses_per_customer" type="number" defaultValue={1} required />
-          {rulesFields}
-          <label className="flex items-center gap-1 text-xs">
-            <input type="checkbox" name="advertised" /> {t("ops.advertise")}
-          </label>
-          <Field label={t("ops.onlyForCustomer")} name="customer_id" defaultValue={customerId} placeholder={t("ops.customerIdHint")} className="min-w-72" />
-        </ActionForm>
-        <p className="mt-1 text-xs text-black/65">{t("ops.advertisedNote")}</p>
-      </Card>
     </>
   );
 }
