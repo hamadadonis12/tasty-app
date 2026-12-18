@@ -2592,4 +2592,27 @@ const frenchStrings = <String, String>{
       '{amount} envoyé à {name}',
   '{brand} ending in {last4}':
       '{brand} se terminant par {last4}',
+  // Wallet, 2027 design.
+  'About the wallet':
+      'À propos du portefeuille',
+  'Pay for orders with your balance. Refunds come back here, and you can add money from mobile money or a card.':
+      'Payez vos commandes avec votre solde. Les remboursements arrivent ici, et vous pouvez ajouter de l\'argent par mobile money ou par carte.',
+  'Earlier':
+      'Plus tôt',
+  'Yesterday':
+      'Hier',
+  'Show balance':
+      'Afficher le solde',
+  'Hide balance':
+      'Masquer le solde',
+  'Balance hidden':
+      'Solde masqué',
+  'Cards':
+      'Cartes',
+  'Saved for top-ups':
+      'Enregistrées pour recharger',
+  'Cards you add when topping up are kept here.':
+      'Les cartes ajoutées lors d\'une recharge sont gardées ici.',
+  'Money you add, spend or get back shows here.':
+      'L\'argent ajouté, dépensé ou remboursé s\'affiche ici.',
 };

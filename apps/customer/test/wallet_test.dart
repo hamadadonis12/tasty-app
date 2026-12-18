@@ -167,6 +167,22 @@ void main() {
       expect(find.text('Received from Bob K.'), findsOneWidget);
     });
 
+    testWidgets('the balance can be hidden and shown again', (tester) async {
+      final session = await signedInSession(backend);
+      installWallet(session);
+
+      await pumpScreen(tester, const WalletScreen());
+      expect(find.text('15 000 FC'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('wallet-hide-balance')));
+      await tester.pump();
+      expect(find.text('15 000 FC'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('wallet-hide-balance')));
+      await tester.pump();
+      expect(find.text('15 000 FC'), findsOneWidget);
+    });
+
     testWidgets('says the wallet is not available, and offers nothing, while it is off', (tester) async {
       repository.wallet = WalletSummary.off;
       final session = await signedInSession(backend);
