@@ -10,6 +10,15 @@ import { ActionLink, PageHeader } from "@/components/page";
 
 export const dynamic = "force-dynamic";
 
+type GrowthSummary = {
+  months: { month: string; new_customers: number }[];
+  new_this_month: number;
+  new_last_month: number;
+  referred_this_month: number;
+  referrals: Record<string, number>;
+  points_given: number;
+};
+
 /**
  * Referrals (audit G-127). Explore placements stay on the Promotions page;
  * loyalty tiers moved to Points rules with the other points settings
@@ -25,13 +34,20 @@ export default async function GrowthPage({ searchParams }: { searchParams?: Prom
   const forCustomer = (await searchParams)?.customer ?? "";
   if (/^[0-9a-f-]{36}$/i.test(forCustomer)) redirect(`/vouchers?customer=${forCustomer}#new-code`);
   let referrals: ReferralRow[];
+  let meta: Record<string, unknown>;
 
   try {
-    ({ items: referrals } = await apiPage<ReferralRow>("/admin/referrals"));
+    ({ items: referrals, meta } = await apiPage<ReferralRow>("/admin/referrals"));
   } catch (error) {
     return <LoadFailure what={t("ops.growth")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
   }
 
+
+  const summary = (meta?.summary ?? null) as GrowthSummary | null;
+  const byStatus = summary?.referrals ?? {};
+  const change = summary && summary.new_last_month > 0 ? Math.round(((summary.new_this_month - summary.new_last_month) / summary.new_last_month) * 100) : null;
+  const top = Math.max(1, ...(summary?.months ?? []).map((m) => m.new_customers));
+  const monthName = (ym: string) => new Date(`${ym}-01T12:00:00Z`).toLocaleDateString(locale, { month: "short" });
 
   return (
     <>
@@ -60,12 +76,37 @@ export default async function GrowthPage({ searchParams }: { searchParams?: Prom
       <StatStrip
         label={t("page.figures")}
         items={[
-          { label: t("ops.referrals"), value: String(referrals.length) },
-          { label: t("growth.figRewarded"), value: String(referrals.filter((r) => r.status === "rewarded").length), tone: "good" },
-          { label: t("ops.waitingFirstOrder"), value: String(referrals.filter((r) => r.status !== "rewarded" && r.status !== "void").length), tone: "warn" },
-          { label: t("growth.figPoints"), value: referrals.reduce((sum, r) => sum + (r.status === "rewarded" ? r.reward_points ?? 0 : 0), 0).toLocaleString(locale) },
+          {
+            label: t("growth.newThisMonth"),
+            value: summary ? summary.new_this_month.toLocaleString(locale) : "—",
+            tone: "good",
+            hint: change === null ? undefined : t("growth.vsLastMonth", { change: `${change > 0 ? "+" : ""}${change} %` }),
+          },
+          {
+            label: t("growth.fromInvitations"),
+            value: summary && summary.new_this_month > 0 ? `${Math.round((summary.referred_this_month / summary.new_this_month) * 100)} %` : "—",
+          },
+          { label: t("growth.figRewarded"), value: String(byStatus.rewarded ?? 0), hint: t("ops.waitingFirstOrder") + `: ${byStatus.pending ?? 0}` },
+          { label: t("growth.figPoints"), value: summary ? summary.points_given.toLocaleString(locale) : "—" },
         ]}
       />
+
+      {summary && (
+        <Card title={t("growth.perMonth")}>
+          <div className="flex h-48 items-end gap-3" role="img" aria-label={summary.months.map((m) => `${monthName(m.month)} ${m.new_customers}`).join(", ")}>
+            {summary.months.map((m, i) => (
+              <div key={m.month} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+                <span className="text-xs font-semibold tabular-nums text-ink">{m.new_customers.toLocaleString(locale)}</span>
+                <div
+                  className={`w-full max-w-14 rounded-t-lg ${i === summary.months.length - 1 ? "bg-brand" : "bg-ink dark:opacity-70"}`}
+                  style={{ height: `${Math.max(4, (m.new_customers / top) * 100)}%` }}
+                />
+                <span className="text-xs text-black/60">{monthName(m.month)}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <Card title={t("ops.referrals")}>
         {referrals.length === 0 ? (

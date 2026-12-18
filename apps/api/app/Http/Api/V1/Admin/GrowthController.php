@@ -192,7 +192,41 @@ final class GrowthController extends Controller
             'created_at' => $r->getAttribute('created_at')?->toIso8601String(),
         ]));
 
-        return ApiResponse::paginated($rows, meta: ['limits' => config('growth.referrals')]);
+        return ApiResponse::paginated($rows, meta: ['limits' => config('growth.referrals'), 'summary' => $this->growthSummary()]);
+    }
+
+    /**
+     * The figures above the referrals: new customers in each of the last six
+     * months (this month last), how many of this month's came from an
+     * invitation, and the referrals by status, all rows and not one page.
+     *
+     * @return array<string, mixed>
+     */
+    private function growthSummary(): array
+    {
+        $months = [];
+        $start = now()->startOfMonth()->subMonths(5);
+        for ($i = 0; $i < 6; $i++) {
+            $from = $start->copy()->addMonths($i);
+            $months[] = [
+                'month' => $from->format('Y-m'),
+                'new_customers' => Customer::query()->where('created_at', '>=', $from)->where('created_at', '<', $from->copy()->addMonth())->count(),
+            ];
+        }
+
+        $thisMonth = now()->startOfMonth();
+        $referredThisMonth = Referral::query()->where('created_at', '>=', $thisMonth)->count();
+        $byStatus = Referral::query()->selectRaw('status, count(*) as total, coalesce(sum(case when status = ? then reward_points else 0 end), 0) as points', ['rewarded'])
+            ->groupBy('status')->get();
+
+        return [
+            'months' => $months,
+            'new_this_month' => $months[5]['new_customers'],
+            'new_last_month' => $months[4]['new_customers'],
+            'referred_this_month' => $referredThisMonth,
+            'referrals' => $byStatus->mapWithKeys(fn ($row): array => [(string) $row->getAttribute('status') => (int) $row->getAttribute('total')])->all(),
+            'points_given' => (int) $byStatus->sum(fn ($row): int => (int) $row->getAttribute('points')),
+        ];
     }
 
     /** @return array<string, mixed> */

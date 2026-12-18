@@ -213,17 +213,31 @@ export default async function AnalyticsPage({
         </Card>
       </div>
 
-      <Card title={t("analytics.topRestaurants")}>
-        <RankedBars
-          rows={data.top_restaurants.map((r) => ({
-            label: r.name,
-            value: r.delivered,
-            detail: `${t("analytics.deliveredCount", { count: r.delivered })} · ${r.sales.map((s) => money(s.total_centimes, s.currency)).join(" · ")}`,
-          }))}
-          emptyLabel={t("analytics.noDelivered")}
-        />
-        <p className="mt-3 text-xs text-black/65">{t("analytics.topRestaurantsHint")}</p>
-      </Card>
+      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+        <Card title={t("analytics.topRestaurants")}>
+          <RankedBars
+            rows={data.top_restaurants.map((r) => ({
+              label: r.name,
+              value: r.delivered,
+              detail: `${t("analytics.deliveredCount", { count: r.delivered })} · ${r.sales.map((s) => money(s.total_centimes, s.currency)).join(" · ")}`,
+            }))}
+            emptyLabel={t("analytics.noDelivered")}
+          />
+          <p className="mt-3 text-xs text-black/65">{t("analytics.topRestaurantsHint")}</p>
+        </Card>
+
+        <Card title={t("analytics.byCuisine")}>
+          <RankedBars
+            rows={(data.by_cuisine ?? []).map((c) => ({
+              label: c.name,
+              value: c.delivered,
+              detail: `${t("analytics.deliveredCount", { count: c.delivered })} · ${c.sales.map((s) => money(s.total_centimes, s.currency)).join(" · ")}`,
+            }))}
+            emptyLabel={t("analytics.noDelivered")}
+          />
+          <p className="mt-3 text-xs text-black/65">{t("analytics.byCuisineHint")}</p>
+        </Card>
+      </div>
     </>
   );
 }

@@ -13,6 +13,7 @@ use App\Models\Restaurant;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -57,6 +58,8 @@ final class BusinessAnalyticsTest extends TestCase
         $grill = Branch::factory()->create(['restaurant_id' => Restaurant::factory()->create(['name' => 'Grill'])->id]);
         $old = Customer::factory()->create();
         $new = Customer::factory()->create();
+        $grills = DB::table('cuisines')->insertGetId(['public_id' => (string) Str::uuid(), 'code' => 'test_grills', 'name_en' => 'Grills', 'name_fr' => 'Grillades', 'position' => 99]);
+        DB::table('restaurant_cuisines')->insert(['restaurant_id' => $chez->getAttribute('restaurant_id'), 'cuisine_id' => $grills]);
 
         // Before the period: makes $old a returning customer.
         $this->order($chez, $old, 'delivered', '2026-11-01 12:00');
@@ -92,6 +95,11 @@ final class BusinessAnalyticsTest extends TestCase
 
         $this->assertSame('Chez Mama', $data['top_restaurants'][0]['name']);
         $this->assertSame(2, $data['top_restaurants'][0]['delivered']);
+
+        // Sales by cuisine: only Chez Mama has one, two delivered orders.
+        $this->assertSame('Grills', $data['by_cuisine'][0]['name']);
+        $this->assertSame(2, $data['by_cuisine'][0]['delivered']);
+        $this->assertSame([['currency' => 'CDF', 'total_centimes' => 3000000]], $data['by_cuisine'][0]['sales']);
 
         // Two CDF delivered orders, each 40 minutes from order to door; the
         // USD one has no delivery time recorded.

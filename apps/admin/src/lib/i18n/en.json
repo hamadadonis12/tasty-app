@@ -3151,5 +3151,11 @@
   "analytics.preset30": "Last 30 days",
   "analytics.presetMonth": "This month",
   "growth.figRewarded": "Rewarded",
-  "growth.figPoints": "Points given"
+  "growth.figPoints": "Points given",
+  "growth.newThisMonth": "New customers this month",
+  "growth.vsLastMonth": "{change} on last month",
+  "growth.fromInvitations": "From invitations",
+  "growth.perMonth": "New customers per month",
+  "analytics.byCuisine": "Sales by cuisine",
+  "analytics.byCuisineHint": "Delivered orders. A restaurant listed under two cuisines counts in both."
 }

@@ -78,6 +78,7 @@ final class BusinessAnalytics
             'average_order_value' => $this->averageOrderValue($orders()),
             'customers' => $this->customers($orders(), $start),
             'top_restaurants' => $this->topRestaurants($orders()),
+            'by_cuisine' => $this->byCuisine($orders()),
             'delivery_time' => $this->deliveryTime($orders()),
             'cancellation_reasons' => $this->cancellationReasons($orders(), $cancelled),
         ];
@@ -198,6 +199,38 @@ final class BusinessAnalytics
         usort($byRestaurant, fn (array $a, array $b): int => [$b['delivered'], $a['name']] <=> [$a['delivered'], $b['name']]);
 
         return array_slice($byRestaurant, 0, self::TOP_RESTAURANTS);
+    }
+
+    /**
+     * Delivered orders and sales by the restaurant's cuisines. A restaurant
+     * listed under two cuisines counts in both, so the shares can add up to
+     * more than the whole.
+     *
+     * @return list<array{code: string, name: string, delivered: int, sales: list<array{currency: string, total_centimes: int}>}>
+     */
+    private function byCuisine(Builder $orders): array
+    {
+        $name = app()->getLocale() === 'fr' ? 'cuisines.name_fr' : 'cuisines.name_en';
+        $rows = $orders
+            ->join('restaurant_cuisines', 'restaurant_cuisines.restaurant_id', '=', 'branches.restaurant_id')
+            ->join('cuisines', 'cuisines.id', '=', 'restaurant_cuisines.cuisine_id')
+            ->where('orders.status', 'delivered')
+            ->select('cuisines.code', 'orders.currency')
+            ->selectRaw("max({$name}) as name, count(*) as orders, sum(orders.total_centimes) as total")
+            ->groupBy('cuisines.code', 'orders.currency')
+            ->get();
+
+        $byCode = [];
+        foreach ($rows as $r) {
+            $code = (string) $r->code;
+            $byCode[$code] ??= ['code' => $code, 'name' => (string) $r->name, 'delivered' => 0, 'sales' => []];
+            $byCode[$code]['delivered'] += (int) $r->orders;
+            $byCode[$code]['sales'][] = ['currency' => (string) $r->currency, 'total_centimes' => (int) $r->total];
+        }
+
+        usort($byCode, fn (array $a, array $b): int => [$b['delivered'], $a['name']] <=> [$a['delivered'], $b['name']]);
+
+        return array_slice($byCode, 0, 8);
     }
 
     /**

@@ -113,6 +113,7 @@ export type Analytics = {
   average_order_value: { currency: string; orders: number; total_centimes: number; average_centimes: number }[];
   customers: { ordered: number; new: number; returning: number; new_percent: number | null };
   top_restaurants: { id: string; name: string; delivered: number; sales: { currency: string; total_centimes: number }[] }[];
+  by_cuisine?: { code: string; name: string; delivered: number; sales: { currency: string; total_centimes: number }[] }[];
   delivery_time: { orders: number; average_minutes: number | null; quick_minutes: number; quick_percent: number | null };
   cancellation_reasons: { code: string; label: string; orders: number; percent: number }[];
 };
