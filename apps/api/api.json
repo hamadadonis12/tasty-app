@@ -92202,6 +92202,78 @@
                                                                         ]
                                                                     }
                                                                 },
+                                                                "hourly": {
+                                                                    "type": "array",
+                                                                    "description": "Sales by hour of the day over the period, on the branch's clock:\ndelivered orders in the headline currency, every hour present\n(0-23). For one day it is that day's shape (the Today page).",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "hour": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "orders": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "revenue_centimes": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "hour",
+                                                                            "orders",
+                                                                            "revenue_centimes"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "kitchen": {
+                                                                    "type": "object",
+                                                                    "description": "How the kitchen did over the period: orders it took (of those it\nhad to answer), orders ready by the time it promised, its\naverage preparation, and orders it refused or let time out.",
+                                                                    "properties": {
+                                                                        "answered": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "accepted": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "refused": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "accepted_share": {
+                                                                            "type": [
+                                                                                "number",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "timed": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "on_time": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "on_time_share": {
+                                                                            "type": [
+                                                                                "number",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "average_prep_minutes": {
+                                                                            "type": [
+                                                                                "integer",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "answered",
+                                                                        "accepted",
+                                                                        "refused",
+                                                                        "accepted_share",
+                                                                        "timed",
+                                                                        "on_time",
+                                                                        "on_time_share",
+                                                                        "average_prep_minutes"
+                                                                    ]
+                                                                },
                                                                 "ratings_trend": {
                                                                     "type": "array",
                                                                     "description": "Customers' stars per week (Monday to Sunday), published ratings only.",
@@ -92291,6 +92363,8 @@
                                                                 "cancellations",
                                                                 "best_dishes",
                                                                 "busy_hours",
+                                                                "hourly",
+                                                                "kitchen",
                                                                 "ratings_trend",
                                                                 "previous",
                                                                 "current"

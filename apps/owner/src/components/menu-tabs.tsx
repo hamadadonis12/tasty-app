@@ -23,14 +23,14 @@ export async function MenuTabs({ current }: { current: string }) {
 
   return (
     <nav aria-label={t("menuTabs.label")} className="-mx-3 overflow-x-auto px-3 sm:mx-0 sm:px-0">
-      <ul className="flex min-w-max gap-1 border-b border-line">
+      <ul className="flex min-w-max gap-1.5">
         {allowed.map((tab) => (
           <li key={tab.href}>
             <Link
               href={tab.href}
               aria-current={tab.href === current ? "page" : undefined}
-              className={`-mb-px inline-flex min-h-10 items-center border-b-2 px-3 text-sm font-medium ${
-                tab.href === current ? "border-brand text-ink" : "border-transparent text-ink-muted hover:text-ink"
+              className={`inline-flex min-h-9 items-center rounded-full px-4 text-sm font-semibold ${
+                tab.href === current ? "bg-ink text-surface" : "text-ink-muted hover:bg-muted hover:text-ink"
               }`}
             >
               {t(tab.label)}

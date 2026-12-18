@@ -183,6 +183,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pos/locations/{location}/orders/{order}/delay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The kitchen is running late: push the ready time back
+         * @description `extra_minutes` (1-120) is added to the current estimate (or to now,
+         *     if it has passed). The customer's arrival time in the app moves with
+         *     it, and from 5 minutes the customer gets a short notification. Only
+         *     for an order that is accepted or being prepared (409 otherwise).
+         */
+        post: operations["pos.orders.delay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pos/locations/{location}/orders/{order}/reject": {
         parameters: {
             query?: never;
@@ -227,7 +250,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/pos/locations/{location}/menu": {
+    "/pos/locations/{location}/sandbox/orders": {
         parameters: {
             query?: never;
             header?: never;
@@ -235,6 +258,37 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
+        /**
+         * Sandbox only: a test order for this location, sent to the POS as
+         *     `order.created` like a real one
+         * @description Lets a POS developer try accept, refuse, preparing, ready and picked up
+         *     without asking TastyLife for an order. `fulfilment` is `delivery`
+         *     (default) or `pickup`. A production location answers 422. The order is
+         *     made up: no kitchen, customer or driver ever sees it.
+         */
+        post: operations["pos.sandbox.orders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/locations/{location}/menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The menu as TastyLife holds it now, in the shape of a menu push
+         * @description Every dish, also those made in the restaurant portal (`external_id`
+         *     null, left alone by a push); `id` is TastyLife's own id. Prices and
+         *     availability are this branch's: `available`, `hidden`, and
+         *     `sold_out_until` for a snoozed dish.
+         */
+        get: operations["pos.menu.show"];
         put?: never;
         /**
          * Send the location's whole menu
@@ -10581,6 +10635,133 @@ export interface operations {
             };
         };
     };
+    "pos.orders.delay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    extra_minutes: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            reference: string;
+                            /** @enum {string} */
+                            status: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
+                            /** @enum {string} */
+                            fulfilment: "pickup" | "delivery";
+                            placed_at: string | null;
+                            scheduled_for: string | null;
+                            accepted_at: string | null;
+                            ready_at: string | null;
+                            delivered_at: string | null;
+                            cancelled_at: string | null;
+                            /** @description What the POS said when it accepted (prep_minutes), and when that makes it ready. */
+                            estimated_ready_at: string | null;
+                            pos_order_id: string | null;
+                            customer: {
+                                first_name: string;
+                            };
+                            items: {
+                                id: string;
+                                menu_item_id: string | null;
+                                /** @description The POS's own id for the dish, when its menu came from the POS. */
+                                plu: unknown;
+                                name: string;
+                                quantity: number;
+                                unit_price_centimes: number;
+                                line_total_centimes: number;
+                                notes: string | null;
+                                options: {
+                                    option_id: string | null;
+                                    plu: unknown;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                                /** @description A combo's dishes (G-125). */
+                                components: unknown[];
+                            }[];
+                            currency: string;
+                            totals: {
+                                subtotal_centimes: number;
+                                delivery_fee_centimes: number;
+                                small_order_fee_centimes: number;
+                                busy_fee_centimes: number;
+                                tax_centimes: number;
+                                tax_inclusive: boolean;
+                                discount_centimes: number;
+                                adjusted_centimes: number;
+                                total_centimes: number;
+                                /** @description The driver's tip: not the restaurant's money, not in the total. */
+                                tip_centimes: number;
+                            };
+                            payment: {
+                                /** @enum {string} */
+                                method: "cash" | "mpesa" | "orange_money" | "airtel_money";
+                                /**
+                                 * @description paid | awaiting_payment | cash_on_delivery | refund_required | refunded
+                                 * @enum {string}
+                                 */
+                                status: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
+                                cash_to_collect_centimes: number;
+                            };
+                            delivery: {
+                                area: string;
+                            } | null;
+                            cancellation: {
+                                code: string;
+                                message: string | "TastyLife a annulé cette commande.";
+                            } | null;
+                        } | {
+                            [key: string]: unknown;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "pos.orders.reject": {
         parameters: {
             query?: never;
@@ -10825,6 +11006,145 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pos.sandbox.orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string|null} */
+                    fulfilment?: "delivery" | "pickup" | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            [key: string]: unknown;
+                        } | null;
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "pos.menu.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            currency: string;
+                            categories: {
+                                external_id: unknown;
+                                id: unknown;
+                                name: unknown;
+                                position: number;
+                                schedule: {
+                                    weekday: number;
+                                    starts_at: string;
+                                    ends_at: string;
+                                }[];
+                            }[];
+                            option_groups: unknown[];
+                            items: {
+                                external_id: string;
+                                id: string;
+                                category_external_id: string | null;
+                                name: string;
+                                description: string;
+                                price_centimes: number;
+                                available: boolean;
+                                hidden: boolean;
+                                sold_out_until: string | null;
+                                image_url: null;
+                                position: number;
+                                option_group_external_ids: string[];
+                                schedule: {
+                                    weekday: number;
+                                    starts_at: string;
+                                    ends_at: string;
+                                }[];
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Too many requests */
             429: {
                 headers: {
@@ -46975,6 +47295,31 @@ export interface operations {
                                 hour: number;
                                 orders: string | 0;
                             }[];
+                            /**
+                             * @description Sales by hour of the day over the period, on the branch's clock:
+                             *     delivered orders in the headline currency, every hour present
+                             *     (0-23). For one day it is that day's shape (the Today page).
+                             */
+                            hourly: {
+                                hour: number;
+                                orders: number;
+                                revenue_centimes: number;
+                            }[];
+                            /**
+                             * @description How the kitchen did over the period: orders it took (of those it
+                             *     had to answer), orders ready by the time it promised, its
+                             *     average preparation, and orders it refused or let time out.
+                             */
+                            kitchen: {
+                                answered: number;
+                                accepted: number;
+                                refused: number;
+                                accepted_share: number | null;
+                                timed: number;
+                                on_time: number;
+                                on_time_share: number | null;
+                                average_prep_minutes: number | null;
+                            };
                             /** @description Customers' stars per week (Monday to Sunday), published ratings only. */
                             ratings_trend: {
                                 week_of: string;

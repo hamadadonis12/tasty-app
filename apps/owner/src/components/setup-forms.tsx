@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 
 import { addBranch, saveProfile, submitSetup } from "@/lib/actions";
 import { useIntentKey } from "@/lib/intent-key";
-import { ErrorPanel, FieldError, Pill } from "@/components/ui";
+import { ErrorPanel, FieldError } from "@/components/ui";
 import { BranchMapPicker } from "@/components/branch-map-picker";
 import { DEFAULT_CENTRE, positionProblem } from "@/lib/map-tiles";
 import { prepProblem } from "@/lib/price-input";
@@ -85,19 +85,37 @@ export function SetupForms({
 
   return (
     <div className="space-y-6">
-      <ol className="space-y-2" aria-label={t("setup.checklist")}>
-        {setup.steps.map((step) => (
-          <li key={step.key} className="flex items-center gap-2 text-sm">
-            <Pill tone={step.done ? "good" : "warn"}>{step.done ? t("setup.done") : t("setup.todo")}</Pill>
-            <span>
-              {t(`setup.step.${step.key}` as MessageKey)}
-              {typeof step.count === "number" && (
-                <span className="text-black/60"> · {t("setup.dishCount", { count: step.count })}</span>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
+        <ol className="divide-y divide-line overflow-hidden rounded-[1.125rem] border border-line" aria-label={t("setup.checklist")}>
+          {setup.steps.map((step, index) => (
+            <li key={step.key} className="flex items-center gap-3 px-4 py-3 text-sm">
+              {step.done ? (
+                <span aria-hidden="true" className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-success text-surface">
+                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m3.5 8.5 3 3 6-7" /></svg>
+                </span>
+              ) : (
+                <span aria-hidden="true" className="tl-num inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line-strong text-xs font-semibold text-ink-muted">
+                  {index + 1}
+                </span>
               )}
-            </span>
-          </li>
-        ))}
-      </ol>
+              <span className={`min-w-0 flex-1 ${step.done ? "text-ink-muted line-through decoration-line-strong" : "font-semibold text-ink"}`}>
+                {t(`setup.step.${step.key}` as MessageKey)}
+                {typeof step.count === "number" && <span className="font-normal text-ink-subtle no-underline"> · {t("setup.dishCount", { count: step.count })}</span>}
+              </span>
+              <span className="sr-only">{step.done ? t("setup.done") : t("setup.todo")}</span>
+            </li>
+          ))}
+        </ol>
+        <div className="rounded-[1.125rem] border border-line bg-muted p-4">
+          <p className="text-sm text-ink-muted">{t("setup.progress")}</p>
+          <p className="tl-display tl-num mt-1 text-[2rem] font-semibold leading-none text-ink">
+            {t("setup.progressCount", { done: setup.steps.filter((s) => s.done).length, total: setup.steps.length })}
+          </p>
+          <div aria-hidden="true" className="mt-3 h-2 rounded-full bg-line">
+            <div className="h-2 rounded-full bg-brand" style={{ width: `${setup.steps.length ? (setup.steps.filter((s) => s.done).length / setup.steps.length) * 100 : 0}%` }} />
+          </div>
+        </div>
+      </div>
 
       <section className="space-y-3">
         <h2 className="font-semibold">{t("setup.profile")}</h2>

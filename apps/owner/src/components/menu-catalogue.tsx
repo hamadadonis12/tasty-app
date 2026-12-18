@@ -157,53 +157,59 @@ export function MenuCatalogue({
             {category.items.length === 0 ? (
               <p className="rounded-panel border border-dashed border-line-strong px-4 py-5 text-sm text-ink-muted">{t("menu.categoryEmpty")}</p>
             ) : (
-              <ul className="divide-y divide-line overflow-hidden rounded-panel border border-line bg-surface">
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4">
                 {(category.items as Dish[]).map((dish) => {
                   const availability = availabilityOf(dish);
                   const on = availability === "available";
                   const price = dish.branch_price_centimes ?? dish.price_centimes;
+                  const isSelected = openId === dish.id || selected.has(dish.id);
                   return (
                     <li
                       key={dish.id}
                       data-dish-row
-                      data-selected={openId === dish.id || selected.has(dish.id) ? "true" : undefined}
-                      className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 data-[selected=true]:bg-muted sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] sm:px-4"
+                      data-selected={isSelected ? "true" : undefined}
+                      className="group relative flex flex-col overflow-hidden rounded-[1.125rem] border border-line bg-surface transition-shadow hover:shadow-[0_8px_24px_rgba(31,26,20,0.08)] data-[selected=true]:border-ink"
                     >
-                      <input
-                        type="checkbox"
-                        checked={selected.has(dish.id)}
-                        onChange={(event) => select(dish.id, event.target.checked)}
-                        aria-label={t("menu.selectDish", { item: dish.name })}
-                      />
-                      <DishPhoto url={dish.image_url} name={dish.name} dimmed={!on} />
-                      <button
-                        type="button"
-                        onClick={() => setOpenId(dish.id)}
-                        aria-haspopup="dialog"
-                        className="min-w-0 rounded-control py-1 text-left"
-                      >
-                        <span className={`block truncate font-medium ${on ? "text-ink" : "text-ink-muted"}`}>{dish.name}</span>
-                        {dish.description && <span className="block truncate text-sm text-ink-muted">{dish.description}</span>}
-                        <span className="mt-1 flex flex-wrap items-center gap-1.5 empty:hidden">
-                          <span className="tl-num text-sm font-medium text-ink sm:hidden">{money(price)}</span>
+                      <div className="relative">
+                        <DishPhoto url={dish.image_url} name={dish.name} dimmed={!on} />
+                        <label className="absolute left-3 top-3 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-surface/90 shadow-sm">
+                          <input
+                            type="checkbox"
+                            checked={selected.has(dish.id)}
+                            onChange={(event) => select(dish.id, event.target.checked)}
+                            aria-label={t("menu.selectDish", { item: dish.name })}
+                          />
+                        </label>
+                        <span className="absolute right-3 top-3 flex flex-wrap justify-end gap-1.5 empty:hidden">
                           {availability === "hidden" && <Pill>{t("menu.hidden")}</Pill>}
                           {availability === "out_of_stock_until_open" && <Pill tone="bad">{t("menu.soldOut")}</Pill>}
                           {dish.is_low_stock && <Pill tone="warn">{t("menu.lowStockCount", { count: dish.stock_count ?? 0 })}</Pill>}
-                          {dish.modifier_groups.length > 0 && (
-                            <span className="text-[0.8125rem] text-ink-subtle">{t("menu.optionGroups", { count: dish.modifier_groups.length })}</span>
-                          )}
                         </span>
-                      </button>
-                      <span className="hidden text-right sm:block">
-                        <span className="tl-num block font-medium text-ink">{money(price)}</span>
-                        {dish.branch_price_centimes != null && (
-                          <span className="block text-[0.8125rem] text-ink-subtle">{t("menu.branchPriceShort", { branch: branchName })}</span>
-                        )}
-                      </span>
-                      <span className="flex flex-col items-end">
-                        <Switch checked={on} onChange={(next) => toggle(dish, next)} label={t("menu.availableSwitch", { item: dish.name })} />
+                      </div>
+                      <div className="flex flex-1 flex-col gap-3 px-4 pb-4 pt-3.5">
+                        <button
+                          type="button"
+                          onClick={() => setOpenId(dish.id)}
+                          aria-haspopup="dialog"
+                          className="min-w-0 flex-1 rounded-control text-left"
+                        >
+                          <span className={`block truncate text-[0.9375rem] font-semibold ${on ? "text-ink" : "text-ink-muted"}`}>{dish.name}</span>
+                          {dish.description && <span className="mt-0.5 line-clamp-2 block text-[0.8125rem] leading-snug text-ink-muted">{dish.description}</span>}
+                          {dish.modifier_groups.length > 0 && (
+                            <span className="mt-1 block text-[0.8125rem] text-ink-subtle">{t("menu.optionGroups", { count: dish.modifier_groups.length })}</span>
+                          )}
+                        </button>
+                        <div className="flex items-center gap-3">
+                          <span className="min-w-0 flex-1">
+                            <span className="tl-num block text-base font-bold text-ink">{money(price)}</span>
+                            {dish.branch_price_centimes != null && (
+                              <span className="block truncate text-[0.75rem] text-ink-subtle">{t("menu.branchPriceShort", { branch: branchName })}</span>
+                            )}
+                          </span>
+                          <Switch checked={on} onChange={(next) => toggle(dish, next)} label={t("menu.availableSwitch", { item: dish.name })} />
+                        </div>
                         {rowError?.id === dish.id && <span className="text-[0.8125rem] text-danger">{rowError.message ?? t("menu.notSaved")}</span>}
-                      </span>
+                      </div>
                     </li>
                   );
                 })}
@@ -276,11 +282,14 @@ function DishPhoto({ url, name, dimmed }: { url: string | null; name: string; di
   if (url) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- served from the storage disk, any host
-      <img src={url} alt="" loading="lazy" className={`h-14 w-14 shrink-0 rounded-control border border-line object-cover ${dimmed ? "opacity-50 grayscale" : ""}`} />
+      <img src={url} alt="" loading="lazy" className={`aspect-[4/3] w-full object-cover ${dimmed ? "opacity-50 grayscale" : ""}`} />
     );
   }
   return (
-    <span aria-hidden="true" className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-control border border-line bg-muted font-display text-lg font-semibold text-ink-subtle">
+    <span
+      aria-hidden="true"
+      className={`flex aspect-[4/3] w-full items-center justify-center bg-[radial-gradient(circle_at_35%_30%,#fff6ea,#f3dcc0)] font-display text-4xl font-semibold text-[#c98e58] dark:bg-[radial-gradient(circle_at_35%_30%,#2a2420,#1d2024)] ${dimmed ? "opacity-60 grayscale" : ""}`}
+    >
       {name.trim().charAt(0).toUpperCase()}
     </span>
   );

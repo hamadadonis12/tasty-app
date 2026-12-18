@@ -48,7 +48,7 @@ export function ReviewActions({ branchId, review, maxLength }: { branchId: strin
       {mode === "idle" && (
         <div className="flex flex-wrap gap-2">
           {review.comment && (
-            <button type="button" onClick={() => setMode("reply")} className="min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm font-semibold">
+            <button type="button" onClick={() => setMode("reply")} className="min-h-10 rounded-control border border-line-strong bg-surface px-3 text-sm font-semibold">
               {review.reply ? t("reviews.editReply") : t("reviews.reply")}
             </button>
           )}
@@ -57,13 +57,13 @@ export function ReviewActions({ branchId, review, maxLength }: { branchId: strin
               type="button"
               disabled={pending}
               onClick={() => run(() => removeReviewReply(branchId, review.id))}
-              className="min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm"
+              className="min-h-10 rounded-control border border-line-strong bg-surface px-3 text-sm"
             >
               {t("reviews.removeReply")}
             </button>
           )}
           {!review.reported && (
-            <button type="button" onClick={() => setMode("report")} className="min-h-11 rounded-xl px-3 text-sm text-red-700 underline">
+            <button type="button" onClick={() => setMode("report")} className="min-h-10 rounded-xl px-3 text-sm text-red-700 underline">
               {t("reviews.report")}
             </button>
           )}
@@ -87,7 +87,7 @@ export function ReviewActions({ branchId, review, maxLength }: { branchId: strin
             maxLength={maxLength + 50}
             rows={3}
             onChange={(event) => setText(event.target.value)}
-            className="w-full rounded-xl border border-black/15 bg-white p-3 text-sm"
+            className="w-full rounded-control border border-line-strong bg-surface p-3 text-sm"
           />
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-black/65">
             <span>{t("reviews.replyHint")}</span>
@@ -97,10 +97,10 @@ export function ReviewActions({ branchId, review, maxLength }: { branchId: strin
           </div>
           {problem && text.trim().length > 0 && <p className="text-sm text-red-800">{t(problem, { max: maxLength })}</p>}
           <div className="flex gap-2">
-            <button type="submit" disabled={pending || problem !== null} className="min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || problem !== null} className="min-h-10 rounded-xl bg-ink px-4 text-sm font-semibold text-white disabled:opacity-60">
               {pending ? t("common.saving") : t("reviews.publish")}
             </button>
-            <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-xl border border-black/15 px-4 text-sm">
+            <button type="button" onClick={() => setMode("idle")} className="min-h-10 rounded-xl border border-black/15 px-4 text-sm">
               {t("reviews.cancel")}
             </button>
           </div>
@@ -122,7 +122,7 @@ export function ReviewActions({ branchId, review, maxLength }: { branchId: strin
             id={`reason-${review.id}`}
             value={reason}
             onChange={(event) => setReason(event.target.value as ReportReason)}
-            className="min-h-11 w-full rounded-xl border border-black/15 bg-white px-3 text-sm"
+            className="min-h-10 w-full rounded-control border border-line-strong bg-surface px-3 text-sm"
           >
             {REPORT_REASONS.map((code) => (
               <option key={code} value={code}>
@@ -133,13 +133,13 @@ export function ReviewActions({ branchId, review, maxLength }: { branchId: strin
           <label htmlFor={`note-${review.id}`} className="block text-sm">
             {t("reviews.reportNote")}
           </label>
-          <input id={`note-${review.id}`} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} className="min-h-11 w-full rounded-xl border border-black/15 bg-white px-3 text-sm" />
+          <input id={`note-${review.id}`} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} className="min-h-10 w-full rounded-control border border-line-strong bg-surface px-3 text-sm" />
           <p className="text-xs text-black/65">{t("reviews.reportHint")}</p>
           <div className="flex gap-2">
-            <button type="submit" disabled={pending} className="min-h-11 rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending} className="min-h-10 rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-60">
               {pending ? t("common.saving") : t("reviews.reportSend")}
             </button>
-            <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-xl border border-black/15 px-4 text-sm">
+            <button type="button" onClick={() => setMode("idle")} className="min-h-10 rounded-xl border border-black/15 px-4 text-sm">
               {t("reviews.cancel")}
             </button>
           </div>

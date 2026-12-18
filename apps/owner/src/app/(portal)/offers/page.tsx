@@ -66,17 +66,22 @@ export default async function OffersPage() {
 
   return (
     <>
-      <PageHeader title={t("offers.titleFor", { branch: branch.name })} detail={t("offers.intro")} />
+      <PageHeader
+        title={t("offers.titleFor", { branch: branch.name })}
+        detail={t("offers.intro")}
+        actions={
+          <a href="#new-offer" className="inline-flex min-h-10 items-center rounded-control bg-ink px-4 text-sm font-semibold text-surface hover:opacity-90">
+            {t("offers.new")}
+          </a>
+        }
+      />
 
-      <Card title={t("offers.new")}>
-        <OfferEditor {...editor} />
-      </Card>
-
-      <Card title={t("offers.yours")}>
+      <div className="space-y-5">
+        <Card title={t("offers.yours")}>
         {offers.length === 0 ? (
           <Empty title={t("offers.none")} detail={t("offers.noneDetail")} />
         ) : (
-          <ul className="divide-y divide-black/10">
+          <ul className="divide-y divide-line">
             {offers.map((offer) => (
               <li key={offer.id} className="space-y-2 py-4">
                 <div className="flex flex-wrap items-center gap-2">
@@ -117,7 +122,14 @@ export default async function OffersPage() {
             ))}
           </ul>
         )}
-      </Card>
+        </Card>
+
+        <div id="new-offer" className="scroll-mt-28">
+          <Card title={t("offers.new")}>
+            <OfferEditor {...editor} />
+          </Card>
+        </div>
+      </div>
     </>
   );
 }

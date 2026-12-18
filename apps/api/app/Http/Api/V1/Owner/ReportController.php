@@ -224,6 +224,20 @@ final class ReportController extends Controller
              */
             'busy_hours' => $this->busyHours(clone $base, $tz),
 
+            /*
+             * Sales by hour of the day over the period, on the branch's clock:
+             * delivered orders in the headline currency, every hour present
+             * (0-23). For one day it is that day's shape (the Today page).
+             */
+            'hourly' => $this->hourly(clone $delivered, $tz, $currency),
+
+            /*
+             * How the kitchen did over the period: orders it took (of those it
+             * had to answer), orders ready by the time it promised, its
+             * average preparation, and orders it refused or let time out.
+             */
+            'kitchen' => $this->kitchen(clone $base),
+
             // Customers' stars per week (Monday to Sunday), published ratings only.
             'ratings_trend' => $this->ratingsTrend($branchIds->all(), $from, $to, $tz),
 
@@ -295,6 +309,65 @@ final class ReportController extends Controller
                 'revenue_centimes' => (int) $row->revenue,
                 'currency' => $currency,
             ])->values()->all();
+    }
+
+    /**
+     * @param  Builder<Order>  $query
+     * @return array{answered: int, accepted: int, refused: int, accepted_share: ?float, timed: int, on_time: int, on_time_share: ?float, average_prep_minutes: ?int}
+     */
+    private function kitchen(Builder $query): array
+    {
+        $refusedCodes = [CancellationReason::ItemUnavailable->value, CancellationReason::KitchenClosed->value, CancellationReason::TooBusy->value, CancellationReason::NotAccepted->value];
+
+        $row = $query->toBase()->selectRaw(
+            'count(*) filter (where accepted_at is not null) as accepted,
+             count(*) filter (where accepted_at is null and cancellation_code in ('.implode(',', array_fill(0, count($refusedCodes), '?')).')) as refused,
+             count(*) filter (where ready_at is not null and estimated_ready_at is not null) as timed,
+             count(*) filter (where ready_at is not null and estimated_ready_at is not null and ready_at <= estimated_ready_at + interval \'1 minute\') as on_time,
+             avg(extract(epoch from (ready_at - accepted_at)) / 60) filter (where ready_at is not null and accepted_at is not null and ready_at > accepted_at) as prep',
+            $refusedCodes,
+        )->first();
+
+        $accepted = (int) ($row->accepted ?? 0);
+        $refused = (int) ($row->refused ?? 0);
+        $answered = $accepted + $refused;
+        $timed = (int) ($row->timed ?? 0);
+        $onTime = (int) ($row->on_time ?? 0);
+
+        return [
+            'answered' => $answered,
+            'accepted' => $accepted,
+            'refused' => $refused,
+            'accepted_share' => $answered > 0 ? round($accepted / $answered, 4) : null,
+            'timed' => $timed,
+            'on_time' => $onTime,
+            'on_time_share' => $timed > 0 ? round($onTime / $timed, 4) : null,
+            'average_prep_minutes' => $row->prep === null ? null : (int) round((float) $row->prep),
+        ];
+    }
+
+    /**
+     * @param  Builder<Order>  $query
+     * @return list<array{hour: int, orders: int, revenue_centimes: int}>
+     */
+    private function hourly(Builder $query, string $tz, string $currency): array
+    {
+        $rows = $query
+            ->whereRaw("coalesce(currency, 'CDF') = ?", [$currency])
+            ->selectRaw('extract(hour from placed_at at time zone ?)::int as hr', [$tz])
+            ->selectRaw('count(*) as n, coalesce(sum(total_centimes), 0) as revenue')
+            ->groupBy('hr')
+            ->toBase()
+            ->get()
+            ->keyBy('hr');
+
+        $hours = [];
+        for ($hour = 0; $hour < 24; $hour++) {
+            $row = $rows->get($hour);
+            $hours[] = ['hour' => $hour, 'orders' => (int) ($row->n ?? 0), 'revenue_centimes' => (int) ($row->revenue ?? 0)];
+        }
+
+        return $hours;
     }
 
     /**

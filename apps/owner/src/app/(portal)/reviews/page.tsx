@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { ApiError, apiPage } from "@/lib/api";
 import { shortDate } from "@/lib/format";
-import { Card, Empty, ErrorPanel, PageHeader, Pill, ReadOnlyNotice, Stat } from "@/components/ui";
+import { Empty, ErrorPanel, PageHeader, Pill, ReadOnlyNotice } from "@/components/ui";
 import { ReviewActions } from "@/components/reviews";
 import { myPermissions, ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { Review, ReviewsMeta } from "@/lib/portal-types";
@@ -66,86 +66,106 @@ export default async function ReviewsPage({
 
   return (
     <>
-      <PageHeader title={t("nav.reviews")} detail={branch.name} />
+      <PageHeader title={t("nav.reviews")} detail={t("reviews.publicNote")} />
       {branch.isAll && <ReadOnlyNotice text={t("common.readOnlyNotice")} />}
 
-      <section aria-label={t("reviews.summary")} className="grid gap-x-8 gap-y-4 rounded-panel border border-line bg-surface p-4 sm:grid-cols-[auto_auto_minmax(0,1fr)] sm:p-5">
-        <Stat label={t("reviews.average")} value={summary.average === null ? "—" : `${summary.average.toFixed(1)} ★`} hint={t("reviews.count", { count: summary.count })} />
-        <Stat label={t("reviews.unanswered")} value={String(summary.unanswered)} hint={t("reviews.unansweredHint")} />
-        <ol className="space-y-1 sm:border-l sm:border-line sm:pl-8">
-          {[5, 4, 3, 2, 1].map((s) => {
-            const n = summary.by_score?.[String(s)] ?? 0;
-            return (
-              <li key={s}>
-                <Link
-                  href={link({ score: score === String(s) ? undefined : String(s), page: undefined })}
-                  aria-current={score === String(s) ? "true" : undefined}
-                  className="flex min-h-7 items-center gap-3 rounded-sm text-sm hover:text-ink"
-                >
-                  <span className="w-8 tabular-nums text-ink-muted">{s} ★</span>
-                  <span className="h-2 flex-1 rounded-full bg-muted">
-                    <span className={`block h-2 rounded-full ${score === String(s) ? "bg-ink" : "bg-brand"}`} style={{ width: `${(n / maxCount) * 100}%` }} />
-                  </span>
-                  <span className="w-10 text-right tabular-nums text-ink-muted">{n}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
+      <div className="grid items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <section aria-label={t("reviews.summary")} className="rounded-[1.25rem] border border-line bg-surface p-6 lg:sticky lg:top-[calc(var(--tl-topbar-height)+1.5rem)]">
+          <p className="tl-display tl-num text-[3rem] font-semibold leading-none text-ink">
+            {summary.average === null ? "—" : summary.average.toFixed(1)}
+            {summary.average !== null && <span className="text-[1.5rem] text-brand"> ★</span>}
+          </p>
+          <p className="mt-2 text-lg tracking-[0.15em] text-brand" aria-hidden="true">
+            {stars(Math.round(summary.average ?? 0))}
+          </p>
+          <p className="mt-1 text-sm text-ink-muted">{t("reviews.count", { count: summary.count })}</p>
+          <ol className="mt-5 space-y-1.5">
+            {[5, 4, 3, 2, 1].map((s) => {
+              const n = summary.by_score?.[String(s)] ?? 0;
+              const share = summary.count > 0 ? Math.round((n / summary.count) * 100) : 0;
+              return (
+                <li key={s}>
+                  <Link
+                    href={link({ score: score === String(s) ? undefined : String(s), page: undefined })}
+                    aria-current={score === String(s) ? "true" : undefined}
+                    className="flex min-h-7 items-center gap-3 rounded-sm text-sm hover:text-ink"
+                  >
+                    <span className="w-4 tabular-nums text-ink-muted">{s}</span>
+                    <span className="h-2 flex-1 rounded-full bg-muted">
+                      <span className={`block h-2 rounded-full ${score === String(s) ? "bg-ink" : "bg-brand"}`} style={{ width: `${(n / maxCount) * 100}%` }} />
+                    </span>
+                    <span className="w-10 text-right tabular-nums text-ink-muted">{share}%</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="mt-5 flex items-center justify-between border-t border-line pt-4 text-sm">
+            <span className="text-ink-muted">{t("reviews.unanswered")}</span>
+            <span className={`tl-num rounded-full px-2.5 py-0.5 text-xs font-semibold ${summary.unanswered > 0 ? "bg-warning-soft text-warning" : "bg-muted text-ink-muted"}`}>
+              {summary.unanswered}
+            </span>
+          </p>
+        </section>
 
-      <nav className="flex flex-wrap gap-2" aria-label={t("reviews.filters")}>
-        {FILTERS.map((f) => (
-          <Link
-            key={f}
-            href={link({ filter: f, page: undefined })}
-            aria-current={filter === f ? "page" : undefined}
-            className={`inline-flex min-h-10 items-center rounded-full border px-3.5 text-sm font-medium ${filter === f ? "border-ink bg-ink text-surface" : "border-line-strong bg-surface text-ink hover:bg-muted"}`}
-          >
-            {t(`reviews.filter.${f}` as MessageKey)}
-          </Link>
-        ))}
-        {score && (
-          <Link href={link({ score: undefined, page: undefined })} className="inline-flex min-h-10 items-center rounded-full border border-line-strong bg-surface px-3.5 text-sm hover:bg-muted">
-            {t("reviews.clearScore", { score })}
-          </Link>
-        )}
-      </nav>
-
-      <Card>
-        {reviews.length === 0 ? (
-          <Empty title={t("reviews.none")} />
-        ) : (
-          <ul className="divide-y divide-black/10">
-            {reviews.map((review) => (
-              <li key={review.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                  <span className={review.score <= 2 ? "text-danger" : "text-brand-text"} aria-label={t("reviews.stars", { count: review.score })}>
-                    {stars(review.score)}
-                  </span>
-                  <span className="text-ink-subtle">{shortDate(review.created_at, locale)}</span>
-                  {review.order_reference && <span className="text-ink-subtle">{review.order_reference}</span>}
-                  {branch.isAll && review.branch && <span className="text-ink-subtle">{review.branch}</span>}
-                  {review.reported && <Pill tone="warn">{t("reviews.reportedPill")}</Pill>}
-                </div>
-                {review.comment ? <p className="text-[0.9375rem] text-ink">{review.comment}</p> : <p className="text-sm text-ink-subtle">{t("reviews.noComment")}</p>}
-                {review.reply && (
-                  <div className="ml-4 border-l-2 border-line-strong pl-3 text-sm">
-                    <p className="text-[0.8125rem] font-medium text-ink-subtle">{t("reviews.yourReply")}</p>
-                    <p>{review.reply}</p>
-                  </div>
-                )}
-                {canAnswer && <ReviewActions branchId={branch.id} review={review} maxLength={meta.reply_max_length ?? 600} />}
-              </li>
+        <div className="min-w-0 space-y-4">
+          <nav className="flex flex-wrap gap-2" aria-label={t("reviews.filters")}>
+            {FILTERS.map((f) => (
+              <Link
+                key={f}
+                href={link({ filter: f, page: undefined })}
+                aria-current={filter === f ? "page" : undefined}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold ${filter === f ? "border-ink bg-ink text-surface" : "border-line-strong bg-surface text-ink hover:bg-muted"}`}
+              >
+                {t(`reviews.filter.${f}` as MessageKey)}
+                {f === "unanswered" && summary.unanswered > 0 && <span className="tl-num opacity-80">{summary.unanswered}</span>}
+              </Link>
             ))}
-          </ul>
-        )}
-      </Card>
+            {score && (
+              <Link href={link({ score: undefined, page: undefined })} className="inline-flex min-h-9 items-center rounded-full border border-line-strong bg-surface px-3.5 text-sm hover:bg-muted">
+                {t("reviews.clearScore", { score })}
+              </Link>
+            )}
+          </nav>
+
+          {reviews.length === 0 ? (
+            <Empty title={t("reviews.none")} />
+          ) : (
+            <ul className="space-y-3">
+              {reviews.map((review) => (
+                <li key={review.id} className="space-y-3 rounded-[1.125rem] border border-line bg-surface p-5">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span aria-hidden="true" className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand-text">
+                      {review.score}★
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-ink">{review.order_reference ?? t("today.aCustomer")}</span>
+                      {branch.isAll && review.branch && <span className="block text-xs text-ink-subtle">{review.branch}</span>}
+                    </span>
+                    {review.reported && <Pill tone="warn">{t("reviews.reportedPill")}</Pill>}
+                    <span className={review.score <= 2 ? "text-danger" : "text-brand"} aria-label={t("reviews.stars", { count: review.score })}>
+                      {stars(review.score)}
+                    </span>
+                    <span className="text-xs text-ink-subtle">{shortDate(review.created_at, locale)}</span>
+                  </div>
+                  {review.comment ? <p className="text-[0.9375rem] text-ink">{review.comment}</p> : <p className="text-sm text-ink-subtle">{t("reviews.noComment")}</p>}
+                  {review.reply && (
+                    <div className="rounded-xl bg-muted px-4 py-3 text-sm">
+                      <span className="font-semibold text-ink">{t("reviews.yourReply")}:</span> {review.reply}
+                    </div>
+                  )}
+                  {canAnswer && <ReviewActions branchId={branch.id} review={review} maxLength={meta.reply_max_length ?? 600} />}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
 
       {lastPage > 1 && (
         <nav className="flex items-center justify-between text-sm" aria-label={t("reviews.pages")}>
           {page > 1 ? <Link href={link({ page: String(page - 1) })} className="underline">{t("reviews.previous")}</Link> : <span />}
-          <span className="text-black/65">{t("reviews.pageOf", { page, last: lastPage })}</span>
+          <span className="text-ink-muted">{t("reviews.pageOf", { page, last: lastPage })}</span>
           {page < lastPage ? <Link href={link({ page: String(page + 1) })} className="underline">{t("reviews.next")}</Link> : <span />}
         </nav>
       )}

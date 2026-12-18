@@ -71,52 +71,59 @@ export default async function HoursPage() {
         actions={<Pill tone={hours.is_open ? "good" : "warn"}>{hours.is_open ? t("hours.openNow") : t("hours.closedNow")}</Pill>}
       />
 
-      <Card title={t("ops.title")} detail={t("ops.topBarHint")}>
-        <OpsControls
-          key={`ops-${branch.id}`}
-          branchId={branch.id}
-          busy={hours.busy?.until ? { extra_minutes: hours.busy.extra_minutes, until: hours.busy.until, started_at: hours.busy.started_at ?? null, seconds_left: hours.busy.seconds_left ?? 0 } : null}
-          pause={hours.pause ?? null}
-          busyChoices={hours.busy_choices ?? [15, 30, 45]}
-          pauseChoices={hours.pause_choices ?? [15, 30, 60]}
-          timezone={timezone}
-          locale={locale}
-        />
-        <details className="mt-5 border-t border-line pt-3">
-          <summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium">{t("ops.moreBusy")}</summary>
-          <div className="mt-3">
-            <BusyControls
-              key={`busy-${branch.id}`}
-              branchId={branch.id}
-              busy={hours.busy ?? null}
-              preparationMinutes={hours.preparation_minutes ?? null}
-              locale={locale}
-            />
-          </div>
-        </details>
-      </Card>
-
-      {hours.auto_accept && (
-        <Card title={t("autoAccept.title")}>
-          <AutoAcceptSettings key={`aa-${branch.id}`} branchId={branch.id} settings={hours.auto_accept} />
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <Card title={t("hours.weekly")}>
+          <ChannelHours
+            key={branch.id}
+            branchId={branch.id}
+            hours={{ all: hours.hours, delivery: hours.delivery_hours ?? [], pickup: hours.pickup_hours ?? [] }}
+          />
         </Card>
-      )}
 
-      <Card title={t("hours.weekly")}>
-        <ChannelHours
-          key={branch.id}
-          branchId={branch.id}
-          hours={{ all: hours.hours, delivery: hours.delivery_hours ?? [], pickup: hours.pickup_hours ?? [] }}
-        />
-      </Card>
+        <div className="space-y-5">
+          <Card title={t("specialDays.title")}>
+            <SpecialDays key={`sd-${branch.id}`} branchId={branch.id} days={hours.special_days ?? []} today={today} />
+          </Card>
 
-      <Card title={t("specialDays.title")}>
-        <SpecialDays key={`sd-${branch.id}`} branchId={branch.id} days={hours.special_days ?? []} today={today} />
-      </Card>
+          <Card title={t("hours.closeTemporarily")}>
+            <ClosureControls key={branch.id} branchId={branch.id} closures={(hours.closures ?? []).filter((c) => c.kind !== "pause")} />
+          </Card>
+        </div>
+      </div>
 
-      <Card title={t("hours.closeTemporarily")}>
-        <ClosureControls key={branch.id} branchId={branch.id} closures={(hours.closures ?? []).filter((c) => c.kind !== "pause")} />
-      </Card>
+      <div className="grid items-start gap-5 xl:grid-cols-2">
+        <Card title={t("ops.title")} detail={t("ops.topBarHint")}>
+          <OpsControls
+            key={`ops-${branch.id}`}
+            branchId={branch.id}
+            busy={hours.busy?.until ? { extra_minutes: hours.busy.extra_minutes, until: hours.busy.until, started_at: hours.busy.started_at ?? null, seconds_left: hours.busy.seconds_left ?? 0 } : null}
+            pause={hours.pause ?? null}
+            busyChoices={hours.busy_choices ?? [15, 30, 45]}
+            pauseChoices={hours.pause_choices ?? [15, 30, 60]}
+            timezone={timezone}
+            locale={locale}
+          />
+          <details className="mt-5 border-t border-line pt-3">
+            <summary className="flex min-h-10 cursor-pointer items-center text-sm font-medium">{t("ops.moreBusy")}</summary>
+            <div className="mt-3">
+              <BusyControls
+                key={`busy-${branch.id}`}
+                branchId={branch.id}
+                busy={hours.busy ?? null}
+                preparationMinutes={hours.preparation_minutes ?? null}
+                locale={locale}
+              />
+            </div>
+          </details>
+        </Card>
+
+        {hours.auto_accept && (
+          <Card title={t("autoAccept.title")}>
+            <AutoAcceptSettings key={`aa-${branch.id}`} branchId={branch.id} settings={hours.auto_accept} />
+          </Card>
+        )}
+
+      </div>
     </>
   );
 }

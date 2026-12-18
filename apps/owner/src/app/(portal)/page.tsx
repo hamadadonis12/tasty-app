@@ -1,17 +1,20 @@
 import Link from "next/link";
 
-import { ApiError, api, money } from "@/lib/api";
-import { DailyBars } from "@/components/charts";
-import { BUTTON, Card, Dot, Empty, ErrorPanel, PageHeader, Pill, ReadOnlyNotice } from "@/components/ui";
-import { dayLabel } from "@/lib/format";
+import { ApiError, api, apiPage, money } from "@/lib/api";
+import { Dot, Empty, ErrorPanel, Pill, ReadOnlyNotice } from "@/components/ui";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { Dashboard, Menu, OrderSummary, Report } from "@/lib/types";
+import type { Review, ReviewsMeta } from "@/lib/portal-types";
 import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-/** How far back the sales chart looks: two weeks, so today has its day last week. */
+/** How far back the kitchen card, the best sellers and the comparison look. */
 const TREND_DAYS = 14;
+
+/** The hours the sales chart shows: a restaurant's day in Kinshasa. */
+const FIRST_HOUR = 8;
+const LAST_HOUR = 23;
 
 /** Where an alert from the API sends the owner to fix it. */
 const ALERT_LINKS: Record<string, { href: string; label: "today.fixMenu" | "today.fixPapers" | "today.fixHours" }> = {
@@ -24,16 +27,31 @@ const ALERT_LINKS: Record<string, { href: string; label: "today.fixMenu" | "toda
   closed: { href: "/hours", label: "today.fixHours" },
 };
 
+type KitchenFigures = {
+  answered: number;
+  accepted: number;
+  refused: number;
+  accepted_share: number | null;
+  timed: number;
+  on_time: number;
+  on_time_share: number | null;
+  average_prep_minutes: number | null;
+};
+
+type HourFigure = { hour: number; orders: number; revenue_centimes: number };
+
 /**
- * Today (portal design 2026): what needs the owner now first - orders
- * waiting, dishes running out, papers - then today's sales against the same
- * day last week, then the best sellers with their photos.
+ * Today (portal design 2027, board "Restaurant today"): a sentence that says
+ * how the day is going and what needs the owner, the kitchen board one click
+ * away; today's sales by hour against the same day last week; how the kitchen
+ * is doing; the best sellers and the latest reviews.
  */
 export default async function DashboardPage() {
   const t = await getT();
   const locale = await getLocale();
   const restaurants = await ownedRestaurants();
   const branch = await selectedBranch(restaurants);
+  const tag = locale === "fr" ? "fr-FR" : "en-GB";
 
   if (branch.id === "") {
     return <Empty title={t("dashboard.noBranches")} detail={t("dashboard.noBranchesDetail")} />;
@@ -44,25 +62,36 @@ export default async function DashboardPage() {
    * midnight to 1 am the UTC date was still yesterday, so the chart left
    * today out.
    */
-  const to = new Date();
-  const from = new Date(to.getTime() - (TREND_DAYS - 1) * 86_400_000);
-  const lastWeek = new Date(to.getTime() - 7 * 86_400_000);
+  const now = new Date();
+  const from = new Date(now.getTime() - (TREND_DAYS - 1) * 86_400_000);
+  const lastWeek = new Date(now.getTime() - 7 * 86_400_000);
   const iso = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Kinshasa" }).format(d);
+  const todayIso = iso(now);
 
   let dashboard: Dashboard;
   let orders: OrderSummary[];
-  let report: Report | null;
+  let trend: Report | null;
+  let today: Report | null;
+  let lastWeekDay: Report | null;
   let menu: Menu | null;
+  let reviews: { items: Review[]; meta: ReviewsMeta } | null;
 
   try {
-    [dashboard, orders, report, menu] = await Promise.all([
+    [dashboard, orders, trend, today, lastWeekDay, menu, reviews] = await Promise.all([
       api<Dashboard>(`/owner/branches/${branch.id}/dashboard`),
       api<OrderSummary[]>(`/owner/branches/${branch.id}/orders`),
-      // The charts are context, not the job: if the report fails the kitchen
-      // still gets its live orders.
-      api<Report>(`/owner/branches/${branch.id}/reports?from=${iso(from)}&to=${iso(to)}`).catch(() => null),
+      // The figures are context, not the job: if a report fails the kitchen
+      // still gets what needs it.
+      api<Report>(`/owner/branches/${branch.id}/reports?from=${iso(from)}&to=${todayIso}`).catch(() => null),
+      api<Report>(`/owner/branches/${branch.id}/reports?from=${todayIso}&to=${todayIso}`).catch(() => null),
+      api<Report>(`/owner/branches/${branch.id}/reports?from=${iso(lastWeek)}&to=${iso(lastWeek)}`).catch(() => null),
       // Only for the best sellers' photos; one branch's menu.
       branch.isAll ? Promise.resolve(null) : api<Menu>(`/owner/branches/${branch.id}/menu`).catch(() => null),
+      branch.isAll
+        ? Promise.resolve(null)
+        : apiPage<Review>(`/owner/branches/${branch.id}/reviews?filter=with_comment&page=1`)
+            .then((answer) => ({ items: answer.items, meta: answer.meta as unknown as ReviewsMeta }))
+            .catch(() => null),
     ]);
   } catch (error) {
     return (
@@ -78,204 +107,329 @@ export default async function DashboardPage() {
   /*
    * "Live" is not a status the backend has - it is every order that has not
    * finished. Filtered here rather than asking for a status the API would
-   * reject, which is what the first version did.
+   * reject.
    */
   const live = (orders ?? []).filter((order) => order.status !== "delivered" && order.status !== "cancelled");
   const waiting = live.filter((o) => o.status === "placed").length;
   const alerts = dashboard.alerts ?? [];
 
-  const daily = report?.daily ?? [];
-  const todayIso = iso(to);
-  const lastWeekIso = iso(lastWeek);
-  const lastWeekRevenue = daily.find((d) => d.date === lastWeekIso)?.revenue_centimes ?? null;
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Africa/Kinshasa" }).format(now));
+  const part = hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
+  const busy = live.length >= 5 || waiting >= 3;
+  const headline = [
+    t(`today.${busy ? "busy" : "calm"}${part}` as "today.busyMorning"),
+    waiting > 0 ? t("today.ordersNeedYou", { count: waiting }) : alerts.length > 0 ? t("today.thingsNeedYou", { count: alerts.length }) : t("today.allCaughtUp"),
+  ].join(" ");
+  const dateLine = new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Kinshasa" }).format(now);
+  const weekday = new Intl.DateTimeFormat(tag, { weekday: "long", timeZone: "Africa/Kinshasa" }).format(lastWeek);
+
+  // Sales: today against the same weekday last week, up to the same hour.
   const todayRevenue = dashboard.revenue_today_centimes;
-  const weekday = new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { weekday: "long", timeZone: "Africa/Kinshasa" }).format(lastWeek);
-  const dateLine = new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Kinshasa" }).format(to);
+  const todayHours = ((today as unknown as { hourly?: HourFigure[] } | null)?.hourly ?? []) as HourFigure[];
+  const lastWeekHours = ((lastWeekDay as unknown as { hourly?: HourFigure[] } | null)?.hourly ?? []) as HourFigure[];
+  const lastWeekSoFar = lastWeekHours.filter((h) => h.hour <= hour).reduce((sum, h) => sum + h.revenue_centimes, 0);
+  const change = todayRevenue !== null && lastWeekSoFar > 0 ? Math.round(((todayRevenue - lastWeekSoFar) / lastWeekSoFar) * 100) : null;
+  const ordersToday = today?.orders_placed ?? dashboard.delivered_today + dashboard.cancelled_today + live.length;
+  const averageToday = today && today.orders_delivered > 0 ? today.average_order_centimes : null;
+
+  // From 08:00, or earlier when the first sale was earlier (a night shift).
+  const firstSale = todayHours.find((h) => h.revenue_centimes > 0)?.hour;
+  const firstHour = Math.min(FIRST_HOUR, firstSale ?? FIRST_HOUR);
+  const chartHours = Array.from({ length: LAST_HOUR - firstHour + 1 }, (_, i) => firstHour + i).map((h) => ({
+    hour: h,
+    revenue: todayHours.find((x) => x.hour === h)?.revenue_centimes ?? 0,
+    orders: todayHours.find((x) => x.hour === h)?.orders ?? 0,
+  }));
+  const peak = Math.max(0, ...chartHours.map((h) => h.revenue));
+  const hasSales = peak > 0;
+
+  // The kitchen over two weeks, with today's refusals.
+  const kitchen = (trend as unknown as { kitchen?: KitchenFigures } | null)?.kitchen ?? null;
+  const kitchenToday = (today as unknown as { kitchen?: KitchenFigures } | null)?.kitchen ?? null;
+  const rating = trend?.current?.average_rating ?? null;
+  const ratings = trend?.current?.ratings ?? 0;
 
   const photos = new Map<string, string>();
   for (const category of menu?.categories ?? []) {
     for (const item of category.items) if (item.image_url) photos.set(item.name.toLowerCase(), item.image_url);
   }
-  const best = (report?.top_items ?? []).slice(0, 5);
-  const bestMax = Math.max(1, ...best.map((b) => b.quantity));
+  const best = (trend?.top_items ?? []).slice(0, 4);
+  const latest = (reviews?.items ?? []).slice(0, 3);
+  const summary = reviews?.meta?.summary ?? null;
 
   return (
     <>
-      <PageHeader
-        title={t("today.title")}
-        detail={`${branch.name}, ${dateLine}`}
-        actions={dashboard.read_only ? <Pill tone="warn">{t("common.readOnly")}</Pill> : undefined}
-      />
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm text-ink-muted">
+            {dateLine}
+            {branch.isAll ? "" : `, ${branch.name}`}
+          </p>
+          <h1 className="tl-display mt-1 text-[1.75rem] font-semibold leading-tight tracking-[-0.01em] text-ink sm:text-[2rem]">{headline}</h1>
+        </div>
+        <div className="flex items-center gap-3">
+          {dashboard.read_only && <Pill tone="warn">{t("common.readOnly")}</Pill>}
+          <Link
+            href="/orders"
+            className="inline-flex min-h-11 items-center gap-3 rounded-control bg-feature px-5 text-sm font-semibold text-on-feature hover:opacity-90"
+          >
+            {t("today.openBoard")}
+            {waiting > 0 && (
+              <span className="tl-num inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-bold text-on-primary">
+                {waiting}
+              </span>
+            )}
+          </Link>
+        </div>
+      </header>
 
       {dashboard.read_only && <ReadOnlyNotice text={t("common.readOnlyNotice")} />}
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <div className="space-y-6">
-          {/* What needs a person now, most urgent first. */}
-          <section aria-labelledby="needs-you" className="rounded-panel border border-line bg-surface">
-            <h2 id="needs-you" className="px-4 pt-4 text-[1.0625rem] font-semibold sm:px-5">
-              {t("today.needsYou")}
-            </h2>
-            {waiting === 0 && alerts.length === 0 ? (
-              <p className="flex items-center gap-2 px-4 pb-5 pt-2 text-sm text-ink-muted sm:px-5">
-                <Dot tone="good" />
-                {t("dashboard.allClear")}
-              </p>
-            ) : (
-              <ul className="mt-2 divide-y divide-line border-t border-line">
-                {waiting > 0 && (
-                  <li className="flex flex-wrap items-center gap-3 bg-brand-soft px-4 py-3 sm:px-5">
-                    <Dot tone="brand" />
-                    <span className="min-w-0 flex-1 font-semibold text-ink">{t("live.waiting", { count: waiting })}</span>
-                    <Link href="/orders" className={BUTTON.primary}>
-                      {t("today.openOrders")}
-                    </Link>
-                  </li>
+      {alerts.length > 0 && (
+        <ul aria-label={t("today.needsYou")} className="mb-6 divide-y divide-line overflow-hidden rounded-panel border border-line bg-surface">
+          {alerts.map((alert) => {
+            const fix = ALERT_LINKS[alert.type];
+            return (
+              <li key={alert.type} className="flex flex-wrap items-center gap-3 px-5 py-3">
+                <Dot
+                  tone={alert.type === "low_stock" || alert.type.includes("expir") ? "warn" : alert.type.includes("sold") || alert.type.includes("out") ? "bad" : "info"}
+                />
+                <span className="min-w-0 flex-1 text-sm text-ink">{alert.message}</span>
+                {fix && (
+                  <Link href={fix.href} className="text-sm font-semibold text-brand-text hover:underline">
+                    {t(fix.label)}
+                  </Link>
                 )}
-                {alerts.map((alert) => {
-                  const fix = ALERT_LINKS[alert.type];
-                  return (
-                    <li key={alert.type} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
-                      <Dot tone={alert.type === "low_stock" || alert.type.includes("expir") ? "warn" : alert.type.includes("sold") || alert.type.includes("out") ? "bad" : "info"} />
-                      <span className="min-w-0 flex-1 text-sm text-ink">{alert.message}</span>
-                      {fix && (
-                        <Link href={fix.href} className={BUTTON.secondary}>
-                          {t(fix.label)}
-                        </Link>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
-          <Card
-            title={t("dashboard.liveOrders")}
-            detail={t("today.liveCount", { count: live.length })}
-            flush
-            action={
-              <Link href="/orders" className={BUTTON.quiet}>
-                {t("today.toThePass")}
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+        {/* Sales today, by hour. */}
+        <section aria-labelledby="sales-today" className="rounded-[1.25rem] border border-line bg-surface p-6">
+          <div className="flex flex-wrap items-start justify-between gap-6">
+            <div>
+              <h2 id="sales-today" className="text-sm text-ink-muted">
+                {t("today.sales")}
+              </h2>
+              <p className="tl-display tl-num mt-1 text-[2.5rem] font-semibold leading-none tracking-[-0.02em] text-ink">
+                {todayRevenue === null ? "—" : money(todayRevenue)}
+              </p>
+              {change !== null && (
+                <p className={`mt-2 text-sm font-semibold ${change >= 0 ? "text-success" : "text-danger"}`}>
+                  {t(change >= 0 ? "today.upOn" : "today.downOn", { percent: Math.abs(change), weekday })}
+                </p>
+              )}
+            </div>
+            <dl className="flex gap-8">
+              <div>
+                <dt className="text-sm text-ink-muted">{t("today.orders")}</dt>
+                <dd className="tl-num mt-0.5 text-xl font-semibold text-ink">{ordersToday}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-ink-muted">{t("today.averageOrder")}</dt>
+                <dd className="tl-num mt-0.5 text-xl font-semibold text-ink">{averageToday === null ? "—" : money(averageToday)}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <figure className="mt-6">
+            <figcaption className="sr-only">{t("today.salesByHour")}</figcaption>
+            <div className="flex h-40 items-end gap-1.5" role="list">
+              {chartHours.map((h) => {
+                const future = h.hour > hour;
+                const top = hasSales && h.revenue === peak;
+                const height = hasSales && h.revenue > 0 ? Math.max(4, Math.round((h.revenue / peak) * 100)) : 2;
+                return (
+                  <div
+                    key={h.hour}
+                    role="listitem"
+                    title={`${String(h.hour).padStart(2, "0")}:00 · ${money(h.revenue)} · ${t("today.ordersCount", { count: h.orders })}`}
+                    aria-label={`${String(h.hour).padStart(2, "0")}:00, ${money(h.revenue)}`}
+                    className={`flex-1 rounded-t-md ${top ? "bg-brand" : future ? "bg-muted" : h.revenue > 0 ? "bg-ink" : "bg-line"}`}
+                    style={{ height: `${height}%` }}
+                  />
+                );
+              })}
+            </div>
+            <div className="mt-2 flex justify-between text-xs text-ink-subtle">
+              {Array.from({ length: 6 }, (_, i) => Math.round(firstHour + ((LAST_HOUR - firstHour) * i) / 5)).map((h) => (
+                <span key={h} className="tl-num">
+                  {String(h).padStart(2, "0")}:00
+                </span>
+              ))}
+            </div>
+            {!hasSales && <p className="mt-3 text-sm text-ink-muted">{t("dashboard.noSalesYet")}</p>}
+          </figure>
+        </section>
+
+        {/* How the kitchen is doing. */}
+        <section aria-labelledby="kitchen-doing" className="rounded-[1.25rem] bg-feature p-6 text-on-feature">
+          <h2 id="kitchen-doing" className="text-[1.0625rem] font-semibold">
+            {t("today.kitchenDoing")}
+          </h2>
+          <p className="mt-0.5 text-xs text-feature-muted">{t("today.lastDays", { days: TREND_DAYS })}</p>
+          <div className="mt-5 space-y-5">
+            <Health
+              label={t("today.accepted")}
+              share={kitchen?.accepted_share ?? null}
+              good={0.95}
+              note={
+                kitchenToday && kitchenToday.refused > 0
+                  ? t("today.refusedToday", { count: kitchenToday.refused })
+                  : t("today.acceptedTarget")
+              }
+            />
+            <Health
+              label={t("today.onTime")}
+              share={kitchen?.on_time_share ?? null}
+              good={0.9}
+              note={kitchen?.average_prep_minutes != null ? t("today.averagePrep", { minutes: kitchen.average_prep_minutes }) : t("today.noTimesYet")}
+            />
+            <Health
+              label={t("today.rating")}
+              share={rating === null ? null : Number(rating) / 5}
+              value={rating === null ? null : `${Number(rating).toFixed(1)} / 5`}
+              good={0.85}
+              note={t("today.ratingsCount", { count: ratings })}
+            />
+          </div>
+          {live.length > 0 && (
+            <div className="mt-6 border-t border-feature-line pt-4">
+              <Link href="/orders" className="flex items-center justify-between text-sm font-semibold hover:underline">
+                <span>{t("today.liveCount", { count: live.length })}</span>
+                <span aria-hidden="true">→</span>
               </Link>
-            }
-          >
-            {live.length === 0 ? (
-              <p className="px-4 py-5 text-sm text-ink-muted sm:px-5">{t("dashboard.nothingCookingDetail")}</p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {live.slice(0, 8).map((order) => (
+              <ul className="mt-2 space-y-1.5">
+                {live.slice(0, 4).map((order) => (
                   <li key={order.id}>
-                    <Link href={`/orders/${order.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-muted sm:grid-cols-[7rem_minmax(0,1fr)_auto_auto] sm:px-5">
-                      <span className="tl-display font-semibold text-ink">{order.reference}</span>
-                      <span className="col-span-2 row-start-2 min-w-0 text-sm text-ink-muted sm:col-span-1 sm:row-start-auto">
-                        {/* Labelled, customer first (staging report, item 16): a bare
-                            name here was the driver's, read as the customer's. */}
-                        {order.customer_name && <span className="block truncate">{t("dashboard.customerName", { name: order.customer_name })}</span>}
-                        {order.driver?.display_name && <span className="block truncate">{t("dashboard.driverName", { name: order.driver.display_name })}</span>}
+                    <Link href={`/orders/${order.id}`} className="flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-white/5">
+                      <span className="tl-num w-24 shrink-0 font-semibold">{order.reference}</span>
+                      <span className="min-w-0 flex-1 truncate text-feature-muted">
+                        {/* Labelled, customer first (staging report, item 16). */}
+                        {[
+                          order.customer_name ? t("dashboard.customerName", { name: order.customer_name }) : null,
+                          order.driver?.display_name ? t("dashboard.driverName", { name: order.driver.display_name }) : null,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
                       </span>
-                      <span className="justify-self-end sm:justify-self-start">
-                        <Pill tone={order.status === "placed" ? "brand" : order.status === "ready" ? "good" : "info"}>{order.status_label}</Pill>
-                      </span>
-                      <span className="tl-num hidden text-right text-sm text-ink sm:block">{money(order.total_centimes, order.currency)}</span>
+                      <span className="shrink-0 text-xs text-feature-muted">{order.status_label}</span>
                     </Link>
                   </li>
                 ))}
               </ul>
-            )}
-          </Card>
-        </div>
-
-        <div className="space-y-6">
-          {todayRevenue !== null && (
-            <Card title={t("today.sales")}>
-              <p className="tl-display text-[2rem] font-semibold leading-tight text-ink">{money(todayRevenue)}</p>
-              <p className="mt-1 text-sm text-ink-muted">
-                {t("today.deliveredCancelled", { delivered: dashboard.delivered_today, cancelled: dashboard.cancelled_today })}
-              </p>
-              {/* Other currencies beside the francs, never added in (NF-127). */}
-              {otherCurrencies(dashboard.revenue_today_by_currency).map((line) => (
-                <p key={line} className="tl-num mt-0.5 text-sm text-ink-muted">{line}</p>
-              ))}
-
-              {lastWeekRevenue !== null && (
-                <dl className="mt-5 space-y-3">
-                  <Compare label={t("today.soFar")} value={todayRevenue} max={Math.max(todayRevenue, lastWeekRevenue)} strong />
-                  <Compare label={t("today.lastWeekDay", { weekday })} value={lastWeekRevenue} max={Math.max(todayRevenue, lastWeekRevenue)} />
-                </dl>
-              )}
-
-              {daily.length > 0 && (
-                <div className="mt-6 border-t border-line pt-4">
-                  <p className="mb-2 text-sm font-medium text-ink">{t("dashboard.revenueTrend", { days: TREND_DAYS })}</p>
-                  <DailyBars
-                    points={daily.map((d) => ({ date: d.date, value: d.revenue_centimes }))}
-                    format={(v) => money(v)}
-                    formatDate={(d) => dayLabel(d, locale)}
-                    todayLabel={t("dashboard.today")}
-                    emptyLabel={t("dashboard.noSalesYet")}
-                    highlight={todayIso}
-                  />
-                </div>
-              )}
-            </Card>
+            </div>
           )}
+        </section>
 
-          <Card title={t("dashboard.topDishes")} detail={t("today.bestDetail", { days: TREND_DAYS })} flush>
-            {best.length === 0 ? (
-              <p className="px-4 py-5 text-sm text-ink-muted sm:px-5">{t("dashboard.noSalesYet")}</p>
-            ) : (
-              <ol className="divide-y divide-line">
-                {best.map((item, index) => {
-                  const photo = photos.get(item.name.toLowerCase());
-                  return (
-                    <li key={item.name} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
-                      <span className="tl-num w-4 text-sm text-ink-subtle">{index + 1}</span>
-                      {photo ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- served from the storage disk, any host
-                        <img src={photo} alt="" className="h-11 w-11 shrink-0 rounded-control border border-line object-cover" />
-                      ) : (
-                        <span aria-hidden="true" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-line bg-muted font-display font-semibold text-ink-subtle">
-                          {item.name.charAt(0).toUpperCase()}
-                        </span>
-                      )}
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium text-ink">{item.name}</span>
-                        <span aria-hidden="true" className="mt-1 block h-1.5 rounded-full bg-muted">
-                          <span className="block h-1.5 rounded-full bg-brand" style={{ width: `${Math.max(4, (item.quantity / bestMax) * 100)}%` }} />
-                        </span>
+        {/* Selling best. */}
+        <section aria-labelledby="best-sellers" className="rounded-[1.25rem] border border-line bg-surface p-6 xl:col-span-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="best-sellers" className="text-[1.0625rem] font-semibold text-ink">
+              {t("today.sellingBest")}
+            </h2>
+            <span className="text-xs text-ink-subtle">{t("today.lastDays", { days: TREND_DAYS })}</span>
+          </div>
+          {best.length === 0 ? (
+            <p className="mt-4 text-sm text-ink-muted">{t("dashboard.noSalesYet")}</p>
+          ) : (
+            <ol className="mt-3 divide-y divide-line border-t border-line">
+              {best.map((item) => {
+                const photo = photos.get(item.name.toLowerCase());
+                return (
+                  <li key={item.name} className="flex items-center gap-3 py-3">
+                    {photo ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- served from the storage disk, any host
+                      <img src={photo} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft font-semibold text-brand-text"
+                      >
+                        {item.name.charAt(0).toUpperCase()}
                       </span>
-                      <span className="tl-num shrink-0 text-sm text-ink-muted">{t("dashboard.soldCount", { count: item.quantity })}</span>
-                    </li>
-                  );
-                })}
-              </ol>
+                    )}
+                    <span className="min-w-0 flex-1 truncate font-semibold text-ink">{item.name}</span>
+                    <span className="tl-num shrink-0 text-sm text-ink-muted">{t("dashboard.soldCount", { count: item.quantity })}</span>
+                    <span className="tl-num w-28 shrink-0 text-right text-sm font-semibold text-ink">{money(item.revenue_centimes, item.currency)}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+
+        {/* Latest reviews. */}
+        <section aria-labelledby="latest-reviews" className="rounded-[1.25rem] border border-line bg-surface p-6">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="latest-reviews" className="text-[1.0625rem] font-semibold text-ink">
+              {t("today.latestReviews")}
+            </h2>
+            {summary?.average != null && (
+              <span className="tl-num text-sm text-ink-muted">
+                <b className="font-semibold text-ink">{Number(summary.average).toFixed(1)}</b> <span className="text-brand">★</span>{" "}
+                {t("today.fromCount", { count: summary.count })}
+              </span>
             )}
-          </Card>
-        </div>
+          </div>
+          {latest.length === 0 ? (
+            <p className="mt-4 text-sm text-ink-muted">{t("today.noReviewsYet")}</p>
+          ) : (
+            <ul className="mt-3 space-y-2.5">
+              {latest.map((review) => (
+                <li key={review.id} className="rounded-xl bg-muted px-4 py-3">
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <span className="flex items-center gap-2">
+                      <span className="font-semibold text-ink">{review.order_reference ?? t("today.aCustomer")}</span>
+                      <span className="text-brand" aria-label={t("today.stars", { count: review.score })}>
+                        {"★".repeat(review.score)}
+                        <span className="text-line-strong">{"★".repeat(Math.max(0, 5 - review.score))}</span>
+                      </span>
+                    </span>
+                    {review.created_at && <span className="text-xs text-ink-subtle">{relative(review.created_at, tag)}</span>}
+                  </div>
+                  {review.comment && <p className="mt-1 line-clamp-2 text-sm text-ink">{review.comment}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link href="/reviews" className="mt-4 inline-block text-sm font-semibold text-brand-text hover:underline">
+            {t("today.allReviews")}
+          </Link>
+        </section>
       </div>
     </>
   );
 }
 
-/** One line of today against the same day last week: name, figure, and a bar to the larger of the two. */
-function Compare({ label, value, max, strong = false }: { label: string; value: number; max: number; strong?: boolean }) {
+/** One line of the kitchen card: what, the share, a bar, and a short note. */
+function Health({ label, share, value, good, note }: { label: string; share: number | null; value?: string | null; good: number; note: string }) {
+  const percent = share === null ? null : Math.round(share * 1000) / 10;
+  const colour = share === null ? "bg-feature-line" : share >= good ? "bg-[#3DD68C]" : share >= good - 0.1 ? "bg-[#FFB020]" : "bg-[#FF7A7F]";
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 text-sm">
-        <dt className={strong ? "font-medium text-ink" : "text-ink-muted"}>{label}</dt>
-        <dd className={`tl-num ${strong ? "font-semibold text-ink" : "text-ink-muted"}`}>{money(value)}</dd>
+        <span className="text-feature-muted">{label}</span>
+        <span className="tl-num font-semibold">{value ?? (percent === null ? "—" : `${percent}%`)}</span>
       </div>
-      <div aria-hidden="true" className="mt-1.5 h-2 rounded-full bg-muted">
-        <div className={`h-2 rounded-full ${strong ? "bg-brand" : "bg-line-strong"}`} style={{ width: `${max > 0 ? Math.max(2, (value / max) * 100) : 0}%` }} />
+      <div aria-hidden="true" className="mt-2 h-1.5 rounded-full bg-feature-line">
+        <div className={`h-1.5 rounded-full ${colour}`} style={{ width: `${share === null ? 0 : Math.max(2, Math.min(100, share * 100))}%` }} />
       </div>
+      <p className="mt-1.5 text-xs text-feature-muted">{note}</p>
     </div>
   );
 }
 
-/** "+ $25.00" for takings in currencies other than francs, one per line. */
-function otherCurrencies(byCurrency: Record<string, number> | null | undefined): string[] {
-  return Object.entries(byCurrency ?? {})
-    .filter(([currency, amount]) => currency !== "CDF" && amount > 0)
-    .map(([currency, amount]) => `+ ${money(amount, currency)}`);
+/** "12 min ago", "3 h ago", or the date. */
+function relative(isoDate: string, tag: string): string {
+  const then = new Date(isoDate).getTime();
+  const minutes = Math.round((Date.now() - then) / 60_000);
+  const format = new Intl.RelativeTimeFormat(tag, { numeric: "auto", style: "short" });
+  if (minutes < 60) return format.format(-Math.max(1, minutes), "minute");
+  if (minutes < 24 * 60) return format.format(-Math.round(minutes / 60), "hour");
+  if (minutes < 7 * 24 * 60) return format.format(-Math.round(minutes / 1440), "day");
+  return new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", timeZone: "Africa/Kinshasa" }).format(new Date(isoDate));
 }

@@ -53,6 +53,12 @@
   --tl-info: #1c5fb8;
   --tl-info-soft: #e8f1fd;
 
+  /* The dark feature panel (Today's kitchen card, the kitchen-board button). */
+  --tl-feature: #1f1a14;
+  --tl-feature-line: #3a3128;
+  --tl-on-feature: #ffffff;
+  --tl-feature-muted: #b8ab9c;
+
   /* The rail (wide on a laptop, words under icons on a tablet). */
   --tl-rail-wide: 14.5rem;
   --tl-rail-compact: 5.5rem;
@@ -87,6 +93,11 @@
   --tl-danger-soft: #3a1517;
   --tl-info: #6fa8ff;
   --tl-info-soft: #10243f;
+
+  --tl-feature: #1d2024;
+  --tl-feature-line: #2e3238;
+  --tl-on-feature: #f2f3f5;
+  --tl-feature-muted: #9aa0a8;
 }
 
 
@@ -134,6 +145,10 @@
   --color-danger-soft: var(--tl-danger-soft);
   --color-info: var(--tl-info);
   --color-info-soft: var(--tl-info-soft);
+  --color-feature: var(--tl-feature);
+  --color-feature-line: var(--tl-feature-line);
+  --color-on-feature: var(--tl-on-feature);
+  --color-feature-muted: var(--tl-feature-muted);
 
   --color-red-50: var(--tl-danger-soft);
   --color-red-100: var(--tl-danger-soft);

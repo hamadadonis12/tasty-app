@@ -1,5 +1,5 @@
 import { ApiError, api } from "@/lib/api";
-import { Card, ErrorPanel } from "@/components/ui";
+import { Card, ErrorPanel, PageHeader } from "@/components/ui";
 import { StaffManager } from "@/components/staff-manager";
 import type { StaffMember } from "@/lib/types";
 import { myPermissions, ownedRestaurants } from "@/lib/session";
@@ -36,9 +36,10 @@ export default async function StaffPage() {
 
   return (
     <>
-      <h1 className="tl-title">{t("staff.title")}</h1>
-      <p className="text-sm text-black/65">{t("staff.intro")}</p>
+      <PageHeader title={t("staff.title")} detail={t("staff.intro")} />
 
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="min-w-0 space-y-5">
       {sections.map(({ restaurant, members, error }) => (
         <Card key={restaurant.id} title={restaurant.name}>
           {error ? (
@@ -52,6 +53,22 @@ export default async function StaffPage() {
           )}
         </Card>
       ))}
+      </div>
+
+      <aside aria-labelledby="roles" className="rounded-[1.25rem] border border-line bg-surface p-6">
+        <h2 id="roles" className="text-[1.0625rem] font-semibold text-ink">{t("staff.rolesTitle")}</h2>
+        <dl className="mt-3 divide-y divide-line text-sm">
+          <div className="py-3">
+            <dt className="font-semibold text-ink">{t("staff.roleOwner")}</dt>
+            <dd className="mt-0.5 text-ink-muted">{t("staff.roleOwnerCan")}</dd>
+          </div>
+          <div className="py-3">
+            <dt className="font-semibold text-ink">{t("staff.roleStaff")}</dt>
+            <dd className="mt-0.5 text-ink-muted">{t("staff.roleStaffCan")}</dd>
+          </div>
+        </dl>
+      </aside>
+      </div>
     </>
   );
 }

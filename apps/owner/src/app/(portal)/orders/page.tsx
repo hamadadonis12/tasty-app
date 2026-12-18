@@ -76,8 +76,8 @@ export default async function OrdersPage({
   return (
     <>
       <PageHeader
-        title={t("nav.orders")}
-        detail={branch.name}
+        title={live ? t("orders.boardTitle") : t("nav.orders")}
+        detail={live ? t("orders.boardDetail", { count: orders.length, minutes: prepMinutes, branch: branch.name }) : branch.name}
         actions={
           <nav aria-label={t("orders.tabs")} className="flex max-w-full gap-1 overflow-x-auto rounded-control border border-line bg-surface p-1">
             {TABS.map((tab) => (

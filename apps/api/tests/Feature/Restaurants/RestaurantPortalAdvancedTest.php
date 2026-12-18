@@ -101,6 +101,15 @@ final class RestaurantPortalAdvancedTest extends TestCase
         $wednesdayTen = collect($report['busy_hours'])->firstWhere(fn (array $c): bool => $c['day'] === 3 && $c['hour'] === 10);
         $this->assertSame(2, $wednesdayTen['orders']);
 
+        // Sales by hour: the two delivered orders at 10:xx, the cancelled one left out.
+        $this->assertCount(24, $report['hourly']);
+        $this->assertSame(['hour' => 10, 'orders' => 2, 'revenue_centimes' => 3000000], $report['hourly'][10]);
+        $this->assertSame(0, $report['hourly'][13]['orders']);
+
+        // The kitchen: two taken, one refused (kitchen closed).
+        $this->assertSame(1, $report['kitchen']['refused']);
+        $this->assertSame($report['kitchen']['accepted'] + 1, $report['kitchen']['answered']);
+
         $this->assertSame(1, collect($report['cancellations'])->sum('count'));
         // Worded for the restaurant, not the customer's "The restaurant had
         // to close." sentence (staging report, S17).
