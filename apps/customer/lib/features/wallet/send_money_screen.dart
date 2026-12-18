@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../checkout/idempotency_key.dart';
 import 'wallet_controller.dart';
 import 'wallet_models.dart';
+import 'wallet_ui.dart';
 
 /// Sending money to another TastyLife account (docs/ops/wallet.md).
 ///
@@ -169,18 +170,41 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     });
   }
 
+  String _initials(String? name) {
+    final parts = (name ?? '').trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '•';
+    return (parts.first[0] + (parts.length > 1 ? parts[1][0] : '')).toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Send money'))),
-      body: ListView(
-        padding: const EdgeInsets.all(TastySpacing.marginPage),
-        children: switch (_step) {
-          _Step.details => _details(context),
-          _Step.confirm => _confirmation(context),
-          _Step.done => _success(context),
-        },
-      ),
+    final busyLabel = tr('Please wait…');
+    return PopScope(
+      canPop: _step != _Step.confirm || _busy,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _step == _Step.confirm) _back();
+      },
+      child: switch (_step) {
+        _Step.details => WalletPage(
+            title: tr('Send money'),
+            bottom: WalletMainButton(key: const Key('send-continue'), label: _busy ? busyLabel : tr('Continue'), onPressed: _busy ? null : _continue),
+            children: _details(context),
+          ),
+        _Step.confirm => WalletPage(
+            title: tr('Confirm'),
+            bottom: WalletMainButton(
+              key: const Key('send-confirm'),
+              label: _busy ? busyLabel : tr('Send {amount}', {'amount': formatMoney(_prepared!.transfer.amountCentimes, _prepared!.transfer.currency)}),
+              onPressed: _busy ? null : _confirm,
+            ),
+            children: _confirmation(context),
+          ),
+        _Step.done => WalletPage(
+            title: tr('Send money'),
+            bottom: WalletMainButton(key: const Key('send-done'), label: tr('Done'), onPressed: () => Navigator.of(context).pop(true)),
+            children: _success(context),
+          ),
+      },
     );
   }
 
@@ -192,106 +216,168 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         );
 
   List<Widget> _details(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
     return [
-      Text(tr('Available: {amount}', {'amount': formatMoney(_summary.balanceCentimes, _summary.currency)}), key: const Key('send-available'), style: text.bodyMedium),
-      const SizedBox(height: TastySpacing.stackMd),
+      WalletSectionTitle(tr('To')),
       TextField(
         key: const Key('send-phone'),
         controller: _phone,
         enabled: !_busy,
         keyboardType: TextInputType.phone,
-        decoration: InputDecoration(labelText: tr('Their phone number'), hintText: '08X XXX XXXX'),
+        decoration: walletInput(context, hint: tr('Their phone number'), prefixIcon: const Icon(Icons.person_search_outlined)),
       ),
-      const SizedBox(height: TastySpacing.stackSm),
-      TextField(
-        key: const Key('send-amount'),
-        controller: _amount,
-        enabled: !_busy,
-        keyboardType: TextInputType.number,
-        decoration: InputDecoration(labelText: tr('Amount (FC)')),
+      const SizedBox(height: 6),
+      Text(tr('Only people with a TastyLife account. You see their name before anything is sent.'), style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
+      const SizedBox(height: 14),
+      WalletBigAmount(
+        caption: Text(
+          tr('From your balance of {amount}', {'amount': formatMoney(_summary.balanceCentimes, _summary.currency)}),
+          key: const Key('send-available'),
+        ),
+        child: SizedBox(
+          width: 230,
+          child: TextField(
+            key: const Key('send-amount'),
+            controller: _amount,
+            enabled: !_busy,
+            keyboardType: TextInputType.number,
+            textAlign: TextAlign.right,
+            style: WalletBigAmount.numberStyle(context),
+            decoration: InputDecoration(
+              border: InputBorder.none,
+              isCollapsed: true,
+              hintText: '0',
+              hintStyle: WalletBigAmount.numberStyle(context).copyWith(color: scheme.outlineVariant),
+              semanticCounterText: tr('Amount (FC)'),
+            ),
+          ),
+        ),
       ),
-      const SizedBox(height: TastySpacing.stackSm),
+      const SizedBox(height: 18),
+      Text(tr('Note (optional)'), style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+      const SizedBox(height: 6),
       TextField(
         key: const Key('send-note'),
         controller: _note,
         enabled: !_busy,
         maxLength: 140,
-        decoration: InputDecoration(labelText: tr('Note (optional)')),
+        decoration: walletInput(context, hint: tr('Lunch, thanks!')),
       ),
       ?_errorText(context),
-      const SizedBox(height: TastySpacing.stackMd),
-      FilledButton(
-        key: const Key('send-continue'),
-        onPressed: _busy ? null : _continue,
-        child: Text(_busy ? tr('Please wait…') : tr('Continue')),
-      ),
+      const SizedBox(height: 14),
+      WalletNote(tr('We text you a code to confirm. Money sent to the right person can\'t be taken back, so check the name.'), icon: Icons.shield_outlined),
     ];
   }
 
   List<Widget> _confirmation(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
     final prepared = _prepared!;
     final who = prepared.recipient.name ?? tr('this TastyLife customer');
     return [
-      Text(
-        tr('Send {amount} to {name}?', {'amount': formatMoney(prepared.transfer.amountCentimes, prepared.transfer.currency), 'name': who}),
-        key: const Key('send-confirm-title'),
-        style: text.titleLarge,
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: scheme.surfaceContainerHigh),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(color: Color(0xFF1D1915), shape: BoxShape.circle),
+              child: Text(_initials(prepared.recipient.name), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: TastyColors.primary)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('Send {amount} to {name}?', {'amount': formatMoney(prepared.transfer.amountCentimes, prepared.transfer.currency), 'name': who}),
+                    key: const Key('send-confirm-title'),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: scheme.onSurface),
+                  ),
+                  Text(prepared.recipient.phone, key: const Key('send-recipient-phone'), style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
+                  if (prepared.transfer.note != null) Text('“${prepared.transfer.note}”', style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
+      const SizedBox(height: 10),
+      Text(tr('Check the name. Money sent to the wrong person can only be returned by TastyLife support.'), style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
+      const SizedBox(height: 26),
+      Text(tr('Enter the code we texted you'), style: TextStyle(fontFamily: TastyTypography.displayFontFamily, fontSize: 18, fontWeight: FontWeight.w600, color: scheme.onSurface)),
       const SizedBox(height: 4),
-      Text(prepared.recipient.phone, key: const Key('send-recipient-phone'), style: text.bodyMedium),
-      if (prepared.transfer.note != null) ...[
-        const SizedBox(height: 4),
-        Text('“${prepared.transfer.note}”', style: text.bodyMedium),
-      ],
-      const SizedBox(height: TastySpacing.stackMd),
-      Text(tr('Check the name. Money sent to the wrong person can only be returned by TastyLife support.'), style: text.bodySmall),
-      const SizedBox(height: TastySpacing.stackMd),
-      Text(tr('We sent a code to {phone}. Type it to send the money.', {'phone': prepared.codeSentTo})),
-      const SizedBox(height: TastySpacing.stackSm),
+      Text(tr('We sent a code to {phone}. Type it to send the money.', {'phone': prepared.codeSentTo}), style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+      const SizedBox(height: 14),
       TextField(
         key: const Key('send-code'),
         controller: _code,
         enabled: !_busy,
         keyboardType: TextInputType.number,
-        decoration: InputDecoration(labelText: tr('Code')),
+        textAlign: TextAlign.center,
+        maxLength: 6,
+        style: const TextStyle(fontFamily: TastyTypography.displayFontFamily, fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: 14, fontFeatures: [FontFeature.tabularFigures()]),
+        decoration: walletInput(context, hint: '••••••').copyWith(counterText: '', semanticCounterText: tr('Code')),
       ),
       ?_errorText(context),
-      const SizedBox(height: TastySpacing.stackMd),
-      FilledButton(
-        key: const Key('send-confirm'),
-        onPressed: _busy ? null : _confirm,
-        child: Text(_busy ? tr('Please wait…') : tr('Send money')),
-      ),
-      TextButton(
-        key: const Key('send-back'),
-        onPressed: _busy ? null : _back,
-        child: Text(tr('Change the details')),
+      const SizedBox(height: 8),
+      Center(
+        child: TextButton(
+          key: const Key('send-back'),
+          onPressed: _busy ? null : _back,
+          child: Text(tr('Change the details')),
+        ),
       ),
     ];
   }
 
   List<Widget> _success(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
     final prepared = _prepared!;
     return [
-      const SizedBox(height: TastySpacing.stackLg),
-      Icon(Icons.check_circle, size: 64, color: Theme.of(context).colorScheme.primary),
-      const SizedBox(height: TastySpacing.stackMd),
+      const SizedBox(height: 48),
+      Center(
+        child: Container(
+          width: 96,
+          height: 96,
+          decoration: BoxDecoration(color: TastyColors.primary.withValues(alpha: 0.16), shape: BoxShape.circle),
+          alignment: Alignment.center,
+          child: Container(
+            width: 64,
+            height: 64,
+            decoration: const BoxDecoration(color: TastyColors.primary, shape: BoxShape.circle),
+            child: const Icon(Icons.check_rounded, size: 34, color: TastyColors.onPrimary),
+          ),
+        ),
+      ),
+      const SizedBox(height: 22),
       Text(
         tr('{amount} sent to {name}', {
           'amount': formatMoney(prepared.transfer.amountCentimes, prepared.transfer.currency),
           'name': prepared.recipient.name ?? tr('this TastyLife customer'),
         }),
         key: const Key('send-success'),
-        style: text.titleLarge,
         textAlign: TextAlign.center,
+        style: TextStyle(fontFamily: TastyTypography.displayFontFamily, fontSize: 24, fontWeight: FontWeight.w600, letterSpacing: -0.4, color: scheme.onSurface),
       ),
-      const SizedBox(height: TastySpacing.stackSm),
-      Text(tr('They have been told.'), textAlign: TextAlign.center, style: text.bodyMedium),
-      const SizedBox(height: TastySpacing.sectionGap),
-      FilledButton(key: const Key('send-done'), onPressed: () => Navigator.of(context).pop(true), child: Text(tr('Done'))),
+      const SizedBox(height: 8),
+      Text(tr('They have been told.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant)),
+      const SizedBox(height: 14),
+      Center(
+        child: Text.rich(
+          TextSpan(children: [
+            TextSpan(text: tr('New balance ')),
+            TextSpan(text: formatMoney(widget.controller.balance, _summary.currency), style: TextStyle(fontWeight: FontWeight.w700, color: scheme.onSurface)),
+          ]),
+          style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+        ),
+      ),
     ];
   }
 }

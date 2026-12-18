@@ -9,6 +9,7 @@ import 'send_money_screen.dart';
 import 'top_up_screen.dart';
 import 'wallet_controller.dart';
 import 'wallet_models.dart';
+import 'wallet_receipt_screen.dart';
 
 /// The customer's wallet (docs/ops/wallet.md), in the approved 2027 design
 /// (design "TastyLife Wallet: customer app", board Wallet):
@@ -740,7 +741,11 @@ class _LineRow extends StatelessWidget {
       if (at != null) '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
     ].join(', ');
 
-    return Container(
+    return InkWell(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => WalletReceiptScreen(line: line, title: _title, mark: _mark, markColors: (bg, fg)),
+      )),
+      child: Container(
       key: Key('wallet-line-${line.id}-${line.kind}'),
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: scheme.surfaceContainer))),
@@ -782,6 +787,7 @@ class _LineRow extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }

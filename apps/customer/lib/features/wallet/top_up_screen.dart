@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../checkout/idempotency_key.dart';
 import 'wallet_controller.dart';
 import 'wallet_models.dart';
+import 'wallet_ui.dart';
 
 /// Adding money to the wallet (docs/ops/wallet.md): an amount (chips or
 /// typed), then mobile money - the network and the number to charge - or a
@@ -148,105 +149,189 @@ class _TopUpScreenState extends State<TopUpScreen> {
     Navigator.of(context).pop(true);
   }
 
+  static const _networkMarks = {
+    'mpesa': ('MP', Color(0xFFE3F4E8), Color(0xFF1B6B34)),
+    'orange_money': ('OM', Color(0xFFFFE8D6), Color(0xFF8A3B00)),
+    'airtel_money': ('AM', Color(0xFFFDE2E2), Color(0xFF9B1C1C)),
+  };
+
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final summary = _summary;
+    final amount = _amountCentimes;
+    final shownAmount = amount == null ? '' : formatMoney(amount, summary.currency);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Top up'))),
-      body: ListView(
-        padding: const EdgeInsets.all(TastySpacing.marginPage),
-        children: [
-          Text(tr('How much?'), style: text.titleMedium),
-          const SizedBox(height: TastySpacing.stackSm),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final amount in _chips)
-                if (summary.topUpMaxCentimes == 0 || amount <= summary.topUpMaxCentimes)
-                  ChoiceChip(
-                    key: Key('top-up-chip-$amount'),
-                    label: Text(formatMoney(amount, summary.currency)),
-                    selected: _chosen == amount,
-                    onSelected: _busy
-                        ? null
-                        : (_) => setState(() {
-                              _chosen = amount;
-                              _amount.clear();
-                            }),
+    return WalletPage(
+      title: tr('Add money'),
+      bottom: WalletMainButton(
+        key: const Key('top-up-submit'),
+        label: _busy
+            ? tr('Please wait…')
+            : amount == null || amount <= 0
+                ? tr('Top up')
+                : tr('Add {amount}', {'amount': shownAmount}),
+        onPressed: _busy ? null : _submit,
+      ),
+      children: [
+        WalletBigAmount(
+          label: tr('How much?'),
+          caption: amount == null || amount <= 0
+              ? Text(tr('Your balance: {amount}', {'amount': formatMoney(summary.balanceCentimes, summary.currency)}))
+              : Text.rich(TextSpan(children: [
+                  TextSpan(text: tr('Balance after: ')),
+                  TextSpan(
+                    text: formatMoney(summary.balanceCentimes + amount, summary.currency),
+                    style: TextStyle(fontWeight: FontWeight.w700, color: scheme.onSurface),
                   ),
-            ],
-          ),
-          const SizedBox(height: TastySpacing.stackSm),
-          TextField(
-            key: const Key('top-up-amount'),
-            controller: _amount,
-            enabled: !_busy,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: tr('Other amount (FC)')),
-            onChanged: (_) => setState(() => _chosen = null),
-          ),
-          const SizedBox(height: TastySpacing.sectionGap),
-          Text(tr('Pay with'), style: text.titleMedium),
-          const SizedBox(height: TastySpacing.stackSm),
-          RadioGroup<String>(
-            groupValue: _source,
-            onChanged: (value) {
-              if (!_busy && value != null) setState(() => _source = value);
-            },
-            child: Column(
-              children: [
-                if (summary.mobileMoneyTopUp)
-                  for (final network in _networks.entries)
-                    RadioListTile<String>(
-                      key: Key('top-up-${network.key}'),
-                      contentPadding: EdgeInsets.zero,
-                      value: network.key,
-                      title: Text(network.value),
-                    ),
-                if (summary.cardTopUp)
-                  for (final card in summary.cards.where((c) => !c.expired))
-                    RadioListTile<String>(
-                      key: Key('top-up-card-${card.id}'),
-                      contentPadding: EdgeInsets.zero,
-                      value: 'card:${card.id}',
-                      title: Text(tr('{brand} ending in {last4}', {'brand': card.brand, 'last4': card.last4})),
-                    ),
-              ],
-            ),
-          ),
-          if (!_source.startsWith('card:'))
-            TextField(
-              key: const Key('top-up-phone'),
-              controller: _phone,
+                ])),
+          child: SizedBox(
+            width: 230,
+            child: TextField(
+              key: const Key('top-up-amount'),
+              controller: _amount,
               enabled: !_busy,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(labelText: tr('Mobile money number')),
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.right,
+              style: WalletBigAmount.numberStyle(context),
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                isCollapsed: true,
+                hintText: _chosen == null ? '0' : (_chosen! ~/ 100).toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' '),
+                hintStyle: WalletBigAmount.numberStyle(context).copyWith(color: _chosen == null ? scheme.outlineVariant : scheme.onSurface),
+                semanticCounterText: tr('Other amount (FC)'),
+              ),
+              onChanged: (_) => setState(() => _chosen = null),
             ),
-          if (_waitingFor != null) ...[
-            const SizedBox(height: TastySpacing.stackMd),
-            Row(
+          ),
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            for (final (i, chip) in _chips.indexed)
+              if (summary.topUpMaxCentimes == 0 || chip <= summary.topUpMaxCentimes) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: _Preset(
+                  key: Key('top-up-chip-$chip'),
+                  label: formatMoney(chip, summary.currency).replaceAll(RegExp(r'\s?FC$'), ''),
+                  selected: _chosen == chip,
+                  onTap: _busy
+                      ? null
+                      : () => setState(() {
+                            _chosen = chip;
+                            _amount.clear();
+                          }),
+                )),
+              ],
+          ],
+        ),
+        const SizedBox(height: 26),
+        WalletSectionTitle(tr('Pay from')),
+        if (summary.mobileMoneyTopUp)
+          for (final network in _networks.entries)
+            WalletChoiceRow(
+              key: Key('top-up-${network.key}'),
+              mark: _networkMarks[network.key]!.$1,
+              markColors: (_networkMarks[network.key]!.$2, _networkMarks[network.key]!.$3),
+              title: network.value,
+              subtitle: _source == network.key ? tr('Approve on your phone with your PIN') : tr('Enter your number next'),
+              selected: _source == network.key,
+              onTap: _busy ? null : () => setState(() => _source = network.key),
+            ),
+        if (summary.cardTopUp)
+          for (final card in summary.cards.where((c) => !c.expired))
+            WalletChoiceRow(
+              key: Key('top-up-card-${card.id}'),
+              mark: card.brand.toUpperCase().length > 4 ? card.brand.toUpperCase().substring(0, 4) : card.brand.toUpperCase(),
+              markColors: (const Color(0xFF1C1B1B), Colors.white),
+              title: tr('{brand} ending in {last4}', {'brand': card.brand, 'last4': card.last4}),
+              selected: _source == 'card:${card.id}',
+              onTap: _busy ? null : () => setState(() => _source = 'card:${card.id}'),
+            ),
+        if (!_source.startsWith('card:')) ...[
+          const SizedBox(height: 6),
+          TextField(
+            key: const Key('top-up-phone'),
+            controller: _phone,
+            enabled: !_busy,
+            keyboardType: TextInputType.phone,
+            decoration: walletInput(context, label: tr('Mobile money number'), prefixIcon: const Icon(Icons.phone_iphone_rounded)),
+          ),
+        ],
+        if (_waitingFor != null) ...[
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: BorderRadius.circular(16)),
+            child: Row(
               children: [
                 const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
                 const SizedBox(width: 12),
                 Expanded(child: Text(tr('Approve the payment on your phone. Your wallet updates as soon as your network confirms.'), key: const Key('top-up-waiting'))),
               ],
             ),
-          ],
-          if (_error != null) ...[
-            const SizedBox(height: TastySpacing.stackMd),
-            Text(_error!, key: const Key('top-up-error'), style: text.bodyMedium?.copyWith(color: scheme.error)),
-          ],
-          const SizedBox(height: TastySpacing.sectionGap),
-          FilledButton(
-            key: const Key('top-up-submit'),
-            onPressed: _busy ? null : _submit,
-            child: Text(_busy ? tr('Please wait…') : tr('Top up')),
           ),
         ],
+        if (_error != null) ...[
+          const SizedBox(height: 14),
+          Text(_error!, key: const Key('top-up-error'), style: TextStyle(color: scheme.error, fontSize: 14)),
+        ],
+        const SizedBox(height: 22),
+        WalletNote(
+          summary.topUpMaxCentimes > 0
+              ? tr('You approve the payment on your phone with your mobile money PIN. Up to {max} at a time.', {'max': formatMoney(summary.topUpMaxCentimes, summary.currency)})
+              : tr('You approve the payment on your phone with your mobile money PIN.'),
+          icon: Icons.lock_outline_rounded,
+        ),
+      ],
+    );
+  }
+}
+
+/// One of the four quick amounts; the chosen one is ink.
+class _Preset extends StatelessWidget {
+  const _Preset({super.key, required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? scheme.onSurface : scheme.surfaceContainerLowest,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: selected ? scheme.onSurface : scheme.surfaceContainerHighest),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: SizedBox(
+            height: 44,
+            child: Center(
+              child: FittedBox(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: TastyTypography.displayFontFamily,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? scheme.surface : scheme.onSurface,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
