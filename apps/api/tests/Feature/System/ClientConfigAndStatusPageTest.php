@@ -59,6 +59,41 @@ final class ClientConfigAndStatusPageTest extends TestCase
     }
 
     #[Test]
+    public function an_admin_orders_and_hides_the_home_rows_and_the_app_gets_them(): void
+    {
+        $this->assertSame(
+            ['banners', 'recent_searches', 'your_usual', 'offers', 'points', 'cuisines', 'picked_for_you', 'order_again'],
+            $this->getJson('/api/v1/system/config')->assertOk()->json('data.home.rows'),
+        );
+
+        $rows = [
+            ['key' => 'order_again', 'on' => true],
+            ['key' => 'banners', 'on' => true],
+            ['key' => 'cuisines', 'on' => true],
+            ['key' => 'picked_for_you', 'on' => false],
+            ['key' => 'offers', 'on' => true],
+            ['key' => 'points', 'on' => true],
+            ['key' => 'your_usual', 'on' => true],
+            ['key' => 'recent_searches', 'on' => false],
+        ];
+        $this->actingAs($this->admin)->putJson('/api/v1/admin/app-settings', ['home_rows' => $rows])
+            ->assertOk()
+            ->assertJsonPath('data.settings.home_rows.0', ['key' => 'order_again', 'on' => true])
+            ->assertJsonPath('data.settings.home_rows.3', ['key' => 'picked_for_you', 'on' => false]);
+
+        $this->assertSame(
+            ['order_again', 'banners', 'cuisines', 'offers', 'points', 'your_usual'],
+            $this->getJson('/api/v1/system/config')->assertOk()->json('data.home.rows'),
+        );
+
+        // A row twice, an unknown row or a missing one is refused.
+        $twice = $rows;
+        $twice[1] = ['key' => 'order_again', 'on' => true];
+        $this->actingAs($this->admin)->putJson('/api/v1/admin/app-settings', ['home_rows' => $twice])->assertUnprocessable();
+        $this->actingAs($this->admin)->putJson('/api/v1/admin/app-settings', ['home_rows' => array_slice($rows, 0, 7)])->assertUnprocessable();
+    }
+
+    #[Test]
     public function an_admin_sets_a_forced_update_on_one_platform_and_maintenance_for_one_app(): void
     {
         $this->actingAs($this->admin)->putJson('/api/v1/admin/app-settings', [

@@ -33,6 +33,7 @@ class RemoteConfig {
     this.supportEmail,
     this.supportWhatsapp,
     this.refreshAfter = const Duration(minutes: 5),
+    this.homeRows,
   });
 
   /// Reads the `data` of the answer. Anything missing or of the wrong type
@@ -51,6 +52,8 @@ class RemoteConfig {
     final message = maintenance['message'] is Map ? maintenance['message'] as Map : const {};
     final support = data['support'] is Map ? data['support'] as Map : const {};
     final refresh = data['refresh_after_seconds'];
+    final home = data['home'] is Map ? data['home'] as Map : const {};
+    final rows = home['rows'] is List ? (home['rows'] as List).whereType<String>().toList() : null;
 
     return RemoteConfig(
       flags: Map.unmodifiable(flags),
@@ -70,6 +73,7 @@ class RemoteConfig {
       supportEmail: _text(support['email']),
       supportWhatsapp: _text(support['whatsapp']),
       refreshAfter: Duration(seconds: refresh is int && refresh >= 60 ? refresh : 300),
+      homeRows: rows == null ? null : List.unmodifiable(rows),
     );
   }
 
@@ -91,6 +95,11 @@ class RemoteConfig {
 
   /// How long an answer is good for before asking again.
   final Duration refreshAfter;
+
+  /// The Home rows to show, in order, as the team set them on the console
+  /// (Marketing); null when the server did not say, and the app keeps its
+  /// own order.
+  final List<String>? homeRows;
 
   /// Whether a feature switch the server shares is on. Unknown is off.
   bool flag(String name) => flags[name] ?? false;

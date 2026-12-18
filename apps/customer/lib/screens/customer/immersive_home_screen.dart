@@ -27,6 +27,8 @@ import 'category_restaurants_screen.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/rewards/rewards_screen.dart';
 import 'home_personal_sections.dart';
+import '../../services/remote_config.dart';
+import '../../widgets/remote_config_gate.dart';
 import 'find_my_craving_screen.dart';
 import 'smart_search_screen.dart';
 import '../../widgets/listenable_selector.dart';
@@ -47,6 +49,25 @@ class ImmersiveHomeScreen extends StatefulWidget {
 }
 
 class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
+  // The console can reorder the Home rows; a new answer redraws Home.
+  final RemoteConfigController? _config = RemoteConfigGate.shared;
+
+  void _configChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _config?.addListener(_configChanged);
+  }
+
+  @override
+  void dispose() {
+    _config?.removeListener(_configChanged);
+    super.dispose();
+  }
+
   /// A pull to refresh is in flight: the list stays on screen with a thin
   /// line over it (HungerStation plan F8, motion rule 4).
   bool _refreshing = false;
@@ -65,6 +86,69 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
       if (mounted) setState(() => _refreshing = false);
     }
   }
+
+  /// The keys the console knows (ClientConfig::HOME_ROWS on the server),
+  /// in the app's own order.
+  static const _defaultRows = ['banners', 'recent_searches', 'your_usual', 'offers', 'points', 'cuisines', 'picked_for_you', 'order_again'];
+
+  List<Widget> _orderedRows(BuildContext context) {
+    final keys = RemoteConfigGate.shared?.current?.homeRows ?? _defaultRows;
+    return [
+      for (final key in keys) ...?_row(context, key),
+    ];
+  }
+
+  /// One Home row, with the space under it; null for a key this version of
+  /// the app does not know.
+  List<Widget>? _row(BuildContext context, String key) => switch (key) {
+        // Promoted banners (owner request, like HungerStation), each marked
+        // "Ad"; nothing when there are none for this address.
+        'banners' => const [SliverToBoxAdapter(child: HomeAdCarousel())],
+        // The personal part of Home (customer app "Browse & menu"), each
+        // hidden when it has nothing true to show. Built in
+        // home_personal_sections.dart.
+        'recent_searches' => const [SliverToBoxAdapter(child: HomeRecentSearches())],
+        'your_usual' => const [SliverToBoxAdapter(child: HomeYourUsual())],
+        'offers' => const [SliverToBoxAdapter(child: HomeOffersRow())],
+        // The points balance and the restaurants the catalogue marks
+        // promoted (plan F9).
+        'points' => [
+            SliverToBoxAdapter(
+              child: _PromoCarousel(
+                onPointsTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const CustomerRewardsScreen()),
+                ),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.stackLg)),
+          ],
+        'cuisines' => [
+            SliverToBoxAdapter(
+              child: _PromoStories(
+                onCategoryTap: (label, tags) => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => CategoryRestaurantsScreen(categoryLabel: label, tags: tags)),
+                ),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.stackLg)),
+          ],
+        // Promoted restaurants from the ads, each marked "Ad"; nothing when
+        // none.
+        'picked_for_you' => [
+            SliverToBoxAdapter(
+              child: PickedForYouRow(
+                header: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+                  child: Text(tr('Picked for you'), style: Theme.of(context).textTheme.titleMedium),
+                ),
+              ),
+            ),
+          ],
+        // Only delivered orders (TL-060), up to ten, one per restaurant
+        // (plan F7), for a signed-in customer; nothing at all otherwise.
+        'order_again' => const [SliverToBoxAdapter(child: HomeOrderAgain())],
+        _ => null,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -114,61 +198,12 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.stackMd),
           ),
-          // Promoted banners (owner request, like HungerStation), each marked
-          // "Ad"; nothing when there are none for this address.
-          const SliverToBoxAdapter(child: HomeAdCarousel()),
-          // The personal part of Home (customer app "Browse & menu"), each
-          // hidden when it has nothing true to show: recent searches, "Your
-          // usual" and the Offers row. Built in home_personal_sections.dart.
-          const SliverToBoxAdapter(child: HomeRecentSearches()),
-          const SliverToBoxAdapter(child: HomeYourUsual()),
-          const SliverToBoxAdapter(child: HomeOffersRow()),
-          // The offers carousel (plan F9): the points balance and the
-          // restaurants the catalogue marks promoted. The filter chips are
-          // above the list now, and only real ones (plan F5).
-          SliverToBoxAdapter(
-            child: _PromoCarousel(
-              onPointsTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const CustomerRewardsScreen(),
-                ),
-              ),
-            ),
-          ),
-          const SliverToBoxAdapter(
-            child: SizedBox(height: TastySpacing.stackLg),
-          ),
-          SliverToBoxAdapter(
-            child: _PromoStories(
-              onCategoryTap: (label, tags) => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => CategoryRestaurantsScreen(
-                    categoryLabel: label,
-                    tags: tags,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SliverToBoxAdapter(
-            child: SizedBox(height: TastySpacing.stackLg),
-          ),
-          // Promoted restaurants from the ads, each marked "Ad"; nothing when
-          // none.
-          SliverToBoxAdapter(
-            child: PickedForYouRow(
-              header: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
-                child: Text(tr('Picked for you'), style: Theme.of(context).textTheme.titleMedium),
-              ),
-            ),
-          ),
-          /*
-           * "Order again" is a claim about what this person has ordered: only
-           * delivered orders (TL-060), up to ten, one per restaurant (plan
-           * F7), for a signed-in customer; nothing at all otherwise.
-           */
-          const SliverToBoxAdapter(child: HomeOrderAgain()),
+          // The rows between the search and the restaurant list, in the
+          // order the team set on the console (Marketing, "Customer app Home,
+          // in order"); a row switched off there is not shown. Without an
+          // answer from the server, the app's own order below. Each row still
+          // hides itself when it has nothing true to show.
+          ..._orderedRows(context),
           SliverToBoxAdapter(
             child: _SectionHeader(
               title: tr('All Restaurants'),

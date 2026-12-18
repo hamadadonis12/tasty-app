@@ -259,6 +259,21 @@ void main() {
       expect(find.byKey(const Key('plus-coming-soon')), findsNothing);
     });
 
+    testWidgets('a new customer can start the free trial once it is switched on', (tester) async {
+      await signedInSession(FakeBackend());
+      final plus = FakePlusRepository(answer: const PlusOverview(plans: [plan], trialDays: 14));
+      installFakePlus(plus);
+      await pump(tester, const PlusScreen());
+
+      expect(find.text('Try Plus free for 14 days'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('plus-trial')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(plus.calls, contains('trial:p1'));
+      expect(find.byKey(const Key('plus-trial')), findsNothing);
+    });
+
     testWidgets('a member sees the end date, and cancelling keeps Plus to that date', (tester) async {
       await signedInSession(FakeBackend());
       final plus = FakePlusRepository(

@@ -282,4 +282,33 @@ final class TastyLifePlusTest extends TestCase
             ->assertOk()->assertJsonPath('data.payments_enabled', true)->assertJsonPath('data.provider_connected', true);
         $this->assertTrue(AuditLog::query()->where('action', 'settings.plus.changed')->exists());
     }
+
+    #[Test]
+    public function a_new_customer_starts_the_free_trial_once_while_it_is_switched_on(): void
+    {
+        // Off by default: nothing offered, and the endpoint refuses.
+        $this->actingAs($this->customerUser())->getJson('/api/v1/customer/plus')
+            ->assertOk()->assertJsonPath('data.trial.available', false)->assertJsonPath('data.trial.days', 0);
+        $this->actingAs($this->customerUser())->postJson('/api/v1/customer/plus/trial', ['plan_id' => $this->plan->public_id])->assertNotFound();
+
+        $this->actingAs($this->admin)->patchJson('/api/v1/admin/plus/settings', ['trial_days' => 14])->assertOk()->assertJsonPath('data.trial_days', 14);
+        $this->actingAs($this->customerUser())->getJson('/api/v1/customer/plus')
+            ->assertJsonPath('data.trial.available', true)->assertJsonPath('data.trial.days', 14);
+
+        $this->actingAs($this->customerUser())->postJson('/api/v1/customer/plus/trial', ['plan_id' => $this->plan->public_id])
+            ->assertCreated()
+            ->assertJsonPath('data.subscription.source', 'trial')
+            ->assertJsonPath('data.subscription.status', 'active')
+            ->assertJsonPath('data.subscription.renews', false)
+            ->assertJsonPath('data.trial.available', false);
+
+        $sub = PlusSubscription::query()->where('customer_id', $this->customer->id)->sole();
+        $this->assertSame('2026-12-17', $sub->ends_at->toDateString());
+        $this->assertSame(0, (int) $sub->price_minor);
+        $this->assertTrue(AuditLog::query()->where('action', 'plus.trial_started')->exists());
+
+        // Once only, also after it ends.
+        $sub->update(['status' => PlusSubscription::EXPIRED]);
+        $this->actingAs($this->customerUser())->postJson('/api/v1/customer/plus/trial', ['plan_id' => $this->plan->public_id])->assertUnprocessable();
+    }
 }

@@ -34,6 +34,10 @@ class ApiPlusRepository implements PlusRepository, OfferZoneRepository {
   }
 
   @override
+  Future<Result<PlusOverview>> startTrial({required String planId}) async =>
+      _overview(await _client.post('/customer/plus/trial', body: {'plan_id': planId}));
+
+  @override
   Future<Result<PlusOverview>> cancel() async => _overview(await _client.post('/customer/plus/cancel'));
 
   @override

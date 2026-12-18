@@ -45,16 +45,44 @@ export default async function PlusPage() {
       </ActionPanel>} />
       <PlusTabs t={t} current="plans" />
 
-      <Card title={t("plus.settings")} description={t("plus.settingsNote")}>
-        <ActionForm action={savePlusSettings} submitLabel={t("common.save")} className="grid gap-3 text-sm md:grid-cols-4">
-          <label className="flex items-center gap-2 text-sm md:col-span-4">
-            <input type="checkbox" name="payments_enabled" defaultChecked={settings.payments_enabled} />
-            <span>{t("plus.paymentsEnabled")}</span>
-            {settings.provider_connected ? <Pill tone="good">{t("plus.providerConnected")}</Pill> : <Pill tone="warn">{t("plus.noProvider")}</Pill>}
-          </label>
-          <Field label={t("plus.reminderDays")} name="reminder_days" type="number" defaultValue={settings.reminder_days} required />
-          <Field label={t("plus.graceDays")} name="renewal_grace_days" type="number" defaultValue={settings.renewal_grace_days} required />
-          <Field label={t("plus.paymentWait")} name="payment_wait_minutes" type="number" defaultValue={settings.payment_wait_minutes} required />
+      <Card title={t("plus.payments")} description={t("plus.settingsNote")}>
+        <ActionForm action={savePlusSettings} submitLabel={t("common.save")} className="grid gap-4 text-sm lg:grid-cols-2 [&>*]:min-w-0 [&>button]:justify-self-start lg:[&>button]:col-span-2 lg:[&>p]:col-span-2">
+          <div className="divide-y divide-line rounded-xl border border-line">
+            <label className="flex items-center justify-between gap-4 px-4 py-3">
+              <span>
+                <span className="block font-semibold text-ink">{t("plus.canJoin")}</span>
+                <span className="block text-xs text-black/60">{t("plus.paymentsEnabled")}</span>
+                <span className="mt-1 inline-block">{settings.provider_connected ? <Pill tone="good">{t("plus.providerConnected")}</Pill> : <Pill tone="warn">{t("plus.noProvider")}</Pill>}</span>
+              </span>
+              <input type="checkbox" name="payments_enabled" defaultChecked={settings.payments_enabled} className="h-5 w-5 accent-[var(--tl-success)]" />
+            </label>
+            <div className="flex items-center justify-between gap-4 px-4 py-3">
+              <span>
+                <span className="block font-semibold text-ink">{t("plus.mobileMoney")}</span>
+                <span className="block text-xs text-black/60">M-Pesa, Orange Money, Airtel Money</span>
+              </span>
+              <Pill tone={settings.payments_enabled && settings.provider_connected ? "good" : "neutral"}>{settings.payments_enabled && settings.provider_connected ? t("plus.on") : t("plus.off")}</Pill>
+            </div>
+            <div className="flex items-center justify-between gap-4 px-4 py-3">
+              <span>
+                <span className="block font-semibold text-ink">{t("plus.card")}</span>
+                <span className="block text-xs text-black/60">{t("plus.cardNote")}</span>
+              </span>
+              <Pill tone="neutral">{t("plus.off")}</Pill>
+            </div>
+            <label className="flex items-center justify-between gap-4 px-4 py-3">
+              <span>
+                <span className="block font-semibold text-ink">{t("plus.freeTrial")}</span>
+                <span className="block text-xs text-black/60">{t("plus.freeTrialNote")}</span>
+              </span>
+              <input name="trial_days" type="number" min={0} max={60} defaultValue={settings.trial_days ?? 0} aria-label={t("plus.trialDays")} className="w-20 rounded-lg border border-line-strong px-2 py-1 text-right text-sm" />
+            </label>
+          </div>
+          <div className="grid content-start gap-3 sm:grid-cols-3 lg:grid-cols-1">
+            <Field label={t("plus.reminderDays")} name="reminder_days" type="number" defaultValue={settings.reminder_days} required />
+            <Field label={t("plus.graceDays")} name="renewal_grace_days" type="number" defaultValue={settings.renewal_grace_days} required />
+            <Field label={t("plus.paymentWait")} name="payment_wait_minutes" type="number" defaultValue={settings.payment_wait_minutes} required />
+          </div>
         </ActionForm>
         {!settings.payments_enabled || !settings.provider_connected ? <p className="mt-2 text-xs text-black/60">{t("plus.comingSoonNote")}</p> : null}
       </Card>

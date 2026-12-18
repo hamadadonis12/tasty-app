@@ -21,4 +21,7 @@ return [
     'renewal_grace_days' => 3,
     // Minutes a first payment may take before the request lapses.
     'payment_wait_minutes' => 30,
+    // Days of free Plus a new customer can start from the app, once; 0 =
+    // off. Off by default: an administrator turns it on.
+    'trial_days' => 0,
 ];

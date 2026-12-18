@@ -12,6 +12,7 @@ use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * The console's "App settings" page (enterprise gaps A8): what the apps
@@ -50,6 +51,10 @@ final class AppSettingsController extends Controller
             'support.email' => ['sometimes', 'nullable', 'email', 'max:160'],
             'support.whatsapp' => ['sometimes', 'nullable', 'string', 'max:32'],
             'versions' => ['sometimes', 'array'],
+            // Every Home row once, in the order wanted.
+            'home_rows' => ['sometimes', 'array', 'size:'.count(ClientConfig::HOME_ROWS)],
+            'home_rows.*.key' => ['required_with:home_rows', 'string', 'distinct', Rule::in(ClientConfig::HOME_ROWS)],
+            'home_rows.*.on' => ['required_with:home_rows', 'boolean'],
         ];
         foreach (ClientConfig::APPS as $app) {
             foreach (ClientConfig::PLATFORMS as $platform) {

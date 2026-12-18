@@ -116,12 +116,14 @@ export async function savePlusSettings(_s: PlusResult | null, form: FormData): P
   const reminder = whole(form, "reminder_days");
   const grace = whole(form, "renewal_grace_days");
   const wait = whole(form, "payment_wait_minutes");
-  if (reminder === null || grace === null || wait === null) return refuse("plus.checkNumbers");
+  const trial = form.has("trial_days") ? whole(form, "trial_days") : 0;
+  if (reminder === null || grace === null || wait === null || trial === null) return refuse("plus.checkNumbers");
   return send(form, "/admin/plus/settings", "PATCH", {
     payments_enabled: on(form, "payments_enabled"),
     reminder_days: reminder,
     renewal_grace_days: grace,
     payment_wait_minutes: wait,
+    ...(form.has("trial_days") ? { trial_days: trial } : {}),
   }, "ops.saved", ["/plus"]);
 }
 

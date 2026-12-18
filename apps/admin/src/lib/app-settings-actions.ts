@@ -146,3 +146,26 @@ export async function addIncidentUpdate(_state: SettingsResult | null, form: For
   revalidatePath("/status-page");
   return { ok: true, message: t("statusPage.updateAdded") };
 }
+
+/** The order and on/off of the customer app's Home rows (Marketing page). */
+export async function saveHomeRows(_state: SettingsResult | null, form: FormData): Promise<SettingsResult> {
+  const t = await getT();
+  let rows: { key: string; on: boolean }[];
+  try {
+    const parsed: unknown = JSON.parse(text(form, "home_rows"));
+    if (!Array.isArray(parsed)) throw new Error("not a list");
+    rows = parsed.map((row: { key?: unknown; on?: unknown }) => ({ key: String(row.key), on: row.on === true }));
+  } catch {
+    return { ok: false, message: t("ops.failed") };
+  }
+
+  try {
+    await api("/admin/app-settings", { method: "PUT", body: { home_rows: rows } });
+  } catch (error) {
+    return await failure(error);
+  }
+
+  revalidatePath("/marketing");
+  revalidatePath("/app-settings");
+  return { ok: true, message: t("homeRows.saved") };
+}

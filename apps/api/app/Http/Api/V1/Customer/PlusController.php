@@ -8,6 +8,7 @@ use App\Application\Growth\LoyaltyProgramme;
 use App\Application\Growth\PlusBenefits;
 use App\Application\Growth\PlusMembership;
 use App\Application\Growth\PlusPlans;
+use App\Application\Growth\PlusSettings;
 use App\Domain\Payments\PaymentMethod;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -63,6 +64,23 @@ final class PlusController extends Controller
     }
 
     /**
+     * Start the free trial (once, for a customer who never had Plus), while
+     * an administrator has it switched on: `trial.available` says so.
+     */
+    public function trial(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['plan_id' => ['required', 'uuid']]);
+
+        $customer = $this->customer($request);
+        $plan = PlusPlan::query()->where('public_id', $validated['plan_id'])->where('active', true)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        $this->membership->startTrial($customer, $plan);
+
+        return ApiResponse::data($this->present((int) $customer->id), status: 201);
+    }
+
+    /**
      * Cancel: nothing more is charged, and the benefits last until the end
      * of the period already paid for (or given).
      */
@@ -114,6 +132,11 @@ final class PlusController extends Controller
             'payments' => [
                 'available' => $canPay,
                 'methods' => $canPay ? array_map(fn (PaymentMethod $m): string => $m->value, PaymentMethod::cases()) : [],
+            ],
+            // The free trial a new customer can start once (POST plus/trial).
+            'trial' => [
+                'available' => $sub === null && $this->membership->trialAvailable($customerId),
+                'days' => app(PlusSettings::class)->all()['trial_days'],
             ],
         ];
     }

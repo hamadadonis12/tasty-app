@@ -210,10 +210,12 @@ class PlusSubscriptionInfo {
 /// Everything the Plus page shows (`GET /customer/plus`).
 @immutable
 class PlusOverview {
-  const PlusOverview({this.plans = const [], this.subscription, this.paymentsAvailable = false, this.methods = const []});
+  const PlusOverview({this.plans = const [], this.subscription, this.paymentsAvailable = false, this.methods = const [], this.trialDays = 0});
 
   factory PlusOverview.fromJson(Map<String, dynamic> json) {
     final payments = (json['payments'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+    final trial = (json['trial'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+    final days = trial['days'];
     return PlusOverview(
       plans: [
         for (final row in ((json['plans'] as List?) ?? const []))
@@ -222,6 +224,8 @@ class PlusOverview {
       subscription: PlusSubscriptionInfo.fromJson(json['subscription']),
       paymentsAvailable: payments['available'] == true,
       methods: ((payments['methods'] as List?) ?? const []).whereType<String>().toList(growable: false),
+      // Days of the free trial this customer can start now; 0 = none.
+      trialDays: trial['available'] == true && days is int && days > 0 ? days : 0,
     );
   }
 
@@ -233,6 +237,9 @@ class PlusOverview {
 
   /// The mobile-money networks that can be used ('mpesa', 'orange_money', 'airtel_money').
   final List<String> methods;
+
+  /// Days of free Plus this customer can start once; 0 when not offered.
+  final int trialDays;
 
   bool get isMember => subscription?.isActive ?? false;
 }

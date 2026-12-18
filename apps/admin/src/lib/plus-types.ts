@@ -38,6 +38,8 @@ export type PlusSettings = {
   reminder_days: number;
   renewal_grace_days: number;
   payment_wait_minutes: number;
+  /** Days of free Plus a new customer can start in the app; 0 = off. */
+  trial_days?: number;
   provider_connected: boolean;
 };
 

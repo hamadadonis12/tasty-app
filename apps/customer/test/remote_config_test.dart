@@ -60,6 +60,16 @@ void main() {
       expect(config.refreshAfter, const Duration(seconds: 120));
     });
 
+    test('the Home rows come in the order the console set, and unknown types are dropped', () {
+      final config = RemoteConfig.fromJson({
+        'home': {
+          'rows': ['order_again', 'banners', 3, 'cuisines'],
+        },
+      });
+      expect(config.homeRows, ['order_again', 'banners', 'cuisines']);
+      expect(RemoteConfig.fromJson(const {}).homeRows, isNull);
+    });
+
     test('a store link that is not https is ignored', () {
       final config = RemoteConfig.fromJson({'update': {'status': 'force', 'store_url': 'http://evil.test'}});
       expect(config.update, UpdateStatus.force);

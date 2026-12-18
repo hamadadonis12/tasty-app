@@ -89,6 +89,7 @@ final class PlusController extends Controller
             'reminder_days' => ['sometimes', 'integer', 'min:0', 'max:14'],
             'renewal_grace_days' => ['sometimes', 'integer', 'min:0', 'max:14'],
             'payment_wait_minutes' => ['sometimes', 'integer', 'min:5', 'max:1440'],
+            'trial_days' => ['sometimes', 'integer', 'min:0', 'max:60'],
         ]);
 
         return ApiResponse::data($this->presentSettings($this->settings->save($validated, $request->user())));
@@ -200,7 +201,7 @@ final class PlusController extends Controller
     }
 
     /**
-     * @param  array{payments_enabled: bool, reminder_days: int, renewal_grace_days: int, payment_wait_minutes: int}  $settings
+     * @param  array{payments_enabled: bool, reminder_days: int, renewal_grace_days: int, payment_wait_minutes: int, trial_days: int}  $settings
      * @return array<string, mixed>
      */
     private function presentSettings(array $settings): array

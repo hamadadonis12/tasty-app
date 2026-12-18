@@ -25,9 +25,16 @@ final class ClientConfig
 
     public const PLATFORMS = ['android', 'ios'];
 
+    /**
+     * The rows of the customer app's Home that the console can order and
+     * switch off (admin design 2027, Marketing). The restaurant list always
+     * comes last and is not one of them.
+     */
+    public const HOME_ROWS = ['banners', 'recent_searches', 'your_usual', 'offers', 'points', 'cuisines', 'picked_for_you', 'order_again'];
+
     private const KEY = 'client_config';
 
-    private const CACHE_KEY = 'client-config:v1';
+    private const CACHE_KEY = 'client-config:v2';
 
     public function __construct(
         private readonly PlatformSettings $settings,
@@ -37,7 +44,7 @@ final class ClientConfig
     /**
      * Everything, as stored over the defaults, for the console.
      *
-     * @return array{flags: list<string>, versions: array<string, array<string, array{minimum: string, latest: string, force: bool, store_url: ?string}>>, maintenance: array{customer: bool, driver: bool, message_en: string, message_fr: string, until: ?string}, support: array{phone: ?string, email: ?string, whatsapp: ?string}}
+     * @return array{flags: list<string>, versions: array<string, array<string, array{minimum: string, latest: string, force: bool, store_url: ?string}>>, maintenance: array{customer: bool, driver: bool, message_en: string, message_fr: string, until: ?string}, support: array{phone: ?string, email: ?string, whatsapp: ?string}, home_rows: list<array{key: string, on: bool}>}
      */
     public function settings(): array
     {
@@ -55,8 +62,9 @@ final class ClientConfig
             : $defaults['flags'];
         $merged['flags'] = array_values(array_filter($names, fn ($name): bool => is_string($name) && config("features.flags.{$name}") !== null));
         unset($merged['visible_flags']);
+        $merged['home_rows'] = $this->homeRows((array) ($merged['home_rows'] ?? []));
 
-        /** @var array{flags: list<string>, versions: array<string, array<string, array{minimum: string, latest: string, force: bool, store_url: ?string}>>, maintenance: array{customer: bool, driver: bool, message_en: string, message_fr: string, until: ?string}, support: array{phone: ?string, email: ?string, whatsapp: ?string}} $merged */
+        /** @var array{flags: list<string>, versions: array<string, array<string, array{minimum: string, latest: string, force: bool, store_url: ?string}>>, maintenance: array{customer: bool, driver: bool, message_en: string, message_fr: string, until: ?string}, support: array{phone: ?string, email: ?string, whatsapp: ?string}, home_rows: list<array{key: string, on: bool}>} $merged */
         return $merged;
     }
 
@@ -95,6 +103,15 @@ final class ClientConfig
             $changes['visible_flags'] = $visible;
         }
 
+        if (array_key_exists('home_rows', $changes)) {
+            // Stored as key => position and on/off: a map merges cleanly.
+            $rows = [];
+            foreach (array_values((array) $changes['home_rows']) as $position => $row) {
+                $rows[(string) $row['key']] = ['position' => $position, 'on' => (bool) $row['on']];
+            }
+            $changes['home_rows'] = $rows;
+        }
+
         $this->settings->put(self::KEY, [], $changes, $by);
         Cache::forget(self::CACHE_KEY);
     }
@@ -120,6 +137,7 @@ final class ClientConfig
                 'versions' => $settings['versions'],
                 'maintenance' => $settings['maintenance'],
                 'support' => $settings['support'],
+                'home_rows' => array_values(array_map(fn (array $row): string => $row['key'], array_filter($settings['home_rows'], fn (array $row): bool => $row['on']))),
             ];
         });
 
@@ -154,8 +172,33 @@ final class ClientConfig
                 'until' => $maintenance['until'] ?? null,
             ],
             'support' => $base['support'],
+            // The Home rows to show, in order; a row not listed is hidden.
+            'home' => ['rows' => $base['home_rows']],
             'refresh_after_seconds' => max(60, (int) config('client_config.cache_seconds', 60)),
         ];
+    }
+
+    /**
+     * Every known Home row in its saved order, a row never saved after the
+     * others, switched on.
+     *
+     * @param  array<mixed>  $stored
+     * @return list<array{key: string, on: bool}>
+     */
+    private function homeRows(array $stored): array
+    {
+        $rows = [];
+        foreach (self::HOME_ROWS as $index => $key) {
+            $saved = is_array($stored[$key] ?? null) ? $stored[$key] : [];
+            $rows[] = [
+                'key' => $key,
+                'on' => (bool) ($saved['on'] ?? true),
+                'position' => is_numeric($saved['position'] ?? null) ? (int) $saved['position'] : 100 + $index,
+            ];
+        }
+        usort($rows, fn (array $a, array $b): int => $a['position'] <=> $b['position']);
+
+        return array_map(fn (array $row): array => ['key' => $row['key'], 'on' => $row['on']], $rows);
     }
 
     /** @return array<string, mixed> */

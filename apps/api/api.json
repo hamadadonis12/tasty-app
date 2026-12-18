@@ -9365,6 +9365,10 @@
                                                                     "type": "array",
                                                                     "items": {}
                                                                 },
+                                                                "by_cuisine": {
+                                                                    "type": "array",
+                                                                    "items": {}
+                                                                },
                                                                 "delivery_time": {
                                                                     "type": "object",
                                                                     "properties": {
@@ -9439,6 +9443,7 @@
                                                                 "average_order_value",
                                                                 "customers",
                                                                 "top_restaurants",
+                                                                "by_cuisine",
                                                                 "delivery_time",
                                                                 "cancellation_reasons"
                                                             ]
@@ -9613,13 +9618,32 @@
                                                                                 "email",
                                                                                 "whatsapp"
                                                                             ]
+                                                                        },
+                                                                        "home_rows": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "key": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "on": {
+                                                                                        "type": "boolean"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "key",
+                                                                                    "on"
+                                                                                ]
+                                                                            }
                                                                         }
                                                                     },
                                                                     "required": [
                                                                         "flags",
                                                                         "versions",
                                                                         "maintenance",
-                                                                        "support"
+                                                                        "support",
+                                                                        "home_rows"
                                                                     ]
                                                                 },
                                                                 "known_flags": {
@@ -9781,6 +9805,19 @@
                                                                                 "whatsapp"
                                                                             ]
                                                                         },
+                                                                        "home": {
+                                                                            "type": "object",
+                                                                            "description": "The Home rows to show, in order; a row not listed is hidden.",
+                                                                            "properties": {
+                                                                                "rows": {
+                                                                                    "type": "array",
+                                                                                    "items": {}
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "rows"
+                                                                            ]
+                                                                        },
                                                                         "refresh_after_seconds": {}
                                                                     },
                                                                     "required": [
@@ -9789,6 +9826,7 @@
                                                                         "update",
                                                                         "maintenance",
                                                                         "support",
+                                                                        "home",
                                                                         "refresh_after_seconds"
                                                                     ]
                                                                 }
@@ -9921,6 +9959,33 @@
                                         "items": {
                                             "type": "string"
                                         }
+                                    },
+                                    "home_rows": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "key": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "banners",
+                                                        "recent_searches",
+                                                        "your_usual",
+                                                        "offers",
+                                                        "points",
+                                                        "cuisines",
+                                                        "picked_for_you",
+                                                        "order_again"
+                                                    ]
+                                                },
+                                                "on": {
+                                                    "type": "boolean"
+                                                }
+                                            }
+                                        },
+                                        "minItems": 8,
+                                        "maxItems": 8,
+                                        "uniqueItems": true
                                     }
                                 }
                             }
@@ -10043,13 +10108,32 @@
                                                                                 "email",
                                                                                 "whatsapp"
                                                                             ]
+                                                                        },
+                                                                        "home_rows": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "key": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "on": {
+                                                                                        "type": "boolean"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "key",
+                                                                                    "on"
+                                                                                ]
+                                                                            }
                                                                         }
                                                                     },
                                                                     "required": [
                                                                         "flags",
                                                                         "versions",
                                                                         "maintenance",
-                                                                        "support"
+                                                                        "support",
+                                                                        "home_rows"
                                                                     ]
                                                                 },
                                                                 "known_flags": {
@@ -10211,6 +10295,19 @@
                                                                                 "whatsapp"
                                                                             ]
                                                                         },
+                                                                        "home": {
+                                                                            "type": "object",
+                                                                            "description": "The Home rows to show, in order; a row not listed is hidden.",
+                                                                            "properties": {
+                                                                                "rows": {
+                                                                                    "type": "array",
+                                                                                    "items": {}
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "rows"
+                                                                            ]
+                                                                        },
                                                                         "refresh_after_seconds": {}
                                                                     },
                                                                     "required": [
@@ -10219,6 +10316,7 @@
                                                                         "update",
                                                                         "maintenance",
                                                                         "support",
+                                                                        "home",
                                                                         "refresh_after_seconds"
                                                                     ]
                                                                 }
@@ -21330,6 +21428,19 @@
                                                                         "whatsapp"
                                                                     ]
                                                                 },
+                                                                "home": {
+                                                                    "type": "object",
+                                                                    "description": "The Home rows to show, in order; a row not listed is hidden.",
+                                                                    "properties": {
+                                                                        "rows": {
+                                                                            "type": "array",
+                                                                            "items": {}
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "rows"
+                                                                    ]
+                                                                },
                                                                 "refresh_after_seconds": {}
                                                             },
                                                             "required": [
@@ -21338,6 +21449,7 @@
                                                                 "update",
                                                                 "maintenance",
                                                                 "support",
+                                                                "home",
                                                                 "refresh_after_seconds"
                                                             ]
                                                         }
@@ -85751,12 +85863,29 @@
                                                                         "available",
                                                                         "methods"
                                                                     ]
+                                                                },
+                                                                "trial": {
+                                                                    "type": "object",
+                                                                    "description": "The free trial a new customer can start once (POST plus/trial).",
+                                                                    "properties": {
+                                                                        "available": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "days": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "available",
+                                                                        "days"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
                                                                 "plans",
                                                                 "subscription",
-                                                                "payments"
+                                                                "payments",
+                                                                "trial"
                                                             ]
                                                         }
                                                     ]
@@ -86024,12 +86153,29 @@
                                                                         "available",
                                                                         "methods"
                                                                     ]
+                                                                },
+                                                                "trial": {
+                                                                    "type": "object",
+                                                                    "description": "The free trial a new customer can start once (POST plus/trial).",
+                                                                    "properties": {
+                                                                        "available": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "days": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "available",
+                                                                        "days"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
                                                                 "plans",
                                                                 "subscription",
-                                                                "payments"
+                                                                "payments",
+                                                                "trial"
                                                             ]
                                                         }
                                                     ]
@@ -86092,6 +86238,298 @@
                     },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
+        "/customer/plus/trial": {
+            "post": {
+                "operationId": "customer.plus.trial",
+                "summary": "Start the free trial (once, for a customer who never had Plus), while\nan administrator has it switched on: `trial.available` says so",
+                "tags": [
+                    "Plus"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "plan_id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                    }
+                                },
+                                "required": [
+                                    "plan_id"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "plans": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "code": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "description": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "price_minor": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "currency": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "period_days": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "benefits": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "free_delivery": {
+                                                                                        "type": "boolean"
+                                                                                    },
+                                                                                    "free_delivery_min_order_minor": {},
+                                                                                    "free_deliveries_per_month": {},
+                                                                                    "free_delivery_limited_area": {
+                                                                                        "type": "boolean"
+                                                                                    },
+                                                                                    "waives": {
+                                                                                        "type": "array",
+                                                                                        "items": {}
+                                                                                    },
+                                                                                    "points_multiplier_percent": {},
+                                                                                    "other_perks": {
+                                                                                        "type": [
+                                                                                            "string",
+                                                                                            "null"
+                                                                                        ]
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "free_delivery",
+                                                                                    "free_delivery_min_order_minor",
+                                                                                    "free_deliveries_per_month",
+                                                                                    "free_delivery_limited_area",
+                                                                                    "waives",
+                                                                                    "points_multiplier_percent",
+                                                                                    "other_perks"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "code",
+                                                                            "name",
+                                                                            "description",
+                                                                            "price_minor",
+                                                                            "currency",
+                                                                            "period_days",
+                                                                            "benefits"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "subscription": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "The customer's membership, or null. `status`: `active` (giving\nbenefits now) or `pending_payment` (waiting for the phone).\n`source`: `paid`, `trial` or `gift`. `renews`: true when the\nnext period will be asked for at `ends_at`; false when it ends\nthen (cancelled, a trial or a gift, or paying is off).",
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "status": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "source": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "plan": {
+                                                                            "type": [
+                                                                                "object",
+                                                                                "null"
+                                                                            ],
+                                                                            "properties": {
+                                                                                "id": {
+                                                                                    "type": "string"
+                                                                                },
+                                                                                "name": {
+                                                                                    "type": "string"
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "id",
+                                                                                "name"
+                                                                            ]
+                                                                        },
+                                                                        "starts_at": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "ends_at": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "cancelled": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "renews": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "free_deliveries_used_this_month": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "status",
+                                                                        "source",
+                                                                        "plan",
+                                                                        "starts_at",
+                                                                        "ends_at",
+                                                                        "cancelled",
+                                                                        "renews",
+                                                                        "free_deliveries_used_this_month"
+                                                                    ]
+                                                                },
+                                                                "payments": {
+                                                                    "type": "object",
+                                                                    "description": "Whether the app may offer to pay. False: \"Coming soon\".",
+                                                                    "properties": {
+                                                                        "available": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "methods": {
+                                                                            "type": "array",
+                                                                            "items": {}
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "available",
+                                                                        "methods"
+                                                                    ]
+                                                                },
+                                                                "trial": {
+                                                                    "type": "object",
+                                                                    "description": "The free trial a new customer can start once (POST plus/trial).",
+                                                                    "properties": {
+                                                                        "available": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "days": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "available",
+                                                                        "days"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "plans",
+                                                                "subscription",
+                                                                "payments",
+                                                                "trial"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
@@ -86283,12 +86721,29 @@
                                                                         "available",
                                                                         "methods"
                                                                     ]
+                                                                },
+                                                                "trial": {
+                                                                    "type": "object",
+                                                                    "description": "The free trial a new customer can start once (POST plus/trial).",
+                                                                    "properties": {
+                                                                        "available": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "days": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "available",
+                                                                        "days"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
                                                                 "plans",
                                                                 "subscription",
-                                                                "payments"
+                                                                "payments",
+                                                                "trial"
                                                             ]
                                                         }
                                                     ]
@@ -87339,6 +87794,11 @@
                                         "type": "integer",
                                         "minimum": 5,
                                         "maximum": 1440
+                                    },
+                                    "trial_days": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 60
                                     }
                                 }
                             }

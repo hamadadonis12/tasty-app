@@ -7158,6 +7158,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/plus/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the free trial (once, for a customer who never had Plus), while
+         *     an administrator has it switched on: `trial.available` says so
+         */
+        post: operations["customer.plus.trial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/plus/cancel": {
         parameters: {
             query?: never;
@@ -13050,6 +13070,7 @@ export interface operations {
                                 new_percent: number | null;
                             };
                             top_restaurants: unknown[];
+                            by_cuisine: unknown[];
                             delivery_time: {
                                 orders: number;
                                 average_minutes: number | null;
@@ -13130,6 +13151,10 @@ export interface operations {
                                     email: string | null;
                                     whatsapp: string | null;
                                 };
+                                home_rows: {
+                                    key: string;
+                                    on: boolean;
+                                }[];
                             };
                             /** @description Every flag the server knows, to choose which the apps see. */
                             known_flags: {
@@ -13170,6 +13195,10 @@ export interface operations {
                                     phone: string | null;
                                     email: string | null;
                                     whatsapp: string | null;
+                                };
+                                /** @description The Home rows to show, in order; a row not listed is hidden. */
+                                home: {
+                                    rows: unknown[];
                                 };
                                 refresh_after_seconds: unknown;
                             };
@@ -13225,6 +13254,11 @@ export interface operations {
                         whatsapp?: string | null;
                     };
                     versions?: string[];
+                    home_rows?: {
+                        /** @enum {string} */
+                        key?: "banners" | "recent_searches" | "your_usual" | "offers" | "points" | "cuisines" | "picked_for_you" | "order_again";
+                        on?: boolean;
+                    }[];
                 };
             };
         };
@@ -13260,6 +13294,10 @@ export interface operations {
                                     email: string | null;
                                     whatsapp: string | null;
                                 };
+                                home_rows: {
+                                    key: string;
+                                    on: boolean;
+                                }[];
                             };
                             /** @description Every flag the server knows, to choose which the apps see. */
                             known_flags: {
@@ -13300,6 +13338,10 @@ export interface operations {
                                     phone: string | null;
                                     email: string | null;
                                     whatsapp: string | null;
+                                };
+                                /** @description The Home rows to show, in order; a row not listed is hidden. */
+                                home: {
+                                    rows: unknown[];
                                 };
                                 refresh_after_seconds: unknown;
                             };
@@ -17890,6 +17932,10 @@ export interface operations {
                                 phone: string | null;
                                 email: string | null;
                                 whatsapp: string | null;
+                            };
+                            /** @description The Home rows to show, in order; a row not listed is hidden. */
+                            home: {
+                                rows: unknown[];
                             };
                             refresh_after_seconds: unknown;
                         };
@@ -44867,6 +44913,11 @@ export interface operations {
                                 available: boolean;
                                 methods: unknown[];
                             };
+                            /** @description The free trial a new customer can start once (POST plus/trial). */
+                            trial: {
+                                available: boolean;
+                                days: string;
+                            };
                         };
                         meta: unknown[];
                     } | {
@@ -44965,6 +45016,11 @@ export interface operations {
                                 available: boolean;
                                 methods: unknown[];
                             };
+                            /** @description The free trial a new customer can start once (POST plus/trial). */
+                            trial: {
+                                available: boolean;
+                                days: string;
+                            };
                         };
                         meta: unknown[];
                     } | {
@@ -44991,6 +45047,117 @@ export interface operations {
             };
             /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "customer.plus.trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    plan_id: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            plans: {
+                                id: string;
+                                code: string;
+                                name: string;
+                                description: string;
+                                price_minor: number;
+                                currency: string;
+                                period_days: number;
+                                benefits: {
+                                    free_delivery: boolean;
+                                    free_delivery_min_order_minor: unknown;
+                                    free_deliveries_per_month: unknown;
+                                    free_delivery_limited_area: boolean;
+                                    waives: unknown[];
+                                    points_multiplier_percent: unknown;
+                                    other_perks: string | null;
+                                };
+                            }[];
+                            /**
+                             * @description The customer's membership, or null. `status`: `active` (giving
+                             *     benefits now) or `pending_payment` (waiting for the phone).
+                             *     `source`: `paid`, `trial` or `gift`. `renews`: true when the
+                             *     next period will be asked for at `ends_at`; false when it ends
+                             *     then (cancelled, a trial or a gift, or paying is off).
+                             */
+                            subscription: {
+                                id: string;
+                                status: string;
+                                source: string;
+                                plan: {
+                                    id: string;
+                                    name: string;
+                                } | null;
+                                starts_at: string | null;
+                                ends_at: string | null;
+                                cancelled: boolean;
+                                renews: boolean;
+                                free_deliveries_used_this_month: string;
+                            } | null;
+                            /** @description Whether the app may offer to pay. False: "Coming soon". */
+                            payments: {
+                                available: boolean;
+                                methods: unknown[];
+                            };
+                            /** @description The free trial a new customer can start once (POST plus/trial). */
+                            trial: {
+                                available: boolean;
+                                days: string;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45070,6 +45237,11 @@ export interface operations {
                             payments: {
                                 available: boolean;
                                 methods: unknown[];
+                            };
+                            /** @description The free trial a new customer can start once (POST plus/trial). */
+                            trial: {
+                                available: boolean;
+                                days: string;
                             };
                         };
                         meta: unknown[];
@@ -45471,6 +45643,7 @@ export interface operations {
                     reminder_days?: number;
                     renewal_grace_days?: number;
                     payment_wait_minutes?: number;
+                    trial_days?: number;
                 };
             };
         };

@@ -12,6 +12,9 @@ abstract class PlusRepository {
   /// paying is not open the server refuses ("coming soon").
   Future<Result<PlusOverview>> join({required String planId, required String method, required String payerPhone, required String idempotencyKey});
 
+  /// Start the free trial (once, for a customer who never had Plus).
+  Future<Result<PlusOverview>> startTrial({required String planId});
+
   /// Cancel: nothing more is charged, the benefits last to the end date.
   Future<Result<PlusOverview>> cancel();
 

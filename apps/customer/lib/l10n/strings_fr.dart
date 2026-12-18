@@ -2592,4 +2592,10 @@ const frenchStrings = <String, String>{
       '{amount} envoyé à {name}',
   '{brand} ending in {last4}':
       '{brand} se terminant par {last4}',
+  'Your free {days} days of Plus have started.':
+      'Vos {days} jours de Plus gratuits ont commencé.',
+  'Try Plus free for {days} days':
+      'Essayez Plus gratuitement pendant {days} jours',
+  'Nothing to pay and nothing renews after. Once per customer.':
+      'Rien à payer et rien ne se renouvelle ensuite. Une fois par client.',
 };

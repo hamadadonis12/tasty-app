@@ -49,6 +49,12 @@ class _PlusScreenState extends State<PlusScreen> {
     _say(failure?.message ?? tr('Approve the payment on your phone to start.'));
   }
 
+  Future<void> _startTrial(PlusController plus, PlusPlanInfo plan, int days) async {
+    final failure = await plus.startTrial(plan.id);
+    if (!mounted) return;
+    _say(failure?.message ?? tr('Your free {days} days of Plus have started.', {'days': '$days'}));
+  }
+
   Future<void> _cancel(PlusController plus, PlusSubscriptionInfo sub) async {
     final end = sub.endsAt == null ? '' : plusDate(sub.endsAt!);
     final ok = await showDialog<bool>(
@@ -145,6 +151,22 @@ class _PlusScreenState extends State<PlusScreen> {
                           key: const Key('plus-no-plans'),
                           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                         ),
+                      // The free trial a new customer can start once, when the
+                      // team switched it on (console, Plus > Payments).
+                      if (sub == null && overview.trialDays > 0 && overview.plans.isNotEmpty) ...[
+                        FilledButton.tonal(
+                          key: const Key('plus-trial'),
+                          onPressed: plus.isBusy ? null : () => _startTrial(plus, overview.plans.first, overview.trialDays),
+                          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                          child: Text(tr('Try Plus free for {days} days', {'days': '${overview.trialDays}'})),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          tr('Nothing to pay and nothing renews after. Once per customer.'),
+                          style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                        const SizedBox(height: TastySpacing.stackMd),
+                      ],
                       for (final plan in overview.plans) ...[
                         _PlanCard(
                           plan: plan,

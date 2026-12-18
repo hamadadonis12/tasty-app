@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ActionForm, Choice, Field } from "@/components/action-form";
 import { LoadFailure } from "@/components/load-failure";
+import { HomeRowsEditor } from "@/components/home-rows-editor";
 import { SegmentBuilder } from "@/components/segment-builder";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { addTestRecipient, archiveSegment, createCampaign, removeTestRecipient } from "@/lib/advanced-actions";
@@ -56,6 +57,11 @@ export default async function MarketingPage() {
   } catch (error) {
     return <LoadFailure what={t("mkt.title")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
   }
+
+  // Only for staff who may change app settings; the page opens without it.
+  const homeRows = await api<{ settings: { home_rows?: { key: string; on: boolean }[] } }>("/admin/app-settings")
+    .then((r) => r.settings.home_rows ?? null)
+    .catch(() => null);
 
   return (
     <>
@@ -122,6 +128,12 @@ export default async function MarketingPage() {
 <ActionPanel label={t("mkt.newSegment")} title={t("mkt.newSegment")}>
         <SegmentBuilder cities={cities} cuisines={cuisines} tiers={tiers} zones={zones} />
       </ActionPanel></div>} />
+
+      {homeRows && (
+        <Card title={t("homeRows.title")} description={t("homeRows.intro")}>
+          <HomeRowsEditor initial={homeRows} />
+        </Card>
+      )}
 
       <Card title={t("mkt.campaigns")}>
         {campaigns.length === 0 ? (

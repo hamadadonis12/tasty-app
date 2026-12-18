@@ -79,6 +79,22 @@ class PlusController extends ChangeNotifier {
     return failure;
   }
 
+  /// Start the free trial. Null when it went through, otherwise the failure.
+  Future<ApiFailure?> startTrial(String planId) async {
+    if (isGuest || _busy) return null;
+    _busy = true;
+    notifyListeners();
+
+    final result = await _repository.startTrial(planId: planId);
+    _busy = false;
+    final failure = result.failureOrNull;
+    final value = result.valueOrNull;
+    if (value != null) _overview = value;
+    notifyListeners();
+    unawaited(_session.refreshLoyalty());
+    return failure;
+  }
+
   /// Cancel. Null when it went through, otherwise the failure to show.
   Future<ApiFailure?> cancel() async {
     if (isGuest || _busy) return null;

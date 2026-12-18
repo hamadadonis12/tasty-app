@@ -1186,5 +1186,6 @@
   "The fleet holds only :amount in this currency.": "La flotte ne détient que :amount dans cette devise.",
   "Running a little late": "Un peu de retard",
   ":restaurant needs a little more time for order :reference. The new time is in the app.": ":restaurant a besoin d'un peu plus de temps pour la commande :reference. La nouvelle heure est dans l'application.",
-  "Only an accepted order, or one being prepared, can be delayed.": "Seule une commande acceptée, ou en préparation, peut être retardée."
+  "Only an accepted order, or one being prepared, can be delayed.": "Seule une commande acceptée, ou en préparation, peut être retardée.",
+  "The free trial is for customers who never had TastyLife Plus.": "L’essai gratuit est réservé aux clients qui n’ont jamais eu TastyLife Plus."
 }

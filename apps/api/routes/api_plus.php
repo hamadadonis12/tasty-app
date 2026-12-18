@@ -27,6 +27,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         // A retried join without a key could prompt the phone twice.
         Route::post('plus/join', [CustomerPlusController::class, 'join'])
             ->middleware(['throttle:account-actions', 'idempotency:required'])->name('plus.join');
+        Route::post('plus/trial', [CustomerPlusController::class, 'trial'])
+            ->middleware('throttle:account-actions')->name('plus.trial');
         Route::post('plus/cancel', [CustomerPlusController::class, 'cancel'])
             ->middleware('throttle:account-actions')->name('plus.cancel');
         // A free-delivery voucher bought with points.

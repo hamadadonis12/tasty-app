@@ -152,6 +152,73 @@ final class PlusMembership
     }
 
     /**
+     * Whether this customer may start the free trial from the app: it is
+     * switched on, and they never had Plus in any form.
+     */
+    public function trialAvailable(int $customerId): bool
+    {
+        return $this->settings->all()['trial_days'] > 0
+            && ! PlusSubscription::query()->where('customer_id', $customerId)->exists();
+    }
+
+    /**
+     * A new customer starts the free trial from the app, once: Plus for the
+     * days an administrator set, nothing to pay, nothing renewed after.
+     * Audited.
+     */
+    public function startTrial(Customer $customer, PlusPlan $plan): PlusSubscription
+    {
+        $days = $this->settings->all()['trial_days'];
+        if ($days <= 0 || ! $plan->active) {
+            throw DomainException::of(ErrorCode::NotFound);
+        }
+
+        try {
+            return DB::transaction(function () use ($customer, $plan, $days): PlusSubscription {
+                DB::table('customers')->where('id', $customer->id)->lockForUpdate()->first();
+
+                if (PlusSubscription::query()->where('customer_id', $customer->id)->exists()) {
+                    throw DomainException::of(ErrorCode::ValidationFailed, [
+                        'plan_id' => [__('The free trial is for customers who never had TastyLife Plus.')],
+                    ]);
+                }
+
+                $endsAt = CarbonImmutable::now()->addDays($days);
+                $sub = PlusSubscription::query()->create([
+                    'customer_id' => $customer->id,
+                    'plus_plan_id' => $plan->id,
+                    'status' => PlusSubscription::ACTIVE,
+                    'source' => PlusSubscription::TRIAL,
+                    'starts_at' => now(),
+                    'ends_at' => $endsAt,
+                    'price_minor' => 0,
+                    'currency' => $plan->currency,
+                    'note' => 'Free trial started in the app',
+                ]);
+
+                $this->audit->record('plus.trial_started', $sub, null, null, null, [
+                    'customer' => $customer->public_id, 'plan' => $plan->code, 'days' => $days, 'ends_at' => $endsAt->toIso8601String(),
+                ]);
+
+                $this->tell($customer, [
+                    EventBus::translatable('Welcome to TastyLife Plus'),
+                    EventBus::translatable('Your TastyLife Plus is on until :date. Enjoy free delivery and extra points.'),
+                ], ['date' => $endsAt->setTimezone('Africa/Kinshasa')->format('d/m/Y')], $sub);
+
+                return $sub;
+            });
+        } catch (QueryException $e) {
+            if (($e->errorInfo[0] ?? null) === '23505') {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'plan_id' => [__('You are already a TastyLife Plus member.')],
+                ]);
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
      * An administrator gives Plus: a trial or a gift, until a date. Audited.
      */
     public function grant(Customer $customer, PlusPlan $plan, string $source, CarbonImmutable $endsAt, User $actor, ?string $note): PlusSubscription

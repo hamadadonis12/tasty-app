@@ -19,7 +19,7 @@ final class PlusSettings
 
     public function __construct(private readonly PlatformSettings $settings) {}
 
-    /** @return array{payments_enabled: bool, reminder_days: int, renewal_grace_days: int, payment_wait_minutes: int} */
+    /** @return array{payments_enabled: bool, reminder_days: int, renewal_grace_days: int, payment_wait_minutes: int, trial_days: int} */
     public function all(): array
     {
         $raw = $this->settings->get(self::KEY, (array) config('plus'));
@@ -29,12 +29,13 @@ final class PlusSettings
             'reminder_days' => max(0, (int) ($raw['reminder_days'] ?? 3)),
             'renewal_grace_days' => max(0, (int) ($raw['renewal_grace_days'] ?? 3)),
             'payment_wait_minutes' => max(5, (int) ($raw['payment_wait_minutes'] ?? 30)),
+            'trial_days' => min(60, max(0, (int) ($raw['trial_days'] ?? 0))),
         ];
     }
 
     /**
      * @param  array<string, mixed>  $changes
-     * @return array{payments_enabled: bool, reminder_days: int, renewal_grace_days: int, payment_wait_minutes: int}
+     * @return array{payments_enabled: bool, reminder_days: int, renewal_grace_days: int, payment_wait_minutes: int, trial_days: int}
      */
     public function save(array $changes, User $actor): array
     {

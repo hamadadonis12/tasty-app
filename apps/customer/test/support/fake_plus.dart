@@ -38,6 +38,18 @@ class FakePlusRepository implements PlusRepository, OfferZoneRepository {
   }
 
   @override
+  Future<Result<PlusOverview>> startTrial({required String planId}) async {
+    calls.add('trial:$planId');
+    answer = PlusOverview(
+      plans: answer.plans,
+      paymentsAvailable: answer.paymentsAvailable,
+      methods: answer.methods,
+      subscription: const PlusSubscriptionInfo(id: 'sub-trial', status: 'active', source: 'trial'),
+    );
+    return Success(answer);
+  }
+
+  @override
   Future<Result<PlusOverview>> cancel() async {
     calls.add('cancel');
     final sub = answer.subscription;
