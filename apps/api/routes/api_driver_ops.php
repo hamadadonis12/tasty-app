@@ -33,5 +33,6 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::prefix('admin')->name('admin.')->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {
         // Drivers over their city's cash limit, or close to it (finance).
         Route::get('drivers/cash-limits', [AdminFinanceController::class, 'cashOverLimit'])->name('drivers.cash-limits');
+        Route::get('drivers/cash-held', [AdminFinanceController::class, 'cashHeld'])->name('drivers.cash-held');
     });
 });

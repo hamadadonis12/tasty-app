@@ -365,6 +365,23 @@ final class FinanceController extends Controller
     }
 
     /**
+     * The cash some drivers hold now, by currency: collected at the door and
+     * not yet handed in (the drivers list's "Cash held" column). `drivers`
+     * is a list of driver ids, at most 100; drivers holding nothing are left
+     * out.
+     */
+    public function cashHeld(Request $request, CashLimitReport $report): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminFinanceManage);
+        $validated = $request->validate([
+            'drivers' => ['required', 'array', 'max:100'],
+            'drivers.*' => ['uuid'],
+        ]);
+
+        return ApiResponse::data($report->heldBy(array_values($validated['drivers'])));
+    }
+
+    /**
      * Adjustments for restaurants and drivers in the administrator's cities
      * (tracker B1). An adjustment has no city of its own; its party does.
      *

@@ -65,6 +65,16 @@ export default async function DriversPage({
     positions = null;
   }
 
+  // The cash each driver holds (finance only): no column without it.
+  const cash = drivers.length === 0
+    ? null
+    : await api<{ driver_id: string; cash: { currency: string; minor: number }[] }[]>(
+        `/admin/drivers/cash-held?${new URLSearchParams(drivers.map((d) => ["drivers[]", d.id]))}`,
+      ).then(
+        (rows) => new Map(rows.map((r) => [r.driver_id, r.cash])),
+        () => null,
+      );
+
   return (
     <>
       <PageHeader
@@ -113,7 +123,7 @@ export default async function DriversPage({
                 <th className="py-2 pr-3">{t("src_drivers_page.availability")}</th>
                 <th className="py-2 pr-3">{t("src_drivers_page.last_position")}</th>
                 <th className="py-2 pr-3">{t("src_drivers_page.vehicle")}</th>
-                <th className="py-2 pr-3 text-right">{t("src_drivers_page.cash_held")}</th>
+                {cash && <th className="py-2 pr-3 text-right">{t("src_drivers_page.cash_held")}</th>}
               </tr>
             }
           >
@@ -145,17 +155,19 @@ export default async function DriversPage({
                     <span className="block text-xs">{driver.vehicle.plate}</span>
                   )}
                 </td>
-                <td className="py-2 pr-3 text-right tabular-nums">
-                  {(driver as DriverRow & { cash_held?: { currency: string; minor: number }[] }).cash_held?.length ? (
-                    (driver as DriverRow & { cash_held: { currency: string; minor: number }[] }).cash_held.map((c) => (
-                      <span key={c.currency} className="block font-semibold">
-                        {money(c.minor, c.currency)}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="text-ink-subtle">—</span>
-                  )}
-                </td>
+                {cash && (
+                  <td className="py-2 pr-3 text-right tabular-nums">
+                    {(cash.get(driver.id) ?? []).length > 0 ? (
+                      (cash.get(driver.id) ?? []).map((c) => (
+                        <span key={c.currency} className="block font-semibold">
+                          {money(c.minor, c.currency)}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-ink-subtle">—</span>
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </Table>

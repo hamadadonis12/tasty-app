@@ -19,6 +19,36 @@ final class CashLimitReport
     public function __construct(private readonly CashLimits $limits) {}
 
     /**
+     * The cash these drivers hold, by currency: collected and not yet
+     * handed in. Drivers holding nothing are left out.
+     *
+     * @param  list<string>  $driverIds  public ids
+     * @return list<array{driver_id: string, cash: list<array{currency: string, minor: int}>}>
+     */
+    public function heldBy(array $driverIds): array
+    {
+        // Through the ledger's own relation to the driver, like the list above.
+        $rows = DriverCashEntry::query()
+            ->whereHas('driver', fn ($q) => $q->whereIn('public_id', $driverIds))
+            ->groupBy('driver_id', 'currency')
+            ->havingRaw('sum(amount_minor) > 0')
+            ->selectRaw('driver_id, currency, sum(amount_minor) as held')
+            ->toBase()
+            ->get();
+        $publicIds = DriverCashEntry::query()->whereIn('driver_id', $rows->pluck('driver_id')->unique()->values())
+            ->select(DB::raw('distinct on (driver_id) driver_id, id'))->orderBy('driver_id')->orderBy('id')
+            ->with('driver:id,public_id')->get()
+            ->mapWithKeys(fn (DriverCashEntry $e): array => [(int) $e->driver_id => (string) $e->driver?->getAttribute('public_id')]);
+
+        $held = [];
+        foreach ($rows as $row) {
+            $held[(string) ($publicIds[(int) $row->driver_id] ?? '')][] = ['currency' => (string) $row->currency, 'minor' => (int) $row->held];
+        }
+
+        return array_map(fn (string $id, array $cash): array => ['driver_id' => $id, 'cash' => $cash], array_keys($held), array_values($held));
+    }
+
+    /**
      * Over the limit first, then above the warning amount; most held first.
      *
      * @return list<array{driver_id: ?string, name: ?string, level: string, currency: string, held_minor: int, limit_minor: ?int, warning_minor: ?int, over_by_minor: int, to_hand_in_minor: int, last_hand_in_at: ?string}>

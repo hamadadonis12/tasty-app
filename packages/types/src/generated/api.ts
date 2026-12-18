@@ -3960,6 +3960,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/drivers/cash-held": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cash some drivers hold now, by currency: collected at the door and
+         *     not yet handed in (the drivers list's "Cash held" column). `drivers`
+         *     is a list of driver ids, at most 100; drivers holding nothing are left
+         *     out
+         */
+        get: operations["admin.drivers.cash-held"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/finance/overview": {
         parameters: {
             query?: never;
@@ -29178,6 +29200,50 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    "admin.drivers.cash-held": {
+        parameters: {
+            query?: {
+                "drivers[]"?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
         };
     };
     "admin.finance.overview": {

@@ -68,7 +68,7 @@ export async function PageHeader({
             <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em] text-ink">{title}</h1>
             {badges}
           </div>
-          {description && <p className="mt-1.5 max-w-3xl text-sm text-black/60">{description}</p>}
+          {description && <div className="mt-1.5 max-w-3xl text-sm text-black/60">{description}</div>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>

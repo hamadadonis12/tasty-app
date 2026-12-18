@@ -64,10 +64,11 @@ final class FinanceOverviewTest extends TestCase
     {
         $driver = $this->seedMoney();
 
-        $row = collect($this->actingAs($this->admin)->getJson('/api/v1/admin/drivers?per_page=100')->assertOk()->json('data'))
-            ->firstWhere('id', $driver->public_id);
+        $other = Driver::factory()->create();
 
-        $this->assertSame([['currency' => 'CDF', 'minor' => 300_000]], $row['cash_held']);
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/drivers/cash-held?'.http_build_query(['drivers' => [$driver->public_id, $other->public_id]]))
+            ->assertOk()
+            ->assertJsonPath('data', [['driver_id' => $driver->public_id, 'cash' => [['currency' => 'CDF', 'minor' => 300_000]]]]);
     }
 
     #[Test]
