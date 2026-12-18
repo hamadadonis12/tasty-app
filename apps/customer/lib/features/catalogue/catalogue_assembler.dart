@@ -166,6 +166,10 @@ class CatalogueAssembler {
       // No badge: "#1 THIS MONTH" and "HOUSE FAVOURITE" were claims about
       // sales nobody had measured (audit N-08).
       modifiers: item.modifierGroups.map(_group).toList(growable: false),
+      orderCount: item.orderCount,
+      quickChoices: [
+        for (final c in item.quickChoices) (modifierIds: c.modifierIds, orderCount: c.orderCount),
+      ],
     );
   }
 

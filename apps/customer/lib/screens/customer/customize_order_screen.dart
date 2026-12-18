@@ -423,6 +423,123 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
     if (navigator.canPop()) navigator.pop();
   }
 
+  /// The quick choices whose every option is still on the dish, with their
+  /// option names.
+  List<({Set<String> ids, List<String> names, int? orderCount})> get _quickChoices {
+    final names = <String, String>{};
+    for (final g in _item.modifiers) {
+      for (final o in g.options) {
+        if (o.id != null) names[o.id!] = o.name;
+      }
+    }
+    return [
+      for (final c in _item.quickChoices)
+        if (c.modifierIds.every(names.containsKey))
+          (ids: c.modifierIds.toSet(), names: [for (final id in c.modifierIds) names[id]!], orderCount: c.orderCount),
+    ];
+  }
+
+  void _applyQuickChoice(Set<String> ids) {
+    setState(() {
+      for (var g = 0; g < _item.modifiers.length; g++) {
+        final group = _item.modifiers[g];
+        final picked = {
+          for (var i = 0; i < group.options.length; i++)
+            if (group.options[i].id != null && ids.contains(group.options[i].id)) i,
+        };
+        // None of this group's options in the choice: an optional group is
+        // left empty, a required one keeps what was chosen.
+        if (picked.isEmpty) {
+          if (minimumOf(group) == 0) _selections[g].clear();
+          continue;
+        }
+        _selections[g]
+          ..clear()
+          ..addAll(group.multiSelect ? picked : {picked.first});
+      }
+    });
+  }
+
+  Widget _buildQuickChoices(TextTheme text, ColorScheme scheme) {
+    final chosen = _selectedModifierIds().toSet();
+    return Padding(
+      padding: const EdgeInsets.only(top: TastySpacing.stackLg),
+      child: Column(
+        key: const Key('options-quick-choices'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('Quick choices'), style: text.titleSmall),
+          const SizedBox(height: 2),
+          Text(tr('What people order most with this dish.'), style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 96,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _quickChoices.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, i) {
+                final c = _quickChoices[i];
+                final on = chosen.length == c.ids.length && chosen.containsAll(c.ids);
+                return SizedBox(
+                  width: 190,
+                  child: Material(
+                    color: on ? scheme.primary.withValues(alpha: 0.10) : scheme.surfaceContainerLowest,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: TastyRadii.lgRadius,
+                      side: BorderSide(color: on ? scheme.primary : scheme.outlineVariant, width: on ? 1.5 : 1),
+                    ),
+                    child: InkWell(
+                      key: Key('options-quick-choice-$i'),
+                      borderRadius: TastyRadii.lgRadius,
+                      onTap: () => _applyQuickChoice(c.ids),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                if (c.orderCount != null) ...[
+                                  Icon(Icons.trending_up_rounded, size: 14, color: scheme.tertiary),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      orderCountLabel(c.orderCount!),
+                                      overflow: TextOverflow.ellipsis,
+                                      style: text.labelSmall?.copyWith(fontWeight: FontWeight.w700),
+                                    ),
+                                  ),
+                                ] else
+                                  const Spacer(),
+                                Icon(
+                                  on ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+                                  size: 18,
+                                  color: on ? scheme.primary : scheme.outlineVariant,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              c.names.join(', '),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Builds one modifier group: a header + hint + either radio rows
   /// (single-select) or checkbox rows (multi-select, with optional cap).
   Widget _buildModifierGroup(int g, TextTheme text, ColorScheme scheme) {
@@ -667,6 +784,9 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
             ),
           ),
         ],
+        // The option sets customers chose most (Home 2027): one tap
+        // picks them all, and the groups below can still be changed.
+        if (_quickChoices.isNotEmpty) _buildQuickChoices(text, scheme),
         for (var g = 0; g < _item.modifiers.length; g++)
           _buildModifierGroup(g, text, scheme),
         // A note for the kitchen (plan O5), sent with this line.
@@ -910,4 +1030,11 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
       ),
     );
   }
+}
+
+/// "1,000+ orders", with the number grouped the customer's way.
+String orderCountLabel(int count) {
+  final digits = count.toString();
+  final grouped = digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ');
+  return tr('{count}+ orders', {'count': grouped});
 }

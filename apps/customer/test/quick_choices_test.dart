@@ -1,0 +1,42 @@
+import 'package:customer/domain/models/catalogue_models.dart';
+import 'package:customer/features/catalogue/catalogue_assembler.dart';
+import 'package:customer/screens/customer/customize_order_screen.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// "1,000+ orders" on a dish and its most chosen option sets (Home 2027).
+void main() {
+  test('a dish reads its round order count and its quick choices from the menu', () {
+    final dto = MenuItemDto.fromJson(const {
+      'id': 'dish-1',
+      'name': 'Classic Combo',
+      'price_centimes': 2899000,
+      'order_count': 1000,
+      'quick_choices': [
+        {'modifier_ids': ['fries', 'cola'], 'order_count': 200},
+        {'modifier_ids': ['fries'], 'order_count': null},
+        {'modifier_ids': []},
+      ],
+      'modifier_groups': [],
+    });
+
+    expect(dto.orderCount, 1000);
+    expect(dto.quickChoices, hasLength(2));
+    expect(dto.quickChoices.first.modifierIds, ['fries', 'cola']);
+    expect(dto.quickChoices.last.orderCount, isNull);
+
+    final item = CatalogueAssembler.menuItem(dto, 'Value meals', 'burger-lab');
+    expect(item.orderCount, 1000);
+    expect(item.quickChoices.first.modifierIds, ['fries', 'cola']);
+  });
+
+  test('a menu without the new fields has neither', () {
+    final dto = MenuItemDto.fromJson(const {'id': 'd', 'name': 'Tea', 'price_centimes': 100000});
+    expect(dto.orderCount, isNull);
+    expect(dto.quickChoices, isEmpty);
+  });
+
+  test('the count is grouped by thousands', () {
+    expect(orderCountLabel(20), '20+ orders');
+    expect(orderCountLabel(1000), '1 000+ orders');
+  });
+}

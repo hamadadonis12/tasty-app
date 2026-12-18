@@ -38,4 +38,64 @@ final class OrderedDishes implements PopularDishes
             ->values()
             ->all();
     }
+
+    public function orderCounts(int $branchId, DateTimeInterface $since): array
+    {
+        $counts = [];
+        foreach (DB::table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->where('orders.branch_id', $branchId)
+            ->where('orders.placed_at', '>=', $since)
+            ->where('orders.status', '!=', OrderStatus::Cancelled->value)
+            ->whereNotNull('order_items.menu_item_id')
+            ->groupBy('order_items.menu_item_id')
+            ->selectRaw('order_items.menu_item_id as item, count(distinct orders.id) as orders')
+            ->get() as $row) {
+            $counts[(int) $row->item] = (int) $row->orders;
+        }
+
+        return $counts;
+    }
+
+    public function quickChoices(int $branchId, DateTimeInterface $since, int $perDish, int $minimumOrders): array
+    {
+        if ($perDish < 1) {
+            return [];
+        }
+
+        // Each order line with its options as one sorted list, then the lists
+        // counted per dish.
+        $lines = DB::table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->join('order_item_modifiers', 'order_item_modifiers.order_item_id', '=', 'order_items.id')
+            ->where('orders.branch_id', $branchId)
+            ->where('orders.placed_at', '>=', $since)
+            ->where('orders.status', '!=', OrderStatus::Cancelled->value)
+            ->whereNotNull('order_items.menu_item_id')
+            ->whereNotNull('order_item_modifiers.menu_item_modifier_id')
+            ->groupBy('order_items.id', 'order_items.menu_item_id', 'order_items.order_id')
+            ->selectRaw("order_items.menu_item_id as item, order_items.order_id as order_id, string_agg(order_item_modifiers.menu_item_modifier_id::text, ',' order by order_item_modifiers.menu_item_modifier_id) as choice");
+
+        $rows = DB::query()->fromSub($lines, 'lines')
+            ->groupBy('item', 'choice')
+            ->havingRaw('count(distinct order_id) >= ?', [$minimumOrders])
+            ->orderBy('item')
+            ->orderByRaw('count(distinct order_id) desc, choice asc')
+            ->selectRaw('item, choice, count(distinct order_id) as orders')
+            ->get();
+
+        $choices = [];
+        foreach ($rows as $row) {
+            $item = (int) $row->item;
+            if (count($choices[$item] ?? []) >= $perDish) {
+                continue;
+            }
+            $choices[$item][] = [
+                'modifiers' => array_map('intval', explode(',', (string) $row->choice)),
+                'orders' => (int) $row->orders,
+            ];
+        }
+
+        return $choices;
+    }
 }

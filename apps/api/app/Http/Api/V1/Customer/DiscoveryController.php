@@ -557,6 +557,18 @@ final class DiscoveryController extends Controller
             ])
             ->get();
 
+        // How often each dish and each set of its options was ordered here
+        // in the last 90 days (Home 2027: "1,000+ orders", quick choices).
+        // From the orders, through the PopularDishes port; kept for an hour.
+        $social = Cache::remember(
+            "menu:social:{$model->id}",
+            self::POPULAR_SECONDS,
+            fn (): array => [
+                'counts' => app(PopularDishes::class)->orderCounts((int) $model->id, now()->subDays(90)),
+                'choices' => app(PopularDishes::class)->quickChoices((int) $model->id, now()->subDays(90), 2, 5),
+            ],
+        );
+
         $payload = [
             'restaurant' => [
                 'id' => $model->restaurant->public_id,
@@ -609,7 +621,7 @@ final class DiscoveryController extends Controller
                         return $setting === null
                             || $setting->availability->isVisibleToCustomers();
                     })
-                    ->map(function ($item) use ($model, $c): array {
+                    ->map(function ($item) use ($model, $c, $social): array {
                         $setting = $item->branchSettings->firstWhere('branch_id', $model->id);
                         $item->setRelation('category', $c);
 
@@ -643,6 +655,9 @@ final class DiscoveryController extends Controller
                             'available_from' => ($setting === null || $setting->isOrderable())
                                 ? app(MenuSchedule::class)->nextServedAt($item, $model)?->toIso8601String()
                                 : null,
+                            // "1,000+ orders": a round figure from 10 up, null below.
+                            'order_count' => self::orderBucket($social['counts'][(int) $item->getKey()] ?? 0),
+                            'quick_choices' => self::quickChoicesFor($item, $social['choices'][(int) $item->getKey()] ?? []),
                             'modifier_groups' => $item->modifierGroups->map(fn ($g): array => [
                                 'id' => $g->public_id,
                                 'name' => $g->name,
@@ -718,6 +733,56 @@ final class DiscoveryController extends Controller
         }
 
         return $popular;
+    }
+
+    /**
+     * A count shown as a round "at least" figure: 10, 20, 50, 100, 200, 500,
+     * 1,000, ...; null under 10, so a new dish shows nothing.
+     */
+    public static function orderBucket(int $orders): ?int
+    {
+        if ($orders < 10) {
+            return null;
+        }
+        $bucket = 10;
+        foreach ([10, 20, 50] as $step) {
+            for ($scale = 1; $step * $scale <= $orders; $scale *= 10) {
+                $bucket = max($bucket, $step * $scale);
+            }
+        }
+
+        return $bucket;
+    }
+
+    /**
+     * The dish's most chosen option sets, as its modifiers' public ids; a set
+     * with an option no longer on the dish is left out.
+     *
+     * @param  list<array{modifiers: list<int>, orders: int}>  $choices
+     * @return list<array{modifier_ids: list<string>, order_count: ?int}>
+     */
+    private static function quickChoicesFor(mixed $item, array $choices): array
+    {
+        $public = [];
+        foreach ($item->modifierGroups as $group) {
+            foreach ($group->modifiers as $modifier) {
+                $public[(int) $modifier->getKey()] = (string) $modifier->public_id;
+            }
+        }
+
+        $out = [];
+        foreach ($choices as $choice) {
+            $ids = [];
+            foreach ($choice['modifiers'] as $id) {
+                if (! isset($public[$id])) {
+                    continue 2;
+                }
+                $ids[] = $public[$id];
+            }
+            $out[] = ['modifier_ids' => $ids, 'order_count' => self::orderBucket($choice['orders'])];
+        }
+
+        return $out;
     }
 
     private function restaurantOf(Branch $branch): Restaurant

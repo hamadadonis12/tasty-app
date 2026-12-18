@@ -2723,4 +2723,10 @@ const frenchStrings = <String, String>{
       'Voir 1 restaurant',
   'Show {count} restaurants':
       'Voir {count} restaurants',
+  '{count}+ orders':
+      '{count}+ commandes',
+  'Quick choices':
+      'Choix rapides',
+  'What people order most with this dish.':
+      'Ce que les clients prennent le plus avec ce plat.',
 };

@@ -1759,6 +1759,22 @@ class _MenuItemTile extends StatelessWidget {
                         // Its dietary marks, and a warning when it has an
                         // allergen the customer avoids (QA Q1).
                         DishMarkBadges(item: item),
+                        // How often it was ordered here (Home 2027), from 10
+                        // orders up, as a round figure.
+                        if (item.orderCount != null) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            key: Key('menu-item-orders-${item.id}'),
+                            children: [
+                              Icon(Icons.trending_up_rounded, size: 15, color: scheme.tertiary),
+                              const SizedBox(width: 4),
+                              Text(
+                                orderCountLabel(item.orderCount!),
+                                style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ],
                         const SizedBox(height: TastySpacing.stackSm),
                         Text(
                           formatFc(item.price.round()),

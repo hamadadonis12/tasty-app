@@ -503,6 +503,20 @@ class MenuCategoryDto {
 }
 
 @immutable
+/// One of a dish's most chosen option sets ("quick choices", Home 2027).
+@immutable
+class QuickChoice {
+  const QuickChoice({required this.modifierIds, this.orderCount});
+
+  factory QuickChoice.fromJson(Map<String, dynamic> json) => QuickChoice(
+        modifierIds: ((json['modifier_ids'] as List?) ?? const []).whereType<String>().toList(growable: false),
+        orderCount: (json['order_count'] as num?)?.toInt(),
+      );
+
+  final List<String> modifierIds;
+  final int? orderCount;
+}
+
 class MenuItemDto {
   const MenuItemDto({
     required this.id,
@@ -521,6 +535,8 @@ class MenuItemDto {
     this.photoUrls = const [],
     this.servingTimes = const [],
     this.availableFrom,
+    this.orderCount,
+    this.quickChoices = const [],
   });
 
   factory MenuItemDto.fromJson(Map<String, dynamic> json) {
@@ -552,11 +568,23 @@ class MenuItemDto {
           .whereType<Map>()
           .map((e) => ModifierGroupDto.fromJson(e.cast<String, dynamic>()))
           .toList(growable: false),
+      orderCount: (json['order_count'] as num?)?.toInt(),
+      quickChoices: ((json['quick_choices'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => QuickChoice.fromJson(e.cast<String, dynamic>()))
+          .where((c) => c.modifierIds.isNotEmpty)
+          .toList(growable: false),
     );
   }
 
   final String id;
   final String name;
+
+  /// "1,000+ orders": a round figure from the server, null under 10.
+  final int? orderCount;
+
+  /// The option sets customers chose most for this dish.
+  final List<QuickChoice> quickChoices;
 
   /// The stable handle the app looks its bundled photograph up by.
   ///
