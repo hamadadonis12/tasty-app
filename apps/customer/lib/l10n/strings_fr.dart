@@ -2597,7 +2597,7 @@ const frenchStrings = <String, String>{
   'Try Plus free for {days} days':
       'Essayez Plus gratuitement pendant {days} jours',
   'Nothing to pay and nothing renews after. Once per customer.':
-      'Rien à payer et rien ne se renouvelle ensuite. Une fois par client.',
+      'Rien à payer, et aucun renouvellement ensuite. Une seule fois par client.',
   'How did you hear about TastyLife? (optional)':
       'Comment avez-vous connu TastyLife ? (facultatif)',
   'A friend':
@@ -2605,9 +2605,9 @@ const frenchStrings = <String, String>{
   'Facebook or Instagram':
       'Facebook ou Instagram',
   'Found it in the app store':
-      'Trouvée dans le store',
+      'Dans le store d\'applications',
   'Flyers or street team':
-      'Flyers ou équipe de rue',
+      'Flyers ou équipe sur le terrain',
   'At a restaurant':
       'Dans un restaurant',
   // Wallet, 2027 design.
@@ -2616,7 +2616,7 @@ const frenchStrings = <String, String>{
   'Pay for orders with your balance. Refunds come back here, and you can add money from mobile money or a card.':
       'Payez vos commandes avec votre solde. Les remboursements arrivent ici, et vous pouvez ajouter de l\'argent par mobile money ou par carte.',
   'Earlier':
-      'Plus tôt',
+      'Auparavant',
   'Yesterday':
       'Hier',
   'Show balance':
@@ -2628,7 +2628,7 @@ const frenchStrings = <String, String>{
   'Cards':
       'Cartes',
   'Saved for top-ups':
-      'Enregistrées pour recharger',
+      'Enregistrées pour les recharges',
   'Cards you add when topping up are kept here.':
       'Les cartes ajoutées lors d\'une recharge sont gardées ici.',
   'Money you add, spend or get back shows here.':
@@ -2642,9 +2642,9 @@ const frenchStrings = <String, String>{
   'Pay from':
       'Payer avec',
   'Approve on your phone with your PIN':
-      'Validez sur votre téléphone avec votre code',
+      'Validez sur votre téléphone avec votre code PIN',
   'Enter your number next':
-      'Vous entrez votre numéro ensuite',
+      'Vous saisirez votre numéro ensuite',
   'You approve the payment on your phone with your mobile money PIN. Up to {max} at a time.':
       'Vous validez le paiement sur votre téléphone avec votre code mobile money. Jusqu\'à {max} à la fois.',
   'You approve the payment on your phone with your mobile money PIN.':
@@ -2662,7 +2662,7 @@ const frenchStrings = <String, String>{
   'Lunch, thanks!':
       'Pour le repas, merci !',
   'We text you a code to confirm. Money sent to the right person can\'t be taken back, so check the name.':
-      'Nous vous envoyons un code par SMS. L\'argent envoyé ne peut pas être repris, vérifiez donc le nom.',
+      'Nous vous envoyons un code par SMS pour confirmer. L\'argent envoyé ne peut pas être récupéré, alors vérifiez bien le nom.',
   'Enter the code we texted you':
       'Entrez le code reçu par SMS',
   'New balance ':
@@ -2674,7 +2674,7 @@ const frenchStrings = <String, String>{
   'Added to your wallet':
       'Ajouté à votre portefeuille',
   'Back in your wallet':
-      'De retour dans votre portefeuille',
+      'Remboursé dans votre portefeuille',
   'Sent from your wallet':
       'Envoyé depuis votre portefeuille',
   'Corrected by TastyLife':
