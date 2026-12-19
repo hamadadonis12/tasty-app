@@ -14,6 +14,7 @@ import '../features/support/support_screens.dart';
 import '../l10n/tr.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'remote_config_gate.dart';
+import 'sheet_header.dart';
 import '../features/catalogue/city_clock.dart';
 
 /// What the customer can ask for on one order.
@@ -221,7 +222,7 @@ class HelpSheet extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
-            child: Text(tr('Help with this order'), style: text.titleLarge),
+            child: SheetHeader(title: tr('Help with this order')),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 2, TastySpacing.marginPage, TastySpacing.stackSm),

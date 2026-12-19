@@ -537,7 +537,7 @@ class _SavedCards extends StatelessWidget {
             if (onAdd != null)
               TextButton(
                 onPressed: onAdd,
-                style: TextButton.styleFrom(foregroundColor: Theme.of(context).brightness == Brightness.dark ? TastyColors.primary : const Color(0xFF895100)),
+                style: TextButton.styleFrom(foregroundColor: Theme.of(context).brightness == Brightness.dark ? TastyColors.primaryDark : const Color(0xFF895100)),
                 child: Text(tr('Add')),
               ),
           ],
