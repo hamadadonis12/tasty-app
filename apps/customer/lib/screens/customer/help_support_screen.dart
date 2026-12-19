@@ -2,6 +2,8 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../widgets/remote_config_gate.dart';
+import '../../widgets/help_sheet.dart' show whatsappUri;
 
 import '../../config/company_details.dart';
 import '../../domain/models/order_models.dart';
@@ -316,6 +318,18 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                       open: CompanyDetails.supportPhoneUri,
                     ),
                   ),
+                  if (whatsappUri(RemoteConfigGate.shared?.current?.supportWhatsapp, null) case final uri?)
+                    ListTile(
+                      key: const Key('help-whatsapp-general'),
+                      leading: Icon(Icons.chat_outlined, color: scheme.onSurface),
+                      title: Text(tr('Chat with us on WhatsApp')),
+                      trailing: const Icon(Icons.open_in_new, size: 18),
+                      onTap: () async {
+                        try {
+                          await launchUrl(uri, mode: LaunchMode.externalApplication);
+                        } catch (_) {}
+                      },
+                    ),
                   ListTile(
                     key: const Key('help-email'),
                     leading: Icon(Icons.mail_outline, color: scheme.onSurface),

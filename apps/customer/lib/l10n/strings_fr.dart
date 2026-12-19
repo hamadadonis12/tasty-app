@@ -2760,4 +2760,13 @@ const frenchStrings = <String, String>{
   'Collecting from': 'À récupérer chez',
   'You can still make changes.': 'Vous pouvez encore modifier.',
   'Edit order': 'Modifier la commande',
+  'Chat with us on WhatsApp': 'Écrivez-nous sur WhatsApp',
+  'Your order is booked for later.': 'Votre commande est prévue pour plus tard.',
+  'The restaurant has your order and will accept it soon.': 'Le restaurant a reçu votre commande et va l\'accepter.',
+  'The restaurant is preparing your order.': 'Le restaurant prépare votre commande.',
+  'Your order is ready and waiting for the driver.': 'Votre commande est prête et attend le livreur.',
+  'Your driver is on the way.': 'Votre livreur est en route.',
+  'Your order was delivered.': 'Votre commande a été livrée.',
+  'Hello TastyLife': 'Bonjour TastyLife',
+  'Hello TastyLife, about order {reference}:': 'Bonjour TastyLife, à propos de la commande {reference} :',
 };
