@@ -13,6 +13,7 @@ import { ApiError, api, apiPage, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { City, LoyaltyTier } from "@/lib/operations-types";
 import { PageHeader, ActionPanel } from "@/components/page";
+import { MoreLanguages } from "@/components/more-languages";
 
 export const dynamic = "force-dynamic";
 
@@ -120,6 +121,14 @@ export default async function MarketingPage() {
               <Field label={t("mkt.bodyEn")} name={`body_en_${code}`} required={code === "A"} />
               <Field label={t("mkt.titleFr")} name={`title_fr_${code}`} required={code === "A"} placeholder="Bonjour {first_name}" />
               <Field label={t("mkt.bodyFr")} name={`body_fr_${code}`} required={code === "A"} />
+              <MoreLanguages
+                suffix={`_${code}`}
+                className="md:col-span-5"
+                fields={[
+                  { name: "title", label: t("moreLanguages.title"), maxLength: 80 },
+                  { name: "body", label: t("moreLanguages.body"), maxLength: 240 },
+                ]}
+              />
             </fieldset>
           ))}
         </ActionForm>

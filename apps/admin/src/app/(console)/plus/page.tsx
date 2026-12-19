@@ -9,6 +9,7 @@ import { getT } from "@/lib/i18n/server";
 import type { City } from "@/lib/operations-types";
 import { createPlusPlan, savePlusSettings, updatePlusPlan } from "@/lib/plus-actions";
 import type { PlusPlan, PlusSettings, ZoneOption } from "@/lib/plus-types";
+import { MoreLanguages } from "@/components/more-languages";
 
 export const dynamic = "force-dynamic";
 
@@ -131,6 +132,14 @@ function PlanFields({ t, plan, cities, zones }: { t: Translator; plan?: PlusPlan
       <Field label={t("plus.periodDays")} name="period_days" type="number" defaultValue={plan?.period_days ?? 30} required />
       <Field label={t("plus.descriptionEn")} name="description_en" defaultValue={plan?.description_en ?? ""} className="md:col-span-3" />
       <Field label={t("plus.descriptionFr")} name="description_fr" defaultValue={plan?.description_fr ?? ""} className="md:col-span-4" />
+      <MoreLanguages
+        record={plan}
+        className="md:col-span-4"
+        fields={[
+          { name: "name", label: t("moreLanguages.name"), maxLength: 80 },
+          { name: "description", label: t("moreLanguages.description"), multiline: true, maxLength: 500 },
+        ]}
+      />
 
       <fieldset className="grid gap-2 rounded-lg border border-line p-3 md:col-span-4 md:grid-cols-4">
         <legend className="px-1 text-xs font-semibold">{t("plus.freeDelivery")}</legend>

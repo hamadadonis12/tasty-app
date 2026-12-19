@@ -7,6 +7,7 @@ import type { CannedReply, ChatSummary } from "@/lib/advanced-types";
 import { ApiError, api, apiPage } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { PageHeader } from "@/components/page";
+import { MoreLanguages } from "@/components/more-languages";
 
 export const dynamic = "force-dynamic";
 
@@ -67,6 +68,7 @@ export default async function SupportChatsPage({ searchParams }: { searchParams:
                   </label>
                   <Field label={t("chat.inEnglish")} name="body_en" defaultValue={r.body_en} required />
                   <Field label={t("chat.inFrench")} name="body_fr" defaultValue={r.body_fr} required />
+                  <MoreLanguages record={r} fields={[{ name: "body", label: t("moreLanguages.body"), maxLength: 2000 }]} />
                 </ActionForm>
               </li>
             ))}
@@ -76,6 +78,7 @@ export default async function SupportChatsPage({ searchParams }: { searchParams:
           <Field label={t("chat.cannedTitle")} name="title" required />
           <Field label={t("chat.inEnglish")} name="body_en" required />
           <Field label={t("chat.inFrench")} name="body_fr" required />
+          <MoreLanguages className="md:col-span-3" fields={[{ name: "body", label: t("moreLanguages.body"), maxLength: 2000 }]} />
         </ActionForm>
         </div>
       </details>

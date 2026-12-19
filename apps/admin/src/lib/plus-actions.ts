@@ -8,6 +8,7 @@ import { ApiError, api } from "./api";
 import { getT } from "./i18n/server";
 import type { MessageKey } from "./i18n/messages";
 import { fromKinshasaInput } from "./kinshasa-time";
+import { moreLanguages } from "@/lib/more-languages";
 
 /**
  * Changes on the TastyLife Plus and Points rules pages
@@ -77,6 +78,7 @@ function planBody(form: FormData): Record<string, unknown> | null {
     name_fr: text(form, "name_fr"),
     description_en: text(form, "description_en") || null,
     description_fr: text(form, "description_fr") || null,
+    ...moreLanguages(form, ["name", "description"]),
     price_minor: price,
     currency: text(form, "currency") || "CDF",
     period_days: days,

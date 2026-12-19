@@ -3210,5 +3210,16 @@
   "points.onTimeNote": "When an order arrives later than the time first promised plus these minutes, the customer gets the points by themselves. Shown at checkout and on tracking.",
   "points.onTimeOn": "Promise on-time delivery",
   "points.onTimeMinutes": "Minutes late before the points",
-  "points.onTimePoints": "Points given"
+  "points.onTimePoints": "Points given",
+  "moreLanguages.summary": "Lingala, Swahili and Tshiluba (optional)",
+  "moreLanguages.filled": "{count} of 3 written",
+  "moreLanguages.note": "Customers whose app is in one of these languages read it here. Left empty, they read the French.",
+  "moreLanguages.ln": "Lingala",
+  "moreLanguages.sw": "Swahili",
+  "moreLanguages.lua": "Tshiluba",
+  "moreLanguages.title": "Title",
+  "moreLanguages.body": "Text",
+  "moreLanguages.name": "Name",
+  "moreLanguages.description": "Description",
+  "moreLanguages.editNames": "Edit names"
 }

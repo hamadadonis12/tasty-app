@@ -10,6 +10,7 @@ import type { MessageKey } from "./i18n/messages";
 import type { AudienceCount, SegmentRules } from "./advanced-types";
 import type { OperationResult } from "./operations-actions";
 import { isGoodwillReason } from "./support-types";
+import { moreLanguages } from "@/lib/more-languages";
 
 /**
  * Changes for marketing, the live operations map, live support chat,
@@ -148,6 +149,7 @@ export async function createCampaign(_s: OperationResult | null, form: FormData)
       body_en: text(form, `body_en_${code}`),
       title_fr: text(form, `title_fr_${code}`),
       body_fr: text(form, `body_fr_${code}`),
+      ...moreLanguages(form, ["title", "body"], `_${code}`),
     }))
     .filter((v) => v.code === "A" || v.title_en !== "" || v.title_fr !== "");
 
@@ -296,7 +298,7 @@ export async function chatRefund(_s: OperationResult | null, form: FormData): Pr
 
 export async function saveCannedReply(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
   const id = text(form, "reply");
-  const body = { title: text(form, "title"), body_en: text(form, "body_en"), body_fr: text(form, "body_fr") };
+  const body = { title: text(form, "title"), body_en: text(form, "body_en"), body_fr: text(form, "body_fr"), ...moreLanguages(form, ["body"]) };
   return uuid(id)
     ? send(`/admin/support/canned-replies/${id}`, "PATCH", { ...body, active: checked(form, "active") }, "chat.cannedSaved", ["/support/chats"])
     : send("/admin/support/canned-replies", "POST", body, "chat.cannedSaved", ["/support/chats"]);

@@ -9,6 +9,7 @@ import { codeLabel } from "@/lib/labels";
 import { saveArticle, saveTargets } from "@/lib/operations-actions";
 import type { HelpArticle, SupportCase, SupportSetup } from "@/lib/operations-types";
 import { PageHeader, ViewTabs } from "@/components/page";
+import { MoreLanguages } from "@/components/more-languages";
 
 export const dynamic = "force-dynamic";
 
@@ -133,6 +134,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
                 <span className="text-black/65">{t("ops.bodyFr")}</span>
                 <textarea name="body_fr" defaultValue={a?.body_fr} required rows={3} className="rounded-lg border border-black/20 px-2 py-1 text-sm" />
               </label>
+              <MoreLanguages record={a} fields={[{ name: "title", label: t("moreLanguages.title"), maxLength: 160 }, { name: "body", label: t("moreLanguages.body"), multiline: true }]} />
               <label className="flex items-center gap-1 text-xs">
                 <input type="checkbox" name="published" defaultChecked={a?.published ?? false} /> {t("ops.published")}
               </label>

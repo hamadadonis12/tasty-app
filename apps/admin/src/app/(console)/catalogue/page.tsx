@@ -3,9 +3,10 @@ import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { ApiError, api, apiPage, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
-import { addCatalogueEntry, moderateRating, toggleCatalogueEntry } from "@/lib/operations-actions";
+import { addCatalogueEntry, moderateRating, renameCatalogueEntry, toggleCatalogueEntry } from "@/lib/operations-actions";
 import type { CatalogueEntry, Rating } from "@/lib/operations-types";
 import { PageHeader } from "@/components/page";
+import { MoreLanguages } from "@/components/more-languages";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,16 @@ export default async function CataloguePage() {
             <td className="py-2 pr-3">
               {e.name_en} / {e.name_fr} <span className="text-xs text-black/50">{e.code}</span>{" "}
               {!e.active && <Pill tone="warn">{t("ops.inactive")}</Pill>}
+              <details className="mt-1 text-xs">
+                <summary className="cursor-pointer text-black/60">{t("moreLanguages.editNames")}</summary>
+                <ActionForm action={renameCatalogueEntry} submitLabel={t("common.save")} className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <input type="hidden" name="list" value={name} />
+                  <input type="hidden" name="id" value={e.id} />
+                  <Field label={t("ops.nameEn")} name="name_en" defaultValue={e.name_en} required />
+                  <Field label={t("ops.nameFr")} name="name_fr" defaultValue={e.name_fr} required />
+                  <MoreLanguages record={e} fields={[{ name: "name", label: t("moreLanguages.name"), maxLength: 80 }]} />
+                </ActionForm>
+              </details>
             </td>
             <td className="py-2 pr-3 tabular-nums">{e.restaurants}</td>
             <td className="py-2 pr-3">
@@ -65,6 +76,7 @@ export default async function CataloguePage() {
           <input type="hidden" name="list" value={name} />
           <Field label={t("ops.nameEn")} name="name_en" required />
           <Field label={t("ops.nameFr")} name="name_fr" required />
+          <MoreLanguages fields={[{ name: "name", label: t("moreLanguages.name"), maxLength: 80 }]} />
         </ActionForm>
       </div>
     </Card>
