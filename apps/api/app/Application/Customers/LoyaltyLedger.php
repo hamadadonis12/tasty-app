@@ -6,6 +6,7 @@ namespace App\Application\Customers;
 
 use App\Application\Growth\LoyaltyProgramme;
 use App\Application\Growth\LoyaltyTiers;
+use App\Application\Growth\OrderChallenge;
 use App\Application\Growth\PlusBenefits;
 use App\Application\Money\ExchangeRates;
 use App\Domain\Customers\GoodwillReason;
@@ -52,6 +53,10 @@ final class LoyaltyLedger
         if ($order->status->value !== 'delivered') {
             return null;
         }
+
+        // The monthly order challenge's bonus, on its own ledger line, when
+        // this order reaches a milestone (off unless the points rules say).
+        app(OrderChallenge::class)->awardFor((int) $order->id, (int) $order->customer_id, $order->delivered_at ?? now());
 
         // The rates, the Plus multiplier and the cap are the
         // administrators' (points rules, LoyaltyProgramme).

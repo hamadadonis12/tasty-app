@@ -25,6 +25,7 @@ use App\Application\Notifications\BroadcastAudience;
 use App\Application\Notifications\CampaignAttribution;
 use App\Application\Notifications\CampaignAudience;
 use App\Application\Notifications\NotificationsPersonalData;
+use App\Application\Orders\CustomerDeliveredOrders;
 use App\Application\Orders\OrderDropoffs;
 use App\Application\Orders\OrderedDishes;
 use App\Application\Partners\DedicatedEndpoints;
@@ -60,6 +61,7 @@ use App\Domain\Deliveries\DropoffPoints;
 use App\Domain\Disputes\MoneyGivenBack;
 use App\Domain\Drivers\DriverCards;
 use App\Domain\Drivers\FleetRoster;
+use App\Domain\Growth\DeliveredOrders;
 use App\Domain\Menus\PopularDishes;
 use App\Domain\Notifications\OrderUpdatePreferences;
 use App\Domain\Orders\DeliveryEstimates;
@@ -283,6 +285,7 @@ class AppServiceProvider extends ServiceProvider
         // "Your driver is close" needs the order's drop-off point (plan D1):
         // Catalogue and Fulfilment ask, Ordering answers.
         $this->app->bind(PopularDishes::class, OrderedDishes::class);
+        $this->app->bind(DeliveredOrders::class, CustomerDeliveredOrders::class);
         $this->app->bind(DropoffPoints::class, OrderDropoffs::class);
         // A restaurant's offer labels come from the discount codes tied to
         // it, and a review names its writer "Amani K." (plan F4, R6):

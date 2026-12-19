@@ -1058,6 +1058,7 @@ class LoyaltyBalance {
     this.vouchers = const [],
     this.plusMember = false,
     this.plusEndsAt,
+    this.challenge,
   });
 
   factory LoyaltyBalance.fromJson(Map<String, dynamic> json) => LoyaltyBalance(
@@ -1076,7 +1077,11 @@ class LoyaltyBalance {
         ],
         plusMember: (json['plus'] as Map?)?['member'] == true,
         plusEndsAt: _parseDate((json['plus'] as Map?)?['ends_at']),
+        challenge: OrderChallengeProgress.fromJson(json['challenge']),
       );
+
+  /// This month's order challenge, when it is on; null otherwise.
+  final OrderChallengeProgress? challenge;
 
   final int points;
   final int valueCentimes;
@@ -1103,6 +1108,42 @@ class LoyaltyBalance {
   /// TastyLife Plus, for the badge.
   final bool plusMember;
   final DateTime? plusEndsAt;
+}
+
+/// The monthly order challenge (points rules): delivered orders this month,
+/// the milestones and the next one. Null when it is off.
+@immutable
+class OrderChallengeProgress {
+  const OrderChallengeProgress({required this.delivered, required this.milestones, this.endsAt, this.next});
+
+  static OrderChallengeProgress? fromJson(Object? raw) {
+    if (raw is! Map || raw['enabled'] != true) return null;
+    final milestones = [
+      for (final m in ((raw['milestones'] as List?) ?? const []).whereType<Map>())
+        (orders: (m['orders'] as num?)?.toInt() ?? 0, points: (m['points'] as num?)?.toInt() ?? 0, reached: m['reached'] == true),
+    ].where((m) => m.orders > 0).toList(growable: false);
+    if (milestones.isEmpty) return null;
+    final next = raw['next'] is Map ? raw['next'] as Map : null;
+    return OrderChallengeProgress(
+      delivered: (raw['delivered'] as num?)?.toInt() ?? 0,
+      milestones: milestones,
+      endsAt: _parseDate(raw['ends_at']),
+      next: next == null
+          ? null
+          : (
+              orders: (next['orders'] as num?)?.toInt() ?? 0,
+              points: (next['points'] as num?)?.toInt() ?? 0,
+              ordersLeft: (next['orders_left'] as num?)?.toInt() ?? 0,
+            ),
+    );
+  }
+
+  final int delivered;
+  final List<({int orders, int points, bool reached})> milestones;
+  final DateTime? endsAt;
+
+  /// The next milestone not reached yet; null once all are.
+  final ({int orders, int points, int ordersLeft})? next;
 }
 
 @immutable

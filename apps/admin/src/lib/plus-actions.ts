@@ -175,6 +175,18 @@ export async function savePointsRules(_s: PlusResult | null, form: FormData): Pr
   if (Object.values(numbers).some((n) => n === null)) return refuse("plus.checkNumbers");
   const quick = text(form, "quick_points").split(/[\s,;]+/).filter(Boolean).map((p) => Number(p.replace(/\s/g, "")));
   if (quick.some((p) => !Number.isInteger(p) || p < 1)) return refuse("plus.checkNumbers");
+  // "5:200, 10:500": orders this month, then the bonus points.
+  const milestones = text(form, "challenge_milestones")
+    .split(/[,;\n]+/)
+    .map((pair) => pair.trim())
+    .filter(Boolean)
+    .map((pair) => {
+      const [orders, points] = pair.split(":").map((n) => Number(n.replace(/\s/g, "")));
+      return { orders, points };
+    });
+  if (milestones.some((m) => !Number.isInteger(m.orders) || m.orders < 1 || !Number.isInteger(m.points) || m.points < 1)) {
+    return refuse("plus.checkNumbers");
+  }
 
   return send(form, "/admin/loyalty-programme", "PATCH", {
     enabled: on(form, "enabled"),
@@ -192,5 +204,6 @@ export async function savePointsRules(_s: PlusResult | null, form: FormData): Pr
       quick_points: quick,
       free_delivery_voucher: { enabled: on(form, "voucher_enabled"), points: numbers.voucher_points, valid_days: numbers.voucher_days },
     },
+    ...(form.has("challenge_milestones") ? { challenge: { enabled: on(form, "challenge_enabled"), milestones } } : {}),
   }, "ops.saved", ["/points-rules"]);
 }

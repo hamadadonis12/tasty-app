@@ -77,5 +77,12 @@ return [
                 'valid_days' => 30,
             ],
         ],
+        // The monthly order challenge: bonus points when a customer's
+        // delivered orders this month reach a milestone. Kept as
+        // "orders:points" pairs, e.g. "5:200,10:500". Off by default.
+        'challenge' => [
+            'enabled' => false,
+            'milestones' => '',
+        ],
     ],
 ];
