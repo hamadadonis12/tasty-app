@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/shell_insets.dart';
 import '../../widgets/browse_layout_toggle.dart';
 import '../../widgets/filter_chips.dart';
+import '../../widgets/restaurant_query.dart';
 import '../../widgets/placeholder_list.dart';
 import '../../widgets/restaurant_row.dart';
 import '../../widgets/tasty_density.dart';
@@ -97,6 +97,11 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
       for (final key in keys) ...?_row(context, key),
     ];
   }
+
+  // What the customer chose to narrow the restaurant list: kept here so the
+  // pinned filter bar and the list below it share it.
+  RestaurantQuery _query = RestaurantQuery.empty;
+  bool _offers = false;
 
   /// One Home row, with the space under it; null for a key this version of
   /// the app does not know.
@@ -215,13 +220,42 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
               ),
             ),
           ),
+          // Filters, cuisines and quick switches stay at the top while the
+          // list scrolls (Home 2027, bottom sheets).
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: RestaurantFilterBarDelegate(
+              ListenableBuilder(
+                listenable: CustomerServices.instance.catalogue,
+                builder: (context, _) => RestaurantFilterBar(
+                  restaurants: CustomerServices.instance.catalogue.restaurants,
+                  query: _query,
+                  offers: _offers,
+                  onChanged: (query, offers) => setState(() {
+                    _query = query;
+                    _offers = offers;
+                  }),
+                ),
+              ),
+            ),
+          ),
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.stackSm),
           ),
-          const SliverToBoxAdapter(child: _AllRestaurantsList()),
+          SliverToBoxAdapter(
+            child: _AllRestaurantsList(
+              query: _query,
+              offers: _offers,
+              onClear: () => setState(() {
+                _query = RestaurantQuery.empty;
+                _offers = false;
+              }),
+            ),
+          ),
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.sectionGap),
           ),
+
           // No Luxe upsell: the subscription it sold ("30 days free, then
           // 32 000 FC / month") has no backend.
           //
@@ -245,177 +279,102 @@ class _CinematicHero extends StatelessWidget {
   const _CinematicHero({this.onEtaTap, this.onSearchTap});
   final VoidCallback? onEtaTap;
   final VoidCallback? onSearchTap;
-  // TastyLife's own photograph, shipped with the app (audit NF-090). The
-  // old one came from a design tool's temporary link that could expire,
-  // cost data on 2G and depended on a third party.
-  static const _bg = 'assets/restaurants/plateau-mix-shawarma.jpg';
 
+  // Home 2027 (HungerStation comparison): no big photograph any more. A
+  // one-line greeting, the search bar, and the order pill while an order is
+  // on its way, so the offers and the restaurants start in the first screen.
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    // The hero is a fixed-ratio box with its greeting pinned to the bottom.
-    // At a large text scale that block outgrew the box and painted over the
-    // photograph and its own search field, so the box gets taller and the
-    // decorative sub-line steps aside.
-    final compact = isCompactLayout(context, MediaQuery.sizeOf(context).width);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
-      child: ClipRRect(
-        borderRadius: TastyRadii.xlRadius,
-        child: AspectRatio(
-          // Lower than it was (plan F10), so the restaurants start sooner.
-          aspectRatio: compact ? 16 / 20 : 16 / 10,
-          child: Stack(
-            fit: StackFit.expand,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              TastyFoodImage(
-                path: _bg,
-                fit: BoxFit.cover,
-                errorBuilder: _imageFallback,
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Color(0x33000000),
-                      Color(0xB3000000),
-                    ],
+              Expanded(
+                // The signed-in customer's own first name, from the session;
+                // a guest is greeted without one. The city's clock.
+                child: ListenableSelector<String>(
+                  listenable: AppState.instance,
+                  select: () => AppState.instance.isAuthenticated ? AppState.instance.firstName : '',
+                  builder: (context, firstName, _) => Text(
+                    homeGreeting(CityClock.now(), firstName),
+                    key: const Key('home-greeting'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
-              // Order pill, top-right - only while the customer has an order
-              // on its way. It used to read "15 min" for everybody, a guest
-              // included: an ETA for an order that did not exist.
-              Positioned(
-                top: 16,
-                right: 16,
-                child: ListenableSelector<bool>(
-                  listenable: AppState.instance,
-                  select: () => AppState.instance.session?.activeOrder == null,
-                  builder: (context, noOrder, _) => noOrder
-                      ? const SizedBox.shrink()
-                      : GestureDetector(
+              // Only while the customer has an order on its way.
+              ListenableSelector<bool>(
+                listenable: AppState.instance,
+                select: () => AppState.instance.session?.activeOrder == null,
+                builder: (context, noOrder, _) => noOrder
+                    ? const SizedBox.shrink()
+                    : Material(
+                        color: scheme.primary,
+                        shape: const StadiumBorder(),
+                        child: InkWell(
                           key: const Key('home-active-order-pill'),
+                          customBorder: const StadiumBorder(),
                           onTap: onEtaTap,
-                          child: _GlassPanel(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
-                            borderRadius: TastyRadii.fullRadius,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  Icons.pedal_bike,
-                                  color: scheme.primaryContainer,
-                                  size: 18,
-                                ),
+                                Icon(Icons.pedal_bike, color: scheme.onPrimary, size: 16),
                                 const SizedBox(width: 6),
-                                Text(
-                                  tr('Track order'),
-                                  style: text.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    color: scheme.primaryContainer,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
+                                Text(tr('Track order'), style: text.labelLarge?.copyWith(color: scheme.onPrimary, fontWeight: FontWeight.w700)),
                               ],
                             ),
                           ),
                         ),
-                ),
-              ),
-              // Greeting + search at bottom
-              Positioned(
-                left: 20,
-                right: 20,
-                bottom: 18,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // The signed-in customer's own first name, from the
-                    // session; a guest is greeted without one.
-                    ListenableSelector<String>(
-                      listenable: AppState.instance,
-                      select: () => AppState.instance.isAuthenticated ? AppState.instance.firstName : '',
-                      builder: (context, firstName, _) => Text(
-                        // The city's clock, not the phone's (staging QA P11).
-                        homeGreeting(CityClock.now(), firstName),
-                        style: text.titleLarge?.copyWith(color: Colors.white),
                       ),
-                    ),
-                    if (!compact && textScaleOf(context) <= 1.15) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        // Matches the greeting's time of day (staging QA
-                        // P11: "Good morning" beside "...tonight").
-                        homeTagline(CityClock.now()),
-                        style: text.bodyMedium?.copyWith(
-                          color: Colors.white.withValues(alpha: 0.9),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: TastySpacing.stackMd),
-                    GestureDetector(
-                      onTap: onSearchTap,
-                      child: _GlassPanel(
-                        padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
-                        borderRadius: TastyRadii.fullRadius,
-                        child: LayoutBuilder(
-                          builder: (context, bar) => Row(
-                            children: [
-                              const SizedBox(width: 10),
-                              Icon(
-                                Icons.search,
-                                color: scheme.onSurfaceVariant,
-                                size: 22,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  tr('Search burgers, shawarma, crêpes…'),
-                                  // Full-strength muted ink: readable on the
-                                  // light and the dark pane (TL-028).
-                                  style: text.bodyMedium?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              // The craving search ("Find My Craving"), moved
-                              // here from the Discover tab (TastyLife Plus
-                              // package): a small button inside the bar. Its
-                              // own tap, so it does not open plain search. At
-                              // most 55% of the bar: on a narrow phone its
-                              // words shorten instead of the bar overflowing.
-                              ConstrainedBox(
-                                constraints: BoxConstraints(maxWidth: bar.maxWidth * 0.55),
-                                child: const _AskForCravingButton(),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: TastySpacing.stackSm),
+          Material(
+            color: scheme.surfaceContainerLowest,
+            shape: RoundedRectangleBorder(
+              borderRadius: TastyRadii.fullRadius,
+              side: BorderSide(color: scheme.outlineVariant),
+            ),
+            child: InkWell(
+              key: const Key('home-search'),
+              customBorder: const StadiumBorder(),
+              onTap: onSearchTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+                child: LayoutBuilder(
+                  builder: (context, bar) => Row(
+                    children: [
+                      Icon(Icons.search, color: scheme.onSurfaceVariant, size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          tr('Search burgers, shawarma, crêpes…'),
+                          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      // The craving search, its own tap; at most 55% of the bar.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: bar.maxWidth * 0.55),
+                        child: const _AskForCravingButton(),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -904,15 +863,13 @@ class _FavouriteIds extends ChangeNotifier {
 /// Every restaurant that delivers here, with the sort and filter chips
 /// above (plan F5) and the closed ones at the bottom under "Closed now"
 /// (plan F6). Each row opens the real [RestaurantDetailScreen].
-class _AllRestaurantsList extends StatefulWidget {
-  const _AllRestaurantsList();
+class _AllRestaurantsList extends StatelessWidget {
+  const _AllRestaurantsList({required this.query, required this.offers, required this.onClear});
 
-  @override
-  State<_AllRestaurantsList> createState() => _AllRestaurantsListState();
-}
-
-class _AllRestaurantsListState extends State<_AllRestaurantsList> {
-  Set<RestaurantFilter> _active = const {};
+  /// What the pinned filter bar and its sheets chose.
+  final RestaurantQuery query;
+  final bool offers;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
@@ -937,7 +894,7 @@ class _AllRestaurantsListState extends State<_AllRestaurantsList> {
         }
 
         final all = catalogue.restaurants;
-        final shown = RestaurantFilters.apply(all, _active);
+        final shown = query.apply(all, offers: offers);
         // The customer's favourites first (personal Home).
         final open = favouritesFirst(
           shown.where((r) => r.canOrder).toList(),
@@ -954,19 +911,22 @@ class _AllRestaurantsListState extends State<_AllRestaurantsList> {
           key: const Key('home-all-restaurants'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            FilterChips(
-              offered: RestaurantFilters.offered(all),
-              active: _active,
-              resultCount: shown.length,
-              onChanged: (next) => setState(() => _active = next),
+            // How many match, only while something narrows the list.
+            if (!query.isEmpty || offers)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 0, TastySpacing.marginPage, TastySpacing.stackSm),
+              child: Text(
+                shown.length == 1 ? tr('1 restaurant') : tr('{count} restaurants', {'count': shown.length}),
+                key: const Key('filter-count'),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
             ),
-            const SizedBox(height: TastySpacing.stackMd),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (shown.isEmpty) FilterNoMatch(onClear: () => setState(() => _active = const {})),
+                  if (shown.isEmpty) FilterNoMatch(onClear: onClear),
                   for (final r in open) entry(r),
                   if (closed.isNotEmpty) ...[
                     Padding(
@@ -989,41 +949,6 @@ class _AllRestaurantsListState extends State<_AllRestaurantsList> {
   }
 }
 
-class _GlassPanel extends StatelessWidget {
-  const _GlassPanel({
-    required this.child,
-    this.padding = EdgeInsets.zero,
-    this.borderRadius = TastyRadii.fullRadius,
-  });
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-  final BorderRadius borderRadius;
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        // The glass follows the theme (TL-028): a light pane in dark mode
-        // held light grey text on near-white, which could not be read.
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: 0.85)
-                : Colors.white.withValues(alpha: 0.7),
-            borderRadius: borderRadius,
-            border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-          ),
-          child: child,
-        ),
-      ),
-    );
-  }
-}
-
-/// A picture that failed to load, in the theme's own quiet colours (TL-028):
-/// the fixed light grey glared in dark mode.
 Widget _imageFallback(BuildContext context, Object _, StackTrace? _) {
   final scheme = Theme.of(context).colorScheme;
   return Container(
