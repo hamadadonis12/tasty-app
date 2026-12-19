@@ -2747,4 +2747,6 @@ const frenchStrings = <String, String>{
       'Commande {n}',
   'Was {price}': 'Avant {price}',
   'Popular near you': 'Populaires près de chez vous',
+  'Often ordered with': 'Souvent commandé avec',
+  'Add {item}, {price}': 'Ajouter {item}, {price}',
 };

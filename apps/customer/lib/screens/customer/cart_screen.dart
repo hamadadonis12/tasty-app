@@ -156,10 +156,24 @@ Route<dynamic>? _menuRouteBelow(BuildContext context, CartController cart) {
 /// in the bag yet. Nothing from another restaurant, nothing paid for.
 List<MenuItem> alsoLikeFrom(Restaurant restaurant, List<CartItem> bag) {
   final inBag = {for (final line in bag) ?line.menuItemId};
-  return [
-    for (final item in restaurant.menu)
-      if (item.available && !inBag.contains(item.id) && _drinkOrDessert(item.category)) item,
-  ].take(3).toList();
+  final byId = {for (final item in restaurant.menu) item.id: item};
+  final picked = <MenuItem>[];
+  void take(MenuItem? item) {
+    if (item == null || !item.available || inBag.contains(item.id) || picked.contains(item)) return;
+    if (picked.length < 3) picked.add(item);
+  }
+
+  // First what customers really ordered with what is in the bag (the
+  // server's "often ordered with"), then drinks and desserts.
+  for (final line in bag) {
+    for (final id in byId[line.menuItemId]?.oftenWith ?? const <String>[]) {
+      take(byId[id]);
+    }
+  }
+  for (final item in restaurant.menu) {
+    if (_drinkOrDessert(item.category)) take(item);
+  }
+  return picked;
 }
 
 /// A category of drinks or desserts, in English or French ("Boissons",
@@ -499,7 +513,7 @@ class _AlsoLike extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: TastySpacing.stackSm),
-        Semantics(header: true, child: Text(tr('You may also like'), style: text.titleMedium)),
+        Semantics(header: true, child: Text(tr('Often ordered with'), style: text.titleMedium)),
         const SizedBox(height: TastySpacing.stackSm),
         for (final item in items)
           Padding(

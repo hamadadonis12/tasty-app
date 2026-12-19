@@ -43,4 +43,14 @@ interface PopularDishes
      * @return array<int, list<array{modifiers: list<int>, orders: int}>>
      */
     public function quickChoices(int $branchId, DateTimeInterface $since, int $perDish, int $minimumOrders): array;
+
+    /**
+     * What customers add with each dish ("Often ordered with", design
+     * benchmark Dec 2026): by menu item id, up to $perDish other menu item
+     * ids that were in the same orders most often, most first. Only pairs
+     * seen in at least $minimumOrders orders.
+     *
+     * @return array<int, list<int>>
+     */
+    public function oftenOrderedWith(int $branchId, DateTimeInterface $since, int $perDish, int $minimumOrders): array;
 }

@@ -538,6 +538,7 @@ class MenuItemDto {
     this.orderCount,
     this.quickChoices = const [],
     this.compareAtCentimes,
+    this.oftenWith = const [],
   });
 
   factory MenuItemDto.fromJson(Map<String, dynamic> json) {
@@ -571,6 +572,7 @@ class MenuItemDto {
           .toList(growable: false),
       orderCount: (json['order_count'] as num?)?.toInt(),
       compareAtCentimes: (json['compare_at_centimes'] as num?)?.toInt(),
+      oftenWith: ((json['often_with'] as List?) ?? const []).whereType<String>().toList(),
       quickChoices: ((json['quick_choices'] as List?) ?? const [])
           .whereType<Map>()
           .map((e) => QuickChoice.fromJson(e.cast<String, dynamic>()))
@@ -588,6 +590,10 @@ class MenuItemDto {
   /// The price before a discount, shown crossed out; only sent when it is
   /// above today's price.
   final int? compareAtCentimes;
+
+  /// "Often ordered with": ids of other dishes on this menu that were in the
+  /// same orders most often, most first, at most three.
+  final List<String> oftenWith;
 
   /// The option sets customers chose most for this dish.
   final List<QuickChoice> quickChoices;

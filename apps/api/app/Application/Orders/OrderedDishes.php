@@ -98,4 +98,42 @@ final class OrderedDishes implements PopularDishes
 
         return $choices;
     }
+
+    public function oftenOrderedWith(int $branchId, DateTimeInterface $since, int $perDish, int $minimumOrders): array
+    {
+        if ($perDish < 1) {
+            return [];
+        }
+
+        // One row per dish per order, so a dish ordered twice in one order
+        // counts once.
+        $lines = DB::table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->where('orders.branch_id', $branchId)
+            ->where('orders.placed_at', '>=', $since)
+            ->where('orders.status', '!=', OrderStatus::Cancelled->value)
+            ->whereNotNull('order_items.menu_item_id')
+            ->distinct()
+            ->select('order_items.order_id', 'order_items.menu_item_id');
+
+        $rows = DB::query()->fromSub($lines, 'a')
+            ->joinSub($lines, 'b', fn ($join) => $join->on('a.order_id', '=', 'b.order_id')->on('a.menu_item_id', '<>', 'b.menu_item_id'))
+            ->groupBy('a.menu_item_id', 'b.menu_item_id')
+            ->havingRaw('count(*) >= ?', [$minimumOrders])
+            ->orderBy('a.menu_item_id')
+            ->orderByRaw('count(*) desc, b.menu_item_id asc')
+            ->selectRaw('a.menu_item_id as item, b.menu_item_id as other, count(*) as orders')
+            ->get();
+
+        $with = [];
+        foreach ($rows as $row) {
+            $item = (int) $row->item;
+            if (count($with[$item] ?? []) >= $perDish) {
+                continue;
+            }
+            $with[$item][] = (int) $row->other;
+        }
+
+        return $with;
+    }
 }

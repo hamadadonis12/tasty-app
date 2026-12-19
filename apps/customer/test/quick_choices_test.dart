@@ -57,4 +57,14 @@ void main() {
     expect(none.wasPrice, isNull);
     expect(none.hasWasPrice, isFalse);
   });
+
+  test('"often ordered with" ids are read from the menu and kept on the dish', () {
+    final dto = MenuItemDto.fromJson(const {
+      'id': 'd', 'name': 'Burger', 'price_centimes': 1200000, 'often_with': ['fries', 'cola', 7],
+    });
+    expect(dto.oftenWith, ['fries', 'cola']);
+    final item = CatalogueAssembler.menuItem(dto, 'Burgers', 'burger-lab');
+    expect(item.oftenWith, ['fries', 'cola']);
+    expect(MenuItemDto.fromJson(const {'id': 'x', 'name': 'Tea', 'price_centimes': 1}).oftenWith, isEmpty);
+  });
 }
