@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
@@ -42,6 +43,11 @@ import '../../services/analytics.dart';
 /// restaurant sees it (tracker CA-14, RM-21).
 class CheckoutPaymentScreen extends StatefulWidget {
   const CheckoutPaymentScreen({super.key, this.scheduleFirst = false});
+
+  /// How long "Placing your order..." waits, with Edit order, before the
+  /// order is sent. Zero under `flutter test`, so tests that place orders
+  /// are not slowed; a test of the window sets it.
+  static Duration editWindow = Platform.environment.containsKey('FLUTTER_TEST') ? Duration.zero : const Duration(seconds: 5);
 
   /// Open the times for later straight away, when there are any: the bag of
   /// a restaurant that is closed now (plan B4, "Schedule").
@@ -320,6 +326,25 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   /// actually has to go somewhere and be paid for.
   /// Never leaves the button spinning (audit CA-18): anything unexpected
   /// ends the wait with a message the customer can act on.
+  /// The edit window: true when it ran out (place the order), false when
+  /// the customer tapped Edit order or closed it.
+  Future<bool> _editWindow() async {
+    final wait = CheckoutPaymentScreen.editWindow;
+    if (wait <= Duration.zero) return true;
+    final point = CustomerServices.instance.session.deliveryPoint;
+    final placed = await showModalBottomSheet<bool>(
+      context: context,
+      isDismissible: false,
+      enableDrag: false,
+      builder: (context) => _PlacingSheet(
+        wait: wait,
+        destination: _checkout.isPickup ? (_checkout.branch?.branchName ?? '') : (point?.label ?? ''),
+        pickup: _checkout.isPickup,
+      ),
+    );
+    return placed == true;
+  }
+
   Future<void> _confirmOrder() async {
     try {
       await _confirmOrderSteps();
@@ -400,6 +425,13 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       await _useAccountAddress();
       if (!mounted || _issues.isNotEmpty || _totalMoved(shown)) return;
     }
+
+    // A few seconds to change their mind before the order goes (design
+    // benchmark, Dec 2026, as HungerStation's "Placing your order... Edit
+    // order"): nothing is sent until the bar fills. Not when a placement is
+    // already on its way (a retry keeps waiting on it).
+    if (_inFlight == null && _checkout.order == null && !await _editWindow()) return;
+    if (!mounted) return;
 
     HapticFeedback.mediumImpact();
     setState(() {
@@ -2381,6 +2413,98 @@ class InstructionChips extends StatelessWidget {
               },
             ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// "Placing your order..." with a bar that fills over [wait], where it goes,
+/// and Edit order. Pops true when the bar is full, false on Edit order.
+class _PlacingSheet extends StatefulWidget {
+  const _PlacingSheet({required this.wait, required this.destination, required this.pickup});
+
+  final Duration wait;
+  final String destination;
+  final bool pickup;
+
+  @override
+  State<_PlacingSheet> createState() => _PlacingSheetState();
+}
+
+class _PlacingSheetState extends State<_PlacingSheet> with SingleTickerProviderStateMixin {
+  late final AnimationController _bar = AnimationController(vsync: this, duration: widget.wait)
+    ..addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) Navigator.of(context).pop(true);
+    })
+    ..forward();
+
+  @override
+  void dispose() {
+    _bar.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return PopScope(
+      canPop: false,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          key: const Key('checkout-placing'),
+          padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 24, TastySpacing.marginPage, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(tr('Placing your order...'), style: text.titleMedium),
+              const SizedBox(height: 12),
+              AnimatedBuilder(
+                animation: _bar,
+                builder: (context, _) => ClipRRect(
+                  borderRadius: TastyRadii.fullRadius,
+                  child: LinearProgressIndicator(
+                    value: _bar.value,
+                    minHeight: 6,
+                    color: scheme.primary,
+                    backgroundColor: scheme.surfaceContainerHigh,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (widget.destination.isNotEmpty) ...[
+                Text(widget.pickup ? tr('Collecting from') : tr('Delivering to'), style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: scheme.outlineVariant),
+                    borderRadius: TastyRadii.mdRadius,
+                  ),
+                  child: Text(widget.destination, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.bodyMedium),
+                ),
+                const SizedBox(height: 12),
+              ],
+              Text(
+                tr('You can still make changes.'),
+                textAlign: TextAlign.center,
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                key: const Key('checkout-edit-order'),
+                onPressed: () {
+                  _bar.stop();
+                  Navigator.of(context).pop(false);
+                },
+                child: Text(tr('Edit order')),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

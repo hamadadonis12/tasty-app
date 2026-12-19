@@ -2756,4 +2756,8 @@ const frenchStrings = <String, String>{
   'On-time promise': 'Promesse de ponctualité',
   'If your order arrives after {time}, you get {points} points.': 'Si votre commande arrive après {time}, vous recevez {points} points.',
   'Late by more than {minutes} minutes? You get {points} points.': 'Plus de {minutes} minutes de retard ? Vous recevez {points} points.',
+  'Placing your order...': 'Envoi de votre commande...',
+  'Collecting from': 'À récupérer chez',
+  'You can still make changes.': 'Vous pouvez encore modifier.',
+  'Edit order': 'Modifier la commande',
 };

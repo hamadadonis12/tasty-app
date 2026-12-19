@@ -325,6 +325,39 @@ void main() {
     });
   });
 
+  group('the edit window before an order is sent', () {
+    testWidgets('Edit order stops it; letting the bar fill sends it', (tester) async {
+      CheckoutPaymentScreen.editWindow = const Duration(seconds: 2);
+      addTearDown(() => CheckoutPaymentScreen.editWindow = Duration.zero);
+      await signedInSession(backend);
+      addBurger();
+
+      await pump(tester, const CheckoutPaymentScreen());
+      await tester.enterText(find.byKey(const Key('checkout-instructions')), 'First try');
+      await tester.tap(find.textContaining('Confirm Order'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('checkout-placing')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('checkout-edit-order')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const Key('checkout-placing')), findsNothing);
+      // Nothing was sent.
+      expect(backend.lastDeliveryInstructions, isNot('First try'));
+
+      await tester.tap(find.textContaining('Confirm Order'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(backend.lastDeliveryInstructions, 'First try');
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+  });
+
   group('account', () {
     testWidgets('a guest sees no stats and no wallet, favourites or promos',
         (tester) async {
