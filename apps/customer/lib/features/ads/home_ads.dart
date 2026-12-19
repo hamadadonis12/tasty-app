@@ -13,6 +13,7 @@ import '../../screens/customer/help_support_screen.dart';
 import '../../screens/customer/restaurant_detail_screen.dart';
 import '../../screens/customer/smart_search_screen.dart';
 import '../../widgets/restaurant_cover.dart';
+import '../../widgets/tasty_food_image.dart';
 import '../../widgets/tasty_density.dart';
 import '../favourites/favourites_screen.dart';
 import '../orders/order_history_screen.dart';
@@ -458,4 +459,77 @@ void _showPromoCode(BuildContext context, String code, String title) {
       );
     },
   );
+}
+
+
+/// The one promoted card on the order tracking screen while the order is on
+/// its way (design benchmark, Dec 2026): its picture or the restaurant's
+/// cover, its title, marked "Ad"; a tap opens it like any banner. Nothing
+/// when the console has none for this place.
+class TrackingAdCard extends StatelessWidget {
+  const TrackingAdCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ads = CustomerServices.instance.ads;
+    if (ads == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: ads,
+      builder: (context, _) {
+        final list = ads.banners.orderTracking;
+        if (list.isEmpty) return const SizedBox.shrink();
+        final banner = list.first;
+        WidgetsBinding.instance.addPostFrameCallback((_) => ads.seen(banner));
+        final scheme = Theme.of(context).colorScheme;
+        final text = Theme.of(context).textTheme;
+        final picture = banner.imageFor(160) ?? banner.restaurant?.coverUrl;
+        final subtitle = banner.target.itemName ?? banner.restaurant?.name ?? banner.target.cuisineName;
+        return Semantics(
+          button: true,
+          label: tr('Ad: {title}', {'title': banner.title}),
+          excludeSemantics: true,
+          child: Material(
+            key: const Key('tracking-ad'),
+            color: scheme.surfaceContainerLowest,
+            shape: RoundedRectangleBorder(
+              borderRadius: TastyRadii.lgRadius,
+              side: BorderSide(color: scheme.outlineVariant),
+            ),
+            child: InkWell(
+              borderRadius: TastyRadii.lgRadius,
+              onTap: () => openAd(context, banner),
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: TastyRadii.mdRadius,
+                      child: SizedBox(
+                        width: 56,
+                        height: 56,
+                        child: TastyFoodImage(path: picture ?? '', fit: BoxFit.cover),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(banner.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleSmall),
+                          if (subtitle != null && subtitle != banner.title)
+                            Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const AdLabel(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }

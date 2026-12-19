@@ -190,6 +190,8 @@ final class AdBannerTest extends TestCase
         $this->create(['target_type' => 'app_link', 'target_app_path' => '/rewards'])->assertCreated();
         // A "Picked for you" card may go without its own picture.
         $this->create(['placement' => 'picked_for_you', 'image' => null])->assertCreated();
+        // So may the one card on the order tracking screen, of any kind.
+        $this->create(['placement' => 'order_tracking', 'image' => null, 'target_type' => 'dish', 'target_item_id' => $this->dish->public_id])->assertCreated();
 
         $ads = $this->ads();
         $this->assertSame(['dish', 'cuisine', 'promo_code', 'app_link'], array_map(
@@ -201,7 +203,8 @@ final class AdBannerTest extends TestCase
             ->assertJsonPath('data.home_carousel.2.target.promo_code', 'BURGER-10')
             ->assertJsonPath('data.home_carousel.3.target.app_path', '/rewards')
             ->assertJsonPath('data.picked_for_you.0.image_url', null)
-            ->assertJsonPath('data.picked_for_you.0.restaurant.id', $this->restaurant->public_id);
+            ->assertJsonPath('data.picked_for_you.0.restaurant.id', $this->restaurant->public_id)
+            ->assertJsonPath('data.order_tracking.0.target.item_name', 'Lab Classic');
     }
 
     #[Test]

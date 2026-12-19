@@ -159,7 +159,7 @@ final class AdBanners
      * Cached per H3 cell for a minute (everything here is decided per cell),
      * and emptied by any change to a banner or to the catalogue.
      *
-     * @return array{home_carousel: list<array<string, mixed>>, picked_for_you: list<array<string, mixed>>}
+     * @return array{home_carousel: list<array<string, mixed>>, picked_for_you: list<array<string, mixed>>, order_tracking: list<array<string, mixed>>}
      */
     public function forPoint(float $lat, float $lng): array
     {
@@ -191,7 +191,7 @@ final class AdBanners
                 }
             }
 
-            $out = ['home_carousel' => [], 'picked_for_you' => []];
+            $out = ['home_carousel' => [], 'picked_for_you' => [], 'order_tracking' => []];
             foreach ($banners as $banner) {
                 $payload = $this->publicPayload($banner, $reach);
                 $key = $banner->placement->value;

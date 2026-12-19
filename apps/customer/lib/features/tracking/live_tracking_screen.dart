@@ -28,6 +28,8 @@ import '../location/address_map_preview.dart';
 import 'tracking_controller.dart';
 import '../../l10n/tr.dart';
 import '../catalogue/city_clock.dart';
+import '../ads/home_ads.dart' show TrackingAdCard;
+import '../../widgets/on_time_banner.dart';
 
 /// Following a real order.
 ///
@@ -425,6 +427,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         gap,
       ],
       _status(context, order),
+      // The on-time promise while it is on its way (design benchmark, Dec
+      // 2026): after this time, the points come by themselves.
+      if (order.onTime case final promise? when !finished && order.status != 'cancelled') ...[
+        gap,
+        OnTimeBanner.order(lateAfter: promise.lateAfter, points: promise.points),
+      ],
       // The driver could not hand it over (plan D2): why, and two ways out.
       if (failure != null && order.status != 'delivered') ...[
         gap,
@@ -447,6 +455,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       if (order.status == 'cancelled') ...[
         gap,
         _cancelledCard(context, order),
+      ],
+      // One promoted card while the order is on its way, marked Ad (design
+      // benchmark, Dec 2026); nothing when the console has none.
+      if (!finished && order.status != 'cancelled') ...[
+        gap,
+        const TrackingAdCard(),
       ],
       // Over: the driver can still be called for a while (in-app calls).
       if (finished && _callDriver(order) != null) ...[
