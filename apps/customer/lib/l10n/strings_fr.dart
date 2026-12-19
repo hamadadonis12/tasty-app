@@ -2745,4 +2745,5 @@ const frenchStrings = <String, String>{
       'Encore {count} commandes livrées ce mois-ci pour {points}.',
   'Order {n}':
       'Commande {n}',
+  'Was {price}': 'Avant {price}',
 };

@@ -167,6 +167,7 @@ class CatalogueAssembler {
       // sales nobody had measured (audit N-08).
       modifiers: item.modifierGroups.map(_group).toList(growable: false),
       orderCount: item.orderCount,
+      wasPrice: item.compareAtCentimes == null ? null : item.compareAtCentimes! / 100,
       quickChoices: [
         for (final c in item.quickChoices) (modifierIds: c.modifierIds, orderCount: c.orderCount),
       ],

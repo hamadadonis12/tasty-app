@@ -62853,6 +62853,12 @@
                                                                                         "price_centimes": {
                                                                                             "type": "integer"
                                                                                         },
+                                                                                        "compare_at_centimes": {
+                                                                                            "type": [
+                                                                                                "integer",
+                                                                                                "null"
+                                                                                            ]
+                                                                                        },
                                                                                         "branch_price_centimes": {
                                                                                             "description": "This branch's own price, null when it sells at the menu price,\nand what customers here pay (restaurant ops, item 4)."
                                                                                         },
@@ -63086,6 +63092,7 @@
                                                                                         "name",
                                                                                         "description",
                                                                                         "price_centimes",
+                                                                                        "compare_at_centimes",
                                                                                         "branch_price_centimes",
                                                                                         "effective_price_centimes",
                                                                                         "image_url",
@@ -63616,6 +63623,12 @@
                                                                 "price_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "compare_at_centimes": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                },
                                                                 "branch_price_centimes": {
                                                                     "description": "This branch's own price, null when it sells at the menu price,\nand what customers here pay (restaurant ops, item 4)."
                                                                 },
@@ -63849,6 +63862,7 @@
                                                                 "name",
                                                                 "description",
                                                                 "price_centimes",
+                                                                "compare_at_centimes",
                                                                 "branch_price_centimes",
                                                                 "effective_price_centimes",
                                                                 "image_url",
@@ -63970,6 +63984,15 @@
                                         "minimum": 0,
                                         "maximum": 100000000
                                     },
+                                    "compare_at_centimes": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "description": "The price before a discount, shown crossed out; null removes it.",
+                                        "minimum": 0,
+                                        "maximum": 100000000
+                                    },
                                     "position": {
                                         "type": "integer",
                                         "minimum": 0,
@@ -64052,6 +64075,12 @@
                                                                 },
                                                                 "price_centimes": {
                                                                     "type": "integer"
+                                                                },
+                                                                "compare_at_centimes": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "branch_price_centimes": {
                                                                     "description": "This branch's own price, null when it sells at the menu price,\nand what customers here pay (restaurant ops, item 4)."
@@ -64286,6 +64315,7 @@
                                                                 "name",
                                                                 "description",
                                                                 "price_centimes",
+                                                                "compare_at_centimes",
                                                                 "branch_price_centimes",
                                                                 "effective_price_centimes",
                                                                 "image_url",
@@ -64477,6 +64507,12 @@
                                                                 "price_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "compare_at_centimes": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                },
                                                                 "branch_price_centimes": {
                                                                     "description": "This branch's own price, null when it sells at the menu price,\nand what customers here pay (restaurant ops, item 4)."
                                                                 },
@@ -64710,6 +64746,7 @@
                                                                 "name",
                                                                 "description",
                                                                 "price_centimes",
+                                                                "compare_at_centimes",
                                                                 "branch_price_centimes",
                                                                 "effective_price_centimes",
                                                                 "image_url",
@@ -64839,6 +64876,12 @@
                                                                 "price_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "compare_at_centimes": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                },
                                                                 "branch_price_centimes": {
                                                                     "description": "This branch's own price, null when it sells at the menu price,\nand what customers here pay (restaurant ops, item 4)."
                                                                 },
@@ -65072,6 +65115,7 @@
                                                                 "name",
                                                                 "description",
                                                                 "price_centimes",
+                                                                "compare_at_centimes",
                                                                 "branch_price_centimes",
                                                                 "effective_price_centimes",
                                                                 "image_url",
@@ -65351,6 +65395,12 @@
                                                                 "price_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "compare_at_centimes": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                },
                                                                 "branch_price_centimes": {
                                                                     "description": "This branch's own price, null when it sells at the menu price,\nand what customers here pay (restaurant ops, item 4)."
                                                                 },
@@ -65584,6 +65634,7 @@
                                                                 "name",
                                                                 "description",
                                                                 "price_centimes",
+                                                                "compare_at_centimes",
                                                                 "branch_price_centimes",
                                                                 "effective_price_centimes",
                                                                 "image_url",
@@ -65714,6 +65765,12 @@
                                                                 "price_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "compare_at_centimes": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                },
                                                                 "branch_price_centimes": {
                                                                     "description": "This branch's own price, null when it sells at the menu price,\nand what customers here pay (restaurant ops, item 4)."
                                                                 },
@@ -65947,6 +66004,7 @@
                                                                 "name",
                                                                 "description",
                                                                 "price_centimes",
+                                                                "compare_at_centimes",
                                                                 "branch_price_centimes",
                                                                 "effective_price_centimes",
                                                                 "image_url",
@@ -66074,6 +66132,12 @@
                                                                 "price_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "compare_at_centimes": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                },
                                                                 "branch_price_centimes": {
                                                                     "description": "This branch's own price, null when it sells at the menu price,\nand what customers here pay (restaurant ops, item 4)."
                                                                 },
@@ -66307,6 +66371,7 @@
                                                                 "name",
                                                                 "description",
                                                                 "price_centimes",
+                                                                "compare_at_centimes",
                                                                 "branch_price_centimes",
                                                                 "effective_price_centimes",
                                                                 "image_url",
@@ -66432,6 +66497,12 @@
                                                                 "price_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "compare_at_centimes": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                },
                                                                 "branch_price_centimes": {
                                                                     "description": "This branch's own price, null when it sells at the menu price,\nand what customers here pay (restaurant ops, item 4)."
                                                                 },
@@ -66665,6 +66736,7 @@
                                                                 "name",
                                                                 "description",
                                                                 "price_centimes",
+                                                                "compare_at_centimes",
                                                                 "branch_price_centimes",
                                                                 "effective_price_centimes",
                                                                 "image_url",
@@ -66819,6 +66891,12 @@
                                                                 "price_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "compare_at_centimes": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                },
                                                                 "branch_price_centimes": {
                                                                     "description": "This branch's own price, null when it sells at the menu price,\nand what customers here pay (restaurant ops, item 4)."
                                                                 },
@@ -67052,6 +67130,7 @@
                                                                 "name",
                                                                 "description",
                                                                 "price_centimes",
+                                                                "compare_at_centimes",
                                                                 "branch_price_centimes",
                                                                 "effective_price_centimes",
                                                                 "image_url",
@@ -67202,6 +67281,12 @@
                                                                 "price_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "compare_at_centimes": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                },
                                                                 "branch_price_centimes": {
                                                                     "description": "This branch's own price, null when it sells at the menu price,\nand what customers here pay (restaurant ops, item 4)."
                                                                 },
@@ -67435,6 +67520,7 @@
                                                                 "name",
                                                                 "description",
                                                                 "price_centimes",
+                                                                "compare_at_centimes",
                                                                 "branch_price_centimes",
                                                                 "effective_price_centimes",
                                                                 "image_url",
@@ -67563,6 +67649,12 @@
                                                                 "price_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "compare_at_centimes": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                },
                                                                 "branch_price_centimes": {
                                                                     "description": "This branch's own price, null when it sells at the menu price,\nand what customers here pay (restaurant ops, item 4)."
                                                                 },
@@ -67796,6 +67888,7 @@
                                                                 "name",
                                                                 "description",
                                                                 "price_centimes",
+                                                                "compare_at_centimes",
                                                                 "branch_price_centimes",
                                                                 "effective_price_centimes",
                                                                 "image_url",

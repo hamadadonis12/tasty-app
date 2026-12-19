@@ -81,7 +81,15 @@ class MenuItem {
     this.availableFrom,
     this.orderCount,
     this.quickChoices = const [],
+    this.wasPrice,
   });
+
+  /// The price before a discount in francs, shown crossed out beside
+  /// [price]. Null when there is no discount.
+  final double? wasPrice;
+
+  /// Whether a crossed-out price is worth showing.
+  bool get hasWasPrice => wasPrice != null && wasPrice! > price;
 
   /// "1,000+ orders", from the server; null under 10.
   final int? orderCount;

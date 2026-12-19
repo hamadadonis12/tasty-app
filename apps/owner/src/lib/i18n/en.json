@@ -1287,5 +1287,10 @@
   "extras.required": "required",
   "extras.onDishes": "{count} dish|{count} dishes",
   "extras.edit": "Edit",
-  "menuTable.notSaved": "{count} change not saved|{count} changes not saved"
+  "menuTable.notSaved": "{count} change not saved|{count} changes not saved",
+  "menu.wasPrice": "Price before discount",
+  "menu.wasPriceOf": "Price before discount for {item}",
+  "menu.wasPriceNone": "None",
+  "menu.wasPriceHelp": "Shown crossed out next to the price. Leave empty for no discount.",
+  "menu.wasPriceAbove": "Must be higher than the price."
 }

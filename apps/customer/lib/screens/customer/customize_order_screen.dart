@@ -729,13 +729,30 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
             // At large text scales the price alone can exceed the
             // row, so it flexes too rather than pushing off-screen.
             Flexible(
-              child: Text(
-                formatFc(_item.price.round()),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.headlineSmall?.copyWith(
-                  color: scheme.primary,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    formatFc(_item.price.round()),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.headlineSmall?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                  // The price before the discount, crossed out.
+                  if (_item.hasWasPrice)
+                    Text(
+                      formatFc(_item.wasPrice!.round()),
+                      key: const Key('options-was-price'),
+                      maxLines: 1,
+                      semanticsLabel: tr('Was {price}', {'price': formatFc(_item.wasPrice!.round())}),
+                      style: text.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
+                ],
               ),
             ),
           ],
