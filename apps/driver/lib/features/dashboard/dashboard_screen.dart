@@ -546,7 +546,7 @@ class _TodaySummary extends StatelessWidget {
         DriverStatTile(
           key: const Key('stat-acceptance'),
           icon: Icons.task_alt,
-          // "92%" in English, "92 %" in French and Lingala.
+          // "92%" in English, "92 %" in French and the Congolese languages.
           value: english ? '${acceptance.round()}%' : '${acceptance.round()} %',
           label: l.statAcceptance,
         ),

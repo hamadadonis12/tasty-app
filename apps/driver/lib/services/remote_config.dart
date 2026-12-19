@@ -95,10 +95,11 @@ class RemoteConfig {
   /// Whether a feature switch the server shares is on. Unknown is off.
   bool flag(String name) => flags[name] ?? false;
 
-  /// The maintenance message in [languageCode]: French for French and
-  /// Lingala (the server writes English and French), English otherwise.
+  /// The maintenance message in [languageCode]: French for French, Lingala,
+  /// Swahili and Tshiluba (the server writes English and French), English
+  /// otherwise.
   String maintenanceMessage(String languageCode) {
-    final french = languageCode == 'fr' || languageCode == 'ln';
+    final french = const ['fr', 'ln', 'sw', 'lua'].contains(languageCode);
     final chosen = french ? maintenanceMessageFr : maintenanceMessageEn;
     if (chosen.isNotEmpty) return chosen;
     return french ? maintenanceMessageEn : maintenanceMessageFr;

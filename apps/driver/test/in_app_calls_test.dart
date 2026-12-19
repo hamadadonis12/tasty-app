@@ -67,8 +67,9 @@ void main() {
   for (final (language, answer, ended) in [
     ('en', 'Answer', 'No answer.'),
     ('fr', 'Répondre', 'Pas de réponse.'),
-    // Lingala: French where there is no Lingala yet.
-    ('ln', 'Répondre', 'Pas de réponse.'),
+    ('ln', 'Yanola', 'Eyano te.'),
+    ('sw', 'Jibu', 'Hakuna jibu.'),
+    ('lua', 'Andamuna', 'Kakuena diandamuna to.'),
   ]) {
     testWidgets('the call screen speaks $language', (tester) async {
       late CallWords words;

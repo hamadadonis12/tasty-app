@@ -350,7 +350,7 @@ double straightLineMetres(DriverMapPoint a, DriverMapPoint b) {
   return earthRadius * 2 * math.atan2(math.sqrt(h), math.sqrt(1 - h));
 }
 
-/// "350 m" or "1.2 km" ("1,2 km" in French and Lingala, which write a comma).
+/// "350 m" or "1.2 km" ("1,2 km" in every language but English, which write a comma).
 ///
 /// Rounded to 50 m below a kilometre: a straight-line figure is a guide, and
 /// more digits would suggest a precision it does not have.

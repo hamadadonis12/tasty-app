@@ -165,8 +165,7 @@ class DriverCallOverlay extends StatelessWidget {
   }
 }
 
-/// The call screen's words, in the driver's language (Lingala falls back to
-/// French where there is no Lingala yet).
+/// The call screen's words, in the driver's language.
 CallWords driverCallWords(BuildContext context) {
   final l = AppLocalizations.of(context);
   return CallWords(

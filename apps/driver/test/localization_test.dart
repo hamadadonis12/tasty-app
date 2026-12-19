@@ -67,14 +67,26 @@ void main() {
     expect(controller.locale, const Locale('ln'));
   });
 
-  test('Lingala has its own words, and French where it has none yet', () {
+  test('Lingala, Swahili and Tshiluba each have their own words', () {
     final ln = lookupAppLocalizations(const Locale('ln'));
+    final sw = lookupAppLocalizations(const Locale('sw'));
+    final lua = lookupAppLocalizations(const Locale('lua'));
 
     expect(ln.goOnline, 'Kota na ligne');
+    expect(ln.offerExpired, 'Offre wana esili.');
+    expect(sw.attemptsLeft(1), 'Jaribio 1 limebaki');
+    expect(sw.attemptsLeft(3), 'Majaribio 3 yamebaki');
+    expect(lua.hello('Ana'), 'Moyo, Ana');
+  });
+
+  test('all five languages are offered, each named in its own words', () {
     expect(
-      ln.offerExpired,
-      lookupAppLocalizations(const Locale('fr')).offerExpired,
+      LocaleController.supported.map(LocaleController.nativeName),
+      ['Français', 'English', 'Lingála', 'Kiswahili', 'Tshiluba'],
     );
+    for (final locale in LocaleController.supported) {
+      expect(AppLocalizations.delegate.isSupported(locale), isTrue);
+    }
   });
 
   test('every request carries the chosen language', () async {
@@ -121,6 +133,29 @@ void main() {
 
     expect(find.text('Kota na ligne'), findsOneWidget);
     expect(material.okButtonLabel, 'OK');
+    expect(material.cancelButtonLabel, 'Annuler');
+  });
+
+  testWidgets('Flutter\'s own widgets fall back to French under Tshiluba', (
+    tester,
+  ) async {
+    late MaterialLocalizations material;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('lua'),
+        supportedLocales: LocaleController.supported,
+        localizationsDelegates: LocaleController.delegates,
+        home: Builder(
+          builder: (context) {
+            material = MaterialLocalizations.of(context);
+            return Text(AppLocalizations.of(context).goOnline);
+          },
+        ),
+      ),
+    );
+
+    expect(find.text(lookupAppLocalizations(const Locale('lua')).goOnline), findsOneWidget);
     expect(material.cancelButtonLabel, 'Annuler');
   });
 }
