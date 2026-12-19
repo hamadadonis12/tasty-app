@@ -30,6 +30,7 @@ import '../../l10n/tr.dart';
 import '../catalogue/city_clock.dart';
 import '../ads/home_ads.dart' show TrackingAdCard;
 import '../../widgets/on_time_banner.dart';
+import '../../widgets/arrived_illustration.dart';
 
 /// Following a real order.
 ///
@@ -560,15 +561,17 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // The arrived picture (design benchmark, Dec 2026).
+          const ArrivedIllustration(),
+          const SizedBox(height: TastySpacing.stackMd),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.check_circle, size: 40, color: scheme.primary),
-              const SizedBox(width: TastySpacing.stackMd),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(order.isPickup ? tr('Collected') : tr('Delivered'), style: text.titleLarge),
+                    Text(order.isPickup ? tr('You collected your order') : tr('Your order has arrived'), style: text.titleLarge),
                     if (at != null)
                       Text(
                         order.isPickup
@@ -577,9 +580,40 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                         key: const Key('tracking-delivered-at'),
                         style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                       ),
+                    // The on-time promise kept, or the points given for
+                    // missing it, from the server.
+                    if (order.onTime case final promise? when promise.onTime != null) ...[
+                      const SizedBox(height: TastySpacing.stackSm),
+                      _OnTimeBadge(onTime: promise.onTime!, points: promise.credited ? promise.points : 0),
+                    ],
                   ],
                 ),
               ),
+              // The driver's photo at the door, small; tap for full size.
+              if (order.proofPhotoUrl != null && !order.leftAtDoor) ...[
+                const SizedBox(width: TastySpacing.stackMd),
+                GestureDetector(
+                  key: const Key('tracking-proof-thumb'),
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => Dialog(
+                      clipBehavior: Clip.antiAlias,
+                      child: Image.network(order.proofPhotoUrl!, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox(height: 120)),
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: TastyRadii.mdRadius,
+                    child: Image.network(
+                      order.proofPhotoUrl!,
+                      width: 72,
+                      height: 72,
+                      fit: BoxFit.cover,
+                      semanticLabel: tr('Delivery photo'),
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
           // Left at the door, with the driver's photo (feature #41).
@@ -1637,5 +1671,40 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     final minute = at.minute.toString().padLeft(2, '0');
 
     return '$hour:$minute';
+  }
+}
+
+
+/// "Delivered on time" (blue), or "Late: N points added" when the promise
+/// was missed and the points were given.
+class _OnTimeBadge extends StatelessWidget {
+  const _OnTimeBadge({required this.onTime, required this.points});
+
+  final bool onTime;
+  final int points;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final background = onTime ? (dark ? const Color(0xFF0C2A47) : const Color(0xFFE6F1FB)) : Theme.of(context).colorScheme.surfaceContainerHigh;
+    final ink = onTime ? (dark ? const Color(0xFFB5D4F4) : const Color(0xFF0C447C)) : Theme.of(context).colorScheme.onSurface;
+    final label = onTime
+        ? tr('Delivered on time')
+        : points > 0
+            ? tr('A little late: {points} points added', {'points': points})
+            : tr('A little late');
+    return Container(
+      key: Key(onTime ? 'tracking-on-time' : 'tracking-late-badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(color: background, borderRadius: TastyRadii.smRadius),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(onTime ? Icons.verified_user_outlined : Icons.stars_outlined, size: 16, color: ink),
+          const SizedBox(width: 6),
+          Flexible(child: Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: ink, fontWeight: FontWeight.w700))),
+        ],
+      ),
+    );
   }
 }

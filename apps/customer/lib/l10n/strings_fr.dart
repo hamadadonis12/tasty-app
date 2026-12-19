@@ -2769,4 +2769,10 @@ const frenchStrings = <String, String>{
   'Your order was delivered.': 'Votre commande a été livrée.',
   'Hello TastyLife': 'Bonjour TastyLife',
   'Hello TastyLife, about order {reference}:': 'Bonjour TastyLife, à propos de la commande {reference} :',
+  'You collected your order': 'Vous avez récupéré votre commande',
+  'Your order has arrived': 'Votre commande est arrivée',
+  'Delivered on time': 'Livrée à l\'heure',
+  'A little late: {points} points added': 'Un peu en retard : {points} points ajoutés',
+  'A little late': 'Un peu en retard',
+  'Delivery photo': 'Photo de livraison',
 };
