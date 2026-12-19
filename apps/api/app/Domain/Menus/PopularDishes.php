@@ -25,4 +25,22 @@ interface PopularDishes
      * @return list<int>
      */
     public function mostOrdered(int $branchId, DateTimeInterface $since, int $limit): array;
+
+    /**
+     * How many orders not cancelled each dish was in at the branch since
+     * $since, by menu item id. Dishes never ordered are absent.
+     *
+     * @return array<int, int>
+     */
+    public function orderCounts(int $branchId, DateTimeInterface $since): array;
+
+    /**
+     * The option sets customers chose most often for each dish (Home 2027,
+     * "quick choices"): by menu item id, up to $perDish sets of menu item
+     * modifier ids (sorted), each with the number of orders, most chosen
+     * first. Only sets chosen in at least $minimumOrders orders.
+     *
+     * @return array<int, list<array{modifiers: list<int>, orders: int}>>
+     */
+    public function quickChoices(int $branchId, DateTimeInterface $since, int $perDish, int $minimumOrders): array;
 }

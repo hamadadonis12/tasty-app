@@ -79,7 +79,16 @@ class MenuItem {
     this.gallery = const [],
     this.servingNote,
     this.availableFrom,
+    this.orderCount,
+    this.quickChoices = const [],
   });
+
+  /// "1,000+ orders", from the server; null under 10.
+  final int? orderCount;
+
+  /// The option sets customers chose most for this dish, each a list of
+  /// option ids with its own round order count.
+  final List<({List<String> modifierIds, int? orderCount})> quickChoices;
 
   /// The backend's identifier, for anything that reaches the database.
   ///
