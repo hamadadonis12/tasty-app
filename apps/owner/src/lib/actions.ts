@@ -152,7 +152,7 @@ export async function setInventory(
 export async function saveItem(
   branchId: string,
   itemId: string,
-  values: { name?: string; description?: string; price_centimes?: number },
+  values: { name?: string; description?: string; price_centimes?: number; compare_at_centimes?: number | null },
 ): Promise<ActionResult> {
   try {
     await api(`/owner/branches/${branchId}/menu/items/${itemId}`, {

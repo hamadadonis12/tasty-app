@@ -636,6 +636,9 @@ final class DiscoveryController extends Controller
                             'description' => $item->description,
                             // This branch's price (restaurant ops, item 4).
                             'price_centimes' => BranchMenus::price($item, $setting),
+                            // The price before a discount, crossed out; only
+                            // when it is above today's price.
+                            'compare_at_centimes' => self::compareAt($item, BranchMenus::price($item, $setting)),
                             'image_url' => MenuImages::url($item->image_path),
                             // Smaller copies: a square for lists, a medium one for the dish page (null before they existed).
                             'image_variants' => MenuImages::variantUrls($item),
@@ -733,6 +736,14 @@ final class DiscoveryController extends Controller
         }
 
         return $popular;
+    }
+
+    /** The dish's crossed-out price, when the restaurant set one above today's price. */
+    private static function compareAt(mixed $item, int $price): ?int
+    {
+        $was = $item->getAttribute('compare_at_centimes');
+
+        return $was !== null && (int) $was > $price ? (int) $was : null;
     }
 
     /**

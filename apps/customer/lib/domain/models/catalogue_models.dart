@@ -537,6 +537,7 @@ class MenuItemDto {
     this.availableFrom,
     this.orderCount,
     this.quickChoices = const [],
+    this.compareAtCentimes,
   });
 
   factory MenuItemDto.fromJson(Map<String, dynamic> json) {
@@ -569,6 +570,7 @@ class MenuItemDto {
           .map((e) => ModifierGroupDto.fromJson(e.cast<String, dynamic>()))
           .toList(growable: false),
       orderCount: (json['order_count'] as num?)?.toInt(),
+      compareAtCentimes: (json['compare_at_centimes'] as num?)?.toInt(),
       quickChoices: ((json['quick_choices'] as List?) ?? const [])
           .whereType<Map>()
           .map((e) => QuickChoice.fromJson(e.cast<String, dynamic>()))
@@ -582,6 +584,10 @@ class MenuItemDto {
 
   /// "1,000+ orders": a round figure from the server, null under 10.
   final int? orderCount;
+
+  /// The price before a discount, shown crossed out; only sent when it is
+  /// above today's price.
+  final int? compareAtCentimes;
 
   /// The option sets customers chose most for this dish.
   final List<QuickChoice> quickChoices;

@@ -1776,12 +1776,29 @@ class _MenuItemTile extends StatelessWidget {
                           ),
                         ],
                         const SizedBox(height: TastySpacing.stackSm),
-                        Text(
-                          formatFc(item.price.round()),
-                          style: text.titleSmall?.copyWith(
-                            color: scheme.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          children: [
+                            Text(
+                              formatFc(item.price.round()),
+                              style: text.titleSmall?.copyWith(
+                                color: scheme.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            // The price before the discount, crossed out.
+                            if (item.hasWasPrice)
+                              Text(
+                                formatFc(item.wasPrice!.round()),
+                                key: Key('menu-item-was-${item.id}'),
+                                semanticsLabel: tr('Was {price}', {'price': formatFc(item.wasPrice!.round())}),
+                                style: text.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  decoration: TextDecoration.lineThrough,
+                                ),
+                              ),
+                          ],
                         ),
                       ],
                     ),

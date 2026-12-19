@@ -328,4 +328,24 @@ final class MultiBranchMenusTest extends TestCase
             ->postJson("/api/v1/owner/branches/{$this->branch->public_id}/menus/{$lunch}/copy")
             ->assertCreated()->assertJsonPath('data.name', 'Lunch (copie)');
     }
+
+    #[Test]
+    public function a_price_before_a_discount_shows_crossed_out_only_while_it_is_above_the_price(): void
+    {
+        $this->owner()->patchJson("/api/v1/owner/branches/{$this->branch->public_id}/menu/items/{$this->dish->public_id}", [
+            'compare_at_centimes' => 1200000,
+        ])->assertOk()->assertJsonPath('data.compare_at_centimes', 1200000);
+
+        $this->menuAt($this->branch)->assertJsonPath('data.categories.0.items.0.compare_at_centimes', 1200000);
+
+        // A branch price above it: nothing crossed out there.
+        $this->owner()->patchJson("/api/v1/owner/branches/{$this->limete->public_id}/menu/items/{$this->dish->public_id}/branch-price", [
+            'price_centimes' => 1300000,
+        ])->assertOk();
+        $this->menuAt($this->limete)->assertJsonPath('data.categories.0.items.0.compare_at_centimes', null);
+
+        $this->owner()->patchJson("/api/v1/owner/branches/{$this->branch->public_id}/menu/items/{$this->dish->public_id}", [
+            'compare_at_centimes' => null,
+        ])->assertOk()->assertJsonPath('data.compare_at_centimes', null);
+    }
 }

@@ -217,6 +217,8 @@ final class MenuController extends Controller
             'name' => ['sometimes', 'string', 'max:160'],
             'description' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'price_centimes' => ['sometimes', 'integer', 'min:0', 'max:100000000'],
+            // The price before a discount, shown crossed out; null removes it.
+            'compare_at_centimes' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000'],
             'position' => ['sometimes', 'integer', 'min:0', 'max:999'],
             // Allergen and dietary codes (audit G-125): codes, never sentences.
             'allergens' => ['sometimes', 'array', 'max:14'],
@@ -618,6 +620,7 @@ final class MenuController extends Controller
             'name' => $item->name,
             'description' => $item->description,
             'price_centimes' => $item->price_centimes,
+            'compare_at_centimes' => $item->getAttribute('compare_at_centimes') === null ? null : (int) $item->getAttribute('compare_at_centimes'),
             // This branch's own price, null when it sells at the menu price,
             // and what customers here pay (restaurant ops, item 4).
             'branch_price_centimes' => $setting?->getAttribute('price_centimes'),

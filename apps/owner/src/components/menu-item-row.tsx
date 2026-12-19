@@ -36,18 +36,30 @@ export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuIt
   // on the next save, even a save that only renamed the dish (audit NF-121).
   const [francs, setFrancs] = useState(formatFrancs(item.price_centimes));
   const [fields, setFields] = useState<Record<string, string[]>>({});
+  // The price before a discount, shown crossed out to customers. Empty: none.
+  const savedWas = item.compare_at_centimes ?? null;
+  const [wasFrancs, setWasFrancs] = useState(savedWas === null ? "" : formatFrancs(savedWas));
 
   const typedCentimes = toCentimes(francs);
   const priceIssue = priceProblem(francs);
   const priceChanged = typedCentimes !== null && typedCentimes !== item.price_centimes;
+  const wasEmpty = wasFrancs.trim() === "";
+  const wasCentimes = wasEmpty ? null : toCentimes(wasFrancs);
+  const wasIssue = wasEmpty ? null : priceProblem(wasFrancs);
+  const priceNow = typedCentimes ?? item.price_centimes;
+  const wasNotAbove = !wasEmpty && wasIssue === null && wasCentimes !== null && wasCentimes <= priceNow;
+  const wasChanged = wasEmpty ? savedWas !== null : wasCentimes !== null && wasCentimes !== savedWas;
   const nameChanged = name.trim() !== item.name;
   const descriptionChanged = description.trim() !== (item.description ?? "").trim();
   // Said under the box at once (staging report, item 13), and Save waits
   // until it is put right.
   const nameMessage = name.trim() === "" ? t("field.nameRequired") : firstFor(fields, "name");
   const priceMessage = priceIssue !== null ? t(PRICE_PROBLEM_KEYS[priceIssue]) : firstFor(fields, "price_centimes");
-  const invalid = name.trim() === "" || priceIssue !== null;
-  const dirty = priceChanged || nameChanged || descriptionChanged || (invalid && francs !== formatFrancs(item.price_centimes));
+  const wasMessage =
+    wasIssue !== null ? t(PRICE_PROBLEM_KEYS[wasIssue]) : wasNotAbove ? t("menu.wasPriceAbove") : firstFor(fields, "compare_at_centimes");
+  const invalid = name.trim() === "" || priceIssue !== null || wasIssue !== null || wasNotAbove;
+  const dirty =
+    priceChanged || nameChanged || descriptionChanged || wasChanged || (invalid && francs !== formatFrancs(item.price_centimes));
   const id = `item-${item.id}`;
 
   function save() {
@@ -61,11 +73,12 @@ export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuIt
         ...(nameChanged ? { name: name.trim() } : {}),
         ...(descriptionChanged ? { description: description.trim() } : {}),
         ...(priceChanged && typedCentimes !== null ? { price_centimes: typedCentimes } : {}),
+        ...(wasChanged ? { compare_at_centimes: wasCentimes } : {}),
       });
 
       if (result.ok) setSaved(true);
       else {
-        setError(messageLeftOver(result.message, result.fields, ["name", "price_centimes", "description"]));
+        setError(messageLeftOver(result.message, result.fields, ["name", "price_centimes", "description", "compare_at_centimes"]));
         setFields(result.fields ?? {});
       }
     });
@@ -146,6 +159,33 @@ export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuIt
           <span className="text-ink-muted">FC</span>
         </div>
         <FieldError id={`${id}-price-error`} message={priceMessage} />
+      </div>
+
+      <div className="space-y-1.5">
+        <label htmlFor={`${id}-was`} className="block text-sm font-medium">
+          {t("menu.wasPrice")}
+        </label>
+        <div className="flex items-center gap-2">
+          <input
+            id={`${id}-was`}
+            inputMode="decimal"
+            aria-label={t("menu.wasPriceOf", { item: item.name })}
+            value={wasFrancs}
+            placeholder={t("menu.wasPriceNone")}
+            aria-invalid={wasMessage ? true : undefined}
+            aria-describedby={`${id}-was-help`}
+            onChange={(event) => {
+              setWasFrancs(event.target.value);
+              setSaved(false);
+            }}
+            className={`${FIELD} max-w-[10rem] text-right tabular-nums`}
+          />
+          <span className="text-ink-muted">FC</span>
+        </div>
+        <p id={`${id}-was-help`} className="text-[0.8125rem] text-ink-subtle">
+          {t("menu.wasPriceHelp")}
+        </p>
+        <FieldError id={`${id}-was-error`} message={wasMessage} />
       </div>
 
       {error && <ErrorPanel title={t("menu.saveFailed", { item: item.name })} detail={error} />}

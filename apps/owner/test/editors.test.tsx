@@ -232,6 +232,29 @@ describe("editing a dish (report item 13)", () => {
     assert.match(view.text(), /Give it a name\./);
     assert.equal(save.disabled, true);
   });
+
+  it("saves a price before discount only when it is above the price, and clears it", async () => {
+    view = await render(<row.MenuItemRow branchId="b-1" item={{ ...item, modifier_groups: [] }} />);
+    const save = button("Save") as HTMLButtonElement;
+    const was = view.get('input[aria-label="Price before discount for Lab Classic"]') as HTMLInputElement;
+
+    await type(was, "10000");
+    assert.match(view.text(), /Must be higher than the price\./);
+    assert.equal(save.disabled, true);
+
+    await type(was, "15000");
+    await click(save);
+    await settle();
+    assert.deepEqual(calls, [{ name: "saveItem", args: ["b-1", "i-1", { compare_at_centimes: 1_500_000 }] }]);
+  });
+
+  it("removes a saved price before discount when the box is emptied", async () => {
+    view = await render(<row.MenuItemRow branchId="b-1" item={{ ...item, compare_at_centimes: 1_500_000, modifier_groups: [] }} />);
+    await type(view.get('input[aria-label="Price before discount for Lab Classic"]'), "");
+    await click(button("Save"));
+    await settle();
+    assert.deepEqual(calls, [{ name: "saveItem", args: ["b-1", "i-1", { compare_at_centimes: null }] }]);
+  });
 });
 
 const item: MenuItem = {

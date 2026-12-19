@@ -39,4 +39,22 @@ void main() {
     expect(orderCountLabel(20), '20+ orders');
     expect(orderCountLabel(1000), '1 000+ orders');
   });
+
+  test('a crossed-out price is read and shown only above the price', () {
+    final dto = MenuItemDto.fromJson(const {
+      'id': 'd', 'name': 'Combo', 'price_centimes': 2899000, 'compare_at_centimes': 4142000,
+    });
+    expect(dto.compareAtCentimes, 4142000);
+    final item = CatalogueAssembler.menuItem(dto, 'Value meals', 'burger-lab');
+    expect(item.wasPrice, 41420);
+    expect(item.hasWasPrice, isTrue);
+
+    final none = CatalogueAssembler.menuItem(
+      MenuItemDto.fromJson(const {'id': 'd', 'name': 'Tea', 'price_centimes': 100000}),
+      'Drinks',
+      'burger-lab',
+    );
+    expect(none.wasPrice, isNull);
+    expect(none.hasWasPrice, isFalse);
+  });
 }

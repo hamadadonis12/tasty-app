@@ -35750,6 +35750,7 @@ export interface operations {
                                     name: string;
                                     description: string | null;
                                     price_centimes: number;
+                                    compare_at_centimes: number | null;
                                     /**
                                      * @description This branch's own price, null when it sells at the menu price,
                                      *     and what customers here pay (restaurant ops, item 4).
@@ -36055,6 +36056,7 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            compare_at_centimes: number | null;
                             /**
                              * @description This branch's own price, null when it sells at the menu price,
                              *     and what customers here pay (restaurant ops, item 4).
@@ -36208,6 +36210,8 @@ export interface operations {
                     name?: string;
                     description?: string | null;
                     price_centimes?: number;
+                    /** @description The price before a discount, shown crossed out; null removes it. */
+                    compare_at_centimes?: number | null;
                     position?: number;
                     /** @description Allergen and dietary codes (audit G-125): codes, never sentences. */
                     allergens?: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soy" | "milk" | "tree_nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
@@ -36227,6 +36231,7 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            compare_at_centimes: number | null;
                             /**
                              * @description This branch's own price, null when it sells at the menu price,
                              *     and what customers here pay (restaurant ops, item 4).
@@ -36355,6 +36360,7 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            compare_at_centimes: number | null;
                             /**
                              * @description This branch's own price, null when it sells at the menu price,
                              *     and what customers here pay (restaurant ops, item 4).
@@ -36473,6 +36479,7 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            compare_at_centimes: number | null;
                             /**
                              * @description This branch's own price, null when it sells at the menu price,
                              *     and what customers here pay (restaurant ops, item 4).
@@ -36661,6 +36668,7 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            compare_at_centimes: number | null;
                             /**
                              * @description This branch's own price, null when it sells at the menu price,
                              *     and what customers here pay (restaurant ops, item 4).
@@ -36779,6 +36787,7 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            compare_at_centimes: number | null;
                             /**
                              * @description This branch's own price, null when it sells at the menu price,
                              *     and what customers here pay (restaurant ops, item 4).
@@ -36896,6 +36905,7 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            compare_at_centimes: number | null;
                             /**
                              * @description This branch's own price, null when it sells at the menu price,
                              *     and what customers here pay (restaurant ops, item 4).
@@ -37013,6 +37023,7 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            compare_at_centimes: number | null;
                             /**
                              * @description This branch's own price, null when it sells at the menu price,
                              *     and what customers here pay (restaurant ops, item 4).
@@ -37137,6 +37148,7 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            compare_at_centimes: number | null;
                             /**
                              * @description This branch's own price, null when it sells at the menu price,
                              *     and what customers here pay (restaurant ops, item 4).
@@ -37255,6 +37267,7 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            compare_at_centimes: number | null;
                             /**
                              * @description This branch's own price, null when it sells at the menu price,
                              *     and what customers here pay (restaurant ops, item 4).
@@ -37379,6 +37392,7 @@ export interface operations {
                             name: string;
                             description: string | null;
                             price_centimes: number;
+                            compare_at_centimes: number | null;
                             /**
                              * @description This branch's own price, null when it sells at the menu price,
                              *     and what customers here pay (restaurant ops, item 4).

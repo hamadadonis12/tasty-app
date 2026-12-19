@@ -1287,5 +1287,10 @@
   "extras.required": "obligatoire",
   "extras.onDishes": "{count} plat|{count} plats",
   "extras.edit": "Modifier",
-  "menuTable.notSaved": "{count} modification non enregistrée|{count} modifications non enregistrées"
+  "menuTable.notSaved": "{count} modification non enregistrée|{count} modifications non enregistrées",
+  "menu.wasPrice": "Prix avant remise",
+  "menu.wasPriceOf": "Prix avant remise pour {item}",
+  "menu.wasPriceNone": "Aucun",
+  "menu.wasPriceHelp": "Affiché barré à côté du prix. Laissez vide s'il n'y a pas de remise.",
+  "menu.wasPriceAbove": "Doit être supérieur au prix."
 }
