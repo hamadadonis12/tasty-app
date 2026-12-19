@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Resources;
 
 use App\Application\Cities\CityDirectory;
+use App\Application\Customers\LoyaltyLedger;
 use App\Application\Deliveries\DeliveryChat;
 use App\Application\Deliveries\FailedDeliveries;
 use App\Application\Orders\LateCancellation;
@@ -304,6 +305,12 @@ final class CustomerOrderResource
             // cash payer) and by when.
             'refunds' => OrderMoney::refunds($order),
             'delivery_failure' => self::deliveryFailure($order),
+
+            // The on-time promise (design benchmark, Dec 2026): after
+            // late_after, the customer gets `points` by themselves. on_time:
+            // true or false once delivered, null before. credited: the points
+            // were given. Null when no promise applies.
+            'on_time' => app(LoyaltyLedger::class)->onTimePromise($order),
 
             /*
              * The tip (tracker #54): how it was given, and until when one

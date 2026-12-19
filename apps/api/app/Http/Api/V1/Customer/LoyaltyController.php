@@ -79,6 +79,10 @@ final class LoyaltyController extends Controller
             // This month's order challenge: orders delivered, the milestones
             // and the next one (off unless the points rules turn it on).
             'challenge' => app(OrderChallenge::class)->progressFor($customer),
+            // The on-time promise, for checkout: when an order arrives more
+            // than late_minutes after its promised time, these points are
+            // added by themselves. enabled false: nothing is promised.
+            'on_time' => app(LoyaltyProgramme::class)->rules()['enabled'] ? app(LoyaltyProgramme::class)->rules()['on_time'] : ['enabled' => false, 'late_minutes' => 15, 'points' => 0],
             // Points that run out within the next weeks, and the first date.
             'expiring_soon' => app(PointsExpiry::class)->soonFor($customer),
             // Free-delivery vouchers bought with points, not used yet.

@@ -3205,5 +3205,10 @@
   "points.challenge": "Défi de commandes du mois",
   "points.challengeNote": "Des points bonus quand les commandes livrées d’un client ce mois-ci atteignent un nombre que vous fixez. Compté par mois calendaire à Kinshasa ; recommence chaque mois. Les clients voient leur progression sur la page Points.",
   "points.challengeOn": "Le défi est actif",
-  "points.challengeMilestones": "Commandes et points bonus (ex. 5:200, 10:500)"
+  "points.challengeMilestones": "Commandes et points bonus (ex. 5:200, 10:500)",
+  "points.onTime": "Promesse de ponctualité",
+  "points.onTimeNote": "Quand une commande arrive après l'heure promise plus ces minutes, le client reçoit les points automatiquement. Affiché au paiement et au suivi.",
+  "points.onTimeOn": "Promettre une livraison à l'heure",
+  "points.onTimeMinutes": "Minutes de retard avant les points",
+  "points.onTimePoints": "Points offerts"
 }

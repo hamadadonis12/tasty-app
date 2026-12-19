@@ -83,6 +83,7 @@ class Order extends Model
             // What the kitchen said when it accepted (close-out).
             'estimated_ready_at' => 'datetime',
             'estimated_arrival_at' => 'datetime',
+            'promised_arrival_at' => 'datetime',
         ];
     }
 

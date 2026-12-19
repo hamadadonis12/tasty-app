@@ -33,7 +33,8 @@ final class LoyaltyProgramme
      *     expiry_warning_days: int,
      *     caps: array{max_points_per_order: int, max_share_of_food_percent: int, max_earned_per_order: int},
      *     redeem: array{quick_points: list<int>, free_delivery_voucher: array{enabled: bool, points: int, valid_days: int}},
-     *     challenge: array{enabled: bool, milestones: list<array{orders: int, points: int}>}
+     *     challenge: array{enabled: bool, milestones: list<array{orders: int, points: int}>},
+     *     on_time: array{enabled: bool, late_minutes: int, points: int}
      * }
      */
     public function rules(): array
@@ -46,6 +47,7 @@ final class LoyaltyProgramme
         $quick = $redeem['quick_points'] ?? [];
         $quick = is_string($quick) ? explode(',', $quick) : (array) $quick;
         $challenge = (array) ($raw['challenge'] ?? []);
+        $onTime = (array) ($raw['on_time'] ?? []);
 
         return [
             'enabled' => (bool) ($raw['enabled'] ?? true),
@@ -70,6 +72,11 @@ final class LoyaltyProgramme
             'challenge' => [
                 'enabled' => (bool) ($challenge['enabled'] ?? false),
                 'milestones' => self::milestones($challenge['milestones'] ?? ''),
+            ],
+            'on_time' => [
+                'enabled' => (bool) ($onTime['enabled'] ?? false),
+                'late_minutes' => max(1, (int) ($onTime['late_minutes'] ?? 15)),
+                'points' => max(1, (int) ($onTime['points'] ?? 200)),
             ],
         ];
     }

@@ -10,6 +10,7 @@ use App\Domain\Shared\Currency;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\AuditLog;
 use App\Models\LoyaltyEntry;
+use App\Models\Order;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -177,5 +178,43 @@ final class PointsRulesTest extends TestCase
         $this->rules(['challenge' => ['milestones' => [['orders' => 10, 'points' => 1000]]]]);
         $this->actingAs($this->admin)->getJson('/api/v1/admin/loyalty-programme')
             ->assertJsonPath('data.challenge.milestones', [['orders' => 10, 'points' => 1000]]);
+    }
+
+    #[Test]
+    public function the_on_time_promise_gives_its_points_once_when_an_order_arrives_late(): void
+    {
+        $ledger = app(LoyaltyLedger::class);
+        $late = fn (): Order => $this->deliveredOrder([
+            'promised_arrival_at' => now()->subMinutes(40),
+            'delivered_at' => now()->subMinutes(20),
+        ]);
+
+        // Off by default: no promise, no credit.
+        $this->actingAs($this->customerUser())->getJson('/api/v1/customer/loyalty')->assertJsonPath('data.on_time.enabled', false);
+        $ledger->earnForDelivered($late());
+        $this->assertFalse(LoyaltyEntry::query()->where('note', LoyaltyLedger::LATE_NOTE)->exists());
+
+        $this->rules(['on_time' => ['enabled' => true, 'late_minutes' => 15, 'points' => 300]]);
+        $this->actingAs($this->customerUser())->getJson('/api/v1/customer/loyalty')
+            ->assertJsonPath('data.on_time', ['enabled' => true, 'late_minutes' => 15, 'points' => 300]);
+
+        // 20 minutes after the promise: late, 300 points, once.
+        $order = $late();
+        $ledger->earnForDelivered($order);
+        $ledger->earnForDelivered($order);
+        $credit = LoyaltyEntry::query()->where('note', LoyaltyLedger::LATE_NOTE)->get();
+        $this->assertCount(1, $credit);
+        $this->assertSame(300, (int) $credit->first()->points);
+        $this->assertSame('late_order', $credit->first()->goodwill_reason);
+        $this->assertSame(['late_after' => $order->promised_arrival_at->copy()->addMinutes(15)->toIso8601String(), 'points' => 300, 'on_time' => false, 'credited' => true], $ledger->onTimePromise($order->fresh()));
+
+        // 10 minutes after the promise is within the 15: on time, nothing given.
+        $onTime = $this->deliveredOrder(['promised_arrival_at' => now()->subMinutes(30), 'delivered_at' => now()->subMinutes(20)]);
+        $ledger->earnForDelivered($onTime);
+        $this->assertSame(1, LoyaltyEntry::query()->where('note', LoyaltyLedger::LATE_NOTE)->count());
+        $this->assertTrue($ledger->onTimePromise($onTime)['on_time']);
+
+        // No promised time (collected, or never estimated): no promise.
+        $this->assertNull($ledger->onTimePromise($this->deliveredOrder()));
     }
 }

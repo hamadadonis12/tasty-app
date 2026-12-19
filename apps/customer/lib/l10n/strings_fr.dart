@@ -2749,4 +2749,11 @@ const frenchStrings = <String, String>{
   'Popular near you': 'Populaires près de chez vous',
   'Often ordered with': 'Souvent commandé avec',
   'Add {item}, {price}': 'Ajouter {item}, {price}',
+  'e.g. Blue gate next to the pharmacy': 'ex. Portail bleu à côté de la pharmacie',
+  'Don\'t ring the bell': 'Ne sonnez pas',
+  'Call me when you arrive': 'Appelez-moi en arrivant',
+  'I will meet you outside': 'Je vous attends dehors',
+  'On-time promise': 'Promesse de ponctualité',
+  'If your order arrives after {time}, you get {points} points.': 'Si votre commande arrive après {time}, vous recevez {points} points.',
+  'Late by more than {minutes} minutes? You get {points} points.': 'Plus de {minutes} minutes de retard ? Vous recevez {points} points.',
 };

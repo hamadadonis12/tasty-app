@@ -57,6 +57,9 @@ final class LoyaltyLedger
         // The monthly order challenge's bonus, on its own ledger line, when
         // this order reaches a milestone (off unless the points rules say).
         app(OrderChallenge::class)->awardFor((int) $order->id, (int) $order->customer_id, $order->delivered_at ?? now());
+        // The on-time promise: points when it arrived late (off unless the
+        // points rules say).
+        $this->creditIfLate($order);
 
         // The rates, the Plus multiplier and the cap are the
         // administrators' (points rules, LoyaltyProgramme).
@@ -440,5 +443,65 @@ final class LoyaltyLedger
             ->orderByDesc('id')
             ->limit($limit)
             ->get();
+    }
+
+    /** The note on an on-time promise credit; one per order (unique index). */
+    public const LATE_NOTE = 'on_time:late';
+
+    /**
+     * The on-time promise for this order as the customer sees it, or null
+     * when it does not apply (off, collected at the counter, no arrival time
+     * promised yet). `late_after` is the promised arrival plus the rule's
+     * minutes; `on_time` is null until delivered.
+     *
+     * @return array{late_after: string, points: int, on_time: bool|null, credited: bool}|null
+     */
+    public function onTimePromise(Order $order): ?array
+    {
+        $rules = app(LoyaltyProgramme::class)->rules();
+        $promised = $order->getAttribute('promised_arrival_at');
+        if (! $rules['enabled'] || ! $rules['on_time']['enabled'] || ! $promised instanceof \DateTimeInterface
+            || ($order->getAttribute('fulfilment') ?? 'delivery') === 'pickup') {
+            return null;
+        }
+        $lateAfter = CarbonImmutable::instance($promised)->addMinutes($rules['on_time']['late_minutes']);
+        $delivered = $order->delivered_at;
+
+        return [
+            'late_after' => $lateAfter->toIso8601String(),
+            'points' => $rules['on_time']['points'],
+            'on_time' => $delivered === null ? null : $delivered->lessThanOrEqualTo($lateAfter),
+            'credited' => LoyaltyEntry::query()->where('order_id', $order->id)->where('reason', 'goodwill')->where('note', self::LATE_NOTE)->exists(),
+        ];
+    }
+
+    /** Give the late credit once, when a delivered order came after its promise. */
+    public function creditIfLate(Order $order): ?LoyaltyEntry
+    {
+        $promise = $this->onTimePromise($order);
+        if ($promise === null || $promise['on_time'] !== false || $promise['credited']) {
+            return null;
+        }
+
+        try {
+            // A savepoint of its own: this runs inside the delivery
+            // completion, which a refused insert must not abort.
+            return DB::transaction(fn (): LoyaltyEntry => LoyaltyEntry::create([
+                'customer_id' => $order->customer_id,
+                'reason' => 'goodwill',
+                'points' => $promise['points'],
+                'order_id' => $order->id,
+                'note' => self::LATE_NOTE,
+                // Shown to the customer as "Late order credit".
+                'goodwill_reason' => GoodwillReason::LateOrder->value,
+                'occurred_at' => now(),
+            ]));
+        } catch (QueryException $e) {
+            if (($e->errorInfo[0] ?? null) === '23505') {
+                return null;
+            }
+
+            throw $e;
+        }
     }
 }

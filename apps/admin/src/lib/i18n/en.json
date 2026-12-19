@@ -3205,5 +3205,10 @@
   "points.challenge": "Monthly order challenge",
   "points.challengeNote": "Bonus points when a customer’s delivered orders this month reach a number you set. Counted by calendar month in Kinshasa; it starts again each month. Customers see their progress on the Points page.",
   "points.challengeOn": "Challenge is on",
-  "points.challengeMilestones": "Orders and bonus points (e.g. 5:200, 10:500)"
+  "points.challengeMilestones": "Orders and bonus points (e.g. 5:200, 10:500)",
+  "points.onTime": "On-time promise",
+  "points.onTimeNote": "When an order arrives later than the time first promised plus these minutes, the customer gets the points by themselves. Shown at checkout and on tracking.",
+  "points.onTimeOn": "Promise on-time delivery",
+  "points.onTimeMinutes": "Minutes late before the points",
+  "points.onTimePoints": "Points given"
 }

@@ -91,6 +91,16 @@ export default async function PointsRulesPage() {
             placeholder="5:200, 10:500, 15:800"
           />
         </section>
+
+        <section className="grid gap-3 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-2 lg:col-span-2">
+          <h2 className="text-[15px] font-semibold text-ink sm:col-span-2">{t("points.onTime")}</h2>
+          <p className="text-xs text-black/60 sm:col-span-2">{t("points.onTimeNote")}</p>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input type="checkbox" name="on_time_enabled" defaultChecked={rules.on_time?.enabled ?? false} /> {t("points.onTimeOn")}
+          </label>
+          <Field label={t("points.onTimeMinutes")} name="on_time_late_minutes" type="number" defaultValue={rules.on_time?.late_minutes ?? 15} />
+          <Field label={t("points.onTimePoints")} name="on_time_points" type="number" defaultValue={rules.on_time?.points ?? 200} />
+        </section>
       </ActionForm>
 
       <Card title={t("ops.tiers")} description={t("ops.tiersNote")}>

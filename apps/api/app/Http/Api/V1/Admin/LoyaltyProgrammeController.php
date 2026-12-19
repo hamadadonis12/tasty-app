@@ -60,6 +60,11 @@ final class LoyaltyProgrammeController extends Controller
             'challenge.milestones' => ['sometimes', 'array', 'max:8'],
             'challenge.milestones.*.orders' => ['required', 'integer', 'min:1', 'max:200', 'distinct'],
             'challenge.milestones.*.points' => ['required', 'integer', 'min:1', 'max:10000000'],
+            // The on-time promise: points when an order arrives late.
+            'on_time' => ['sometimes', 'array'],
+            'on_time.enabled' => ['sometimes', 'boolean'],
+            'on_time.late_minutes' => ['sometimes', 'integer', 'min:5', 'max:120'],
+            'on_time.points' => ['sometimes', 'integer', 'min:1', 'max:100000'],
         ]);
 
         return ApiResponse::data($this->programme->save($validated, $request->user()));

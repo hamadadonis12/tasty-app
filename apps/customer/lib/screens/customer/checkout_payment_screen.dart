@@ -28,6 +28,7 @@ import '../../state/cart_controller.dart';
 import 'cart_screen.dart';
 import 'delivery_address_setup_screen.dart';
 import '../../l10n/tr.dart';
+import '../../widgets/on_time_banner.dart';
 import '../../services/analytics.dart';
 
 /// `checkout_payment` — finalise the order.
@@ -1122,6 +1123,20 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
             },
           ),
 
+          // The on-time promise, when the points rules have it on (design
+          // benchmark, Dec 2026): a delivery only.
+          ListenableBuilder(
+            listenable: Listenable.merge([_checkout, CustomerServices.instance.session]),
+            builder: (context, _) {
+              final rule = CustomerServices.instance.session.loyaltyBalance?.onTimeRule;
+              if (rule == null || _checkout.isPickup) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: TastySpacing.sectionGap),
+                child: OnTimeBanner.rule(lateMinutes: rule.lateMinutes, points: rule.points),
+              );
+            },
+          ),
+
           // Points and a discount code, priced by the API (tracker CA-14,
           // audit G-127).
           ListenableBuilder(
@@ -1894,11 +1909,16 @@ class _AddressCard extends StatelessWidget {
                   controller: controller,
                   maxLength: 200,
                   decoration: InputDecoration(
-                    hintText: tr('e.g. Ring the bell twice'),
+                    hintText: tr('e.g. Blue gate next to the pharmacy'),
                     isDense: true,
                     counterText: '',
                   ),
                 ),
+                const SizedBox(height: TastySpacing.stackSm),
+                // One tap for the usual instructions (design benchmark, Dec
+                // 2026, as HungerStation's chips): each adds or removes its
+                // sentence in the box above, so the driver reads one note.
+                InstructionChips(controller: controller),
               ],
             ),
           ),
@@ -2308,6 +2328,58 @@ class _SummaryRow extends StatelessWidget {
         children: [
           Expanded(child: Text(label, style: style)),
           Flexible(child: Text(value, textAlign: TextAlign.end, style: style)),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// The usual delivery instructions as chips under the instructions box. A
+/// chip is on while its sentence is in the box; a tap adds it at the end or
+/// takes it out, keeping whatever else the customer typed.
+class InstructionChips extends StatelessWidget {
+  const InstructionChips({super.key, required this.controller});
+
+  final TextEditingController controller;
+
+  static List<(String key, IconData icon, String label)> get options => [
+        ('no-bell', Icons.notifications_off_outlined, tr("Don't ring the bell")),
+        ('call', Icons.call_outlined, tr('Call me when you arrive')),
+        ('outside', Icons.directions_walk, tr('I will meet you outside')),
+      ];
+
+  static String toggle(String text, String sentence) {
+    final parts = text.split(RegExp(r'\s*[.;]\s*')).map((p) => p.trim()).where((p) => p.isNotEmpty).toList();
+    if (parts.contains(sentence)) {
+      parts.remove(sentence);
+    } else {
+      parts.add(sentence);
+    }
+    return parts.isEmpty ? '' : '${parts.join('. ')}.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) => Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final (key, icon, label) in options)
+            FilterChip(
+              key: Key('checkout-instruction-$key'),
+              avatar: Icon(icon, size: 18),
+              label: Text(label),
+              showCheckmark: false,
+              selected: value.text.split(RegExp(r'\s*[.;]\s*')).map((p) => p.trim()).contains(label),
+              onSelected: (_) {
+                final next = toggle(controller.text, label);
+                if (next.length > 200) return;
+                controller.value = TextEditingValue(text: next, selection: TextSelection.collapsed(offset: next.length));
+              },
+            ),
         ],
       ),
     );
