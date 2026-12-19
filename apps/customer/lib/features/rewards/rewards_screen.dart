@@ -182,7 +182,7 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                     child: Container(
                       key: const Key('points-expiring'),
                       padding: const EdgeInsets.all(TastySpacing.stackMd),
-                      decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: TastyRadii.xlRadius),
+                      decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: TastyRadii.cardRadius),
                       child: Row(
                         children: [
                           Icon(Icons.hourglass_bottom, color: scheme.onErrorContainer),
@@ -421,7 +421,7 @@ class _WhatPointsBuyState extends State<_WhatPointsBuy> {
             padding: const EdgeInsets.only(top: TastySpacing.stackSm),
             child: Material(
               color: scheme.surfaceContainerLow,
-              borderRadius: TastyRadii.xlRadius,
+              borderRadius: TastyRadii.cardRadius,
               child: ListTile(
                 key: const Key('points-voucher-option'),
                 leading: Icon(Icons.pedal_bike, color: scheme.onSurface),
@@ -491,7 +491,7 @@ class _ChallengeCard extends StatelessWidget {
         padding: const EdgeInsets.all(TastySpacing.stackMd),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLowest,
-          borderRadius: TastyRadii.xlRadius,
+          borderRadius: TastyRadii.cardRadius,
           border: Border.all(color: scheme.outlineVariant),
         ),
         child: Column(

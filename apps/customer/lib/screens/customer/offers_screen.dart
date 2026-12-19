@@ -129,9 +129,9 @@ class DealRestaurantRow extends StatelessWidget {
     return Material(
       key: Key('deal-${r.id}'),
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: () {
           HapticFeedback.lightImpact();
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestaurantDetailScreen(restaurant: r)));

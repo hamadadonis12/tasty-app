@@ -245,9 +245,9 @@ class _UsualCard extends StatelessWidget {
     return Material(
       key: Key('usual-${dish.itemId}'),
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: () => addUsualDish(context, dish),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -408,9 +408,9 @@ class _DealCard extends StatelessWidget {
     return Material(
       key: Key('home-deal-${r.id}'),
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: () {
           HapticFeedback.lightImpact();
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestaurantDetailScreen(restaurant: r)));
@@ -529,9 +529,9 @@ class _OrderAgainCard extends StatelessWidget {
     return Material(
       key: Key('order-again-${order.id}'),
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: () {
           HapticFeedback.mediumImpact();
           reorderOrder(context, order);

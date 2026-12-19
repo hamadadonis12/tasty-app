@@ -652,19 +652,19 @@ class _LineRow extends StatelessWidget {
       background: Container(
         alignment: AlignmentDirectional.centerEnd,
         padding: const EdgeInsets.symmetric(horizontal: TastySpacing.gutterCard),
-        decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: TastyRadii.xlRadius),
+        decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: TastyRadii.cardRadius),
         child: Icon(Icons.delete_outline, color: scheme.onErrorContainer),
       ),
       child: Material(
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
       key: Key('bag-line-$index'),
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       onTap: () => editBagLine(context, item),
       child: Container(
       decoration: BoxDecoration(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         boxShadow: TastyShadows.ambient,
       ),
       padding: const EdgeInsets.all(10),

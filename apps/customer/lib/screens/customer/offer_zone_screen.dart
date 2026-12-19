@@ -340,9 +340,9 @@ class _VoucherCard extends StatelessWidget {
     return Material(
       key: Key('offer-voucher-${code.code}'),
       color: scheme.secondaryContainer,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -383,9 +383,9 @@ class _MealDealCard extends StatelessWidget {
     return Material(
       key: Key('offer-meal-${deal.id}'),
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(12),

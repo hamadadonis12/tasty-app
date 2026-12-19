@@ -346,6 +346,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     final point = CustomerServices.instance.session.deliveryPoint;
     final placed = await showModalBottomSheet<bool>(
       context: context,
+      showDragHandle: false,
       isDismissible: false,
       enableDrag: false,
       builder: (context) => _PlacingSheet(
@@ -2247,14 +2248,14 @@ class _TimeChoice extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: onTap,
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: selected ? scheme.primaryContainer : scheme.surfaceContainerLowest,
-            borderRadius: TastyRadii.xlRadius,
+            borderRadius: TastyRadii.cardRadius,
             boxShadow: selected ? TastyShadows.glow : TastyShadows.ambient,
           ),
           child: Row(
@@ -2308,14 +2309,14 @@ class _PaymentTile extends StatelessWidget {
     final brand = brandColor ?? scheme.primary;
     return Material(
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: TastyRadii.xlRadius,
+            borderRadius: TastyRadii.cardRadius,
             boxShadow: TastyShadows.ambient,
             border: Border.all(
               color: selected ? scheme.primary : Colors.transparent,

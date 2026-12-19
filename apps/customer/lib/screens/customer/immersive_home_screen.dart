@@ -623,9 +623,9 @@ class _PointsBanner extends StatelessWidget {
     return Material(
       key: const Key('home-loyalty-card'),
       color: Colors.transparent,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: () {
           HapticFeedback.lightImpact();
           onTap();
@@ -634,7 +634,7 @@ class _PointsBanner extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLowest,
-            borderRadius: TastyRadii.xlRadius,
+            borderRadius: TastyRadii.cardRadius,
             boxShadow: TastyShadows.ambient,
             border: Border.all(color: scheme.onSurface.withValues(alpha: 0.25)),
           ),
@@ -693,7 +693,7 @@ class _PromotedBanner extends StatelessWidget {
     return Material(
       key: Key('home-promoted-${restaurant.id}'),
       color: Colors.transparent,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => openRestaurant(context, restaurant),

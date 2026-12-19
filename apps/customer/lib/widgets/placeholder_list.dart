@@ -94,7 +94,7 @@ class _RestaurantRowShape extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
       ),
       child: const Row(
         children: [
@@ -128,7 +128,7 @@ class _MenuRowShape extends StatelessWidget {
       padding: const EdgeInsets.all(TastySpacing.stackMd),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
       ),
       child: const Row(
         children: [

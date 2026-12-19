@@ -285,14 +285,14 @@ class RestaurantRow extends StatelessWidget {
     return Material(
       key: Key('restaurant-row-${restaurant.id}'),
       color: Colors.transparent,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: () => openRestaurant(context, restaurant),
         child: Container(
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLowest,
-            borderRadius: TastyRadii.xlRadius,
+            borderRadius: TastyRadii.cardRadius,
             boxShadow: TastyShadows.ambient,
           ),
           padding: const EdgeInsets.all(10),
@@ -370,14 +370,14 @@ class RestaurantCard extends StatelessWidget {
     return Material(
       key: Key('restaurant-card-${restaurant.id}'),
       color: Colors.transparent,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: () => openRestaurant(context, restaurant),
         child: Container(
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLowest,
-            borderRadius: TastyRadii.xlRadius,
+            borderRadius: TastyRadii.cardRadius,
             boxShadow: TastyShadows.ambient,
           ),
           clipBehavior: Clip.antiAlias,
@@ -385,8 +385,10 @@ class RestaurantCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Shorter than 16:9 (design benchmark, Dec 2026): about two
+              // restaurants show on a phone screen instead of one.
               AspectRatio(
-                aspectRatio: 16 / 9,
+                aspectRatio: 2 / 1,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -398,11 +400,11 @@ class RestaurantCard extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.all(TastySpacing.stackMd),
+                padding: const EdgeInsets.all(12),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    RestaurantMark(restaurant: restaurant, size: 48),
+                    RestaurantMark(restaurant: restaurant, size: 44),
                     const SizedBox(width: TastySpacing.stackSm),
                     Expanded(
                       child: Column(

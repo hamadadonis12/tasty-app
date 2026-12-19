@@ -85,6 +85,7 @@ Future<void> showOffersSheet(BuildContext context, List<StorefrontOffer> offers,
   final text = Theme.of(context).textTheme;
   return showModalBottomSheet<void>(
     context: context,
+    showDragHandle: false, // draws its own handle
     isScrollControlled: true,
     backgroundColor: scheme.surfaceContainerLowest,
     constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),

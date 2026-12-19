@@ -202,7 +202,7 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                       if (order.proofPhotoUrl != null) ...[
                         const SizedBox(height: TastySpacing.stackSm),
                         ClipRRect(
-                          borderRadius: TastyRadii.xlRadius,
+                          borderRadius: TastyRadii.cardRadius,
                           child: Image.network(
                             order.proofPhotoUrl!,
                             key: const Key('receipt-proof-photo'),

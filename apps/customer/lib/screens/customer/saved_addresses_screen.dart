@@ -193,7 +193,7 @@ class _AddressCard extends StatelessWidget {
       key: Key('saved-address-${address.id}'),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         boxShadow: TastyShadows.ambient,
         border: Border.all(color: address.isDefault ? scheme.primary : scheme.outlineVariant.withValues(alpha: 0.4)),
       ),

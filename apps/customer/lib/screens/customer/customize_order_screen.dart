@@ -40,6 +40,7 @@ Future<void> showOptionsSheet(
   HapticFeedback.lightImpact();
   return showModalBottomSheet<void>(
     context: context,
+    showDragHandle: false, // its handle sits over the photo
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,

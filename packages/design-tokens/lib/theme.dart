@@ -145,7 +145,10 @@ class TastyTheme {
         elevation: 0,
         shadowColor: Colors.black.withValues(alpha: 0.05),
         margin: EdgeInsets.zero,
-        shape: const RoundedRectangleBorder(borderRadius: TastyRadii.xlRadius),
+        shape: RoundedRectangleBorder(
+          borderRadius: TastyRadii.cardRadius,
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6), width: 0.5),
+        ),
       ),
 
       // ---------- Buttons ----------
@@ -173,7 +176,7 @@ class TastyTheme {
           minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-          shape: const RoundedRectangleBorder(borderRadius: TastyRadii.fullRadius),
+          shape: const RoundedRectangleBorder(borderRadius: TastyRadii.buttonRadius),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -183,7 +186,7 @@ class TastyTheme {
           minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-          shape: const RoundedRectangleBorder(borderRadius: TastyRadii.fullRadius),
+          shape: const RoundedRectangleBorder(borderRadius: TastyRadii.buttonRadius),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -195,7 +198,7 @@ class TastyTheme {
           side: BorderSide(color: scheme.outlineVariant),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-          shape: const RoundedRectangleBorder(borderRadius: TastyRadii.fullRadius),
+          shape: const RoundedRectangleBorder(borderRadius: TastyRadii.buttonRadius),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -204,7 +207,7 @@ class TastyTheme {
           foregroundColor: scheme.onSurface,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-          shape: const RoundedRectangleBorder(borderRadius: TastyRadii.fullRadius),
+          shape: const RoundedRectangleBorder(borderRadius: TastyRadii.buttonRadius),
         ),
       ),
 
@@ -252,15 +255,20 @@ class TastyTheme {
         modalBackgroundColor: scheme.surfaceContainerLowest,
         modalElevation: 0,
         elevation: 0,
+        // One sheet style everywhere (design benchmark, Dec 2026): a small
+        // handle, 20 corners on top, the content, the action pinned below.
+        showDragHandle: true,
+        dragHandleSize: const Size(36, 4),
+        dragHandleColor: scheme.outlineVariant,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xl)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: scheme.surfaceContainerLowest,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: const RoundedRectangleBorder(borderRadius: TastyRadii.xlRadius),
+        shape: const RoundedRectangleBorder(borderRadius: TastyRadii.lgRadius),
       ),
 
       // ---------- Navigation ----------

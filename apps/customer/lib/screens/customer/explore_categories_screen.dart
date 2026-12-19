@@ -188,9 +188,9 @@ class _CategoryRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Material(
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: () => item.open(context),
         child: Padding(
           padding: const EdgeInsets.all(10),
@@ -294,12 +294,12 @@ class _CategoryItem extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Material(
       color: Colors.transparent,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: () => open(context),
         child: ClipRRect(
-          borderRadius: TastyRadii.xlRadius,
+          borderRadius: TastyRadii.cardRadius,
           child: Stack(
             fit: StackFit.expand,
             children: [

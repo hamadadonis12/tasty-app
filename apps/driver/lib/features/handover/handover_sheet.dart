@@ -24,6 +24,7 @@ import '../../l10n/app_localizations.dart';
 Future<void> showHandoverSheet(BuildContext context, DriverSession session) {
   return showModalBottomSheet<void>(
     context: context,
+    showDragHandle: false, // draws its own handle
     isScrollControlled: true,
     backgroundColor: TastyColors.surfaceContainerLowest,
     shape: const RoundedRectangleBorder(

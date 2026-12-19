@@ -55,9 +55,9 @@ class _InviteFriendCardState extends State<InviteFriendCard> {
       child: Material(
         key: const Key('invite-friend-card'),
         color: scheme.onSurface.withValues(alpha: 0.10),
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         child: InkWell(
-          borderRadius: TastyRadii.xlRadius,
+          borderRadius: TastyRadii.cardRadius,
           onTap: () => _copy(status.code),
           child: Padding(
             padding: const EdgeInsets.all(TastySpacing.stackMd),

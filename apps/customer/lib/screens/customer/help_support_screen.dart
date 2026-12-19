@@ -286,7 +286,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
           Container(
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLowest,
-              borderRadius: TastyRadii.xlRadius,
+              borderRadius: TastyRadii.cardRadius,
               boxShadow: TastyShadows.ambient,
             ),
             child: Material(
@@ -361,7 +361,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                 padding: const EdgeInsets.all(TastySpacing.stackMd),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerLowest,
-                  borderRadius: TastyRadii.xlRadius,
+                  borderRadius: TastyRadii.cardRadius,
                   boxShadow: TastyShadows.ambient,
                 ),
                 child: Row(

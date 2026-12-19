@@ -185,7 +185,7 @@ class _CarouselBanner extends StatelessWidget {
       label: tr('Ad: {title}', {'title': banner.title}),
       excludeSemantics: true,
       child: Material(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         clipBehavior: Clip.antiAlias,
         color: Theme.of(context).colorScheme.surfaceContainer,
         child: InkWell(
@@ -280,7 +280,7 @@ class _PickedCard extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: Key('ad-banner-${banner.id}'),

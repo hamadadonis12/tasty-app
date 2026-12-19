@@ -566,9 +566,9 @@ class _ResultTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         child: InkWell(
-          borderRadius: TastyRadii.xlRadius,
+          borderRadius: TastyRadii.cardRadius,
           onTap: () {
             HapticFeedback.selectionClick();
             onOpen();
@@ -591,7 +591,7 @@ class _ResultTile extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(TastySpacing.stackMd),
             decoration: BoxDecoration(
-              borderRadius: TastyRadii.xlRadius,
+              borderRadius: TastyRadii.cardRadius,
               boxShadow: TastyShadows.ambient,
             ),
             child: Row(

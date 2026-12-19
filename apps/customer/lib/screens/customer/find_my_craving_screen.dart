@@ -179,7 +179,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
                   scheme.primaryContainer.withValues(alpha: 0.4),
                 ],
               ),
-              borderRadius: TastyRadii.xlRadius,
+              borderRadius: TastyRadii.cardRadius,
               boxShadow: TastyShadows.glow,
             ),
             child: Row(
@@ -351,9 +351,9 @@ class _RecCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Material(
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: () {
           HapticFeedback.selectionClick();
           Navigator.of(context).push(

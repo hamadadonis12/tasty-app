@@ -505,7 +505,7 @@ class _Group extends StatelessWidget {
           Container(
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLowest,
-              borderRadius: TastyRadii.xlRadius,
+              borderRadius: TastyRadii.cardRadius,
               boxShadow: TastyShadows.ambient,
             ),
             clipBehavior: Clip.antiAlias,

@@ -92,6 +92,7 @@ Future<void> showProfilePhotoPicker(BuildContext context) async {
   HapticFeedback.lightImpact();
   await showModalBottomSheet<void>(
     context: context,
+    showDragHandle: false, // draws its own handle
     backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xxl)),

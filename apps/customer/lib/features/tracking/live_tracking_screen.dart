@@ -623,7 +623,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             if (order.proofPhotoUrl != null) ...[
               const SizedBox(height: TastySpacing.stackSm),
               ClipRRect(
-                borderRadius: TastyRadii.xlRadius,
+                borderRadius: TastyRadii.cardRadius,
                 child: Image.network(
                   order.proofPhotoUrl!,
                   key: const Key('tracking-proof-photo'),
