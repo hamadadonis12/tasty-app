@@ -91,11 +91,40 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
   /// in the app's own order.
   static const _defaultRows = ['banners', 'recent_searches', 'your_usual', 'offers', 'points', 'cuisines', 'picked_for_you', 'order_again'];
 
-  List<Widget> _orderedRows(BuildContext context) {
-    final keys = RemoteConfigGate.shared?.current?.homeRows ?? _defaultRows;
+  /// The rows above the restaurant list (Home 2027, restaurants in the
+  /// first screen): the cuisines, "Popular near you", the promoted banners
+  /// and "Order again", in that order, each only when the console has not
+  /// switched it off. Everything else the console lists follows the
+  /// restaurant list, in the console's order.
+  static const _aboveList = ['cuisines', 'banners', 'order_again'];
+
+  List<String> get _keys => RemoteConfigGate.shared?.current?.homeRows ?? _defaultRows;
+
+  List<Widget> _rowsAboveList(BuildContext context) {
+    final keys = _keys;
     return [
-      for (final key in keys) ...?_row(context, key),
+      if (keys.contains('cuisines')) ...?_row(context, 'cuisines'),
+      SliverToBoxAdapter(
+        child: HomePopularNearYou(onSeeAll: () => _scrollToList()),
+      ),
+      for (final key in _aboveList.skip(1))
+        if (keys.contains(key)) ...?_row(context, key),
     ];
+  }
+
+  List<Widget> _rowsBelowList(BuildContext context) => [
+        for (final key in _keys)
+          if (!_aboveList.contains(key)) ...?_row(context, key),
+      ];
+
+  /// "See all" on "Popular near you": down to the full list.
+  final _listKey = GlobalKey();
+
+  void _scrollToList() {
+    final target = _listKey.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(target, duration: TastyMotion.durationMd, curve: TastyMotion.standard);
+    }
   }
 
   // What the customer chose to narrow the restaurant list: kept here so the
@@ -203,13 +232,14 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.stackMd),
           ),
-          // The rows between the search and the restaurant list, in the
-          // order the team set on the console (Marketing, "Customer app Home,
-          // in order"); a row switched off there is not shown. Without an
-          // answer from the server, the app's own order below. Each row still
-          // hides itself when it has nothing true to show.
-          ..._orderedRows(context),
+          // Restaurants start in the first screen (Home 2027): the cuisines,
+          // "Popular near you", the banners and "Order again" above the list;
+          // the other rows the console lists come after it. A row switched
+          // off on the console is not shown, and each still hides itself
+          // when it has nothing true to show.
+          ..._rowsAboveList(context),
           SliverToBoxAdapter(
+            key: _listKey,
             child: _SectionHeader(
               title: tr('All Restaurants'),
               trailing: const BrowseLayoutToggle(),
@@ -255,6 +285,7 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.sectionGap),
           ),
+          ..._rowsBelowList(context),
 
           // No Luxe upsell: the subscription it sold ("30 days free, then
           // 32 000 FC / month") has no backend.
