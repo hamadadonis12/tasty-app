@@ -614,7 +614,7 @@ const tshilubaStrings = <String, String>{
   'No new notifications today.': 'Kakuena lumu lupiamupia lelu to.',
   'What is the handover code?': 'Code wa kuangata commande ntshinyi?',
   'Open Orders and tap the order on its way. Its status updates live as the restaurant and the driver move it along.': 'Bulula Ma commande ne finya commande udi mu njila. Mushindu wende udi ushintuluka mu tshikondo atshi bu mudi restaurant ne livreur benza.',
-  'Once a driver has collected your order, tracking shows "Show my code". Read the code out to the driver at your door. Asking for a new one stops the old one working.': 'Pikala livreur wangata commande webe, dilonda nediliéje "Leja code wanyi". Balela livreur code ku tshiibi tshiebe. Kulomba mupiamupia kudi kujikija wa kale.',
+  'Once a driver has collected your order, tracking shows "Show my code". Read the code out to the driver at your door. Asking for a new one stops the old one working.': 'Pikala livreur wangata commande webe, dilonda nedileje "Leja code wanyi". Balela livreur code ku tshiibi tshiebe. Kulomba mupiamupia kudi kujikija wa kale.',
   '{count} places': 'Miaba {count}',
   '{greeting}, {name}': '{greeting}, {name}',
   'Choose delivery location': 'Sungula muaba wa livraison',

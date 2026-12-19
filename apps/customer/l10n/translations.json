@@ -4267,7 +4267,7 @@
   "fr": "Quand un livreur a récupéré votre commande, le suivi affiche « Afficher mon code ». Lisez ce code au livreur à votre porte. En demander un nouveau désactive l'ancien.",
   "ln": "Soki livreur azwi commande na yo, suivi ekolakisa \"Lakisa code na ngai\". Tangela livreur code yango na porte na yo. Kosenga code ya sika ekoboya oyo ya kala.",
   "sw": "Dereva akishachukua oda yako, ufuatiliaji unaonyesha \"Onyesha msimbo wangu\". Msomee dereva msimbo mlangoni kwako. Kuomba mpya kunasimamisha wa zamani.",
-  "lua": "Pikala livreur wangata commande webe, dilonda nediliéje \"Leja code wanyi\". Balela livreur code ku tshiibi tshiebe. Kulomba mupiamupia kudi kujikija wa kale."
+  "lua": "Pikala livreur wangata commande webe, dilonda nedileje \"Leja code wanyi\". Balela livreur code ku tshiibi tshiebe. Kulomba mupiamupia kudi kujikija wa kale."
  },
  {
   "en": "{count} places",
