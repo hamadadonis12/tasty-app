@@ -3201,5 +3201,9 @@
   "growth.source.store": "Found it in the app store",
   "growth.source.street": "Flyers or street team",
   "growth.source.restaurant": "At a restaurant",
-  "growth.source.other": "Something else"
+  "growth.source.other": "Something else",
+  "points.challenge": "Monthly order challenge",
+  "points.challengeNote": "Bonus points when a customer’s delivered orders this month reach a number you set. Counted by calendar month in Kinshasa; it starts again each month. Customers see their progress on the Points page.",
+  "points.challengeOn": "Challenge is on",
+  "points.challengeMilestones": "Orders and bonus points (e.g. 5:200, 10:500)"
 }

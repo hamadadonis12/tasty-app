@@ -172,6 +172,9 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                       style: text.bodyMedium?.copyWith(color: scheme.error),
                     ),
                   ),
+                // This month's order challenge (points rules): progress
+                // and the milestones.
+                if (balance.challenge != null) _ChallengeCard(challenge: balance.challenge!),
                 // Points running out soon (points rules, expiry).
                 if (balance.expiringSoonPoints > 0)
                   Padding(
@@ -464,6 +467,101 @@ class _Line extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium)),
         ],
+      ),
+    );
+  }
+}
+
+/// "Place 3 more orders this month for 500 points", with each milestone as
+/// a step (HungerStation comparison).
+class _ChallengeCard extends StatelessWidget {
+  const _ChallengeCard({required this.challenge});
+
+  final OrderChallengeProgress challenge;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final next = challenge.next;
+    return Padding(
+      padding: const EdgeInsets.only(top: TastySpacing.stackMd),
+      child: Container(
+        key: const Key('points-challenge'),
+        padding: const EdgeInsets.all(TastySpacing.stackMd),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: TastyRadii.xlRadius,
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.emoji_events_outlined, color: scheme.primary),
+                const SizedBox(width: 8),
+                Expanded(child: Text(tr('This month\'s challenge'), style: text.titleSmall)),
+                Text(
+                  challenge.delivered == 1 ? tr('1 order') : tr('{count} orders', {'count': '${challenge.delivered}'}),
+                  style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              next == null
+                  ? tr('All done for this month. A new challenge starts next month.')
+                  : next.ordersLeft == 1
+                      ? tr('1 more delivered order this month for {points}.', {'points': formatPoints(next.points)})
+                      : tr('{count} more delivered orders this month for {points}.', {
+                          'count': '${next.ordersLeft}',
+                          'points': formatPoints(next.points),
+                        }),
+              key: const Key('points-challenge-next'),
+              style: text.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 64,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: challenge.milestones.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, i) {
+                  final m = challenge.milestones[i];
+                  return Container(
+                    width: 84,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: m.reached ? scheme.primary : scheme.surfaceContainer,
+                      borderRadius: TastyRadii.lgRadius,
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          tr('Order {n}', {'n': '${m.orders}'}),
+                          style: text.labelSmall?.copyWith(color: m.reached ? scheme.onPrimary : scheme.onSurfaceVariant),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '+${formatPoints(m.points)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: m.reached ? scheme.onPrimary : scheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -7,6 +7,7 @@ namespace App\Http\Api\V1\Customer;
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Growth\LoyaltyProgramme;
 use App\Application\Growth\LoyaltyTiers;
+use App\Application\Growth\OrderChallenge;
 use App\Application\Growth\PlusMembership;
 use App\Application\Growth\PointsExpiry;
 use App\Application\Growth\RewardVouchers;
@@ -75,6 +76,9 @@ final class LoyaltyController extends Controller
                     ]] : []),
                 ],
             ],
+            // This month's order challenge: orders delivered, the milestones
+            // and the next one (off unless the points rules turn it on).
+            'challenge' => app(OrderChallenge::class)->progressFor($customer),
             // Points that run out within the next weeks, and the first date.
             'expiring_soon' => app(PointsExpiry::class)->soonFor($customer),
             // Free-delivery vouchers bought with points, not used yet.

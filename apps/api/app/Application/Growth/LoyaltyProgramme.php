@@ -32,7 +32,8 @@ final class LoyaltyProgramme
      *     expiry_months: int,
      *     expiry_warning_days: int,
      *     caps: array{max_points_per_order: int, max_share_of_food_percent: int, max_earned_per_order: int},
-     *     redeem: array{quick_points: list<int>, free_delivery_voucher: array{enabled: bool, points: int, valid_days: int}}
+     *     redeem: array{quick_points: list<int>, free_delivery_voucher: array{enabled: bool, points: int, valid_days: int}},
+     *     challenge: array{enabled: bool, milestones: list<array{orders: int, points: int}>}
      * }
      */
     public function rules(): array
@@ -44,6 +45,7 @@ final class LoyaltyProgramme
         // Saved as "500,1000,2500" (see save()); the default is a list.
         $quick = $redeem['quick_points'] ?? [];
         $quick = is_string($quick) ? explode(',', $quick) : (array) $quick;
+        $challenge = (array) ($raw['challenge'] ?? []);
 
         return [
             'enabled' => (bool) ($raw['enabled'] ?? true),
@@ -65,7 +67,39 @@ final class LoyaltyProgramme
                     'valid_days' => max(1, (int) ($voucher['valid_days'] ?? 30)),
                 ],
             ],
+            'challenge' => [
+                'enabled' => (bool) ($challenge['enabled'] ?? false),
+                'milestones' => self::milestones($challenge['milestones'] ?? ''),
+            ],
         ];
+    }
+
+    /**
+     * "5:200,10:500" (or a list of {orders, points}) as milestones, fewest
+     * orders first, one per order count, only positive numbers.
+     *
+     * @return list<array{orders: int, points: int}>
+     */
+    public static function milestones(mixed $raw): array
+    {
+        $pairs = [];
+        $items = is_string($raw) ? array_filter(explode(',', $raw)) : (array) $raw;
+        foreach ($items as $item) {
+            if (is_string($item) && str_contains($item, ':')) {
+                [$orders, $points] = array_map('intval', explode(':', $item, 2));
+            } elseif (is_array($item)) {
+                $orders = (int) ($item['orders'] ?? 0);
+                $points = (int) ($item['points'] ?? 0);
+            } else {
+                continue;
+            }
+            if ($orders > 0 && $points > 0) {
+                $pairs[$orders] = ['orders' => $orders, 'points' => $points];
+            }
+        }
+        ksort($pairs);
+
+        return array_values($pairs);
     }
 
     /**
@@ -80,6 +114,14 @@ final class LoyaltyProgramme
         // replaces the old one instead of being merged into it by position.
         if (isset($changes['redeem']['quick_points']) && is_array($changes['redeem']['quick_points'])) {
             $changes['redeem']['quick_points'] = implode(',', array_map('intval', $changes['redeem']['quick_points']));
+        }
+
+        // The milestones too: a shorter list replaces the old one.
+        if (isset($changes['challenge']['milestones']) && is_array($changes['challenge']['milestones'])) {
+            $changes['challenge']['milestones'] = implode(',', array_map(
+                fn (array $m): string => $m['orders'].':'.$m['points'],
+                self::milestones($changes['challenge']['milestones']),
+            ));
         }
 
         $this->settings->put(self::KEY, $this->defaults(), $changes, $actor);

@@ -59360,6 +59360,10 @@
                                                                         "redeem_options"
                                                                     ]
                                                                 },
+                                                                "challenge": {
+                                                                    "type": "string",
+                                                                    "description": "This month's order challenge: orders delivered, the milestones\nand the next one (off unless the points rules turn it on)."
+                                                                },
                                                                 "expiring_soon": {
                                                                     "type": "string",
                                                                     "description": "Points that run out within the next weeks, and the first date."
@@ -59401,6 +59405,7 @@
                                                                 "points_per_hundred_cdf",
                                                                 "centimes_per_point",
                                                                 "programme",
+                                                                "challenge",
                                                                 "expiring_soon",
                                                                 "vouchers",
                                                                 "plus",
@@ -59871,6 +59876,22 @@
                                                                         "quick_points",
                                                                         "free_delivery_voucher"
                                                                     ]
+                                                                },
+                                                                "challenge": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "enabled": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "milestones": {
+                                                                            "type": "array",
+                                                                            "items": {}
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "enabled",
+                                                                        "milestones"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -59881,7 +59902,8 @@
                                                                 "expiry_months",
                                                                 "expiry_warning_days",
                                                                 "caps",
-                                                                "redeem"
+                                                                "redeem",
+                                                                "challenge"
                                                             ]
                                                         }
                                                     ]
@@ -59934,6 +59956,7 @@
                     "LoyaltyProgramme"
                 ],
                 "requestBody": {
+                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
@@ -60019,8 +60042,44 @@
                                                 }
                                             }
                                         }
+                                    },
+                                    "challenge": {
+                                        "type": "object",
+                                        "description": "The monthly order challenge: up to 8 milestones.",
+                                        "properties": {
+                                            "enabled": {
+                                                "type": "boolean"
+                                            },
+                                            "milestones": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "orders": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 200
+                                                        },
+                                                        "points": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 10000000
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "orders",
+                                                        "points"
+                                                    ]
+                                                },
+                                                "maxItems": 8,
+                                                "uniqueItems": true
+                                            }
+                                        }
                                     }
-                                }
+                                },
+                                "required": [
+                                    "challenge"
+                                ]
                             }
                         }
                     }
@@ -60091,6 +60150,22 @@
                                                                         "quick_points",
                                                                         "free_delivery_voucher"
                                                                     ]
+                                                                },
+                                                                "challenge": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "enabled": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "milestones": {
+                                                                            "type": "array",
+                                                                            "items": {}
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "enabled",
+                                                                        "milestones"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -60101,7 +60176,8 @@
                                                                 "expiry_months",
                                                                 "expiry_warning_days",
                                                                 "caps",
-                                                                "redeem"
+                                                                "redeem",
+                                                                "challenge"
                                                             ]
                                                         }
                                                     ]

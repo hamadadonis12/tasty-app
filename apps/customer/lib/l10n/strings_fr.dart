@@ -2735,4 +2735,14 @@ const frenchStrings = <String, String>{
       'Invitez un ami, gagnez {points} points',
   'Share your code {code}. You get the points after their first delivered order.':
       'Partagez votre code {code}. Vous recevez les points après sa première commande livrée.',
+  'This month\'s challenge':
+      'Le défi du mois',
+  'All done for this month. A new challenge starts next month.':
+      'Tout est fait pour ce mois. Un nouveau défi commence le mois prochain.',
+  '1 more delivered order this month for {points}.':
+      'Encore 1 commande livrée ce mois-ci pour {points}.',
+  '{count} more delivered orders this month for {points}.':
+      'Encore {count} commandes livrées ce mois-ci pour {points}.',
+  'Order {n}':
+      'Commande {n}',
 };

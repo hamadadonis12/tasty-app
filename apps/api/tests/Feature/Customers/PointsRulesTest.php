@@ -139,4 +139,43 @@ final class PointsRulesTest extends TestCase
         $this->actingAs($this->admin)->patchJson('/api/v1/admin/loyalty-programme', ['plus_multiplier_percent' => 50])->assertUnprocessable();
         $this->actingAs($this->admin)->patchJson('/api/v1/admin/loyalty-programme', ['caps' => ['max_share_of_food_percent' => 0]])->assertUnprocessable();
     }
+
+    #[Test]
+    public function the_monthly_order_challenge_gives_its_bonus_once_at_each_milestone(): void
+    {
+        // Off by default: nothing given, nothing shown.
+        $this->actingAs($this->customerUser())->getJson('/api/v1/customer/loyalty')
+            ->assertJsonPath('data.challenge.enabled', false)->assertJsonPath('data.challenge.next', null);
+
+        $this->rules(['challenge' => ['enabled' => true, 'milestones' => [['orders' => 3, 'points' => 500], ['orders' => 2, 'points' => 200]]]]);
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/loyalty-programme')
+            ->assertJsonPath('data.challenge.milestones', [['orders' => 2, 'points' => 200], ['orders' => 3, 'points' => 500]]);
+
+        // Last month's order does not count.
+        $this->deliveredOrder(['delivered_at' => now()->subMonth()]);
+        $first = $this->deliveredOrder();
+        app(LoyaltyLedger::class)->earnForDelivered($first);
+        $this->assertFalse(LoyaltyEntry::query()->where('reason', 'bonus')->exists());
+
+        $second = $this->deliveredOrder();
+        app(LoyaltyLedger::class)->earnForDelivered($second);
+        // A retried completion gives nothing more.
+        app(LoyaltyLedger::class)->earnForDelivered($second);
+        $bonus = LoyaltyEntry::query()->where('reason', 'bonus')->get();
+        $this->assertCount(1, $bonus);
+        $this->assertSame(200, (int) $bonus->first()->points);
+        $this->assertSame('challenge:2', $bonus->first()->note);
+
+        $this->actingAs($this->customerUser())->getJson('/api/v1/customer/loyalty')
+            ->assertJsonPath('data.challenge.enabled', true)
+            ->assertJsonPath('data.challenge.month', '2026-12')
+            ->assertJsonPath('data.challenge.delivered', 2)
+            ->assertJsonPath('data.challenge.milestones.0.reached', true)
+            ->assertJsonPath('data.challenge.next', ['orders' => 3, 'points' => 500, 'orders_left' => 1]);
+
+        // A shorter list replaces the old one.
+        $this->rules(['challenge' => ['milestones' => [['orders' => 10, 'points' => 1000]]]]);
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/loyalty-programme')
+            ->assertJsonPath('data.challenge.milestones', [['orders' => 10, 'points' => 1000]]);
+    }
 }

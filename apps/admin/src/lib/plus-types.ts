@@ -72,6 +72,8 @@ export type PointsRules = {
     quick_points: number[];
     free_delivery_voucher: { enabled: boolean; points: number; valid_days: number };
   };
+  /** The monthly order challenge: bonus points at N delivered orders this month. */
+  challenge?: { enabled: boolean; milestones: { orders: number; points: number }[] };
 };
 
 export type ZoneOption = { id: string; name: string; city: { name: string } | null };

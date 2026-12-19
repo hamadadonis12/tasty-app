@@ -34293,6 +34293,11 @@ export interface operations {
                                     ] | string[]
                                 ];
                             };
+                            /**
+                             * @description This month's order challenge: orders delivered, the milestones
+                             *     and the next one (off unless the points rules turn it on).
+                             */
+                            challenge: string;
                             /** @description Points that run out within the next weeks, and the first date. */
                             expiring_soon: string;
                             /** @description Free-delivery vouchers bought with points, not used yet. */
@@ -34512,6 +34517,10 @@ export interface operations {
                                     valid_days: unknown;
                                 };
                             };
+                            challenge: {
+                                enabled: boolean;
+                                milestones: unknown[];
+                            };
                         };
                         meta: unknown[];
                     } | {
@@ -34545,7 +34554,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     enabled?: boolean;
@@ -34566,6 +34575,14 @@ export interface operations {
                             points?: number;
                             valid_days?: number;
                         };
+                    };
+                    /** @description The monthly order challenge: up to 8 milestones. */
+                    challenge: {
+                        enabled?: boolean;
+                        milestones?: {
+                            orders: number;
+                            points: number;
+                        }[];
                     };
                 };
             };
@@ -34596,6 +34613,10 @@ export interface operations {
                                     points: unknown;
                                     valid_days: unknown;
                                 };
+                            };
+                            challenge: {
+                                enabled: boolean;
+                                milestones: unknown[];
                             };
                         };
                         meta: unknown[];

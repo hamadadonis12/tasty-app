@@ -54,6 +54,12 @@ final class LoyaltyProgrammeController extends Controller
             'redeem.free_delivery_voucher.enabled' => ['sometimes', 'boolean'],
             'redeem.free_delivery_voucher.points' => ['sometimes', 'integer', 'min:1', 'max:10000000'],
             'redeem.free_delivery_voucher.valid_days' => ['sometimes', 'integer', 'min:1', 'max:365'],
+            // The monthly order challenge: up to 8 milestones.
+            'challenge' => ['sometimes', 'array'],
+            'challenge.enabled' => ['sometimes', 'boolean'],
+            'challenge.milestones' => ['sometimes', 'array', 'max:8'],
+            'challenge.milestones.*.orders' => ['required', 'integer', 'min:1', 'max:200', 'distinct'],
+            'challenge.milestones.*.points' => ['required', 'integer', 'min:1', 'max:10000000'],
         ]);
 
         return ApiResponse::data($this->programme->save($validated, $request->user()));

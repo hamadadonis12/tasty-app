@@ -77,6 +77,20 @@ export default async function PointsRulesPage() {
           <Field label={t("points.warningDays")} name="expiry_warning_days" type="number" defaultValue={rules.expiry_warning_days} required />
           <p className="text-xs text-black/60 sm:col-span-2">{t("points.note")}</p>
         </section>
+
+        <section className="grid gap-3 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-2 lg:col-span-2">
+          <h2 className="text-[15px] font-semibold text-ink sm:col-span-2">{t("points.challenge")}</h2>
+          <p className="text-xs text-black/60 sm:col-span-2">{t("points.challengeNote")}</p>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input type="checkbox" name="challenge_enabled" defaultChecked={rules.challenge?.enabled ?? false} /> {t("points.challengeOn")}
+          </label>
+          <Field
+            label={t("points.challengeMilestones")}
+            name="challenge_milestones"
+            defaultValue={(rules.challenge?.milestones ?? []).map((m) => `${m.orders}:${m.points}`).join(", ")}
+            placeholder="5:200, 10:500, 15:800"
+          />
+        </section>
       </ActionForm>
 
       <Card title={t("ops.tiers")} description={t("ops.tiersNote")}>
