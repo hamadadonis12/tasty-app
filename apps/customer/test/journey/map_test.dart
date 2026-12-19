@@ -191,11 +191,19 @@ void main() {
   group('configuration', () {
     test('no API key is committed anywhere in the app', () {
       final suspicious = <String>[];
+      // Local Firebase and Maps files stay on the machine and out of git.
+      // `git ls-files` from this package lists paths relative to it.
+      final tracked = (Process.runSync('git', ['ls-files']).stdout as String)
+          .split('\n')
+          .where((p) => p.isNotEmpty)
+          .toSet();
 
       for (final entity in Directory('.').listSync(recursive: true)) {
         if (entity is! File) continue;
 
         final path = entity.path;
+        final relative = path.startsWith('./') ? path.substring(2) : path;
+        if (!tracked.contains(relative)) continue;
 
         if (path.contains('/build/') ||
             path.contains('/.dart_tool/') ||

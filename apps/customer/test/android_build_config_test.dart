@@ -37,7 +37,10 @@ void main() {
     expect(gradle, contains('resValues = true'));
     expect(File('android/.gitignore').readAsStringSync(), contains('app/google-services.json'));
     expect(File('ios/.gitignore').readAsStringSync(), contains('Runner/GoogleService-Info.plist'));
-    expect(File('android/app/google-services.json').existsSync(), isFalse);
+    // A developer machine may keep a local copy to run the app. It must
+    // still stay out of git.
+    final tracked = Process.runSync('git', ['ls-files', '--', 'android/app/google-services.json']);
+    expect((tracked.stdout as String).trim(), isEmpty);
   });
 
   test('the Maps key comes from local.properties, the environment or the settings file (TL-016)', () {
