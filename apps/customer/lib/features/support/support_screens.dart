@@ -513,7 +513,7 @@ class _SupportRequestScreenState extends State<SupportRequestScreen> {
                     key: const Key('support-sent'),
                     padding: const EdgeInsets.all(TastySpacing.stackMd),
                     margin: const EdgeInsets.only(bottom: TastySpacing.stackMd),
-                    decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: TastyRadii.lgRadius),
+                    decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: TastyRadii.cardRadius),
                     child: Text(
                       tr('Sent. Your reference is {reference}. We will answer here and send you a notification.', {
                         'reference': request.reference,
@@ -597,7 +597,7 @@ class _Bubble extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 320),
         decoration: BoxDecoration(
           color: support ? scheme.surfaceContainerHigh : scheme.primaryContainer,
-          borderRadius: TastyRadii.lgRadius,
+          borderRadius: TastyRadii.cardRadius,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -167,12 +167,12 @@ class TastyTheme {
       // [TastyButtonStyles.fullWidth] or a stretching parent.
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: scheme.primaryContainer,
-          foregroundColor: scheme.onPrimaryContainer,
+          backgroundColor: scheme.primary,
+          foregroundColor: scheme.onPrimary,
           disabledBackgroundColor: scheme.surfaceContainerHigh,
           disabledForegroundColor: scheme.onSurfaceVariant,
           elevation: 0,
-          shadowColor: TastyColors.primaryContainer.withValues(alpha: 0.2),
+          shadowColor: Colors.transparent,
           minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
@@ -228,7 +228,7 @@ class TastyTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: TastyRadii.mdRadius,
-          borderSide: BorderSide(color: scheme.primaryContainer, width: 2),
+          borderSide: BorderSide(color: scheme.onSurface, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: TastyRadii.mdRadius,

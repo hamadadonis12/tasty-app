@@ -51,9 +51,9 @@ class PlaceholderList extends StatelessWidget {
               if (i > 0) SizedBox(height: gap),
               switch (kind) {
                 PlaceholderKind.restaurantRow => const _RestaurantRowShape(),
-                PlaceholderKind.rail => const PlaceholderBox(height: 140, radius: TastyRadii.xl),
+                PlaceholderKind.rail => const PlaceholderBox(height: 140, radius: TastyRadii.card),
                 PlaceholderKind.menuRow => const _MenuRowShape(),
-                PlaceholderKind.orderCard => const PlaceholderBox(height: 88, radius: TastyRadii.xl),
+                PlaceholderKind.orderCard => const PlaceholderBox(height: 88, radius: TastyRadii.card),
               },
             ],
           ],

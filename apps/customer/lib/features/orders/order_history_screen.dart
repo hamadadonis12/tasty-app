@@ -251,9 +251,9 @@ class _OrderCard extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: TastySpacing.gutterCard),
       child: Material(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
         child: InkWell(
-          borderRadius: TastyRadii.xxlRadius,
+          borderRadius: TastyRadii.cardRadius,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(TastySpacing.gutterCard),

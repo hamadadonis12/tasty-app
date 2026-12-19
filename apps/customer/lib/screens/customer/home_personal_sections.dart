@@ -356,7 +356,7 @@ class HomeOffersRow extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
                     itemCount: 3,
                     separatorBuilder: (_, _) => const SizedBox(width: TastySpacing.gutterCard),
-                    itemBuilder: (_, _) => PlaceholderBox(width: 230, height: height, radius: TastyRadii.xl),
+                    itemBuilder: (_, _) => PlaceholderBox(width: 230, height: height, radius: TastyRadii.card),
                   ),
                 ),
               ),

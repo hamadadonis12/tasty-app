@@ -471,7 +471,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
       showDragHandle: false, // draws its own handle
       backgroundColor: scheme.surfaceContainerLowest,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xxl)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetContext) => SafeArea(
         child: Padding(
@@ -583,7 +583,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
       backgroundColor: scheme.surfaceContainerLowest,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(TastyRadii.xxl),
+          top: Radius.circular(20),
         ),
       ),
       builder: (sheetCtx) => SafeArea(
@@ -1592,9 +1592,9 @@ class _InfoTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.lgRadius,
+        borderRadius: TastyRadii.cardRadius,
         child: InkWell(
-          borderRadius: TastyRadii.lgRadius,
+          borderRadius: TastyRadii.cardRadius,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(TastySpacing.stackMd),

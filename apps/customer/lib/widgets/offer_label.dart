@@ -96,7 +96,7 @@ Future<void> showOffersSheet(BuildContext context, List<StorefrontOffer> offers,
     backgroundColor: scheme.surfaceContainerLowest,
     constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xxl)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
     builder: (sheetContext) => SafeArea(
       child: Padding(
@@ -189,7 +189,7 @@ class _CodeToCopy extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
       decoration: BoxDecoration(
         color: scheme.primaryContainer.withValues(alpha: 0.4),
-        borderRadius: TastyRadii.lgRadius,
+        borderRadius: TastyRadii.cardRadius,
         border: Border.all(color: TastyColors.discountFor(scheme.brightness).withValues(alpha: 0.5)),
       ),
       child: Row(

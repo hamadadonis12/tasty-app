@@ -658,14 +658,14 @@ class _SavedAddressRow extends StatelessWidget {
       child: Material(
         key: Key('saved-address-${address.id}'),
         color: isSelected ? scheme.primaryContainer.withValues(alpha: 0.22) : scheme.surfaceContainerLow,
-        borderRadius: TastyRadii.lgRadius,
+        borderRadius: TastyRadii.cardRadius,
         child: InkWell(
-          borderRadius: TastyRadii.lgRadius,
+          borderRadius: TastyRadii.cardRadius,
           onTap: onUse,
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              borderRadius: TastyRadii.lgRadius,
+              borderRadius: TastyRadii.cardRadius,
               border: Border.all(color: isSelected ? scheme.primary : Colors.transparent, width: 1.5),
             ),
             child: LayoutBuilder(

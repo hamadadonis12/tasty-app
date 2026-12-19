@@ -120,7 +120,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerLow,
-                  borderRadius: TastyRadii.lgRadius,
+                  borderRadius: TastyRadii.cardRadius,
                   border: Border.all(color: scheme.outlineVariant),
                 ),
                 child: Row(
@@ -218,7 +218,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
             padding: const EdgeInsets.all(TastySpacing.gutterCard),
             decoration: BoxDecoration(
               color: scheme.primaryContainer.withValues(alpha: 0.18),
-              borderRadius: TastyRadii.xxlRadius,
+              borderRadius: TastyRadii.cardRadius,
             ),
             child: Row(
               children: [

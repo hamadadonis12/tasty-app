@@ -131,7 +131,7 @@ class _WalletScreenState extends State<WalletScreen> {
                           onRefresh: () => wallet.load(filter: wallet.filter),
                           child: ListView(
                             key: const Key('wallet-list'),
-                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                            padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 4, TastySpacing.marginPage, 32),
                             children: [
                               _BalanceCard(
                                 summary: summary,
@@ -282,7 +282,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+      padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 8, TastySpacing.marginPage, 12),
       child: Row(
         children: [
           _RoundButton(icon: Icons.chevron_left_rounded, tooltip: MaterialLocalizations.of(context).backButtonTooltip, onTap: onBack),
@@ -291,10 +291,7 @@ class _Header extends StatelessWidget {
             child: Text(
               tr('Wallet'),
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontFamily: TastyTypography.displayFontFamily,
                     fontWeight: FontWeight.w600,
-                    fontSize: 20,
-                    letterSpacing: -0.2,
                   ),
             ),
           ),
@@ -351,15 +348,14 @@ class _BalanceCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: dark ? const Color(0xFF221D18) : _ink,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: TastyRadii.lgRadius,
         border: dark ? Border.all(color: const Color(0xFF3A322A)) : null,
-        boxShadow: dark ? null : const [BoxShadow(color: Color(0x381D1915), blurRadius: 40, offset: Offset(0, 18))],
       ),
       child: Stack(
         children: [
           const Positioned(right: -120, top: -40, child: CustomPaint(size: Size(390, 230), painter: _RingsPainter())),
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+            padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 20, TastySpacing.marginPage, 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -400,9 +396,9 @@ class _BalanceCard extends StatelessWidget {
                   semanticsLabel: hidden ? tr('Balance hidden') : amount,
                   style: const TextStyle(
                     fontFamily: TastyTypography.displayFontFamily,
-                    fontSize: 40,
+                    fontSize: 36,
                     height: 1.1,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: -0.8,
                     color: Colors.white,
                     fontFeatures: [FontFeature.tabularFigures()],
@@ -410,7 +406,7 @@ class _BalanceCard extends StatelessWidget {
                 ),
                 if (name.isNotEmpty) ...[
                   const SizedBox(height: 18),
-                  Text(name, style: const TextStyle(fontSize: 12.5, color: _muted)),
+                  Text(name, style: const TextStyle(fontSize: 13, color: _muted)),
                 ],
               ],
             ),
@@ -484,16 +480,16 @@ class _ActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final fg = accent ? TastyColors.onPrimary : scheme.onSurface;
+    final fg = accent ? scheme.onPrimary : scheme.onSurface;
 
     return Material(
-      color: accent ? TastyColors.primary : scheme.surfaceContainerLowest,
+      color: accent ? scheme.primary : scheme.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: accent ? BorderSide.none : BorderSide(color: scheme.surfaceContainerHigh),
+        borderRadius: TastyRadii.cardRadius,
+        side: accent ? BorderSide.none : BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6), width: 0.5),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: TastyRadii.cardRadius,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
@@ -506,7 +502,7 @@ class _ActionTile extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: fg),
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600, color: fg),
               ),
             ],
           ),
@@ -537,7 +533,7 @@ class _SavedCards extends StatelessWidget {
             if (onAdd != null)
               TextButton(
                 onPressed: onAdd,
-                style: TextButton.styleFrom(foregroundColor: Theme.of(context).brightness == Brightness.dark ? TastyColors.primaryDark : const Color(0xFF895100)),
+                style: TextButton.styleFrom(foregroundColor: scheme.onSurface),
                 child: Text(tr('Add')),
               ),
           ],
@@ -575,9 +571,12 @@ class _CardTile extends StatelessWidget {
     return Material(
       key: Key('wallet-card-${card.id}'),
       color: scheme.surfaceContainerLowest,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: scheme.surfaceContainerHigh)),
+      shape: RoundedRectangleBorder(
+        borderRadius: TastyRadii.cardRadius,
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6), width: 0.5),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: TastyRadii.cardRadius,
         onLongPress: onRemove,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
@@ -587,10 +586,10 @@ class _CardTile extends StatelessWidget {
                 width: 36,
                 height: 36,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: const Color(0xFF1C1B1B), borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: scheme.inverseSurface, borderRadius: TastyRadii.smRadius),
                 child: Text(
                   brand.length > 4 ? brand.substring(0, 4) : brand,
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white),
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: scheme.onInverseSurface),
                 ),
               ),
               const SizedBox(width: 10),
@@ -598,10 +597,10 @@ class _CardTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('•••• ${card.last4}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
+                    Text('•••• ${card.last4}', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
                     Text(
                       card.expired ? tr('Expired') : tr('Expires {date}', {'date': card.expiry}),
-                      style: TextStyle(fontSize: 12, color: card.expired ? scheme.error : scheme.onSurfaceVariant),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: card.expired ? scheme.error : scheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -763,13 +762,13 @@ class _LineRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+                Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                 if (detail.isNotEmpty)
                   Text(
                     detail,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+                    style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                   ),
               ],
             ),
@@ -779,7 +778,7 @@ class _LineRow extends StatelessWidget {
             (incoming ? '+' : '') + formatMoney(line.amountCentimes, line.currency),
             style: TextStyle(
               fontFamily: TastyTypography.displayFontFamily,
-              fontSize: 14.5,
+              fontSize: 15,
               fontWeight: FontWeight.w600,
               color: incoming ? green : scheme.onSurface,
               fontFeatures: const [FontFeature.tabularFigures()],

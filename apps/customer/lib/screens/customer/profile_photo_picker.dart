@@ -95,7 +95,7 @@ Future<void> showProfilePhotoPicker(BuildContext context) async {
     showDragHandle: false, // draws its own handle
     backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xxl)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
     builder: (sheetCtx) {
       final scheme = Theme.of(sheetCtx).colorScheme;
@@ -203,9 +203,9 @@ class _PhotoSourceButton extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Material(
       color: scheme.surfaceContainerLow,
-      borderRadius: TastyRadii.lgRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.lgRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),

@@ -59,7 +59,7 @@ class BrowseLayoutToggle extends StatelessWidget {
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerHigh,
-            borderRadius: TastyRadii.lgRadius,
+            borderRadius: TastyRadii.cardRadius,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

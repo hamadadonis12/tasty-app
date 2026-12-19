@@ -10,10 +10,7 @@ class TastyColors {
   TastyColors._();
 
   // ---------- Light scheme ----------
-  // `primary` and `primaryContainer` are both the logo orange (#FF9930) and
-  // both pair with black ink, mirroring the logo itself. They used to be a
-  // dark brown (#895100) that read nothing like the brand on buttons and
-  // app-bar titles.
+  // `primary` is the logo orange (#FF9930) with black ink, as the logo.
   // ---------- Fixed-meaning colours (design benchmark, Dec 2026) ----------
   // Orange is kept for the main button, the selected state and the active
   // tab. A discount always reads red with a % sign; a rating star is gold.
@@ -31,8 +28,11 @@ class TastyColors {
 
   static const Color primary = Color(0xFFFF9930);
   static const Color onPrimary = Color(0xFF0A0A0A);
-  static const Color primaryContainer = Color(0xFFFF9930);
-  static const Color onPrimaryContainer = Color(0xFF0A0A0A);
+  // A pale orange tint, not the full logo orange (design review, Dec 2026):
+  // banners, chips, chat bubbles and badges that used this were whole orange
+  // blocks; orange at full strength stays for the main button only.
+  static const Color primaryContainer = Color(0xFFFFEBD6);
+  static const Color onPrimaryContainer = Color(0xFF5C3200);
   static const Color primaryFixed = Color(0xFFFFDCBC);
   static const Color primaryFixedDim = Color(0xFFFFB86B);
   static const Color onPrimaryFixed = Color(0xFF2C1700);
@@ -180,7 +180,7 @@ class TastyColors {
   static const Color brandLineSoft = Color(0xFFF2F0EA);
 
   // ---------- Legacy aliases (do not remove — existing app code references these) ----------
-  static const Color brand = primaryContainer; // vivid orange accent
+  static const Color brand = primary; // vivid orange accent
   static const Color ink = onSurface;
   static const Color paper = background;
   static const Color danger = error;

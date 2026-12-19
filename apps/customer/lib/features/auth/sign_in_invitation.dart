@@ -42,7 +42,7 @@ class SignInInvitation extends StatelessWidget {
         padding: EdgeInsets.all(compact ? TastySpacing.stackMd : TastySpacing.gutterCard),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLowest,
-          borderRadius: TastyRadii.xxlRadius,
+          borderRadius: TastyRadii.cardRadius,
           border: Border.all(color: scheme.outlineVariant),
         ),
         child: Column(

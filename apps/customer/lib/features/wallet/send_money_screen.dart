@@ -227,7 +227,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         decoration: walletInput(context, hint: tr('Their phone number'), prefixIcon: const Icon(Icons.person_search_outlined)),
       ),
       const SizedBox(height: 6),
-      Text(tr('Only people with a TastyLife account. You see their name before anything is sent.'), style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
+      Text(tr('Only people with a TastyLife account. You see their name before anything is sent.'), style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
       const SizedBox(height: 14),
       WalletBigAmount(
         caption: Text(
@@ -278,7 +278,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: TastyRadii.cardRadius,
           border: Border.all(color: scheme.surfaceContainerHigh),
         ),
         child: Row(
@@ -300,8 +300,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                     key: const Key('send-confirm-title'),
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: scheme.onSurface),
                   ),
-                  Text(prepared.recipient.phone, key: const Key('send-recipient-phone'), style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
-                  if (prepared.transfer.note != null) Text('“${prepared.transfer.note}”', style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
+                  Text(prepared.recipient.phone, key: const Key('send-recipient-phone'), style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+                  if (prepared.transfer.note != null) Text('“${prepared.transfer.note}”', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
                 ],
               ),
             ),
@@ -309,7 +309,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
         ),
       ),
       const SizedBox(height: 10),
-      Text(tr('Check the name. Money sent to the wrong person can only be returned by TastyLife support.'), style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
+      Text(tr('Check the name. Money sent to the wrong person can only be returned by TastyLife support.'), style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
       const SizedBox(height: 26),
       Text(tr('Enter the code we texted you'), style: TextStyle(fontFamily: TastyTypography.displayFontFamily, fontSize: 18, fontWeight: FontWeight.w600, color: scheme.onSurface)),
       const SizedBox(height: 4),

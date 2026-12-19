@@ -662,7 +662,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
       padding: const EdgeInsets.all(TastySpacing.stackSm),
       decoration: BoxDecoration(
         color: TastyColors.warningContainer,
-        borderRadius: TastyRadii.lgRadius,
+        borderRadius: TastyRadii.cardRadius,
       ),
       child: Column(
         children: [

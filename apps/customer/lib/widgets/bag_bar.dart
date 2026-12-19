@@ -250,7 +250,7 @@ class _BagBarState extends State<BagBar> with SingleTickerProviderStateMixin {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
                 color: scheme.inverseSurface,
-                borderRadius: TastyRadii.lgRadius,
+                borderRadius: TastyRadii.cardRadius,
               ),
               child: Row(
                 children: [

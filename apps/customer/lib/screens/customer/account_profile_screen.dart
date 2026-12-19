@@ -198,7 +198,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
             padding: const EdgeInsets.all(TastySpacing.gutterCard),
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLowest,
-              borderRadius: TastyRadii.xxlRadius,
+              borderRadius: TastyRadii.cardRadius,
               boxShadow: TastyShadows.ambient,
             ),
             child: Column(

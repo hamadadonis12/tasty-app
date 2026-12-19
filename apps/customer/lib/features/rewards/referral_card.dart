@@ -98,7 +98,7 @@ class _ReferralCardState extends State<ReferralCard> {
       padding: const EdgeInsets.all(TastySpacing.gutterCard),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -132,7 +132,7 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                   padding: const EdgeInsets.all(TastySpacing.gutterCard),
                   decoration: BoxDecoration(
                     color: scheme.primaryContainer,
-                    borderRadius: TastyRadii.xxlRadius,
+                    borderRadius: TastyRadii.cardRadius,
                   ),
                   child: Column(
                     children: [
@@ -207,7 +207,7 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                   padding: const EdgeInsets.only(top: TastySpacing.gutterCard),
                   child: Material(
                     color: scheme.surfaceContainerLow,
-                    borderRadius: TastyRadii.xxlRadius,
+                    borderRadius: TastyRadii.cardRadius,
                     clipBehavior: Clip.antiAlias,
                     child: ListTile(
                       key: const Key('rewards-my-codes'),
@@ -535,7 +535,7 @@ class _ChallengeCard extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                     decoration: BoxDecoration(
                       color: m.reached ? scheme.primary : scheme.surfaceContainer,
-                      borderRadius: TastyRadii.lgRadius,
+                      borderRadius: TastyRadii.cardRadius,
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,

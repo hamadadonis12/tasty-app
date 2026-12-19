@@ -270,7 +270,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
           const SizedBox(height: 18),
           Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: TastyRadii.cardRadius),
             child: Row(
               children: [
                 const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -313,11 +313,11 @@ class _Preset extends StatelessWidget {
       child: Material(
         color: selected ? scheme.onSurface : scheme.surfaceContainerLowest,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: TastyRadii.mdRadius,
           side: BorderSide(color: selected ? scheme.onSurface : scheme.surfaceContainerHighest),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: TastyRadii.mdRadius,
           onTap: onTap,
           child: SizedBox(
             height: 44,

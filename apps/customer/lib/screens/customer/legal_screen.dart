@@ -34,7 +34,7 @@ class LegalScreen extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: TastySpacing.stackMd),
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLowest,
-              borderRadius: TastyRadii.lgRadius,
+              borderRadius: TastyRadii.cardRadius,
               boxShadow: TastyShadows.ambient,
             ),
             clipBehavior: Clip.antiAlias,
@@ -134,7 +134,7 @@ class _LegalSection extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: TastySpacing.stackMd),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.lgRadius,
+        borderRadius: TastyRadii.cardRadius,
         boxShadow: TastyShadows.ambient,
       ),
       child: Theme(

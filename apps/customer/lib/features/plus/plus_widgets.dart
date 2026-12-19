@@ -102,7 +102,7 @@ class _PlusCardState extends State<PlusCard> {
         return Material(
           key: const Key('plus-card'),
           color: scheme.tertiaryContainer,
-          borderRadius: TastyRadii.xxlRadius,
+          borderRadius: TastyRadii.cardRadius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PlusScreen())),

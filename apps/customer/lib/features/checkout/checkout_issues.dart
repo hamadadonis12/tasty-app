@@ -223,7 +223,7 @@ class CheckoutIssuesCard extends StatelessWidget {
         padding: const EdgeInsets.all(TastySpacing.stackMd),
         decoration: BoxDecoration(
           color: scheme.errorContainer,
-          borderRadius: TastyRadii.lgRadius,
+          borderRadius: TastyRadii.cardRadius,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

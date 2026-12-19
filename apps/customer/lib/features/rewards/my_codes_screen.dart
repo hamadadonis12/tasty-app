@@ -231,7 +231,7 @@ class _CodeCard extends StatelessWidget {
     return Material(
       key: Key('my-code-${code.code}'),
       color: scheme.surfaceContainerLow,
-      borderRadius: TastyRadii.xxlRadius,
+      borderRadius: TastyRadii.cardRadius,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -254,7 +254,7 @@ class _CodeCard extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
                         color: scheme.primaryContainer,
-                        borderRadius: TastyRadii.xxlRadius,
+                        borderRadius: TastyRadii.cardRadius,
                       ),
                       child: Text(
                         tr('Just for you'),

@@ -24,7 +24,7 @@ class WalletPage extends StatelessWidget {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+              padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 12, TastySpacing.marginPage, 8),
               child: Row(
                 children: [
                   Material(
@@ -45,13 +45,7 @@ class WalletPage extends StatelessWidget {
                       header: true,
                       child: Text(
                         title,
-                        style: TextStyle(
-                          fontFamily: TastyTypography.displayFontFamily,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.2,
-                          color: scheme.onSurface,
-                        ),
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
                   ),
@@ -60,16 +54,16 @@ class WalletPage extends StatelessWidget {
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 8, TastySpacing.marginPage, 24),
                 children: children,
               ),
             ),
             if (bottom != null)
               Container(
-                padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.paddingOf(context).bottom),
+                padding: EdgeInsets.fromLTRB(TastySpacing.marginPage, 12, TastySpacing.marginPage, 12 + MediaQuery.paddingOf(context).bottom),
                 decoration: BoxDecoration(
                   color: scheme.surface,
-                  border: Border(top: BorderSide(color: scheme.surfaceContainer)),
+                  border: Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6), width: 0.5)),
                 ),
                 child: bottom,
               ),
@@ -80,7 +74,8 @@ class WalletPage extends StatelessWidget {
   }
 }
 
-/// The orange main button of a wallet screen, 56 high.
+/// The orange main button of a wallet screen: the app's own filled button
+/// (12 corners, theme orange, light or dark), full width.
 class WalletMainButton extends StatelessWidget {
   const WalletMainButton({super.key, required this.label, required this.onPressed});
 
@@ -90,18 +85,9 @@ class WalletMainButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 56,
+      height: 52,
       width: double.infinity,
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          backgroundColor: TastyColors.primary,
-          foregroundColor: TastyColors.onPrimary,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          textStyle: const TextStyle(fontFamily: TastyTypography.displayFontFamily, fontSize: 16, fontWeight: FontWeight.w600),
-        ),
-        child: Text(label),
-      ),
+      child: FilledButton(onPressed: onPressed, child: Text(label)),
     );
   }
 }
@@ -117,12 +103,7 @@ class WalletSectionTitle extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 10),
         child: Text(
           text,
-          style: TextStyle(
-            fontFamily: TastyTypography.displayFontFamily,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
+          style: Theme.of(context).textTheme.titleMedium,
         ),
       );
 }
@@ -136,12 +117,11 @@ class WalletBigAmount extends StatelessWidget {
   final String? label;
   final Widget? caption;
 
-  static TextStyle numberStyle(BuildContext context) => TextStyle(
-        fontFamily: TastyTypography.displayFontFamily,
-        fontSize: 52,
+  static TextStyle numberStyle(BuildContext context) => (Theme.of(context).textTheme.displaySmall ?? const TextStyle()).copyWith(
+        fontSize: 44,
         height: 1.1,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -1.5,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -1,
         color: Theme.of(context).colorScheme.onSurface,
         fontFeatures: const [FontFeature.tabularFigures()],
       );
@@ -149,12 +129,12 @@ class WalletBigAmount extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final text = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.only(top: 18, bottom: 6),
       child: Column(
         children: [
-          if (label != null) Text(label!, style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+          if (label != null) Text(label!, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -164,16 +144,11 @@ class WalletBigAmount extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 'FC',
-                style: TextStyle(
-                  fontFamily: TastyTypography.displayFontFamily,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w600,
-                  color: dark ? const Color(0xFFC9A27E) : const Color(0xFF877462),
-                ),
+                style: text.headlineSmall?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
               ),
             ],
           ),
-          if (caption != null) DefaultTextStyle.merge(style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant), child: caption!),
+          if (caption != null) DefaultTextStyle.merge(style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant), child: caption!),
         ],
       ),
     );
@@ -203,6 +178,7 @@ class WalletChoiceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Semantics(
@@ -212,11 +188,13 @@ class WalletChoiceRow extends StatelessWidget {
         child: Material(
           color: scheme.surfaceContainerLowest,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: selected ? const BorderSide(color: TastyColors.primary, width: 2) : BorderSide(color: scheme.surfaceContainerHigh),
+            borderRadius: TastyRadii.cardRadius,
+            side: selected
+                ? BorderSide(color: scheme.onSurface, width: 1.5)
+                : BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6), width: 0.5),
           ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: TastyRadii.cardRadius,
             onTap: onTap,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 64),
@@ -228,16 +206,16 @@ class WalletChoiceRow extends StatelessWidget {
                       width: 40,
                       height: 40,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(color: markColors.$1, borderRadius: BorderRadius.circular(12)),
-                      child: Text(mark, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: markColors.$2)),
+                      decoration: BoxDecoration(color: markColors.$1, borderRadius: TastyRadii.smRadius),
+                      child: Text(mark, style: text.labelSmall?.copyWith(fontWeight: FontWeight.w700, color: markColors.$2)),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: scheme.onSurface)),
-                          if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
+                          Text(title, style: text.titleSmall),
+                          if (subtitle != null) Text(subtitle!, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                         ],
                       ),
                     ),
@@ -247,10 +225,10 @@ class WalletChoiceRow extends StatelessWidget {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(color: selected ? TastyColors.primary : scheme.outlineVariant, width: 2),
+                        border: Border.all(color: selected ? scheme.primary : scheme.outlineVariant, width: 2),
                       ),
                       child: selected
-                          ? Container(width: 10, height: 10, decoration: const BoxDecoration(color: TastyColors.primary, shape: BoxShape.circle))
+                          ? Container(width: 10, height: 10, decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle))
                           : null,
                     ),
                   ],
@@ -267,7 +245,7 @@ class WalletChoiceRow extends StatelessWidget {
 /// A plain input box of the wallet screens: white, rounded, thin border.
 InputDecoration walletInput(BuildContext context, {String? hint, Widget? prefixIcon, String? label}) {
   final scheme = Theme.of(context).colorScheme;
-  final border = OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: scheme.surfaceContainerHigh));
+  final border = OutlineInputBorder(borderRadius: TastyRadii.mdRadius, borderSide: BorderSide(color: scheme.outlineVariant));
   return InputDecoration(
     hintText: hint,
     labelText: label,
@@ -277,7 +255,7 @@ InputDecoration walletInput(BuildContext context, {String? hint, Widget? prefixI
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
     border: border,
     enabledBorder: border,
-    focusedBorder: border.copyWith(borderSide: const BorderSide(color: TastyColors.primary, width: 1.5)),
+    focusedBorder: border.copyWith(borderSide: BorderSide(color: scheme.onSurface, width: 1.5)),
   );
 }
 
@@ -296,7 +274,7 @@ class WalletNote extends StatelessWidget {
       children: [
         Icon(icon, size: 18, color: scheme.onSurfaceVariant),
         const SizedBox(width: 10),
-        Expanded(child: Text(text, style: TextStyle(fontSize: 12.5, height: 1.5, color: scheme.onSurfaceVariant))),
+        Expanded(child: Text(text, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant))),
       ],
     );
   }

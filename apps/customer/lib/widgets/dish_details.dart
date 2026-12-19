@@ -90,7 +90,7 @@ class DishDetails extends StatelessWidget {
                 path: item.gallery[index],
                 width: 84,
                 height: 84,
-                borderRadius: TastyRadii.lgRadius,
+                borderRadius: TastyRadii.cardRadius,
                 semanticLabel: tr('Photo of {dish}', {'dish': item.name}),
               ),
             ),
@@ -210,7 +210,7 @@ class CombosSection extends StatelessWidget {
             padding: const EdgeInsets.all(TastySpacing.stackMd),
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLow,
-              borderRadius: TastyRadii.lgRadius,
+              borderRadius: TastyRadii.cardRadius,
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
