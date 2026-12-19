@@ -267,6 +267,7 @@ class _ImmersiveHomeScreenState extends State<ImmersiveHomeScreen> {
                   }),
                 ),
               ),
+              extent: restaurantFilterBarHeight(context),
             ),
           ),
           const SliverToBoxAdapter(

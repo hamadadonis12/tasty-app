@@ -293,7 +293,9 @@ void main() {
       expect(find.byKey(const Key('payment-progress-processing')), findsOneWidget);
       expect(find.text('Processing your payment'), findsOneWidget);
 
-      await tester.pump(const Duration(seconds: 4));
+      // The provider is asked after 3 seconds; the success sheet then stays
+      // for 800 ms. Four seconds would already have opened tracking.
+      await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('payment-progress-success')), findsOneWidget);
       expect(find.text('Payment successful'), findsOneWidget);

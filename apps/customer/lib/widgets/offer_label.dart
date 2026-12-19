@@ -11,9 +11,13 @@ import 'restaurant_facts.dart';
 /// when there are more. A tap opens the conditions. Nothing at all when the
 /// restaurant has no offer: an empty chip would promise something.
 class OfferLabel extends StatelessWidget {
-  const OfferLabel({super.key, required this.offers});
+  const OfferLabel({super.key, required this.offers, this.maxLines});
 
   final List<StorefrontOffer> offers;
+
+  /// Caps the chip on a rail card of fixed height. Rows and the menu keep
+  /// the full label, which wraps.
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +63,8 @@ class OfferLabel extends StatelessWidget {
                     child: Text(
                       more == 0 ? offerLabel(first) : '${offerLabel(first)}  +$more',
                       key: const Key('offer-label-text'),
+                      maxLines: maxLines,
+                      overflow: maxLines == null ? null : TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             color: scheme.onSurface,
                             fontWeight: FontWeight.w700,

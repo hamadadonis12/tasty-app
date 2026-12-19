@@ -635,7 +635,9 @@ class HomePopularNearYou extends StatelessWidget {
         final picked = pick(catalogue.restaurants);
         if (picked.length < 2) return const SizedBox.shrink();
         const cardWidth = 240.0;
-        final height = _railHeight(context, cardWidth * 9 / 16 + 92);
+        // Extra room at large type: the name, the facts and the offer wrap
+        // in a card 240 wide (Home at 320 px and 200%).
+        final height = _railHeight(context, cardWidth * 9 / 16 + 92) + (textScaleOf(context).clamp(1.0, 2.0) - 1.0) * 80;
         return _section(
           children: [
             HomeSectionHeader(title: tr('Popular near you'), onSeeAll: onSeeAll),
@@ -679,10 +681,11 @@ class _PopularCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: TastyRadii.mdRadius,
-            child: AspectRatio(
-              aspectRatio: 16 / 9,
+          // Takes whatever height the name, facts and offer leave, so large
+          // type shrinks the photo rather than overflowing the rail.
+          Expanded(
+            child: ClipRRect(
+              borderRadius: TastyRadii.mdRadius,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -696,7 +699,7 @@ class _PopularCard extends StatelessWidget {
           Text(r.name, style: text.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 2),
           RestaurantFactsLine(restaurant: r),
-          if (r.offers.isNotEmpty) OfferLabel(offers: r.offers),
+          if (r.offers.isNotEmpty) OfferLabel(offers: r.offers, maxLines: 2),
         ],
       ),
     );
