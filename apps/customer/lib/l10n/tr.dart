@@ -4,14 +4,16 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'strings_fr.dart';
 import 'strings_ln.dart';
+import 'strings_lua.dart';
+import 'strings_sw.dart';
 
 /// The customer app's words, in the customer's language.
 ///
 /// Strings are written in English in the code and looked up here, the way the
 /// API's JSON translation files work: `tr('Place order')`. A phrase with no
-/// translation yet shows in English rather than as a key, and Lingala falls
-/// back to French - the language most customers in Kinshasa read - before
-/// English.
+/// translation yet shows in English rather than as a key. Lingala, Swahili
+/// and Tshiluba fall back to French - the language most customers in the DRC
+/// read - before English.
 ///
 /// Placeholders are named: `tr('Sent to {name}', {'name': name})`.
 ///
@@ -25,6 +27,8 @@ String tr(String english, [Map<String, Object?> args = const {}]) {
       switch (code) {
         'fr' => frenchStrings[english],
         'ln' => lingalaStrings[english] ?? frenchStrings[english],
+        'sw' => swahiliStrings[english] ?? frenchStrings[english],
+        'lua' => tshilubaStrings[english] ?? frenchStrings[english],
         _ => null,
       } ??
       english.replaceFirst(_context, '');
@@ -52,7 +56,7 @@ String addressLabelText(String? label) => switch (label) {
 class AppLocale {
   AppLocale._();
 
-  static const supported = [Locale('fr'), Locale('en'), Locale('ln')];
+  static const supported = [Locale('fr'), Locale('en'), Locale('ln'), Locale('sw'), Locale('lua')];
 
   /// Set by AppState when the customer chooses or the app restores a choice.
   static String languageCode = 'fr';
@@ -64,7 +68,8 @@ class AppLocale {
 
   static Locale get locale => Locale(active);
 
-  /// Flutter's own widgets have no Lingala; they borrow French.
+  /// Flutter's own widgets have no Lingala or Tshiluba; they borrow French.
+  /// Swahili has its own.
   static const delegates = <LocalizationsDelegate<dynamic>>[
     _FrenchForLingala<MaterialLocalizations>(
       GlobalMaterialLocalizations.delegate,
@@ -87,7 +92,7 @@ class _FrenchForLingala<T> extends LocalizationsDelegate<T> {
   final LocalizationsDelegate<T> inner;
 
   @override
-  bool isSupported(Locale locale) => locale.languageCode == 'ln';
+  bool isSupported(Locale locale) => locale.languageCode == 'ln' || locale.languageCode == 'lua';
 
   @override
   Future<T> load(Locale locale) => inner.load(const Locale('fr'));

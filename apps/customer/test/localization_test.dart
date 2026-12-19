@@ -4,6 +4,8 @@ import 'package:customer/api/api_client.dart';
 import 'package:customer/data/token_store.dart';
 import 'package:customer/l10n/strings_fr.dart';
 import 'package:customer/l10n/strings_ln.dart';
+import 'package:customer/l10n/strings_lua.dart';
+import 'package:customer/l10n/strings_sw.dart';
 import 'package:customer/l10n/tr.dart';
 import 'package:customer/main.dart';
 import 'package:customer/screens/customer/language_settings_screen.dart';
@@ -55,6 +57,37 @@ void main() {
     expect(missing, isEmpty, reason: 'Add these to lib/l10n/strings_fr.dart');
   });
 
+  // The app speaks five languages: English, French, Lingala, Swahili and
+  // Tshiluba. Each one has every phrase, with the same {placeholders}.
+  final languages = <String, Map<String, String>>{
+    'Lingala': lingalaStrings,
+    'Swahili': swahiliStrings,
+    'Tshiluba': tshilubaStrings,
+  };
+  final placeholder = RegExp(r'\{[^}]+\}');
+  List<String> placeholdersOf(String text) =>
+      placeholder.allMatches(text).map((m) => m.group(0)!).toList()..sort();
+
+  for (final MapEntry(key: name, value: strings) in languages.entries) {
+    test('every phrase on screen has a $name translation', () {
+      final missing = phrasesInCode().where((p) => !strings.containsKey(p)).toList();
+      expect(missing, isEmpty, reason: 'Add these to l10n/translations.json, then run tool/l10n_gen.py');
+    });
+
+    test('$name has every French phrase, none empty', () {
+      final missing = frenchStrings.keys.where((p) => (strings[p] ?? '').trim().isEmpty).toList();
+      expect(missing, isEmpty);
+    });
+
+    test('$name keeps every placeholder', () {
+      final wrong = [
+        for (final MapEntry(:key, :value) in strings.entries)
+          if (placeholdersOf(key).join() != placeholdersOf(value).join()) key,
+      ];
+      expect(wrong, isEmpty);
+    });
+  }
+
   test('with nothing chosen, the phone\'s language is followed (G-51)', () {
     expect(
       AppState.languageFromPhone(const [Locale('de'), Locale('en', 'US')]),
@@ -81,11 +114,23 @@ void main() {
     expect(tr('Sent to {name}', {'name': 'Gombe'}), 'Envoyée à Gombe');
   });
 
-  test('Lingala has its own words and falls back to French, not English', () {
+  test('Lingala, Swahili and Tshiluba each speak their own words', () {
     AppLocale.languageCode = 'ln';
-
     expect(tr('Try again'), 'Meka lisusu');
-    expect(tr('Your bag'), 'Votre sac');
+    expect(tr('Your bag'), 'Saki na yo');
+    expect(tr('Sent to {name}', {'name': 'Gombe'}), 'Etindami na Gombe');
+
+    AppLocale.languageCode = 'sw';
+    expect(tr('Try again'), 'Jaribu tena');
+    expect(tr('Sent to {name}', {'name': 'Gombe'}), 'Imetumwa kwa Gombe');
+
+    AppLocale.languageCode = 'lua';
+    expect(tr('Try again'), 'Teta kabidi');
+
+    // A phrase nobody translated yet still reads (French first, then English).
+    AppLocale.languageCode = 'sw';
+    expect(tr('Your bag @untranslated'), 'Your bag');
+    AppLocale.languageCode = 'ln';
     expect(
       lingalaStrings.keys.where((k) => !frenchStrings.containsKey(k)),
       isEmpty,
