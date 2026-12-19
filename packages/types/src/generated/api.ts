@@ -15067,6 +15067,12 @@ export interface operations {
                     body_en: string;
                     title_fr: string;
                     body_fr: string;
+                    title_ln?: string | null;
+                    title_sw?: string | null;
+                    title_lua?: string | null;
+                    body_ln?: string | null;
+                    body_sw?: string | null;
+                    body_lua?: string | null;
                 };
             };
         };
@@ -16501,6 +16507,9 @@ export interface operations {
                 "application/json": {
                     name_en: string;
                     name_fr: string;
+                    name_ln?: string | null;
+                    name_sw?: string | null;
+                    name_lua?: string | null;
                     code?: string | null;
                     position?: number | null;
                 };
@@ -16513,7 +16522,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | {
+                        data: string | ({
                             id: unknown;
                             code: unknown;
                             name_en: unknown;
@@ -16521,7 +16530,9 @@ export interface operations {
                             active: boolean;
                             position: number;
                             restaurants: number;
-                        };
+                        } & {
+                            [key: string]: string | null;
+                        });
                         meta: unknown[];
                     } | {
                         data: {
@@ -16570,6 +16581,9 @@ export interface operations {
                 "application/json": {
                     name_en?: string;
                     name_fr?: string;
+                    name_ln?: string | null;
+                    name_sw?: string | null;
+                    name_lua?: string | null;
                     active?: boolean;
                     position?: number;
                 };
@@ -16582,7 +16596,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | {
+                        data: string | ({
                             id: unknown;
                             code: unknown;
                             name_en: unknown;
@@ -16590,7 +16604,9 @@ export interface operations {
                             active: boolean;
                             position: number;
                             restaurants: number;
-                        };
+                        } & {
+                            [key: string]: string | null;
+                        });
                         meta: unknown[];
                     } | {
                         data: {
@@ -31648,14 +31664,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | {
+                        data: string | ({
                             id: unknown;
                             code: unknown;
                             name_en: unknown;
                             name_fr: unknown;
                             min_points: number;
                             earn_multiplier_percent: number;
-                        }[];
+                        } & {
+                            [key: string]: string | null;
+                        })[];
                         meta: unknown[];
                     } | {
                         data: {
@@ -31695,6 +31713,9 @@ export interface operations {
                 "application/json": {
                     name_en?: string;
                     name_fr?: string;
+                    name_ln?: string | null;
+                    name_sw?: string | null;
+                    name_lua?: string | null;
                     min_points?: number;
                     earn_multiplier_percent?: number;
                 };
@@ -34749,7 +34770,7 @@ export interface operations {
                         /** @enum {string|null} */
                         spend_currency?: "CDF" | "USD" | null;
                         cuisine_ids?: string[] | null;
-                        languages?: ("en" | "fr" | "ln" | "sw")[] | null;
+                        languages?: ("en" | "fr" | "ln" | "sw" | "lua")[] | null;
                         platforms?: ("ios" | "android" | "huawei")[] | null;
                         never_ordered?: boolean | null;
                         lapsed_days?: number | null;
@@ -34824,7 +34845,7 @@ export interface operations {
                         /** @enum {string|null} */
                         spend_currency?: "CDF" | "USD" | null;
                         cuisine_ids?: string[] | null;
-                        languages?: ("en" | "fr" | "ln" | "sw")[] | null;
+                        languages?: ("en" | "fr" | "ln" | "sw" | "lua")[] | null;
                         platforms?: ("ios" | "android" | "huawei")[] | null;
                         never_ordered?: boolean | null;
                         lapsed_days?: number | null;
@@ -34944,7 +34965,7 @@ export interface operations {
                         /** @enum {string|null} */
                         spend_currency?: "CDF" | "USD" | null;
                         cuisine_ids?: string[] | null;
-                        languages?: ("en" | "fr" | "ln" | "sw")[] | null;
+                        languages?: ("en" | "fr" | "ln" | "sw" | "lua")[] | null;
                         platforms?: ("ios" | "android" | "huawei")[] | null;
                         never_ordered?: boolean | null;
                         lapsed_days?: number | null;
@@ -45369,9 +45390,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | {
-                            id: string;
-                            code: string;
+                        data: string | ({
+                            id: string | null;
+                            code: string | null;
                             name_en: unknown;
                             name_fr: unknown;
                             description_en: unknown;
@@ -45400,7 +45421,9 @@ export interface operations {
                             active: boolean;
                             sort: number;
                             live_members: number;
-                        }[];
+                        } & {
+                            [key: string]: string | null;
+                        })[];
                         meta: unknown[];
                     } | {
                         data: {
@@ -45444,6 +45467,12 @@ export interface operations {
                     name_fr: string;
                     description_en?: string | null;
                     description_fr?: string | null;
+                    name_ln?: string | null;
+                    name_sw?: string | null;
+                    name_lua?: string | null;
+                    description_ln?: string | null;
+                    description_sw?: string | null;
+                    description_lua?: string | null;
                     price_minor: number;
                     /** @enum {string} */
                     currency: "CDF" | "USD";
@@ -45478,9 +45507,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | {
-                            id: string;
-                            code: string;
+                        data: string | ({
+                            id: string | null;
+                            code: string | null;
                             name_en: unknown;
                             name_fr: unknown;
                             description_en: unknown;
@@ -45509,7 +45538,9 @@ export interface operations {
                             active: boolean;
                             sort: number;
                             live_members: number;
-                        };
+                        } & {
+                            [key: string]: string | null;
+                        });
                         meta: unknown[];
                     } | {
                         data: {
@@ -45560,6 +45591,12 @@ export interface operations {
                     name_fr?: string;
                     description_en?: string | null;
                     description_fr?: string | null;
+                    name_ln?: string | null;
+                    name_sw?: string | null;
+                    name_lua?: string | null;
+                    description_ln?: string | null;
+                    description_sw?: string | null;
+                    description_lua?: string | null;
                     price_minor?: number;
                     /** @enum {string} */
                     currency?: "CDF" | "USD";
@@ -45594,9 +45631,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | {
-                            id: string;
-                            code: string;
+                        data: string | ({
+                            id: string | null;
+                            code: string | null;
                             name_en: unknown;
                             name_fr: unknown;
                             description_en: unknown;
@@ -45625,7 +45662,9 @@ export interface operations {
                             active: boolean;
                             sort: number;
                             live_members: number;
-                        };
+                        } & {
+                            [key: string]: string | null;
+                        });
                         meta: unknown[];
                     } | {
                         data: {
@@ -51804,7 +51843,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | {
+                        data: string | ({
                             id: unknown;
                             slug: unknown;
                             category: unknown;
@@ -51815,7 +51854,9 @@ export interface operations {
                             published: boolean;
                             position: number;
                             updated_at: string | null;
-                        }[];
+                        } & {
+                            [key: string]: string | null;
+                        })[];
                         meta: unknown[];
                     } | {
                         data: {
@@ -51858,6 +51899,12 @@ export interface operations {
                     title_fr: string;
                     body_en: string;
                     body_fr: string;
+                    title_ln?: string | null;
+                    title_sw?: string | null;
+                    title_lua?: string | null;
+                    body_ln?: string | null;
+                    body_sw?: string | null;
+                    body_lua?: string | null;
                     published?: boolean;
                     position?: number;
                 };
@@ -51870,7 +51917,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | {
+                        data: string | ({
                             id: unknown;
                             slug: unknown;
                             category: unknown;
@@ -51881,7 +51928,9 @@ export interface operations {
                             published: boolean;
                             position: number;
                             updated_at: string | null;
-                        };
+                        } & {
+                            [key: string]: string | null;
+                        });
                         meta: unknown[];
                     } | {
                         data: {
@@ -51968,6 +52017,12 @@ export interface operations {
                     title_fr?: string;
                     body_en?: string;
                     body_fr?: string;
+                    title_ln?: string | null;
+                    title_sw?: string | null;
+                    title_lua?: string | null;
+                    body_ln?: string | null;
+                    body_sw?: string | null;
+                    body_lua?: string | null;
                     published?: boolean;
                     position?: number;
                 };
@@ -51980,7 +52035,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | {
+                        data: string | ({
                             id: unknown;
                             slug: unknown;
                             category: unknown;
@@ -51991,7 +52046,9 @@ export interface operations {
                             published: boolean;
                             position: number;
                             updated_at: string | null;
-                        };
+                        } & {
+                            [key: string]: string | null;
+                        });
                         meta: unknown[];
                     } | {
                         data: {
@@ -52440,13 +52497,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | {
-                            id: string;
+                        data: string | ({
+                            id: string | null;
                             title: unknown;
                             body_en: unknown;
                             body_fr: unknown;
                             active: boolean;
-                        }[];
+                        } & {
+                            [key: string]: string | null;
+                        })[];
                         meta: unknown[];
                     } | {
                         data: {
@@ -52485,6 +52544,9 @@ export interface operations {
                     title: string;
                     body_en: string;
                     body_fr: string;
+                    body_ln?: string | null;
+                    body_sw?: string | null;
+                    body_lua?: string | null;
                 };
             };
         };
@@ -52495,13 +52557,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | {
-                            id: string;
+                        data: string | ({
+                            id: string | null;
                             title: unknown;
                             body_en: unknown;
                             body_fr: unknown;
                             active: boolean;
-                        };
+                        } & {
+                            [key: string]: string | null;
+                        });
                         meta: unknown[];
                     } | {
                         data: {
@@ -52543,6 +52607,9 @@ export interface operations {
                     title?: string;
                     body_en?: string;
                     body_fr?: string;
+                    body_ln?: string | null;
+                    body_sw?: string | null;
+                    body_lua?: string | null;
                     active?: boolean;
                 };
             };
@@ -52554,13 +52621,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | {
-                            id: string;
+                        data: string | ({
+                            id: string | null;
                             title: unknown;
                             body_en: unknown;
                             body_fr: unknown;
                             active: boolean;
-                        };
+                        } & {
+                            [key: string]: string | null;
+                        });
                         meta: unknown[];
                     } | {
                         data: {

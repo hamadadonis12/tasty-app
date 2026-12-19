@@ -14721,6 +14721,48 @@
                                         "type": "string",
                                         "minLength": 3,
                                         "maxLength": 240
+                                    },
+                                    "title_ln": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 80
+                                    },
+                                    "title_sw": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 80
+                                    },
+                                    "title_lua": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 80
+                                    },
+                                    "body_ln": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 240
+                                    },
+                                    "body_sw": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 240
+                                    },
+                                    "body_lua": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 240
                                     }
                                 },
                                 "required": [
@@ -18338,6 +18380,27 @@
                                         "type": "string",
                                         "maxLength": 80
                                     },
+                                    "name_ln": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 80
+                                    },
+                                    "name_sw": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 80
+                                    },
+                                    "name_lua": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 80
+                                    },
                                     "code": {
                                         "type": [
                                             "string",
@@ -18403,7 +18466,13 @@
                                                                 "active",
                                                                 "position",
                                                                 "restaurants"
-                                                            ]
+                                                            ],
+                                                            "additionalProperties": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
                                                         }
                                                     ]
                                                 },
@@ -18494,6 +18563,27 @@
                                         "type": "string",
                                         "maxLength": 80
                                     },
+                                    "name_ln": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 80
+                                    },
+                                    "name_sw": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 80
+                                    },
+                                    "name_lua": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 80
+                                    },
                                     "active": {
                                         "type": "boolean"
                                     },
@@ -18547,7 +18637,13 @@
                                                                 "active",
                                                                 "position",
                                                                 "restaurants"
-                                                            ]
+                                                            ],
+                                                            "additionalProperties": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
                                                         }
                                                     ]
                                                 },
@@ -53625,7 +53721,13 @@
                                                                     "name_fr",
                                                                     "min_points",
                                                                     "earn_multiplier_percent"
-                                                                ]
+                                                                ],
+                                                                "additionalProperties": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
                                                             }
                                                         }
                                                     ]
@@ -53701,6 +53803,27 @@
                                     },
                                     "name_fr": {
                                         "type": "string",
+                                        "maxLength": 60
+                                    },
+                                    "name_ln": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 60
+                                    },
+                                    "name_sw": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 60
+                                    },
+                                    "name_lua": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
                                         "maxLength": 60
                                     },
                                     "min_points": {
@@ -60535,7 +60658,8 @@
                                                         "en",
                                                         "fr",
                                                         "ln",
-                                                        "sw"
+                                                        "sw",
+                                                        "lua"
                                                     ]
                                                 }
                                             },
@@ -60805,7 +60929,8 @@
                                                         "en",
                                                         "fr",
                                                         "ln",
-                                                        "sw"
+                                                        "sw",
+                                                        "lua"
                                                     ]
                                                 }
                                             },
@@ -61096,7 +61221,8 @@
                                                         "en",
                                                         "fr",
                                                         "ln",
-                                                        "sw"
+                                                        "sw",
+                                                        "lua"
                                                     ]
                                                 }
                                             },
@@ -87118,10 +87244,16 @@
                                                                 "type": "object",
                                                                 "properties": {
                                                                     "id": {
-                                                                        "type": "string"
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
                                                                     },
                                                                     "code": {
-                                                                        "type": "string"
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
                                                                     },
                                                                     "name_en": {},
                                                                     "name_fr": {},
@@ -87233,7 +87365,13 @@
                                                                     "active",
                                                                     "sort",
                                                                     "live_members"
-                                                                ]
+                                                                ],
+                                                                "additionalProperties": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
                                                             }
                                                         }
                                                     ]
@@ -87326,6 +87464,48 @@
                                         "maxLength": 500
                                     },
                                     "description_fr": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 500
+                                    },
+                                    "name_ln": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 80
+                                    },
+                                    "name_sw": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 80
+                                    },
+                                    "name_lua": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 80
+                                    },
+                                    "description_ln": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 500
+                                    },
+                                    "description_sw": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 500
+                                    },
+                                    "description_lua": {
                                         "type": [
                                             "string",
                                             "null"
@@ -87465,10 +87645,16 @@
                                                             "type": "object",
                                                             "properties": {
                                                                 "id": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "code": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "name_en": {},
                                                                 "name_fr": {},
@@ -87580,7 +87766,13 @@
                                                                 "active",
                                                                 "sort",
                                                                 "live_members"
-                                                            ]
+                                                            ],
+                                                            "additionalProperties": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
                                                         }
                                                     ]
                                                 },
@@ -87679,6 +87871,48 @@
                                         "maxLength": 500
                                     },
                                     "description_fr": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 500
+                                    },
+                                    "name_ln": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 80
+                                    },
+                                    "name_sw": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 80
+                                    },
+                                    "name_lua": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 80
+                                    },
+                                    "description_ln": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 500
+                                    },
+                                    "description_sw": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 500
+                                    },
+                                    "description_lua": {
                                         "type": [
                                             "string",
                                             "null"
@@ -87810,10 +88044,16 @@
                                                             "type": "object",
                                                             "properties": {
                                                                 "id": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "code": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "name_en": {},
                                                                 "name_fr": {},
@@ -87925,7 +88165,13 @@
                                                                 "active",
                                                                 "sort",
                                                                 "live_members"
-                                                            ]
+                                                            ],
+                                                            "additionalProperties": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
                                                         }
                                                     ]
                                                 },
@@ -101499,7 +101745,13 @@
                                                                     "published",
                                                                     "position",
                                                                     "updated_at"
-                                                                ]
+                                                                ],
+                                                                "additionalProperties": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
                                                             }
                                                         }
                                                     ]
@@ -101590,6 +101842,48 @@
                                         "type": "string",
                                         "maxLength": 10000
                                     },
+                                    "title_ln": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 160
+                                    },
+                                    "title_sw": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 160
+                                    },
+                                    "title_lua": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 160
+                                    },
+                                    "body_ln": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 10000
+                                    },
+                                    "body_sw": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 10000
+                                    },
+                                    "body_lua": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 10000
+                                    },
                                     "published": {
                                         "type": "boolean"
                                     },
@@ -101660,7 +101954,13 @@
                                                                 "published",
                                                                 "position",
                                                                 "updated_at"
-                                                            ]
+                                                            ],
+                                                            "additionalProperties": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
                                                         }
                                                     ]
                                                 },
@@ -101764,6 +102064,48 @@
                                         "type": "string",
                                         "maxLength": 10000
                                     },
+                                    "title_ln": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 160
+                                    },
+                                    "title_sw": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 160
+                                    },
+                                    "title_lua": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 160
+                                    },
+                                    "body_ln": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 10000
+                                    },
+                                    "body_sw": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 10000
+                                    },
+                                    "body_lua": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 10000
+                                    },
                                     "published": {
                                         "type": "boolean"
                                     },
@@ -101826,7 +102168,13 @@
                                                                 "published",
                                                                 "position",
                                                                 "updated_at"
-                                                            ]
+                                                            ],
+                                                            "additionalProperties": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
                                                         }
                                                     ]
                                                 },
@@ -102728,7 +103076,10 @@
                                                                 "type": "object",
                                                                 "properties": {
                                                                     "id": {
-                                                                        "type": "string"
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
                                                                     },
                                                                     "title": {},
                                                                     "body_en": {},
@@ -102743,7 +103094,13 @@
                                                                     "body_en",
                                                                     "body_fr",
                                                                     "active"
-                                                                ]
+                                                                ],
+                                                                "additionalProperties": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
                                                             }
                                                         }
                                                     ]
@@ -102814,6 +103171,27 @@
                                     "body_fr": {
                                         "type": "string",
                                         "maxLength": 2000
+                                    },
+                                    "body_ln": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 2000
+                                    },
+                                    "body_sw": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 2000
+                                    },
+                                    "body_lua": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 2000
                                     }
                                 },
                                 "required": [
@@ -102844,7 +103222,10 @@
                                                             "type": "object",
                                                             "properties": {
                                                                 "id": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "title": {},
                                                                 "body_en": {},
@@ -102859,7 +103240,13 @@
                                                                 "body_en",
                                                                 "body_fr",
                                                                 "active"
-                                                            ]
+                                                            ],
+                                                            "additionalProperties": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
                                                         }
                                                     ]
                                                 },
@@ -102944,6 +103331,27 @@
                                         "type": "string",
                                         "maxLength": 2000
                                     },
+                                    "body_ln": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 2000
+                                    },
+                                    "body_sw": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 2000
+                                    },
+                                    "body_lua": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 2000
+                                    },
                                     "active": {
                                         "type": "boolean"
                                     }
@@ -102971,7 +103379,10 @@
                                                             "type": "object",
                                                             "properties": {
                                                                 "id": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "title": {},
                                                                 "body_en": {},
@@ -102986,7 +103397,13 @@
                                                                 "body_en",
                                                                 "body_fr",
                                                                 "active"
-                                                            ]
+                                                            ],
+                                                            "additionalProperties": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
                                                         }
                                                     ]
                                                 },

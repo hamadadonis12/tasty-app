@@ -63,7 +63,7 @@ final class TranslationTest extends TestCase
     #[Test]
     public function translations_keep_their_placeholders_and_plural_forms(): void
     {
-        foreach (['fr', 'ln', 'kg'] as $locale) {
+        foreach (['fr', 'ln', 'sw', 'lua', 'kg'] as $locale) {
             $file = json_decode((string) file_get_contents(lang_path("{$locale}.json")), true);
 
             foreach ($file as $key => $value) {
@@ -121,10 +121,41 @@ final class TranslationTest extends TestCase
             ->assertHeader('Content-Language', 'ln')
             ->assertJsonPath('error.message', 'Kota na compte na yo mpo na kokoba.');
 
-        // Not yet translated into Lingala: French, the language a Lingala
-        // speaker in Kinshasa also reads.
         $this->getJson('/api/v1/customer/branches/00000000-0000-0000-0000-000000000000/menu?lat=1&lng=1', ['Accept-Language' => 'ln'])
-            ->assertJsonPath('error.message', 'Nous ne l’avons pas trouvé.');
+            ->assertJsonPath('error.message', 'Tokoki kozwa yango te.');
+    }
+
+    #[Test]
+    public function swahili_and_tshiluba_are_answered_in_their_own_words(): void
+    {
+        $this->getJson('/api/v1/auth/me', ['Accept-Language' => 'sw'])
+            ->assertHeader('Content-Language', 'sw')
+            ->assertJsonPath('error.message', 'Tafadhali ingia ili kuendelea.');
+
+        $this->getJson('/api/v1/auth/me', ['Accept-Language' => 'lua'])
+            ->assertHeader('Content-Language', 'lua')
+            ->assertJsonPath('error.message', 'Tuasakidila, buela bua kutungunuka.');
+    }
+
+    /**
+     * The five languages of the apps (English, French, Lingala, Swahili,
+     * Tshiluba): every sentence French has, Lingala, Swahili and Tshiluba
+     * have too, none of them empty.
+     */
+    #[Test]
+    public function lingala_swahili_and_tshiluba_have_every_french_sentence(): void
+    {
+        $french = json_decode((string) file_get_contents(lang_path('fr.json')), true);
+
+        foreach (['ln', 'sw', 'lua'] as $locale) {
+            $file = json_decode((string) file_get_contents(lang_path("{$locale}.json")), true);
+            $missing = array_values(array_filter(
+                array_keys($french),
+                fn (string $key): bool => trim((string) ($file[$key] ?? '')) === '',
+            ));
+
+            $this->assertSame([], $missing, "Add these to lang/{$locale}.json.");
+        }
     }
 
     #[Test]

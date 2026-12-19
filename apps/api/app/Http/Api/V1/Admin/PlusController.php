@@ -19,6 +19,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\PlusPlan;
 use App\Models\PlusSubscription;
+use App\Support\Localized;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -246,6 +247,7 @@ final class PlusController extends Controller
             'name_fr' => [$required, 'string', 'min:2', 'max:80'],
             'description_en' => ['sometimes', 'nullable', 'string', 'max:500'],
             'description_fr' => ['sometimes', 'nullable', 'string', 'max:500'],
+            ...Localized::rules(['name' => 80, 'description' => 500]),
             'price_minor' => [$required, 'integer', 'min:0', 'max:100000000'],
             'currency' => [$required, Rule::in(Currency::codes())],
             'period_days' => [$required, 'integer', 'min:1', 'max:366'],

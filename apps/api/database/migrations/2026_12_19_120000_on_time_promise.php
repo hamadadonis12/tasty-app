@@ -18,7 +18,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('orders', function (Blueprint $table): void {
-            $table->timestamp('promised_arrival_at')->nullable();
+            $table->timestampTz('promised_arrival_at')->nullable();
         });
         DB::statement("create unique index if not exists one_late_credit_per_order on loyalty_entries (order_id) where reason = 'goodwill' and order_id is not null and note = 'on_time:late'");
     }

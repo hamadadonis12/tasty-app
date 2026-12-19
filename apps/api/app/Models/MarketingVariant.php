@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Support\Localized;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -29,8 +30,11 @@ final class MarketingVariant extends Model
      */
     public function textFor(?string $locale): array
     {
-        return str_starts_with((string) $locale, 'en')
-            ? [(string) $this->getAttribute('title_en'), (string) $this->getAttribute('body_en')]
-            : [(string) $this->getAttribute('title_fr'), (string) $this->getAttribute('body_fr')];
+        // English, Lingala, Swahili or Tshiluba when written (each falls
+        // back to French), French for everyone else.
+        $locale = (string) $locale;
+        $language = str_starts_with($locale, 'en') ? 'en' : (in_array(strtolower(substr($locale, 0, 3) === 'lua' ? 'lua' : substr($locale, 0, 2)), Localized::MORE, true) ? $locale : 'fr');
+
+        return [Localized::text($this, 'title', $language), Localized::text($this, 'body', $language)];
     }
 }

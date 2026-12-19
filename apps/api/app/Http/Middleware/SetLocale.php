@@ -13,7 +13,8 @@ use Symfony\Component\HttpFoundation\Response;
  * Answer in the language the client asked for.
  *
  * Every message the API returns was English, whatever the phone was set to.
- * The client's Accept-Language now chooses among the four TastyLife speaks;
+ * The client's Accept-Language now chooses among the languages TastyLife
+ * speaks (English, French, Lingala, Swahili, Tshiluba; Kikongo partly);
  * with no header, or none of those, the answer is French - the language most
  * customers in Kinshasa read, and the one every screen has to work in.
  *
@@ -22,7 +23,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class SetLocale
 {
-    public const SUPPORTED = ['fr', 'en', 'ln', 'kg'];
+    public const SUPPORTED = ['fr', 'en', 'ln', 'sw', 'lua', 'kg'];
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -58,7 +59,7 @@ final class SetLocale
          * Kinshasa reads - rather than to English, which is the default
          * fallback because the keys themselves are English.
          */
-        app('translator')->setFallback(in_array($locale, ['ln', 'kg'], true) ? 'fr' : config('app.fallback_locale', 'en'));
+        app('translator')->setFallback(in_array($locale, ['ln', 'sw', 'lua', 'kg'], true) ? 'fr' : config('app.fallback_locale', 'en'));
 
         return $locale;
     }

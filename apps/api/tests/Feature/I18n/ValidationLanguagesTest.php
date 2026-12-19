@@ -13,8 +13,8 @@ use Tests\TestCase;
 
 /**
  * Validation errors come back in the language asked for (tracker G-49).
- * French is complete; Lingala and Kikongo have no reviewed wording yet and
- * answer in French - never in English.
+ * French, Lingala, Swahili and Tshiluba are complete (the three drafts to be
+ * reviewed by native speakers); Kikongo answers in French - never in English.
  */
 final class ValidationLanguagesTest extends TestCase
 {
@@ -25,7 +25,9 @@ final class ValidationLanguagesTest extends TestCase
     {
         return [
             'French' => ['fr', 'Le champ adresse e-mail doit être une adresse e-mail valide.'],
-            'Lingala' => ['ln', 'Le champ adresse e-mail doit être une adresse e-mail valide.'],
+            'Lingala' => ['ln', 'Esika adresse email esengeli kozala adresse email ya solo.'],
+            'Swahili' => ['sw', 'Sehemu ya barua pepe lazima iwe anwani sahihi ya barua pepe.'],
+            'Tshiluba' => ['lua', 'Muaba wa adresse email udi ne bua kuikala adresse email mulelela.'],
             'Kikongo' => ['kg', 'Le champ adresse e-mail doit être une adresse e-mail valide.'],
             'English' => ['en', 'The email field must be a valid email address.'],
         ];
@@ -42,17 +44,23 @@ final class ValidationLanguagesTest extends TestCase
     }
 
     #[Test]
-    public function a_required_field_and_a_size_rule_are_french_for_lingala(): void
+    public function a_required_field_is_in_lingala_swahili_and_tshiluba(): void
     {
-        $this->postJson('/api/v1/auth/password/forgot', [], ['Accept-Language' => 'ln'])
-            ->assertStatus(422)
-            ->assertJsonPath('error.details.email.0', 'Le champ adresse e-mail est obligatoire.');
+        foreach ([
+            'ln' => 'Esika adresse email esengeli.',
+            'sw' => 'Sehemu ya barua pepe inahitajika.',
+            'lua' => 'Muaba wa adresse email udi ukengedibua.',
+        ] as $locale => $message) {
+            $this->postJson('/api/v1/auth/password/forgot', [], ['Accept-Language' => $locale])
+                ->assertStatus(422)
+                ->assertJsonPath('error.details.email.0', $message);
+        }
     }
 
     #[Test]
-    public function lingala_and_kikongo_are_french_even_without_the_requests_fallback(): void
+    public function kikongo_is_french_even_without_the_requests_fallback(): void
     {
-        foreach (['ln', 'kg'] as $locale) {
+        foreach (['kg'] as $locale) {
             App::setLocale($locale);
             // As in a queued job or a command: no SetLocale, English fallback.
             app('translator')->setFallback('en');
@@ -64,11 +72,11 @@ final class ValidationLanguagesTest extends TestCase
     }
 
     #[Test]
-    public function every_rule_in_french_exists_for_lingala_and_kikongo(): void
+    public function every_rule_in_french_exists_in_every_other_language(): void
     {
         $french = require lang_path('fr/validation.php');
 
-        foreach (['ln', 'kg'] as $locale) {
+        foreach (['ln', 'sw', 'lua', 'kg'] as $locale) {
             $this->assertSame(array_keys($french), array_keys(require lang_path("{$locale}/validation.php")), $locale);
         }
     }

@@ -19,6 +19,7 @@ use App\Models\DiscountCode;
 use App\Models\LoyaltyTier;
 use App\Models\Referral;
 use App\Models\Restaurant;
+use App\Support\Localized;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -149,6 +150,7 @@ final class GrowthController extends Controller
             'code' => $t->getAttribute('code'),
             'name_en' => $t->getAttribute('name_en'),
             'name_fr' => $t->getAttribute('name_fr'),
+            ...Localized::present($t, ['name']),
             'min_points' => (int) $t->getAttribute('min_points'),
             'earn_multiplier_percent' => (int) $t->getAttribute('earn_multiplier_percent'),
         ])->values()->all());
@@ -160,6 +162,7 @@ final class GrowthController extends Controller
         $validated = $request->validate([
             'name_en' => ['sometimes', 'string', 'max:60'],
             'name_fr' => ['sometimes', 'string', 'max:60'],
+            ...Localized::rules(['name' => 60]),
             'min_points' => ['sometimes', 'integer', 'min:0', 'max:10000000'],
             'earn_multiplier_percent' => ['sometimes', 'integer', 'min:100', 'max:300'],
         ]);

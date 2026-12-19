@@ -14,6 +14,7 @@ use App\Models\MarketingMessage;
 use App\Models\MarketingRun;
 use App\Models\MarketingSegment;
 use App\Models\User;
+use App\Support\Localized;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -478,6 +479,7 @@ final class Campaigns
                 'body_en' => trim((string) $variant['body_en']),
                 'title_fr' => trim((string) $variant['title_fr']),
                 'body_fr' => trim((string) $variant['body_fr']),
+                ...Localized::values($variant, ['title', 'body']),
             ]);
         }
     }
