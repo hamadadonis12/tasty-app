@@ -737,7 +737,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: text.headlineSmall?.copyWith(
-                      color: scheme.primary,
+                      color: scheme.onSurface,
                     ),
                   ),
                   // The price before the discount, crossed out.

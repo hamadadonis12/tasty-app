@@ -552,9 +552,9 @@ class _SectionHeader extends StatelessWidget {
         children: [
           Text(
             tr('See All'),
-            style: text.labelMedium?.copyWith(color: scheme.primary),
+            style: text.labelMedium?.copyWith(color: scheme.onSurface),
           ),
-          Icon(Icons.chevron_right, color: scheme.primary, size: 18),
+          Icon(Icons.chevron_right, color: scheme.onSurface, size: 18),
         ],
       ),
     );
@@ -636,7 +636,7 @@ class _PointsBanner extends StatelessWidget {
             color: scheme.surfaceContainerLowest,
             borderRadius: TastyRadii.xlRadius,
             boxShadow: TastyShadows.ambient,
-            border: Border.all(color: scheme.primary.withValues(alpha: 0.25)),
+            border: Border.all(color: scheme.onSurface.withValues(alpha: 0.25)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -644,7 +644,7 @@ class _PointsBanner extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.workspace_premium, color: scheme.primary, size: 20),
+                  Icon(Icons.workspace_premium, color: scheme.onSurface, size: 20),
                   const SizedBox(width: 8),
                   Flexible(
                     // The same tier name as Profile and Rewards (TL-039).
@@ -660,7 +660,7 @@ class _PointsBanner extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 tr('{pts} pts', {'pts': balance.points}),
-                style: text.titleMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800),
+                style: text.titleMedium?.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 4),
               Text(

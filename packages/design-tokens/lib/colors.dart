@@ -14,6 +14,21 @@ class TastyColors {
   // both pair with black ink, mirroring the logo itself. They used to be a
   // dark brown (#895100) that read nothing like the brand on buttons and
   // app-bar titles.
+  // ---------- Fixed-meaning colours (design benchmark, Dec 2026) ----------
+  // Orange is kept for the main button, the selected state and the active
+  // tab. A discount always reads red with a % sign; a rating star is gold.
+  static const Color discount = Color(0xFFC62828);
+  static const Color discountContainer = Color(0xFFFDE7E7);
+  static const Color discountDark = Color(0xFFFF8A80);
+  static const Color discountContainerDark = Color(0xFF4A1515);
+  static const Color star = Color(0xFFF2A900);
+
+  /// The discount red for this brightness (text and icon).
+  static Color discountFor(Brightness b) => b == Brightness.dark ? discountDark : discount;
+
+  /// The pale discount background for this brightness.
+  static Color discountContainerFor(Brightness b) => b == Brightness.dark ? discountContainerDark : discountContainer;
+
   static const Color primary = Color(0xFFFF9930);
   static const Color onPrimary = Color(0xFF0A0A0A);
   static const Color primaryContainer = Color(0xFFFF9930);

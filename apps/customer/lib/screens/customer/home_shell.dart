@@ -73,10 +73,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   /// The glass under the tab labels, tinted from the theme (TL-028). Dark
   /// mode kept the package's white tint while the labels turned white, so
   /// they sat white on a light-grey pane over the food photos.
+  // Nearly opaque (design benchmark, Dec 2026): a see-through bar turned
+  // muddy over food photos and its labels were hard to read; the leaders
+  // all use a solid bar.
   static LiquidGlassSettings _barGlass(ColorScheme scheme) => kBottomBarGlassDefaults.copyWith(
     glassColor: scheme.brightness == Brightness.dark
-        ? scheme.surfaceContainerHigh.withValues(alpha: 0.85)
-        : scheme.surfaceContainerLowest.withValues(alpha: 0.24),
+        ? scheme.surfaceContainerHigh.withValues(alpha: 0.98)
+        : scheme.surfaceContainerLowest.withValues(alpha: 0.97),
   );
 
   /// The active-order bar and the order list follow the server (audit

@@ -50,7 +50,7 @@ class SignInInvitation extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, color: scheme.primary, size: compact ? 20 : 24),
+                Icon(icon, color: scheme.onSurface, size: compact ? 20 : 24),
                 const SizedBox(width: TastySpacing.stackSm),
                 Expanded(
                   child: Text(

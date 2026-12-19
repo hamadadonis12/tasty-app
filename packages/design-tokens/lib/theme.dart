@@ -188,7 +188,9 @@ class TastyTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: scheme.primary,
+          // Secondary actions are neutral: orange is for the one main
+          // action on a screen (design benchmark, Dec 2026).
+          foregroundColor: scheme.onSurface,
           minimumSize: const Size(0, 52),
           side: BorderSide(color: scheme.outlineVariant),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -198,7 +200,8 @@ class TastyTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: scheme.primary,
+          // Links and text actions read as dark text, not orange.
+          foregroundColor: scheme.onSurface,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
           shape: const RoundedRectangleBorder(borderRadius: TastyRadii.fullRadius),

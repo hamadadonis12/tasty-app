@@ -213,7 +213,7 @@ class _DisputeRow extends StatelessWidget {
       child: ListTile(
         key: Key('case-dispute-${dispute.id}'),
         shape: RoundedRectangleBorder(borderRadius: TastyRadii.xlRadius),
-        leading: Icon(Icons.report_outlined, color: scheme.primary),
+        leading: Icon(Icons.report_outlined, color: scheme.onSurface),
         title: Text(disputeReasonLabel(dispute.reasonCode, fallback: dispute.reason)),
         subtitle: Text([
           [
@@ -250,7 +250,7 @@ class _RequestRow extends StatelessWidget {
       child: ListTile(
         key: Key('case-request-${r.id}'),
         shape: RoundedRectangleBorder(borderRadius: TastyRadii.xlRadius),
-        leading: Icon(Icons.forum_outlined, color: scheme.primary),
+        leading: Icon(Icons.forum_outlined, color: scheme.onSurface),
         title: Text(supportTopicLabel(r.topic)),
         subtitle: Text([
           r.reference,

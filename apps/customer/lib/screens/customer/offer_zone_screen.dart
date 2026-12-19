@@ -392,7 +392,7 @@ class _MealDealCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.lunch_dining_outlined, color: scheme.primary, size: 32),
+              Icon(Icons.lunch_dining_outlined, color: scheme.onSurface, size: 32),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -417,7 +417,7 @@ class _MealDealCard extends StatelessWidget {
                       spacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(formatMoney(deal.priceCentimes, deal.currency), style: text.titleSmall?.copyWith(color: scheme.primary)),
+                        Text(formatMoney(deal.priceCentimes, deal.currency), style: text.titleSmall?.copyWith(color: scheme.onSurface)),
                         if (deal.separatePriceCentimes > deal.priceCentimes)
                           Text(
                             formatMoney(deal.separatePriceCentimes, deal.currency),

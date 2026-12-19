@@ -83,7 +83,7 @@ void main() {
       expect(own.image, 'https://cdn.example.com/burger.jpg');
     });
 
-    testWidgets("no photo: the restaurant's logo on the brand colour", (tester) async {
+    testWidgets("no photo: the restaurant's logo on a quiet neutral tile", (tester) async {
       await tester.pumpWidget(const MaterialApp(
         home: Center(
           child: TastyFoodImage(path: '', width: 200, height: 120, logoAsset: TastyLogoAssets.burgerLab),
@@ -98,7 +98,9 @@ void main() {
       final box = tester.widget<Container>(
         find.descendant(of: find.byType(TastyBrandPlaceholder), matching: find.byType(Container)).first,
       );
-      expect(box.color, TastyColors.primary);
+      final scheme = Theme.of(tester.element(find.byType(TastyBrandPlaceholder))).colorScheme;
+      expect(box.color, scheme.surfaceContainerHigh);
+      expect(box.color, isNot(TastyColors.primary));
     });
 
     testWidgets("without a logo of its own, TastyLife's mark", (tester) async {

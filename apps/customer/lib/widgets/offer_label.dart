@@ -46,13 +46,13 @@ class OfferLabel extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.14),
+                color: TastyColors.discountFor(scheme.brightness).withValues(alpha: 0.14),
                 borderRadius: TastyRadii.fullRadius,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.local_offer_outlined, size: 15, color: scheme.primary),
+                  Icon(Icons.percent_rounded, size: 15, color: TastyColors.discountFor(scheme.brightness)),
                   const SizedBox(width: 6),
                   // Wraps rather than overflows at large text on a narrow phone.
                   Flexible(
@@ -123,7 +123,7 @@ Future<void> showOffersSheet(BuildContext context, List<StorefrontOffer> offers,
                         children: [
                           Padding(
                             padding: const EdgeInsets.only(top: 2),
-                            child: Icon(Icons.local_offer_outlined, size: 20, color: scheme.primary),
+                            child: Icon(Icons.local_offer_outlined, size: 20, color: TastyColors.discountFor(scheme.brightness)),
                           ),
                           const SizedBox(width: TastySpacing.stackSm),
                           Expanded(
@@ -183,7 +183,7 @@ class _CodeToCopy extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.primaryContainer.withValues(alpha: 0.4),
         borderRadius: TastyRadii.lgRadius,
-        border: Border.all(color: scheme.primary.withValues(alpha: 0.5)),
+        border: Border.all(color: TastyColors.discountFor(scheme.brightness).withValues(alpha: 0.5)),
       ),
       child: Row(
         children: [

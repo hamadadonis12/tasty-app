@@ -50,12 +50,12 @@ class _PointsEarnedLineState extends State<PointsEarnedLine> {
           key: const Key('points-earned'),
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.stars_rounded, size: 20, color: scheme.primary),
+            Icon(Icons.stars_rounded, size: 20, color: scheme.onSurface),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
                 points == 1 ? tr('+1 point') : tr('+{points} points', {'points': points}),
-                style: text.titleSmall?.copyWith(color: scheme.primary),
+                style: text.titleSmall?.copyWith(color: scheme.onSurface),
               ),
             ),
           ],

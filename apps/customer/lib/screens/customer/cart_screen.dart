@@ -379,9 +379,11 @@ class _CartScreenState extends State<CartScreen> {
                       ),
                     );
                   },
+                  // The same orange main button as the dish sheet and
+                  // checkout (design benchmark, Dec 2026: one main style).
                   style: FilledButton.styleFrom(
-                    backgroundColor: TastyColors.brandInk,
-                    foregroundColor: Colors.white,
+                    backgroundColor: TastyColors.primary,
+                    foregroundColor: TastyColors.onPrimary,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
                   child: Row(
@@ -392,7 +394,7 @@ class _CartScreenState extends State<CartScreen> {
                           tr('Checkout'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: text.titleSmall?.copyWith(color: Colors.white),
+                          style: text.titleSmall?.copyWith(color: TastyColors.onPrimary),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -405,7 +407,7 @@ class _CartScreenState extends State<CartScreen> {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: TastyColors.brandOrange,
+                            color: TastyColors.onPrimary.withValues(alpha: 0.10),
                             borderRadius: TastyRadii.fullRadius,
                           ),
                           child: FittedBox(
@@ -531,14 +533,14 @@ class _AlsoLike extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleSmall),
-                            Text(formatFc(item.price.round()), style: text.labelMedium?.copyWith(color: scheme.primary)),
+                            Text(formatFc(item.price.round()), style: text.labelMedium?.copyWith(color: scheme.onSurface)),
                           ],
                         ),
                       ),
                       const SizedBox(width: 8),
                       Icon(
                         Icons.add_circle_outline,
-                        color: scheme.primary,
+                        color: scheme.onSurface,
                         semanticLabel: tr('Add {item} to your bag', {'item': item.name}),
                       ),
                     ],
@@ -696,12 +698,12 @@ class _LineRow extends StatelessWidget {
                 if (!item.isCombo)
                   Text(
                     tr('Tap to change'),
-                    style: text.labelSmall?.copyWith(color: scheme.primary),
+                    style: text.labelSmall?.copyWith(color: scheme.onSurface),
                   ),
                 const SizedBox(height: 4),
                 Text(
                   formatFc(item.lineTotal.round()),
-                  style: text.titleSmall?.copyWith(color: scheme.primary),
+                  style: text.titleSmall?.copyWith(color: scheme.onSurface),
                 ),
               ],
             ),

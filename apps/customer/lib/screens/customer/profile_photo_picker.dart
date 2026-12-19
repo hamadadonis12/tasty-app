@@ -210,7 +210,7 @@ class _PhotoSourceButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
           child: Column(
             children: [
-              Icon(icon, color: scheme.primary, size: 26),
+              Icon(icon, color: scheme.onSurface, size: 26),
               const SizedBox(height: 8),
               Text(
                 label,

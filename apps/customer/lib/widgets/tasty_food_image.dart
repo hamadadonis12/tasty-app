@@ -95,8 +95,9 @@ class TastyFoodImage extends StatelessWidget {
       );
 }
 
-/// A restaurant without a photo: its logo (or TastyLife's) on the brand
-/// orange (tracker RM-39).
+/// A dish or restaurant without a photo: its logo (or TastyLife's) small on
+/// a quiet neutral tile (tracker RM-39; the design benchmark of Dec 2026
+/// replaced the full orange square, which made menus look unfinished).
 class TastyBrandPlaceholder extends StatelessWidget {
   const TastyBrandPlaceholder({
     super.key,
@@ -119,7 +120,7 @@ class TastyBrandPlaceholder extends StatelessWidget {
       child: Container(
         width: width,
         height: height,
-        color: TastyColors.primary,
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
         alignment: Alignment.center,
         child: LayoutBuilder(
           builder: (context, constraints) {

@@ -1285,7 +1285,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                                   key: const Key('checkout-total'),
                                   maxLines: 1,
                                   style: text.headlineSmall?.copyWith(
-                                    color: scheme.primary,
+                                    color: scheme.onSurface,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
                                     ],
@@ -1553,7 +1553,7 @@ class _SavingsCard extends StatelessWidget {
           if (discount != null && discount.valid)
             Row(
               children: [
-                Icon(Icons.local_offer_outlined, color: scheme.primary, size: 18),
+                Icon(Icons.local_offer_outlined, color: TastyColors.discountFor(scheme.brightness), size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -1729,7 +1729,7 @@ class _SectionHeader extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Row(
       children: [
-        Icon(icon, color: scheme.primary, size: 18),
+        Icon(icon, color: scheme.onSurface, size: 18),
         const SizedBox(width: 8),
         Expanded(child: Text(label, style: text.titleMedium)),
       ],
@@ -1839,13 +1839,13 @@ class _AddressCard extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: 0.12),
+                        color: scheme.onSurface.withValues(alpha: 0.12),
                         borderRadius: TastyRadii.fullRadius,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(p?.isSaved ?? false ? Icons.home : Icons.place, color: scheme.primary, size: 12),
+                          Icon(p?.isSaved ?? false ? Icons.home : Icons.place, color: scheme.onSurface, size: 12),
                           const SizedBox(width: 4),
                           Flexible(
                             child: Text(
@@ -1854,7 +1854,7 @@ class _AddressCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: text.labelSmall?.copyWith(
-                                color: scheme.primary,
+                                color: scheme.onSurface,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),

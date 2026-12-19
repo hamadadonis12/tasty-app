@@ -500,7 +500,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                             : _r.rating >= i - 0.5
                                 ? Icons.star_half_rounded
                                 : Icons.star_outline_rounded,
-                        color: scheme.primary,
+                        color: TastyColors.star,
                         size: 28,
                       ),
                   ],
@@ -873,7 +873,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                           Row(
                             key: const Key('restaurant-scheduling'),
                             children: [
-                              Icon(Icons.event_available, size: 20, color: scheme.primary),
+                              Icon(Icons.event_available, size: 20, color: scheme.onSurface),
                               const SizedBox(width: TastySpacing.stackSm),
                               Expanded(
                                 child: Text(
@@ -1328,7 +1328,7 @@ class _ReviewsPanel extends StatelessWidget {
                       : value >= i - 0.5
                           ? Icons.star_half_rounded
                           : Icons.star_outline_rounded,
-                  color: scheme.primary,
+                  color: TastyColors.star,
                   size: size,
                 ),
             ],
@@ -1602,10 +1602,10 @@ class _InfoTile extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.12),
+                    color: scheme.onSurface.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(icon, color: scheme.primary, size: 20),
+                  child: Icon(icon, color: scheme.onSurface, size: 20),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1783,7 +1783,7 @@ class _MenuItemTile extends StatelessWidget {
                             Text(
                               formatFc(item.price.round()),
                               style: text.titleSmall?.copyWith(
-                                color: scheme.primary,
+                                color: scheme.onSurface,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),

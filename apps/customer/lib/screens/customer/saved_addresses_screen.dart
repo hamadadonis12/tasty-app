@@ -211,7 +211,7 @@ class _AddressCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(_icon, color: scheme.primary, size: 22),
+                    Icon(_icon, color: scheme.onSurface, size: 22),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

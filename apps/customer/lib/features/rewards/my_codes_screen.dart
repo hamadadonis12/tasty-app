@@ -294,7 +294,7 @@ class _CodeCard extends StatelessWidget {
                 Text(
                   tr('Chosen for your next checkout'),
                   key: Key('my-code-${code.code}-chosen'),
-                  style: text.labelMedium?.copyWith(color: scheme.primary),
+                  style: text.labelMedium?.copyWith(color: scheme.onSurface),
                 ),
               ],
             ],

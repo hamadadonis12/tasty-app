@@ -71,7 +71,7 @@ class HomeSectionHeader extends StatelessWidget {
             TextButton(
               onPressed: onSeeAll,
               style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
-              child: Text(tr('See All'), style: text.labelMedium?.copyWith(color: scheme.primary)),
+              child: Text(tr('See All'), style: text.labelMedium?.copyWith(color: scheme.onSurface)),
             ),
         ],
       ),

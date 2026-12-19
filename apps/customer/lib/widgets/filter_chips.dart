@@ -172,7 +172,7 @@ class FilterNoMatch extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Icon(Icons.filter_alt_off_outlined, size: 32, color: scheme.primary),
+          Icon(Icons.filter_alt_off_outlined, size: 32, color: scheme.onSurface),
           const SizedBox(height: TastySpacing.stackSm),
           Text(tr('No restaurant matches.'), style: text.titleMedium, textAlign: TextAlign.center),
           const SizedBox(height: TastySpacing.stackMd),

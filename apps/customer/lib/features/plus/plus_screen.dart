@@ -309,7 +309,7 @@ class _PlanCard extends StatelessWidget {
           Text(
             tr('{price} for {period}', {'price': formatMoney(plan.priceMinor, plan.currency), 'period': period}),
             key: Key('plus-price-${plan.id}'),
-            style: text.titleSmall?.copyWith(color: scheme.primary),
+            style: text.titleSmall?.copyWith(color: scheme.onSurface),
           ),
           if (plan.description.isNotEmpty) ...[
             const SizedBox(height: TastySpacing.stackSm),
@@ -322,7 +322,7 @@ class _PlanCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.check_circle_outline, size: 18, color: scheme.primary),
+                  Icon(Icons.check_circle_outline, size: 18, color: scheme.onSurface),
                   const SizedBox(width: 8),
                   Expanded(child: Text(line, style: text.bodyMedium)),
                 ],

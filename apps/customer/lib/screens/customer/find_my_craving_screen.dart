@@ -394,13 +394,13 @@ class _RecCard extends StatelessWidget {
                           Icon(
                             Icons.star_rounded,
                             size: 16,
-                            color: scheme.primary,
+                            color: TastyColors.star,
                           ),
                           const SizedBox(width: 2),
                           Text(
                             '${rec.restaurant.rating}',
                             style: text.labelMedium?.copyWith(
-                              color: scheme.primary,
+                              color: scheme.onSurface,
                             ),
                           ),
                         ],

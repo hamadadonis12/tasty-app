@@ -55,7 +55,7 @@ class DishPhoto extends StatelessWidget {
                 // The partner marks are drawn for a light plate.
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(side * 0.24),
-                border: Border.all(color: TastyColors.primary.withValues(alpha: 0.6), width: 1.5),
+                border: Border.all(color: scheme.outlineVariant, width: 1.5),
               ),
               child: Image.asset(
                 logoAsset ?? TastyLogoAssets.tastyLife,

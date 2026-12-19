@@ -221,7 +221,7 @@ Future<void> showDealSheet(BuildContext context, RestaurantDeal deal, {Restauran
           children: [
             Text(
               deal.headline.isEmpty ? dealLabel(deal) : deal.headline,
-              style: text.headlineSmall?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800),
+              style: text.headlineSmall?.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w800),
             ),
             if (restaurant != null) ...[
               const SizedBox(height: 4),
