@@ -1,4 +1,5 @@
 import 'package:customer/domain/models/checkout_models.dart';
+import 'package:customer/features/checkout/payment_progress_sheet.dart';
 import 'package:customer/features/tracking/live_tracking_screen.dart';
 import 'package:customer/l10n/tr.dart';
 import 'package:customer/screens/customer/checkout_payment_screen.dart';
@@ -261,5 +262,73 @@ void main() {
     expect(find.text('Code de réduction'), findsOneWidget);
     expect(find.text('Appliquer'), findsOneWidget);
     expect(find.text('Payez maintenant depuis votre téléphone'), findsWidgets);
+  });
+
+  group('the payment sheets after Confirm (as HungerStation)', () {
+    setUp(() {
+      CheckoutPaymentScreen.paymentSheets = true;
+      CheckoutPaymentScreen.successHold = const Duration(milliseconds: 800);
+      PaymentProgress.animate = false;
+    });
+    tearDown(() {
+      CheckoutPaymentScreen.paymentSheets = false;
+      CheckoutPaymentScreen.successHold = const Duration(milliseconds: 1500);
+    });
+
+    testWidgets('mobile money: processing, then payment successful, then tracking', (tester) async {
+      await signedInSession(backend);
+      addBurger();
+      await pump(tester);
+
+      await tester.tap(find.byKey(const Key('pay-mpesa')));
+      await settle(tester);
+      await tester.tap(find.textContaining('Confirm Order'));
+      await settle(tester);
+      await settle(tester);
+      expect(find.byKey(const Key('checkout-pay-step')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('checkout-pay')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('payment-progress-processing')), findsOneWidget);
+      expect(find.text('Processing your payment'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('payment-progress-success')), findsOneWidget);
+      expect(find.text('Payment successful'), findsOneWidget);
+      expect(find.byType(LiveTrackingScreen), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 800));
+      await settle(tester);
+      await settle(tester);
+      expect(find.byKey(const Key('payment-progress-success')), findsNothing);
+      expect(find.byType(LiveTrackingScreen), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('cash: no processing step, "Order placed", then tracking', (tester) async {
+      await signedInSession(backend);
+      addBurger();
+      await pump(tester);
+
+      await tester.tap(find.textContaining('Confirm Order'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('payment-progress-processing')), findsNothing);
+      expect(find.byKey(const Key('payment-progress-success')), findsOneWidget);
+      expect(find.text('Order placed'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 800));
+      await settle(tester);
+      await settle(tester);
+      expect(find.byType(LiveTrackingScreen), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
   });
 }

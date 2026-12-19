@@ -21,6 +21,7 @@ import '../../features/checkout/checkout_issues.dart';
 import '../../features/session/customer_session.dart';
 import '../../features/checkout/order_payment.dart';
 import '../../features/checkout/pay_step.dart';
+import '../../features/checkout/payment_progress_sheet.dart';
 import '../../features/checkout/payment_resume.dart';
 import '../../features/location/address_map_preview.dart';
 import '../../features/session/customer_services.dart';
@@ -49,6 +50,14 @@ class CheckoutPaymentScreen extends StatefulWidget {
   /// are not slowed; a test of the window sets it.
   static Duration editWindow = Platform.environment.containsKey('FLUTTER_TEST') ? Duration.zero : const Duration(seconds: 5);
 
+  /// The payment sheets after Confirm (design benchmark, Dec 2026, as
+  /// HungerStation): processing, then paid or placed, then tracking. Off
+  /// in widget tests unless a test turns them on.
+  static bool paymentSheets = !Platform.environment.containsKey('FLUTTER_TEST');
+
+  /// How long "Payment successful" / "Order placed" stays before tracking.
+  static Duration successHold = const Duration(milliseconds: 1500);
+
   /// Open the times for later straight away, when there are any: the bag of
   /// a restaurant that is closed now (plan B4, "Schedule").
   final bool scheduleFirst;
@@ -61,6 +70,9 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   /// Placement state. [_placing] is the duplicate-tap guard: placing an order
   /// is asynchronous, and without it a double tap placed two orders.
   bool _placing = false;
+
+  /// The paid / placed sheet is up: the sending spinner under it goes.
+  bool _showingResult = false;
   String? _placeError;
 
   /// The note for the driver typed here, kept while the app runs (TL-041,
@@ -339,6 +351,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       builder: (context) => _PlacingSheet(
         wait: wait,
         destination: _checkout.isPickup ? (_checkout.branch?.branchName ?? '') : (point?.label ?? ''),
+        line: _checkout.isPickup ? '' : (point?.line ?? ''),
         pickup: _checkout.isPickup,
       ),
     );
@@ -616,7 +629,34 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     }
 
     // Not awaited: the new screen stays open long after this wait is over.
-    unawaited(_openPlaced());
+    unawaited(_doneThenOpen());
+  }
+
+  /// Placed with nothing to approve (cash, or paid in full from the
+  /// wallet): "Order placed" or "Payment successful" for a moment, then the
+  /// order (step 5 of the payment sheets).
+  Future<void> _doneThenOpen() async {
+    final order = _checkout.order;
+    if (CheckoutPaymentScreen.paymentSheets && order != null) {
+      setState(() => _showingResult = true);
+      final progress = PaymentProgress(context);
+      progress.set(order.leftToPay <= 0
+          ? PaymentProgressState.success(
+              title: tr('Payment successful'),
+              detail: tr('{amount} paid with {method}', {
+                'amount': formatMoney(order.amountDue, order.currency),
+                'method': order.walletPaidCentimes > 0 ? tr('your wallet') : (_checkout.selectedPaymentMethod?.label ?? ''),
+              }),
+            )
+          : PaymentProgressState.success(
+              title: tr('Order placed'),
+              detail: tr('Pay {amount} when it arrives', {'amount': formatMoney(order.leftToPay, order.currency)}),
+            ));
+      await Future<void>.delayed(CheckoutPaymentScreen.successHold);
+      if (!mounted) return;
+      progress.close();
+    }
+    if (mounted) await _openPlaced();
   }
 
   /// Ask the customer's phone to pay, and go to the order once it has.
@@ -632,9 +672,40 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       started: true,
       basket: _checkout.placedBasket,
     )));
+    // Step 4: the sheet waits with the customer while the phone is asked.
+    // Not for an empty number: the pay step says what is missing.
+    final progress = CheckoutPaymentScreen.paymentSheets && _phoneCtrl.text.trim().isNotEmpty
+        ? (PaymentProgress(context)..onTryAgain = _pay)
+        : null;
+    progress?.set(PaymentProgressState.processing(
+      detail: tr('Approve the payment on your phone. This can take a few seconds.'),
+    ));
     final paid = await payment.pay(_phoneCtrl.text);
-    if (!mounted || !paid) return;
+    if (!mounted) return;
+    if (!paid) {
+      // Said in the sheet while it is open; hidden, the pay step under it
+      // already shows the same message with its own buttons.
+      if (progress != null && progress.isOpen) {
+        progress.set(PaymentProgressState.failed(
+          title: payment.timedOut ? tr('No answer from your phone yet') : null,
+          detail: payment.failure?.message,
+        ));
+      }
+      return;
+    }
     unawaited(PaymentResume.instance.forget());
+    if (progress != null) {
+      progress.set(PaymentProgressState.success(
+        title: tr('Payment successful'),
+        detail: tr('{amount} paid with {method}', {
+          'amount': formatMoney(payment.order.leftToPay, payment.order.currency),
+          'method': payment.methodLabel,
+        }),
+      ));
+      await Future<void>.delayed(CheckoutPaymentScreen.successHold);
+      if (!mounted) return;
+      progress.close();
+    }
     await _openPlaced();
   }
 
@@ -857,7 +928,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
         title: Text(tr('Checkout')),
         centerTitle: true,
       ),
-      body: ListView(
+      body: Stack(children: [ListView(
         padding: const EdgeInsets.fromLTRB(
           TastySpacing.marginPage,
           TastySpacing.stackSm,
@@ -1361,6 +1432,9 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
           ),
         ],
       ),
+        // Step 3: the order is on its way to the server.
+        if (_placing && !_showingResult && _orderPayment == null && CheckoutPaymentScreen.paymentSheets) const _SendingSpinner(),
+      ]),
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
@@ -2422,10 +2496,11 @@ class InstructionChips extends StatelessWidget {
 /// "Placing your order..." with a bar that fills over [wait], where it goes,
 /// and Edit order. Pops true when the bar is full, false on Edit order.
 class _PlacingSheet extends StatefulWidget {
-  const _PlacingSheet({required this.wait, required this.destination, required this.pickup});
+  const _PlacingSheet({required this.wait, required this.destination, this.line = '', required this.pickup});
 
   final Duration wait;
   final String destination;
+  final String line;
   final bool pickup;
 
   @override
@@ -2476,20 +2551,30 @@ class _PlacingSheetState extends State<_PlacingSheet> with SingleTickerProviderS
               ),
               const SizedBox(height: 16),
               if (widget.destination.isNotEmpty) ...[
-                Text(widget.pickup ? tr('Collecting from') : tr('Delivering to'), style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
-                const SizedBox(height: 6),
+                Text(widget.pickup ? tr('Collecting from:') : tr('Delivering to:'), style: text.titleSmall),
+                const SizedBox(height: 8),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  key: const Key('checkout-placing-destination'),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
-                    border: Border.all(color: scheme.outlineVariant),
+                    color: scheme.surfaceContainerHigh,
                     borderRadius: TastyRadii.mdRadius,
                   ),
-                  child: Text(widget.destination, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.bodyMedium),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(widget.destination, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall),
+                      if (widget.line.isNotEmpty && widget.line != widget.destination) ...[
+                        const SizedBox(height: 2),
+                        Text(widget.line, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                      ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
               ],
               Text(
-                tr('You can still make changes.'),
+                tr('You can still make changes if needed.'),
                 textAlign: TextAlign.center,
                 style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
@@ -2503,6 +2588,41 @@ class _PlacingSheetState extends State<_PlacingSheet> with SingleTickerProviderS
                 child: Text(tr('Edit order')),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// A small card with a spinner in the middle of checkout while the order is
+/// sent (step 3 of the payment sheets, as HungerStation's).
+class _SendingSpinner extends StatelessWidget {
+  const _SendingSpinner();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Positioned.fill(
+      child: AbsorbPointer(
+        child: Center(
+          child: Container(
+            key: const Key('checkout-sending'),
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLowest,
+              borderRadius: TastyRadii.mdRadius,
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Center(
+              child: SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(strokeWidth: 2.5, color: scheme.onSurface),
+              ),
+            ),
           ),
         ),
       ),
