@@ -9459,7 +9459,7 @@ export interface components {
          * @description Where a promoted banner appears in the customer app.
          * @enum {string}
          */
-        AdPlacement: "home_carousel" | "picked_for_you";
+        AdPlacement: "home_carousel" | "picked_for_you" | "order_tracking";
         /**
          * AdTargetType
          * @description What a tap on a promoted banner opens.
@@ -11932,6 +11932,9 @@ export interface operations {
                             picked_for_you: {
                                 [key: string]: unknown;
                             }[];
+                            order_tracking: {
+                                [key: string]: unknown;
+                            }[];
                         };
                         meta: unknown[];
                     } | {
@@ -12104,9 +12107,9 @@ export interface operations {
                             id: string;
                             title: string;
                             /** @enum {string} */
-                            placement: "home_carousel" | "picked_for_you";
+                            placement: "home_carousel" | "picked_for_you" | "order_tracking";
                             /** @enum {string} */
-                            placement_label: "Accueil — carrousel du haut" | "Accueil — rangée « Choisis pour vous »";
+                            placement_label: "Accueil — carrousel du haut" | "Accueil — rangée « Choisis pour vous »" | "Suivi de commande — une carte sous la commande";
                             image_url: string | null;
                             image_sizes: unknown[];
                             target: {
@@ -12357,9 +12360,9 @@ export interface operations {
                             id: string;
                             title: string;
                             /** @enum {string} */
-                            placement: "home_carousel" | "picked_for_you";
+                            placement: "home_carousel" | "picked_for_you" | "order_tracking";
                             /** @enum {string} */
-                            placement_label: "Accueil — carrousel du haut" | "Accueil — rangée « Choisis pour vous »";
+                            placement_label: "Accueil — carrousel du haut" | "Accueil — rangée « Choisis pour vous »" | "Suivi de commande — une carte sous la commande";
                             image_url: string | null;
                             image_sizes: unknown[];
                             target: {
@@ -12456,9 +12459,9 @@ export interface operations {
                             id: string;
                             title: string;
                             /** @enum {string} */
-                            placement: "home_carousel" | "picked_for_you";
+                            placement: "home_carousel" | "picked_for_you" | "order_tracking";
                             /** @enum {string} */
-                            placement_label: "Accueil — carrousel du haut" | "Accueil — rangée « Choisis pour vous »";
+                            placement_label: "Accueil — carrousel du haut" | "Accueil — rangée « Choisis pour vous »" | "Suivi de commande — une carte sous la commande";
                             image_url: string | null;
                             image_sizes: unknown[];
                             target: {

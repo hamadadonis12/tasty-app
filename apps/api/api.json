@@ -6432,11 +6432,19 @@
                                                                         "type": "object",
                                                                         "additionalProperties": {}
                                                                     }
+                                                                },
+                                                                "order_tracking": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "additionalProperties": {}
+                                                                    }
                                                                 }
                                                             },
                                                             "required": [
                                                                 "home_carousel",
-                                                                "picked_for_you"
+                                                                "picked_for_you",
+                                                                "order_tracking"
                                                             ]
                                                         }
                                                     ]
@@ -6875,14 +6883,16 @@
                                                                     "type": "string",
                                                                     "enum": [
                                                                         "home_carousel",
-                                                                        "picked_for_you"
+                                                                        "picked_for_you",
+                                                                        "order_tracking"
                                                                     ]
                                                                 },
                                                                 "placement_label": {
                                                                     "type": "string",
                                                                     "enum": [
                                                                         "Accueil \u2014 carrousel du haut",
-                                                                        "Accueil \u2014 rang\u00e9e \u00ab Choisis pour vous \u00bb"
+                                                                        "Accueil \u2014 rang\u00e9e \u00ab Choisis pour vous \u00bb",
+                                                                        "Suivi de commande \u2014 une carte sous la commande"
                                                                     ]
                                                                 },
                                                                 "image_url": {
@@ -7441,14 +7451,16 @@
                                                                     "type": "string",
                                                                     "enum": [
                                                                         "home_carousel",
-                                                                        "picked_for_you"
+                                                                        "picked_for_you",
+                                                                        "order_tracking"
                                                                     ]
                                                                 },
                                                                 "placement_label": {
                                                                     "type": "string",
                                                                     "enum": [
                                                                         "Accueil \u2014 carrousel du haut",
-                                                                        "Accueil \u2014 rang\u00e9e \u00ab Choisis pour vous \u00bb"
+                                                                        "Accueil \u2014 rang\u00e9e \u00ab Choisis pour vous \u00bb",
+                                                                        "Suivi de commande \u2014 une carte sous la commande"
                                                                     ]
                                                                 },
                                                                 "image_url": {
@@ -7756,14 +7768,16 @@
                                                                     "type": "string",
                                                                     "enum": [
                                                                         "home_carousel",
-                                                                        "picked_for_you"
+                                                                        "picked_for_you",
+                                                                        "order_tracking"
                                                                     ]
                                                                 },
                                                                 "placement_label": {
                                                                     "type": "string",
                                                                     "enum": [
                                                                         "Accueil \u2014 carrousel du haut",
-                                                                        "Accueil \u2014 rang\u00e9e \u00ab Choisis pour vous \u00bb"
+                                                                        "Accueil \u2014 rang\u00e9e \u00ab Choisis pour vous \u00bb",
+                                                                        "Suivi de commande \u2014 une carte sous la commande"
                                                                     ]
                                                                 },
                                                                 "image_url": {
@@ -111711,7 +111725,8 @@
                 "description": "Where a promoted banner appears in the customer app.\n",
                 "enum": [
                     "home_carousel",
-                    "picked_for_you"
+                    "picked_for_you",
+                    "order_tracking"
                 ],
                 "title": "AdPlacement"
             },
