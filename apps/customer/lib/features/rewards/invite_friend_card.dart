@@ -54,16 +54,16 @@ class _InviteFriendCardState extends State<InviteFriendCard> {
       padding: const EdgeInsets.only(top: TastySpacing.stackMd),
       child: Material(
         key: const Key('invite-friend-card'),
-        color: scheme.primary.withValues(alpha: 0.10),
-        borderRadius: TastyRadii.xlRadius,
+        color: scheme.onSurface.withValues(alpha: 0.10),
+        borderRadius: TastyRadii.cardRadius,
         child: InkWell(
-          borderRadius: TastyRadii.xlRadius,
+          borderRadius: TastyRadii.cardRadius,
           onTap: () => _copy(status.code),
           child: Padding(
             padding: const EdgeInsets.all(TastySpacing.stackMd),
             child: Row(
               children: [
-                Icon(Icons.card_giftcard_rounded, color: scheme.primary, size: 30),
+                Icon(Icons.card_giftcard_rounded, color: scheme.onSurface, size: 30),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -82,7 +82,7 @@ class _InviteFriendCardState extends State<InviteFriendCard> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Icon(Icons.copy_rounded, key: const Key('invite-friend-copy'), color: scheme.primary, size: 20),
+                Icon(Icons.copy_rounded, key: const Key('invite-friend-copy'), color: scheme.onSurface, size: 20),
               ],
             ),
           ),

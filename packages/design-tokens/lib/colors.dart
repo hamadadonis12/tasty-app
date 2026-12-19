@@ -14,6 +14,21 @@ class TastyColors {
   // both pair with black ink, mirroring the logo itself. They used to be a
   // dark brown (#895100) that read nothing like the brand on buttons and
   // app-bar titles.
+  // ---------- Fixed-meaning colours (design benchmark, Dec 2026) ----------
+  // Orange is kept for the main button, the selected state and the active
+  // tab. A discount always reads red with a % sign; a rating star is gold.
+  static const Color discount = Color(0xFFC62828);
+  static const Color discountContainer = Color(0xFFFDE7E7);
+  static const Color discountDark = Color(0xFFFF8A80);
+  static const Color discountContainerDark = Color(0xFF4A1515);
+  static const Color star = Color(0xFFF2A900);
+
+  /// The discount red for this brightness (text and icon).
+  static Color discountFor(Brightness b) => b == Brightness.dark ? discountDark : discount;
+
+  /// The pale discount background for this brightness.
+  static Color discountContainerFor(Brightness b) => b == Brightness.dark ? discountContainerDark : discountContainer;
+
   static const Color primary = Color(0xFFFF9930);
   static const Color onPrimary = Color(0xFF0A0A0A);
   static const Color primaryContainer = Color(0xFFFF9930);
@@ -71,7 +86,9 @@ class TastyColors {
   static const Color shadow = Color(0xFF000000);
 
   // ---------- Dark scheme (LogisAFRICA / immersive_home_dark) ----------
-  static const Color primaryDark = Color(0xFFFF9930);
+  // A softer orange on dark (design benchmark, Dec 2026): the logo orange
+  // glares on near-black.
+  static const Color primaryDark = Color(0xFFF0A050);
   static const Color onPrimaryDark = Color(0xFF0A0A0A);
   static const Color primaryContainerDark = Color(0xFF683D00);
   static const Color onPrimaryContainerDark = Color(0xFFFFDCBC);
@@ -99,12 +116,13 @@ class TastyColors {
   static const Color surfaceDimDark = Color(0xFF141313);
   static const Color surfaceVariantDark = Color(0xFF544434);
   static const Color onSurfaceVariantDark = Color(0xFFDAC2AE);
-  static const Color surfaceTintDark = Color(0xFFFF9930);
+  static const Color surfaceTintDark = Color(0xFFF0A050);
   static const Color inverseSurfaceDark = Color(0xFFE5E2E1);
   static const Color inverseOnSurfaceDark = Color(0xFF313030);
   static const Color inversePrimaryDark = Color(0xFF895100);
 
-  static const Color surfaceContainerLowestDark = Color(0xFF0E0E0E);
+  // Cards sit a step above the page in dark mode, not below it.
+  static const Color surfaceContainerLowestDark = Color(0xFF1E1D1D);
   static const Color surfaceContainerLowDark = Color(0xFF1C1B1B);
   static const Color surfaceContainerDark = Color(0xFF201F1F);
   static const Color surfaceContainerHighDark = Color(0xFF2A2A2A);

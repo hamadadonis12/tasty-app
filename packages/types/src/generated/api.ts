@@ -9459,7 +9459,7 @@ export interface components {
          * @description Where a promoted banner appears in the customer app.
          * @enum {string}
          */
-        AdPlacement: "home_carousel" | "picked_for_you";
+        AdPlacement: "home_carousel" | "picked_for_you" | "order_tracking";
         /**
          * AdTargetType
          * @description What a tap on a promoted banner opens.
@@ -9636,6 +9636,8 @@ export interface components {
             plus_discount_centimes: number;
             voucher_discount_centimes: number;
             wallet_paid_centimes: number;
+            /** Format: date-time */
+            promised_arrival_at: string | null;
         };
         /**
          * OrderPaymentMethod
@@ -11930,6 +11932,9 @@ export interface operations {
                             picked_for_you: {
                                 [key: string]: unknown;
                             }[];
+                            order_tracking: {
+                                [key: string]: unknown;
+                            }[];
                         };
                         meta: unknown[];
                     } | {
@@ -12102,9 +12107,9 @@ export interface operations {
                             id: string;
                             title: string;
                             /** @enum {string} */
-                            placement: "home_carousel" | "picked_for_you";
+                            placement: "home_carousel" | "picked_for_you" | "order_tracking";
                             /** @enum {string} */
-                            placement_label: "Accueil — carrousel du haut" | "Accueil — rangée « Choisis pour vous »";
+                            placement_label: "Accueil — carrousel du haut" | "Accueil — rangée « Choisis pour vous »" | "Suivi de commande — une carte sous la commande";
                             image_url: string | null;
                             image_sizes: unknown[];
                             target: {
@@ -12355,9 +12360,9 @@ export interface operations {
                             id: string;
                             title: string;
                             /** @enum {string} */
-                            placement: "home_carousel" | "picked_for_you";
+                            placement: "home_carousel" | "picked_for_you" | "order_tracking";
                             /** @enum {string} */
-                            placement_label: "Accueil — carrousel du haut" | "Accueil — rangée « Choisis pour vous »";
+                            placement_label: "Accueil — carrousel du haut" | "Accueil — rangée « Choisis pour vous »" | "Suivi de commande — une carte sous la commande";
                             image_url: string | null;
                             image_sizes: unknown[];
                             target: {
@@ -12454,9 +12459,9 @@ export interface operations {
                             id: string;
                             title: string;
                             /** @enum {string} */
-                            placement: "home_carousel" | "picked_for_you";
+                            placement: "home_carousel" | "picked_for_you" | "order_tracking";
                             /** @enum {string} */
-                            placement_label: "Accueil — carrousel du haut" | "Accueil — rangée « Choisis pour vous »";
+                            placement_label: "Accueil — carrousel du haut" | "Accueil — rangée « Choisis pour vous »" | "Suivi de commande — une carte sous la commande";
                             image_url: string | null;
                             image_sizes: unknown[];
                             target: {
@@ -34298,6 +34303,18 @@ export interface operations {
                              *     and the next one (off unless the points rules turn it on).
                              */
                             challenge: string;
+                            /**
+                             * @description The on-time promise, for checkout: when an order arrives more
+                             *     than late_minutes after its promised time, these points are
+                             *     added by themselves. enabled false: nothing is promised.
+                             */
+                            on_time: string | {
+                                enabled: boolean;
+                                /** @constant */
+                                late_minutes: 15;
+                                /** @constant */
+                                points: 0;
+                            };
                             /** @description Points that run out within the next weeks, and the first date. */
                             expiring_soon: string;
                             /** @description Free-delivery vouchers bought with points, not used yet. */
@@ -34521,6 +34538,11 @@ export interface operations {
                                 enabled: boolean;
                                 milestones: unknown[];
                             };
+                            on_time: {
+                                enabled: boolean;
+                                late_minutes: unknown;
+                                points: unknown;
+                            };
                         };
                         meta: unknown[];
                     } | {
@@ -34584,6 +34606,12 @@ export interface operations {
                             points: number;
                         }[];
                     };
+                    /** @description The on-time promise: points when an order arrives late. */
+                    on_time?: {
+                        enabled?: boolean;
+                        late_minutes?: number;
+                        points?: number;
+                    };
                 };
             };
         };
@@ -34617,6 +34645,11 @@ export interface operations {
                             challenge: {
                                 enabled: boolean;
                                 milestones: unknown[];
+                            };
+                            on_time: {
+                                enabled: boolean;
+                                late_minutes: unknown;
+                                points: unknown;
                             };
                         };
                         meta: unknown[];

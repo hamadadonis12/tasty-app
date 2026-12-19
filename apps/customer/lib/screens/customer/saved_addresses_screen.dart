@@ -193,7 +193,7 @@ class _AddressCard extends StatelessWidget {
       key: Key('saved-address-${address.id}'),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         boxShadow: TastyShadows.ambient,
         border: Border.all(color: address.isDefault ? scheme.primary : scheme.outlineVariant.withValues(alpha: 0.4)),
       ),
@@ -211,7 +211,7 @@ class _AddressCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(_icon, color: scheme.primary, size: 22),
+                    Icon(_icon, color: scheme.onSurface, size: 22),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

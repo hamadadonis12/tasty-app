@@ -209,11 +209,11 @@ class _DisputeRow extends StatelessWidget {
 
     return Material(
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: ListTile(
         key: Key('case-dispute-${dispute.id}'),
-        shape: RoundedRectangleBorder(borderRadius: TastyRadii.xlRadius),
-        leading: Icon(Icons.report_outlined, color: scheme.primary),
+        shape: RoundedRectangleBorder(borderRadius: TastyRadii.cardRadius),
+        leading: Icon(Icons.report_outlined, color: scheme.onSurface),
         title: Text(disputeReasonLabel(dispute.reasonCode, fallback: dispute.reason)),
         subtitle: Text([
           [
@@ -246,11 +246,11 @@ class _RequestRow extends StatelessWidget {
 
     return Material(
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: ListTile(
         key: Key('case-request-${r.id}'),
-        shape: RoundedRectangleBorder(borderRadius: TastyRadii.xlRadius),
-        leading: Icon(Icons.forum_outlined, color: scheme.primary),
+        shape: RoundedRectangleBorder(borderRadius: TastyRadii.cardRadius),
+        leading: Icon(Icons.forum_outlined, color: scheme.onSurface),
         title: Text(supportTopicLabel(r.topic)),
         subtitle: Text([
           r.reference,
@@ -318,7 +318,7 @@ class DisputeDetailScreen extends StatelessWidget {
             padding: const EdgeInsets.all(TastySpacing.gutterCard),
             decoration: BoxDecoration(
               color: dispute.isClosed ? scheme.surfaceContainerLow : scheme.primaryContainer,
-              borderRadius: TastyRadii.xlRadius,
+              borderRadius: TastyRadii.cardRadius,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

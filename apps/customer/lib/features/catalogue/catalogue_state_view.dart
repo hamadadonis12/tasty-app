@@ -141,7 +141,7 @@ class _Message extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Icon(icon, size: 32, color: scheme.primary),
+            Icon(icon, size: 32, color: scheme.onSurface),
             const SizedBox(height: TastySpacing.stackSm),
             Text(headline, style: text.titleMedium, textAlign: TextAlign.center),
             const SizedBox(height: TastySpacing.stackSm),

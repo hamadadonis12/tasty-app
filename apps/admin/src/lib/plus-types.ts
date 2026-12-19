@@ -74,6 +74,7 @@ export type PointsRules = {
   };
   /** The monthly order challenge: bonus points at N delivered orders this month. */
   challenge?: { enabled: boolean; milestones: { orders: number; points: number }[] };
+  on_time?: { enabled: boolean; late_minutes: number; points: number };
 };
 
 export type ZoneOption = { id: string; name: string; city: { name: string } | null };

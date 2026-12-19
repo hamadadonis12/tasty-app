@@ -566,8 +566,17 @@ final class DiscoveryController extends Controller
             fn (): array => [
                 'counts' => app(PopularDishes::class)->orderCounts((int) $model->id, now()->subDays(90)),
                 'choices' => app(PopularDishes::class)->quickChoices((int) $model->id, now()->subDays(90), 2, 5),
+                'with' => app(PopularDishes::class)->oftenOrderedWith((int) $model->id, now()->subDays(90), 6, 3),
             ],
         );
+        // Menu item id to public id, for the dishes on this menu now: an
+        // "often ordered with" dish no longer sold here is left out.
+        $publicIds = [];
+        foreach ($categories as $category) {
+            foreach ($category->items as $listed) {
+                $publicIds[(int) $listed->getKey()] = (string) $listed->public_id;
+            }
+        }
 
         $payload = [
             'restaurant' => [
@@ -621,7 +630,7 @@ final class DiscoveryController extends Controller
                         return $setting === null
                             || $setting->availability->isVisibleToCustomers();
                     })
-                    ->map(function ($item) use ($model, $c, $social): array {
+                    ->map(function ($item) use ($model, $c, $social, $publicIds): array {
                         $setting = $item->branchSettings->firstWhere('branch_id', $model->id);
                         $item->setRelation('category', $c);
 
@@ -661,6 +670,13 @@ final class DiscoveryController extends Controller
                             // "1,000+ orders": a round figure from 10 up, null below.
                             'order_count' => self::orderBucket($social['counts'][(int) $item->getKey()] ?? 0),
                             'quick_choices' => self::quickChoicesFor($item, $social['choices'][(int) $item->getKey()] ?? []),
+                            // "Often ordered with": up to three other dishes
+                            // on this menu that were in the same orders most
+                            // often (at least 3 orders, last 90 days).
+                            'often_with' => array_slice(array_values(array_filter(array_map(
+                                fn (int $id): ?string => $publicIds[$id] ?? null,
+                                $social['with'][(int) $item->getKey()] ?? [],
+                            ))), 0, 3),
                             'modifier_groups' => $item->modifierGroups->map(fn ($g): array => [
                                 'id' => $g->public_id,
                                 'name' => $g->name,

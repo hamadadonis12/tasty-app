@@ -10,12 +10,14 @@ import 'package:flutter/material.dart';
 class TastyShadows {
   TastyShadows._();
 
-  /// `box-shadow: 0 8px 30px rgba(0,0,0,0.05)`
+  /// Flat cards (design benchmark, Dec 2026): no soft drop shadow, only a
+  /// one-pixel contact line that reads as a hairline edge on the page.
   static const List<BoxShadow> ambient = [
     BoxShadow(
-      offset: Offset(0, 8),
-      blurRadius: 30,
-      color: Color(0x0D000000), // rgba(0,0,0,0.05)
+      offset: Offset(0, 0),
+      blurRadius: 0,
+      spreadRadius: 0.5,
+      color: Color(0x14000000), // rgba(0,0,0,0.08)
     ),
   ];
 

@@ -98,7 +98,7 @@ class _ThemeOption extends StatelessWidget {
             children: [
               CircleAvatar(
                 backgroundColor: scheme.primary.withValues(alpha: 0.12),
-                child: Icon(icon, color: scheme.primary, size: 20),
+                child: Icon(icon, color: scheme.onSurface, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(

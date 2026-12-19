@@ -29,13 +29,13 @@ class TastyRadii {
   // ---------- Legacy aliases (kept so existing code compiles) ----------
   static const double badge = xs;
   static const double stepper = sm;
-  static const double button = lg; // bumped from 14 → 16 to match Stitch button radius
-  static const double card = xl; // bumped from 18 → 24 to match Stitch 2xl
+  static const double button = md; // 12: flat, quieter corners (design benchmark, Dec 2026)
+  static const double card = md; // 12, as the premium delivery apps (design benchmark, Dec 2026)
   static const double pill = full;
 
   static const BorderRadius badgeRadius = xsRadius;
   static const BorderRadius stepperRadius = smRadius;
-  static const BorderRadius buttonRadius = lgRadius;
-  static const BorderRadius cardRadius = xlRadius;
+  static const BorderRadius buttonRadius = mdRadius;
+  static const BorderRadius cardRadius = mdRadius;
   static const BorderRadius pillRadius = fullRadius;
 }

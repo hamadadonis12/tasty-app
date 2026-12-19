@@ -97,6 +97,17 @@ void main() {
     }
   }
 
+  /// Your usual and recent searches sit below the restaurant list, so a
+  /// phone-sized Home has to scroll before they are built.
+  Future<void> revealOnHome(WidgetTester tester, Finder target) async {
+    await tester.scrollUntilVisible(
+      target,
+      300,
+      scrollable: find.descendant(of: find.byKey(const Key('home-refresh')), matching: find.byType(Scrollable)).first,
+    );
+    await settle(tester);
+  }
+
   setUp(() => CartController.instance.clear());
   tearDown(() {
     CartController.instance.clear();
@@ -343,6 +354,7 @@ void main() {
       await pump(tester, const ImmersiveHomeScreen());
       await settle(tester);
 
+      await revealOnHome(tester, find.byKey(const Key('home-your-usual')));
       expect(find.byKey(const Key('home-your-usual')), findsOneWidget);
       final add = find.byKey(const Key('usual-add-item-wings'));
       await tester.ensureVisible(add);
@@ -361,6 +373,12 @@ void main() {
       await pump(tester, const ImmersiveHomeScreen());
       await settle(tester);
 
+      // Scroll the whole Home: a guest still has neither row below the list.
+      await tester.drag(
+        find.descendant(of: find.byKey(const Key('home-refresh')), matching: find.byType(Scrollable)).first,
+        const Offset(0, -2400),
+      );
+      await settle(tester);
       expect(find.byKey(const Key('home-your-usual')), findsNothing);
       expect(find.byKey(const Key('home-order-again')), findsNothing);
     });
@@ -375,6 +393,7 @@ void main() {
 
       CartController.instance.pushRecentSearch('pizza');
       await settle(tester, 1);
+      await revealOnHome(tester, find.byKey(const Key('home-recent-pizza')));
       expect(find.byKey(const Key('home-recent-pizza')), findsOneWidget);
       CartController.instance.clearRecentSearches();
     });

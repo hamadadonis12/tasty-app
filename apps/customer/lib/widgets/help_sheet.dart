@@ -12,6 +12,8 @@ import '../features/support/dispute_form.dart';
 import '../features/support/my_cases_screen.dart';
 import '../features/support/support_screens.dart';
 import '../l10n/tr.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'remote_config_gate.dart';
 import '../features/catalogue/city_clock.dart';
 
 /// What the customer can ask for on one order.
@@ -228,6 +230,18 @@ class HelpSheet extends StatelessWidget {
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
+          // Where the order is, in one sentence, before the choices (design
+          // benchmark, Dec 2026, as HungerStation's assistant).
+          if (helpStatusLine(order.status) case final line?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 0, TastySpacing.marginPage, TastySpacing.stackSm),
+              child: Container(
+                key: const Key('help-status-line'),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: TastyRadii.mdRadius),
+                child: Text(line, style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+              ),
+            ),
           for (final choice in choices)
             ListTile(
               key: Key('help-choice-${choice.name}'),
@@ -237,10 +251,47 @@ class HelpSheet extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).pop(choice),
             ),
+          // A person on WhatsApp, with the order number typed, when the
+          // team has set a number (client config support.whatsapp).
+          if (whatsappUri(RemoteConfigGate.shared?.current?.supportWhatsapp, order.reference) case final uri?)
+            ListTile(
+              key: const Key('help-whatsapp'),
+              leading: Icon(Icons.chat_outlined, color: scheme.onSurface),
+              title: Text(tr('Chat with us on WhatsApp')),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () async {
+                Navigator.of(context).pop();
+                try {
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                } catch (_) {}
+              },
+            ),
         ],
       ),
     );
   }
+}
+
+/// The sentence at the top of the help sheet for where the order is, or
+/// null where there is nothing useful to say.
+String? helpStatusLine(String status) => switch (status) {
+      'scheduled' => tr('Your order is booked for later.'),
+      'placed' => tr('The restaurant has your order and will accept it soon.'),
+      'accepted' || 'preparing' => tr('The restaurant is preparing your order.'),
+      'ready' => tr('Your order is ready and waiting for the driver.'),
+      'dispatched' || 'picked_up' => tr('Your driver is on the way.'),
+      'delivered' => tr('Your order was delivered.'),
+      'cancelled' => tr('This order was cancelled.'),
+      _ => null,
+    };
+
+/// A WhatsApp link to [number] with "Order {reference}" typed, or null
+/// when no number is set. Digits only, as wa.me wants them.
+Uri? whatsappUri(String? number, String? reference) {
+  final digits = (number ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.length < 8) return null;
+  final message = reference == null || reference.isEmpty ? tr('Hello TastyLife') : tr('Hello TastyLife, about order {reference}:', {'reference': reference});
+  return Uri.https('wa.me', '/$digits', {'text': message});
 }
 
 /// One cancel intention per order, kept for a retry (audit CA-11).

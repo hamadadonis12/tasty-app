@@ -326,7 +326,7 @@ void main() {
       await open(tester, const CartScreen());
 
       expect(find.byKey(const Key('bag-also-like')), findsOneWidget);
-      expect(find.text('You may also like'), findsOneWidget);
+      expect(find.text('Often ordered with'), findsOneWidget);
       expect(find.byKey(const Key('bag-also-like-item-cola')), findsOneWidget);
       expect(find.byKey(const Key('bag-also-like-item-juice')), findsOneWidget);
       expect(find.byKey(const Key('bag-also-like-item-ice')), findsOneWidget);

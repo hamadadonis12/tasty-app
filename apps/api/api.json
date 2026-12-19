@@ -6432,11 +6432,19 @@
                                                                         "type": "object",
                                                                         "additionalProperties": {}
                                                                     }
+                                                                },
+                                                                "order_tracking": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "additionalProperties": {}
+                                                                    }
                                                                 }
                                                             },
                                                             "required": [
                                                                 "home_carousel",
-                                                                "picked_for_you"
+                                                                "picked_for_you",
+                                                                "order_tracking"
                                                             ]
                                                         }
                                                     ]
@@ -6875,14 +6883,16 @@
                                                                     "type": "string",
                                                                     "enum": [
                                                                         "home_carousel",
-                                                                        "picked_for_you"
+                                                                        "picked_for_you",
+                                                                        "order_tracking"
                                                                     ]
                                                                 },
                                                                 "placement_label": {
                                                                     "type": "string",
                                                                     "enum": [
                                                                         "Accueil \u2014 carrousel du haut",
-                                                                        "Accueil \u2014 rang\u00e9e \u00ab Choisis pour vous \u00bb"
+                                                                        "Accueil \u2014 rang\u00e9e \u00ab Choisis pour vous \u00bb",
+                                                                        "Suivi de commande \u2014 une carte sous la commande"
                                                                     ]
                                                                 },
                                                                 "image_url": {
@@ -7441,14 +7451,16 @@
                                                                     "type": "string",
                                                                     "enum": [
                                                                         "home_carousel",
-                                                                        "picked_for_you"
+                                                                        "picked_for_you",
+                                                                        "order_tracking"
                                                                     ]
                                                                 },
                                                                 "placement_label": {
                                                                     "type": "string",
                                                                     "enum": [
                                                                         "Accueil \u2014 carrousel du haut",
-                                                                        "Accueil \u2014 rang\u00e9e \u00ab Choisis pour vous \u00bb"
+                                                                        "Accueil \u2014 rang\u00e9e \u00ab Choisis pour vous \u00bb",
+                                                                        "Suivi de commande \u2014 une carte sous la commande"
                                                                     ]
                                                                 },
                                                                 "image_url": {
@@ -7756,14 +7768,16 @@
                                                                     "type": "string",
                                                                     "enum": [
                                                                         "home_carousel",
-                                                                        "picked_for_you"
+                                                                        "picked_for_you",
+                                                                        "order_tracking"
                                                                     ]
                                                                 },
                                                                 "placement_label": {
                                                                     "type": "string",
                                                                     "enum": [
                                                                         "Accueil \u2014 carrousel du haut",
-                                                                        "Accueil \u2014 rang\u00e9e \u00ab Choisis pour vous \u00bb"
+                                                                        "Accueil \u2014 rang\u00e9e \u00ab Choisis pour vous \u00bb",
+                                                                        "Suivi de commande \u2014 une carte sous la commande"
                                                                     ]
                                                                 },
                                                                 "image_url": {
@@ -59364,6 +59378,35 @@
                                                                     "type": "string",
                                                                     "description": "This month's order challenge: orders delivered, the milestones\nand the next one (off unless the points rules turn it on)."
                                                                 },
+                                                                "on_time": {
+                                                                    "description": "The on-time promise, for checkout: when an order arrives more\nthan late_minutes after its promised time, these points are\nadded by themselves. enabled false: nothing is promised.",
+                                                                    "anyOf": [
+                                                                        {
+                                                                            "type": "string"
+                                                                        },
+                                                                        {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                                "enabled": {
+                                                                                    "type": "boolean"
+                                                                                },
+                                                                                "late_minutes": {
+                                                                                    "type": "integer",
+                                                                                    "const": 15
+                                                                                },
+                                                                                "points": {
+                                                                                    "type": "integer",
+                                                                                    "const": 0
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "enabled",
+                                                                                "late_minutes",
+                                                                                "points"
+                                                                            ]
+                                                                        }
+                                                                    ]
+                                                                },
                                                                 "expiring_soon": {
                                                                     "type": "string",
                                                                     "description": "Points that run out within the next weeks, and the first date."
@@ -59406,6 +59449,7 @@
                                                                 "centimes_per_point",
                                                                 "programme",
                                                                 "challenge",
+                                                                "on_time",
                                                                 "expiring_soon",
                                                                 "vouchers",
                                                                 "plus",
@@ -59892,6 +59936,21 @@
                                                                         "enabled",
                                                                         "milestones"
                                                                     ]
+                                                                },
+                                                                "on_time": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "enabled": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "late_minutes": {},
+                                                                        "points": {}
+                                                                    },
+                                                                    "required": [
+                                                                        "enabled",
+                                                                        "late_minutes",
+                                                                        "points"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -59903,7 +59962,8 @@
                                                                 "expiry_warning_days",
                                                                 "caps",
                                                                 "redeem",
-                                                                "challenge"
+                                                                "challenge",
+                                                                "on_time"
                                                             ]
                                                         }
                                                     ]
@@ -60075,6 +60135,25 @@
                                                 "uniqueItems": true
                                             }
                                         }
+                                    },
+                                    "on_time": {
+                                        "type": "object",
+                                        "description": "The on-time promise: points when an order arrives late.",
+                                        "properties": {
+                                            "enabled": {
+                                                "type": "boolean"
+                                            },
+                                            "late_minutes": {
+                                                "type": "integer",
+                                                "minimum": 5,
+                                                "maximum": 120
+                                            },
+                                            "points": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 100000
+                                            }
+                                        }
                                     }
                                 },
                                 "required": [
@@ -60166,6 +60245,21 @@
                                                                         "enabled",
                                                                         "milestones"
                                                                     ]
+                                                                },
+                                                                "on_time": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "enabled": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "late_minutes": {},
+                                                                        "points": {}
+                                                                    },
+                                                                    "required": [
+                                                                        "enabled",
+                                                                        "late_minutes",
+                                                                        "points"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -60177,7 +60271,8 @@
                                                                 "expiry_warning_days",
                                                                 "caps",
                                                                 "redeem",
-                                                                "challenge"
+                                                                "challenge",
+                                                                "on_time"
                                                             ]
                                                         }
                                                     ]
@@ -111630,7 +111725,8 @@
                 "description": "Where a promoted banner appears in the customer app.\n",
                 "enum": [
                     "home_carousel",
-                    "picked_for_you"
+                    "picked_for_you",
+                    "order_tracking"
                 ],
                 "title": "AdPlacement"
             },
@@ -112171,6 +112267,13 @@
                     },
                     "wallet_paid_centimes": {
                         "type": "integer"
+                    },
+                    "promised_arrival_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
                     }
                 },
                 "required": [
@@ -112242,7 +112345,8 @@
                     "estimated_arrival_at",
                     "plus_discount_centimes",
                     "voucher_discount_centimes",
-                    "wallet_paid_centimes"
+                    "wallet_paid_centimes",
+                    "promised_arrival_at"
                 ],
                 "title": "Order"
             },

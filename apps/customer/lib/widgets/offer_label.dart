@@ -11,9 +11,13 @@ import 'restaurant_facts.dart';
 /// when there are more. A tap opens the conditions. Nothing at all when the
 /// restaurant has no offer: an empty chip would promise something.
 class OfferLabel extends StatelessWidget {
-  const OfferLabel({super.key, required this.offers});
+  const OfferLabel({super.key, required this.offers, this.maxLines});
 
   final List<StorefrontOffer> offers;
+
+  /// Caps the chip on a rail card of fixed height. Rows and the menu keep
+  /// the full label, which wraps.
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -46,19 +50,21 @@ class OfferLabel extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.14),
+                color: TastyColors.discountFor(scheme.brightness).withValues(alpha: 0.14),
                 borderRadius: TastyRadii.fullRadius,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.local_offer_outlined, size: 15, color: scheme.primary),
+                  Icon(Icons.percent_rounded, size: 15, color: TastyColors.discountFor(scheme.brightness)),
                   const SizedBox(width: 6),
                   // Wraps rather than overflows at large text on a narrow phone.
                   Flexible(
                     child: Text(
                       more == 0 ? offerLabel(first) : '${offerLabel(first)}  +$more',
                       key: const Key('offer-label-text'),
+                      maxLines: maxLines,
+                      overflow: maxLines == null ? null : TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             color: scheme.onSurface,
                             fontWeight: FontWeight.w700,
@@ -85,6 +91,7 @@ Future<void> showOffersSheet(BuildContext context, List<StorefrontOffer> offers,
   final text = Theme.of(context).textTheme;
   return showModalBottomSheet<void>(
     context: context,
+    showDragHandle: false, // draws its own handle
     isScrollControlled: true,
     backgroundColor: scheme.surfaceContainerLowest,
     constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
@@ -123,7 +130,7 @@ Future<void> showOffersSheet(BuildContext context, List<StorefrontOffer> offers,
                         children: [
                           Padding(
                             padding: const EdgeInsets.only(top: 2),
-                            child: Icon(Icons.local_offer_outlined, size: 20, color: scheme.primary),
+                            child: Icon(Icons.local_offer_outlined, size: 20, color: TastyColors.discountFor(scheme.brightness)),
                           ),
                           const SizedBox(width: TastySpacing.stackSm),
                           Expanded(
@@ -183,7 +190,7 @@ class _CodeToCopy extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.primaryContainer.withValues(alpha: 0.4),
         borderRadius: TastyRadii.lgRadius,
-        border: Border.all(color: scheme.primary.withValues(alpha: 0.5)),
+        border: Border.all(color: TastyColors.discountFor(scheme.brightness).withValues(alpha: 0.5)),
       ),
       child: Row(
         children: [

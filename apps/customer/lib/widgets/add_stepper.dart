@@ -106,6 +106,9 @@ class AddStepper extends StatelessWidget {
         final cart = CartController.instance;
         final count = countIn(cart);
         final full = count >= CartController.maxQuantity;
+        // A white button with dark ink over the photo (design benchmark,
+        // Dec 2026): orange stays for the main action of a screen.
+        final ink = scheme.onSurface;
         Widget round(IconData icon, String label, Key key, VoidCallback? onTap) => Semantics(
               button: true,
               label: label,
@@ -119,7 +122,7 @@ class AddStepper extends StatelessWidget {
                   onTap: onTap,
                   child: SizedBox.square(
                     dimension: _button,
-                    child: Icon(icon, size: 22, color: onTap == null ? scheme.onPrimary.withValues(alpha: 0.5) : scheme.onPrimary),
+                    child: Icon(icon, size: 22, color: onTap == null ? ink.withValues(alpha: 0.4) : ink),
                   ),
                 ),
               ),
@@ -131,9 +134,10 @@ class AddStepper extends StatelessWidget {
           alignment: Alignment.centerRight,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: scheme.primary,
+              color: scheme.surfaceContainerLowest,
               borderRadius: TastyRadii.fullRadius,
-              boxShadow: TastyShadows.glow,
+              border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6), width: 0.5),
+              boxShadow: TastyShadows.chip,
             ),
             child: count == 0
                 ? round(Icons.add, tr('Add {dish}', {'dish': item.name}), Key('add-${item.id}'), () => _add(context))
@@ -151,7 +155,7 @@ class AddStepper extends StatelessWidget {
                             '$count',
                             key: Key('count-${item.id}'),
                             textAlign: TextAlign.center,
-                            style: text.titleSmall?.copyWith(color: scheme.onPrimary, fontWeight: FontWeight.w800),
+                            style: text.titleSmall?.copyWith(color: ink, fontWeight: FontWeight.w800),
                           ),
                         ),
                       ),

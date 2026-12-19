@@ -2,6 +2,8 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../widgets/remote_config_gate.dart';
+import '../../widgets/help_sheet.dart' show whatsappUri;
 
 import '../../config/company_details.dart';
 import '../../domain/models/order_models.dart';
@@ -107,7 +109,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                 children: [
                   CircleAvatar(
                     backgroundColor: scheme.primary.withValues(alpha: 0.12),
-                    child: Icon(icon, color: scheme.primary),
+                    child: Icon(icon, color: scheme.onSurface),
                   ),
                   const SizedBox(width: 12),
                   Expanded(child: Text(label, style: text.titleLarge)),
@@ -128,7 +130,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                         value,
                         style: text.titleSmall?.copyWith(
                           fontFamily: 'JetBrains Mono',
-                          color: scheme.primary,
+                          color: scheme.onSurface,
                           letterSpacing: 0.5,
                         ),
                       ),
@@ -284,7 +286,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
           Container(
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLowest,
-              borderRadius: TastyRadii.xlRadius,
+              borderRadius: TastyRadii.cardRadius,
               boxShadow: TastyShadows.ambient,
             ),
             child: Material(
@@ -295,7 +297,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   // where each one is (plan S3, A3).
                   ListTile(
                     key: const Key('help-my-requests'),
-                    leading: Icon(Icons.forum_outlined, color: scheme.primary),
+                    leading: Icon(Icons.forum_outlined, color: scheme.onSurface),
                     title: Text(tr('My cases')),
                     subtitle: Text(tr('Your reports, your messages and our answers')),
                     trailing: const Icon(Icons.chevron_right),
@@ -305,7 +307,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   ),
                   ListTile(
                     key: const Key('help-call'),
-                    leading: Icon(Icons.call, color: scheme.primary),
+                    leading: Icon(Icons.call, color: scheme.onSurface),
                     title: Text(tr('Call us')),
                     subtitle: Text(CompanyDetails.supportPhone),
                     trailing: const Icon(Icons.chevron_right),
@@ -316,9 +318,21 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                       open: CompanyDetails.supportPhoneUri,
                     ),
                   ),
+                  if (whatsappUri(RemoteConfigGate.shared?.current?.supportWhatsapp, null) case final uri?)
+                    ListTile(
+                      key: const Key('help-whatsapp-general'),
+                      leading: Icon(Icons.chat_outlined, color: scheme.onSurface),
+                      title: Text(tr('Chat with us on WhatsApp')),
+                      trailing: const Icon(Icons.open_in_new, size: 18),
+                      onTap: () async {
+                        try {
+                          await launchUrl(uri, mode: LaunchMode.externalApplication);
+                        } catch (_) {}
+                      },
+                    ),
                   ListTile(
                     key: const Key('help-email'),
-                    leading: Icon(Icons.mail_outline, color: scheme.primary),
+                    leading: Icon(Icons.mail_outline, color: scheme.onSurface),
                     title: Text(tr('Email')),
                     subtitle: Text(CompanyDetails.supportEmail),
                     trailing: const Icon(Icons.chevron_right),
@@ -347,12 +361,12 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                 padding: const EdgeInsets.all(TastySpacing.stackMd),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerLowest,
-                  borderRadius: TastyRadii.xlRadius,
+                  borderRadius: TastyRadii.cardRadius,
                   boxShadow: TastyShadows.ambient,
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.receipt_long, color: scheme.primary),
+                    Icon(Icons.receipt_long, color: scheme.onSurface),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

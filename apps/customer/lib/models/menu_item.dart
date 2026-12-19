@@ -82,7 +82,11 @@ class MenuItem {
     this.orderCount,
     this.quickChoices = const [],
     this.wasPrice,
+    this.oftenWith = const [],
   });
+
+  /// Ids of other dishes on this menu most often ordered with this one.
+  final List<String> oftenWith;
 
   /// The price before a discount in francs, shown crossed out beside
   /// [price]. Null when there is no discount.

@@ -181,4 +181,28 @@ final class PopularItemsTest extends TestCase
         ], $items['Dish A']['quick_choices']);
         $this->assertSame([], $items['Dish B']['quick_choices']);
     }
+
+    #[Test]
+    public function each_dish_lists_what_is_most_often_ordered_with_it(): void
+    {
+        // A with B in 4 orders, A with C in 3, A with D only twice.
+        foreach (range(1, 4) as $n) {
+            $this->order(['A' => 1, 'B' => 2]);
+        }
+        foreach (range(1, 3) as $n) {
+            $this->order(['A' => 1, 'C' => 1]);
+        }
+        foreach (range(1, 2) as $n) {
+            $this->order(['A' => 1, 'D' => 1]);
+        }
+        // A cancelled order does not count.
+        $this->order(['A' => 1, 'D' => 1], status: OrderStatus::Cancelled);
+
+        $items = collect($this->getJson('/api/v1/customer/branches/'.$this->branch->public_id.'/menu?lat='.self::GOMBE[0].'&lng='.self::GOMBE[1])
+            ->assertOk()->json('data.categories.0.items'))->keyBy('name');
+
+        $this->assertSame($this->ids(['B', 'C']), $items['Dish A']['often_with']);
+        $this->assertSame($this->ids(['A']), $items['Dish B']['often_with']);
+        $this->assertSame([], $items['Dish D']['often_with']);
+    }
 }

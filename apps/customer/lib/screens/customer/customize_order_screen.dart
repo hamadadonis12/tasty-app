@@ -17,6 +17,8 @@ import '../../models/restaurant.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import '../../l10n/tr.dart';
+import '../../widgets/tasty_food_image.dart';
+import 'cart_screen.dart' show addAlsoLike;
 
 /// A dish's options, as a bottom sheet over the menu (HungerStation plan
 /// O1): draggable, 92% of the screen, dragged down to close. The menu stays
@@ -38,6 +40,7 @@ Future<void> showOptionsSheet(
   HapticFeedback.lightImpact();
   return showModalBottomSheet<void>(
     context: context,
+    showDragHandle: false, // its handle sits over the photo
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
@@ -460,6 +463,97 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
     });
   }
 
+  /// "Often ordered with" (design benchmark, Dec 2026): up to three dishes
+  /// from this restaurant's menu that customers put in the same orders as
+  /// this one most often, from the server. Available ones only.
+  List<MenuItem> get _oftenWith {
+    final r = widget.restaurant;
+    if (r == null || widget.editLine != null) return const [];
+    final byId = {for (final m in r.menu) m.id: m};
+    return [
+      for (final id in _item.oftenWith)
+        if (byId[id] case final m? when m.available && m.id != _item.id) m,
+    ];
+  }
+
+  final Set<String> _addedWith = {};
+
+  Widget _buildOftenWith(TextTheme text, ColorScheme scheme, List<MenuItem> items) {
+    return Padding(
+      key: const Key('options-often-with'),
+      padding: const EdgeInsets.only(top: TastySpacing.stackLg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('Often ordered with'), style: text.titleMedium),
+          const SizedBox(height: TastySpacing.stackSm),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final m in items)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(end: TastySpacing.stackSm),
+                    child: Semantics(
+                      button: true,
+                      label: tr('Add {item}, {price}', {'item': m.name, 'price': formatFc(m.price.round())}),
+                      excludeSemantics: true,
+                      child: InkWell(
+                        key: Key('options-often-with-${m.id}'),
+                        borderRadius: TastyRadii.mdRadius,
+                        onTap: () async {
+                          final r = widget.restaurant;
+                          if (r == null) return;
+                          await addAlsoLike(context, r, m);
+                          if (mounted) setState(() => _addedWith.add(m.id));
+                        },
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AspectRatio(
+                              aspectRatio: 4 / 3,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  TastyFoodImage(path: m.image, fit: BoxFit.cover, borderRadius: TastyRadii.mdRadius),
+                                  PositionedDirectional(
+                                    end: 4,
+                                    bottom: 4,
+                                    child: Container(
+                                      width: 26,
+                                      height: 26,
+                                      decoration: BoxDecoration(
+                                        color: scheme.surfaceContainerLowest,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: scheme.outlineVariant),
+                                      ),
+                                      child: Icon(
+                                        _addedWith.contains(m.id) ? Icons.check : Icons.add,
+                                        size: 16,
+                                        color: scheme.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.labelMedium),
+                            Text(formatFc(m.price.round()), style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              for (var i = items.length; i < 3; i++) const Expanded(child: SizedBox.shrink()),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildQuickChoices(TextTheme text, ColorScheme scheme) {
     final chosen = _selectedModifierIds().toSet();
     return Padding(
@@ -737,7 +831,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: text.headlineSmall?.copyWith(
-                      color: scheme.primary,
+                      color: scheme.onSurface,
                     ),
                   ),
                   // The price before the discount, crossed out.
@@ -806,6 +900,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
         if (_quickChoices.isNotEmpty) _buildQuickChoices(text, scheme),
         for (var g = 0; g < _item.modifiers.length; g++)
           _buildModifierGroup(g, text, scheme),
+        if (_oftenWith case final with_ when with_.isNotEmpty) _buildOftenWith(text, scheme, with_),
         // A note for the kitchen (plan O5), sent with this line.
         Padding(
           padding: const EdgeInsets.only(top: TastySpacing.stackLg),

@@ -68,11 +68,33 @@ void main() {
   }
 
   // Home 2027: the pinned bar (Filters and Cuisines sheets, quick switches).
-  Future<void> homeChip(WidgetTester tester, String name) async {
+  // The bar scrolls sideways, so later chips are not built until they are
+  // brought into view.
+  Future<void> revealHomeChip(WidgetTester tester, String name) async {
     final chip = find.byKey(Key('home-filter-$name'));
+    final bar = find.byKey(const Key('home-filter-bar'));
+    bool offstage() {
+      if (chip.evaluate().isEmpty) return true;
+      final rect = tester.getRect(chip);
+      final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      return rect.right <= 0 || rect.left >= width;
+    }
+
+    if (offstage()) {
+      try {
+        await tester.dragUntilVisible(chip, bar, const Offset(-80, 0));
+      } on StateError {
+        await tester.dragUntilVisible(chip, bar, const Offset(80, 0));
+      }
+      await tester.pump();
+    }
     await tester.ensureVisible(chip);
     await tester.pump();
-    await tester.tap(chip);
+  }
+
+  Future<void> homeChip(WidgetTester tester, String name) async {
+    await revealHomeChip(tester, name);
+    await tester.tap(find.byKey(Key('home-filter-$name')));
   }
 
   Future<void> sortBy(WidgetTester tester, String sort) async {
@@ -143,9 +165,13 @@ void main() {
 
       expect(find.byKey(const Key('home-filter-sheet')), findsOneWidget);
       expect(find.byKey(const Key('home-cuisine-sheet')), findsOneWidget);
+      await revealHomeChip(tester, 'openNow');
       expect(find.byKey(const Key('home-filter-openNow')), findsOneWidget);
+      await revealHomeChip(tester, 'freeDelivery');
       expect(find.byKey(const Key('home-filter-freeDelivery')), findsOneWidget);
       // No rating from the API: no "Top rated" switch that would hide everyone.
+      await tester.drag(find.byKey(const Key('home-filter-bar')), const Offset(-400, 0));
+      await tester.pump();
       expect(find.byKey(const Key('home-filter-topRated')), findsNothing);
 
       // Fastest is a sort now, in the Filters sheet.

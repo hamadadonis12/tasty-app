@@ -461,7 +461,7 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
                   labelText: saving
                       ? tr('Street, building or landmark')
                       : tr('Street, building or landmark (optional)'),
-                  prefixIcon: Icon(Icons.home_outlined, color: scheme.primary),
+                  prefixIcon: Icon(Icons.home_outlined, color: scheme.onSurface),
                 ),
               ),
               const SizedBox(height: TastySpacing.stackSm),
@@ -474,7 +474,7 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
                 decoration: InputDecoration(
                   labelText: tr('Directions for the driver (optional)'),
                   hintText: tr('Blue gate, ask for the concierge'),
-                  prefixIcon: Icon(Icons.directions_outlined, color: scheme.primary),
+                  prefixIcon: Icon(Icons.directions_outlined, color: scheme.onSurface),
                 ),
               ),
               const SizedBox(height: TastySpacing.stackMd),

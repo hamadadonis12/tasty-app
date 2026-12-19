@@ -15,3 +15,18 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+
+flutter:
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: fonts/PlusJakartaSans_400Regular.ttf
+          weight: 400
+        - asset: fonts/PlusJakartaSans_500Medium.ttf
+          weight: 500
+        - asset: fonts/PlusJakartaSans_600SemiBold.ttf
+          weight: 600
+        - asset: fonts/PlusJakartaSans_700Bold.ttf
+          weight: 700
+        - asset: fonts/PlusJakartaSans_800ExtraBold.ttf
+          weight: 800

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'colors.dart';
+import 'typography.dart';
 
 /// The TastyLife brand mark.
 ///
@@ -40,7 +41,8 @@ class TastyLifeLogo extends StatelessWidget {
       letterSpacing: -0.5,
       height: 1.0,
     );
-    final lifeStyle = GoogleFonts.inter(
+    final lifeStyle = TextStyle(
+      fontFamily: TastyTypography.fontFamily,
       fontSize: size * 0.14,
       fontWeight: FontWeight.w800,
       color: Colors.white,

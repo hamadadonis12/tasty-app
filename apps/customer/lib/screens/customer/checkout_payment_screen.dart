@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +21,7 @@ import '../../features/checkout/checkout_issues.dart';
 import '../../features/session/customer_session.dart';
 import '../../features/checkout/order_payment.dart';
 import '../../features/checkout/pay_step.dart';
+import '../../features/checkout/payment_progress_sheet.dart';
 import '../../features/checkout/payment_resume.dart';
 import '../../features/location/address_map_preview.dart';
 import '../../features/session/customer_services.dart';
@@ -28,6 +30,7 @@ import '../../state/cart_controller.dart';
 import 'cart_screen.dart';
 import 'delivery_address_setup_screen.dart';
 import '../../l10n/tr.dart';
+import '../../widgets/on_time_banner.dart';
 import '../../services/analytics.dart';
 
 /// `checkout_payment` — finalise the order.
@@ -42,6 +45,19 @@ import '../../services/analytics.dart';
 class CheckoutPaymentScreen extends StatefulWidget {
   const CheckoutPaymentScreen({super.key, this.scheduleFirst = false});
 
+  /// How long "Placing your order..." waits, with Edit order, before the
+  /// order is sent. Zero under `flutter test`, so tests that place orders
+  /// are not slowed; a test of the window sets it.
+  static Duration editWindow = Platform.environment.containsKey('FLUTTER_TEST') ? Duration.zero : const Duration(seconds: 5);
+
+  /// The payment sheets after Confirm (design benchmark, Dec 2026, as
+  /// HungerStation): processing, then paid or placed, then tracking. Off
+  /// in widget tests unless a test turns them on.
+  static bool paymentSheets = !Platform.environment.containsKey('FLUTTER_TEST');
+
+  /// How long "Payment successful" / "Order placed" stays before tracking.
+  static Duration successHold = const Duration(milliseconds: 1500);
+
   /// Open the times for later straight away, when there are any: the bag of
   /// a restaurant that is closed now (plan B4, "Schedule").
   final bool scheduleFirst;
@@ -54,6 +70,9 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   /// Placement state. [_placing] is the duplicate-tap guard: placing an order
   /// is asynchronous, and without it a double tap placed two orders.
   bool _placing = false;
+
+  /// The paid / placed sheet is up: the sending spinner under it goes.
+  bool _showingResult = false;
   String? _placeError;
 
   /// The note for the driver typed here, kept while the app runs (TL-041,
@@ -319,6 +338,27 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   /// actually has to go somewhere and be paid for.
   /// Never leaves the button spinning (audit CA-18): anything unexpected
   /// ends the wait with a message the customer can act on.
+  /// The edit window: true when it ran out (place the order), false when
+  /// the customer tapped Edit order or closed it.
+  Future<bool> _editWindow() async {
+    final wait = CheckoutPaymentScreen.editWindow;
+    if (wait <= Duration.zero) return true;
+    final point = CustomerServices.instance.session.deliveryPoint;
+    final placed = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: false,
+      isDismissible: false,
+      enableDrag: false,
+      builder: (context) => _PlacingSheet(
+        wait: wait,
+        destination: _checkout.isPickup ? (_checkout.branch?.branchName ?? '') : (point?.label ?? ''),
+        line: _checkout.isPickup ? '' : (point?.line ?? ''),
+        pickup: _checkout.isPickup,
+      ),
+    );
+    return placed == true;
+  }
+
   Future<void> _confirmOrder() async {
     try {
       await _confirmOrderSteps();
@@ -399,6 +439,13 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       await _useAccountAddress();
       if (!mounted || _issues.isNotEmpty || _totalMoved(shown)) return;
     }
+
+    // A few seconds to change their mind before the order goes (design
+    // benchmark, Dec 2026, as HungerStation's "Placing your order... Edit
+    // order"): nothing is sent until the bar fills. Not when a placement is
+    // already on its way (a retry keeps waiting on it).
+    if (_inFlight == null && _checkout.order == null && !await _editWindow()) return;
+    if (!mounted) return;
 
     HapticFeedback.mediumImpact();
     setState(() {
@@ -583,7 +630,34 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     }
 
     // Not awaited: the new screen stays open long after this wait is over.
-    unawaited(_openPlaced());
+    unawaited(_doneThenOpen());
+  }
+
+  /// Placed with nothing to approve (cash, or paid in full from the
+  /// wallet): "Order placed" or "Payment successful" for a moment, then the
+  /// order (step 5 of the payment sheets).
+  Future<void> _doneThenOpen() async {
+    final order = _checkout.order;
+    if (CheckoutPaymentScreen.paymentSheets && order != null) {
+      setState(() => _showingResult = true);
+      final progress = PaymentProgress(context);
+      progress.set(order.leftToPay <= 0
+          ? PaymentProgressState.success(
+              title: tr('Payment successful'),
+              detail: tr('{amount} paid with {method}', {
+                'amount': formatMoney(order.amountDue, order.currency),
+                'method': order.walletPaidCentimes > 0 ? tr('your wallet') : (_checkout.selectedPaymentMethod?.label ?? ''),
+              }),
+            )
+          : PaymentProgressState.success(
+              title: tr('Order placed'),
+              detail: tr('Pay {amount} when it arrives', {'amount': formatMoney(order.leftToPay, order.currency)}),
+            ));
+      await Future<void>.delayed(CheckoutPaymentScreen.successHold);
+      if (!mounted) return;
+      progress.close();
+    }
+    if (mounted) await _openPlaced();
   }
 
   /// Ask the customer's phone to pay, and go to the order once it has.
@@ -599,9 +673,40 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       started: true,
       basket: _checkout.placedBasket,
     )));
+    // Step 4: the sheet waits with the customer while the phone is asked.
+    // Not for an empty number: the pay step says what is missing.
+    final progress = CheckoutPaymentScreen.paymentSheets && _phoneCtrl.text.trim().isNotEmpty
+        ? (PaymentProgress(context)..onTryAgain = _pay)
+        : null;
+    progress?.set(PaymentProgressState.processing(
+      detail: tr('Approve the payment on your phone. This can take a few seconds.'),
+    ));
     final paid = await payment.pay(_phoneCtrl.text);
-    if (!mounted || !paid) return;
+    if (!mounted) return;
+    if (!paid) {
+      // Said in the sheet while it is open; hidden, the pay step under it
+      // already shows the same message with its own buttons.
+      if (progress != null && progress.isOpen) {
+        progress.set(PaymentProgressState.failed(
+          title: payment.timedOut ? tr('No answer from your phone yet') : null,
+          detail: payment.failure?.message,
+        ));
+      }
+      return;
+    }
     unawaited(PaymentResume.instance.forget());
+    if (progress != null) {
+      progress.set(PaymentProgressState.success(
+        title: tr('Payment successful'),
+        detail: tr('{amount} paid with {method}', {
+          'amount': formatMoney(payment.order.leftToPay, payment.order.currency),
+          'method': payment.methodLabel,
+        }),
+      ));
+      await Future<void>.delayed(CheckoutPaymentScreen.successHold);
+      if (!mounted) return;
+      progress.close();
+    }
     await _openPlaced();
   }
 
@@ -824,7 +929,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
         title: Text(tr('Checkout')),
         centerTitle: true,
       ),
-      body: ListView(
+      body: Stack(children: [ListView(
         padding: const EdgeInsets.fromLTRB(
           TastySpacing.marginPage,
           TastySpacing.stackSm,
@@ -1122,6 +1227,20 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
             },
           ),
 
+          // The on-time promise, when the points rules have it on (design
+          // benchmark, Dec 2026): a delivery only.
+          ListenableBuilder(
+            listenable: Listenable.merge([_checkout, CustomerServices.instance.session]),
+            builder: (context, _) {
+              final rule = CustomerServices.instance.session.loyaltyBalance?.onTimeRule;
+              if (rule == null || _checkout.isPickup) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: TastySpacing.sectionGap),
+                child: OnTimeBanner.rule(lateMinutes: rule.lateMinutes, points: rule.points),
+              );
+            },
+          ),
+
           // Points and a discount code, priced by the API (tracker CA-14,
           // audit G-127).
           ListenableBuilder(
@@ -1285,7 +1404,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                                   key: const Key('checkout-total'),
                                   maxLines: 1,
                                   style: text.headlineSmall?.copyWith(
-                                    color: scheme.primary,
+                                    color: scheme.onSurface,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
                                     ],
@@ -1314,6 +1433,9 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
           ),
         ],
       ),
+        // Step 3: the order is on its way to the server.
+        if (_placing && !_showingResult && _orderPayment == null && CheckoutPaymentScreen.paymentSheets) const _SendingSpinner(),
+      ]),
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
@@ -1553,7 +1675,7 @@ class _SavingsCard extends StatelessWidget {
           if (discount != null && discount.valid)
             Row(
               children: [
-                Icon(Icons.local_offer_outlined, color: scheme.primary, size: 18),
+                Icon(Icons.local_offer_outlined, color: TastyColors.discountFor(scheme.brightness), size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -1729,7 +1851,7 @@ class _SectionHeader extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Row(
       children: [
-        Icon(icon, color: scheme.primary, size: 18),
+        Icon(icon, color: scheme.onSurface, size: 18),
         const SizedBox(width: 8),
         Expanded(child: Text(label, style: text.titleMedium)),
       ],
@@ -1839,13 +1961,13 @@ class _AddressCard extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: 0.12),
+                        color: scheme.onSurface.withValues(alpha: 0.12),
                         borderRadius: TastyRadii.fullRadius,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(p?.isSaved ?? false ? Icons.home : Icons.place, color: scheme.primary, size: 12),
+                          Icon(p?.isSaved ?? false ? Icons.home : Icons.place, color: scheme.onSurface, size: 12),
                           const SizedBox(width: 4),
                           Flexible(
                             child: Text(
@@ -1854,7 +1976,7 @@ class _AddressCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: text.labelSmall?.copyWith(
-                                color: scheme.primary,
+                                color: scheme.onSurface,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -1894,11 +2016,16 @@ class _AddressCard extends StatelessWidget {
                   controller: controller,
                   maxLength: 200,
                   decoration: InputDecoration(
-                    hintText: tr('e.g. Ring the bell twice'),
+                    hintText: tr('e.g. Blue gate next to the pharmacy'),
                     isDense: true,
                     counterText: '',
                   ),
                 ),
+                const SizedBox(height: TastySpacing.stackSm),
+                // One tap for the usual instructions (design benchmark, Dec
+                // 2026, as HungerStation's chips): each adds or removes its
+                // sentence in the box above, so the driver reads one note.
+                InstructionChips(controller: controller),
               ],
             ),
           ),
@@ -2121,14 +2248,14 @@ class _TimeChoice extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: onTap,
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: selected ? scheme.primaryContainer : scheme.surfaceContainerLowest,
-            borderRadius: TastyRadii.xlRadius,
+            borderRadius: TastyRadii.cardRadius,
             boxShadow: selected ? TastyShadows.glow : TastyShadows.ambient,
           ),
           child: Row(
@@ -2182,14 +2309,14 @@ class _PaymentTile extends StatelessWidget {
     final brand = brandColor ?? scheme.primary;
     return Material(
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: TastyRadii.xlRadius,
+            borderRadius: TastyRadii.cardRadius,
             boxShadow: TastyShadows.ambient,
             border: Border.all(
               color: selected ? scheme.primary : Colors.transparent,
@@ -2309,6 +2436,196 @@ class _SummaryRow extends StatelessWidget {
           Expanded(child: Text(label, style: style)),
           Flexible(child: Text(value, textAlign: TextAlign.end, style: style)),
         ],
+      ),
+    );
+  }
+}
+
+
+/// The usual delivery instructions as chips under the instructions box. A
+/// chip is on while its sentence is in the box; a tap adds it at the end or
+/// takes it out, keeping whatever else the customer typed.
+class InstructionChips extends StatelessWidget {
+  const InstructionChips({super.key, required this.controller});
+
+  final TextEditingController controller;
+
+  static List<(String key, IconData icon, String label)> get options => [
+        ('no-bell', Icons.notifications_off_outlined, tr("Don't ring the bell")),
+        ('call', Icons.call_outlined, tr('Call me when you arrive')),
+        ('outside', Icons.directions_walk, tr('I will meet you outside')),
+      ];
+
+  static String toggle(String text, String sentence) {
+    final parts = text.split(RegExp(r'\s*[.;]\s*')).map((p) => p.trim()).where((p) => p.isNotEmpty).toList();
+    if (parts.contains(sentence)) {
+      parts.remove(sentence);
+    } else {
+      parts.add(sentence);
+    }
+    return parts.isEmpty ? '' : '${parts.join('. ')}.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) => Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final (key, icon, label) in options)
+            FilterChip(
+              key: Key('checkout-instruction-$key'),
+              avatar: Icon(icon, size: 18),
+              label: Text(label),
+              showCheckmark: false,
+              selected: value.text.split(RegExp(r'\s*[.;]\s*')).map((p) => p.trim()).contains(label),
+              onSelected: (_) {
+                final next = toggle(controller.text, label);
+                if (next.length > 200) return;
+                controller.value = TextEditingValue(text: next, selection: TextSelection.collapsed(offset: next.length));
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// "Placing your order..." with a bar that fills over [wait], where it goes,
+/// and Edit order. Pops true when the bar is full, false on Edit order.
+class _PlacingSheet extends StatefulWidget {
+  const _PlacingSheet({required this.wait, required this.destination, this.line = '', required this.pickup});
+
+  final Duration wait;
+  final String destination;
+  final String line;
+  final bool pickup;
+
+  @override
+  State<_PlacingSheet> createState() => _PlacingSheetState();
+}
+
+class _PlacingSheetState extends State<_PlacingSheet> with SingleTickerProviderStateMixin {
+  late final AnimationController _bar = AnimationController(vsync: this, duration: widget.wait)
+    ..addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) Navigator.of(context).pop(true);
+    })
+    ..forward();
+
+  @override
+  void dispose() {
+    _bar.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return PopScope(
+      canPop: false,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          key: const Key('checkout-placing'),
+          padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 24, TastySpacing.marginPage, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(tr('Placing your order...'), style: text.titleMedium),
+              const SizedBox(height: 12),
+              AnimatedBuilder(
+                animation: _bar,
+                builder: (context, _) => ClipRRect(
+                  borderRadius: TastyRadii.fullRadius,
+                  child: LinearProgressIndicator(
+                    value: _bar.value,
+                    minHeight: 6,
+                    color: scheme.primary,
+                    backgroundColor: scheme.surfaceContainerHigh,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (widget.destination.isNotEmpty) ...[
+                Text(widget.pickup ? tr('Collecting from:') : tr('Delivering to:'), style: text.titleSmall),
+                const SizedBox(height: 8),
+                Container(
+                  key: const Key('checkout-placing-destination'),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHigh,
+                    borderRadius: TastyRadii.mdRadius,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(widget.destination, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall),
+                      if (widget.line.isNotEmpty && widget.line != widget.destination) ...[
+                        const SizedBox(height: 2),
+                        Text(widget.line, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              Text(
+                tr('You can still make changes if needed.'),
+                textAlign: TextAlign.center,
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                key: const Key('checkout-edit-order'),
+                onPressed: () {
+                  _bar.stop();
+                  Navigator.of(context).pop(false);
+                },
+                child: Text(tr('Edit order')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// A small card with a spinner in the middle of checkout while the order is
+/// sent (step 3 of the payment sheets, as HungerStation's).
+class _SendingSpinner extends StatelessWidget {
+  const _SendingSpinner();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Positioned.fill(
+      child: AbsorbPointer(
+        child: Center(
+          child: Container(
+            key: const Key('checkout-sending'),
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLowest,
+              borderRadius: TastyRadii.mdRadius,
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Center(
+              child: SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(strokeWidth: 2.5, color: scheme.onSurface),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

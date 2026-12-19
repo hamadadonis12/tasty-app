@@ -122,6 +122,11 @@ class RestaurantQuery {
 }
 
 /// The bar above the restaurant list that stays at the top while the list
+/// Height of the pinned filter bar, taller when the type is large so the
+/// chips are not clipped (Home at 320 px and 200%).
+double restaurantFilterBarHeight(BuildContext context) =>
+    56 + (MediaQuery.textScalerOf(context).scale(13) / 13 - 1).clamp(0.0, 1.0) * 24;
+
 /// scrolls: Filters (sheet), Cuisines (sheet), then quick switches.
 class RestaurantFilterBar extends StatelessWidget {
   const RestaurantFilterBar({
@@ -205,7 +210,7 @@ class RestaurantFilterBar extends StatelessWidget {
 
     return Container(
       color: scheme.surface,
-      height: 56,
+      height: restaurantFilterBarHeight(context),
       child: ListView(
         key: const Key('home-filter-bar'),
         scrollDirection: Axis.horizontal,
@@ -260,15 +265,16 @@ class RestaurantFilterBar extends StatelessWidget {
 
 /// Keeps [RestaurantFilterBar] pinned under the top while the list scrolls.
 class RestaurantFilterBarDelegate extends SliverPersistentHeaderDelegate {
-  RestaurantFilterBarDelegate(this.child);
+  RestaurantFilterBarDelegate(this.child, {required this.extent});
 
   final Widget child;
+  final double extent;
 
   @override
-  double get minExtent => 56;
+  double get minExtent => extent;
 
   @override
-  double get maxExtent => 56;
+  double get maxExtent => extent;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => Material(
@@ -278,7 +284,8 @@ class RestaurantFilterBarDelegate extends SliverPersistentHeaderDelegate {
       );
 
   @override
-  bool shouldRebuild(RestaurantFilterBarDelegate oldDelegate) => oldDelegate.child != child;
+  bool shouldRebuild(RestaurantFilterBarDelegate oldDelegate) =>
+      oldDelegate.child != child || oldDelegate.extent != extent;
 }
 
 Future<T?> _sheet<T>(BuildContext context, Widget child) => showModalBottomSheet<T>(

@@ -7,11 +7,12 @@ import 'catalogue_models.dart';
 /// GET /customer/ads sends them for where the customer is.
 @immutable
 class PromotedBanners {
-  const PromotedBanners({this.carousel = const [], this.pickedForYou = const []});
+  const PromotedBanners({this.carousel = const [], this.pickedForYou = const [], this.orderTracking = const []});
 
   factory PromotedBanners.fromJson(Map<String, dynamic> json) => PromotedBanners(
         carousel: _list(json['home_carousel']),
         pickedForYou: _list(json['picked_for_you']),
+        orderTracking: _list(json['order_tracking']),
       );
 
   static const empty = PromotedBanners();
@@ -28,7 +29,10 @@ class PromotedBanners {
   /// "Picked for you": restaurants, each with the restaurant attached.
   final List<PromotedBanner> pickedForYou;
 
-  bool get isEmpty => carousel.isEmpty && pickedForYou.isEmpty;
+  /// One card on the order tracking screen (design benchmark, Dec 2026).
+  final List<PromotedBanner> orderTracking;
+
+  bool get isEmpty => carousel.isEmpty && pickedForYou.isEmpty && orderTracking.isEmpty;
 }
 
 /// What a tap on a banner opens.

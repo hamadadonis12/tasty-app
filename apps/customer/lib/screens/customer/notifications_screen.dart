@@ -134,13 +134,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       margin: const EdgeInsets.only(top: TastySpacing.stackMd),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         boxShadow: TastyShadows.ambient,
       ),
       // The switches' ripple shows on the card, not under it.
       child: Material(
         color: Colors.transparent,
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         clipBehavior: Clip.antiAlias,
         child: Column(
           children: [
@@ -399,7 +399,7 @@ class _EmptyNote extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Row(
@@ -451,14 +451,14 @@ class _Item extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         boxShadow: TastyShadows.ambient,
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         child: InkWell(
-          borderRadius: TastyRadii.xlRadius,
+          borderRadius: TastyRadii.cardRadius,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -488,7 +488,7 @@ class _Item extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: ClipRRect(
-                            borderRadius: TastyRadii.xlRadius,
+                            borderRadius: TastyRadii.cardRadius,
                             child: Image.network(
                               event.imageUrl!,
                               key: const Key('inbox-campaign-image'),

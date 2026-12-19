@@ -63,11 +63,11 @@ class FavouritesScreen extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: TastySpacing.stackSm),
                   child: Material(
                     color: scheme.surfaceContainerLowest,
-                    borderRadius: TastyRadii.xlRadius,
+                    borderRadius: TastyRadii.cardRadius,
                     child: ListTile(
                       key: Key('favourite-${r.id}'),
-                      shape: RoundedRectangleBorder(borderRadius: TastyRadii.xlRadius),
-                      leading: Icon(Icons.storefront, color: scheme.primary),
+                      shape: RoundedRectangleBorder(borderRadius: TastyRadii.cardRadius),
+                      leading: Icon(Icons.storefront, color: scheme.onSurface),
                       title: Text(r.name),
                       subtitle: Text([r.cuisine, r.district].where((p) => p.isNotEmpty).join(' · ')),
                       trailing: IconButton(

@@ -14,7 +14,9 @@ import '../../models/restaurant.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import '../../widgets/restaurant_facts.dart';
-import '../../widgets/restaurant_row.dart' show RestaurantFactsLine;
+import '../../widgets/offer_label.dart';
+import '../../widgets/restaurant_cover.dart';
+import '../../widgets/restaurant_row.dart' show FavouriteHeart, RestaurantFactsLine, openRestaurant;
 import '../../widgets/placeholder_list.dart';
 import '../../widgets/tasty_brand_logos.dart';
 import '../../widgets/tasty_density.dart';
@@ -69,7 +71,7 @@ class HomeSectionHeader extends StatelessWidget {
             TextButton(
               onPressed: onSeeAll,
               style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
-              child: Text(tr('See All'), style: text.labelMedium?.copyWith(color: scheme.primary)),
+              child: Text(tr('See All'), style: text.labelMedium?.copyWith(color: scheme.onSurface)),
             ),
         ],
       ),
@@ -243,9 +245,9 @@ class _UsualCard extends StatelessWidget {
     return Material(
       key: Key('usual-${dish.itemId}'),
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: () => addUsualDish(context, dish),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -406,9 +408,9 @@ class _DealCard extends StatelessWidget {
     return Material(
       key: Key('home-deal-${r.id}'),
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: () {
           HapticFeedback.lightImpact();
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestaurantDetailScreen(restaurant: r)));
@@ -527,9 +529,9 @@ class _OrderAgainCard extends StatelessWidget {
     return Material(
       key: Key('order-again-${order.id}'),
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: () {
           HapticFeedback.mediumImpact();
           reorderOrder(context, order);
@@ -590,6 +592,115 @@ class _OrderAgainCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+/// "Popular near you" (Home 2027, restaurants in the first screen): up to
+/// eight restaurants that deliver to this address and can take an order
+/// now, the quickest to arrive first and, among those, the most reviewed.
+/// The list is already the server's answer for the customer's own location
+/// (only branches that reach it, each with its time to this spot), so
+/// nothing here guesses a distance. Hidden with fewer than two.
+class HomePopularNearYou extends StatelessWidget {
+  const HomePopularNearYou({super.key, this.onSeeAll});
+
+  /// "See all": the full list further down Home.
+  final VoidCallback? onSeeAll;
+
+  /// The order of the row: arrival time in 10-minute steps, then reviews,
+  /// then rating, then name, so the same list always gives the same row.
+  static List<Restaurant> pick(List<Restaurant> all) {
+    final open = all.where((r) => r.canOrder).toList()
+      ..sort((a, b) {
+        final byTime = (a.etaMinutes ~/ 10).compareTo(b.etaMinutes ~/ 10);
+        if (byTime != 0) return byTime;
+        final byReviews = b.reviewCount.compareTo(a.reviewCount);
+        if (byReviews != 0) return byReviews;
+        final byRating = b.rating.compareTo(a.rating);
+        if (byRating != 0) return byRating;
+        return a.name.compareTo(b.name);
+      });
+    return open.take(8).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final catalogue = CustomerServices.instance.catalogue;
+    return ListenableBuilder(
+      listenable: catalogue,
+      builder: (context, _) {
+        final picked = pick(catalogue.restaurants);
+        if (picked.length < 2) return const SizedBox.shrink();
+        const cardWidth = 240.0;
+        // Extra room at large type: the name, the facts and the offer wrap
+        // in a card 240 wide (Home at 320 px and 200%).
+        final height = _railHeight(context, cardWidth * 9 / 16 + 92) + (textScaleOf(context).clamp(1.0, 2.0) - 1.0) * 80;
+        return _section(
+          children: [
+            HomeSectionHeader(title: tr('Popular near you'), onSeeAll: onSeeAll),
+            const SizedBox(height: TastySpacing.stackMd),
+            SizedBox(
+              key: const Key('home-popular-near-you'),
+              height: height,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+                itemCount: picked.length,
+                separatorBuilder: (_, _) => const SizedBox(width: TastySpacing.stackMd),
+                itemBuilder: (context, i) => SizedBox(
+                  width: cardWidth,
+                  child: _PopularCard(restaurant: picked[i]),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// One restaurant in "Popular near you": its photo, then the name, the
+/// rating, time and fee line, and its best offer.
+class _PopularCard extends StatelessWidget {
+  const _PopularCard({required this.restaurant});
+
+  final Restaurant restaurant;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final r = restaurant;
+    return InkWell(
+      key: Key('home-popular-${r.id}'),
+      borderRadius: TastyRadii.mdRadius,
+      onTap: () => openRestaurant(context, r),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Takes whatever height the name, facts and offer leave, so large
+          // type shrinks the photo rather than overflowing the rail.
+          Expanded(
+            child: ClipRRect(
+              borderRadius: TastyRadii.mdRadius,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  RestaurantCover(restaurant: r, width: 480, showLogo: false),
+                  Positioned(top: 2, right: 2, child: FavouriteHeart(restaurant: r, onPhoto: true)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: TastySpacing.stackSm),
+          Text(r.name, style: text.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 2),
+          RestaurantFactsLine(restaurant: r),
+          if (r.offers.isNotEmpty) OfferLabel(offers: r.offers, maxLines: 2),
+        ],
       ),
     );
   }

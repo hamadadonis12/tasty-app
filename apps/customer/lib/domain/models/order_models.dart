@@ -362,6 +362,7 @@ class CustomerOrder {
     this.lateCancel,
     this.callsAllowedUntil,
     this.restaurantLogoUrl,
+    this.onTime,
   });
 
   factory CustomerOrder.fromJson(Map<String, dynamic> json) {
@@ -397,6 +398,7 @@ class CustomerOrder {
       // Until when the driver can be called in the app (docs/ops/in-app-calls.md).
       callsAllowedUntil: _parseDate(json['calls_allowed_until']),
       restaurantLogoUrl: _httpsOnly(json['restaurant_logo_url']),
+      onTime: OnTimePromise.fromJson(json['on_time']),
       // Ordered for later (G-124).
       scheduledFor: _parseDate(json['scheduled_for']),
       // The same time on the restaurant's clock (QA TL-052).
@@ -605,6 +607,9 @@ class CustomerOrder {
   /// The late rule on this order (plan S4), or null where it does not apply:
   /// not accepted yet, for later, collected at the counter, or over.
   final LateCancelRule? lateCancel;
+
+  /// The on-time promise for this order, or null when none applies.
+  final OnTimePromise? onTime;
   /// Until when the customer may call the order's driver in the app, by the
   /// rule the call endpoint uses (docs/ops/in-app-calls.md). Null when there
   /// is nobody to call: no driver yet, the driver was taken off the order,
@@ -1059,6 +1064,7 @@ class LoyaltyBalance {
     this.plusMember = false,
     this.plusEndsAt,
     this.challenge,
+    this.onTimeRule,
   });
 
   factory LoyaltyBalance.fromJson(Map<String, dynamic> json) => LoyaltyBalance(
@@ -1078,7 +1084,11 @@ class LoyaltyBalance {
         plusMember: (json['plus'] as Map?)?['member'] == true,
         plusEndsAt: _parseDate((json['plus'] as Map?)?['ends_at']),
         challenge: OrderChallengeProgress.fromJson(json['challenge']),
+        onTimeRule: OnTimeRule.fromJson(json['on_time']),
       );
+
+  /// The on-time promise rule, for checkout; null when it is off.
+  final OnTimeRule? onTimeRule;
 
   /// This month's order challenge, when it is on; null otherwise.
   final OrderChallengeProgress? challenge;
@@ -1280,4 +1290,46 @@ double? _toDoubleOrNull(Object? value) {
   if (value is num) return value.toDouble();
   if (value is String) return double.tryParse(value);
   return null;
+}
+
+
+/// The on-time promise as checkout shows it: late by more than
+/// [lateMinutes] after the promised time, [points] are added by themselves.
+class OnTimeRule {
+  const OnTimeRule({required this.lateMinutes, required this.points});
+
+  /// Null when the promise is off or the answer has none.
+  static OnTimeRule? fromJson(Object? raw) {
+    if (raw is! Map || raw['enabled'] != true) return null;
+    final points = (raw['points'] as num?)?.toInt() ?? 0;
+    if (points <= 0) return null;
+    return OnTimeRule(lateMinutes: (raw['late_minutes'] as num?)?.toInt() ?? 15, points: points);
+  }
+
+  final int lateMinutes;
+  final int points;
+}
+
+/// The on-time promise of one order: after [lateAfter] the customer gets
+/// [points]. [onTime] is null until it is delivered; [credited] once the
+/// points were given.
+class OnTimePromise {
+  const OnTimePromise({required this.lateAfter, required this.points, this.onTime, this.credited = false});
+
+  static OnTimePromise? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final lateAfter = DateTime.tryParse((raw['late_after'] as String?) ?? '');
+    if (lateAfter == null) return null;
+    return OnTimePromise(
+      lateAfter: lateAfter,
+      points: (raw['points'] as num?)?.toInt() ?? 0,
+      onTime: raw['on_time'] is bool ? raw['on_time'] as bool : null,
+      credited: raw['credited'] == true,
+    );
+  }
+
+  final DateTime lateAfter;
+  final int points;
+  final bool? onTime;
+  final bool credited;
 }

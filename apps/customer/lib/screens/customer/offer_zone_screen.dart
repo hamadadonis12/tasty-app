@@ -340,9 +340,9 @@ class _VoucherCard extends StatelessWidget {
     return Material(
       key: Key('offer-voucher-${code.code}'),
       color: scheme.secondaryContainer,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -383,16 +383,16 @@ class _MealDealCard extends StatelessWidget {
     return Material(
       key: Key('offer-meal-${deal.id}'),
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.lunch_dining_outlined, color: scheme.primary, size: 32),
+              Icon(Icons.lunch_dining_outlined, color: scheme.onSurface, size: 32),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -417,7 +417,7 @@ class _MealDealCard extends StatelessWidget {
                       spacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(formatMoney(deal.priceCentimes, deal.currency), style: text.titleSmall?.copyWith(color: scheme.primary)),
+                        Text(formatMoney(deal.priceCentimes, deal.currency), style: text.titleSmall?.copyWith(color: scheme.onSurface)),
                         if (deal.separatePriceCentimes > deal.priceCentimes)
                           Text(
                             formatMoney(deal.separatePriceCentimes, deal.currency),

@@ -380,10 +380,10 @@ class _SupportRequestsScreenState extends State<SupportRequestsScreen> {
             final r = requests[i];
             return Material(
               color: scheme.surfaceContainerLowest,
-              borderRadius: TastyRadii.xlRadius,
+              borderRadius: TastyRadii.cardRadius,
               child: ListTile(
                 key: Key('support-request-${r.id}'),
-                shape: RoundedRectangleBorder(borderRadius: TastyRadii.xlRadius),
+                shape: RoundedRectangleBorder(borderRadius: TastyRadii.cardRadius),
                 title: Text(supportTopicLabel(r.topic)),
                 subtitle: Text([
                   r.reference,

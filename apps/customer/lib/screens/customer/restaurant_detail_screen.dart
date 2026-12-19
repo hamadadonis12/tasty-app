@@ -468,6 +468,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     final text = Theme.of(context).textTheme;
     showModalBottomSheet<void>(
       context: context,
+      showDragHandle: false, // draws its own handle
       backgroundColor: scheme.surfaceContainerLowest,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xxl)),
@@ -500,7 +501,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                             : _r.rating >= i - 0.5
                                 ? Icons.star_half_rounded
                                 : Icons.star_outline_rounded,
-                        color: scheme.primary,
+                        color: TastyColors.star,
                         size: 28,
                       ),
                   ],
@@ -578,6 +579,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     final text = Theme.of(context).textTheme;
     showModalBottomSheet<void>(
       context: context,
+      showDragHandle: false, // draws its own handle
       backgroundColor: scheme.surfaceContainerLowest,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -759,7 +761,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                   padding: const EdgeInsets.all(TastySpacing.gutterCard),
                   decoration: BoxDecoration(
                     color: scheme.surfaceContainerLowest,
-                    borderRadius: TastyRadii.xlRadius,
+                    borderRadius: TastyRadii.cardRadius,
                     boxShadow: TastyShadows.ambient,
                   ),
                   child: Column(
@@ -873,7 +875,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                           Row(
                             key: const Key('restaurant-scheduling'),
                             children: [
-                              Icon(Icons.event_available, size: 20, color: scheme.primary),
+                              Icon(Icons.event_available, size: 20, color: scheme.onSurface),
                               const SizedBox(width: TastySpacing.stackSm),
                               Expanded(
                                 child: Text(
@@ -1132,8 +1134,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                     ),
                   ),
                   for (final item in _byCategory[_order[s]]!) ...[
+                    // Flat rows with a hairline between them (design
+                    // benchmark, Dec 2026), not a stack of cards.
                     _MenuItemTile(item: item, restaurant: shown, scheduling: _scheduling),
-                    const SizedBox(height: TastySpacing.gutterCard),
                   ],
                 ],
               ],
@@ -1328,7 +1331,7 @@ class _ReviewsPanel extends StatelessWidget {
                       : value >= i - 0.5
                           ? Icons.star_half_rounded
                           : Icons.star_outline_rounded,
-                  color: scheme.primary,
+                  color: TastyColors.star,
                   size: size,
                 ),
             ],
@@ -1428,7 +1431,7 @@ class _ReviewCard extends StatelessWidget {
         padding: const EdgeInsets.all(TastySpacing.stackMd),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLowest,
-          borderRadius: TastyRadii.xlRadius,
+          borderRadius: TastyRadii.cardRadius,
           boxShadow: TastyShadows.ambient,
         ),
         child: Column(
@@ -1602,10 +1605,10 @@ class _InfoTile extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.12),
+                    color: scheme.onSurface.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(icon, color: scheme.primary, size: 20),
+                  child: Icon(icon, color: scheme.onSurface, size: 20),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1694,16 +1697,14 @@ class _MenuItemTile extends StatelessWidget {
     // The "+" straight on the row (plan R1), while the dish can be ordered.
     final canAdd = unavailable == null && (restaurant.canOrder || scheduling);
     return Material(
-      color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      color: Colors.transparent,
       child: InkWell(
         key: Key('menu-item-${item.id}'),
-        borderRadius: TastyRadii.xlRadius,
         onTap: () => _open(context),
         child: Container(
+          key: Key('menu-item-row-${item.id}'),
           decoration: BoxDecoration(
-            borderRadius: TastyRadii.xlRadius,
-            boxShadow: TastyShadows.ambient,
+            border: Border(bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6), width: 0.5)),
           ),
           // Use IntrinsicHeight so the image clip lines up with the text
           // column without forcing a Row.stretch inside a Sliver (which
@@ -1713,7 +1714,7 @@ class _MenuItemTile extends StatelessWidget {
               children: [
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.all(TastySpacing.stackMd),
+                    padding: const EdgeInsets.fromLTRB(0, 14, 12, 14),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -1783,7 +1784,7 @@ class _MenuItemTile extends StatelessWidget {
                             Text(
                               formatFc(item.price.round()),
                               style: text.titleSmall?.copyWith(
-                                color: scheme.primary,
+                                color: scheme.onSurface,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -1805,17 +1806,17 @@ class _MenuItemTile extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
                   child: SizedBox(
-                    width: 120,
+                    width: 96,
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
                         ClipRRect(
-                          borderRadius: TastyRadii.lgRadius,
+                          borderRadius: TastyRadii.smRadius,
                           child: SizedBox(
-                            width: 120,
-                            height: 120,
+                            width: 96,
+                            height: 96,
                             child: DishPhoto(path: item.image, logoAsset: restaurant.logoAsset),
                           ),
                         ),

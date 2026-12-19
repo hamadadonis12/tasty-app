@@ -156,10 +156,24 @@ Route<dynamic>? _menuRouteBelow(BuildContext context, CartController cart) {
 /// in the bag yet. Nothing from another restaurant, nothing paid for.
 List<MenuItem> alsoLikeFrom(Restaurant restaurant, List<CartItem> bag) {
   final inBag = {for (final line in bag) ?line.menuItemId};
-  return [
-    for (final item in restaurant.menu)
-      if (item.available && !inBag.contains(item.id) && _drinkOrDessert(item.category)) item,
-  ].take(3).toList();
+  final byId = {for (final item in restaurant.menu) item.id: item};
+  final picked = <MenuItem>[];
+  void take(MenuItem? item) {
+    if (item == null || !item.available || inBag.contains(item.id) || picked.contains(item)) return;
+    if (picked.length < 3) picked.add(item);
+  }
+
+  // First what customers really ordered with what is in the bag (the
+  // server's "often ordered with"), then drinks and desserts.
+  for (final line in bag) {
+    for (final id in byId[line.menuItemId]?.oftenWith ?? const <String>[]) {
+      take(byId[id]);
+    }
+  }
+  for (final item in restaurant.menu) {
+    if (_drinkOrDessert(item.category)) take(item);
+  }
+  return picked;
 }
 
 /// A category of drinks or desserts, in English or French ("Boissons",
@@ -379,9 +393,11 @@ class _CartScreenState extends State<CartScreen> {
                       ),
                     );
                   },
+                  // The same orange main button as the dish sheet and
+                  // checkout (design benchmark, Dec 2026: one main style).
                   style: FilledButton.styleFrom(
-                    backgroundColor: TastyColors.brandInk,
-                    foregroundColor: Colors.white,
+                    backgroundColor: TastyColors.primary,
+                    foregroundColor: TastyColors.onPrimary,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
                   child: Row(
@@ -392,7 +408,7 @@ class _CartScreenState extends State<CartScreen> {
                           tr('Checkout'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: text.titleSmall?.copyWith(color: Colors.white),
+                          style: text.titleSmall?.copyWith(color: TastyColors.onPrimary),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -405,7 +421,7 @@ class _CartScreenState extends State<CartScreen> {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: TastyColors.brandOrange,
+                            color: TastyColors.onPrimary.withValues(alpha: 0.10),
                             borderRadius: TastyRadii.fullRadius,
                           ),
                           child: FittedBox(
@@ -497,7 +513,7 @@ class _AlsoLike extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: TastySpacing.stackSm),
-        Semantics(header: true, child: Text(tr('You may also like'), style: text.titleMedium)),
+        Semantics(header: true, child: Text(tr('Often ordered with'), style: text.titleMedium)),
         const SizedBox(height: TastySpacing.stackSm),
         for (final item in items)
           Padding(
@@ -531,14 +547,14 @@ class _AlsoLike extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleSmall),
-                            Text(formatFc(item.price.round()), style: text.labelMedium?.copyWith(color: scheme.primary)),
+                            Text(formatFc(item.price.round()), style: text.labelMedium?.copyWith(color: scheme.onSurface)),
                           ],
                         ),
                       ),
                       const SizedBox(width: 8),
                       Icon(
                         Icons.add_circle_outline,
-                        color: scheme.primary,
+                        color: scheme.onSurface,
                         semanticLabel: tr('Add {item} to your bag', {'item': item.name}),
                       ),
                     ],
@@ -636,19 +652,19 @@ class _LineRow extends StatelessWidget {
       background: Container(
         alignment: AlignmentDirectional.centerEnd,
         padding: const EdgeInsets.symmetric(horizontal: TastySpacing.gutterCard),
-        decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: TastyRadii.xlRadius),
+        decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: TastyRadii.cardRadius),
         child: Icon(Icons.delete_outline, color: scheme.onErrorContainer),
       ),
       child: Material(
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
       key: Key('bag-line-$index'),
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       onTap: () => editBagLine(context, item),
       child: Container(
       decoration: BoxDecoration(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         boxShadow: TastyShadows.ambient,
       ),
       padding: const EdgeInsets.all(10),
@@ -696,12 +712,12 @@ class _LineRow extends StatelessWidget {
                 if (!item.isCombo)
                   Text(
                     tr('Tap to change'),
-                    style: text.labelSmall?.copyWith(color: scheme.primary),
+                    style: text.labelSmall?.copyWith(color: scheme.onSurface),
                   ),
                 const SizedBox(height: 4),
                 Text(
                   formatFc(item.lineTotal.round()),
-                  style: text.titleSmall?.copyWith(color: scheme.primary),
+                  style: text.titleSmall?.copyWith(color: scheme.onSurface),
                 ),
               ],
             ),

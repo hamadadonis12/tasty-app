@@ -261,7 +261,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                               // A brand-orange wash from the theme: the fixed light
                               // peach was a bright pill on the dark-mode card.
                               decoration: BoxDecoration(
-                                color: scheme.primary.withValues(alpha: 0.18),
+                                color: scheme.onSurface.withValues(alpha: 0.18),
                                 borderRadius: TastyRadii.fullRadius,
                               ),
                               child: Text(
@@ -505,7 +505,7 @@ class _Group extends StatelessWidget {
           Container(
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLowest,
-              borderRadius: TastyRadii.xlRadius,
+              borderRadius: TastyRadii.cardRadius,
               boxShadow: TastyShadows.ambient,
             ),
             clipBehavior: Clip.antiAlias,
@@ -675,7 +675,7 @@ class _Stat extends StatelessWidget {
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: text.titleLarge?.copyWith(color: scheme.primary),
+          style: text.titleLarge?.copyWith(color: scheme.onSurface),
         ),
         Text(
           label,

@@ -251,6 +251,16 @@ void main() {
       expect(banners.carousel[2].target.promoCode, 'BURGER10');
       expect(banners.pickedForYou.single.restaurant?.cuisines.single.code, 'desserts');
       expect(banners.pickedForYou.single.imageFor(600), isNull);
+      // No tracking card in this answer; one when the server sends it.
+      expect(banners.orderTracking, isEmpty);
+      final withTracking = PromotedBanners.fromJson({
+        ..._adsJson(),
+        'order_tracking': [
+          {'id': 'ad-9', 'title': 'Dessert after lunch?', 'placement': 'order_tracking', 'target': {'type': 'cuisine', 'cuisine_code': 'desserts'}},
+        ],
+      });
+      expect(withTracking.orderTracking.single.id, 'ad-9');
+      expect(withTracking.isEmpty, isFalse);
     });
 
     group('the controller', () {

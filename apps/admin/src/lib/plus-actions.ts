@@ -188,6 +188,13 @@ export async function savePointsRules(_s: PlusResult | null, form: FormData): Pr
     return refuse("plus.checkNumbers");
   }
 
+  // The on-time promise: minutes late before the points, and how many.
+  const lateMinutes = form.has("on_time_late_minutes") ? whole(form, "on_time_late_minutes") : null;
+  const latePoints = form.has("on_time_points") ? whole(form, "on_time_points") : null;
+  if (form.has("on_time_late_minutes") && (lateMinutes === null || lateMinutes < 5 || lateMinutes > 120 || latePoints === null || latePoints < 1)) {
+    return refuse("plus.checkNumbers");
+  }
+
   return send(form, "/admin/loyalty-programme", "PATCH", {
     enabled: on(form, "enabled"),
     points_per_1000_fc: numbers.points_per_1000_fc,
@@ -205,5 +212,6 @@ export async function savePointsRules(_s: PlusResult | null, form: FormData): Pr
       free_delivery_voucher: { enabled: on(form, "voucher_enabled"), points: numbers.voucher_points, valid_days: numbers.voucher_days },
     },
     ...(form.has("challenge_milestones") ? { challenge: { enabled: on(form, "challenge_enabled"), milestones } } : {}),
+    ...(form.has("on_time_late_minutes") ? { on_time: { enabled: on(form, "on_time_enabled"), late_minutes: lateMinutes, points: latePoints } } : {}),
   }, "ops.saved", ["/points-rules"]);
 }

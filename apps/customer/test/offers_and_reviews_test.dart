@@ -113,7 +113,11 @@ void main() {
       await guestBrowsingSession(backend);
       await pump(tester, const ImmersiveHomeScreen());
       expect(find.byKey(const Key('offer-label-r-burger')), findsNothing);
-      expect(find.byIcon(Icons.local_offer_outlined), findsNothing);
+      // The Offers chip on the filter bar uses this icon; a row must not.
+      expect(
+        find.descendant(of: find.byKey(const Key('restaurant-row-r-burger')), matching: find.byIcon(Icons.local_offer_outlined)),
+        findsNothing,
+      );
 
       await pump(tester, RestaurantDetailScreen(restaurant: await burgerLab()));
       expect(find.byKey(const Key('restaurant-offer-label')), findsNothing);

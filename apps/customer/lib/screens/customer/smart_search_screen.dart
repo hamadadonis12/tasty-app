@@ -409,7 +409,7 @@ class _IdleState extends StatelessWidget {
             // Find My Craving lives here now that Home is one list (plan
             // F2): the place to go when you do not know what you want.
             Material(
-              color: scheme.primary.withValues(alpha: 0.12),
+              color: scheme.onSurface.withValues(alpha: 0.12),
               borderRadius: TastyRadii.lgRadius,
               child: InkWell(
                 key: const Key('search-find-my-craving'),
@@ -424,7 +424,7 @@ class _IdleState extends StatelessWidget {
                     padding: const EdgeInsets.all(TastySpacing.stackMd),
                     child: Row(
                       children: [
-                        Icon(Icons.auto_awesome, color: scheme.primary),
+                        Icon(Icons.auto_awesome, color: scheme.onSurface),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -566,9 +566,9 @@ class _ResultTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         child: InkWell(
-          borderRadius: TastyRadii.xlRadius,
+          borderRadius: TastyRadii.cardRadius,
           onTap: () {
             HapticFeedback.selectionClick();
             onOpen();
@@ -591,7 +591,7 @@ class _ResultTile extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(TastySpacing.stackMd),
             decoration: BoxDecoration(
-              borderRadius: TastyRadii.xlRadius,
+              borderRadius: TastyRadii.cardRadius,
               boxShadow: TastyShadows.ambient,
             ),
             child: Row(
@@ -602,7 +602,7 @@ class _ResultTile extends StatelessWidget {
                   ),
                   child: Icon(
                     isRestaurant ? Icons.storefront : Icons.local_dining,
-                    color: scheme.primary,
+                    color: scheme.onSurface,
                   ),
                 ),
                 const SizedBox(width: TastySpacing.stackMd),
@@ -644,13 +644,13 @@ class _ResultTile extends StatelessWidget {
                           Icon(
                             Icons.star_rounded,
                             size: 16,
-                            color: scheme.primary,
+                            color: TastyColors.star,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             '${hit.restaurant.rating}',
                             style: text.titleSmall?.copyWith(
-                              color: scheme.primary,
+                              color: scheme.onSurface,
                             ),
                           ),
                         ],
@@ -658,7 +658,7 @@ class _ResultTile extends StatelessWidget {
                     else if (!isRestaurant)
                       Text(
                         formatFc(hit.dish!.price.round()),
-                        style: text.titleSmall?.copyWith(color: scheme.primary),
+                        style: text.titleSmall?.copyWith(color: scheme.onSurface),
                       ),
                   ],
                 ),

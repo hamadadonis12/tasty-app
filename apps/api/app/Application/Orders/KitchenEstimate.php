@@ -54,12 +54,16 @@ final class KitchenEstimate
         $ready = now()->addMinutes($minutes);
         $pickup = ($order->getAttribute('fulfilment') ?? 'delivery') === 'pickup';
 
+        $arrival = $pickup
+            ? null
+            : $ready->copy()->addMinutes($this->scheduling->travelMinutes($order->branch, $this->dropoffCell($order), false));
         $order->forceFill([
             'preparation_minutes' => $minutes,
             'estimated_ready_at' => $ready,
-            'estimated_arrival_at' => $pickup
-                ? null
-                : $ready->copy()->addMinutes($this->scheduling->travelMinutes($order->branch, $this->dropoffCell($order), false)),
+            'estimated_arrival_at' => $arrival,
+            // The first arrival time given is the promise (on-time promise):
+            // later estimates move the window, never the promise.
+            'promised_arrival_at' => $order->getAttribute('promised_arrival_at') ?? $arrival,
         ])->save();
 
         // Every screen showing the order reads it again; the lock-screen card

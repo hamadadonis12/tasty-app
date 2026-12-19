@@ -84,5 +84,13 @@ return [
             'enabled' => false,
             'milestones' => '',
         ],
+        // The on-time promise: when a delivered order arrives more than
+        // late_minutes after the arrival time first promised, the customer
+        // gets these points automatically. Off by default.
+        'on_time' => [
+            'enabled' => false,
+            'late_minutes' => 15,
+            'points' => 200,
+        ],
     ],
 ];

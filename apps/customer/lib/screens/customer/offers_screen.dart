@@ -129,9 +129,9 @@ class DealRestaurantRow extends StatelessWidget {
     return Material(
       key: Key('deal-${r.id}'),
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: () {
           HapticFeedback.lightImpact();
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestaurantDetailScreen(restaurant: r)));
@@ -221,7 +221,7 @@ Future<void> showDealSheet(BuildContext context, RestaurantDeal deal, {Restauran
           children: [
             Text(
               deal.headline.isEmpty ? dealLabel(deal) : deal.headline,
-              style: text.headlineSmall?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800),
+              style: text.headlineSmall?.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w800),
             ),
             if (restaurant != null) ...[
               const SizedBox(height: 4),

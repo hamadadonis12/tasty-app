@@ -82,7 +82,7 @@ class RestaurantFactsLine extends StatelessWidget {
       final part = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.star_rounded, size: 16, color: scheme.primary),
+          Icon(Icons.star_rounded, size: 16, color: TastyColors.star),
           const SizedBox(width: 2),
           // Wraps rather than overflows at large text on a narrow phone.
           Flexible(child: Text(value, style: text)),
@@ -166,12 +166,12 @@ class RestaurantMark extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: scheme.primary.withValues(alpha: 0.15),
+        color: scheme.onSurface.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(size * 0.28),
       ),
       child: Text(
         restaurant.name.trim().isEmpty ? '?' : restaurant.name.trim().characters.first.toUpperCase(),
-        style: Theme.of(context).textTheme.titleLarge?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800),
+        style: Theme.of(context).textTheme.titleLarge?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w800),
       ),
     );
     final url = restaurant.logoUrl;
@@ -285,14 +285,14 @@ class RestaurantRow extends StatelessWidget {
     return Material(
       key: Key('restaurant-row-${restaurant.id}'),
       color: Colors.transparent,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: () => openRestaurant(context, restaurant),
         child: Container(
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLowest,
-            borderRadius: TastyRadii.xlRadius,
+            borderRadius: TastyRadii.cardRadius,
             boxShadow: TastyShadows.ambient,
           ),
           padding: const EdgeInsets.all(10),
@@ -370,14 +370,14 @@ class RestaurantCard extends StatelessWidget {
     return Material(
       key: Key('restaurant-card-${restaurant.id}'),
       color: Colors.transparent,
-      borderRadius: TastyRadii.xlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.xlRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: () => openRestaurant(context, restaurant),
         child: Container(
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLowest,
-            borderRadius: TastyRadii.xlRadius,
+            borderRadius: TastyRadii.cardRadius,
             boxShadow: TastyShadows.ambient,
           ),
           clipBehavior: Clip.antiAlias,
@@ -385,8 +385,10 @@ class RestaurantCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Shorter than 16:9 (design benchmark, Dec 2026): about two
+              // restaurants show on a phone screen instead of one.
               AspectRatio(
-                aspectRatio: 16 / 9,
+                aspectRatio: 2 / 1,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -398,11 +400,11 @@ class RestaurantCard extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.all(TastySpacing.stackMd),
+                padding: const EdgeInsets.all(12),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    RestaurantMark(restaurant: restaurant, size: 48),
+                    RestaurantMark(restaurant: restaurant, size: 44),
                     const SizedBox(width: TastySpacing.stackSm),
                     Expanded(
                       child: Column(

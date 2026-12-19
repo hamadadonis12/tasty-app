@@ -177,7 +177,7 @@ class CombosSection extends StatelessWidget {
         Text(
           tr('Save {amount}', {'amount': formatMoney(saving, currency)}),
           key: Key('combo-saving-${combo.id}'),
-          style: text.labelSmall?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700),
+          style: text.labelSmall?.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w700),
         ),
       ];
     }

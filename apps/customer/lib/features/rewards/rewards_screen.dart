@@ -182,7 +182,7 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                     child: Container(
                       key: const Key('points-expiring'),
                       padding: const EdgeInsets.all(TastySpacing.stackMd),
-                      decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: TastyRadii.xlRadius),
+                      decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: TastyRadii.cardRadius),
                       child: Row(
                         children: [
                           Icon(Icons.hourglass_bottom, color: scheme.onErrorContainer),
@@ -211,7 +211,7 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                     clipBehavior: Clip.antiAlias,
                     child: ListTile(
                       key: const Key('rewards-my-codes'),
-                      leading: Icon(Icons.local_offer_outlined, color: scheme.primary),
+                      leading: Icon(Icons.local_offer_outlined, color: scheme.onSurface),
                       title: Text(tr('My codes')),
                       subtitle: Text(tr('Discount codes you can use now')),
                       trailing: const Icon(Icons.chevron_right),
@@ -421,10 +421,10 @@ class _WhatPointsBuyState extends State<_WhatPointsBuy> {
             padding: const EdgeInsets.only(top: TastySpacing.stackSm),
             child: Material(
               color: scheme.surfaceContainerLow,
-              borderRadius: TastyRadii.xlRadius,
+              borderRadius: TastyRadii.cardRadius,
               child: ListTile(
                 key: const Key('points-voucher-option'),
-                leading: Icon(Icons.pedal_bike, color: scheme.primary),
+                leading: Icon(Icons.pedal_bike, color: scheme.onSurface),
                 title: Text(tr('Free-delivery voucher')),
                 subtitle: Text(tr('{points}, valid {days} days', {'points': formatPoints(option.points), 'days': option.validDays ?? 30})),
                 trailing: FilledButton(
@@ -463,7 +463,7 @@ class _Line extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: scheme.primary),
+          Icon(icon, size: 18, color: scheme.onSurface),
           const SizedBox(width: 8),
           Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium)),
         ],
@@ -491,7 +491,7 @@ class _ChallengeCard extends StatelessWidget {
         padding: const EdgeInsets.all(TastySpacing.stackMd),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLowest,
-          borderRadius: TastyRadii.xlRadius,
+          borderRadius: TastyRadii.cardRadius,
           border: Border.all(color: scheme.outlineVariant),
         ),
         child: Column(
@@ -499,7 +499,7 @@ class _ChallengeCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.emoji_events_outlined, color: scheme.primary),
+                Icon(Icons.emoji_events_outlined, color: scheme.onSurface),
                 const SizedBox(width: 8),
                 Expanded(child: Text(tr('This month\'s challenge'), style: text.titleSmall)),
                 Text(

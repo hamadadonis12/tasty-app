@@ -287,7 +287,7 @@ class _Bubble extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 320),
         decoration: BoxDecoration(
           color: mine ? scheme.primary : scheme.surfaceContainerHigh,
-          borderRadius: TastyRadii.xlRadius,
+          borderRadius: TastyRadii.cardRadius,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
