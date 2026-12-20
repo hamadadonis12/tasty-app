@@ -420,7 +420,6 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     final failure = _tracking.deliveryFailureMessage;
 
     return [
-      if (widget.justPlaced) _placed(context, order),
       // Delivered: a tick, the time, the photo, points, rating, tip and
       // "Order again" (plan T5).
       if (order.status == 'delivered') ...[
@@ -970,51 +969,6 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     return markers;
   }
 
-  /// The confirmation shown after placing.
-  ///
-  /// It names the order and its current stage - the same label the status
-  /// card below shows, rebuilt on every tracking update. It used to say "is
-  /// with the restaurant" for ever, so once a driver had arrived the banner
-  /// and the card contradicted each other.
-  Widget _placed(BuildContext context, CustomerOrder order) {
-    final scheme = Theme.of(context).colorScheme;
-    final cancelled = _tracking.order?.status == 'cancelled';
-
-    return Container(
-      key: const Key('tracking-just-placed'),
-      margin: const EdgeInsets.only(bottom: TastySpacing.gutterCard),
-      padding: const EdgeInsets.all(TastySpacing.stackMd),
-      decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        borderRadius: TastyRadii.cardRadius,
-      ),
-      child: Row(
-        children: [
-          Icon(
-            cancelled ? Icons.cancel_outlined : Icons.check_circle,
-            color: scheme.onPrimaryContainer,
-          ),
-          const SizedBox(width: TastySpacing.stackSm),
-          Expanded(
-            child: Text(
-              // The backend's reference, which is the one the restaurant and
-              // the driver can both look up, and the stage the card shows.
-              tr('Order {reference} · {status}', {
-                'reference': order.reference,
-                'status': _tracking.statusLabel,
-              }),
-              key: const Key('tracking-just-placed-text'),
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: scheme.onPrimaryContainer),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _status(BuildContext context, CustomerOrder order) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
@@ -1070,7 +1024,14 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               ),
             if (arrival.isOnTime && !late) ...[
               const SizedBox(height: 4),
-              _chip(context, const Key('tracking-on-time'), tr('On time'), scheme.primaryContainer, scheme.onPrimaryContainer),
+              _chip(
+                context,
+                const Key('tracking-on-time'),
+                tr('On time'),
+                // The same green as the live-order card on the other screens.
+                Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E4D2B) : const Color(0xFFE3F4E8),
+                Theme.of(context).brightness == Brightness.dark ? const Color(0xFFA6E3B5) : const Color(0xFF1B6B34),
+              ),
             ] else if (late) ...[
               const SizedBox(height: 4),
               _chip(context, const Key('tracking-late'), tr('Running late'), scheme.errorContainer, scheme.onErrorContainer),
@@ -1127,10 +1088,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                   _tracking.failure != null
                       ? (updated == null
                           ? tr('Last update unavailable · reconnecting')
-                          : tr('Last update {time} · reconnecting', {'time': _time(updated)}))
+                          : tr('Last update {time} · reconnecting', {'time': _time(CityClock.wall(updated))}))
                       : (updated == null
                           ? tr('Updated just now')
-                          : tr('Updated {time}', {'time': _time(updated)})),
+                          : tr('Updated {time}', {'time': _time(CityClock.wall(updated))})),
                   key: const Key('tracking-freshness'),
                   style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                 ),
