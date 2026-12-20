@@ -95,7 +95,7 @@ class _OfferZoneScreenState extends State<OfferZoneScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _visible = TickerMode.of(context);
+    _visible = TickerMode.valuesOf(context).enabled;
     if (_visible) _onAccountChanged();
   }
 

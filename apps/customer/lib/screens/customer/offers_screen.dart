@@ -8,6 +8,7 @@ import '../../features/catalogue/branch_state_label.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/session/customer_session.dart';
 import '../../l10n/tr.dart';
+import '../../widgets/sheet_header.dart';
 import '../../models/restaurant.dart';
 import '../../widgets/restaurant_facts.dart';
 import '../../widgets/restaurant_row.dart' show RestaurantFactsLine;
@@ -219,10 +220,7 @@ Future<void> showDealSheet(BuildContext context, RestaurantDeal deal, {Restauran
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              deal.headline.isEmpty ? dealLabel(deal) : deal.headline,
-              style: text.headlineSmall?.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w800),
-            ),
+            SheetHeader(title: deal.headline.isEmpty ? dealLabel(deal) : deal.headline),
             if (restaurant != null) ...[
               const SizedBox(height: 4),
               Text(tr('At {restaurant}', {'restaurant': restaurant.name}), style: text.bodyMedium),

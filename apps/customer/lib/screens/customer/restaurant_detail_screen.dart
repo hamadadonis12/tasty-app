@@ -34,6 +34,7 @@ import '../../state/cart_controller.dart';
 import 'customize_order_screen.dart';
 import 'offers_screen.dart' show showDealSheet;
 import '../../l10n/tr.dart';
+import '../../widgets/sheet_header.dart';
 import '../../services/analytics.dart';
 
 /// `restaurant_detail` — parallax hero → sticky tab bar (Menu / Reviews /
@@ -486,7 +487,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                 decoration: BoxDecoration(color: scheme.outlineVariant, borderRadius: TastyRadii.fullRadius),
               ),
               const SizedBox(height: TastySpacing.stackMd),
-              Text(tr('Ratings'), style: text.titleLarge),
+              SheetHeader(title: tr('Ratings')),
               const SizedBox(height: TastySpacing.stackMd),
               Text(_r.rating.toStringAsFixed(1), key: const Key('rating-average'), style: text.displaySmall?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),

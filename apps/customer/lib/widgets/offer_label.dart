@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../domain/models/browse_models.dart';
 import '../l10n/tr.dart';
+import 'sheet_header.dart';
 import 'restaurant_facts.dart';
 
 /// The offer label on a restaurant row and in the menu header
@@ -114,7 +115,7 @@ Future<void> showOffersSheet(BuildContext context, List<StorefrontOffer> offers,
               ),
             ),
             const SizedBox(height: TastySpacing.stackMd),
-            Text(tr('Offers'), style: text.titleLarge),
+            SheetHeader(title: tr('Offers')),
             if (restaurantName != null)
               Text(tr('At {restaurant}', {'restaurant': restaurantName}), style: text.bodyMedium),
             const SizedBox(height: TastySpacing.stackSm),

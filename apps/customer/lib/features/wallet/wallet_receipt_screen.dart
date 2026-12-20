@@ -129,7 +129,7 @@ class WalletReceiptScreen extends StatelessWidget {
         Center(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(color: dark ? const Color(0xFF173222) : const Color(0xFFE3F4E8), borderRadius: BorderRadius.circular(8)),
+            decoration: BoxDecoration(color: dark ? const Color(0xFF173222) : const Color(0xFFE3F4E8), borderRadius: BorderRadius.circular(999)),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
