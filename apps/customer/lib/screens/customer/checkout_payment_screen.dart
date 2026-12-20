@@ -30,6 +30,7 @@ import '../../state/cart_controller.dart';
 import 'cart_screen.dart';
 import 'delivery_address_setup_screen.dart';
 import '../../l10n/tr.dart';
+import '../../widgets/sheet_header.dart';
 import '../../widgets/on_time_banner.dart';
 import '../../services/analytics.dart';
 
@@ -782,7 +783,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
             key: const Key('slot-sheet'),
             padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 0, TastySpacing.marginPage, TastySpacing.marginPage),
             children: [
-              Text(tr('Choose a time'), style: Theme.of(sheetContext).textTheme.titleMedium),
+              SheetHeader(title: tr('Choose a time')),
               // Slots are on the restaurant's clock; said when the phone
               // keeps another (QA TL-052).
               if ((slots.otherClockCity ?? '').isNotEmpty)

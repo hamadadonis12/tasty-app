@@ -40,7 +40,7 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_started && TickerMode.of(context)) {
+    if (!_started && TickerMode.valuesOf(context).enabled) {
       _started = true;
       CustomerServices.instance.rewards.load();
     }

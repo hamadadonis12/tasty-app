@@ -2,6 +2,7 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/tr.dart';
+import '../../widgets/sheet_header.dart';
 import '../../state/app_state.dart';
 import '../../widgets/tasty_brand_logos.dart';
 import '../session/customer_services.dart';
@@ -80,8 +81,8 @@ class _WalletScreenState extends State<WalletScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tr('About the wallet'), style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: TastySpacing.stackSm),
+                SheetHeader(title: tr('About the wallet')),
+                const SizedBox(height: TastySpacing.stackMd),
                 Text(tr('Pay for orders with your balance. Refunds come back here, and you can add money from mobile money or a card.'), style: text.bodyMedium),
               ],
             ),

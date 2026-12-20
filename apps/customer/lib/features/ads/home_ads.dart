@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../domain/models/ad_models.dart';
 import '../../l10n/tr.dart';
+import '../../widgets/sheet_header.dart';
 import '../../models/restaurant.dart';
 import '../../screens/customer/category_restaurants_screen.dart';
 import '../../screens/customer/explore_categories_screen.dart';
@@ -434,7 +435,7 @@ void _showPromoCode(BuildContext context, String code, String title) {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: text.titleMedium),
+              SheetHeader(title: title),
               const SizedBox(height: TastySpacing.stackMd),
               Text(tr('Promo code'), style: text.labelMedium),
               SelectableText(code, key: const Key('ad-promo-code'), style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),

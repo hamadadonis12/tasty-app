@@ -1292,5 +1292,12 @@
   "menu.wasPriceOf": "Price before discount for {item}",
   "menu.wasPriceNone": "None",
   "menu.wasPriceHelp": "Shown crossed out next to the price. Leave empty for no discount.",
-  "menu.wasPriceAbove": "Must be higher than the price."
+  "menu.wasPriceAbove": "Must be higher than the price.",
+  "pass.readyBy": "Ready by {time}",
+  "pass.minutesLeft": "{minutes} min left",
+  "pass.lateBy": "Late by {minutes} min",
+  "pass.driverArrives": "{name} arrives {time}",
+  "pass.suggested": "Suggested from your recent orders at this hour",
+  "order.readyBy": "Ready by (kitchen estimate)",
+  "order.promisedArrival": "Promised to the customer"
 }

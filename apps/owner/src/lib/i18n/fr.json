@@ -1292,5 +1292,12 @@
   "menu.wasPriceOf": "Prix avant remise pour {item}",
   "menu.wasPriceNone": "Aucun",
   "menu.wasPriceHelp": "Affiché barré à côté du prix. Laissez vide s'il n'y a pas de remise.",
-  "menu.wasPriceAbove": "Doit être supérieur au prix."
+  "menu.wasPriceAbove": "Doit être supérieur au prix.",
+  "pass.readyBy": "Prête à {time}",
+  "pass.minutesLeft": "Encore {minutes} min",
+  "pass.lateBy": "En retard de {minutes} min",
+  "pass.driverArrives": "{name} arrive à {time}",
+  "pass.suggested": "Proposé d’après vos commandes récentes à cette heure",
+  "order.readyBy": "Prête à (estimation cuisine)",
+  "order.promisedArrival": "Promis au client"
 }

@@ -42440,6 +42440,18 @@ export interface operations {
                             auto_accepted_at: string | null;
                             preparation_minutes: unknown;
                             ready_at: string | null;
+                            /**
+                             * @description When the kitchen said it would be ready (KitchenEstimate): the
+                             *     ticket shows "Ready by" with a countdown.
+                             */
+                            estimated_ready_at: string | null;
+                            /** @description The arrival time first given to the customer, for the detail page. */
+                            promised_arrival_at: string | null;
+                            /**
+                             * @description A new order: the minutes to offer when accepting, from how long
+                             *     this branch took on similar orders (null: use the default).
+                             */
+                            suggested_preparation_minutes: string | null;
                             delivered_at: string | null;
                             total_centimes: number;
                             /**
@@ -42613,6 +42625,18 @@ export interface operations {
                             auto_accepted_at: string | null;
                             preparation_minutes: unknown;
                             ready_at: string | null;
+                            /**
+                             * @description When the kitchen said it would be ready (KitchenEstimate): the
+                             *     ticket shows "Ready by" with a countdown.
+                             */
+                            estimated_ready_at: string | null;
+                            /** @description The arrival time first given to the customer, for the detail page. */
+                            promised_arrival_at: string | null;
+                            /**
+                             * @description A new order: the minutes to offer when accepting, from how long
+                             *     this branch took on similar orders (null: use the default).
+                             */
+                            suggested_preparation_minutes: string | null;
                             delivered_at: string | null;
                             total_centimes: number;
                             /**
@@ -42781,6 +42805,18 @@ export interface operations {
                             auto_accepted_at: string | null;
                             preparation_minutes: unknown;
                             ready_at: string | null;
+                            /**
+                             * @description When the kitchen said it would be ready (KitchenEstimate): the
+                             *     ticket shows "Ready by" with a countdown.
+                             */
+                            estimated_ready_at: string | null;
+                            /** @description The arrival time first given to the customer, for the detail page. */
+                            promised_arrival_at: string | null;
+                            /**
+                             * @description A new order: the minutes to offer when accepting, from how long
+                             *     this branch took on similar orders (null: use the default).
+                             */
+                            suggested_preparation_minutes: string | null;
                             delivered_at: string | null;
                             total_centimes: number;
                             /**

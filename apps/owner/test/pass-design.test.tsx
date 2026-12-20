@@ -236,6 +236,32 @@ describe("a ticket's next step", () => {
     assert.equal(calls[0].args[4], undefined, "no preparation time sent for a later stage");
   });
 
+  it("starts at the branch's suggested time, to the minute, and says it is a suggestion", async () => {
+    view = await render(<stage.StageActions orderId="o-3" stages={["accepted"]} layout="ticket" preparationMinutes={19} suggested />);
+
+    assert.ok(button("Accept · 19 min"));
+    assert.match(view.get("[data-suggested-prep]").textContent ?? "", /Suggested from your recent orders/);
+    await click(view.get('button[aria-label="5 minutes more"]'));
+    assert.ok(button("Accept · 25 min"));
+  });
+
+  it("says nothing about a suggestion when it starts at the usual time", async () => {
+    view = await render(<stage.StageActions orderId="o-4" stages={["accepted"]} layout="ticket" preparationMinutes={15} />);
+
+    assert.equal(view.container.querySelector("[data-suggested-prep]"), null);
+  });
+
+  it("shows Ready by with the minutes left, then how late it is", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    view = await render(<ticket.ReadyBy at={new Date((now + 4 * 60) * 1000).toISOString()} label="16:05" renderedAt={now} />);
+    assert.match(view.container.textContent ?? "", /Ready by 16:05/);
+    assert.match(view.container.textContent ?? "", /4 min left/);
+    await view.unmount();
+
+    view = await render(<ticket.ReadyBy at={new Date((now - 3 * 60) * 1000).toISOString()} label="15:58" renderedAt={now} />);
+    assert.match(view.container.textContent ?? "", /Late by 3 min/);
+  });
+
   it("turns the clock amber, then tomato, as an order waits", () => {
     assert.equal(ticket.heat("new", 1, 20), "calm");
     assert.equal(ticket.heat("new", 4, 20), "warm");

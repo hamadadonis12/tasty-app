@@ -15,7 +15,7 @@ void main() {
           {'item_id': 'burger', 'name': 'Burger', 'quantity': 1},
           {'item_id': 'fries', 'name': 'Fries', 'quantity': 2},
         ],
-        if (separate != null) 'separate_price_centimes': separate,
+        'separate_price_centimes': ?separate,
         if (separate != null) 'saving_centimes': separate > price ? separate - price : 0,
       };
 

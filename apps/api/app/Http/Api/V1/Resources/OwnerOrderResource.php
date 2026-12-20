@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Resources;
 
 use App\Application\Orders\OrderAdjustments;
 use App\Application\Orders\OrderScheduling;
+use App\Application\Orders\PreparationSuggestion;
 use App\Domain\Accounts\Permission;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Disputes\DisputeReason;
@@ -50,6 +51,16 @@ final class OwnerOrderResource
             'auto_accepted_at' => $order->getAttribute('auto_accepted_at')?->toIso8601String(),
             'preparation_minutes' => $order->getAttribute('preparation_minutes'),
             'ready_at' => $order->ready_at?->toIso8601String(),
+            // When the kitchen said it would be ready (KitchenEstimate): the
+            // ticket shows "Ready by" with a countdown.
+            'estimated_ready_at' => $order->getAttribute('estimated_ready_at')?->toIso8601String(),
+            // The arrival time first given to the customer, for the detail page.
+            'promised_arrival_at' => $order->getAttribute('promised_arrival_at')?->toIso8601String(),
+            // A new order: the minutes to offer when accepting, from how long
+            // this branch took on similar orders (null: use the default).
+            'suggested_preparation_minutes' => $order->status === OrderStatus::Placed
+                ? app(PreparationSuggestion::class)->for($order)
+                : null,
             'delivered_at' => $order->delivered_at?->toIso8601String(),
             'total_centimes' => $order->total_centimes,
             // Paid, waiting, cash to collect, or owed back (audit NF-023).

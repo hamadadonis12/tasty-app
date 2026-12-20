@@ -6,7 +6,7 @@ import type { Locale } from "@/lib/i18n/translate";
 import { getT } from "@/lib/i18n/server";
 import type { OrderLine, OrderSummary } from "@/lib/types";
 import { StageActions } from "@/components/stage-actions";
-import { ArrivingTicket, BoardPainted, TicketTimer } from "@/components/pass-ticket";
+import { ArrivingTicket, BoardPainted, ReadyBy, TicketTimer } from "@/components/pass-ticket";
 import { Pill } from "@/components/ui";
 
 /** The moment each lane's clock counts from. */
@@ -156,6 +156,11 @@ function Ticket({
         <TicketTimer since={clockStart(column, order)} lane={column} prepMinutes={prepMinutes} renderedAt={renderedAt} caption={caption} />
       </div>
 
+      {/* Cooking: when it should be ready, by the kitchen's own estimate. */}
+      {column === "preparing" && order.estimated_ready_at && (
+        <ReadyBy at={order.estimated_ready_at} label={shortTime(order.estimated_ready_at, locale)} renderedAt={renderedAt} />
+      )}
+
       {(pickup || order.branch || column === "ready" || column === "out") && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {pickup && <Pill tone="brand">{t("pass.pickup")}</Pill>}
@@ -206,14 +211,22 @@ function Ticket({
 
       {order.driver?.display_name && (
         <p className="mt-1 text-sm text-ink-muted">
-          {t("pass.driver", { name: order.driver.display_name })}
+          {order.driver.pickup_eta_at && column !== "out"
+            ? t("pass.driverArrives", { name: order.driver.display_name, time: shortTime(order.driver.pickup_eta_at, locale) })
+            : t("pass.driver", { name: order.driver.display_name })}
           {order.driver.stage_label ? <span className="block text-ink-subtle">{order.driver.stage_label}</span> : null}
         </p>
       )}
 
       {order.available_stages.length > 0 && (
         <div className="mt-3">
-          <StageActions orderId={order.id} stages={order.available_stages} layout="ticket" preparationMinutes={defaultPrep} />
+          <StageActions
+            orderId={order.id}
+            stages={order.available_stages}
+            layout="ticket"
+            preparationMinutes={order.suggested_preparation_minutes ?? defaultPrep}
+            suggested={order.suggested_preparation_minutes != null}
+          />
         </div>
       )}
     </article>

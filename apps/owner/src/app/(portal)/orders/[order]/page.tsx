@@ -254,10 +254,22 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
                 <dd>{shortDateTime(order.released_at, locale)}</dd>
               </div>
             )}
+            {order.estimated_ready_at && !order.ready_at && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-black/60">{t("order.readyBy")}</dt>
+                <dd>{shortDateTime(order.estimated_ready_at, locale)}</dd>
+              </div>
+            )}
             <div className="flex justify-between gap-3">
               <dt className="text-black/60">{t("order.ready")}</dt>
               <dd>{shortDateTime(order.ready_at, locale)}</dd>
             </div>
+            {order.promised_arrival_at && order.fulfilment !== "pickup" && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-black/60">{t("order.promisedArrival")}</dt>
+                <dd className="text-black/70">{shortDateTime(order.promised_arrival_at, locale)}</dd>
+              </div>
+            )}
             <div className="flex justify-between gap-3">
               <dt className="text-black/60">{t("order.delivered")}</dt>
               <dd>{shortDateTime(order.delivered_at, locale)}</dd>

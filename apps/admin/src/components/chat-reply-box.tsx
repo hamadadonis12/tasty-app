@@ -6,6 +6,7 @@ import { useT } from "@/components/i18n-provider";
 import { replyToChat } from "@/lib/advanced-actions";
 import type { CannedReply } from "@/lib/advanced-types";
 import { useKeptForm } from "@/components/action-form";
+import { inChatLanguage } from "@/lib/more-languages";
 
 /**
  * The answer box of a support chat (close-out). Choosing a ready answer puts
@@ -22,7 +23,7 @@ export function ChatReplyBox({ chatId, language, canned }: { chatId: string; lan
   const choose = (id: string) => {
     setCannedId(id);
     const reply = canned.find((c) => c.id === id);
-    if (reply && box.current) box.current.value = language === "en" ? reply.body_en : reply.body_fr;
+    if (reply && box.current) box.current.value = inChatLanguage(reply, "body", language);
   };
 
   return (

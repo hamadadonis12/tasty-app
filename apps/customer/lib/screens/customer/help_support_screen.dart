@@ -13,6 +13,7 @@ import '../../features/support/support_screens.dart';
 import '../../features/session/customer_services.dart';
 import '../../state/app_state.dart';
 import '../../l10n/tr.dart';
+import '../../widgets/sheet_header.dart';
 
 /// `help_support` — search field, top FAQs, "Contact us" (a message to
 /// support in the app, my requests, call, email), and "Order issue?".
@@ -105,16 +106,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: scheme.primary.withValues(alpha: 0.12),
-                    child: Icon(icon, color: scheme.onSurface),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(label, style: text.titleLarge)),
-                ],
-              ),
+              SheetHeader(title: label),
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(14),
