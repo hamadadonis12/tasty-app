@@ -165,7 +165,7 @@ It is not a language preference of the person (tracker N-10, rule in
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
 
-- Rule: `CHECK (((placement)::text = ANY ((ARRAY['home_carousel'::character varying, 'picked_for_you'::character varying])::text[])))`
+- Rule: `CHECK (((placement)::text = ANY ((ARRAY['home_carousel'::character varying, 'picked_for_you'::character varying, 'order_tracking'::character varying])::text[])))`
 - Rule: `CHECK (((((target_type)::text = 'restaurant'::text) AND (target_restaurant_id IS NOT NULL)) OR (((target_type)::text = 'dish'::text) AND (target_menu_item_id IS NOT NULL) AND (target_restaurant_id IS NOT NULL)) OR (((target_type)::text = 'cuisine'::text) AND (target_cuisine_id IS NOT NULL)) OR (((target_type)::text = 'promo_code'::text) AND (target_promo_code IS NOT NULL)) OR (((target_type)::text = 'app_link'::text) AND (target_app_path IS NOT NULL))))`
 - Rule: `CHECK (((target_type)::text = ANY ((ARRAY['restaurant'::character varying, 'dish'::character varying, 'cuisine'::character varying, 'promo_code'::character varying, 'app_link'::character varying])::text[])))`
 - Rule: `CHECK (((ends_at IS NULL) OR (ends_at > starts_at)))`
@@ -461,6 +461,12 @@ It is not a language preference of the person (tracker N-10, rule in
 | `updated_at` | timestamp(0) with time zone | yes |  |
 | `generation` | integer |  | `0` |
 | `progress_at` | timestamp(0) with time zone | yes |  |
+| `title_ln` | character varying(80) | yes |  |
+| `title_sw` | character varying(80) | yes |  |
+| `title_lua` | character varying(80) | yes |  |
+| `body_ln` | character varying(240) | yes |  |
+| `body_sw` | character varying(240) | yes |  |
+| `body_lua` | character varying(240) | yes |  |
 
 - Rule: `CHECK (((audience)::text = ANY ((ARRAY['customers'::character varying, 'drivers'::character varying])::text[])))`
 - Rule: `CHECK (((kind)::text = ANY ((ARRAY['offers'::character varying, 'service'::character varying])::text[])))`
@@ -631,6 +637,9 @@ It is not a language preference of the person (tracker N-10, rule in
 | `position` | smallint |  | `'0'::smallint` |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `name_ln` | character varying(80) | yes |  |
+| `name_sw` | character varying(80) | yes |  |
+| `name_lua` | character varying(80) | yes |  |
 
 - Unique: `UNIQUE (code)`
 - Unique: `UNIQUE (public_id)`
@@ -1677,6 +1686,12 @@ Partitioned by day; one partition per day plus a catch-all.
 | `updated_by` | bigint | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `title_ln` | character varying(160) | yes |  |
+| `title_sw` | character varying(160) | yes |  |
+| `title_lua` | character varying(160) | yes |  |
+| `body_ln` | text | yes |  |
+| `body_sw` | text | yes |  |
+| `body_lua` | text | yes |  |
 
 - Link: `FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (public_id)`
@@ -1751,7 +1766,9 @@ Partitioned by day; one partition per day plus a catch-all.
 - Link: `FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (public_id)`
+- Unique: `(order_id) WHERE (((reason)::text = 'bonus'::text) AND (order_id IS NOT NULL) AND ((note)::text ~~ 'challenge:%'::text))`
 - Unique: `(order_id) WHERE (((reason)::text = 'earned'::text) AND (order_id IS NOT NULL))`
+- Unique: `(order_id) WHERE (((reason)::text = 'goodwill'::text) AND (order_id IS NOT NULL) AND ((note)::text = 'on_time:late'::text))`
 - Unique: `(order_id) WHERE (((reason)::text = 'referral'::text) AND (order_id IS NOT NULL))`
 
 ### `loyalty_tiers`
@@ -1767,6 +1784,9 @@ Partitioned by day; one partition per day plus a catch-all.
 | `earn_multiplier_percent` | smallint |  | `'100'::smallint` |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `name_ln` | character varying(60) | yes |  |
+| `name_sw` | character varying(60) | yes |  |
+| `name_lua` | character varying(60) | yes |  |
 
 - Rule: `CHECK (((earn_multiplier_percent >= 100) AND (earn_multiplier_percent <= 300)))`
 - Unique: `UNIQUE (code)`
@@ -1912,6 +1932,12 @@ Partitioned by day; one partition per day plus a catch-all.
 | `body_fr` | character varying(240) |  |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `title_ln` | character varying(80) | yes |  |
+| `title_sw` | character varying(80) | yes |  |
+| `title_lua` | character varying(80) | yes |  |
+| `body_ln` | character varying(240) | yes |  |
+| `body_sw` | character varying(240) | yes |  |
+| `body_lua` | character varying(240) | yes |  |
 
 - Rule: `CHECK ((code = ANY (ARRAY['A'::bpchar, 'B'::bpchar, 'C'::bpchar])))`
 - Rule: `CHECK (((split_percent >= 1) AND (split_percent <= 100)))`
@@ -2068,7 +2094,9 @@ Partitioned by day; one partition per day plus a catch-all.
 | `dietary` | jsonb |  | `'[]'::jsonb` |
 | `image_variants` | jsonb | yes |  |
 | `external_id` | character varying(100) | yes |  |
+| `compare_at_centimes` | bigint | yes |  |
 
+- Rule: `CHECK (((compare_at_centimes IS NULL) OR (compare_at_centimes >= 0)))`
 - Rule: `CHECK ((price_centimes >= 0))`
 - Link: `FOREIGN KEY (menu_category_id) REFERENCES menu_categories(id) ON DELETE CASCADE`
 - Unique: `UNIQUE (public_id)`
@@ -2398,6 +2426,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `plus_discount_centimes` | bigint |  | `'0'::bigint` |
 | `voucher_discount_centimes` | bigint |  | `'0'::bigint` |
 | `wallet_paid_centimes` | bigint |  | `0` |
+| `promised_arrival_at` | timestamp(0) with time zone | yes |  |
 
 - Rule: `CHECK ((adjusted_centimes >= 0))`
 - Rule: `CHECK (((subtotal_centimes >= 0) AND (delivery_fee_centimes >= 0) AND (discount_centimes >= 0) AND (total_centimes >= 0)))`
@@ -2733,6 +2762,12 @@ Partitioned by day; one partition per day plus a catch-all.
 | `updated_by` | bigint | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `name_ln` | character varying(80) | yes |  |
+| `name_sw` | character varying(80) | yes |  |
+| `name_lua` | character varying(80) | yes |  |
+| `description_ln` | text | yes |  |
+| `description_sw` | text | yes |  |
+| `description_lua` | text | yes |  |
 
 - Rule: `CHECK (((period_days >= 1) AND (period_days <= 366)))`
 - Rule: `CHECK ((price_minor >= 0))`
@@ -3572,6 +3607,9 @@ Partitioned by day; one partition per day plus a catch-all.
 | `created_by` | bigint | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `body_ln` | text | yes |  |
+| `body_sw` | text | yes |  |
+| `body_lua` | text | yes |  |
 
 - Unique: `UNIQUE (public_id)`
 
@@ -3737,6 +3775,9 @@ Partitioned by day; one partition per day plus a catch-all.
 | `position` | smallint |  | `'0'::smallint` |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `name_ln` | character varying(80) | yes |  |
+| `name_sw` | character varying(80) | yes |  |
+| `name_lua` | character varying(80) | yes |  |
 
 - Unique: `UNIQUE (code)`
 - Unique: `UNIQUE (public_id)`

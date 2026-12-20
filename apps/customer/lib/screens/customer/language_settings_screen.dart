@@ -97,7 +97,8 @@ class _LanguageOption extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(lang.label, style: text.titleSmall),
-                    Text(lang.nativeSubtitle, style: text.bodySmall),
+                    if (lang.nativeSubtitle != lang.label)
+                      Text(lang.nativeSubtitle, style: text.bodySmall),
                   ],
                 ),
               ),

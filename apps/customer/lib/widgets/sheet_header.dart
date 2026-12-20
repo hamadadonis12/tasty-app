@@ -1,4 +1,3 @@
-import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/tr.dart';
