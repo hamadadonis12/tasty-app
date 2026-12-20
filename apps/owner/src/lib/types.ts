@@ -88,6 +88,12 @@ export type OrderSummary = {
   driver_tip_centimes?: number;
   /** The preparation time the kitchen accepted it with (restaurant ops, item 3). */
   preparation_minutes?: number | null;
+  /** When the kitchen said it would be ready: "Ready by" on the ticket. */
+  estimated_ready_at?: string | null;
+  /** The arrival time first given to the customer. */
+  promised_arrival_at?: string | null;
+  /** A new order: minutes to offer when accepting, from this branch's similar orders. Null: the default. */
+  suggested_preparation_minutes?: number | null;
   /** Collected by the customer, or delivered by a driver (G-131). */
   fulfilment?: "delivery" | "pickup";
 };

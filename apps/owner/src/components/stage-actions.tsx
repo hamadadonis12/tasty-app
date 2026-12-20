@@ -53,14 +53,17 @@ export function StageActions({
   branchId = null,
   layout = "page",
   preparationMinutes = 15,
+  suggested = false,
 }: {
   orderId: string;
   stages: string[];
   /** The order's branch: accepting prints its ticket when automatic printing is on for it here. */
   branchId?: string | null;
   layout?: "page" | "ticket";
-  /** Where the ticket's stepper starts: the branch's usual preparation time. */
+  /** Where the ticket's stepper starts: the suggested time, else the branch's usual one. */
   preparationMinutes?: number;
+  /** The start is a suggestion from this branch's recent similar orders: said under the stepper. */
+  suggested?: boolean;
 }) {
   const t = useT();
   const [pending, startTransition] = useTransition();
@@ -71,7 +74,10 @@ export function StageActions({
   const [code, setCode] = useState<(typeof CANCEL_REASONS)[number]>(CANCEL_REASONS[0]);
   const [note, setNote] = useState("");
   const [noteMissing, setNoteMissing] = useState(false);
-  const [prep, setPrep] = useState(() => clampPrep(preparationMinutes));
+  // A suggestion is offered to the minute; the buttons then move by five.
+  const [prep, setPrep] = useState(() =>
+    suggested ? Math.min(PREP_MAX, Math.max(PREP_MIN, Math.round(preparationMinutes))) : clampPrep(preparationMinutes),
+  );
   // "Another reason" asks which, in a few words (staging report, P12); for
   // the listed reasons the note stays optional.
   const needsNote = code === "other";
@@ -219,6 +225,11 @@ export function StageActions({
               </button>
             </div>
           </div>
+        )}
+        {next === "accepted" && suggested && (
+          <p className="text-xs text-ink-subtle" data-suggested-prep>
+            {t("pass.suggested")}
+          </p>
         )}
 
         <div className="flex gap-2">

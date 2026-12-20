@@ -98,6 +98,27 @@ export function TicketTimer({
   );
 }
 
+/**
+ * "Ready by 16:05" on a cooking ticket, with the minutes left: amber in the
+ * last five, tomato once past ("Late by 3 min"). The time is the kitchen's
+ * own estimate, on the restaurant's clock.
+ */
+export function ReadyBy({ at, label, renderedAt }: { at: string; label: string; renderedAt: number }) {
+  const t = useT();
+  const now = useSyncExternalStore(subscribe, () => nowSeconds, () => renderedAt);
+  const left = Math.ceil((Math.floor(new Date(at).getTime() / 1000) - now) / 60);
+  const tone = left < 0 ? "bg-danger-soft text-danger" : left <= 5 ? "bg-warning-soft text-warning" : "bg-ink/5 text-ink-muted";
+
+  return (
+    <p className="mt-2 flex items-center justify-between gap-2" data-ready-by={at}>
+      <span className="text-[0.9375rem] font-semibold text-ink">{t("pass.readyBy", { time: label })}</span>
+      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>
+        {left < 0 ? t("pass.lateBy", { minutes: -left }) : t("pass.minutesLeft", { minutes: left })}
+      </span>
+    </p>
+  );
+}
+
 /*
  * Which tickets the pass has already shown. A ticket that appears after the
  * board has first painted is new: it gets one saffron pulse. Nothing pulses

@@ -79881,6 +79881,27 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "estimated_ready_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "When the kitchen said it would be ready (KitchenEstimate): the\nticket shows \"Ready by\" with a countdown."
+                                                                },
+                                                                "promised_arrival_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "The arrival time first given to the customer, for the detail page."
+                                                                },
+                                                                "suggested_preparation_minutes": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "A new order: the minutes to offer when accepting, from how long\nthis branch took on similar orders (null: use the default)."
+                                                                },
                                                                 "delivered_at": {
                                                                     "type": [
                                                                         "string",
@@ -80099,6 +80120,9 @@
                                                                 "auto_accepted_at",
                                                                 "preparation_minutes",
                                                                 "ready_at",
+                                                                "estimated_ready_at",
+                                                                "promised_arrival_at",
+                                                                "suggested_preparation_minutes",
                                                                 "delivered_at",
                                                                 "total_centimes",
                                                                 "payment_state",
@@ -80332,6 +80356,27 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "estimated_ready_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "When the kitchen said it would be ready (KitchenEstimate): the\nticket shows \"Ready by\" with a countdown."
+                                                                },
+                                                                "promised_arrival_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "The arrival time first given to the customer, for the detail page."
+                                                                },
+                                                                "suggested_preparation_minutes": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "A new order: the minutes to offer when accepting, from how long\nthis branch took on similar orders (null: use the default)."
+                                                                },
                                                                 "delivered_at": {
                                                                     "type": [
                                                                         "string",
@@ -80550,6 +80595,9 @@
                                                                 "auto_accepted_at",
                                                                 "preparation_minutes",
                                                                 "ready_at",
+                                                                "estimated_ready_at",
+                                                                "promised_arrival_at",
+                                                                "suggested_preparation_minutes",
                                                                 "delivered_at",
                                                                 "total_centimes",
                                                                 "payment_state",
@@ -80772,6 +80820,27 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "estimated_ready_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "When the kitchen said it would be ready (KitchenEstimate): the\nticket shows \"Ready by\" with a countdown."
+                                                                },
+                                                                "promised_arrival_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "The arrival time first given to the customer, for the detail page."
+                                                                },
+                                                                "suggested_preparation_minutes": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "A new order: the minutes to offer when accepting, from how long\nthis branch took on similar orders (null: use the default)."
+                                                                },
                                                                 "delivered_at": {
                                                                     "type": [
                                                                         "string",
@@ -80990,6 +81059,9 @@
                                                                 "auto_accepted_at",
                                                                 "preparation_minutes",
                                                                 "ready_at",
+                                                                "estimated_ready_at",
+                                                                "promised_arrival_at",
+                                                                "suggested_preparation_minutes",
                                                                 "delivered_at",
                                                                 "total_centimes",
                                                                 "payment_state",
