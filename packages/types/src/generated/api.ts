@@ -11163,7 +11163,7 @@ export interface operations {
                                 available: boolean;
                                 hidden: boolean;
                                 sold_out_until: string | null;
-                                image_url: null;
+                                image_url: string | null;
                                 position: number;
                                 option_group_external_ids: string[];
                                 schedule: {
@@ -35811,11 +35811,11 @@ export interface operations {
                                      */
                                     branch_price_centimes: unknown;
                                     effective_price_centimes: number;
-                                    image_url: null;
+                                    image_url: string | null;
                                     /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                                     image_variants: {
-                                        thumb: null;
-                                        medium: null;
+                                        thumb: string | null;
+                                        medium: string | null;
                                     };
                                     category_id: string;
                                     position: number;
@@ -36117,11 +36117,11 @@ export interface operations {
                              */
                             branch_price_centimes: unknown;
                             effective_price_centimes: number;
-                            image_url: null;
+                            image_url: string | null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
-                                thumb: null;
-                                medium: null;
+                                thumb: string | null;
+                                medium: string | null;
                             };
                             category_id: string;
                             position: number;
@@ -36292,11 +36292,11 @@ export interface operations {
                              */
                             branch_price_centimes: unknown;
                             effective_price_centimes: number;
-                            image_url: null;
+                            image_url: string | null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
-                                thumb: null;
-                                medium: null;
+                                thumb: string | null;
+                                medium: string | null;
                             };
                             category_id: string;
                             position: number;
@@ -36421,11 +36421,11 @@ export interface operations {
                              */
                             branch_price_centimes: unknown;
                             effective_price_centimes: number;
-                            image_url: null;
+                            image_url: string | null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
-                                thumb: null;
-                                medium: null;
+                                thumb: string | null;
+                                medium: string | null;
                             };
                             category_id: string;
                             position: number;
@@ -36540,11 +36540,11 @@ export interface operations {
                              */
                             branch_price_centimes: unknown;
                             effective_price_centimes: number;
-                            image_url: null;
+                            image_url: string | null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
-                                thumb: null;
-                                medium: null;
+                                thumb: string | null;
+                                medium: string | null;
                             };
                             category_id: string;
                             position: number;
@@ -36729,11 +36729,11 @@ export interface operations {
                              */
                             branch_price_centimes: unknown;
                             effective_price_centimes: number;
-                            image_url: null;
+                            image_url: string | null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
-                                thumb: null;
-                                medium: null;
+                                thumb: string | null;
+                                medium: string | null;
                             };
                             category_id: string;
                             position: number;
@@ -36848,11 +36848,11 @@ export interface operations {
                              */
                             branch_price_centimes: unknown;
                             effective_price_centimes: number;
-                            image_url: null;
+                            image_url: string | null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
-                                thumb: null;
-                                medium: null;
+                                thumb: string | null;
+                                medium: string | null;
                             };
                             category_id: string;
                             position: number;
@@ -36966,11 +36966,11 @@ export interface operations {
                              */
                             branch_price_centimes: unknown;
                             effective_price_centimes: number;
-                            image_url: null;
+                            image_url: string | null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
-                                thumb: null;
-                                medium: null;
+                                thumb: string | null;
+                                medium: string | null;
                             };
                             category_id: string;
                             position: number;
@@ -37084,11 +37084,11 @@ export interface operations {
                              */
                             branch_price_centimes: unknown;
                             effective_price_centimes: number;
-                            image_url: null;
+                            image_url: string | null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
-                                thumb: null;
-                                medium: null;
+                                thumb: string | null;
+                                medium: string | null;
                             };
                             category_id: string;
                             position: number;
@@ -37209,11 +37209,11 @@ export interface operations {
                              */
                             branch_price_centimes: unknown;
                             effective_price_centimes: number;
-                            image_url: null;
+                            image_url: string | null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
-                                thumb: null;
-                                medium: null;
+                                thumb: string | null;
+                                medium: string | null;
                             };
                             category_id: string;
                             position: number;
@@ -37328,11 +37328,11 @@ export interface operations {
                              */
                             branch_price_centimes: unknown;
                             effective_price_centimes: number;
-                            image_url: null;
+                            image_url: string | null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
-                                thumb: null;
-                                medium: null;
+                                thumb: string | null;
+                                medium: string | null;
                             };
                             category_id: string;
                             position: number;
@@ -37453,11 +37453,11 @@ export interface operations {
                              */
                             branch_price_centimes: unknown;
                             effective_price_centimes: number;
-                            image_url: null;
+                            image_url: string | null;
                             /** @description Smaller copies of the cover: a square for lists, a medium one for the dish page. */
                             image_variants: {
-                                thumb: null;
-                                medium: null;
+                                thumb: string | null;
+                                medium: string | null;
                             };
                             category_id: string;
                             position: number;
@@ -37926,7 +37926,7 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             id: unknown;
-                            url: null;
+                            url: string | null;
                         };
                         meta: unknown[];
                     } | {

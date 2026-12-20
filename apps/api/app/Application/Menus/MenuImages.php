@@ -217,9 +217,21 @@ final class MenuImages
         return $path;
     }
 
+    /**
+     * The photo's link: a path on the picture disk, or a full https link
+     * kept as it is (demo pictures, `demo:pictures`). A plain-http link is
+     * never sent.
+     */
     public static function url(?string $path): ?string
     {
-        return $path === null ? null : Storage::disk('menu_images')->url($path);
+        if ($path === null || trim($path) === '') {
+            return null;
+        }
+        if (preg_match('#^[a-z][a-z0-9+.-]*://#i', $path) === 1) {
+            return str_starts_with(strtolower($path), 'https://') ? $path : null;
+        }
+
+        return Storage::disk('menu_images')->url($path);
     }
 
     private function decode(UploadedFile $upload): GdImage

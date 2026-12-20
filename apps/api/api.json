@@ -4719,7 +4719,10 @@
                                                                                 ]
                                                                             },
                                                                             "image_url": {
-                                                                                "type": "null"
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
                                                                             },
                                                                             "position": {
                                                                                 "type": "integer"
@@ -63087,17 +63090,26 @@
                                                                                             "type": "integer"
                                                                                         },
                                                                                         "image_url": {
-                                                                                            "type": "null"
+                                                                                            "type": [
+                                                                                                "string",
+                                                                                                "null"
+                                                                                            ]
                                                                                         },
                                                                                         "image_variants": {
                                                                                             "type": "object",
                                                                                             "description": "Smaller copies of the cover: a square for lists, a medium one for the dish page.",
                                                                                             "properties": {
                                                                                                 "thumb": {
-                                                                                                    "type": "null"
+                                                                                                    "type": [
+                                                                                                        "string",
+                                                                                                        "null"
+                                                                                                    ]
                                                                                                 },
                                                                                                 "medium": {
-                                                                                                    "type": "null"
+                                                                                                    "type": [
+                                                                                                        "string",
+                                                                                                        "null"
+                                                                                                    ]
                                                                                                 }
                                                                                             },
                                                                                             "required": [
@@ -63857,17 +63869,26 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "image_url": {
-                                                                    "type": "null"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "image_variants": {
                                                                     "type": "object",
                                                                     "description": "Smaller copies of the cover: a square for lists, a medium one for the dish page.",
                                                                     "properties": {
                                                                         "thumb": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "medium": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -64310,17 +64331,26 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "image_url": {
-                                                                    "type": "null"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "image_variants": {
                                                                     "type": "object",
                                                                     "description": "Smaller copies of the cover: a square for lists, a medium one for the dish page.",
                                                                     "properties": {
                                                                         "thumb": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "medium": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -64741,17 +64771,26 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "image_url": {
-                                                                    "type": "null"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "image_variants": {
                                                                     "type": "object",
                                                                     "description": "Smaller copies of the cover: a square for lists, a medium one for the dish page.",
                                                                     "properties": {
                                                                         "thumb": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "medium": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -65110,17 +65149,26 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "image_url": {
-                                                                    "type": "null"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "image_variants": {
                                                                     "type": "object",
                                                                     "description": "Smaller copies of the cover: a square for lists, a medium one for the dish page.",
                                                                     "properties": {
                                                                         "thumb": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "medium": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -65629,17 +65677,26 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "image_url": {
-                                                                    "type": "null"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "image_variants": {
                                                                     "type": "object",
                                                                     "description": "Smaller copies of the cover: a square for lists, a medium one for the dish page.",
                                                                     "properties": {
                                                                         "thumb": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "medium": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -65999,17 +66056,26 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "image_url": {
-                                                                    "type": "null"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "image_variants": {
                                                                     "type": "object",
                                                                     "description": "Smaller copies of the cover: a square for lists, a medium one for the dish page.",
                                                                     "properties": {
                                                                         "thumb": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "medium": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -66366,17 +66432,26 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "image_url": {
-                                                                    "type": "null"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "image_variants": {
                                                                     "type": "object",
                                                                     "description": "Smaller copies of the cover: a square for lists, a medium one for the dish page.",
                                                                     "properties": {
                                                                         "thumb": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "medium": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -66731,17 +66806,26 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "image_url": {
-                                                                    "type": "null"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "image_variants": {
                                                                     "type": "object",
                                                                     "description": "Smaller copies of the cover: a square for lists, a medium one for the dish page.",
                                                                     "properties": {
                                                                         "thumb": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "medium": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -67125,17 +67209,26 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "image_url": {
-                                                                    "type": "null"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "image_variants": {
                                                                     "type": "object",
                                                                     "description": "Smaller copies of the cover: a square for lists, a medium one for the dish page.",
                                                                     "properties": {
                                                                         "thumb": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "medium": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -67515,17 +67608,26 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "image_url": {
-                                                                    "type": "null"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "image_variants": {
                                                                     "type": "object",
                                                                     "description": "Smaller copies of the cover: a square for lists, a medium one for the dish page.",
                                                                     "properties": {
                                                                         "thumb": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "medium": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -67883,17 +67985,26 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "image_url": {
-                                                                    "type": "null"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "image_variants": {
                                                                     "type": "object",
                                                                     "description": "Smaller copies of the cover: a square for lists, a medium one for the dish page.",
                                                                     "properties": {
                                                                         "thumb": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "medium": {
-                                                                            "type": "null"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -68964,7 +69075,10 @@
                                                             "properties": {
                                                                 "id": {},
                                                                 "url": {
-                                                                    "type": "null"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
