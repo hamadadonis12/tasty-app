@@ -578,12 +578,16 @@ class _Tile extends StatelessWidget {
             Expanded(
               child: Text(title, style: text.bodyLarge?.copyWith(color: fg)),
             ),
+            // Beside the arrow, not halfway across the row: the title takes
+            // the free space, the value only what it needs (at most 140).
             if (value != null)
-              Flexible(
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 140),
                 child: Text(
                   value!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
                   style: text.labelMedium,
                 ),
               ),

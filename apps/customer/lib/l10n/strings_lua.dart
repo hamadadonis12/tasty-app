@@ -1690,4 +1690,9 @@ const tshilubaStrings = <String, String>{
   'Processing payment may take a couple of seconds': 'Difuta didi mua kuangata ma seconde makese',
   'Swahili': 'Tshiswahili',
   'Tshiluba': 'Tshiluba',
+  'Step {current} of {total}: {name}': 'Tshitupa {current} pa {total}: {name}',
+  '{restaurant} accepted your order and is preparing it': '{restaurant} mmuitabe commande webe ne udi uyilongolola',
+  'Your order is ready at {restaurant}': 'Commande webe mmilongolola kudi {restaurant}',
+  '{driver} picked it up from {restaurant}': '{driver} mmuyangate kudi {restaurant}',
+  '{driver} is at your door': '{driver} udi ku tshibi tshiebe',
 };

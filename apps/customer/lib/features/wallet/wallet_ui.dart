@@ -126,28 +126,56 @@ class WalletBigAmount extends StatelessWidget {
         fontFeatures: const [FontFeature.tabularFigures()],
       );
 
+  /// The field's decoration: no box, the number centred on the screen with
+  /// "FC" right after it, like the amount screens of HungerStation and the
+  /// banks. An empty prefix as wide as "FC" keeps the number in the middle.
+  static InputDecoration fieldDecoration(BuildContext context, {required String hint, Color? hintColor, String? semantics}) {
+    final scheme = Theme.of(context).colorScheme;
+    final currency = Theme.of(context).textTheme.headlineSmall?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600);
+    return InputDecoration(
+      border: InputBorder.none,
+      enabledBorder: InputBorder.none,
+      focusedBorder: InputBorder.none,
+      disabledBorder: InputBorder.none,
+      filled: false,
+      isCollapsed: true,
+      hintText: hint,
+      hintStyle: numberStyle(context).copyWith(color: hintColor ?? scheme.outlineVariant),
+      prefixIcon: const SizedBox(width: 56),
+      prefixIconConstraints: const BoxConstraints(minWidth: 56),
+      suffixIcon: SizedBox(width: 56, child: Text('FC', textAlign: TextAlign.left, style: currency)),
+      suffixIconConstraints: const BoxConstraints(minWidth: 56),
+      semanticCounterText: semantics,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final typing = child is TextField;
     return Padding(
       padding: const EdgeInsets.only(top: 18, bottom: 6),
       child: Column(
         children: [
           if (label != null) Text(label!, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Flexible(child: child),
-              const SizedBox(width: 8),
-              Text(
-                'FC',
-                style: text.headlineSmall?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
+          if (typing)
+            child
+          else
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Flexible(child: child),
+                const SizedBox(width: 8),
+                Text(
+                  'FC',
+                  style: text.headlineSmall?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          const SizedBox(height: 4),
           if (caption != null) DefaultTextStyle.merge(style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant), child: caption!),
         ],
       ),
@@ -248,6 +276,8 @@ InputDecoration walletInput(BuildContext context, {String? hint, Widget? prefixI
   final border = OutlineInputBorder(borderRadius: TastyRadii.mdRadius, borderSide: BorderSide(color: scheme.outlineVariant));
   return InputDecoration(
     hintText: hint,
+    // An example, not something typed: clearly fainter than real text.
+    hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.55)),
     labelText: label,
     prefixIcon: prefixIcon,
     filled: true,

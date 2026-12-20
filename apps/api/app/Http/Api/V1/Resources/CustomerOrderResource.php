@@ -347,6 +347,9 @@ final class CustomerOrderResource
             // The restaurant's own logo, small, for the iPhone's Live
             // Activity: the app downloads it when the card starts (close-out).
             'restaurant_logo_url' => self::logoUrl($order),
+            // The cover photo, for the top of the tracking screen when the
+            // build has no map.
+            'restaurant_cover_url' => self::coverUrl($order),
 
             'cancelled_at' => $order->cancelled_at?->toIso8601String(),
             // Translated from a fixed list; a restaurant's own words are
@@ -513,6 +516,26 @@ final class CustomerOrderResource
         // Largest first: the last one still wide enough is the smallest.
         foreach ($logo['logo_sizes'] as $size) {
             if ($size['width'] >= 120 && $size['jpeg'] !== null) {
+                $best = $size['jpeg'];
+            }
+        }
+
+        return $best;
+    }
+
+    public static function coverUrl(Order $order): ?string
+    {
+        $branch = $order->branch;
+        $restaurant = $branch?->restaurant;
+        if (! $restaurant instanceof Restaurant) {
+            return null;
+        }
+
+        $cover = RestaurantImages::present($restaurant, $branch);
+        $best = $cover['cover_url'];
+        // The smallest copy at least 800 wide: the header is phone-wide.
+        foreach ($cover['cover_sizes'] as $size) {
+            if ($size['width'] >= 800 && $size['jpeg'] !== null) {
                 $best = $size['jpeg'];
             }
         }

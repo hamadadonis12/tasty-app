@@ -244,8 +244,8 @@ void main() {
     });
   });
 
-  group('tracking banner', () {
-    testWidgets('follows the same stage as the status card', (tester) async {
+  group('tracking screen', () {
+    testWidgets('says the stage once, in the status card, with no banner repeating it', (tester) async {
       final session = await signedInSession(backend);
       final placed = await session.ordering.placeOrder(
         branchId: 'branch-burger',
@@ -260,24 +260,18 @@ void main() {
         LiveTrackingScreen(orderId: order.id, justPlaced: true),
       );
 
-      String banner() => tester
-          .widget<Text>(find.byKey(const Key('tracking-just-placed-text')))
-          .data!;
       String card() =>
           tester.widget<Text>(find.byKey(const Key('tracking-status'))).data!;
 
-      expect(banner(), contains(card()));
-      expect(banner(), isNot(contains('with the restaurant')));
+      expect(find.byKey(const Key('tracking-just-placed')), findsNothing);
+      expect(find.text(card()), findsOneWidget);
 
-      // Delivered: banner and card move together.
       backend.finishOrder('delivered');
-      // The next poll, on the server's cadence.
       await tester.pump(const Duration(seconds: 6));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(card(), 'Delivered');
-      expect(banner(), contains('Delivered'));
 
       // Stop polling before the test ends.
       await tester.pumpWidget(const SizedBox());

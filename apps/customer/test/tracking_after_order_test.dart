@@ -91,14 +91,20 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   }
 
-  testWidgets('Help is in the top bar, and offers what fits where the order is', (tester) async {
+  testWidgets('Help is the headset over the top, and offers what fits where the order is', (tester) async {
     add(status: 'preparing');
     await show(tester);
 
     // The steps, with the kitchen at work, and no code before a driver has
     // the order (T6).
     expect(find.byKey(const Key('tracking-timeline')), findsOneWidget);
-    expect(find.byKey(const Key('timeline-dot-preparing-current')), findsOneWidget);
+    expect(find.byKey(const Key('tracking-progress-1-now')), findsOneWidget);
+    // HungerStation's layout: no top bar, the restaurant's photo across the
+    // top (no map in tests), round back and help buttons over it.
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.byKey(const Key('tracking-photo-header')), findsOneWidget);
+    expect(find.byKey(const Key('tracking-back')), findsOneWidget);
+    expect(find.byKey(const Key('tracking-time-card')), findsOneWidget);
     expect(find.byKey(const Key('tracking-handover')), findsNothing);
 
     await tester.tap(find.byKey(const Key('tracking-help')));
@@ -123,7 +129,8 @@ void main() {
     backend.trackingDropoffEtaAt = from;
     await show(tester);
 
-    expect(find.textContaining('Arriving between'), findsOneWidget);
+    expect(find.byKey(const Key('tracking-window')), findsOneWidget);
+    expect(find.textContaining(' – '), findsWidgets);
     expect(find.byKey(const Key('tracking-on-time')), findsOneWidget);
     expect(find.byKey(const Key('tracking-late-help')), findsNothing);
 
@@ -143,7 +150,6 @@ void main() {
       await nextPoll(tester);
     }
 
-    expect(find.textContaining('Running a little late'), findsOneWidget);
     expect(find.byKey(const Key('tracking-late')), findsOneWidget);
     expect(find.byKey(const Key('tracking-late-help')), findsOneWidget);
 
@@ -155,6 +161,13 @@ void main() {
     await show(tester);
 
     expect(find.byKey(const Key('tracking-driver')), findsOneWidget);
+    // In the time card, by name, with the step line on the driver.
+    expect(
+      find.descendant(of: find.byKey(const Key('tracking-time-card')), matching: find.byKey(const Key('tracking-driver'))),
+      findsOneWidget,
+    );
+    expect(find.descendant(of: find.byKey(const Key('tracking-driver')), matching: find.text('Papy')), findsOneWidget);
+    expect(find.byKey(const Key('tracking-progress-2-now')), findsOneWidget);
     expect(
       find.descendant(of: find.byKey(const Key('tracking-driver')), matching: find.byKey(const Key('tracking-handover'))),
       findsOneWidget,

@@ -11793,5 +11793,40 @@
   "ln": "Tshiluba",
   "sw": "Kiluba",
   "lua": "Tshiluba"
+ },
+ {
+  "en": "Step {current} of {total}: {name}",
+  "fr": "Étape {current} sur {total} : {name}",
+  "ln": "Etape {current} na {total}: {name}",
+  "sw": "Hatua {current} kati ya {total}: {name}",
+  "lua": "Tshitupa {current} pa {total}: {name}"
+ },
+ {
+  "en": "{restaurant} accepted your order and is preparing it",
+  "fr": "{restaurant} a accepté votre commande et la prépare",
+  "ln": "{restaurant} endimi commande na yo mpe ezali kolamba yango",
+  "sw": "{restaurant} imekubali oda yako na inaiandaa",
+  "lua": "{restaurant} mmuitabe commande webe ne udi uyilongolola"
+ },
+ {
+  "en": "Your order is ready at {restaurant}",
+  "fr": "Votre commande est prête chez {restaurant}",
+  "ln": "Commande na yo ebongi na {restaurant}",
+  "sw": "Oda yako iko tayari kwa {restaurant}",
+  "lua": "Commande webe mmilongolola kudi {restaurant}"
+ },
+ {
+  "en": "{driver} picked it up from {restaurant}",
+  "fr": "{driver} l’a récupérée chez {restaurant}",
+  "ln": "{driver} azwi yango na {restaurant}",
+  "sw": "{driver} ameichukua kutoka {restaurant}",
+  "lua": "{driver} mmuyangate kudi {restaurant}"
+ },
+ {
+  "en": "{driver} is at your door",
+  "fr": "{driver} est à votre porte",
+  "ln": "{driver} azali na porte na yo",
+  "sw": "{driver} yuko mlangoni kwako",
+  "lua": "{driver} udi ku tshibi tshiebe"
  }
 ]
