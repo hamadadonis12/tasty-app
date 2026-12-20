@@ -20,6 +20,7 @@ use App\Models\SupportCaseEvent;
 use App\Models\SupportSlaTarget;
 use App\Models\SupportTeam;
 use App\Models\User;
+use App\Support\Localized;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -221,6 +222,7 @@ final class SupportController extends Controller
             'title_fr' => [$r, 'string', 'max:160'],
             'body_en' => [$r, 'string', 'max:10000'],
             'body_fr' => [$r, 'string', 'max:10000'],
+            ...Localized::rules(['title' => 160, 'body' => 10000]),
             'published' => ['sometimes', 'boolean'],
             'position' => ['sometimes', 'integer', 'min:0', 'max:999'],
         ];
@@ -237,6 +239,7 @@ final class SupportController extends Controller
             'title_fr' => $a->getAttribute('title_fr'),
             'body_en' => $a->getAttribute('body_en'),
             'body_fr' => $a->getAttribute('body_fr'),
+            ...Localized::present($a, ['title', 'body']),
             'published' => (bool) $a->getAttribute('published'),
             'position' => (int) $a->getAttribute('position'),
             'updated_at' => $a->getAttribute('updated_at')?->toIso8601String(),

@@ -350,7 +350,7 @@ class _CustomerMapState extends State<CustomerMap> with SingleTickerProviderStat
         height: widget.height,
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: widget.fullBleed ? null : TastyRadii.xxlRadius,
+          borderRadius: widget.fullBleed ? null : TastyRadii.cardRadius,
         ),
         alignment: Alignment.center,
         child: Semantics(
@@ -363,7 +363,7 @@ class _CustomerMapState extends State<CustomerMap> with SingleTickerProviderStat
     final drawn = _drawn();
 
     return ClipRRect(
-      borderRadius: widget.fullBleed ? BorderRadius.zero : TastyRadii.xxlRadius,
+      borderRadius: widget.fullBleed ? BorderRadius.zero : TastyRadii.cardRadius,
       child: SizedBox(
         key: const Key('map-google'),
         height: widget.height,
@@ -454,7 +454,7 @@ class _Unavailable extends StatelessWidget {
       padding: const EdgeInsets.all(TastySpacing.gutterCard),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(

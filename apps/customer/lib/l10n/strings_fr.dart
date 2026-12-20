@@ -2791,4 +2791,6 @@ const frenchStrings = <String, String>{
   'Nothing was charged. You can try again.': "Rien n'a été débité. Vous pouvez réessayer.",
   "Payment didn't go through": "Le paiement n'a pas abouti",
   'Processing payment may take a couple of seconds': 'Le paiement peut prendre quelques secondes',
+  'Swahili': 'Swahili',
+  'Tshiluba': 'Tshiluba',
 };

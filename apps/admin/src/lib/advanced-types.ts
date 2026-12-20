@@ -1,3 +1,4 @@
+import type { MoreLanguageFields } from "@/lib/more-languages";
 import type { ResponseData } from "@tastylife/types";
 
 /**
@@ -115,7 +116,7 @@ export type Campaign = {
   totals?: CampaignResults;
 };
 
-export type CampaignVariant = {
+export type CampaignVariant = MoreLanguageFields<"title" | "body"> & {
   code: "A" | "B" | "C";
   split_percent: number;
   title_en: string;
@@ -185,7 +186,7 @@ export type ChatDetail = ChatSummary & {
   outcomes: string[];
 };
 
-export type CannedReply = { id: string; title: string; body_en: string; body_fr: string; active: boolean };
+export type CannedReply = MoreLanguageFields<"body"> & { id: string; title: string; body_en: string; body_fr: string; active: boolean };
 
 // --- Vouchers ----------------------------------------------------------------
 

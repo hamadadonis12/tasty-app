@@ -238,7 +238,7 @@ class _Status extends StatelessWidget {
     return Container(
       key: const Key('plus-status'),
       padding: const EdgeInsets.all(TastySpacing.gutterCard),
-      decoration: BoxDecoration(color: scheme.tertiaryContainer, borderRadius: TastyRadii.xxlRadius),
+      decoration: BoxDecoration(color: scheme.tertiaryContainer, borderRadius: TastyRadii.cardRadius),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -298,7 +298,7 @@ class _PlanCard extends StatelessWidget {
       padding: const EdgeInsets.all(TastySpacing.gutterCard),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
         boxShadow: TastyShadows.ambient,
       ),
       child: Column(

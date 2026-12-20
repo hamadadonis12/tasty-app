@@ -15,6 +15,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Broadcast;
 use App\Models\City;
 use App\Models\User;
+use App\Support\Localized;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -53,6 +54,7 @@ final class BroadcastController extends Controller
             'body_en' => $b->getAttribute('body_en'),
             'title_fr' => $b->getAttribute('title_fr'),
             'body_fr' => $b->getAttribute('body_fr'),
+            ...Localized::present($b, ['title', 'body']),
             'status' => $b->getAttribute('status'),
             'expected_recipients' => (int) $b->getAttribute('expected_recipients'),
             'recipients' => (int) $b->getAttribute('recipients'),
@@ -98,6 +100,9 @@ final class BroadcastController extends Controller
             'body_en' => ['required', 'string', 'min:3', 'max:240'],
             'title_fr' => ['required', 'string', 'min:3', 'max:80'],
             'body_fr' => ['required', 'string', 'min:3', 'max:240'],
+            // Lingala, Swahili, Tshiluba: optional; a reader whose own is
+            // left empty gets the French.
+            ...Localized::rules(['title' => 80, 'body' => 240]),
         ]);
 
         $broadcast = $this->broadcasts->send([
@@ -107,6 +112,7 @@ final class BroadcastController extends Controller
             'body_en' => trim($validated['body_en']),
             'title_fr' => trim($validated['title_fr']),
             'body_fr' => trim($validated['body_fr']),
+            ...Localized::values($validated, ['title', 'body']),
         ], $this->city($validated['city_id'] ?? null), $request->user());
 
         return ApiResponse::data([

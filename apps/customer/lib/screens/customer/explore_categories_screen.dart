@@ -197,7 +197,7 @@ class _CategoryRow extends StatelessWidget {
           child: Row(
             children: [
               ClipRRect(
-                borderRadius: TastyRadii.lgRadius,
+                borderRadius: TastyRadii.cardRadius,
                 child: SizedBox(
                   width: 64,
                   height: 64,

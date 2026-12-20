@@ -98,6 +98,8 @@ final class ReferenceDataSeeder extends Seeder
                     'published' => true, 'position' => $i, 'created_at' => $now, 'updated_at' => $now]);
             }
         }
+
+        ShippedTextInFiveLanguages::apply();
     }
 
     /**

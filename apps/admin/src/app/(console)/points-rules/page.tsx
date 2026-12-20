@@ -8,6 +8,7 @@ import { updateTier } from "@/lib/operations-actions";
 import type { LoyaltyTier } from "@/lib/operations-types";
 import { savePointsRules } from "@/lib/plus-actions";
 import type { PointsRules } from "@/lib/plus-types";
+import { MoreLanguages } from "@/components/more-languages";
 
 export const dynamic = "force-dynamic";
 
@@ -112,6 +113,7 @@ export default async function PointsRulesPage() {
               <Field label={t("ops.nameFr")} name="name_fr" defaultValue={tier.name_fr} />
               <Field label={t("ops.fromPoints")} name="min_points" type="number" defaultValue={tier.min_points} />
               <Field label={t("ops.earnPercent")} name="earn_multiplier_percent" type="number" defaultValue={tier.earn_multiplier_percent} />
+              <MoreLanguages record={tier} fields={[{ name: "name", label: t("moreLanguages.name"), maxLength: 60 }]} />
             </ActionForm>
           ))}
         </div>

@@ -16,6 +16,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Cuisine;
 use App\Models\OrderRating;
 use App\Models\Tag;
+use App\Support\Localized;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -46,6 +47,7 @@ final class CatalogueController extends Controller
         $validated = $request->validate([
             'name_en' => ['required', 'string', 'max:80'],
             'name_fr' => ['required', 'string', 'max:80'],
+            ...Localized::rules(['name' => 80]),
             'code' => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9-]+$/'],
             'position' => ['nullable', 'integer', 'min:0', 'max:999'],
         ]);
@@ -57,6 +59,7 @@ final class CatalogueController extends Controller
 
         $entry = $model::query()->create([
             'code' => $code, 'name_en' => $validated['name_en'], 'name_fr' => $validated['name_fr'],
+            ...Localized::values($validated, ['name']),
             // New entries go to the end of the list unless placed.
             'position' => $validated['position'] ?? ((int) $model::query()->max('position') + 1), 'active' => true,
         ]);
@@ -72,6 +75,7 @@ final class CatalogueController extends Controller
         $validated = $request->validate([
             'name_en' => ['sometimes', 'string', 'max:80'],
             'name_fr' => ['sometimes', 'string', 'max:80'],
+            ...Localized::rules(['name' => 80]),
             'active' => ['sometimes', 'boolean'],
             'position' => ['sometimes', 'integer', 'min:0', 'max:999'],
         ]);
@@ -156,6 +160,7 @@ final class CatalogueController extends Controller
             'code' => $m->getAttribute('code'),
             'name_en' => $m->getAttribute('name_en'),
             'name_fr' => $m->getAttribute('name_fr'),
+            ...Localized::present($m, ['name']),
             'active' => (bool) $m->getAttribute('active'),
             'position' => (int) $m->getAttribute('position'),
             'restaurants' => (int) \DB::table($list === 'cuisines' ? 'restaurant_cuisines' : 'restaurant_tags')

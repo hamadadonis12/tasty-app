@@ -7,6 +7,7 @@ import '../features/session/customer_services.dart';
 import '../features/session/customer_session.dart';
 import '../l10n/tr.dart';
 import '../screens/customer/delivery_address_setup_screen.dart';
+import 'sheet_header.dart';
 import '../state/cart_controller.dart';
 
 /// Where to deliver, chosen without leaving the screen (HungerStation plan
@@ -28,10 +29,6 @@ Future<bool> showAddressSheet(BuildContext context, {String savedKeyPrefix = 'ad
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xxl)),
-    ),
     builder: (_) => AddressSheet(savedKeyPrefix: savedKeyPrefix),
   );
   final after = session.deliveryPoint;
@@ -213,7 +210,7 @@ class _AddressSheetState extends State<AddressSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(tr('Where should we deliver?'), style: text.titleLarge),
+              SheetHeader(title: tr('Where should we deliver?')),
               const SizedBox(height: TastySpacing.stackSm),
               for (final a in _session.addresses)
                 ListTile(

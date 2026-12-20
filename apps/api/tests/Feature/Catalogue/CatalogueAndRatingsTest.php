@@ -17,6 +17,7 @@ use App\Models\RestaurantUser;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
@@ -75,8 +76,17 @@ final class CatalogueAndRatingsTest extends TestCase
         $this->getJson('/api/v1/customer/catalogue/filters', ['Accept-Language' => 'fr'])
             ->assertOk()->assertJsonPath('data.cuisines.1.name', 'Grillades');
 
-        // Lingala falls back to French, as every untranslated sentence does.
+        // Lingala and Swahili get their own name (shipped with the list).
         $this->getJson('/api/v1/customer/catalogue/filters', ['Accept-Language' => 'ln'])
+            ->assertOk()->assertJsonPath('data.cuisines.1.name', 'Ya kotumba');
+        $this->getJson('/api/v1/customer/catalogue/filters', ['Accept-Language' => 'sw'])
+            ->assertOk()->assertJsonPath('data.cuisines.1.name', 'Choma');
+
+        // A name an administrator left empty in Tshiluba falls back to
+        // French, as every untranslated sentence does.
+        DB::table('cuisines')->where('code', 'grill')->update(['name_lua' => null]);
+        app(CatalogueCache::class)->bump();
+        $this->getJson('/api/v1/customer/catalogue/filters', ['Accept-Language' => 'lua'])
             ->assertOk()->assertJsonPath('data.cuisines.1.name', 'Grillades');
     }
 

@@ -16,7 +16,7 @@ void main() {
     expect(theme.useMaterial3, isTrue);
     expect(theme.brightness, Brightness.light);
     expect(theme.colorScheme.primary, TastyColors.primary);
-    expect(theme.colorScheme.primaryContainer, TastyColors.brand);
+    expect(theme.colorScheme.primaryContainer, TastyColors.primaryContainer);
     expect(theme.scaffoldBackgroundColor, theme.colorScheme.surface);
   });
 

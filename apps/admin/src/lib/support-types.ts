@@ -1,3 +1,4 @@
+import type { MoreLanguageFields } from "@/lib/more-languages";
 /**
  * What the API answers for customer lookup, business figures and messages
  * to many people (tracker G-129, G-82, G-74, G-127/#51).
@@ -118,7 +119,7 @@ export type Analytics = {
   cancellation_reasons: { code: string; label: string; orders: number; percent: number }[];
 };
 
-export type BroadcastRow = {
+export type BroadcastRow = MoreLanguageFields<"title" | "body"> & {
   id: string;
   audience: "customers" | "drivers";
   kind: "offers" | "service";

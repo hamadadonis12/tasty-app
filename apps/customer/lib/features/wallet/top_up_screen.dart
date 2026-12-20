@@ -155,12 +155,20 @@ class _TopUpScreenState extends State<TopUpScreen> {
     'airtel_money': ('AM', Color(0xFFFDE2E2), Color(0xFF9B1C1C)),
   };
 
+  /// The same marks on dark: deep tints with light ink, not pale chips.
+  static const _networkMarksDark = {
+    'mpesa': ('MP', Color(0xFF173222), Color(0xFF7BD497)),
+    'orange_money': ('OM', Color(0xFF3A2A15), Color(0xFFF0A050)),
+    'airtel_money': ('AM', Color(0xFF3A1A1A), Color(0xFFFF8A80)),
+  };
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final summary = _summary;
     final amount = _amountCentimes;
     final shownAmount = amount == null ? '' : formatMoney(amount, summary.currency);
+    final marks = Theme.of(context).brightness == Brightness.dark ? _networkMarksDark : _networkMarks;
 
     return WalletPage(
       title: tr('Add money'),
@@ -231,8 +239,8 @@ class _TopUpScreenState extends State<TopUpScreen> {
           for (final network in _networks.entries)
             WalletChoiceRow(
               key: Key('top-up-${network.key}'),
-              mark: _networkMarks[network.key]!.$1,
-              markColors: (_networkMarks[network.key]!.$2, _networkMarks[network.key]!.$3),
+              mark: marks[network.key]!.$1,
+              markColors: (marks[network.key]!.$2, marks[network.key]!.$3),
               title: network.value,
               subtitle: _source == network.key ? tr('Approve on your phone with your PIN') : tr('Enter your number next'),
               selected: _source == network.key,
@@ -262,7 +270,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
           const SizedBox(height: 18),
           Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: TastyRadii.cardRadius),
             child: Row(
               children: [
                 const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -305,11 +313,11 @@ class _Preset extends StatelessWidget {
       child: Material(
         color: selected ? scheme.onSurface : scheme.surfaceContainerLowest,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: TastyRadii.mdRadius,
           side: BorderSide(color: selected ? scheme.onSurface : scheme.surfaceContainerHighest),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: TastyRadii.mdRadius,
           onTap: onTap,
           child: SizedBox(
             height: 44,

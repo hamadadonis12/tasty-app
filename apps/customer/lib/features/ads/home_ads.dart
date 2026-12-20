@@ -492,11 +492,11 @@ class TrackingAdCard extends StatelessWidget {
             key: const Key('tracking-ad'),
             color: scheme.surfaceContainerLowest,
             shape: RoundedRectangleBorder(
-              borderRadius: TastyRadii.lgRadius,
+              borderRadius: TastyRadii.cardRadius,
               side: BorderSide(color: scheme.outlineVariant),
             ),
             child: InkWell(
-              borderRadius: TastyRadii.lgRadius,
+              borderRadius: TastyRadii.cardRadius,
               onTap: () => openAd(context, banner),
               child: Padding(
                 padding: const EdgeInsets.all(10),

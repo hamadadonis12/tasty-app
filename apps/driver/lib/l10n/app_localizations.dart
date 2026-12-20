@@ -8,6 +8,8 @@ import 'package:intl/intl.dart' as intl;
 import 'app_localizations_en.dart';
 import 'app_localizations_fr.dart';
 import 'app_localizations_ln.dart';
+import 'app_localizations_lua.dart';
+import 'app_localizations_sw.dart';
 
 // ignore_for_file: type=lint
 
@@ -98,6 +100,8 @@ abstract class AppLocalizations {
     Locale('en'),
     Locale('fr'),
     Locale('ln'),
+    Locale('lua'),
+    Locale('sw'),
   ];
 
   /// TastyLife Driver
@@ -2740,7 +2744,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['en', 'fr', 'ln'].contains(locale.languageCode);
+      <String>['en', 'fr', 'ln', 'lua', 'sw'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -2755,6 +2759,10 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
       return AppLocalizationsFr();
     case 'ln':
       return AppLocalizationsLn();
+    case 'lua':
+      return AppLocalizationsLua();
+    case 'sw':
+      return AppLocalizationsSw();
   }
 
   throw FlutterError(

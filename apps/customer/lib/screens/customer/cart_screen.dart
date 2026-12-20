@@ -520,10 +520,10 @@ class _AlsoLike extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: TastySpacing.stackSm),
             child: Material(
               color: scheme.surfaceContainerLowest,
-              borderRadius: TastyRadii.lgRadius,
+              borderRadius: TastyRadii.cardRadius,
               child: InkWell(
                 key: Key('bag-also-like-${item.id}'),
-                borderRadius: TastyRadii.lgRadius,
+                borderRadius: TastyRadii.cardRadius,
                 onTap: () => addAlsoLike(context, restaurant, item),
                 child: Padding(
                   padding: const EdgeInsets.all(8),
@@ -593,7 +593,7 @@ class _ClosedCard extends StatelessWidget {
       child: Container(
         key: const Key('bag-closed'),
         padding: const EdgeInsets.all(TastySpacing.stackMd),
-        decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: TastyRadii.lgRadius),
+        decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: TastyRadii.cardRadius),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

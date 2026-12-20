@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { ApiError, api } from "./api";
 import { getT } from "./i18n/server";
 import { isGoodwillReason, type BroadcastPreview } from "./support-types";
+import { moreLanguages } from "@/lib/more-languages";
 
 /**
  * Goodwill points and messages to many people (tracker G-129, G-127/#51).
@@ -118,6 +119,7 @@ export async function sendBroadcast(_state: SupportResult | null, form: FormData
     body_en: text(form, "body_en"),
     title_fr: text(form, "title_fr"),
     body_fr: text(form, "body_fr"),
+    ...moreLanguages(form, ["title", "body"]),
   };
 
   if ([body.title_en, body.body_en, body.title_fr, body.body_fr].some((value) => value.length < 3)) {

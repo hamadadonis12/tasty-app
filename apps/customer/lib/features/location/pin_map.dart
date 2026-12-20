@@ -111,7 +111,7 @@ class _PinMapState extends State<PinMap> {
 
     final camera = widget.request.camera;
     return ClipRRect(
-      borderRadius: TastyRadii.xxlRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: SizedBox(
         key: const Key('pin-map-google'),
         height: height,
@@ -174,7 +174,7 @@ class _MapUnavailable extends StatelessWidget {
       padding: const EdgeInsets.all(TastySpacing.gutterCard),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
       ),
       child: Center(
         child: Column(

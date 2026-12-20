@@ -1,19 +1,136 @@
 <?php
 
 /*
- * Validation messages in Lingala (tracker G-49).
+ * Validation messages in Lingala.
  *
- * No Lingala wording yet: drafting rule messages without a native speaker
- * would put guesses in front of customers. Until one is reviewed, every
- * rule and field name is the French one, written out here rather than left
- * to the translator's fallback, so a Lingala request gets French whichever
- * way it reaches the validator (a queued job, a console command, a request
- * whose fallback was never set).
- *
- * To translate: put the reviewed Lingala messages in the array below, with
- * the same keys as fr/validation.php. Anything left out stays French.
+ * Machine-drafted with the rest of the Lingala translation (lang/ln.json),
+ * to be reviewed by a native speaker. Laid over the French file, so any rule
+ * added to fr/validation.php later still reads in French until translated
+ * here, whichever way it reaches the validator.
  */
 return array_replace_recursive(require __DIR__.'/../fr/validation.php', [
-    // 'required' => '...',
-    // 'attributes' => ['password' => '...'],
+    'accepted' => 'Esika :attribute esengeli kondimama.',
+    'after' => 'Esika :attribute esengeli kozala dati nsima ya :date.',
+    'after_or_equal' => 'Esika :attribute esengeli kozala dati nsima to ndenge moko na :date.',
+    'array' => 'Esika :attribute esengeli kozala liste.',
+    'before' => 'Esika :attribute esengeli kozala dati liboso ya :date.',
+    'between' => [
+        'array' => 'Esika :attribute esengeli kozala na biloko kati na :min pe :max.',
+        'file' => 'Fichier :attribute esengeli kozala na kilo-octets kati na :min pe :max.',
+        'numeric' => 'Motuya ya :attribute esengeli kozala kati na :min pe :max.',
+        'string' => 'Makomi :attribute esengeli kozala na ba lettre kati na :min pe :max.',
+    ],
+    'boolean' => 'Esika :attribute esengeli kozala ya solo to ya lokuta.',
+    'confirmed' => 'Bondimisi ya :attribute ekokani te.',
+    'date' => 'Esika :attribute ezali dati ya solo te.',
+    'date_format' => 'Esika :attribute ekokani na format :format te.',
+    'digits' => 'Esika :attribute esengeli kozala na ba chiffre :digits.',
+    'distinct' => 'Esika :attribute ezali na motuya mbala mibale.',
+    'email' => 'Esika :attribute esengeli kozala adresse email ya solo.',
+    'exists' => 'Motuya eponami mpo na :attribute ebongi te.',
+    'file' => 'Esika :attribute esengeli kozala fichier.',
+    'filled' => 'Esika :attribute esengeli kozala na motuya.',
+    'image' => 'Esika :attribute esengeli kozala foto.',
+    'in' => 'Motuya eponami mpo na :attribute ebongi te.',
+    'integer' => 'Esika :attribute esengeli kozala motango mobimba.',
+    'json' => 'Esika :attribute esengeli kozala mokanda JSON ya solo.',
+    'max' => [
+        'array' => 'Esika :attribute ekoki kozala na biloko koleka :max te.',
+        'file' => 'Fichier :attribute ekoki koleka kilo-octets :max te.',
+        'numeric' => 'Motuya ya :attribute ekoki koleka :max te.',
+        'string' => 'Makomi :attribute ekoki koleka ba lettre :max te.',
+    ],
+    'mimes' => 'Esika :attribute esengeli kozala fichier ya lolenge: :values.',
+    'mimetypes' => 'Esika :attribute esengeli kozala fichier ya lolenge: :values.',
+    'min' => [
+        'array' => 'Esika :attribute esengeli kozala na ata biloko :min.',
+        'file' => 'Fichier :attribute esengeli kozala na ata kilo-octets :min.',
+        'numeric' => 'Motuya ya :attribute esengeli kozala ata :min.',
+        'string' => 'Makomi :attribute esengeli kozala na ata ba lettre :min.',
+    ],
+    'not_in' => 'Motuya eponami mpo na :attribute ebongi te.',
+    'numeric' => 'Esika :attribute esengeli kozala motango.',
+    'password' => [
+        'letters' => 'Esika :attribute esengeli kozala na ata lettre moko.',
+        'mixed' => 'Esika :attribute esengeli kozala na ata lettre moko ya monene pe moko ya moke.',
+        'numbers' => 'Esika :attribute esengeli kozala na ata chiffre moko.',
+        'symbols' => 'Esika :attribute esengeli kozala na ata elembo moko.',
+        'uncompromised' => ':attribute oyo emonanaki na bobimisi ya ba sango. Pona mosusu.',
+    ],
+    'present' => 'Esika :attribute esengeli kozala.',
+    'prohibited' => 'Esika :attribute endimami te.',
+    'regex' => 'Format ya esika :attribute ebongi te.',
+    'required' => 'Esika :attribute esengeli.',
+    'required_if' => 'Esika :attribute esengeli ntango :other ezali :value.',
+    'required_with' => 'Esika :attribute esengeli ntango :values ezali.',
+    'size' => [
+        'array' => 'Esika :attribute esengeli kozala na biloko :size.',
+        'file' => 'Fichier :attribute esengeli kozala na kilo-octets :size.',
+        'numeric' => 'Motuya ya :attribute esengeli kozala :size.',
+        'string' => 'Makomi :attribute esengeli kozala na ba lettre :size.',
+    ],
+    'string' => 'Esika :attribute esengeli kozala makomi.',
+    'unique' => 'Motuya oyo ya :attribute esi esalelami.',
+    'uploaded' => 'Fichier :attribute ekokaki kotindama te.',
+    'url' => 'Esika :attribute esengeli kozala adresse ya web ya solo.',
+    'uuid' => 'Esika :attribute esengeli kozala elembo ya solo.',
+    'custom' => [
+        'percent_bps' => [
+            'max' => 'Pourcentage ekoki koleka 100 % te.',
+            'min' => 'Pourcentage ezali na nse mingi.',
+            'integer' => 'Koma pourcentage na ba chiffre.',
+            'required_if' => 'Koma pourcentage.',
+        ],
+        'commission_bps' => [
+            'max' => 'Commission ekoki koleka 100 % te.',
+            'min' => 'Commission ekoki kozala na nse ya 0 % te.',
+            'integer' => 'Koma commission na ba chiffre.',
+        ],
+        'restaurant_share_bps' => [
+            'max' => 'Eteni ya restaurant esengeli kozala na nse ya 100 %.',
+            'min' => 'Eteni ya restaurant esengeli koleka 0 %.',
+            'integer' => 'Koma eteni ya restaurant na ba chiffre.',
+            'required_if' => 'Koma eteni ya restaurant.',
+        ],
+    ],
+    'attributes' => [
+        'address' => 'adresse',
+        'amount_minor' => 'motuya',
+        'branch_ids' => 'ba branche',
+        'commission_bps' => 'commission',
+        'max_discount_minor' => 'réduction ya monene',
+        'min_subtotal_minor' => 'commande ya moke',
+        'percent_bps' => 'pourcentage',
+        'restaurant_share_bps' => 'eteni ya restaurant',
+        'closes_at' => 'ngonga ya kokanga',
+        'code' => 'code',
+        'decision' => 'mokano',
+        'description' => 'ndimbola',
+        'email' => 'adresse email',
+        'ends_at' => 'dati ya suka',
+        'first_name' => 'kombo ya liboso',
+        'hours' => 'ba ngonga',
+        'identifier' => 'elembo',
+        'image' => 'foto',
+        'last_name' => 'kombo ya libota',
+        'lat' => 'latitude',
+        'lng' => 'longitude',
+        'name' => 'kombo',
+        'opens_at' => 'ngonga ya kofungola',
+        'password' => 'mot de passe',
+        'phone' => 'nimero ya telefone',
+        'placement' => 'esika',
+        'points' => 'ba points',
+        'price_centimes' => 'talo',
+        'priority' => 'liboso',
+        'quantity' => 'motango',
+        'reason' => 'ntina',
+        'restaurant_id' => 'restaurant',
+        'role' => 'rôle',
+        'starts_at' => 'dati ya kobanda',
+        'status' => 'ezalela',
+        'stock_count' => 'stock',
+        'to_status' => 'étape',
+        'weekday' => 'mokolo ya poso',
+    ],
 ]);

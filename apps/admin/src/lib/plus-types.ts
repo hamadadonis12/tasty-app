@@ -1,3 +1,5 @@
+import type { MoreLanguageFields } from "@/lib/more-languages";
+
 /**
  * Shapes of TastyLife Plus and the points rules, as the API sends them
  * (docs/ops/tastylife-plus.md).
@@ -17,7 +19,7 @@ export type PlusBenefits = {
   perks_fr: string | null;
 };
 
-export type PlusPlan = {
+export type PlusPlan = MoreLanguageFields<"name" | "description"> & {
   id: string;
   code: string;
   name_en: string;

@@ -129,7 +129,7 @@ final class PlusPlans
                 'waives' => array_keys(array_filter($free['waive'])),
                 'points_multiplier_percent' => $benefits['points_multiplier_percent'] ?? $programmeMultiplier,
                 'other_perks' => $benefits['other_perks']
-                    ? (in_array(app()->getLocale(), ['fr', 'ln', 'kg'], true) ? ($benefits['perks_fr'] ?? $benefits['perks_en']) : ($benefits['perks_en'] ?? $benefits['perks_fr']))
+                    ? (in_array(app()->getLocale(), ['fr', 'ln', 'sw', 'lua', 'kg'], true) ? ($benefits['perks_fr'] ?? $benefits['perks_en']) : ($benefits['perks_en'] ?? $benefits['perks_fr']))
                     : null,
             ],
         ];
@@ -149,6 +149,7 @@ final class PlusPlans
             'name_fr' => $plan->getAttribute('name_fr'),
             'description_en' => $plan->getAttribute('description_en'),
             'description_fr' => $plan->getAttribute('description_fr'),
+            ...Localized::present($plan, ['name', 'description']),
             'price_minor' => $plan->price_minor,
             'currency' => $plan->currency,
             'period_days' => $plan->period_days,
@@ -171,6 +172,7 @@ final class PlusPlans
                 $out[$key] = $input[$key];
             }
         }
+        $out += Localized::values($input, ['name', 'description']);
 
         if (array_key_exists('benefits', $input)) {
             $current = $plan === null ? [] : (array) ($plan->getAttribute('benefits') ?? []);

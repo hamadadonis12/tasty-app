@@ -78,15 +78,15 @@ class _ThemeOption extends StatelessWidget {
     final (icon, title, sub) = _meta;
     return Material(
       color: scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.lgRadius,
+      borderRadius: TastyRadii.cardRadius,
       child: InkWell(
-        borderRadius: TastyRadii.lgRadius,
+        borderRadius: TastyRadii.cardRadius,
         onTap: onTap,
         child: Container(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: TastyRadii.lgRadius,
+            borderRadius: TastyRadii.cardRadius,
             border: Border.all(
               color: selected
                   ? scheme.primary

@@ -32,7 +32,7 @@ use App\Domain\Shared\Exceptions\DomainException;
  */
 final class SegmentRules
 {
-    public const LANGUAGES = ['en', 'fr', 'ln', 'sw'];
+    public const LANGUAGES = ['en', 'fr', 'ln', 'sw', 'lua'];
 
     public const PLATFORMS = ['ios', 'android', 'huawei'];
 

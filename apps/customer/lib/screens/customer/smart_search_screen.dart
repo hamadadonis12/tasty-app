@@ -410,10 +410,10 @@ class _IdleState extends StatelessWidget {
             // F2): the place to go when you do not know what you want.
             Material(
               color: scheme.onSurface.withValues(alpha: 0.12),
-              borderRadius: TastyRadii.lgRadius,
+              borderRadius: TastyRadii.cardRadius,
               child: InkWell(
                 key: const Key('search-find-my-craving'),
-                borderRadius: TastyRadii.lgRadius,
+                borderRadius: TastyRadii.cardRadius,
                 onTap: () {
                   HapticFeedback.selectionClick();
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FindMyCravingScreen()));
@@ -495,9 +495,9 @@ class _IdleState extends StatelessWidget {
                 for (final m in _moods)
                   Material(
                     color: scheme.surfaceContainerLow,
-                    borderRadius: TastyRadii.lgRadius,
+                    borderRadius: TastyRadii.cardRadius,
                     child: InkWell(
-                      borderRadius: TastyRadii.lgRadius,
+                      borderRadius: TastyRadii.cardRadius,
                       onTap: () {
                         HapticFeedback.selectionClick();
                         onChipTap(m.$2);

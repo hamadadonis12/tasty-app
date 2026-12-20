@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../l10n/tr.dart';
 import '../models/restaurant.dart';
+import 'sheet_header.dart';
 import 'filter_chips.dart';
 
 /// How the restaurant list is ordered (Home 2027, filter sheet).
@@ -293,8 +294,6 @@ Future<T?> _sheet<T>(BuildContext context, Widget child) => showModalBottomSheet
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (_) => child,
     );
 
@@ -333,7 +332,7 @@ class _FilterSheetState extends State<_FilterSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(tr('Filters'), key: const Key('filter-sheet-title'), style: text.titleLarge, textAlign: TextAlign.center),
+          SheetHeader(title: tr('Filters'), titleKey: const Key('filter-sheet-title')),
           const SizedBox(height: 12),
           Flexible(
             child: ListView(
@@ -513,7 +512,7 @@ class _CuisineSheetState extends State<_CuisineSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(tr('Cuisines'), key: const Key('cuisine-sheet-title'), style: text.titleLarge, textAlign: TextAlign.center),
+          SheetHeader(title: tr('Cuisines'), titleKey: const Key('cuisine-sheet-title')),
           const SizedBox(height: 16),
           Flexible(
             child: GridView.count(

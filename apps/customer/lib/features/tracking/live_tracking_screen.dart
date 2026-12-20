@@ -541,7 +541,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       padding: const EdgeInsets.all(TastySpacing.gutterCard),
       decoration: BoxDecoration(
         color: color ?? scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
         border: outlined ? Border.all(color: scheme.outlineVariant) : null,
       ),
       child: child,
@@ -782,7 +782,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       padding: const EdgeInsets.all(TastySpacing.gutterCard),
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -810,7 +810,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       padding: const EdgeInsets.all(TastySpacing.gutterCard),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
@@ -851,7 +851,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       padding: const EdgeInsets.all(TastySpacing.gutterCard),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
         boxShadow: TastyShadows.ambient,
       ),
       child: Column(
@@ -986,7 +986,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       padding: const EdgeInsets.all(TastySpacing.stackMd),
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
-        borderRadius: TastyRadii.lgRadius,
+        borderRadius: TastyRadii.cardRadius,
       ),
       child: Row(
         children: [
@@ -1031,7 +1031,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       padding: const EdgeInsets.all(TastySpacing.gutterCard),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
         boxShadow: TastyShadows.ambient,
       ),
       child: Column(
@@ -1092,7 +1092,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               padding: const EdgeInsets.all(TastySpacing.stackMd),
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerLow,
-                borderRadius: TastyRadii.lgRadius,
+                borderRadius: TastyRadii.cardRadius,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1176,7 +1176,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       padding: const EdgeInsets.all(TastySpacing.gutterCard),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
@@ -1486,7 +1486,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       padding: const EdgeInsets.all(TastySpacing.gutterCard),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: _handoverContent(context),
@@ -1572,7 +1572,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     return Material(
       color: scheme.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
         side: BorderSide(color: scheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,

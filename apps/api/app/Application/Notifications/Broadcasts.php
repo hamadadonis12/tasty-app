@@ -14,6 +14,7 @@ use App\Models\Broadcast;
 use App\Models\City;
 use App\Models\DeviceToken;
 use App\Models\User;
+use App\Support\Localized;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -63,7 +64,7 @@ final class Broadcasts
      * Queue a message. Refused when it would reach nobody, or when the day's
      * limit for this audience has been reached.
      *
-     * @param  array{audience: string, kind: string, title_en: string, body_en: string, title_fr: string, body_fr: string}  $message
+     * @param  array{audience: string, kind: string, title_en: string, body_en: string, title_fr: string, body_fr: string, title_ln?: ?string, body_ln?: ?string, title_sw?: ?string, body_sw?: ?string, title_lua?: ?string, body_lua?: ?string}  $message
      */
     public function send(array $message, ?City $city, User $actor): Broadcast
     {
@@ -101,6 +102,7 @@ final class Broadcasts
                 'body_en' => $message['body_en'],
                 'title_fr' => $message['title_fr'],
                 'body_fr' => $message['body_fr'],
+                ...Localized::values($message, ['title', 'body']),
                 'status' => 'queued',
                 'expected_recipients' => $reach['people'],
                 'created_by' => $actor->getKey(),

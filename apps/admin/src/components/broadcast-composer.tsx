@@ -7,6 +7,7 @@ import { useT } from "@/components/i18n-provider";
 import { previewBroadcast, sendBroadcast, type SupportResult } from "@/lib/support-actions";
 import { FormIdInput } from "@/components/form-id-input";
 import type { CityOption } from "@/lib/support-types";
+import { MoreLanguages } from "@/components/more-languages";
 
 const TITLE_MAX = 80;
 const BODY_MAX = 240;
@@ -114,6 +115,12 @@ export function BroadcastComposer({ cities }: { cities: CityOption[] }) {
         </fieldset>
       </div>
       <p className="text-xs text-black/65">{t("messages.lengths", { title: TITLE_MAX, body: BODY_MAX })}</p>
+      <MoreLanguages
+        fields={[
+          { name: "title", label: t("messages.title"), maxLength: TITLE_MAX },
+          { name: "body", label: t("messages.body"), multiline: true, maxLength: BODY_MAX },
+        ]}
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <button

@@ -7,6 +7,7 @@ namespace App\Http\Api\V1\Customer;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\MarketingMessage;
+use App\Support\Localized;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -29,7 +30,8 @@ final class NotificationController extends Controller
             // the message itself (G-127, #51).
             ->leftJoin('broadcasts', 'broadcasts.id', '=', 'user_notifications.broadcast_id')
             ->where('user_notifications.user_id', $request->user()->id)
-            ->select('user_notifications.*', 'broadcasts.title_en', 'broadcasts.body_en', 'broadcasts.title_fr', 'broadcasts.body_fr')
+            ->select('user_notifications.*', 'broadcasts.title_en', 'broadcasts.body_en', 'broadcasts.title_fr', 'broadcasts.body_fr',
+                'broadcasts.title_ln', 'broadcasts.body_ln', 'broadcasts.title_sw', 'broadcasts.body_sw', 'broadcasts.title_lua', 'broadcasts.body_lua')
             ->orderByDesc('user_notifications.id')
             ->paginate(min((int) $request->integer('per_page', 30), 100));
 
@@ -50,9 +52,12 @@ final class NotificationController extends Controller
         $replace = json_decode((string) ($row['replace'] ?? '{}'), true) ?: [];
 
         if (($row['title_en'] ?? null) !== null) {
-            $english = str_starts_with(app()->getLocale(), 'en');
-            $title = (string) ($english ? $row['title_en'] : $row['title_fr']);
-            $body = (string) ($english ? $row['body_en'] : $row['body_fr']);
+            // English, Lingala, Swahili or Tshiluba (French when that one was
+            // left empty), French for everyone else - as the push itself.
+            $locale = app()->getLocale();
+            $language = str_starts_with($locale, 'en') || in_array($locale, Localized::MORE, true) ? $locale : 'fr';
+            $title = Localized::text($row, 'title', $language);
+            $body = Localized::text($row, 'body', $language);
         } else {
             $title = __((string) $row['title_key'], $replace);
             $body = __((string) $row['body_key'], $replace);

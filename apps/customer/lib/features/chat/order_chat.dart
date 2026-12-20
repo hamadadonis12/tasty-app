@@ -331,7 +331,7 @@ class _Bubble extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: mine ? scheme.primaryContainer : scheme.surfaceContainerHigh,
-            borderRadius: TastyRadii.lgRadius,
+            borderRadius: TastyRadii.cardRadius,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,

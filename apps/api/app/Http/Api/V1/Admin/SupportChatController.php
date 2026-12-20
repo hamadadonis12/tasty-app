@@ -18,6 +18,7 @@ use App\Models\SupportCannedReply;
 use App\Models\SupportChat;
 use App\Models\SupportChatMessage;
 use App\Models\User;
+use App\Support\Localized;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -173,6 +174,7 @@ final class SupportChatController extends Controller
             'title' => ['required', 'string', 'min:2', 'max:80'],
             'body_en' => ['required', 'string', 'max:2000'],
             'body_fr' => ['required', 'string', 'max:2000'],
+            ...Localized::rules(['body' => 2000]),
         ]);
 
         $reply = SupportCannedReply::create($validated + ['active' => true, 'created_by' => $request->user()->id]);
@@ -188,6 +190,7 @@ final class SupportChatController extends Controller
             'title' => ['sometimes', 'string', 'min:2', 'max:80'],
             'body_en' => ['sometimes', 'string', 'max:2000'],
             'body_fr' => ['sometimes', 'string', 'max:2000'],
+            ...Localized::rules(['body' => 2000]),
             'active' => ['sometimes', 'boolean'],
         ]);
 
@@ -238,6 +241,7 @@ final class SupportChatController extends Controller
             'title' => $r->getAttribute('title'),
             'body_en' => $r->getAttribute('body_en'),
             'body_fr' => $r->getAttribute('body_fr'),
+            ...Localized::present($r, ['body']),
             'active' => (bool) $r->getAttribute('active'),
         ];
     }

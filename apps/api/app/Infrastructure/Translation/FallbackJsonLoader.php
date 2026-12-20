@@ -19,7 +19,7 @@ use Illuminate\Translation\FileLoader;
 final class FallbackJsonLoader extends FileLoader
 {
     /** @var array<string, string> */
-    private const LAYERED_OVER = ['ln' => 'fr', 'kg' => 'fr'];
+    private const LAYERED_OVER = ['ln' => 'fr', 'sw' => 'fr', 'lua' => 'fr', 'kg' => 'fr'];
 
     public function load($locale, $group, $namespace = null)
     {

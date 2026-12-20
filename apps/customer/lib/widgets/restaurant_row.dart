@@ -393,9 +393,38 @@ class RestaurantCard extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     // The restaurant's cover at card size, or a photo for its
-                    // cuisine; its logo is beside the name below.
+                    // cuisine, with its logo as a badge on the photo (design
+                    // benchmark, Dec 2026, photo-first card).
                     RestaurantCover(restaurant: restaurant, width: 600, showLogo: false),
                     Positioned(top: 4, right: 4, child: FavouriteHeart(restaurant: restaurant, onPhoto: true)),
+                    if (restaurant.offers.isNotEmpty)
+                      Positioned(
+                        top: 10,
+                        left: 10,
+                        child: Container(
+                          key: Key('restaurant-card-deal-${restaurant.id}'),
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: TastyColors.discountFor(Theme.of(context).brightness),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.percent_rounded, size: 16, color: Colors.white),
+                        ),
+                      ),
+                    Positioned(
+                      left: 12,
+                      bottom: 10,
+                      child: Container(
+                        key: Key('restaurant-card-logo-${restaurant.id}'),
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerLowest,
+                          borderRadius: TastyRadii.mdRadius,
+                        ),
+                        child: RestaurantMark(restaurant: restaurant, size: 44),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -404,8 +433,6 @@ class RestaurantCard extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    RestaurantMark(restaurant: restaurant, size: 44),
-                    const SizedBox(width: TastySpacing.stackSm),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

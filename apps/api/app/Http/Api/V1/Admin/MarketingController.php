@@ -22,6 +22,7 @@ use App\Models\MarketingRun;
 use App\Models\MarketingSegment;
 use App\Models\MarketingVariant;
 use App\Models\User;
+use App\Support\Localized;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -363,6 +364,8 @@ final class MarketingController extends Controller
             'variants.*.body_en' => ['required', 'string', 'min:3', 'max:240'],
             'variants.*.title_fr' => ['required', 'string', 'min:3', 'max:80'],
             'variants.*.body_fr' => ['required', 'string', 'min:3', 'max:240'],
+            // Lingala, Swahili, Tshiluba: optional (French when empty).
+            ...collect(Localized::rules(['title' => 80, 'body' => 240]))->mapWithKeys(fn (array $r, string $k): array => ["variants.*.{$k}" => $r])->all(),
         ];
     }
 
@@ -434,6 +437,7 @@ final class MarketingController extends Controller
             'body_en' => $v->getAttribute('body_en'),
             'title_fr' => $v->getAttribute('title_fr'),
             'body_fr' => $v->getAttribute('body_fr'),
+            ...Localized::present($v, ['title', 'body']),
         ];
     }
 

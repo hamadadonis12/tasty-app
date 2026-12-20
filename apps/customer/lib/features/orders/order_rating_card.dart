@@ -257,7 +257,7 @@ class _OrderRatingCardState extends State<OrderRatingCard> {
       padding: const EdgeInsets.all(TastySpacing.stackMd),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: TastyRadii.lgRadius,
+        borderRadius: TastyRadii.cardRadius,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

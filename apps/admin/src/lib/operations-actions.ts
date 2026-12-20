@@ -9,6 +9,7 @@ import { getT } from "./i18n/server";
 import type { MessageKey } from "./i18n/messages";
 import { cashLimitRule } from "./cash-limit-rule";
 import { proofPhotoRule } from "./proof-photo-rule";
+import { moreLanguages } from "@/lib/more-languages";
 
 /**
  * Changes for cities, catalogue, money, disputes, growth and support
@@ -125,7 +126,17 @@ export async function addCatalogueEntry(_s: OperationResult | null, form: FormDa
   const list = text(form, "list");
   if (list !== "cuisines" && list !== "tags") return refuse("ops.failed");
 
-  return send(`/admin/catalogue/${list}`, "POST", { name_en: text(form, "name_en"), name_fr: text(form, "name_fr") }, "ops.saved", ["/catalogue"]);
+  return send(`/admin/catalogue/${list}`, "POST", { name_en: text(form, "name_en"), name_fr: text(form, "name_fr"), ...moreLanguages(form, ["name"]) }, "ops.saved", ["/catalogue"]);
+}
+
+/** The names of a cuisine or tag, in the five languages of the apps. */
+export async function renameCatalogueEntry(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const list = text(form, "list");
+  const id = text(form, "id");
+  if ((list !== "cuisines" && list !== "tags") || !uuid(id)) return refuse("ops.failed");
+  if (!text(form, "name_en") || !text(form, "name_fr")) return refuse("ops.checkFields");
+
+  return send(`/admin/catalogue/${list}/${id}`, "PATCH", { name_en: text(form, "name_en"), name_fr: text(form, "name_fr"), ...moreLanguages(form, ["name"]) }, "ops.saved", ["/catalogue"]);
 }
 
 export async function toggleCatalogueEntry(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
@@ -289,6 +300,7 @@ export async function updateTier(_s: OperationResult | null, form: FormData): Pr
   return send(`/admin/loyalty-tiers/${id}`, "PATCH", {
     name_en: text(form, "name_en"),
     name_fr: text(form, "name_fr"),
+    ...moreLanguages(form, ["name"]),
     min_points: whole(form, "min_points"),
     earn_multiplier_percent: whole(form, "earn_multiplier_percent"),
   }, "ops.saved", ["/growth", "/points-rules"]);
@@ -329,6 +341,7 @@ export async function saveArticle(_s: OperationResult | null, form: FormData): P
     title_fr: text(form, "title_fr"),
     body_en: text(form, "body_en"),
     body_fr: text(form, "body_fr"),
+    ...moreLanguages(form, ["title", "body"]),
     published: form.get("published") === "on",
   };
 

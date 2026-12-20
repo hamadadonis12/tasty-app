@@ -35,25 +35,29 @@ String formatMoney(int minor, String currency) {
 }
 
 /// The three launch languages for the Kinshasa / Brazzaville market.
-enum AppLanguage { francais, english, lingala }
+enum AppLanguage { francais, english, lingala, swahili, tshiluba }
 
 extension AppLanguageX on AppLanguage {
   String get label => switch (this) {
         AppLanguage.francais => 'Français',
         AppLanguage.english => 'English',
         AppLanguage.lingala => 'Lingála',
+        AppLanguage.swahili => 'Kiswahili',
+        AppLanguage.tshiluba => 'Tshiluba',
       };
 
   String get nativeSubtitle => switch (this) {
         AppLanguage.francais => tr('French'),
         AppLanguage.english => tr('English'),
         AppLanguage.lingala => tr('Lingala'),
+        AppLanguage.swahili => tr('Swahili'),
+        AppLanguage.tshiluba => tr('Tshiluba'),
       };
 
   String get flag => switch (this) {
         AppLanguage.francais => '🇫🇷',
         AppLanguage.english => '🇬🇧',
-        AppLanguage.lingala => '🇨🇩',
+        AppLanguage.lingala || AppLanguage.swahili || AppLanguage.tshiluba => '🇨🇩',
       };
 
   /// What [tr] and the API's Accept-Language header use.
@@ -61,21 +65,32 @@ extension AppLanguageX on AppLanguage {
         AppLanguage.francais => 'fr',
         AppLanguage.english => 'en',
         AppLanguage.lingala => 'ln',
+        AppLanguage.swahili => 'sw',
+        AppLanguage.tshiluba => 'lua',
       };
 
   static AppLanguage? fromCode(String? code) =>
       AppLanguage.values.where((l) => l.code == code).firstOrNull;
 
-  /// Whether Lingala is offered (staging QA R6). Its file translates only a
-  /// few words ("Lokota", "Ndako") and everything else fell back to French,
-  /// so it is hidden until lib/l10n/strings_ln.dart is complete. Everything
-  /// else for Lingala stays in place: set this to true to offer it again.
-  static bool lingalaReady = false;
+  /// Whether Lingala is offered (staging QA R6 hid it while its file was a
+  /// few words). Its file is now complete; set to false to hide it again.
+  static bool lingalaReady = true;
+
+  /// The same switch for Swahili and Tshiluba (the five languages of the
+  /// app: English, French, Lingala, Swahili, Tshiluba).
+  static bool swahiliReady = true;
+  static bool tshilubaReady = true;
 
   /// The languages the customer can choose, in order.
   static List<AppLanguage> get offered => [
         for (final l in AppLanguage.values)
-          if (l != AppLanguage.lingala || lingalaReady) l,
+          if (switch (l) {
+            AppLanguage.lingala => lingalaReady,
+            AppLanguage.swahili => swahiliReady,
+            AppLanguage.tshiluba => tshilubaReady,
+            _ => true,
+          })
+            l,
       ];
 
   /// [fromCode], for a language that is offered: a phone or a saved choice

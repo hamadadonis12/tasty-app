@@ -3210,5 +3210,16 @@
   "points.onTimeNote": "Quand une commande arrive après l'heure promise plus ces minutes, le client reçoit les points automatiquement. Affiché au paiement et au suivi.",
   "points.onTimeOn": "Promettre une livraison à l'heure",
   "points.onTimeMinutes": "Minutes de retard avant les points",
-  "points.onTimePoints": "Points offerts"
+  "points.onTimePoints": "Points offerts",
+  "moreLanguages.summary": "Lingala, swahili et tshiluba (facultatif)",
+  "moreLanguages.filled": "{count} sur 3 rédigées",
+  "moreLanguages.note": "Les clients dont l’application est dans une de ces langues lisent ce texte. Laissé vide, ils lisent le français.",
+  "moreLanguages.ln": "Lingala",
+  "moreLanguages.sw": "Swahili",
+  "moreLanguages.lua": "Tshiluba",
+  "moreLanguages.title": "Titre",
+  "moreLanguages.body": "Texte",
+  "moreLanguages.name": "Nom",
+  "moreLanguages.description": "Description",
+  "moreLanguages.editNames": "Modifier les noms"
 }

@@ -167,7 +167,7 @@ class FilterNoMatch extends StatelessWidget {
       padding: const EdgeInsets.all(TastySpacing.gutterCard),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(

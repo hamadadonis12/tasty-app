@@ -72,7 +72,7 @@ class WalletReceiptScreen extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: scheme.onSurface,
                   side: BorderSide(color: scheme.surfaceContainerHighest),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                  shape: RoundedRectangleBorder(borderRadius: TastyRadii.cardRadius),
                   textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
                 child: Text(tr('Copy reference')),
@@ -89,7 +89,7 @@ class WalletReceiptScreen extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   backgroundColor: scheme.onSurface,
                   foregroundColor: scheme.surface,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                  shape: RoundedRectangleBorder(borderRadius: TastyRadii.cardRadius),
                   textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
                 child: Text(tr('Done')),
@@ -135,7 +135,7 @@ class WalletReceiptScreen extends StatelessWidget {
               children: [
                 Icon(Icons.check_rounded, size: 14, color: green),
                 const SizedBox(width: 6),
-                Text(_badge, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: green)),
+                Text(_badge, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: green)),
               ],
             ),
           ),
@@ -145,7 +145,7 @@ class WalletReceiptScreen extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: TastyRadii.cardRadius,
             border: Border.all(color: scheme.surfaceContainerHigh),
           ),
           child: Column(

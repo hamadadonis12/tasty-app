@@ -580,12 +580,12 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                   child: Material(
                     color: on ? scheme.primary.withValues(alpha: 0.10) : scheme.surfaceContainerLowest,
                     shape: RoundedRectangleBorder(
-                      borderRadius: TastyRadii.lgRadius,
+                      borderRadius: TastyRadii.cardRadius,
                       side: BorderSide(color: on ? scheme.primary : scheme.outlineVariant, width: on ? 1.5 : 1),
                     ),
                     child: InkWell(
                       key: Key('options-quick-choice-$i'),
-                      borderRadius: TastyRadii.lgRadius,
+                      borderRadius: TastyRadii.cardRadius,
                       onTap: () => _applyQuickChoice(c.ids),
                       child: Padding(
                         padding: const EdgeInsets.all(12),
@@ -653,7 +653,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: flashing ? scheme.primary.withValues(alpha: 0.14) : Colors.transparent,
-        borderRadius: TastyRadii.lgRadius,
+        borderRadius: TastyRadii.cardRadius,
         border: Border.all(
           color: flashing || (_attempted && missing) ? scheme.primary : Colors.transparent,
           width: 1.5,
@@ -876,7 +876,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
             padding: const EdgeInsets.all(TastySpacing.stackMd),
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLow,
-              borderRadius: TastyRadii.lgRadius,
+              borderRadius: TastyRadii.cardRadius,
             ),
             child: Row(
               children: [
@@ -1056,7 +1056,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
         color: scheme.surface,
         clipBehavior: Clip.antiAlias,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xxl)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: Stack(
           children: [

@@ -74,8 +74,8 @@ void main() {
     });
   });
 
-  for (final (language, send) in [('en', 'Send'), ('fr', 'Envoyer'), ('ln', 'Envoyer')]) {
-    testWidgets('the chat screen speaks $language (Lingala falls back to French)', (tester) async {
+  for (final (language, send) in [('en', 'Send'), ('fr', 'Envoyer'), ('ln', 'Tinda'), ('sw', 'Tuma'), ('lua', 'Tuma')]) {
+    testWidgets('the chat screen speaks $language', (tester) async {
       final server = _Server();
       final chat = ChatController(transport: server.call, path: '/driver/delivery/d-1/chat');
       addTearDown(chat.dispose);

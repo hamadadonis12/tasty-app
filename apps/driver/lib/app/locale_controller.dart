@@ -37,7 +37,7 @@ class LocaleController extends ChangeNotifier {
   }
 
   /// French first: it is the language most drivers in Kinshasa read.
-  static const supported = [Locale('fr'), Locale('en'), Locale('ln')];
+  static const supported = [Locale('fr'), Locale('en'), Locale('ln'), Locale('sw'), Locale('lua')];
 
   /// The instance the API client asks. Null only before the app has started.
   static LocaleController? current;
@@ -79,6 +79,8 @@ class LocaleController extends ChangeNotifier {
     'fr' => 'Français',
     'en' => 'English',
     'ln' => 'Lingála',
+    'sw' => 'Kiswahili',
+    'lua' => 'Tshiluba',
     _ => locale.languageCode,
   };
 
@@ -86,12 +88,13 @@ class LocaleController extends ChangeNotifier {
   static AppLocalizations strings() =>
       lookupAppLocalizations(Locale(current?.languageCode ?? 'fr'));
 
-  /// Everything a MaterialApp needs to speak the three languages.
+  /// Everything a MaterialApp needs to speak the five languages (English,
+  /// French, Lingala, Swahili, Tshiluba).
   ///
   /// Flutter's own widgets - date pickers, "OK" buttons, screen-reader labels -
-  /// have no Lingala. For them, Lingala borrows French: the first delegate
-  /// below answers only for `ln` and loads the French one, and the rest are
-  /// the standard delegates for French and English.
+  /// have no Lingala or Tshiluba. For them, those borrow French: the first
+  /// delegate below answers only for `ln` and `lua` and loads the French one,
+  /// and the rest are the standard delegates (Swahili has its own).
   static const delegates = <LocalizationsDelegate<dynamic>>[
     AppLocalizations.delegate,
     _FrenchForLingala<MaterialLocalizations>(
@@ -115,7 +118,7 @@ class _FrenchForLingala<T> extends LocalizationsDelegate<T> {
   final LocalizationsDelegate<T> inner;
 
   @override
-  bool isSupported(Locale locale) => locale.languageCode == 'ln';
+  bool isSupported(Locale locale) => locale.languageCode == 'ln' || locale.languageCode == 'lua';
 
   @override
   Future<T> load(Locale locale) => inner.load(const Locale('fr'));

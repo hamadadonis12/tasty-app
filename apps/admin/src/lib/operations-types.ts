@@ -1,3 +1,5 @@
+import type { MoreLanguageFields } from "@/lib/more-languages";
+
 /**
  * Shapes for cities, catalogue, money, disputes, growth and support
  * (audits G-117, G-111, G-122, G-110, G-123, G-127, G-129).
@@ -62,7 +64,7 @@ export type ExchangeRates = {
   }[];
 };
 
-export type CatalogueEntry = {
+export type CatalogueEntry = MoreLanguageFields<"name"> & {
   id: string;
   code: string;
   name_en: string;
@@ -320,7 +322,7 @@ export type DiscountCode = {
   customer: { id: string; name: string } | null;
 };
 
-export type LoyaltyTier = {
+export type LoyaltyTier = MoreLanguageFields<"name"> & {
   id: string;
   code: string;
   name_en: string;
@@ -370,7 +372,7 @@ export type SupportSetup = {
   targets: { priority: string; response_minutes: number; resolution_minutes: number }[];
 };
 
-export type HelpArticle = {
+export type HelpArticle = MoreLanguageFields<"title" | "body"> & {
   id: string;
   slug: string;
   category: string;

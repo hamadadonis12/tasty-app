@@ -180,7 +180,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
                 ],
               ),
               borderRadius: TastyRadii.cardRadius,
-              boxShadow: TastyShadows.glow,
+              boxShadow: TastyShadows.ambient,
             ),
             child: Row(
               children: [
@@ -287,7 +287,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
               margin: const EdgeInsets.only(bottom: TastySpacing.stackMd),
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerHigh,
-                borderRadius: TastyRadii.lgRadius,
+                borderRadius: TastyRadii.cardRadius,
               ),
               child: Row(
                 children: [
@@ -368,7 +368,7 @@ class _RecCard extends StatelessWidget {
           child: Row(
             children: [
               ClipRRect(
-                borderRadius: TastyRadii.lgRadius,
+                borderRadius: TastyRadii.cardRadius,
                 child: SizedBox(
                   width: 72,
                   height: 72,

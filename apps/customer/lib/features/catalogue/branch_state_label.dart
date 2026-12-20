@@ -168,7 +168,7 @@ class BranchStateBanner extends StatelessWidget {
         key: const Key('branch-state-banner'),
         width: double.infinity,
         padding: const EdgeInsets.all(TastySpacing.stackMd),
-        decoration: BoxDecoration(color: look.background, borderRadius: TastyRadii.lgRadius),
+        decoration: BoxDecoration(color: look.background, borderRadius: TastyRadii.cardRadius),
         child: Row(
           children: [
             Icon(look.icon, size: 20, color: look.foreground),

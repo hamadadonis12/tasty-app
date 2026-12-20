@@ -1261,7 +1261,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
             padding: const EdgeInsets.all(TastySpacing.gutterCard),
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLowest,
-              borderRadius: TastyRadii.xxlRadius,
+              borderRadius: TastyRadii.cardRadius,
               boxShadow: TastyShadows.ambient,
             ),
             child: Column(
@@ -1629,12 +1629,12 @@ class _SavingsCard extends StatelessWidget {
     // ink shows on it.
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
         boxShadow: TastyShadows.ambient,
       ),
       child: Material(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
         child: Padding(
           padding: const EdgeInsets.all(TastySpacing.gutterCard),
           child: Column(
@@ -1893,7 +1893,7 @@ class _AddressCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
         boxShadow: TastyShadows.ambient,
       ),
       child: Column(
@@ -1905,7 +1905,7 @@ class _AddressCard extends StatelessWidget {
               // plain band with a pin only for a build without a Maps key.
               ClipRRect(
                 borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(TastyRadii.xxl),
+                  top: Radius.circular(20),
                 ),
                 child: p == null
                     ? const SizedBox(height: 110, width: double.infinity, child: AddressMapPlaceholder())
@@ -2055,7 +2055,7 @@ class _PickupCard extends StatelessWidget {
       padding: const EdgeInsets.all(TastySpacing.stackMd),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xxlRadius,
+        borderRadius: TastyRadii.cardRadius,
         boxShadow: TastyShadows.ambient,
       ),
       child: Column(
@@ -2244,7 +2244,9 @@ class _TimeChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final foreground = selected ? scheme.onPrimaryContainer : scheme.onSurface;
+    // Chosen: a dark outline, not an orange fill (orange stays for the main
+    // action, design benchmark Dec 2026).
+    final foreground = scheme.onSurface;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -2254,9 +2256,12 @@ class _TimeChoice extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: selected ? scheme.primaryContainer : scheme.surfaceContainerLowest,
+            color: scheme.surfaceContainerLowest,
             borderRadius: TastyRadii.cardRadius,
-            boxShadow: selected ? TastyShadows.glow : TastyShadows.ambient,
+            border: Border.all(
+              color: selected ? scheme.onSurface : scheme.outlineVariant.withValues(alpha: 0.6),
+              width: selected ? 1.5 : 0.5,
+            ),
           ),
           child: Row(
             children: [
