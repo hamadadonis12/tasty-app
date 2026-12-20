@@ -287,6 +287,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       ),
       body: session.isAuthenticated && order != null
           ? Stack(
+              // The body is positioned, so the stack must take the screen
+              // rather than shrink to the round buttons over it.
+              fit: StackFit.expand,
               children: [
                 Positioned.fill(child: _body(context)),
                 _topButtons(context, order),
@@ -1078,6 +1081,8 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(order.reference, style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+          const SizedBox(height: TastySpacing.stackSm),
           if (arrival != null)
             Row(
               children: [
