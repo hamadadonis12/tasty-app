@@ -5,17 +5,28 @@
  */
 import type { Locale } from "../format";
 // The .ts extension is for Node's test runner, which resolves no other way.
-import { en, fr, type MessageKey } from "./messages.ts";
+import { en, fr, ln, lua, sw, type MessageKey } from "./messages.ts";
 
 export type { Locale, MessageKey };
 
-export const LOCALES: Locale[] = ["fr", "en"];
+export const LOCALES: Locale[] = ["fr", "en", "ln", "sw", "lua"];
 
-const DICTIONARIES = { fr, en } as const;
+/** How each language names itself, which is how a language list should read. */
+export const LOCALE_NAMES: Record<Locale, string> = { fr: "Français", en: "English", ln: "Lingála", sw: "Kiswahili", lua: "Tshiluba" };
+
+export function isLocale(value: unknown): value is Locale {
+  return typeof value === "string" && (LOCALES as string[]).includes(value);
+}
+
+const DICTIONARIES = { fr, en, ln, sw, lua } as const;
 
 const PLURAL_RULES = {
   fr: new Intl.PluralRules("fr-FR"),
   en: new Intl.PluralRules("en-GB"),
+  // Lingala and Tshiluba count like French (0 and 1 are singular); Swahili like English.
+  ln: new Intl.PluralRules("fr-FR"),
+  sw: new Intl.PluralRules("sw"),
+  lua: new Intl.PluralRules("fr-FR"),
 } as const;
 
 /**
@@ -31,7 +42,7 @@ export function translate(
   vars: Record<string, string | number> = {},
 ): string {
   // An unknown key shows itself rather than crashing the page.
-  let template: string = DICTIONARIES[locale][key] ?? en[key] ?? String(key);
+  let template: string = DICTIONARIES[locale][key] ?? fr[key] ?? en[key] ?? String(key);
 
   if (template.includes("|")) {
     const [one, other] = template.split("|");
@@ -56,7 +67,7 @@ export function translatorFor(locale: Locale): Translator {
  * Kinshasa.
  */
 export function pickLocale(stored: string | undefined, acceptLanguage: string | null): Locale {
-  if (stored === "fr" || stored === "en") return stored;
+  if (isLocale(stored)) return stored;
 
   /*
    * Every language the browser lists, in its order of preference (audit
@@ -76,6 +87,9 @@ export function pickLocale(stored: string | undefined, acceptLanguage: string | 
   for (const { tag } of wanted) {
     if (tag.startsWith("fr")) return "fr";
     if (tag.startsWith("en")) return "en";
+    if (tag.startsWith("ln")) return "ln";
+    if (tag.startsWith("sw")) return "sw";
+    if (tag.startsWith("lua")) return "lua";
   }
 
   return "fr";

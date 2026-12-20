@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import type { Locale } from "@/lib/format";
 import { ActionForm } from "@/components/action-form";
 import { takeChat } from "@/lib/advanced-actions";
 import type { ChatSummary } from "@/lib/advanced-types";
@@ -29,7 +30,7 @@ export function ChatList({
   mine: boolean;
   current?: string;
   t: Translator;
-  locale: "en" | "fr";
+  locale: Locale;
 }) {
   const href = (v: ChatView, m: boolean) => `/support/chats?view=${v}${m ? "&mine=1" : ""}`;
 

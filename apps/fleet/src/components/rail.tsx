@@ -6,7 +6,7 @@ import { useTransition } from "react";
 
 import { switchLanguage } from "@/lib/actions";
 import { initials } from "@/lib/format";
-import type { Locale } from "@/lib/i18n/messages";
+import { LOCALES, LOCALE_NAMES, type Locale } from "@/lib/i18n/messages";
 import { signOut } from "@/lib/session";
 import { CalendarIcon, CashIcon, DriversIcon, MapIcon, TeamIcon } from "./icons";
 import { useT } from "./i18n";
@@ -60,17 +60,24 @@ export function Rail({ fleetName, userName, roleLabel, isOwner, drivers, locale 
 
       <div className="mt-auto flex flex-col gap-2">
         <ThemeSwitch />
-        <button
-          type="button"
-          className="rail-link w-full border-0 bg-transparent text-left"
-          disabled={pending}
-          onClick={() => start(() => switchLanguage(locale === "fr" ? "en" : "fr"))}
-        >
-          <span aria-hidden="true" className="w-[18px] text-center text-xs font-semibold">
-            {locale === "fr" ? "EN" : "FR"}
-          </span>
-          {t("language.switch")}
-        </button>
+        <label className="rail-link w-full">
+          <span className="sr-only">{t("language.switch")}</span>
+          <select
+            value={locale}
+            disabled={pending}
+            onChange={(event) => {
+              const next = event.target.value;
+              start(() => switchLanguage(next));
+            }}
+            className="w-full border-0 bg-transparent text-sm disabled:opacity-60"
+          >
+            {LOCALES.map((code) => (
+              <option key={code} value={code}>
+                {LOCALE_NAMES[code]}
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="flex items-center gap-2.5 rounded-xl bg-[var(--raised)] p-3">
           <div className="avatar h-8 w-8 bg-avatar">{initials(userName)}</div>
           <div className="min-w-0 flex-1">

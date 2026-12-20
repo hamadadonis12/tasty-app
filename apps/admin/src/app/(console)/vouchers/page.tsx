@@ -1,4 +1,5 @@
 import { ActionForm, Choice, Field } from "@/components/action-form";
+import type { Locale } from "@/lib/format";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { closeVoucherBatch, createVoucher, createVoucherBatch } from "@/lib/advanced-actions";
@@ -197,7 +198,7 @@ function RulesFields({ t, cities, restaurants }: { t: Translator; cities: City[]
   );
 }
 
-function VoucherValue({ t, v, locale }: { t: Translator; v: Voucher; locale: "en" | "fr" }) {
+function VoucherValue({ t, v, locale }: { t: Translator; v: Voucher; locale: Locale }) {
   return (
     <>
       {v.kind === "percent" ? `${v.percent_bps / 100}%` : money(v.amount_minor, v.currency)}

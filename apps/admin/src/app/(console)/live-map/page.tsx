@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import type { Locale } from "@/lib/format";
 import { ActionForm, Field } from "@/components/action-form";
 import { LiveMapView } from "@/components/live-map-view";
 import { LoadFailure } from "@/components/load-failure";
@@ -274,7 +275,7 @@ export default async function LiveMapPage({
   );
 }
 
-async function SelectedOrder({ order, freeDrivers, locale }: { order: LiveOrder; freeDrivers: LiveDriver[]; locale: "en" | "fr" }) {
+async function SelectedOrder({ order, freeDrivers, locale }: { order: LiveOrder; freeDrivers: LiveDriver[]; locale: Locale }) {
   const t = await getT();
 
   return (

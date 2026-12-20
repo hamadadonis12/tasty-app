@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 
 import { LOCALE_COOKIE } from "./i18n/server";
+import { isLocale } from "./i18n/translate";
 
 /**
  * Remember the language chosen in the header.
@@ -13,7 +14,7 @@ import { LOCALE_COOKIE } from "./i18n/server";
  * and the API is asked in it from then on.
  */
 export async function chooseLocale(locale: string): Promise<void> {
-  if (locale !== "fr" && locale !== "en") return;
+  if (!isLocale(locale)) return;
 
   const store = await cookies();
   store.set(LOCALE_COOKIE, locale, {

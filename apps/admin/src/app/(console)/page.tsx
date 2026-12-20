@@ -5,7 +5,7 @@ import { ActionLink, PageHeader } from "@/components/page";
 import { Card, Pill, Stat, Table, Who } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, money, shortTime } from "@/lib/api";
-import { dayLabel, waitLength } from "@/lib/format";
+import { dayLabel, intlTag, waitLength } from "@/lib/format";
 import type { Integrations } from "@/lib/integration-types";
 import { compare, problems, type DashboardSummary, type Delta } from "@/lib/overview";
 import { currentUser } from "@/lib/session";
@@ -52,7 +52,7 @@ export default async function OverviewPage() {
   const currency = summary.currency;
   const today = summary.today;
   const before = summary.same_day_last_week;
-  const weekday = new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { weekday: "long", timeZone: summary.timezone }).format(
+  const weekday = new Intl.DateTimeFormat(intlTag(locale), { weekday: "long", timeZone: summary.timezone }).format(
     new Date(summary.generated_at),
   );
   const vs = (delta: Delta | null) =>

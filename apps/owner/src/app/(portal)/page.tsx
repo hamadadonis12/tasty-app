@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { intlTag } from "@/lib/format";
 import { ApiError, api, apiPage, money } from "@/lib/api";
 import { Dot, Empty, ErrorPanel, Pill, ReadOnlyNotice } from "@/components/ui";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
@@ -51,7 +52,7 @@ export default async function DashboardPage() {
   const locale = await getLocale();
   const restaurants = await ownedRestaurants();
   const branch = await selectedBranch(restaurants);
-  const tag = locale === "fr" ? "fr-FR" : "en-GB";
+  const tag = intlTag(locale);
 
   if (branch.id === "") {
     return <Empty title={t("dashboard.noBranches")} detail={t("dashboard.noBranchesDetail")} />;
