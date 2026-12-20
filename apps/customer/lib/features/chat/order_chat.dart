@@ -61,7 +61,7 @@ class ChatWithDriverButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
+    return IconButton.filledTonal(
       key: const Key('tracking-chat-driver'),
       tooltip: unread > 0 ? tr('Messages from your driver: {count} unread', {'count': unread}) : tr('Message your driver'),
       icon: Badge(

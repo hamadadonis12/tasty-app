@@ -362,6 +362,7 @@ class CustomerOrder {
     this.lateCancel,
     this.callsAllowedUntil,
     this.restaurantLogoUrl,
+    this.restaurantCoverUrl,
     this.onTime,
   });
 
@@ -398,6 +399,7 @@ class CustomerOrder {
       // Until when the driver can be called in the app (docs/ops/in-app-calls.md).
       callsAllowedUntil: _parseDate(json['calls_allowed_until']),
       restaurantLogoUrl: _httpsOnly(json['restaurant_logo_url']),
+      restaurantCoverUrl: _httpsOnly(json['restaurant_cover_url']),
       onTime: OnTimePromise.fromJson(json['on_time']),
       // Ordered for later (G-124).
       scheduledFor: _parseDate(json['scheduled_for']),
@@ -634,6 +636,10 @@ class CustomerOrder {
   /// The restaurant's own logo on the server, small (close-out): downloaded
   /// for the iPhone's Live Activity when its card starts. Only https.
   final String? restaurantLogoUrl;
+
+  /// The restaurant's cover photo (or its branch's), for the top of the
+  /// tracking screen when the build has no map. Only https.
+  final String? restaurantCoverUrl;
 
   static String? _httpsOnly(Object? value) =>
       value is String && value.startsWith('https://') ? value : null;

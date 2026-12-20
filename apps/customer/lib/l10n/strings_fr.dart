@@ -2793,4 +2793,9 @@ const frenchStrings = <String, String>{
   'Processing payment may take a couple of seconds': 'Le paiement peut prendre quelques secondes',
   'Swahili': 'Swahili',
   'Tshiluba': 'Tshiluba',
+  'Step {current} of {total}: {name}': 'Étape {current} sur {total} : {name}',
+  '{restaurant} accepted your order and is preparing it': '{restaurant} a accepté votre commande et la prépare',
+  'Your order is ready at {restaurant}': 'Votre commande est prête chez {restaurant}',
+  '{driver} picked it up from {restaurant}': '{driver} l’a récupérée chez {restaurant}',
+  '{driver} is at your door': '{driver} est à votre porte',
 };

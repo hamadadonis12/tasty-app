@@ -1,6 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../features/catalogue/city_clock.dart';
 import '../l10n/tr.dart';
 
 /// The on-time promise, as a blue band (design benchmark, Dec 2026, as
@@ -8,11 +9,11 @@ import '../l10n/tr.dart';
 /// tracking the time after which the points come. Blue, not orange: it is
 /// information, not an action.
 class OnTimeBanner extends StatelessWidget {
-  const OnTimeBanner.rule({super.key, required int lateMinutes, required this.points})
+  const OnTimeBanner.rule({super.key, required int lateMinutes, required this.points, this.joined = false})
       : _lateMinutes = lateMinutes,
         _lateAfter = null;
 
-  const OnTimeBanner.order({super.key, required DateTime lateAfter, required this.points})
+  const OnTimeBanner.order({super.key, required DateTime lateAfter, required this.points, this.joined = false})
       : _lateAfter = lateAfter,
         _lateMinutes = null;
 
@@ -20,8 +21,13 @@ class OnTimeBanner extends StatelessWidget {
   final DateTime? _lateAfter;
   final int points;
 
+  /// Joined under the tracking screen's time card: square top corners.
+  final bool joined;
+
+  /// On the restaurant's clock, like every other time on the screen; not
+  /// the phone's.
   static String clock(DateTime at) {
-    final local = at.toLocal();
+    final local = CityClock.wall(at);
     return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
   }
 
@@ -42,7 +48,10 @@ class OnTimeBanner extends StatelessWidget {
       child: Container(
         key: const Key('on-time-banner'),
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: background, borderRadius: TastyRadii.mdRadius),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: joined ? const BorderRadius.vertical(bottom: Radius.circular(12)) : TastyRadii.mdRadius,
+        ),
         child: Row(
           children: [
             Icon(Icons.verified_user_outlined, color: ink, size: 24),

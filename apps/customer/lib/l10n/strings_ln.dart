@@ -1690,4 +1690,9 @@ const lingalaStrings = <String, String>{
   'Processing payment may take a couple of seconds': 'Kofuta ekoki kozwa ba seconde moke',
   'Swahili': 'Kiswahili',
   'Tshiluba': 'Tshiluba',
+  'Step {current} of {total}: {name}': 'Etape {current} na {total}: {name}',
+  '{restaurant} accepted your order and is preparing it': '{restaurant} endimi commande na yo mpe ezali kolamba yango',
+  'Your order is ready at {restaurant}': 'Commande na yo ebongi na {restaurant}',
+  '{driver} picked it up from {restaurant}': '{driver} azwi yango na {restaurant}',
+  '{driver} is at your door': '{driver} azali na porte na yo',
 };

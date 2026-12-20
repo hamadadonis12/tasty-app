@@ -9,7 +9,6 @@ import '../../api/api_error.dart';
 import '../../domain/models/order_models.dart';
 import '../../domain/repositories/customer_repositories.dart';
 import '../../widgets/help_sheet.dart';
-import '../../widgets/order_timeline.dart';
 import '../auth/sign_in_invitation.dart';
 import '../calls/customer_calls.dart';
 import '../chat/order_chat.dart';
@@ -24,6 +23,7 @@ import '../rewards/points_earned_line.dart';
 import '../session/customer_services.dart';
 import '../../services/live_order_card.dart';
 import 'customer_map.dart';
+import 'tracking_progress.dart';
 import '../location/address_map_preview.dart';
 import 'tracking_controller.dart';
 import '../../l10n/tr.dart';
@@ -62,6 +62,9 @@ class LiveTrackingScreen extends StatefulWidget {
   /// Where the sheet over the map starts, and how far down it goes.
   static const sheetStart = 0.55;
   static const sheetLowest = 0.3;
+
+  /// The restaurant's photo across the top when the build has no map.
+  static const photoHeight = 230.0;
 
   @override
   State<LiveTrackingScreen> createState() => _LiveTrackingScreenState();
@@ -262,9 +265,14 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     final session = CustomerServices.instance.session;
     final order = _tracking.order;
 
+    // Once there is an order: no bar. The map (or the restaurant's photo)
+    // runs to the top with round back and help buttons over it, like
+    // HungerStation.
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppBar(
+      appBar: session.isAuthenticated && order != null
+          ? null
+          : AppBar(
         leading: const BackButton(),
         title: Text(tr('Your order')),
         // Help is always one tap away while there is an order (plan T4).
@@ -277,7 +285,14 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             ),
         ],
       ),
-      body: !session.isAuthenticated
+      body: session.isAuthenticated && order != null
+          ? Stack(
+              children: [
+                Positioned.fill(child: _body(context)),
+                _topButtons(context, order),
+              ],
+            )
+          : !session.isAuthenticated
           ? ListView(
               padding: const EdgeInsets.all(TastySpacing.marginPage),
               children: [
@@ -288,6 +303,65 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               ],
             )
           : _body(context),
+    );
+  }
+
+  /// Back on the left, help (a headset) on the right, round, over the map
+  /// or the photo.
+  Widget _topButtons(BuildContext context, CustomerOrder order) {
+    final scheme = Theme.of(context).colorScheme;
+
+    Widget round({required Key key, required IconData icon, required String label, required VoidCallback onTap}) => Material(
+          color: scheme.surface,
+          shape: const CircleBorder(),
+          elevation: 2,
+          shadowColor: scheme.shadow,
+          child: IconButton(key: key, icon: Icon(icon, size: 22), tooltip: label, onPressed: onTap),
+        );
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          children: [
+            round(
+              key: const Key('tracking-back'),
+              icon: Icons.arrow_back,
+              label: MaterialLocalizations.of(context).backButtonTooltip,
+              onTap: () => Navigator.of(context).maybePop(),
+            ),
+            const Spacer(),
+            round(
+              key: const Key('tracking-help'),
+              icon: Icons.headset_mic_outlined,
+              label: tr('Help'),
+              onTap: () => _help(order),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// No map in this build: the restaurant's cover photo across the top
+  /// (its logo, or a plain band, when it has none), and the cards over it.
+  Widget _photoHeader(BuildContext context, CustomerOrder order) {
+    final scheme = Theme.of(context).colorScheme;
+    final picture = order.restaurantCoverUrl ?? order.restaurantLogoUrl;
+
+    return SizedBox(
+      key: const Key('tracking-photo-header'),
+      height: LiveTrackingScreen.photoHeight,
+      child: picture == null
+          ? ColoredBox(
+              color: scheme.surfaceContainerHigh,
+              child: Center(child: Icon(Icons.restaurant, size: 56, color: scheme.onSurfaceVariant)),
+            )
+          : Image.network(
+              picture,
+              fit: order.restaurantCoverUrl != null ? BoxFit.cover : BoxFit.contain,
+              errorBuilder: (_, _, _) => ColoredBox(color: scheme.surfaceContainerHigh),
+            ),
     );
   }
 
@@ -337,8 +411,20 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     return RefreshIndicator(
       onRefresh: _tracking.refresh,
       child: ListView(
-        padding: const EdgeInsets.all(TastySpacing.marginPage),
-        children: _cards(context, order, inlineMap: true),
+        padding: EdgeInsets.zero,
+        children: [
+          _photoHeader(context, order),
+          Transform.translate(
+            offset: const Offset(0, -24),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 0, TastySpacing.marginPage, TastySpacing.marginPage),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: _cards(context, order, inlineMap: true),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -426,13 +512,18 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         _delivered(context, order),
         gap,
       ],
-      _status(context, order),
-      // The on-time promise while it is on its way (design benchmark, Dec
-      // 2026): after this time, the points come by themselves.
-      if (order.onTime case final promise? when !finished && order.status != 'cancelled') ...[
-        gap,
-        OnTimeBanner.order(lateAfter: promise.lateAfter, points: promise.points),
-      ],
+      // The time card and, joined under it, the on-time promise (after this
+      // time, the points come by themselves), like HungerStation's.
+      if (order.onTime case final promise? when !finished && order.status != 'cancelled')
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _status(context, order, joined: true),
+            OnTimeBanner.order(lateAfter: promise.lateAfter, points: promise.points, joined: true),
+          ],
+        )
+      else
+        _status(context, order),
       // The driver could not hand it over (plan D2): why, and two ways out.
       if (failure != null && order.status != 'delivered') ...[
         gap,
@@ -490,15 +581,6 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           ),
         ),
       ],
-      // Each step, and when it happened (plan T2).
-      if (!finished) ...[
-        gap,
-        _card(
-          context,
-          key: const Key('tracking-timeline'),
-          child: OrderTimeline(order: order, stage: _tracking.tracking?.stage),
-        ),
-      ],
       // Another order on its way at the same time (G-124): an order
       // for later released while this one was being delivered.
       ..._alsoOnItsWay(context, order),
@@ -507,11 +589,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         gap,
         _pickupCard(context, order),
       ],
-      // The driver, with the handover code once they have the order (T6).
-      if (!finished && _tracking.driverFirstName != null) ...[
-        gap,
-        _driver(context, order),
-      ] else if (!finished && !order.isPickup && _tracking.handoverCodeIsValid) ...[
+      // The driver is in the time card; the handover code without a driver
+      // name stands alone (T6).
+      if (!finished && _tracking.driverFirstName == null && !order.isPickup && _tracking.handoverCodeIsValid) ...[
         gap,
         _handoverCard(context),
       ],
@@ -969,9 +1049,13 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     return markers;
   }
 
-  Widget _status(BuildContext context, CustomerOrder order) {
+  /// The time card (HungerStation's): the arrival window large with "On
+  /// time" beside it, the four-step line, what is happening in words, and
+  /// the driver with message and call once there is one.
+  Widget _status(BuildContext context, CustomerOrder order, {bool joined = false}) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final updated = _tracking.updatedAt;
     final finished = _tracking.isFinished;
     final arrival = finished ? null : order.arrival;
@@ -980,69 +1064,89 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     final failingSince = _tracking.failingSince;
     final offerRefresh =
         failingSince != null && TrackingController.now().difference(failingSince) >= LiveTrackingScreen.refreshAfter;
+    final cancelled = order.status == 'cancelled';
+    final hasDriver = !finished && _tracking.driverFirstName != null;
 
     return Container(
+      key: const Key('tracking-time-card'),
       padding: const EdgeInsets.all(TastySpacing.gutterCard),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.cardRadius,
+        borderRadius: joined ? const BorderRadius.vertical(top: Radius.circular(12)) : TastyRadii.cardRadius,
         boxShadow: TastyShadows.ambient,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(order.reference, style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
-          const SizedBox(height: TastySpacing.stackSm),
-          Text(
-            _tracking.statusLabel,
-            key: const Key('tracking-status'),
-            style: text.titleLarge,
-          ),
-          if (arrival != null) ...[
-            const SizedBox(height: TastySpacing.stackSm),
-            // The server's window, and whether it still holds (plan T3).
-            Text(
-              late
-                  ? tr('Running a little late. New time {from} – {to}', {
-                      'from': _time(CityClock.wall(arrival.from)),
-                      'to': _time(CityClock.wall(arrival.to)),
-                    })
-                  : tr('Arriving between {from} and {to}', {
-                      'from': _time(CityClock.wall(arrival.from)),
-                      'to': _time(CityClock.wall(arrival.to)),
-                    }),
-              key: const Key('tracking-window'),
-              style: text.titleSmall,
-            ),
-            // Said once when the phone keeps another clock, so nobody reads
-            // the restaurant's time as their own (staging QA P10, R10).
-            if (CityClock.phoneDiffers(arrival.from))
-              Text(
-                tr('Times are {city} time.', {'city': CityClock.cityOf(null)}),
-                key: const Key('tracking-city-time'),
-                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            if (arrival.isOnTime && !late) ...[
-              const SizedBox(height: 4),
-              _chip(
-                context,
-                const Key('tracking-on-time'),
-                tr('On time'),
-                // The same green as the live-order card on the other screens.
-                Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E4D2B) : const Color(0xFFE3F4E8),
-                Theme.of(context).brightness == Brightness.dark ? const Color(0xFFA6E3B5) : const Color(0xFF1B6B34),
-              ),
-            ] else if (late) ...[
-              const SizedBox(height: 4),
-              _chip(context, const Key('tracking-late'), tr('Running late'), scheme.errorContainer, scheme.onErrorContainer),
-            ],
-          ] else if (!finished && _tracking.arrivingAt != null) ...[
-            const SizedBox(height: TastySpacing.stackSm),
+          if (arrival != null)
+            Row(
+              children: [
+                // The server's window, large: the first thing to read.
+                Flexible(
+                  child: Semantics(
+                    label: late
+                        ? tr('Running a little late. New time {from} – {to}', {
+                            'from': _time(CityClock.wall(arrival.from)),
+                            'to': _time(CityClock.wall(arrival.to)),
+                          })
+                        : tr('Arriving between {from} and {to}', {
+                            'from': _time(CityClock.wall(arrival.from)),
+                            'to': _time(CityClock.wall(arrival.to)),
+                          }),
+                    excludeSemantics: true,
+                    child: Text(
+                      '${_time(CityClock.wall(arrival.from))} – ${_time(CityClock.wall(arrival.to))}',
+                      key: const Key('tracking-window'),
+                      style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+                // Which clock, said once when the phone keeps another one, so
+                // nobody reads the restaurant's time as their own (P10, R10).
+                if (CityClock.phoneDiffers(arrival.from))
+                  Tooltip(
+                    key: const Key('tracking-city-time'),
+                    triggerMode: TooltipTriggerMode.tap,
+                    message: tr('Times are {city} time.', {'city': CityClock.cityOf(null)}),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Icon(Icons.info_outline, size: 18, color: scheme.onSurfaceVariant),
+                    ),
+                  ),
+                const Spacer(),
+                if (arrival.isOnTime && !late)
+                  _chip(
+                    context,
+                    const Key('tracking-on-time'),
+                    tr('On time'),
+                    // The same green as the live-order card on the other screens.
+                    dark ? const Color(0xFF1E4D2B) : const Color(0xFFE3F4E8),
+                    dark ? const Color(0xFFA6E3B5) : const Color(0xFF1B6B34),
+                  )
+                else if (late)
+                  _chip(context, const Key('tracking-late'), tr('Running late'), scheme.errorContainer, scheme.onErrorContainer),
+              ],
+            )
+          else if (!finished && _tracking.arrivingAt != null)
             Text(
               // Only when the backend gave one. No local arithmetic.
               tr('Arriving around {arrivingAt}', {'arrivingAt': _time(CityClock.wall(_tracking.arrivingAt!))}),
-              style: text.bodyMedium,
+              key: const Key('tracking-window'),
+              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
             ),
+          if (!finished && !cancelled) ...[
+            const SizedBox(height: TastySpacing.stackMd),
+            TrackingProgress(key: const Key('tracking-timeline'), order: order, stage: _tracking.tracking?.stage),
+          ],
+          const SizedBox(height: TastySpacing.stackMd),
+          Text(
+            _tracking.statusLabel,
+            key: const Key('tracking-status'),
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          if (_statusDetail(order) case final detail?) ...[
+            const SizedBox(height: 2),
+            Text(detail, key: const Key('tracking-status-detail'), style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
           ],
           // Moved twice, or late by the server's reckoning: help is offered,
           // not waited for (plan T3).
@@ -1072,32 +1176,31 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               ),
             ),
           ],
-          const SizedBox(height: TastySpacing.stackSm),
-          Row(
-            children: [
-              Icon(
-                _tracking.failure == null ? Icons.sync : Icons.sync_problem,
-                size: 14,
-                color: scheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  // How old the facts are, because a customer watching a map
-                  // deserves to know.
-                  _tracking.failure != null
-                      ? (updated == null
-                          ? tr('Last update unavailable · reconnecting')
-                          : tr('Last update {time} · reconnecting', {'time': _time(CityClock.wall(updated))}))
-                      : (updated == null
-                          ? tr('Updated just now')
-                          : tr('Updated {time}', {'time': _time(CityClock.wall(updated))})),
-                  key: const Key('tracking-freshness'),
-                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          // The driver, with message and call (T6), inside the card.
+          if (hasDriver) ...[
+            Divider(height: TastySpacing.gutterCard * 2, color: scheme.outlineVariant),
+            _driverRow(context, order),
+          ],
+          // How old the facts are, small, only when it matters: news is late
+          // or the connection is down.
+          if (_tracking.failure != null || offerRefresh) ...[
+            const SizedBox(height: TastySpacing.stackSm),
+            Row(
+              children: [
+                Icon(Icons.sync_problem, size: 14, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    updated == null
+                        ? tr('Last update unavailable · reconnecting')
+                        : tr('Last update {time} · reconnecting', {'time': _time(CityClock.wall(updated))}),
+                    key: const Key('tracking-freshness'),
+                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
           // Two minutes without news: a way to ask now (plan T7). The last
           // state stays on screen meanwhile.
           if (offerRefresh)
@@ -1113,6 +1216,21 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     );
   }
 
+  /// What is happening, in a sentence under the stage.
+  String? _statusDetail(CustomerOrder order) {
+    final restaurant = order.restaurant;
+    if (restaurant == null || _tracking.isFinished || order.status == 'cancelled') return null;
+    final driver = _tracking.driverFirstName;
+    return switch (TrackingProgress.stepOf(order, stage: _tracking.tracking?.stage)) {
+      0 => order.canPayNow ? null : tr('Waiting for {restaurant} to accept your order', {'restaurant': restaurant}),
+      1 => tr('{restaurant} accepted your order and is preparing it', {'restaurant': restaurant}),
+      2 when order.isPickup => tr('Your order is ready at {restaurant}', {'restaurant': restaurant}),
+      2 when driver != null => tr('{driver} picked it up from {restaurant}', {'driver': driver, 'restaurant': restaurant}),
+      2 => null,
+      _ => driver != null ? tr('{driver} is at your door', {'driver': driver}) : null,
+    };
+  }
+
   Widget _chip(BuildContext context, Key key, String label, Color background, Color foreground) {
     return Container(
       key: key,
@@ -1125,79 +1243,71 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     );
   }
 
-  /// The driver, how to reach them, and - once they have the order - the
+  /// The driver in the time card: first letter, first name and vehicle,
+  /// then message and call as round buttons; once they have the order, the
   /// code to read out at the door (plan T6).
-  Widget _driver(BuildContext context, CustomerOrder order) {
+  Widget _driverRow(BuildContext context, CustomerOrder order) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final showCode = !order.isPickup && _tracking.handoverCodeIsValid;
 
-    return Container(
+    return Column(
       key: const Key('tracking-driver'),
-      padding: const EdgeInsets.all(TastySpacing.gutterCard),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.cardRadius,
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: scheme.primaryContainer,
-                child: Text(
-                  (_tracking.driverFirstName ?? '?').characters.first,
-                  style: TextStyle(color: scheme.onPrimaryContainer),
-                ),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 22,
+              backgroundColor: scheme.primary,
+              child: Text(
+                (_tracking.driverFirstName ?? '?').characters.first.toUpperCase(),
+                style: text.titleMedium?.copyWith(color: scheme.onPrimary, fontWeight: FontWeight.w700),
               ),
-              const SizedBox(width: TastySpacing.stackMd),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // A first name, which is what you need to greet somebody
-                    // at a gate. Not a surname, a photo or a plate.
-                    Text(_tracking.driverFirstName!, style: text.titleMedium),
-                    if (_tracking.driverVehicleType != null)
-                      Text(
-                        _tracking.driverVehicleType!,
-                        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                      ),
-                  ],
-                ),
+            ),
+            const SizedBox(width: TastySpacing.stackMd),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // A first name, which is what you need to greet somebody
+                  // at a gate. Not a surname or a photo.
+                  Text(_tracking.driverFirstName!, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  if (_tracking.driverVehicleType != null)
+                    Text(
+                      _tracking.driverVehicleType!,
+                      style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                ],
               ),
-              // Messages with the driver, beside the call (package "After
-              // ordering"), with the number unread.
-              if (_tracking.tracking?.chatAvailable ?? false)
-                ChatWithDriverButton(
-                  orderId: order.id,
-                  unread: _tracking.tracking?.chatUnread ?? 0,
-                  onClosed: () => unawaited(_tracking.refresh()),
-                ),
-              // A call inside the app, over the internet: no number either
-              // way (docs/ops/in-app-calls.md).
-              CallDriverButton(orderId: order.id),
-              // A masked number when a provider supplies one; never the
-              // driver's own. With none, no phone icon at all (customer app
-              // audit P0 item 8): "unavailable in this build" was developer
-              // wording.
-              if (_tracking.driverContact != null)
-                IconButton(
-                  key: const Key('tracking-call-driver'),
-                  icon: const Icon(Icons.call_outlined),
-                  onPressed: () => _dial(_tracking.driverContact!),
-                  tooltip: tr('Call your driver'),
-                ),
-            ],
-          ),
-          if (showCode) ...[
-            const Divider(height: TastySpacing.gutterCard * 2),
-            _handoverContent(context),
+            ),
+            // Messages with the driver, with the number unread.
+            if (_tracking.tracking?.chatAvailable ?? false)
+              ChatWithDriverButton(
+                orderId: order.id,
+                unread: _tracking.tracking?.chatUnread ?? 0,
+                onClosed: () => unawaited(_tracking.refresh()),
+              ),
+            const SizedBox(width: 8),
+            // A call inside the app, over the internet: no number either
+            // way (docs/ops/in-app-calls.md).
+            CallDriverButton(orderId: order.id),
+            // A masked number when a provider supplies one; never the
+            // driver's own. With none, no phone icon at all.
+            if (_tracking.driverContact != null && CustomerCalls.current == null)
+              IconButton.filledTonal(
+                key: const Key('tracking-call-driver'),
+                icon: const Icon(Icons.call_outlined),
+                onPressed: () => _dial(_tracking.driverContact!),
+                tooltip: tr('Call your driver'),
+              ),
           ],
+        ),
+        if (showCode) ...[
+          const SizedBox(height: TastySpacing.stackMd),
+          _handoverContent(context),
         ],
-      ),
+      ],
     );
   }
 

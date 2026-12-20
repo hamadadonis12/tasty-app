@@ -1690,4 +1690,9 @@ const swahiliStrings = <String, String>{
   'Processing payment may take a couple of seconds': 'Malipo yanaweza kuchukua sekunde chache',
   'Swahili': 'Kiswahili',
   'Tshiluba': 'Kiluba',
+  'Step {current} of {total}: {name}': 'Hatua {current} kati ya {total}: {name}',
+  '{restaurant} accepted your order and is preparing it': '{restaurant} imekubali oda yako na inaiandaa',
+  'Your order is ready at {restaurant}': 'Oda yako iko tayari kwa {restaurant}',
+  '{driver} picked it up from {restaurant}': '{driver} ameichukua kutoka {restaurant}',
+  '{driver} is at your door': '{driver} yuko mlangoni kwako',
 };

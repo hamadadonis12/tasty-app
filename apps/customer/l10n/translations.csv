@@ -1684,3 +1684,8 @@ Payment didn't go through,Le paiement n'a pas abouti,Kofuta elekaki te,Malipo ha
 Processing payment may take a couple of seconds,Le paiement peut prendre quelques secondes,Kofuta ekoki kozwa ba seconde moke,Malipo yanaweza kuchukua sekunde chache,Difuta didi mua kuangata ma seconde makese
 Swahili,Swahili,Kiswahili,Kiswahili,Tshiswahili
 Tshiluba,Tshiluba,Tshiluba,Kiluba,Tshiluba
+Step {current} of {total}: {name},Étape {current} sur {total} : {name},Etape {current} na {total}: {name},Hatua {current} kati ya {total}: {name},Tshitupa {current} pa {total}: {name}
+{restaurant} accepted your order and is preparing it,{restaurant} a accepté votre commande et la prépare,{restaurant} endimi commande na yo mpe ezali kolamba yango,{restaurant} imekubali oda yako na inaiandaa,{restaurant} mmuitabe commande webe ne udi uyilongolola
+Your order is ready at {restaurant},Votre commande est prête chez {restaurant},Commande na yo ebongi na {restaurant},Oda yako iko tayari kwa {restaurant},Commande webe mmilongolola kudi {restaurant}
+{driver} picked it up from {restaurant},{driver} l’a récupérée chez {restaurant},{driver} azwi yango na {restaurant},{driver} ameichukua kutoka {restaurant},{driver} mmuyangate kudi {restaurant}
+{driver} is at your door,{driver} est à votre porte,{driver} azali na porte na yo,{driver} yuko mlangoni kwako,{driver} udi ku tshibi tshiebe
