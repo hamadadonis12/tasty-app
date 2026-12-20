@@ -13,6 +13,7 @@ import 'api/app_version.dart';
 import 'features/calls/customer_calls.dart';
 import 'features/privacy/consent_gate.dart';
 import 'features/chat/order_chat.dart';
+import 'features/tracking/live_tracking_screen.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
 import 'domain/models/notification_models.dart';
@@ -134,6 +135,9 @@ void _listenForPush() {
     // A message from the driver while their chat is already on screen is
     // not announced on top of it.
     if (notice.data['type'] == 'chat.message' && notice.data['order_id'] == OrderChatEvents.openOrderId) return;
+    // Nor an order's news while its tracking screen is open: the screen
+    // already says it.
+    if (notice.data['type'] == 'order.changed' && notice.data['order_id'] == LiveTrackingScreen.visibleOrderId) return;
     final text = notice.body ?? notice.title;
     if (text != null && text.isNotEmpty) {
       rootMessengerKey.currentState?.showSnackBar(SnackBar(content: Text(text)));

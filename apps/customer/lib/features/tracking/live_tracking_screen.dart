@@ -61,6 +61,10 @@ class LiveTrackingScreen extends StatefulWidget {
 
   /// Where the sheet over the map starts, and how far down it goes.
   static const sheetStart = 0.55;
+
+  /// The order this screen is showing, while it is open: a push about it is
+  /// not announced again on top of the screen that already says it.
+  static String? visibleOrderId;
   static const sheetLowest = 0.3;
 
   /// The restaurant's photo across the top when the build has no map.
@@ -119,6 +123,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
   @override
   void dispose() {
+    if (LiveTrackingScreen.visibleOrderId == _tracking.order?.id) LiveTrackingScreen.visibleOrderId = null;
     _clock?.cancel();
     _tracking.removeListener(_onTracking);
     _tracking.dispose();
@@ -127,6 +132,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
   void _onTracking() {
     if (!mounted) return;
+    LiveTrackingScreen.visibleOrderId = _tracking.order?.id;
 
     final order = _tracking.order;
 
@@ -287,9 +293,11 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       ),
       body: session.isAuthenticated && order != null
           ? Stack(
+              fit: StackFit.expand,
               children: [
                 Positioned.fill(child: _body(context)),
-                _topButtons(context, order),
+                // Pinned to the top corners, over the map or the photo.
+                Positioned(top: 0, left: 0, right: 0, child: _topButtons(context, order)),
               ],
             )
           : !session.isAuthenticated
@@ -320,6 +328,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         );
 
     return SafeArea(
+      bottom: false,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
@@ -367,7 +376,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
   /// The map fills the top while there is a delivery to watch on it.
   bool _mapOnTop(CustomerOrder order) =>
-      CustomerServices.instance.config.googleMapsConfigured && !_tracking.isFinished && order.status != 'cancelled';
+      (CustomerServices.instance.config.googleMapsConfigured ||
+          (CustomerServices.instance.config.keyFreeMap && CustomerMap.boundsFor(_markers()) != null)) &&
+      !_tracking.isFinished &&
+      order.status != 'cancelled';
 
   Widget _body(BuildContext context) {
     if (!_tracking.hasOrder) {
@@ -1223,7 +1235,8 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     final driver = _tracking.driverFirstName;
     return switch (TrackingProgress.stepOf(order, stage: _tracking.tracking?.stage)) {
       0 => order.canPayNow ? null : tr('Waiting for {restaurant} to accept your order', {'restaurant': restaurant}),
-      1 => tr('{restaurant} accepted your order and is preparing it', {'restaurant': restaurant}),
+      // The title already says it was accepted; nothing to repeat under it.
+      1 => null,
       2 when order.isPickup => tr('Your order is ready at {restaurant}', {'restaurant': restaurant}),
       2 when driver != null => tr('{driver} picked it up from {restaurant}', {'driver': driver, 'restaurant': restaurant}),
       2 => null,

@@ -14,6 +14,7 @@ class AppConfig {
     required this.showSimulatedOtp,
     required this.developmentTools,
     this.googleMapsConfigured = false,
+    this.keyFreeMap = false,
     this.simulateLocation = false,
     this.liveUpdates = true,
   });
@@ -40,6 +41,7 @@ class AppConfig {
       googleMapsConfigured: bool.fromEnvironment('GOOGLE_MAPS_CONFIGURED') ||
           String.fromEnvironment('GOOGLE_MAPS_API_KEY') != '',
       simulateLocation: bool.fromEnvironment('CUSTOMER_SIMULATE_LOCATION'),
+      keyFreeMap: bool.fromEnvironment('KEY_FREE_MAP', defaultValue: true),
       liveUpdates: bool.fromEnvironment('LIVE_UPDATES', defaultValue: true),
     );
   }
@@ -82,6 +84,11 @@ class AppConfig {
   /// Android's build also uses as the key. iPhones still read the key from
   /// ios/Flutter/Maps.xcconfig (docs/ops/mobile-release.md).
   final bool googleMapsConfigured;
+
+  /// Whether a build with no Google key shows an OpenStreetMap map, which
+  /// needs no key, instead of the places as words. On unless a build passes
+  /// --dart-define=KEY_FREE_MAP=false; off in tests (the plain constructor).
+  final bool keyFreeMap;
 
   /// Whether this build stands in a fixed test point (Gombe, Kinshasa) for
   /// the phone's location, and starts there.
