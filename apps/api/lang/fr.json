@@ -1192,5 +1192,8 @@
   "Enter a phone number we can reach, like 081 234 5678.": "Saisissez un numéro joignable, par exemple 081 234 5678.",
   "You already added this driver. They join as soon as they sign up in the driver app.": "Vous avez déjà ajouté ce livreur. Il vous rejoint dès qu'il s'inscrit dans l'application livreur.",
   "Another delivery company already added this driver.": "Une autre société de livraison a déjà ajouté ce livreur.",
-  "This driver already joined, or was already taken off the list.": "Ce livreur a déjà rejoint, ou a déjà été retiré de la liste."
+  "This driver already joined, or was already taken off the list.": "Ce livreur a déjà rejoint, ou a déjà été retiré de la liste.",
+  "This order can no longer be cancelled.": "Cette commande ne peut plus être annulée.",
+  "No driver has this order. Choose the restaurant or TastyLife.": "Aucun livreur n'a cette commande. Choisissez le restaurant ou TastyLife.",
+  "Order :reference cancelled: :note": "Commande :reference annulée : :note"
 }

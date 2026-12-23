@@ -6,6 +6,7 @@ use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
 use App\Http\Api\V1\Admin\FinanceOverviewController as AdminFinanceOverviewController;
 use App\Http\Api\V1\Admin\LiveOperationsController as AdminLiveOperationsController;
 use App\Http\Api\V1\Admin\MarketingController as AdminMarketingController;
+use App\Http\Api\V1\Admin\OrderCancelController as AdminOrderCancelController;
 use App\Http\Api\V1\Admin\PushHealthController as AdminPushHealthController;
 use App\Http\Api\V1\Admin\SupportChatController as AdminSupportChatController;
 use App\Http\Api\V1\Admin\SupportRefundController as AdminSupportRefundController;
@@ -49,6 +50,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('support/canned-replies', [AdminSupportChatController::class, 'cannedReplies'])->name('support.canned-replies.index');
         Route::post('support/canned-replies', [AdminSupportChatController::class, 'storeCannedReply'])->name('support.canned-replies.store');
         Route::patch('support/canned-replies/{reply}', [AdminSupportChatController::class, 'updateCannedReply'])->whereUuid('reply')->name('support.canned-replies.update');
+        // Cancel and refund from the order page, with who pays (portal redesign).
+        Route::post('orders/{order}/cancel', [AdminOrderCancelController::class, 'store'])
+            ->whereUuid('order')->middleware(['throttle:account-actions', 'idempotency:required'])->name('orders.cancel');
         // Give an order's payment back from a chat, within the support limit.
         Route::post('orders/{order}/support-refund', [AdminSupportRefundController::class, 'store'])
             ->whereUuid('order')->middleware(['throttle:account-actions', 'idempotency:required'])->name('orders.support-refund');
