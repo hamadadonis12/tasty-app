@@ -3221,5 +3221,13 @@
   "moreLanguages.body": "Mêyi",
   "moreLanguages.name": "Dîna",
   "moreLanguages.description": "Diumvuija",
-  "moreLanguages.editNames": "Shintulula mêna"
+  "moreLanguages.editNames": "Shintulula mêna",
+  "group.logistics": "Dipeta",
+  "group.customers": "Bampangi",
+  "group.business": "Mudimu wa makuta",
+  "nav.refunds": "Dipingaja dia makuta",
+  "refunds.intro": "Makuta onso adi ne bua kupingana kudi mupangi: adi mu njila, adi mufidi wa makuta mubenge (abipingaje ne bianza), ne adi mafike panyima pa kuimanyina dilomba.",
+  "refunds.howTitle": "Dipingaja dia buawu",
+  "refunds.howValue": "Misangu 5",
+  "refunds.howHint": "Panyima adi aya mu Mabenga, bua kupingaja ne bianza."
 }

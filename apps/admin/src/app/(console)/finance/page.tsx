@@ -94,7 +94,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         actions={
           <>
             <ActionLink href="/finance/overview">{t("nav.financeOverview")}</ActionLink>
-            <ActionLink href="/finance/payments">{t("ops.paymentsOwedBack")}</ActionLink>
+            <ActionLink href="/refunds">{t("nav.refunds")}</ActionLink>
           </>
         }
       />

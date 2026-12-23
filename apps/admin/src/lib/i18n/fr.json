@@ -3221,5 +3221,13 @@
   "moreLanguages.body": "Texte",
   "moreLanguages.name": "Nom",
   "moreLanguages.description": "Description",
-  "moreLanguages.editNames": "Modifier les noms"
+  "moreLanguages.editNames": "Modifier les noms",
+  "group.logistics": "Logistique",
+  "group.customers": "Clients",
+  "group.business": "Activité",
+  "nav.refunds": "Remboursements",
+  "refunds.intro": "Chaque paiement dont l'argent retourne au client : remboursements en cours, remboursements refusés par le prestataire (à régler à la main) et paiements arrivés après l'annulation de la commande.",
+  "refunds.howTitle": "Remboursements automatiques",
+  "refunds.howValue": "5 essais",
+  "refunds.howHint": "Ensuite il passe dans Refusés, à régler à la main."
 }

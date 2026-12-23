@@ -3221,5 +3221,13 @@
   "moreLanguages.body": "Maloba",
   "moreLanguages.name": "Kombo",
   "moreLanguages.description": "Ndimbola",
-  "moreLanguages.editNames": "Bongola ba kombo"
+  "moreLanguages.editNames": "Bongola ba kombo",
+  "group.logistics": "Bopesi",
+  "group.customers": "Bakiliya",
+  "group.business": "Mombongo",
+  "nav.refunds": "Bozongisi mbongo",
+  "refunds.intro": "Mbongo nyonso esengeli kozonga epai ya mokiliya: oyo ezali na nzela, oyo motambwisi aboyi (bozongisa yango na loboko), mpe oyo eyaki nsima ya kolongola komandi.",
+  "refunds.howTitle": "Bozongisi ya ntango moko",
+  "refunds.howValue": "Mbala 5",
+  "refunds.howHint": "Nsima ekokende na Eboyami, mpo na kozongisa na loboko."
 }

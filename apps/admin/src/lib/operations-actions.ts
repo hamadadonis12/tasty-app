@@ -203,7 +203,7 @@ export async function markRefundedByHand(_s: OperationResult | null, form: FormD
   return send(`/admin/payments/${id}/refunded-by-hand`, "POST", {
     reference: text(form, "reference"),
     note: optional(form, "note"),
-  }, "ops.markedRefundedByHand", ["/finance/payments"], true);
+  }, "ops.markedRefundedByHand", ["/refunds", "/finance/payments"], true);
 }
 
 export async function addAdjustment(_s: OperationResult | null, form: FormData): Promise<OperationResult> {

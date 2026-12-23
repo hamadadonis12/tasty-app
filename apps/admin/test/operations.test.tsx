@@ -16,7 +16,7 @@ let DisputePage: typeof import("../src/app/(console)/disputes/[dispute]/page.tsx
 let SupportPage: typeof import("../src/app/(console)/support/page.tsx").default;
 let CitiesPage: typeof import("../src/app/(console)/cities/page.tsx").default;
 let actions: typeof import("../src/lib/operations-actions.ts");
-let PaymentsPage: typeof import("../src/app/(console)/finance/payments/page.tsx").default;
+let PaymentsPage: typeof import("../src/app/(console)/refunds/page.tsx").default;
 
 before(async () => {
   FinancePage = (await import("../src/app/(console)/finance/page.tsx")).default;
@@ -25,7 +25,7 @@ before(async () => {
   SupportPage = (await import("../src/app/(console)/support/page.tsx")).default;
   CitiesPage = (await import("../src/app/(console)/cities/page.tsx")).default;
   actions = await import("../src/lib/operations-actions.ts");
-  PaymentsPage = (await import("../src/app/(console)/finance/payments/page.tsx")).default;
+  PaymentsPage = (await import("../src/app/(console)/refunds/page.tsx")).default;
 });
 
 let view: Rendered | null = null;
@@ -182,6 +182,15 @@ describe("finance (G-110, G-122)", () => {
     assert.match(view.text(), /TL-LATE01/);
     assert.match(view.text(), /12 500 FC/);
     assert.match(view.text(), /Refunded/);
+    // One refunds page (portal redesign): the other two lists are counted for the tabs.
+    assert.deepEqual(apiCalls.map((c) => c.path).sort(), ["/admin/payments?filter=late_success", "/admin/payments?filter=refund_due", "/admin/payments?filter=refund_failed"]);
+    assert.match(view.text(), /Refunds/);
+  });
+
+  it("portal redesign: the old payments-owed-back address goes to Refunds, keeping the list", async () => {
+    const OldPage = (await import("../src/app/(console)/finance/payments/page.tsx")).default;
+    await assert.rejects(OldPage({ searchParams: Promise.resolve({ filter: "refund_failed" }) }), /NEXT_REDIRECT \/refunds\?filter=refund_failed/);
+    await assert.rejects(OldPage({ searchParams: Promise.resolve({}) }), /NEXT_REDIRECT \/refunds$/);
   });
 
   it("NF-151: a refused refund can be recorded as paid back by hand; one still being tried cannot", async () => {
@@ -208,7 +217,7 @@ describe("finance (G-110, G-122)", () => {
     assert.equal(apiCalls[0].path, `/admin/payments/${row({}).id}/refunded-by-hand`);
     assert.deepEqual(apiCalls[0].body, { reference: "MPESA-REV-1", note: null });
     assert.ok(apiCalls[0].headers["Idempotency-Key"] ?? apiCalls[0].headers["idempotency-key"]);
-    assert.ok(revalidated.includes("/finance/payments"));
+    assert.ok(revalidated.includes("/refunds"));
   });
 
   it("PR #50 review 4: totals come from the API over every statement, payouts and receivables apart", async () => {
