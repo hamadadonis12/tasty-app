@@ -189,7 +189,7 @@ enum Permission: string
             self::OwnerReportView => __('View branch and aggregate reports'),
             self::OwnerFinanceView => __('View settlement statements and disputes'),
             self::DriverSelfManage => 'Manage own availability, delivery and earnings',
-            self::FleetOperate => __('Run their own fleet of drivers in the fleet portal'),
+            self::FleetOperate => __('Run their own drivers in the logistics portal'),
             self::CustomerSelfManage => 'Manage own profile, addresses, orders and rewards',
             self::AdminDashboardView => __('View operational dashboards'),
             self::AdminRestaurantManage => __('Create and edit restaurants and branches'),
@@ -230,7 +230,7 @@ enum Permission: string
             self::AdminMarketingManage => __('Build customer segments and marketing campaigns'),
             self::AdminSupportRefund => __('Give a customer\'s payment back from a support chat'),
             self::AdminStatusPageManage => __('Post incidents on the public status page'),
-            self::AdminFleetManage => __('Manage courier companies (fleet partners) and their drivers'),
+            self::AdminFleetManage => __('Manage delivery companies and their drivers'),
         };
     }
 }

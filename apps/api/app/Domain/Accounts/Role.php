@@ -39,7 +39,7 @@ enum Role: string
             self::RestaurantStaff => __('Restaurant staff'),
             self::Driver => __('Driver'),
             self::Customer => __('Customer'),
-            self::FleetManager => __('Fleet manager'),
+            self::FleetManager => __('Delivery company manager'),
         };
     }
 

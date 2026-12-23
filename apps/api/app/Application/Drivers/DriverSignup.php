@@ -148,6 +148,10 @@ final class DriverSignup
 
             $this->audit->record('driver.signed_up', $driver, $user);
 
+            // A fleet that added this number before the driver had the app
+            // gets them now (portal redesign, Dec 2026).
+            app(Fleets::class)->joinFromInvite($driver, $phone->e164);
+
             return [
                 'driver' => $driver->fresh(['user', 'vehicles']),
                 'token' => $user->createToken($deviceName)->plainTextToken,
