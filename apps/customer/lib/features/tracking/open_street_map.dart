@@ -146,7 +146,7 @@ class _OpenStreetMapViewState extends State<OpenStreetMapView> {
                             points: [for (final p in widget.route) _at(p.lat, p.lng)],
                             color: scheme.primary,
                             strokeWidth: 4,
-                            pattern: const fm.StrokePattern.dashed(segments: [14, 8]),
+                            pattern: fm.StrokePattern.dashed(segments: const [14, 8]),
                           ),
                         ],
                       ),
@@ -164,7 +164,7 @@ class _OpenStreetMapViewState extends State<OpenStreetMapView> {
                     ),
                     Padding(
                       padding: EdgeInsets.only(bottom: widget.bottomInset),
-                      child: const fm.SimpleAttributionWidget(source: Text('OpenStreetMap contributors')),
+                      child: fm.SimpleAttributionLayer.singleLink(text: '© OpenStreetMap contributors'),
                     ),
                   ],
                 ),
