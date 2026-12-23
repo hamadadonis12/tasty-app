@@ -1299,5 +1299,12 @@
   "pass.driverArrives": "{name} arrives {time}",
   "pass.suggested": "Suggested from your recent orders at this hour",
   "order.readyBy": "Ready by (kitchen estimate)",
-  "order.promisedArrival": "Promised to the customer"
+  "order.promisedArrival": "Promised to the customer",
+  "pass.hoursShort": "{count} h",
+  "pass.daysShort": "{count} d",
+  "pass.lateByHours": "Late by {hours} h {minutes} min",
+  "pass.lateByDays": "Late by {count} day|Late by {count} days",
+  "pass.notStarted": "Accepted, not started yet",
+  "board.stuck": "{count} order open for more than a day|{count} orders open for more than a day",
+  "board.stuckDetail": "They are off the board so they do not hide today's orders. Open one to finish or cancel it."
 }

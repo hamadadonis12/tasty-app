@@ -40,9 +40,21 @@ export function heat(lane: "new" | "preparing" | "ready" | "out", minutes: numbe
   return "calm";
 }
 
-/** "4:07", or "1:12:30" past the hour. */
-export function elapsed(seconds: number): string {
+/**
+ * "4:07", or "1:12:30" past the hour. From two hours on, a ticking clock
+ * says nothing a cook can use, so it becomes "5 h", then "3 d" past two days
+ * (the words come from the caller, in the reader's language).
+ */
+export function elapsed(
+  seconds: number,
+  long: { hours: (count: number) => string; days: (count: number) => string } = {
+    hours: (count) => `${count} h`,
+    days: (count) => `${count} d`,
+  },
+): string {
   const s = Math.max(0, seconds);
+  if (s >= 48 * 3600) return long.days(Math.floor(s / 86400));
+  if (s >= 2 * 3600) return long.hours(Math.floor(s / 3600));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const sec = String(s % 60).padStart(2, "0");
@@ -89,7 +101,10 @@ export function TicketTimer({
         aria-label={t("pass.timerLabel", { caption, minutes: Math.max(0, Math.floor(seconds / 60)) })}
         className={`tl-display block text-[1.75rem] font-semibold ${HEAT_CLASS[level]}`}
       >
-        {elapsed(seconds)}
+        {elapsed(seconds, {
+          hours: (count) => t("pass.hoursShort", { count }),
+          days: (count) => t("pass.daysShort", { count }),
+        })}
       </time>
       <span className={`mt-1 block text-[0.75rem] font-medium ${level === "late" ? "text-danger" : "text-ink-subtle"}`}>
         {level === "late" ? t("pass.late") : caption}
@@ -113,10 +128,17 @@ export function ReadyBy({ at, label, renderedAt }: { at: string; label: string; 
     <p className="mt-2 flex items-center justify-between gap-2" data-ready-by={at}>
       <span className="text-[0.9375rem] font-semibold text-ink">{t("pass.readyBy", { time: label })}</span>
       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>
-        {left < 0 ? t("pass.lateBy", { minutes: -left }) : t("pass.minutesLeft", { minutes: left })}
+        {left < 0 ? lateBy(-left, t) : t("pass.minutesLeft", { minutes: left })}
       </span>
     </p>
   );
+}
+
+/** "Late by 3 min", "Late by 2 h 13 min", "Late by 3 days". */
+export function lateBy(minutes: number, t: ReturnType<typeof useT>): string {
+  if (minutes >= 1440) return t("pass.lateByDays", { count: Math.floor(minutes / 1440) });
+  if (minutes >= 60) return t("pass.lateByHours", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
+  return t("pass.lateBy", { minutes });
 }
 
 /*

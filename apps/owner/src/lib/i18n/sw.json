@@ -1299,5 +1299,12 @@
   "pass.driverArrives": "{name} atafika {time}",
   "pass.suggested": "Imependekezwa kutoka oda zako za hivi karibuni kwa saa hii",
   "order.readyBy": "Tayari kufikia (makadirio ya jikoni)",
-  "order.promisedArrival": "Imeahidiwa kwa mteja"
+  "order.promisedArrival": "Imeahidiwa kwa mteja",
+  "pass.hoursShort": "saa {count}",
+  "pass.daysShort": "siku {count}",
+  "pass.lateByHours": "Imechelewa kwa saa {hours} dakika {minutes}",
+  "pass.lateByDays": "Imechelewa kwa siku {count}|Imechelewa kwa siku {count}",
+  "pass.notStarted": "Imekubaliwa, bado haijaanza",
+  "board.stuck": "Oda {count} imefunguliwa zaidi ya siku moja|Oda {count} zimefunguliwa zaidi ya siku moja",
+  "board.stuckDetail": "Zimeondolewa kwenye ubao ili zisifiche oda za leo. Fungua moja kuimaliza au kuighairi."
 }

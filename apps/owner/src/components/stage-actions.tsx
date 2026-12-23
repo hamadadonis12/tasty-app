@@ -238,7 +238,9 @@ export function StageActions({
               type="button"
               disabled={pending}
               onClick={() => move(next)}
-              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-control bg-primary px-4 text-[0.9375rem] font-semibold text-on-primary disabled:opacity-60"
+              className={`inline-flex min-h-12 flex-1 items-center justify-center rounded-control px-4 text-[0.9375rem] font-bold disabled:opacity-60 ${
+                next === "accepted" ? "bg-brand text-on-brand hover:bg-brand-hover" : "bg-primary text-on-primary hover:bg-primary-hover"
+              }`}
             >
               {pending ? t("common.working") : ticketLabel(next)}
             </button>

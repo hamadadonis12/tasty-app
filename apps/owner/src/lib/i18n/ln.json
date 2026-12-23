@@ -1299,5 +1299,12 @@
   "pass.driverArrives": "{name} akokoma {time}",
   "pass.suggested": "Ezali likanisi uta na ba commande na yo ya sika na ngonga oyo",
   "order.readyBy": "Ekobonga na (ndimbola ya cuisine)",
-  "order.promisedArrival": "Elakelami na client"
+  "order.promisedArrival": "Elakelami na client",
+  "pass.hoursShort": "{count} h",
+  "pass.daysShort": "mikolo {count}",
+  "pass.lateByHours": "Eleki ntango na ngonga {hours} miniti {minutes}",
+  "pass.lateByDays": "Eleki ntango na mokolo {count}|Eleki ntango na mikolo {count}",
+  "pass.notStarted": "Endimami, ebandi naino te",
+  "board.stuck": "Commande {count} efungwami koleka mokolo moko|Ba commande {count} efungwami koleka mokolo moko",
+  "board.stuckDetail": "Elongolami na tableau mpo ebomba te ba commande ya lelo. Fungola moko mpo na kosilisa yango to kolongola yango."
 }
