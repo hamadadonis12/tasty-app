@@ -5,10 +5,12 @@ driver on a map. It needs a Google Maps API key, and that key is **not** in
 this repository — not in source, not in a committed plist, not in a committed
 manifest, and not in CI logs.
 
-A build with no key is not broken. The map renders as
-"Map unavailable in this build" and the status timeline beside it stays live,
-because every fact on that screen comes from `/api/v1` rather than from the
-map.
+A build with no key still shows a map: the tracking screen falls back to
+OpenStreetMap tiles (`flutter_map`), which need no key, with the same
+restaurant, address and driver pins and the same dashed line. A store build
+should still be given a Google key, because OpenStreetMap's public tile
+servers are meant for light use. `--dart-define=KEY_FREE_MAP=false` turns the
+fallback off; the places are then listed as words.
 
 ## What the app needs
 

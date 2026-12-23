@@ -1,6 +1,6 @@
 /** Turning what the backend stores into what a kitchen reads. */
 
-export type Locale = "fr" | "en";
+export type Locale = "fr" | "en" | "ln" | "sw" | "lua";
 
 /**
  * Every time is shown in Kinshasa's zone, wherever the portal happens to run.
@@ -12,7 +12,12 @@ export type Locale = "fr" | "en";
  */
 export const BUSINESS_TIME_ZONE = "Africa/Kinshasa";
 
-const INTL: Record<Locale, string> = { fr: "fr-FR", en: "en-GB" };
+const INTL: Record<Locale, string> = { fr: "fr-FR", en: "en-GB", ln: "ln-CD", sw: "sw-CD", lua: "fr-FR" };
+
+/** The language tag dates and numbers are written with for a portal language. */
+export function intlTag(locale: Locale): string {
+  return INTL[locale];
+}
 
 /** Francs, from the centimes the backend works in. Dollars when it says so. */
 export function money(centimes: number, currency: string = "CDF"): string {
@@ -78,8 +83,10 @@ export function shortDate(iso: string | null | undefined, locale: Locale = "fr")
 }
 
 /** How long ago, for a freshness badge. */
+const NEVER: Record<Locale, string> = { fr: "jamais", en: "never", ln: "soko moke te", sw: "kamwe", lua: "nansha kakese to" };
+
 export function ago(iso: string | null | undefined, locale: Locale = "fr"): string {
-  if (!iso) return locale === "fr" ? "jamais" : "never";
+  if (!iso) return NEVER[locale];
 
   const seconds = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
   const relative = new Intl.RelativeTimeFormat(INTL[locale], { numeric: "always", style: "narrow" });

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import { ApiError, api } from "./api";
 import { money } from "./format";
+import { isLocale } from "./i18n/messages";
 import { LOCALE_COOKIE, getT } from "./i18n/server";
 import type { DeliveryDetail, LiveSnapshot } from "./types";
 
@@ -145,7 +146,8 @@ export async function removeMember(id: number): Promise<ActionResult> {
   return run(() => api(`/fleet/members/${id}`, { method: "DELETE" }), null, ["/team"]);
 }
 
-export async function switchLanguage(locale: "en" | "fr"): Promise<void> {
+export async function switchLanguage(locale: string): Promise<void> {
+  if (!isLocale(locale)) return;
   (await cookies()).set(LOCALE_COOKIE, locale, { httpOnly: false, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
   revalidatePath("/", "layout");
 }

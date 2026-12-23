@@ -1,5 +1,5 @@
 import { ApiError, api, money } from "@/lib/api";
-import { dayLabel, shortDate } from "@/lib/format";
+import { dayLabel, intlTag, shortDate } from "@/lib/format";
 import { BusyHeatmap, RatingsTrend, change } from "@/components/report-extras";
 import type { MessageKey } from "@/lib/i18n/translate";
 import type { FullReport } from "@/lib/portal-types";
@@ -95,7 +95,7 @@ export default async function ReportsPage({
   }
 
   const cur = report.currency ?? "CDF";
-  const tag = locale === "fr" ? "fr-FR" : "en-GB";
+  const tag = intlTag(locale);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Kinshasa" }).format(new Date());
   const back = (days: number) => new Date(new Date(`${today}T12:00:00Z`).getTime() - days * 86_400_000).toISOString().slice(0, 10);
   const presets = [

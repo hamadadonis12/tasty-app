@@ -15,9 +15,16 @@
 // The import attribute is what Node's test runner needs to load JSON.
 import enJson from "./en.json" with { type: "json" };
 import frJson from "./fr.json" with { type: "json" };
+import lnJson from "./ln.json" with { type: "json" };
+import luaJson from "./lua.json" with { type: "json" };
+import swJson from "./sw.json" with { type: "json" };
 
 export type MessageKey = keyof typeof enJson;
 export type Messages = { readonly [K in MessageKey]: string };
 
 export const en: Messages = enJson;
 export const fr: Messages = frJson;
+// Lingala, Swahili and Tshiluba: the same keys, checked the same way.
+export const ln: Messages = lnJson;
+export const sw: Messages = swJson;
+export const lua: Messages = luaJson;

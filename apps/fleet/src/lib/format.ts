@@ -17,6 +17,11 @@ export function money(minor: number, currency: string): string {
   return `${units < 0 ? "-" : ""}${whole} ${currency === "CDF" ? "FC" : currency}`;
 }
 
+/** The language tag dates are written with for a portal language. */
+export function intlTag(locale: string): string {
+  return ({ fr: "fr-FR", en: "en-GB", ln: "ln-CD", sw: "sw-CD", lua: "fr-FR" } as Record<string, string>)[locale] ?? "fr-FR";
+}
+
 export function clock(iso: string | null | undefined, timeZone: string): string {
   if (!iso) return "";
   return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone }).format(new Date(iso));
@@ -24,11 +29,11 @@ export function clock(iso: string | null | undefined, timeZone: string): string 
 
 export function shortDate(iso: string | null | undefined, locale: string, timeZone: string): string {
   if (!iso) return "";
-  return new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "short", timeZone }).format(new Date(iso));
+  return new Intl.DateTimeFormat(intlTag(locale), { day: "numeric", month: "short", timeZone }).format(new Date(iso));
 }
 
 export function weekday(date: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(
+  return new Intl.DateTimeFormat(intlTag(locale), { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(
     new Date(`${date}T12:00:00Z`),
   );
 }

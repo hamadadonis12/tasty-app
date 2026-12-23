@@ -10,7 +10,7 @@ import { traceHeaders } from "./trace";
  * API's permission check and audit entry apply, and the token never reaches
  * the browser.
  */
-export async function streamFromApi(path: string, fallbackName: string, language: "en" | "fr"): Promise<NextResponse> {
+export async function streamFromApi(path: string, fallbackName: string, language: string): Promise<NextResponse> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token || API_BASE_URL === "") return new NextResponse(null, { status: 404 });
 

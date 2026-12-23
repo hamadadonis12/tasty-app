@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../session/customer_services.dart';
+import 'open_street_map.dart';
 import '../../l10n/tr.dart';
 
 /// One thing to draw on the map.
@@ -337,6 +338,19 @@ class _CustomerMapState extends State<CustomerMap> with SingleTickerProviderStat
   @override
   Widget build(BuildContext context) {
     if (!_configured) {
+      // No Google key: OpenStreetMap needs none, so the build still has a
+      // real map. Only a build that turns that off (and the tests) get the
+      // places as words.
+      if (widget.configuredOverride == null && CustomerServices.instance.config.keyFreeMap && CustomerMap.boundsFor(widget.markers) != null) {
+        return OpenStreetMapView(
+          markers: _drawn(),
+          framing: CustomerMap.framedBy(widget.markers, widget.frameIds),
+          route: CustomerMap.routeFor(_drawn(), collected: widget.collected),
+          height: widget.height,
+          fullBleed: widget.fullBleed,
+          bottomInset: widget.bottomInset,
+        );
+      }
       return _Unavailable(key: const Key('map-unavailable'), markers: widget.markers);
     }
 

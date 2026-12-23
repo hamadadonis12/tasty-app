@@ -5,7 +5,7 @@ import { ApiError, api, apiPage, money } from "@/lib/api";
 import { commentOnDispute } from "@/lib/catalogue-actions";
 import type { CommissionRule, Dispute, Statement } from "@/lib/catalogue-types";
 import type { Report } from "@/lib/types";
-import { shortDate } from "@/lib/format";
+import { intlTag, shortDate } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 
@@ -52,7 +52,7 @@ export default async function MoneyPage() {
   }
 
   const rule = commission.current;
-  const tag = locale === "fr" ? "fr-FR" : "en-GB";
+  const tag = intlTag(locale);
   const dayMonth = (d: Date) => new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", timeZone: "UTC" }).format(d);
 
   // Sales per week (Monday to Sunday), oldest first, this week last.

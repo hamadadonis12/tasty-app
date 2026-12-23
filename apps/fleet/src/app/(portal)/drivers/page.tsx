@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { AddDriverButton, DriverActions, HandInButton } from "@/components/driver-actions";
 import { api } from "@/lib/api";
-import { initials, money, shortDate, clock } from "@/lib/format";
+import { initials, money, shortDate, clock, intlTag } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { MessageKey, Translate } from "@/lib/i18n/messages";
 import { currentFleet } from "@/lib/session";
@@ -228,7 +228,7 @@ function Profile({ profile, t, locale, tz }: { profile: DriverProfile; t: Transl
                 }}
               />
               <span className="text-[11px] text-ink-3">
-                {new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { weekday: "narrow", timeZone: "UTC" }).format(new Date(`${d.date}T12:00:00Z`))}
+                {new Intl.DateTimeFormat(intlTag(locale), { weekday: "narrow", timeZone: "UTC" }).format(new Date(`${d.date}T12:00:00Z`))}
               </span>
             </div>
           ))}

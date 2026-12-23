@@ -86,6 +86,9 @@ dependencies:
   # committed; a build without one renders the honest fallback instead.
   # See docs/demo/google-maps-setup.md.
   google_maps_flutter: ^2.14.0
+  # Key-free map for builds with no Google key (tracking screen).
+  flutter_map: ^8.4.0
+  latlong2: ^0.9.1
 
 dev_dependencies:
   flutter_test:

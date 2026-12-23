@@ -38,7 +38,7 @@ export async function ExportForm({
       {Object.entries(filters).map(([name, value]) =>
         value && !(period && (name === "from" || name === "to")) ? <input key={name} type="hidden" name={name} value={value} /> : null,
       )}
-      <input type="hidden" name="separator" value={locale === "fr" ? "semicolon" : "comma"} />
+      <input type="hidden" name="separator" value={locale === "en" ? "comma" : "semicolon"} />
       {period && (
         <>
           <label className="block">

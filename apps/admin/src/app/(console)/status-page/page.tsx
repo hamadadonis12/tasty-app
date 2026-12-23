@@ -67,7 +67,7 @@ export default async function StatusPageAdmin() {
               {data.components.map((c) => (
                 <label key={c.key} className="flex items-center gap-1">
                   <input type="checkbox" name="components" value={c.key} />
-                  {c.name[locale]}
+                  {c.name[locale === "en" ? "en" : "fr"]}
                 </label>
               ))}
             </fieldset>
@@ -88,7 +88,7 @@ export default async function StatusPageAdmin() {
           {data.components.map((c) => (
             <li key={c.key} className="space-y-2 border-t border-black/5 pt-3 text-sm">
               <p>
-                <span className="font-medium">{c.name[locale]}</span> <Pill tone={TONE[c.state]}>{t(`statusPage.state.${c.state}`)}</Pill>{" "}
+                <span className="font-medium">{c.name[locale === "en" ? "en" : "fr"]}</span> <Pill tone={TONE[c.state]}>{t(`statusPage.state.${c.state}`)}</Pill>{" "}
                 {data.overrides[c.key]?.state && <Pill>{t("statusPage.setByHand")}</Pill>}
               </p>
               {data.firing_alerts
@@ -117,14 +117,14 @@ export default async function StatusPageAdmin() {
             {data.incidents.map((incident) => (
               <li key={incident.id} className="space-y-2 border-t border-black/5 pt-3 text-sm">
                 <p>
-                  <span className="font-medium">{incident.title[locale]}</span>{" "}
+                  <span className="font-medium">{incident.title[locale === "en" ? "en" : "fr"]}</span>{" "}
                   <Pill tone={incident.status === "resolved" ? "good" : "warn"}>{t(`statusPage.status.${incident.status}`)}</Pill>{" "}
                   <Pill>{t(`statusPage.impactName.${incident.impact}`)}</Pill>
                 </p>
                 <ol className="space-y-1 text-xs text-black/75">
                   {incident.updates.map((u, i) => (
                     <li key={i}>
-                      <span className="font-medium">{t(`statusPage.status.${u.status}`)}</span> · {shortDateTime(u.at, locale)}: {u.body[locale]}
+                      <span className="font-medium">{t(`statusPage.status.${u.status}`)}</span> · {shortDateTime(u.at, locale)}: {u.body[locale === "en" ? "en" : "fr"]}
                     </li>
                   ))}
                 </ol>

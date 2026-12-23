@@ -4,8 +4,9 @@ import { useTransition } from "react";
 
 import { useLocale, useT } from "@/components/i18n-provider";
 import { chooseLocale } from "@/lib/locale-actions";
+import { LOCALES, LOCALE_NAMES } from "@/lib/i18n/translate";
 
-/** Français / English. Labelled in their own language, as language pickers should be. */
+/** The five languages, each labelled in its own words, as language pickers should be. */
 export function LanguageSwitcher() {
   const t = useT();
   const locale = useLocale();
@@ -23,8 +24,11 @@ export function LanguageSwitcher() {
         }}
         className="min-h-11 w-full rounded-lg border px-2 text-sm disabled:opacity-60"
       >
-        <option value="fr">Français</option>
-        <option value="en">English</option>
+        {LOCALES.map((code) => (
+          <option key={code} value={code}>
+            {LOCALE_NAMES[code]}
+          </option>
+        ))}
       </select>
     </label>
   );

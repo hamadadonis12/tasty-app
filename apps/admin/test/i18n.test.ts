@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { money, shortDateTime, shortTime } from "../src/lib/format.ts";
-import { en, fr } from "../src/lib/i18n/messages.ts";
+import { en, fr, ln, lua, sw } from "../src/lib/i18n/messages.ts";
 import { pickLocale, translate } from "../src/lib/i18n/translate.ts";
 
 /**
@@ -50,8 +50,14 @@ describe("choosing the language", () => {
     assert.equal(pickLocale(undefined, "fr-CD,fr;q=0.9"), "fr");
   });
 
+  it("follows a Congolese language the browser asks for", () => {
+    assert.equal(pickLocale(undefined, "ln-CD"), "ln");
+    assert.equal(pickLocale(undefined, "sw-CD,fr;q=0.8"), "sw");
+    assert.equal(pickLocale("lua", "fr-FR"), "lua");
+  });
+
   it("is French when the browser asks for something else", () => {
-    assert.equal(pickLocale(undefined, "ln-CD"), "fr");
+    assert.equal(pickLocale(undefined, "pt-AO"), "fr");
     assert.equal(pickLocale(undefined, null), "fr");
   });
 });
@@ -84,9 +90,23 @@ describe("money", () => {
 
 describe("the browser's language list (G-53)", () => {
   it("uses the first language we have, not only the first listed", () => {
-    assert.equal(pickLocale(undefined, "ln, en;q=0.8"), "en");
+    assert.equal(pickLocale(undefined, "pt, en;q=0.8"), "en");
+    assert.equal(pickLocale(undefined, "ln, en;q=0.8"), "ln");
     assert.equal(pickLocale(undefined, "de, fr;q=0.5, en;q=0.4"), "fr");
     assert.equal(pickLocale(undefined, "en;q=0.2, fr;q=0.9"), "fr");
     assert.equal(pickLocale(undefined, null), "fr");
   });
+});
+
+describe("Lingala, Swahili and Tshiluba", () => {
+  for (const [name, dict] of [["Lingala", ln], ["Swahili", sw], ["Tshiluba", lua]] as const) {
+    it(`${name} has every key, placeholder and plural form`, () => {
+      assert.deepEqual(Object.keys(dict).sort(), Object.keys(en).sort());
+      for (const key of Object.keys(en) as (keyof typeof en)[]) {
+        assert.ok(dict[key].trim() !== "", `empty ${name} for ${key}`);
+        assert.deepEqual([...new Set((dict[key].match(/\{\w+\}/g) ?? []).sort())], [...new Set((en[key].match(/\{\w+\}/g) ?? []).sort())], `placeholders differ for ${key}`);
+        assert.equal(dict[key].split("|").length, en[key].split("|").length, `plural forms differ for ${key}`);
+      }
+    });
+  }
 });
