@@ -23,16 +23,14 @@ const PHONE_BAR = ["/", "/orders", "/menu"];
 
 /** The store's own pages, under one "Store" tab on a computer or tablet. */
 export const STORE_PAGES = ["/hours", "/listing", "/integrations", "/compliance", "/setup"];
-/** Reached from the person's menu rather than a tab. */
-const MENU_ONLY = ["/account"];
 
 /**
  * The frame round every page (portal design 2027).
  *
- * - One bar across the top: the logo, which restaurant and branch, the pages
- *   as tabs, then the store status, sound, notifications and the person.
- *   The store's own pages (hours, listing, till, documents, setup) sit under
- *   one "Store" tab, with their own row of tabs below the bar.
+ * - A dark side menu on a computer or tablet (portal redesign, Dec 2026):
+ *   the logo and restaurant, then every page with its icon, grouped.
+ * - A slim bar above the page: which branch, then the store status, sound,
+ *   notifications and the person.
  * - On a phone the tabs become a bottom bar with Today, Orders, Menu and More.
  *
  * Every target is at least 40 px, for fingers in a kitchen.
@@ -40,7 +38,6 @@ const MENU_ONLY = ["/account"];
 export function AppShell({
   brandName,
   brandDetail,
-  storeLabel,
   groups,
   topLeft,
   topRight,
@@ -49,8 +46,8 @@ export function AppShell({
 }: {
   brandName: string;
   brandDetail: string;
-  /** The name of the tab holding the store's own pages. */
-  storeLabel: string;
+  /** No longer shown: every page has its own entry in the side menu. */
+  storeLabel?: string;
   groups: ShellGroup[];
   topLeft?: React.ReactNode;
   topRight?: React.ReactNode;
@@ -76,79 +73,70 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKey);
   }, [more]);
 
-  // The tabs: every page in menu order, the store's pages folded into one tab
-  // placed before Staff (or last).
-  const storeItems = all.filter((i) => STORE_PAGES.includes(i.href));
-  const tabs: { item: ShellItem; children: ShellItem[] }[] = all
-    .filter((i) => !STORE_PAGES.includes(i.href) && !MENU_ONLY.includes(i.href))
-    .map((item) => ({ item, children: [] }));
-  if (storeItems.length > 0) {
-    const store = { item: { ...storeItems[0], label: storeLabel, icon: "store" as IconName }, children: storeItems };
-    const staff = tabs.findIndex((tab) => tab.item.href === "/staff");
-    tabs.splice(staff >= 0 ? staff : tabs.length, 0, store);
-  }
-  const openTab = tabs.find((tab) => tab.item.href === active || tab.children.some((c) => c.href === active));
-
   const badge = (href: string) => (href === "/orders" && pending > 0 ? pending : null);
   const phoneItems = PHONE_BAR.map((href) => all.find((i) => i.href === href)).filter((i): i is ShellItem => Boolean(i));
 
   return (
     <div className="flex w-full flex-1">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-line bg-surface print:hidden">
-          <div className="flex min-h-16 items-center gap-3 px-3 sm:px-4 lg:gap-5 lg:px-6">
-            <Link href="/" className="flex shrink-0 items-center" aria-label={`${brandName}, ${brandDetail}`}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/logo.png" alt="" width={48} height={40} className="h-10 w-12 dark:hidden" />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/logo-light.png" alt="" width={48} height={40} className="hidden h-10 w-12 dark:block" />
-            </Link>
-            <span aria-hidden="true" className="hidden h-7 w-px bg-line sm:block" />
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">{topLeft}</div>
-            <nav aria-label={t("shell.mainNav")} className="hidden min-w-0 flex-1 self-stretch overflow-x-auto md:flex">
-              <ul className="flex items-stretch gap-5 xl:gap-6">
-                {tabs.map(({ item, children }) => {
-                  const current = item.href === active || children.some((c) => c.href === active);
+      {/* Computers and tablets: the dark side menu of the portal redesign (Dec 2026). */}
+      <aside
+        aria-label={t("shell.mainNav")}
+        className="sticky top-0 hidden h-dvh w-[var(--tl-rail-wide)] shrink-0 flex-col overflow-y-auto bg-[#141414] px-3 py-5 text-[#ede7e0] md:flex print:hidden"
+      >
+        <Link href="/" className="flex items-center gap-2.5 px-2 pb-5" aria-label={`${brandName}, ${brandDetail}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-light.png" alt="" width={48} height={40} className="h-10 w-12" />
+          <span className="min-w-0">
+            <span className="block truncate text-[0.9375rem] font-bold text-white">{brandName}</span>
+            <span className="block truncate text-xs text-[#a39a90]">{brandDetail}</span>
+          </span>
+        </Link>
+        <nav className="flex flex-col gap-4">
+          {groups.map((group, index) => (
+            <div key={group.label ?? index}>
+              {group.label && <p className="px-3 pb-1 text-[0.75rem] font-medium text-[#8c847b]">{group.label}</p>}
+              <ul className="flex flex-col gap-0.5">
+                {group.items.map((item) => {
+                  const current = item.href === active;
                   const count = badge(item.href);
                   return (
-                    <li key={item.href} className="flex">
+                    <li key={item.href}>
                       <Link
                         href={item.href}
                         aria-current={current ? "page" : undefined}
-                        className={`flex items-center gap-1.5 whitespace-nowrap text-[0.875rem] transition-colors motion-reduce:transition-none ${
-                          current ? "font-semibold text-ink shadow-[inset_0_-2px_0_var(--tl-brand)]" : "text-ink-muted hover:text-ink"
+                        className={`flex min-h-10 items-center gap-2.5 rounded-control px-3 text-sm transition-colors motion-reduce:transition-none ${
+                          current ? "bg-[#2a2a2a] font-bold text-white" : "font-medium text-[#c9c0b6] hover:bg-[#1f1f1f] hover:text-white"
                         }`}
                       >
-                        {item.label}
+                        <Icon name={item.icon} size={18} className="shrink-0" />
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
                         {count !== null && <Count value={count} />}
                       </Link>
                     </li>
                   );
                 })}
               </ul>
-            </nav>
+            </div>
+          ))}
+        </nav>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur print:hidden">
+          <div className="flex min-h-16 items-center gap-3 px-3 sm:px-4 lg:gap-5 lg:px-6">
+            <Link href="/" className="flex shrink-0 items-center md:hidden" aria-label={`${brandName}, ${brandDetail}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/logo.png" alt="" width={48} height={40} className="h-10 w-12 dark:hidden" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/logo-light.png" alt="" width={48} height={40} className="hidden h-10 w-12 dark:block" />
+            </Link>
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">{topLeft}</div>
             <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">{topRight}</div>
           </div>
-          {openTab && openTab.children.length > 1 && (
-            <nav aria-label={t("shell.storeNav")} className="hidden gap-1 overflow-x-auto border-t border-line px-3 py-2 sm:px-4 md:flex lg:px-6">
-              {openTab.children.map((child) => (
-                <Link
-                  key={child.href}
-                  href={child.href}
-                  aria-current={child.href === active ? "page" : undefined}
-                  className={`flex min-h-9 items-center whitespace-nowrap rounded-full px-3.5 text-[0.84rem] ${
-                    child.href === active ? "bg-ink font-semibold text-paper" : "text-ink-muted hover:bg-muted hover:text-ink"
-                  }`}
-                >
-                  {child.label}
-                </Link>
-              ))}
-            </nav>
-          )}
           {below}
         </header>
 
-        <main className="mx-auto w-full max-w-[90rem] flex-1 space-y-6 px-3 pb-[calc(var(--tl-bottombar-height)+1.5rem)] pt-5 sm:px-4 md:px-4 md:pb-8 lg:px-6 lg:pt-6 print:max-w-none print:p-0">
+        <main className="mx-auto w-full max-w-[90rem] flex-1 space-y-6 px-3 pb-[calc(var(--tl-bottombar-height)+1.5rem)] pt-5 sm:px-4 md:px-6 md:pb-8 lg:px-8 lg:pt-7 print:max-w-none print:p-0">
           {children}
         </main>
       </div>
@@ -224,7 +212,7 @@ export function AppShell({
 
 function Count({ value, className = "" }: { value: number; className?: string }) {
   return (
-    <span className={`inline-flex min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[0.75rem] font-semibold leading-5 text-on-primary tabular-nums ${className}`}>
+    <span className={`inline-flex min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[0.75rem] font-bold leading-5 text-on-brand tabular-nums ${className}`}>
       {value > 99 ? "99+" : value}
     </span>
   );

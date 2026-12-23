@@ -100,7 +100,7 @@
   "live.tabTitle": "Commande ya sika",
   "live.soundOn": "Lolaka efungwami",
   "live.soundOff": "Lolaka ekangami",
-  "live.soundOnHint": "Ndule ebetaka ntango commande ya sika ekoki, mpe lisusu nsima ya basekonde 15 kino endimami. Finá mpo na kokanga.",
+  "live.soundOnHint": "Ndule ebetaka ntango commande ya sika ekoki, mpe lisusu nsima ya basekonde 10 kino endimami. Finá mpo na kokanga.",
   "live.soundOffHint": "Ba commande ya sika ekoyaka kozanga lolaka. Finá mpo na kofungola ndule.",
   "live.tapForSound": "Lolaka ekangami kino okofina awa — finá mbala moko mpo ba commande ya sika ebeta",
   "dashboard.needsAttention": "Esengeli likebi",

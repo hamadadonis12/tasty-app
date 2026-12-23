@@ -100,7 +100,7 @@
   "live.tabTitle": "Oda mpya",
   "live.soundOn": "Sauti imewashwa",
   "live.soundOff": "Sauti imezimwa",
-  "live.soundOnHint": "Kengele inalia oda mpya inapofika, na tena kila sekunde 15 hadi ikubaliwe. Bofya ili kunyamazisha.",
+  "live.soundOnHint": "Kengele inalia oda mpya inapofika, na tena kila sekunde 10 hadi ikubaliwe. Bofya ili kunyamazisha.",
   "live.soundOffHint": "Oda mpya zinafika bila sauti. Bofya ili kuwasha kengele.",
   "live.tapForSound": "Sauti imezimwa hadi ugonge hapa — gonga mara moja ili oda mpya zilie",
   "dashboard.needsAttention": "Inahitaji umakini",
