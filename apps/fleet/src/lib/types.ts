@@ -148,3 +148,13 @@ export type Money = {
 };
 
 export type Member = { id: number; name: string | null; email: string | null; role: "owner" | "dispatcher"; last_login_at: string | null };
+
+/** A driver the company added by name and phone, not signed up yet (portal redesign, Dec 2026). */
+export type DriverInvite = {
+  id: string;
+  name: string;
+  phone: string;
+  vehicle_type: "moto" | "bicycle" | "car";
+  plate: string | null;
+  added_at: string | null;
+};

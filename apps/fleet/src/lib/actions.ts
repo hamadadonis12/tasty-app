@@ -84,6 +84,49 @@ export async function addDriver(phone: string, key: string): Promise<ActionResul
   }
 }
 
+/**
+ * Add a driver by name, phone and vehicle (portal redesign, Dec 2026). Someone
+ * already signed up with that number joins at once; otherwise they join the
+ * moment they sign up in the driver app with it.
+ */
+export async function inviteDriver(
+  details: { name: string; phone: string; vehicle_type: string; plate: string },
+  key: string,
+): Promise<ActionResult & { joined?: boolean; driverId?: string }> {
+  const t = await getT();
+  try {
+    const result = await api<{ joined: boolean; driver_id?: string; name?: string | null }>("/fleet/driver-invites", {
+      method: "POST",
+      body: { ...details, plate: details.plate === "" ? null : details.plate },
+      idempotencyKey: key,
+    });
+    revalidatePath("/drivers");
+    return result.joined
+      ? { ok: true, joined: true, driverId: result.driver_id, message: t("drivers.added", { name: result.name ?? details.name }) }
+      : { ok: true, joined: false, message: t("drivers.invited", { name: details.name, phone: details.phone }) };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, message: Object.values(error.fieldErrors).flat()[0] ?? error.message };
+    return { ok: false, message: t("common.unreachable") };
+  }
+}
+
+/** Take back a driver added who has not signed up yet. */
+export async function cancelInvite(id: string): Promise<ActionResult> {
+  const t = await getT();
+  return run(() => api(`/fleet/driver-invites/${encodeURIComponent(id)}`, { method: "DELETE" }), t("drivers.removed"), ["/drivers"]);
+}
+
+/** Send one of the driver's papers; TastyLife checks it. */
+export async function sendPaper(driverId: string, form: FormData): Promise<ActionResult> {
+  const body = new FormData();
+  for (const name of ["type", "file", "expires_on"]) {
+    const value = form.get(name);
+    if (value !== null && value !== "") body.set(name, value);
+  }
+  const t = await getT();
+  return run(() => api(`/fleet/drivers/${encodeURIComponent(driverId)}/documents`, { method: "POST", body }), t("drivers.paperSent"), ["/drivers", `/drivers/${driverId}`]);
+}
+
 export async function pauseDriver(id: string, reason: string): Promise<ActionResult> {
   return run(() => api(`/fleet/drivers/${encodeURIComponent(id)}/pause`, { method: "POST", body: { reason } }), null, ["/drivers", "/"]);
 }
