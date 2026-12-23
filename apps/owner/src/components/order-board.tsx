@@ -9,6 +9,14 @@ import { StageActions } from "@/components/stage-actions";
 import { ArrivingTicket, BoardPainted, ReadyBy, TicketTimer } from "@/components/pass-ticket";
 import { Pill } from "@/components/ui";
 
+/** The coloured dot before each lane's name: saffron new, amber cooking, basil ready, blue with the driver. */
+const LANE_DOT: Record<BoardColumn, string> = {
+  new: "bg-brand",
+  preparing: "bg-[#e2b33c]",
+  ready: "bg-success",
+  out: "bg-info",
+};
+
 /** The moment each lane's clock counts from. */
 function clockStart(column: BoardColumn, order: OrderSummary): string | null {
   if (column === "preparing") return order.accepted_at ?? order.placed_at;
@@ -45,7 +53,7 @@ export async function OrderBoard({
   renderedAt?: number;
 }) {
   const t = await getT();
-  const { columns, other } = groupForBoard(orders);
+  const { columns, other, stuck } = groupForBoard(orders, renderedAt * 1000);
   const title: Record<BoardColumn, string> = {
     new: t("board.new"),
     preparing: t("board.preparing"),
@@ -60,15 +68,36 @@ export async function OrderBoard({
   };
 
   return (
-    <section aria-label={t("board.label")} className="-mx-3 overflow-x-auto px-3 pb-2 sm:-mx-4 sm:px-4 lg:-mx-6 lg:px-6">
+    <>
+    {stuck.length > 0 && (
+      <div role="alert" className="flex flex-wrap items-center gap-3 rounded-panel border border-red-200 bg-danger-soft px-4 py-3">
+        <span aria-hidden="true" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-danger font-bold text-white">!</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[0.9375rem] font-bold text-danger">{t("board.stuck", { count: stuck.length })}</p>
+          <p className="text-sm text-ink">{t("board.stuckDetail")}</p>
+        </div>
+        <ul className="flex flex-wrap gap-2">
+          {stuck.map((order) => (
+            <li key={order.id}>
+              <Link href={`/orders/${order.id}`} className="inline-flex min-h-10 items-center rounded-control border border-red-200 bg-surface px-3 text-sm font-semibold text-danger hover:bg-danger-soft">
+                {order.reference}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+    {/* Room under the lanes so a menu opened on the last ticket is not cut off by the sideways scroll. */}
+    <section aria-label={t("board.label")} className="-mx-3 min-h-[calc(100dvh-16rem)] overflow-x-auto px-3 pb-40 sm:-mx-4 sm:px-4 lg:-mx-6 lg:px-6">
       <div className="grid snap-x snap-mandatory auto-cols-[min(86vw,20rem)] grid-flow-col gap-4 lg:auto-cols-[minmax(16.5rem,1fr)]">
         {BOARD_COLUMNS.map((column) => {
           const list = column === "preparing" ? [...columns.preparing, ...other] : columns[column];
           const headingId = `lane-${column}`;
           return (
             <section key={column} aria-labelledby={headingId} className="flex min-w-0 snap-start flex-col">
-              <header className="flex items-baseline gap-2 px-0.5 pb-2">
-                <h2 id={headingId} className="text-[0.9375rem] font-semibold text-ink">
+              <header className="flex items-center gap-2 px-0.5 pb-3">
+                <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${LANE_DOT[column]}`} />
+                <h2 id={headingId} className="text-base font-bold text-ink">
                   {title[column]}
                 </h2>
                 <span
@@ -77,11 +106,9 @@ export async function OrderBoard({
                   {list.length}
                 </span>
               </header>
-              {/* The rail the tickets hang from. */}
-              <div aria-hidden="true" className={`h-1 rounded-full ${column === "new" && list.length > 0 ? "bg-brand" : "bg-ink/80"}`} />
-              <ul className="flex-1 space-y-3 pt-3">
+              <ul className="flex-1 space-y-3">
                 {list.length === 0 && (
-                  <li className="rounded-ticket border border-dashed border-line-strong px-3 py-6 text-center text-sm text-ink-subtle">
+                  <li className="rounded-ticket border-[1.5px] border-dashed border-line-strong px-3 py-6 text-center text-sm text-ink-subtle">
                     {t("board.emptyColumn")}
                   </li>
                 )}
@@ -109,6 +136,7 @@ export async function OrderBoard({
       </div>
       <BoardPainted />
     </section>
+    </>
   );
 }
 
@@ -138,14 +166,14 @@ function Ticket({
   return (
     <article
       aria-label={t("pass.ticketLabel", { reference: order.reference })}
-      className={`tl-ticket border-x border-b px-3.5 pb-3.5 pt-4 ${column === "new" ? "border-brand/70" : "border-line"}`}
+      className={`tl-ticket p-4 ${column === "new" ? "border-2 border-brand" : "border border-line"}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <Link
             href={`/orders/${order.id}`}
             aria-label={t("board.openOrder", { reference: order.reference })}
-            className="tl-display block whitespace-nowrap text-[1.375rem] font-semibold leading-tight text-ink hover:underline"
+            className="tl-display block whitespace-nowrap text-lg font-extrabold leading-tight text-ink hover:underline"
           >
             {order.reference}
           </Link>
@@ -159,6 +187,11 @@ function Ticket({
       {/* Cooking: when it should be ready, by the kitchen's own estimate. */}
       {column === "preparing" && order.estimated_ready_at && (
         <ReadyBy at={order.estimated_ready_at} label={shortTime(order.estimated_ready_at, locale)} renderedAt={renderedAt} />
+      )}
+
+      {/* Accepted but not started sits in Cooking: say so, so "Start cooking" on it reads right. */}
+      {order.status === "accepted" && (
+        <p className="mt-2 inline-flex rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-bold text-warning">{t("pass.notStarted")}</p>
       )}
 
       {(pickup || order.branch || column === "ready" || column === "out") && (

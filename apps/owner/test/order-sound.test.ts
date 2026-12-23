@@ -23,3 +23,14 @@ describe("ringing until an order is accepted", () => {
     assert.equal(shouldRingAgain(0, 0, 999_999, every), false);
   });
 });
+
+import { BELL_STRIKES } from "../src/lib/chime.ts";
+
+describe("the new-order bell", () => {
+  it("rings three times, the last one long, in under 2.5 seconds", () => {
+    assert.equal(BELL_STRIKES.length, 3);
+    const last = BELL_STRIKES[BELL_STRIKES.length - 1];
+    assert.ok(last.length > BELL_STRIKES[0].length);
+    assert.ok(last.at + last.length <= 2.5);
+  });
+});

@@ -262,6 +262,15 @@ describe("a ticket's next step", () => {
     assert.match(view.container.textContent ?? "", /Late by 3 min/);
   });
 
+  it("says a long delay in hours or days, not thousands of minutes (staging: Late by 4369 min)", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    view = await render(<ticket.ReadyBy at={new Date((now - 133 * 60) * 1000).toISOString()} label="15:58" renderedAt={now} />);
+    assert.match(view.container.textContent ?? "", /Late by 2 h 13 min/);
+    await view.unmount();
+    view = await render(<ticket.ReadyBy at={new Date((now - 4369 * 60) * 1000).toISOString()} label="15:58" renderedAt={now} />);
+    assert.match(view.container.textContent ?? "", /Late by 3 days/);
+  });
+
   it("turns the clock amber, then tomato, as an order waits", () => {
     assert.equal(ticket.heat("new", 1, 20), "calm");
     assert.equal(ticket.heat("new", 4, 20), "warm");
@@ -271,6 +280,13 @@ describe("a ticket's next step", () => {
     assert.equal(ticket.heat("out", 90, 20), "calm");
     assert.equal(ticket.elapsed(247), "4:07");
     assert.equal(ticket.elapsed(3725), "1:02:05");
+  });
+
+  it("stops ticking seconds after two hours: hours, then days (staging: 440:53:17 on a ticket)", () => {
+    assert.equal(ticket.elapsed(7199), "1:59:59");
+    assert.equal(ticket.elapsed(7200), "2 h");
+    assert.equal(ticket.elapsed(73 * 3600 + 555), "3 d");
+    assert.equal(ticket.elapsed(440 * 3600), "18 d");
   });
 });
 

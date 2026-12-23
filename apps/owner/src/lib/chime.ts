@@ -98,7 +98,15 @@ export function shouldRingAgain(waiting: number, lastRingAt: number, now: number
   return waiting > 0 && now - lastRingAt >= everyMs;
 }
 
-/** Two rising notes, twice: distinct from anything else in a kitchen. */
+/**
+ * The new-order bell: loud enough to hear over a busy counter.
+ *
+ * A counter bell rung three times: two bright strikes and a long ring, each
+ * a mix of a bell's partials (fundamental, an octave and a fifth up, and a
+ * high shimmer) through a compressor that keeps it at full volume without
+ * cracking the speaker. About 2.2 seconds, and it repeats while an order
+ * waits (live-order-alerts.tsx).
+ */
 export function chime(): void {
   const ctx = audio();
   if (!ctx) return;
@@ -108,17 +116,50 @@ export function chime(): void {
     return;
   }
 
+  const out = ctx.createDynamicsCompressor();
+  out.threshold.value = -10;
+  out.knee.value = 6;
+  out.ratio.value = 8;
+  out.attack.value = 0.002;
+  out.release.value = 0.25;
+  const master = ctx.createGain();
+  master.gain.value = 1;
+  out.connect(master).connect(ctx.destination);
+
   const start = ctx.currentTime;
-  [0, 0.18, 0.6, 0.78].forEach((offset, i) => {
+  for (const strike of BELL_STRIKES) strikeBell(ctx, out, start + strike.at, strike.length);
+}
+
+/** When each strike lands and how long it rings, in seconds. */
+export const BELL_STRIKES: ReadonlyArray<{ at: number; length: number }> = [
+  { at: 0, length: 0.45 },
+  { at: 0.5, length: 0.45 },
+  { at: 1.0, length: 1.2 },
+];
+
+/** A bell's partials: frequency ratio to the strike note, and loudness. */
+const PARTIALS: ReadonlyArray<[number, number, OscillatorType]> = [
+  [1, 0.9, "triangle"],
+  [2, 0.55, "sine"],
+  [3, 0.35, "sine"],
+  [4.2, 0.2, "sine"],
+  [5.4, 0.12, "square"],
+];
+
+function strikeBell(ctx: AudioContext, out: AudioNode, at: number, length: number): void {
+  const note = 1046.5; // C6: cuts through kitchen noise without being shrill.
+  for (const [ratio, level, type] of PARTIALS) {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = i % 2 === 0 ? 880 : 1175;
-    gain.gain.setValueAtTime(0.0001, start + offset);
-    gain.gain.exponentialRampToValueAtTime(0.35, start + offset + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.16);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(start + offset);
-    osc.stop(start + offset + 0.18);
-  });
+    osc.type = type;
+    osc.frequency.value = note * ratio;
+    // Higher partials die away faster, as on a real bell.
+    const decay = length / (1 + (ratio - 1) * 0.6);
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(level, at + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + decay);
+    osc.connect(gain).connect(out);
+    osc.start(at);
+    osc.stop(at + decay + 0.05);
+  }
 }

@@ -100,7 +100,7 @@
   "live.tabTitle": "Commande ya sika",
   "live.soundOn": "Lolaka efungwami",
   "live.soundOff": "Lolaka ekangami",
-  "live.soundOnHint": "Ndule ebetaka ntango commande ya sika ekoki, mpe lisusu nsima ya basekonde 15 kino endimami. Finá mpo na kokanga.",
+  "live.soundOnHint": "Ndule ebetaka ntango commande ya sika ekoki, mpe lisusu nsima ya basekonde 10 kino endimami. Finá mpo na kokanga.",
   "live.soundOffHint": "Ba commande ya sika ekoyaka kozanga lolaka. Finá mpo na kofungola ndule.",
   "live.tapForSound": "Lolaka ekangami kino okofina awa — finá mbala moko mpo ba commande ya sika ebeta",
   "dashboard.needsAttention": "Esengeli likebi",
@@ -1299,5 +1299,12 @@
   "pass.driverArrives": "{name} akokoma {time}",
   "pass.suggested": "Ezali likanisi uta na ba commande na yo ya sika na ngonga oyo",
   "order.readyBy": "Ekobonga na (ndimbola ya cuisine)",
-  "order.promisedArrival": "Elakelami na client"
+  "order.promisedArrival": "Elakelami na client",
+  "pass.hoursShort": "{count} h",
+  "pass.daysShort": "mikolo {count}",
+  "pass.lateByHours": "Eleki ntango na ngonga {hours} miniti {minutes}",
+  "pass.lateByDays": "Eleki ntango na mokolo {count}|Eleki ntango na mikolo {count}",
+  "pass.notStarted": "Endimami, ebandi naino te",
+  "board.stuck": "Commande {count} efungwami koleka mokolo moko|Ba commande {count} efungwami koleka mokolo moko",
+  "board.stuckDetail": "Elongolami na tableau mpo ebomba te ba commande ya lelo. Fungola moko mpo na kosilisa yango to kolongola yango."
 }

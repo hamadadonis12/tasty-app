@@ -26,14 +26,34 @@ export function boardColumn(status: string): BoardColumn | null {
   return COLUMN_OF[status] ?? null;
 }
 
-/** Orders split into the board's columns, oldest first in each. Unknown stages are left out of the columns and returned apart. */
+/**
+ * An order still open this long after it was placed is stuck (an old test
+ * order, a delivery nobody closed). It is taken off the lanes, where its
+ * clock would read hundreds of hours and push today's tickets down, and
+ * listed apart so someone finishes or cancels it.
+ */
+export const STUCK_AFTER_HOURS = 24;
+
+export function isStuck(placedAt: string | null, nowMs: number): boolean {
+  if (!placedAt) return false;
+  const placed = new Date(placedAt).getTime();
+  return Number.isFinite(placed) && nowMs - placed >= STUCK_AFTER_HOURS * 3_600_000;
+}
+
+/** Orders split into the board's columns, oldest first in each. Unknown stages are left out of the columns and returned apart; orders open for more than a day are returned apart as stuck. */
 export function groupForBoard<T extends { status: string; placed_at: string | null }>(
   orders: T[],
-): { columns: Record<BoardColumn, T[]>; other: T[] } {
+  nowMs: number = Date.now(),
+): { columns: Record<BoardColumn, T[]>; other: T[]; stuck: T[] } {
   const columns: Record<BoardColumn, T[]> = { new: [], preparing: [], ready: [], out: [] };
   const other: T[] = [];
+  const stuck: T[] = [];
 
   for (const order of orders) {
+    if (isStuck(order.placed_at, nowMs)) {
+      stuck.push(order);
+      continue;
+    }
     const column = boardColumn(order.status);
     if (column) columns[column].push(order);
     else other.push(order);
@@ -43,5 +63,5 @@ export function groupForBoard<T extends { status: string; placed_at: string | nu
     columns[column].sort((a, b) => (a.placed_at ?? "").localeCompare(b.placed_at ?? ""));
   }
 
-  return { columns, other };
+  return { columns, other, stuck };
 }

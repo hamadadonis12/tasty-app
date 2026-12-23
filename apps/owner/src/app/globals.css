@@ -9,7 +9,7 @@
  * its text looks exactly the same either way.
  */
 @import "tailwindcss";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/plus-jakarta-sans";
 
 /*
  * "The pass" (docs/product/portal-design-2026.md).
@@ -28,23 +28,29 @@
 :root {
   color-scheme: light;
 
-  --tl-page: #f7f4f0;
+  --tl-page: #f4f1ed;
   --tl-surface: #ffffff;
-  --tl-surface-muted: #f3eee7;
-  --tl-border: #ece6de;
-  --tl-border-strong: #e0d7cb;
+  --tl-surface-muted: #f6f3ef;
+  --tl-border: #e6e1db;
+  --tl-border-strong: #d8d1c8;
 
-  --tl-text: #1f1a14;
-  --tl-text-muted: #6e655b;
-  --tl-text-subtle: #776d62;
+  --tl-text: #141414;
+  --tl-text-muted: #5f5a55;
+  --tl-text-subtle: #6b655f;
+
+  /* The main button: black on the light page (portal redesign, Dec 2026);
+     saffron stays for the kitchen's own call to action (Accept). */
+  --tl-primary: #141414;
+  --tl-primary-hover: #2e2e2e;
+  --tl-on-primary: #ffffff;
 
   --tl-brand: #ff9930;
   --tl-brand-hover: #f2861a;
   --tl-brand-soft: #fff4e8;
   --tl-brand-text: #a35a00;
-  --tl-on-brand: #1f1a14;
+  --tl-on-brand: #141414;
 
-  --tl-success: #0e7a44;
+  --tl-success: #1b6b34;
   --tl-success-soft: #e6f6ee;
   --tl-warning: #9a5b00;
   --tl-warning-soft: #fff3dc;
@@ -54,10 +60,10 @@
   --tl-info-soft: #e8f1fd;
 
   /* The dark feature panel (Today's kitchen card, the kitchen-board button). */
-  --tl-feature: #1f1a14;
-  --tl-feature-line: #3a3128;
+  --tl-feature: #141414;
+  --tl-feature-line: #2e2e2e;
   --tl-on-feature: #ffffff;
-  --tl-feature-muted: #b8ab9c;
+  --tl-feature-muted: #bdb4aa;
 
   /* The rail (wide on a laptop, words under icons on a tablet). */
   --tl-rail-wide: 14.5rem;
@@ -84,6 +90,9 @@
   --tl-brand-soft: #2a2116;
   --tl-brand-text: #ffb566;
   --tl-on-brand: #1f1a14;
+  --tl-primary: #ff9930;
+  --tl-primary-hover: #ffad5c;
+  --tl-on-primary: #141414;
 
   --tl-success: #3dd68c;
   --tl-success-soft: #10301f;
@@ -134,9 +143,9 @@
   --color-brand-hover: var(--tl-brand-hover);
   --color-brand-soft: var(--tl-brand-soft);
   --color-brand-text: var(--tl-brand-text);
-  --color-primary: var(--tl-brand);
-  --color-primary-hover: var(--tl-brand-hover);
-  --color-on-primary: var(--tl-on-brand);
+  --color-primary: var(--tl-primary);
+  --color-primary-hover: var(--tl-primary-hover);
+  --color-on-primary: var(--tl-on-primary);
   --color-success: var(--tl-success);
   --color-success-soft: var(--tl-success-soft);
   --color-warning: var(--tl-warning);
@@ -196,7 +205,7 @@
   --color-blue-800: var(--tl-info);
   --color-violet-500: var(--tl-info);
 
-  --font-sans: "Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* One family (portal design 2027): titles are Geist too, set tight. */
   --font-display: var(--font-sans);
   /* No monospace anywhere: figures line up with tabular numbers instead. */
@@ -217,7 +226,7 @@
   --radius-2xl: 20px;
   --radius-3xl: 22px;
   --radius-ticket: 18px;
-  --radius-control: 11px;
+  --radius-control: 12px;
   --radius-panel: 20px;
   --radius-sheet: 22px;
 
@@ -427,17 +436,16 @@
    * The ticket's perforated top edge: half-circles cut out of the paper, the
    * way a ticket torn off a printer roll looks on the rail.
    */
+  /*
+   * A ticket on the pass: a white card (portal redesign, Dec 2026). It used
+   * to have a torn-paper top made with a CSS mask, and the mask also cut off
+   * anything that opened inside the ticket, such as the "More actions" menu
+   * (staging report: the bottom of a Cooking ticket was missing).
+   */
   .tl-ticket {
-    --perf: 5px;
     position: relative;
     background: var(--tl-surface);
-    border-radius: 3px;
-    -webkit-mask:
-      radial-gradient(circle var(--perf) at 50% 0, #0000 98%, #000) 50% 0 / calc(var(--perf) * 3) 51% repeat-x,
-      linear-gradient(#000 0 0) 0 100% / 100% 50% no-repeat;
-    mask:
-      radial-gradient(circle var(--perf) at 50% 0, #0000 98%, #000) 50% 0 / calc(var(--perf) * 3) 51% repeat-x,
-      linear-gradient(#000 0 0) 0 100% / 100% 50% no-repeat;
+    border-radius: 18px;
   }
 
   /* A new order: one saffron pulse along its edge, once. */

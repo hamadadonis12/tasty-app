@@ -33,7 +33,7 @@ import { useLiveUpdates } from "./use-live-updates";
 const LIVE_CHECK_MS = 750;
 
 /** While an order waits to be accepted, the chime repeats this often. */
-const RING_AGAIN_MS = 15000;
+const RING_AGAIN_MS = 10000;
 
 /** Checks that fail in a row before the kitchen is warned (audit NF-120). */
 const FAILURES_BEFORE_WARNING = 2;

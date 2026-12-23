@@ -127,13 +127,12 @@ export default async function PortalLayout({ children }: { children: React.React
 
   return (
     <AppShell
-      brandName="TastyLife"
+      brandName={restaurantName || "TastyLife"}
       brandDetail={t("login.portal")}
-      storeLabel={t("nav.store")}
       groups={groups}
       topLeft={
         <>
-          <span className="hidden max-w-40 truncate text-sm font-semibold text-ink 2xl:inline">{restaurantName}</span>
+          <span className="max-w-40 truncate text-sm font-semibold text-ink md:hidden">{restaurantName}</span>
           <BranchSelector branches={branches} selected={branch.id} />
           {hours && (
             <StoreStatus

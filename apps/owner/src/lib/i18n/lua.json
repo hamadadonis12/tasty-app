@@ -100,7 +100,7 @@
   "live.tabTitle": "Commande mupiamupia",
   "live.soundOn": "Dîyi didi dibulula",
   "live.soundOff": "Dîyi didi dikanga",
-  "live.soundOnHint": "Tshibilu tshidi tshibila pikala commande mupiamupia ufika, ne kabidi pa basekonde 15 yonso too ne paudi witabibua. Finya bua kukanga.",
+  "live.soundOnHint": "Tshibilu tshidi tshibila pikala commande mupiamupia ufika, ne kabidi pa basekonde 10 yonso too ne paudi witabibua. Finya bua kukanga.",
   "live.soundOffHint": "Ma commande mapiamapia adi afika kayi dîyi. Finya bua kubulula tshibilu.",
   "live.tapForSound": "Dîyi didi dikanga too ne paudi ufinya apa — finya musangu umue bua ma commande mapiamapia abile",
   "dashboard.needsAttention": "Bidi bikengela ntema",
@@ -1299,5 +1299,12 @@
   "pass.driverArrives": "{name} neafike {time}",
   "pass.suggested": "Tshidi tshiambibua kufuma ku ma commande ebe a ndekelu pa dîba edi",
   "order.readyBy": "Neilongolole pa (dibala dia cuisine)",
-  "order.promisedArrival": "Mmilaya kudi client"
+  "order.promisedArrival": "Mmilaya kudi client",
+  "pass.hoursShort": "{count} h",
+  "pass.daysShort": "matuku {count}",
+  "pass.lateByHours": "Mmibangata ne mêba {hours} minite {minutes}",
+  "pass.lateByDays": "Mmibangata ne dituku {count}|Mmibangata ne matuku {count}",
+  "pass.notStarted": "Mmiitabibua, kaiyi mmituadije to",
+  "board.stuck": "Commande {count} mmibuluibue kupita dituku dimue|Ma commande {count} mabuluibue kupita dituku dimue",
+  "board.stuckDetail": "Mmiumbushibua pa tableau bua kabisokoki ma commande a lelu to. Bulula umue bua kumujikija anyi kumulekela."
 }
