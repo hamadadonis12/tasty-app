@@ -1143,6 +1143,15 @@ class AppLocalizationsLn extends AppLocalizations {
   String get foodIsReady => 'Bilei ebongi';
 
   @override
+  String get shiftToday => 'lelo';
+
+  @override
+  String get shiftTomorrow => 'lobi';
+
+  @override
+  String get shiftNoneBooked => 'Mosala moko te ebongisami';
+
+  @override
   String hello(String name) {
     return 'Mbote, $name';
   }
@@ -1452,5 +1461,31 @@ class AppLocalizationsLn extends AppLocalizations {
   @override
   String cashCollectedConfirm(String amount) {
     return 'Nazwi $amount na mbongo';
+  }
+
+  @override
+  String shiftOnNow(String time) {
+    return 'Ozali na mosala kino $time';
+  }
+
+  @override
+  String shiftNext(String day, String from, String to) {
+    return 'Mosala oyo ekoya: $day, $from – $to';
+  }
+
+  @override
+  String shiftOnlyDuring(String fleet) {
+    return '$fleet etindelaka yo ba commande kaka na ntango ya mosala na yo oyo ebongisami.';
+  }
+
+  @override
+  String shiftMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mosala $count misusu poso oyo',
+      one: 'Mosala 1 mosusu poso oyo',
+    );
+    return '$_temp0';
   }
 }

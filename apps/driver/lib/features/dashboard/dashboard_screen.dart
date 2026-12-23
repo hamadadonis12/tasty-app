@@ -15,6 +15,7 @@ import '../../ui/map_sheet.dart';
 import '../session/driver_session.dart';
 import '../agreement/agreement_screen.dart';
 import '../cash/hand_in_cash_banner.dart';
+import '../shifts/shift_card.dart';
 import '../earnings/earnings_screen.dart';
 import '../heatmap/busy_areas.dart';
 import '../shell/driver_menu.dart';
@@ -190,6 +191,12 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
                 if (!blocked && session.cashStatus != null && session.cashStatus!.needsHandIn) ...[
                   const SizedBox(height: 14),
                   HandInCashBanner(status: session.cashStatus!),
+                ],
+
+                // The shift the driver's fleet booked (fleet partners).
+                if (!blocked && ShiftCard.shows(session.shiftSchedule)) ...[
+                  const SizedBox(height: 14),
+                  ShiftCard(schedule: session.shiftSchedule!),
                 ],
 
                 if (!blocked) ...[

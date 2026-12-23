@@ -540,6 +540,16 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
+  Future<Result<DriverShiftSchedule>> shifts() async {
+    final result = await _client.get('/driver/shifts');
+
+    return result.fold(
+      (json) => Success(DriverShiftSchedule.fromJson(json['data'] as Map<String, dynamic>)),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
   Future<Result<DemandMap>> demandMap() async {
     final result = await _client.get('/driver/demand');
 

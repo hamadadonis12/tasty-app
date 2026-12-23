@@ -437,5 +437,12 @@
   "foodIsReady": "Bilei ebongi",
   "offerPayWithTip": "+ {tip} pourboire · {total} nyonso",
   "cashCollectFirst": "Zwa {amount} na mbongo liboso, nsima senga code.",
-  "cashCollectedConfirm": "Nazwi {amount} na mbongo"
+  "cashCollectedConfirm": "Nazwi {amount} na mbongo",
+  "shiftOnNow": "Ozali na mosala kino {time}",
+  "shiftNext": "Mosala oyo ekoya: {day}, {from} – {to}",
+  "shiftToday": "lelo",
+  "shiftTomorrow": "lobi",
+  "shiftNoneBooked": "Mosala moko te ebongisami",
+  "shiftOnlyDuring": "{fleet} etindelaka yo ba commande kaka na ntango ya mosala na yo oyo ebongisami.",
+  "shiftMore": "{count, plural, =1{Mosala 1 mosusu poso oyo} other{Mosala {count} misusu poso oyo}}"
 }

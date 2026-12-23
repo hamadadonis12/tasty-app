@@ -28,6 +28,7 @@ use App\Domain\Restaurants\RestaurantStatus;
 use App\Models\Branch;
 use App\Models\BranchHour;
 use App\Models\BranchMenuItem;
+use App\Models\City;
 use App\Models\Cuisine;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
@@ -38,7 +39,11 @@ use App\Models\District;
 use App\Models\Driver;
 use App\Models\DriverDocument;
 use App\Models\DriverLocation;
+use App\Models\DriverShift;
 use App\Models\DriverVehicle;
+use App\Models\FleetMember;
+use App\Models\FleetPartner;
+use App\Models\FleetShiftTarget;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\MenuItemModifier;
@@ -54,6 +59,7 @@ use App\Models\RestaurantPayoutAccount;
 use App\Models\RestaurantUser;
 use App\Models\Tag;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
@@ -246,6 +252,7 @@ final class DemoSeeder extends Seeder
         $this->availabilityExamples($burgerLab, $gombe);
 
         $drivers = $this->drivers();
+        $this->fleetDemo($admin, $password);
 
         $this->readyOrder($gombe);
 
@@ -650,6 +657,49 @@ final class DemoSeeder extends Seeder
      *
      * @return array<string, Driver>
      */
+    /**
+     * A courier company with its own drivers, for the fleet portal
+     * (docs/fleet/README.md): an owner login, two drivers (one online in
+     * Kalamu, further from the Gombe branch than the walkthrough's first
+     * driver, so the walkthrough's offer still goes to them), tonight's
+     * shifts and the drivers it wants on the road at dinner time.
+     */
+    private function fleetDemo(User $admin, string $password): void
+    {
+        $city = City::query()->where('is_default', true)->firstOrFail();
+        $fleet = FleetPartner::updateOrCreate(
+            ['name' => 'Kin Express Logistics (demo)', 'city_id' => $city->id],
+            ['contact_name' => 'Héritier Lukusa', 'contact_email' => 'fleet@kinexpress.test', 'require_shift' => false, 'created_by' => $admin->id],
+        );
+
+        $manager = $this->account('fleet@kinexpress.test', 'Héritier Lukusa', Role::FleetManager, $password, '+243810000010');
+        FleetMember::updateOrCreate(['fleet_partner_id' => $fleet->id, 'user_id' => $manager->id], ['role' => FleetMember::OWNER]);
+
+        $riders = [
+            $this->driver('+243900000011', 'Christian Ngoy', KycStatus::Approved, 'online', [-4.3900, 15.3400], VehicleType::Moto, 'KN 5512', $fleet),
+            $this->driver('+243900000012', 'Nadine Kalala', KycStatus::Approved, 'offline', [-4.3550, 15.3250], VehicleType::Moto, 'KN 6620', $fleet),
+        ];
+
+        $tz = (string) ($city->getAttribute('timezone') ?? 'Africa/Kinshasa');
+        $evening = CarbonImmutable::now($tz)->startOfDay()->setTime(18, 0);
+        foreach ($riders as $rider) {
+            DriverShift::updateOrCreate(
+                ['driver_id' => $rider->id, 'starts_at' => $evening->utc()],
+                ['fleet_partner_id' => $fleet->id, 'ends_at' => $evening->addHours(4)->utc(), 'status' => 'booked', 'created_by' => $manager->id],
+            );
+        }
+
+        // Three drivers wanted from 18:00 to 22:00 every day: the board shows one short.
+        for ($weekday = 1; $weekday <= 7; $weekday++) {
+            foreach (range(0, 23) as $hour) {
+                FleetShiftTarget::updateOrCreate(
+                    ['fleet_partner_id' => $fleet->id, 'weekday' => $weekday, 'hour' => $hour],
+                    ['drivers_needed' => $hour >= 18 && $hour < 22 ? 3 : 0],
+                );
+            }
+        }
+    }
+
     private function drivers(): array
     {
         $online = $this->driver(
@@ -698,6 +748,7 @@ final class DemoSeeder extends Seeder
         array $point,
         VehicleType $vehicle,
         ?string $plate,
+        ?FleetPartner $fleet = null,
     ): Driver {
         // Found by the phone's fingerprint: the number is encrypted (G-71).
         $user = User::wherePhone($phone)->first() ?? new User(['phone' => $phone]);
@@ -712,7 +763,8 @@ final class DemoSeeder extends Seeder
         $driver = Driver::updateOrCreate(
             ['user_id' => $user->id],
             [
-                'managed_by' => 'tastylife',
+                'managed_by' => $fleet === null ? 'tastylife' : 'fleet',
+                'fleet_partner_id' => $fleet?->id,
                 'kyc_status' => $kyc,
                 'kyc_decided_at' => $kyc === KycStatus::Approved ? now()->subDays(30) : null,
                 'availability' => $availability,
@@ -1143,6 +1195,8 @@ final class DemoSeeder extends Seeder
                 ['Driver — approved, online', '+243900000002', $password],
                 ['Driver — approved, offline', '+243900000003', $password],
                 ['Driver — awaiting KYC', '+243900000004', $password],
+                ['Fleet portal owner (Kin Express Logistics)', 'fleet@kinexpress.test', $password],
+                ['Fleet driver — online', '+243900000011', $password],
             ],
         );
         $this->command?->newLine();

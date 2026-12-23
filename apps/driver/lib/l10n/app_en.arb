@@ -2087,5 +2087,59 @@
         "type": "String"
       }
     }
+  },
+  "shiftOnNow": "On shift until {time}",
+  "@shiftOnNow": {
+    "description": "The driver's booked shift is going on now",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftNext": "Next shift: {day}, {from} – {to}",
+  "@shiftNext": {
+    "description": "The next shift the driver's fleet booked",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftToday": "today",
+  "@shiftToday": {
+    "description": "Day of a shift: today"
+  },
+  "shiftTomorrow": "tomorrow",
+  "@shiftTomorrow": {
+    "description": "Day of a shift: tomorrow"
+  },
+  "shiftNoneBooked": "No shift booked",
+  "@shiftNoneBooked": {
+    "description": "The fleet booked no shift for the driver"
+  },
+  "shiftOnlyDuring": "{fleet} sends you orders only during your booked shifts.",
+  "@shiftOnlyDuring": {
+    "description": "The fleet requires booked shifts",
+    "placeholders": {
+      "fleet": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftMore": "{count, plural, =1{1 more shift this week} other{{count} more shifts this week}}",
+  "@shiftMore": {
+    "description": "More shifts booked this week",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

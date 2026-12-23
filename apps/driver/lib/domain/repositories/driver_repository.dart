@@ -157,6 +157,9 @@ abstract class DriverRepository {
   /// about where the driver is.
   Future<Result<DemandMap>> demandMap();
 
+  /// The shifts the driver's fleet booked (`GET /driver/shifts`).
+  Future<Result<DriverShiftSchedule>> shifts();
+
   /// One page of past deliveries, newest first; [historyPageSize] a page.
   Future<Result<List<DeliveryHistoryEntry>>> history({int page = 1});
 
