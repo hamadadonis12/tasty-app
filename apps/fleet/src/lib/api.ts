@@ -56,14 +56,15 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       method: options.method ?? "GET",
       headers: {
         Accept: "application/json",
-        "Content-Type": "application/json",
+        // A file upload goes as multipart: fetch sets the boundary itself.
+        ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
         ...(await traceHeaders()),
         ...(await forwardedFor()),
         "Accept-Language": await getLocale(),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
       },
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : options.body instanceof FormData ? options.body : JSON.stringify(options.body),
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

@@ -88,6 +88,61 @@ describe("signing in", () => {
 });
 
 describe("drivers", () => {
+  it("portal redesign: adds a driver by name, phone and vehicle; one with no app yet waits to sign up", async () => {
+    apiAnswers(() => ({ status: 201, body: { data: { joined: false, invite: { id: "i-1" } } } }));
+
+    const result = await actions.inviteDriver({ name: "Trésor Kabeya", phone: "+243815540193", vehicle_type: "moto", plate: "" }, "key-9");
+
+    assert.equal(result.ok, true);
+    assert.equal(result.joined, false);
+    assert.match(result.message ?? "", /Trésor Kabeya is added\. They join your company as soon as they sign up/);
+    assert.equal(apiCalls[0].path, "/fleet/driver-invites");
+    assert.deepEqual(apiCalls[0].body, { name: "Trésor Kabeya", phone: "+243815540193", vehicle_type: "moto", plate: null });
+    assert.equal(apiCalls[0].headers["idempotency-key"], "key-9");
+    assert.ok(revalidated.includes("/drivers"));
+  });
+
+  it("portal redesign: someone already signed up joins at once, with their id for the papers step", async () => {
+    apiAnswers(() => ({ status: 201, body: { data: { joined: true, driver_id: "d-7", name: "Jean Mbala" } } }));
+
+    const result = await actions.inviteDriver({ name: "Jean", phone: "+243810000001", vehicle_type: "car", plate: "KN 1" }, "key-10");
+
+    assert.deepEqual(result, { ok: true, joined: true, driverId: "d-7", message: "Jean Mbala is in your company." });
+  });
+
+  it("portal redesign: says why an add was refused, and takes back a waiting driver", async () => {
+    apiAnswers(() => apiError(422, "VALIDATION_FAILED", "Invalid", { phone: ["Another delivery company already added this driver."] }));
+    const refused = await actions.inviteDriver({ name: "Jean", phone: "+243810000001", vehicle_type: "moto", plate: "" }, "key-11");
+    assert.deepEqual(refused, { ok: false, message: "Another delivery company already added this driver." });
+
+    resetNext();
+    requestHeaders.set("accept-language", "en");
+    cookieJar.set(SESSION, { value: "tok-fleet" });
+    apiAnswers(() => ({ status: 200, body: { data: null } }));
+    const removed = await actions.cancelInvite("i-1");
+    assert.deepEqual(removed, { ok: true, message: "Removed." });
+    assert.equal(apiCalls[0].method, "DELETE");
+    assert.equal(apiCalls[0].path, "/fleet/driver-invites/i-1");
+  });
+
+  it("portal redesign: sends a driver's paper as a file upload, without an empty date", async () => {
+    apiAnswers(() => ({ status: 201, body: { data: { id: "doc-1", status: "pending" } } }));
+    const data = new FormData();
+    data.set("type", "licence");
+    data.set("file", new Blob(["x"], { type: "image/jpeg" }), "licence.jpg");
+    data.set("expires_on", "");
+
+    const result = await actions.sendPaper("d-7", data);
+
+    assert.deepEqual(result, { ok: true, message: "Sent. TastyLife will check it." });
+    assert.equal(apiCalls[0].path, "/fleet/drivers/d-7/documents");
+    const sent = apiCalls[0].body as FormData;
+    assert.ok(sent instanceof FormData);
+    assert.equal(sent.get("type"), "licence");
+    assert.equal(sent.get("expires_on"), null);
+    assert.equal(apiCalls[0].headers["content-type"], undefined);
+  });
+
   it("adds a driver by phone, with the duplicate-protection key", async () => {
     apiAnswers(() => ({ status: 201, body: { data: { name: "Jean Mbala" } } }));
 
