@@ -3198,6 +3198,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/driver/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["driver.shifts.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/driver/signup": {
         parameters: {
             query?: never;
@@ -25793,6 +25809,63 @@ export interface operations {
                         message: string;
                     };
                 };
+            };
+        };
+    };
+    "driver.shifts.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            fleet: string;
+                            required: boolean;
+                            timezone: string;
+                            on_shift: boolean;
+                            shifts: {
+                                id: string;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                        } | {
+                            fleet: null;
+                            required: boolean;
+                            timezone: string;
+                            on_shift: boolean;
+                            shifts: string[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

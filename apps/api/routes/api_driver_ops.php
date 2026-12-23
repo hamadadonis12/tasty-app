@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Api\V1\Admin\FinanceController as AdminFinanceController;
 use App\Http\Api\V1\Driver\DriverCashController;
 use App\Http\Api\V1\Driver\DriverDemandController;
+use App\Http\Api\V1\Driver\DriverShiftController;
 use App\Http\Api\V1\Public\DriverPhotoController;
 use Illuminate\Support\Facades\Route;
 
@@ -28,6 +29,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('cash', [DriverCashController::class, 'show'])->name('cash.show');
         // Busy areas of the driver's city, refreshed every few minutes.
         Route::get('demand', [DriverDemandController::class, 'show'])->name('demand.show');
+        // The shifts the driver's fleet booked: now and the next seven days.
+        Route::get('shifts', [DriverShiftController::class, 'index'])->name('shifts.index');
     });
 
     Route::prefix('admin')->name('admin.')->middleware(['admin-network', 'admin-two-factor'])->group(function (): void {

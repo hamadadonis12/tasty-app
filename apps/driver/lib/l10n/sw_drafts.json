@@ -437,5 +437,12 @@
   "foodIsReady": "Chakula kiko tayari",
   "offerPayWithTip": "+ bakshishi {tip} · {total} jumla",
   "cashCollectFirst": "Kusanya {amount} pesa taslimu kwanza, kisha uombe msimbo.",
-  "cashCollectedConfirm": "Nimekusanya {amount} pesa taslimu"
+  "cashCollectedConfirm": "Nimekusanya {amount} pesa taslimu",
+  "shiftOnNow": "Uko zamu hadi {time}",
+  "shiftNext": "Zamu ijayo: {day}, {from} – {to}",
+  "shiftToday": "leo",
+  "shiftTomorrow": "kesho",
+  "shiftNoneBooked": "Hakuna zamu iliyopangwa",
+  "shiftOnlyDuring": "{fleet} inakutumia oda tu wakati wa zamu zako zilizopangwa.",
+  "shiftMore": "{count, plural, =1{Zamu 1 zaidi wiki hii} other{Zamu {count} zaidi wiki hii}}"
 }

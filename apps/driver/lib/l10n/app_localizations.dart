@@ -2731,6 +2731,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'I collected {amount} in cash'**
   String cashCollectedConfirm(String amount);
+
+  /// The driver's booked shift is going on now
+  ///
+  /// In en, this message translates to:
+  /// **'On shift until {time}'**
+  String shiftOnNow(String time);
+
+  /// The next shift the driver's fleet booked
+  ///
+  /// In en, this message translates to:
+  /// **'Next shift: {day}, {from} – {to}'**
+  String shiftNext(String day, String from, String to);
+
+  /// Day of a shift: today
+  ///
+  /// In en, this message translates to:
+  /// **'today'**
+  String get shiftToday;
+
+  /// Day of a shift: tomorrow
+  ///
+  /// In en, this message translates to:
+  /// **'tomorrow'**
+  String get shiftTomorrow;
+
+  /// The fleet booked no shift for the driver
+  ///
+  /// In en, this message translates to:
+  /// **'No shift booked'**
+  String get shiftNoneBooked;
+
+  /// The fleet requires booked shifts
+  ///
+  /// In en, this message translates to:
+  /// **'{fleet} sends you orders only during your booked shifts.'**
+  String shiftOnlyDuring(String fleet);
+
+  /// More shifts booked this week
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more shift this week} other{{count} more shifts this week}}'**
+  String shiftMore(int count);
 }
 
 class _AppLocalizationsDelegate

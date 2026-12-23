@@ -1533,4 +1533,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String cashCollectedConfirm(String amount) {
     return 'I collected $amount in cash';
   }
+
+  @override
+  String shiftOnNow(String time) {
+    return 'On shift until $time';
+  }
+
+  @override
+  String shiftNext(String day, String from, String to) {
+    return 'Next shift: $day, $from – $to';
+  }
+
+  @override
+  String get shiftToday => 'today';
+
+  @override
+  String get shiftTomorrow => 'tomorrow';
+
+  @override
+  String get shiftNoneBooked => 'No shift booked';
+
+  @override
+  String shiftOnlyDuring(String fleet) {
+    return '$fleet sends you orders only during your booked shifts.';
+  }
+
+  @override
+  String shiftMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more shifts this week',
+      one: '1 more shift this week',
+    );
+    return '$_temp0';
+  }
 }

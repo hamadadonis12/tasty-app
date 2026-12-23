@@ -704,6 +704,7 @@ class DriverSession extends ChangeNotifier {
     _startPolling();
     // The cash held, for the "Hand in cash" banner (B2).
     unawaited(refreshCash());
+    unawaited(refreshShifts());
 
     if (profile.isOnline) {
       await _captureLocation();
@@ -1413,6 +1414,7 @@ class DriverSession extends ChangeNotifier {
 
     // The cash held changes with the same deliveries (enterprise gaps B2).
     unawaited(refreshCash());
+    unawaited(refreshShifts());
 
     final request = ++_earningsRequests;
     final result = await _repository.earnings(period: _earningsPeriod);
@@ -1451,6 +1453,28 @@ class DriverSession extends ChangeNotifier {
       _cash = status;
     }, (_) {
       _cash = null;
+    });
+    notifyListeners();
+  }
+
+  DriverShiftSchedule? _shifts;
+  int _shiftRequests = 0;
+
+  /// The shifts the driver's fleet booked. Null until loaded and after a
+  /// failed load (the card is then left out); empty for TastyLife drivers.
+  DriverShiftSchedule? get shiftSchedule => _shifts;
+
+  /// Reload the shifts, with the cash status.
+  Future<void> refreshShifts() async {
+    if (_authState != AuthState.signedIn) return;
+    final request = ++_shiftRequests;
+    final result = await _repository.shifts();
+    if (request != _shiftRequests || _disposed) return;
+
+    result.fold<void>((schedule) {
+      _shifts = schedule;
+    }, (_) {
+      _shifts = null;
     });
     notifyListeners();
   }
@@ -1633,6 +1657,7 @@ class DriverSession extends ChangeNotifier {
     // Pulled down, or back from another app: the cash held and the busy
     // areas too (B2).
     unawaited(refreshCash());
+    unawaited(refreshShifts());
     if (_showDemand) unawaited(refreshDemand());
 
     if (_authState == AuthState.signedIn && isOnline) {
@@ -1778,6 +1803,7 @@ class DriverSession extends ChangeNotifier {
     _earningsPeriod = 'today';
     _earningsRequests++;
     _cash = null;
+    _shifts = null;
     _cashRequests++;
     _demand = null;
     _showDemand = false;

@@ -213,6 +213,42 @@ final class DriverShifts
         ];
     }
 
+    /**
+     * A driver's own shifts, for the driver app: the one going on now and
+     * those of the next seven days, in the fleet's city time. Null fleet for
+     * a TastyLife driver, who has no shifts.
+     *
+     * @return array{
+     *     fleet: ?string, required: bool, timezone: string, on_shift: bool,
+     *     shifts: list<array{id: string, starts_at: string, ends_at: string}>
+     * }
+     */
+    public function forDriver(Driver $driver): array
+    {
+        $fleet = $driver->fleetPartner;
+        $tz = (string) ($fleet?->city?->getAttribute('timezone') ?? config('app.timezone'));
+
+        if ($fleet === null) {
+            return ['fleet' => null, 'required' => false, 'timezone' => $tz, 'on_shift' => false, 'shifts' => []];
+        }
+
+        $shifts = DriverShift::query()->where('driver_id', $driver->id)->where('status', 'booked')
+            ->where('ends_at', '>', now())->where('starts_at', '<', now()->addDays(7))
+            ->orderBy('starts_at')->limit(50)->get();
+
+        return [
+            'fleet' => (string) $fleet->getAttribute('name'),
+            'required' => (bool) $fleet->require_shift,
+            'timezone' => $tz,
+            'on_shift' => $shifts->contains(fn (DriverShift $s): bool => $s->starts_at->lte(now())),
+            'shifts' => $shifts->map(fn (DriverShift $s): array => [
+                'id' => (string) $s->public_id,
+                'starts_at' => $s->starts_at->toIso8601String(),
+                'ends_at' => $s->ends_at->toIso8601String(),
+            ])->values()->all(),
+        ];
+    }
+
     /** The hour of the day (0 to 24, with fractions) a moment falls at, clipped to the day. */
     private function hourOf(\DateTimeInterface $at, CarbonImmutable $day, string $tz): float
     {

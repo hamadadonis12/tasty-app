@@ -1143,6 +1143,15 @@ class AppLocalizationsLua extends AppLocalizations {
   String get foodIsReady => 'Biakudia mbilongolola';
 
   @override
+  String get shiftToday => 'lelu';
+
+  @override
+  String get shiftTomorrow => 'makelela';
+
+  @override
+  String get shiftNoneBooked => 'Kakuena mudimu mulongolola to';
+
+  @override
   String hello(String name) {
     return 'Moyo, $name';
   }
@@ -1452,5 +1461,31 @@ class AppLocalizationsLua extends AppLocalizations {
   @override
   String cashCollectedConfirm(String amount) {
     return 'Ndi muangate $amount mu makuta';
+  }
+
+  @override
+  String shiftOnNow(String time) {
+    return 'Udi mu mudimu too ne $time';
+  }
+
+  @override
+  String shiftNext(String day, String from, String to) {
+    return 'Mudimu udi ulonda: $day, $from – $to';
+  }
+
+  @override
+  String shiftOnlyDuring(String fleet) {
+    return '$fleet udi ukutumina ma commande anu mu bikondo bia mudimu webe bilongolola.';
+  }
+
+  @override
+  String shiftMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Midimu $count mikuabu lumingu elu',
+      one: 'Mudimu 1 mukuabu lumingu elu',
+    );
+    return '$_temp0';
   }
 }

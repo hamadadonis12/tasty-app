@@ -437,5 +437,12 @@
   "foodIsReady": "La commande est prête",
   "offerPayWithTip": "+ {tip} de pourboire · {total} au total",
   "cashCollectFirst": "Encaissez d’abord {amount} en espèces, puis demandez le code.",
-  "cashCollectedConfirm": "J’ai encaissé {amount} en espèces"
+  "cashCollectedConfirm": "J’ai encaissé {amount} en espèces",
+  "shiftOnNow": "En service jusqu'à {time}",
+  "shiftNext": "Prochain service : {day}, {from} – {to}",
+  "shiftToday": "aujourd'hui",
+  "shiftTomorrow": "demain",
+  "shiftNoneBooked": "Aucun service réservé",
+  "shiftOnlyDuring": "{fleet} vous envoie des commandes uniquement pendant vos services réservés.",
+  "shiftMore": "{count, plural, =1{1 autre service cette semaine} other{{count} autres services cette semaine}}"
 }
